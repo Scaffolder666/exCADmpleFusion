@@ -243,6 +243,7 @@ def compile_lesson(spec_path,output_path):
         'steps':compiled,
     }
     if 'decisions' in spec:result['decisions']=spec['decisions']
+    if 'overview' in spec:result['overview']=spec['overview']
     destination=Path(output_path).resolve()
     destination.parent.mkdir(parents=True,exist_ok=True)
     part=destination.with_name(destination.name+'.pending')
