@@ -34,7 +34,7 @@ class PlayerHUD:
         self.last_active = None
         self.hover = None
         # Large by design: logical size x Blender's display scale (Retina = 2).
-        self.ui_scale = 1.35
+        self.ui_scale = 0.9
         self.dpi = 1.
 
     def reset_input(self):
@@ -164,6 +164,7 @@ class PlayerHUD:
         bw=(w-28)/3
         for i,(label,action) in enumerate(labels):
             add(label,(x+10+i*bw,y+60,bw-3,32),action,enabled=action in ('PLAY','PAUSE') or state.get('ready',False))
+        add('◎  Teacher view',(x+10,y+24,w-120,30),'TEACHER_VIEW',enabled=state.get('ready',False))
         add(f"{state.get('speed',1):g}x",(x+w-100,y+24,90,30),'SPEED')
         status=state.get('error') or ('Waiting for your operation' if state.get('waiting') else state.get('feedback') or state.get('status',''))
         if state.get('error'):add(state['error'],(x+10,y+3,w-30,18),role='status')
@@ -172,7 +173,7 @@ class PlayerHUD:
 
     def _scale(self,width,height):
         target=self.ui_scale*max(.5,self.dpi)
-        return max(.75,min(target,width/420,height/560))
+        return max(.6,min(target,width/420,height/560))
 
     def layout(self,width,height,state):
         scale=self._scale(width,height)

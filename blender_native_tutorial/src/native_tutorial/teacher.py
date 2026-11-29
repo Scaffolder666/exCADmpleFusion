@@ -30,6 +30,7 @@ class Teacher:
         self.teacher_mode='OBJECT';self.select_mode='VERT';self.prev_select_mode='VERT'
         self.mode_switch_key=None;self.select_switch_key=None
         self.learner_input_at=None;self.focus_area=None;self.focus_last=None
+        self.view_goal=None
     def note_learner_input(self):
         self.learner_input_at=time.monotonic()
         if self.focus_to is not None:self.focus_to=None
@@ -102,15 +103,14 @@ class Teacher:
     def focus_pending(self):
         return self.focus_to is not None
 
-    def request_focus(self,key,center,distance,normal,area):
+    def request_focus(self,key,center,distance,normal,area,force=False):
         """Smoothly frame a referent once per key, only when the learner is idle.
 
         Only the viewport's RegionView3D is changed (view, not model data):
         no object, mode, selection, tool or Undo entry is touched."""
-        if key==self.focus_key:return
+        if key==self.focus_key and not force:return
         self.focus_key=key
         now=time.monotonic()
-        if not camera.may_refocus(now,self.learner_input_at):return
         view=area.spaces.active.region_3d
         rot=view.view_rotation.copy()
         if view.view_perspective=='PERSP':
@@ -119,9 +119,16 @@ class Teacher:
             if x.length>1e-6:
                 x.normalize();z=Vector(eye);y=z.cross(x)
                 rot=Matrix((x,y,z)).transposed().to_quaternion()
+        # Remember the teacher's framing so the learner can return to it later.
+        self.view_goal=(Vector(center),float(distance),rot)
+        if not force and not camera.may_refocus(now,self.learner_input_at):return
+        self.go_to(self.view_goal,area)
+
+    def go_to(self,goal,area):
+        view=area.spaces.active.region_3d
         self.focus_from=(view.view_location.copy(),float(view.view_distance),view.view_rotation.copy())
-        self.focus_to=(Vector(center),float(distance),rot)
-        self.focus_time=now;self.focus_area=area.as_pointer();self.focus_last=None
+        self.focus_to=(goal[0].copy(),goal[1],goal[2].copy())
+        self.focus_time=time.monotonic();self.focus_area=area.as_pointer();self.focus_last=None
 
     def step_focus(self):
         if self.focus_to is None:return

@@ -22,7 +22,18 @@ class PlayerTests(unittest.TestCase):
     def test_overview_and_scaled_layout(self):
         hud=HUD();state=self.state();state['index']=-1;state['overview']=True
         panel,items,_=hud.layout(2300,1500,state)
-        self.assertGreater(panel[2],440)
+        self.assertGreaterEqual(panel[2],340)
+        hud.dpi=2.  # Retina: same logical size, twice the pixels
+        retina,_,_=hud.layout(2300,1500,state)
+        self.assertAlmostEqual(retina[2],panel[2]*2,delta=2)
+        hud.dpi=1.
         self.assertTrue(next(i for i in items if i['action']=='OVERVIEW')['selected'])
         self.assertTrue(any('A stand holds a phone.' in i['label'] for i in items))
+    def test_teacher_view_button(self):
+        hud=HUD();state=self.state()
+        _,items,_=hud.layout(1600,1000,state)
+        item=next(i for i in items if i['action']=='TEACHER_VIEW')
+        x,y,w,h=item['rect'];calls=[]
+        self.assertTrue(hud.handle(Event(),x+w/2,y+h/2,1600,1000,state,lambda a,v:calls.append(a)))
+        self.assertEqual(calls,['TEACHER_VIEW'])
 if __name__=='__main__':unittest.main()

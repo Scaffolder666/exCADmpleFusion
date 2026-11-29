@@ -400,6 +400,22 @@ def _request_teacher_focus(pos,decision,beat):
     if target:TEACHER.request_focus(key,target[0],target[1],camera.selection_normal(frame),found[1])
 
 
+def _teacher_view(area):
+    """Learner-requested: smoothly return to the teacher's current framing."""
+    if not S['lesson'] or TEACHER.scene is None:return
+    goal=getattr(TEACHER,'view_goal',None)
+    if goal is None:
+        lesson=S['lesson'];chapters=engine.design_decisions(lesson)
+        p=engine.position(lesson,S['elapsed'])
+        d=chapters[engine.decision_index(lesson,p['index'])]
+        first=lesson['steps'][d['start']]['frames'][0];last=lesson['steps'][d['end']]['frames'][-1]
+        target=camera.focus_target(first['vertices']+last['vertices'],camera.selection_points(first),'chapter',tuple(TEACHER.offset))
+        if not target:return
+        TEACHER.request_focus(('manual',time.monotonic()),target[0],target[1],camera.selection_normal(first),area,force=True)
+    else:
+        TEACHER.go_to(goal,area)
+
+
 def _gesture_phase(p):
     """Sub-phase of the teacher's demonstration: MODE/TOOL or SELECTMODE/SELECT."""
     stage=p['stage'];key=(p['index'],stage)
@@ -1025,6 +1041,8 @@ def _hud_action(context,area,region,action,value):
         elif action=='IMPORT_FILE':
             with context.temp_override(area=area,region=region):
                 bpy.ops.view3d.excad_native_import('INVOKE_DEFAULT')
+        elif action=='TEACHER_VIEW':
+            _teacher_view(area)
         elif action=='SPEED':
             current=float(context.window_manager.excadmple_speed)
             speeds=viewport_hud.SPEEDS
@@ -1225,7 +1243,7 @@ def _line(points,color):
 
 INK=(.04,.04,.05,1)
 ACCENT=(.10,.46,.82,1)
-UI_BOOST=1.3
+UI_BOOST=0.87
 
 
 def _dpi():
