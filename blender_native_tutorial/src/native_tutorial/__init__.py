@@ -524,6 +524,9 @@ def _hud_action(context,area,region,action,value):
         if action=='CLOSE':
             S['hud_open']=False
             _apply_floating_action({'action':'HIDE'})
+            if S.get('studio_player'):
+                area.spaces.active.show_region_ui=True
+                S['studio_player']=False
         elif action=='APPLY_STEP':
             with context.temp_override(area=area,region=region):
                 bpy.ops.view3d.excad_apply_step('INVOKE_DEFAULT')
@@ -1096,8 +1099,13 @@ def _file_loaded(_dummy):
     S['included']=None;S['pending_jump']=None
 
 
-def register():
-    for cls in CLASSES:bpy.utils.register_class(cls)
+_registered_classes=[]
+
+def register(include_panel=True):
+    for cls in CLASSES:
+        if not include_panel and cls is EXCAD_PT_player:continue
+        bpy.utils.register_class(cls)
+        _registered_classes.append(cls)
     bpy.types.WindowManager.excadmple_scrub=FloatProperty(
         name='Timeline',min=0,max=1,default=0,update=_on_scrub)
     bpy.types.WindowManager.excadmple_speed=FloatProperty(
@@ -1129,4 +1137,5 @@ def unregister():
     if _file_loaded in bpy.app.handlers.load_post:bpy.app.handlers.load_post.remove(_file_loaded)
     for prop in ('excadmple_scrub','excadmple_speed'):
         if hasattr(bpy.types.WindowManager,prop):delattr(bpy.types.WindowManager,prop)
-    for cls in reversed(CLASSES):bpy.utils.unregister_class(cls)
+    for cls in reversed(_registered_classes):bpy.utils.unregister_class(cls)
+    _registered_classes.clear()
