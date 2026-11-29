@@ -125,11 +125,13 @@ class Teacher:
                         self.tool_active='FINISHED' in result and bool(active and active.idname==ident)
                     except Exception:self.tool_active=False
             if fraction>=.16 and not self.selected:
-                native_compiler._select(self.object,step['select'])
+                if step['operator']=='mesh.intersect_boolean':native_compiler._prepare_boolean(step['args'])
+                else:native_compiler._select(self.object,step['select'])
                 self.selected=True
             if fraction>=.55 and not self.applied:
                 if self.object.mode!='EDIT':raise RuntimeError('Teacher demonstration is not in Edit Mode.')
-                native_compiler._apply_builtin(step['operator'],step['args'],1.)
+                if step['operator']=='mesh.intersect_boolean':native_compiler._execute_boolean(step['args'])
+                else:native_compiler._apply_builtin(step['operator'],step['args'],1.)
                 self.applied=True
             self.last_fraction=fraction
         area.tag_redraw()
