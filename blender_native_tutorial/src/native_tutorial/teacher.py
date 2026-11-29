@@ -43,7 +43,7 @@ class Teacher:
         if self.scene is None:
             self.scene=win.scene;self.window_id=window_id;self.area_id=area_id
             self.offset=Vector((0,0,0));self.display_key=None
-            self.frame=None;self.did_frame=False
+            self.frame=None;self.did_frame=False;self.gesture_key=None;self.gesture_since=0.
         return target
     def stop_voice(self):
         if self.speech and self.speech.poll() is None:
@@ -95,6 +95,9 @@ class Teacher:
     def focus_pending(self):
         return False
 
+    def gesture_progress(self):
+        return min(1.,max(0.,(time.monotonic()-getattr(self,'gesture_since',0.))/.85))
+
     def leave(self):
         self.stop_voice()
         # This reference owns no Blender scene, object, mesh, selection or Undo state.
@@ -111,12 +114,12 @@ class Teacher:
                 right=max(right,max(xs));left=min(left,min(xs))
             except (ReferenceError,ValueError):pass
         self.offset=Vector((right-lo[0]+span*.65,0,0))
-        if not self.did_frame:
+        if not self.did_frame and bpy.context.mode=='OBJECT':
             view=area.spaces.active.region_3d
             end=hi[0]+self.offset.x
             view.view_location=((left+end)/2,(lo[1]+hi[1])/2,(lo[2]+hi[2])/2)
             view.view_distance=max(view.view_distance,(end-left)*1.65,span*2.8)
-            self.did_frame=True
+        self.did_frame=True
 
     def _display(self,frame,key,bounds,area):
         if not self.did_frame:self._place(bounds,area)
@@ -130,7 +133,7 @@ class Teacher:
     def overview(self,lesson,window_id,area_id):
         win,area,region=self.enter(window_id,area_id)
         frame=lesson['steps'][-1]['frames'][-1]
-        self.lesson_bounds=self.bounds(lesson)
+        if not hasattr(self,'lesson_bounds'):self.lesson_bounds=self.bounds(lesson)
         self._display(frame,('overview',),self.lesson_bounds,area)
         self.step=-1;self.applied=True;self.tool_active=False
         area.tag_redraw()
@@ -139,6 +142,9 @@ class Teacher:
     def update(self,p,window_id,area_id,allow_tool=True,focus_override=None):
         win,area,region=self.enter(window_id,area_id)
         step=p['step'];self.step=p['index']
+        key=(p['index'],p['stage'])
+        if key!=self.gesture_key:
+            self.gesture_key=key;self.gesture_since=time.monotonic()
         self.tool_id=TOOL_IDS.get(step['operator'])
         # The learner owns the real active tool. Never switch it or inject input.
         self.tool_active=False
