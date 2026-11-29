@@ -12,10 +12,15 @@
       "shortcut": "E",
       "mode": "EDIT_MESH",
       "select": "rear_top_face",
-      "args": {"distance": 2.4},
+      "args": {
+        "distance": 2.4
+      },
       "duration": 12,
       "why": "A taller rear support carries the phone while a wider base resists tipping.",
-      "why_source": "authored-example"
+      "why_source": "authored-example",
+      "tool_why": "Extrude creates height from the existing connected base, so the rear support remains part of the same mesh.",
+      "selection_why": "Select the rear top face to raise only the supporting wall, leaving the base unchanged.",
+      "how": "Press E, move along Z, enter 2.4, and confirm."
     },
     {
       "id": "back-bevel",
@@ -25,10 +30,16 @@
       "shortcut": "Ctrl+B",
       "mode": "EDIT_MESH",
       "select": "highest_edges",
-      "args": {"offset": 0.08, "segments": 4},
+      "args": {
+        "offset": 0.08,
+        "segments": 4
+      },
       "duration": 10,
       "why": "A softened upper edge is easier to handle and reduces sharp corners.",
-      "why_source": "authored-example"
+      "why_source": "authored-example",
+      "tool_why": "Bevel creates a softened edge without changing the entire wall profile.",
+      "selection_why": "Select the upper edges that contact the phone and the hand.",
+      "how": "Press Ctrl+B, set the offset to 0.08 and use four segments."
     },
     {
       "id": "lip-inset",
@@ -38,10 +49,15 @@
       "shortcut": "I",
       "mode": "EDIT_MESH",
       "select": "front_top_face",
-      "args": {"thickness": 0.18},
+      "args": {
+        "thickness": 0.18
+      },
       "duration": 10,
       "why": "The inset defines a smaller lip footprint, leaving room to place and remove the phone.",
-      "why_source": "authored-example"
+      "why_source": "authored-example",
+      "tool_why": "Inset creates a smaller face inside the existing top surface before raising the retaining lip.",
+      "selection_why": "Select the front top face, where the phone will rest.",
+      "how": "Press I, enter 0.18, and confirm the inset."
     },
     {
       "id": "lip-extrude",
@@ -51,10 +67,15 @@
       "shortcut": "E",
       "mode": "EDIT_MESH",
       "select": "front_top_face",
-      "args": {"distance": 0.38},
+      "args": {
+        "distance": 0.38
+      },
       "duration": 11,
       "why": "The front lip helps prevent sliding without covering much of the screen.",
-      "why_source": "authored-example"
+      "why_source": "authored-example",
+      "tool_why": "Extrude raises the inset face into a small continuous retaining lip.",
+      "selection_why": "Select the inset front face, not the taller rear wall.",
+      "how": "Press E, move along Z by 0.38 and confirm."
     }
   ]
 }
