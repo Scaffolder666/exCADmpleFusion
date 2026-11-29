@@ -1,8 +1,4 @@
-"""Live native teacher. Watch uses a separate Blender scene, never the learner's mesh.
-
-The compiled first frame is a seek checkpoint only. Each demonstrated operation
-is executed once through the original Blender operator in the visible Edit Mode.
-"""
+"""Protected teacher reference in the learner viewport. Native operation samples are compiled in an isolated Blender process. The foreground renderer owns no Blender model data."""
 import bpy
 import sys
 import subprocess
@@ -11,7 +7,6 @@ from pathlib import Path
 from mathutils import Vector
 import time
 from . import engine
-from . import native_compiler
 
 TOOL_IDS={
     'mesh.extrude_region_move':'builtin.extrude_region',
@@ -43,21 +38,12 @@ class Teacher:
         target=self.target(window_id,area_id)
         if not target:raise RuntimeError('Tutorial viewport is no longer available.')
         win,area,region=target
-        if self.scene and win.scene==self.scene:return target
-        if self.scene:self.leave()
-        with bpy.context.temp_override(window=win,area=area,region=region):
-            if bpy.context.mode!='OBJECT':
-                raise RuntimeError('Exit Edit Mode before opening the demonstration.')
-        self.original=win.scene
-        self.window_id=window_id;self.area_id=area_id
-        self.scene=bpy.data.scenes.new('exCAMple | Teacher demonstration')
-        view=area.spaces.active.region_3d
-        self.view=(view.view_location.copy(),view.view_distance,view.view_rotation.copy(),view.view_perspective,
-                   area.spaces.active.show_region_toolbar)
-        win.scene=self.scene
-        area.spaces.active.show_region_toolbar=True
-        view.view_location=(0,0,1)
-        view.view_distance=9
+        if self.scene is not None and win.scene!=self.scene:
+            raise RuntimeError('Return to the scene containing the tutorial.')
+        if self.scene is None:
+            self.scene=win.scene;self.window_id=window_id;self.area_id=area_id
+            self.offset=Vector((0,0,0));self.display_key=None
+            self.frame=None;self.did_frame=False
         return target
     def stop_voice(self):
         if self.speech and self.speech.poll() is None:
@@ -106,120 +92,63 @@ class Teacher:
             except OSError as exc:
                 self.audio_error=str(exc);self.audio_phase='failed';return False
         return False
-    def update_focus(self,p,area,focus_override=None):
-        """Smooth geometry-aware framing; no camera jumps during explanations."""
-        view=area.spaces.active.region_3d
-        key=(p['index'],focus_override or p['stage'],self.applied)
-        frame=p['step']['frames'][-1 if self.applied else 0]
-        if key!=self.focus_key:
-            self.focus_key=key
-            vertices=[Vector(v) for v in frame['vertices']]
-            low=Vector(tuple(min(v[i] for v in vertices) for i in range(3)))
-            high=Vector(tuple(max(v[i] for v in vertices) for i in range(3)))
-            span=max(1.,(high-low).length)
-            overall=(low+high)/2
-            selected=Vector(engine.selected_centroid(frame))
-            teaching=p['step'].get('teaching',{})
-            if focus_override in ('overview','tool') or (not focus_override and (p['stage'] in ('TOOL','WHY') or teaching.get('focus')=='overview')):
-                center=overall;distance=span*1.9
-            elif focus_override=='none':
-                self.focus_to=None;return
-            else:
-                center=selected;distance=max(span*1.1,1.5)
-            self.focus_from=(view.view_location.copy(),view.view_distance)
-            self.focus_to=(center,distance)
-            self.focus_time=time.monotonic()
-        if self.focus_to:
-            t=min(1.,max(0.,(time.monotonic()-self.focus_time)/.65))
-            t=t*t*(3-2*t)
-            view.view_location=self.focus_from[0].lerp(self.focus_to[0],t)
-            view.view_distance=self.focus_from[1]*(1-t)+self.focus_to[1]*t
-            if t>=1:self.focus_to=None
     def focus_pending(self):
-        return self.focus_to is not None and time.monotonic()-self.focus_time<.65
+        return False
+
     def leave(self):
         self.stop_voice()
-        if not self.scene:return
-        target=self.target(self.window_id,self.area_id)
-        scene=self.scene;obj=self.object
-        if target:
-            win,area,region=target
-            if win.scene==scene:
-                with bpy.context.temp_override(window=win,area=area,region=region):
-                    if bpy.context.mode!='OBJECT':bpy.ops.object.mode_set(mode='OBJECT')
-                win.scene=self.original
-                if self.view:
-                    v=area.spaces.active.region_3d
-                    v.view_location,v.view_distance,v.view_rotation,v.view_perspective=self.view[:4]
-                    area.spaces.active.show_region_toolbar=self.view[4]
-        # Never delete user-created objects. Keep the scene if they added any.
-        if not any(w.scene==scene for w in bpy.context.window_manager.windows):
-            if obj and obj.name in bpy.data.objects:
-                if len(scene.objects)==1 and not self.manual:
-                    mesh=obj.data
-                    bpy.data.objects.remove(obj,do_unlink=True)
-                    if mesh.users==0:bpy.data.meshes.remove(mesh)
-            if not scene.objects:bpy.data.scenes.remove(scene)
+        # This reference owns no Blender scene, object, mesh, selection or Undo state.
         self.__init__()
-    def _checkpoint(self,frame):
-        obj=self.object
-        if obj and obj.mode!='OBJECT':bpy.ops.object.mode_set(mode='OBJECT')
-        mesh=bpy.data.meshes.new('Teacher checkpoint')
-        mesh.from_pydata(frame['vertices'],[],frame['faces']);mesh.update()
-        if obj is None:
-            obj=bpy.data.objects.new('Teacher | Native modeling',mesh)
-            self.scene.collection.objects.link(obj);self.object=obj
-        else:
-            old=obj.data;obj.data=mesh
-            if old.users==0:bpy.data.meshes.remove(old)
-        for other in bpy.context.selected_objects:other.select_set(False)
-        obj.select_set(True);bpy.context.view_layer.objects.active=obj
-        bpy.ops.object.mode_set(mode='EDIT')
-        bpy.ops.mesh.select_all(action='DESELECT')
+
+    def _place(self,lesson_bounds,area):
+        lo,hi=lesson_bounds
+        span=max(1.,max(hi[i]-lo[i] for i in range(3)))
+        right=0.;left=0.
+        for obj in self.scene.objects:
+            if obj.type!='MESH':continue
+            try:
+                xs=[(obj.matrix_world @ Vector(v)).x for v in obj.bound_box]
+                right=max(right,max(xs));left=min(left,min(xs))
+            except (ReferenceError,ValueError):pass
+        self.offset=Vector((right-lo[0]+span*.65,0,0))
+        if not self.did_frame:
+            view=area.spaces.active.region_3d
+            end=hi[0]+self.offset.x
+            view.view_location=((left+end)/2,(lo[1]+hi[1])/2,(lo[2]+hi[2])/2)
+            view.view_distance=max(view.view_distance,(end-left)*1.65,span*2.8)
+            self.did_frame=True
+
+    def _display(self,frame,key,bounds,area):
+        if not self.did_frame:self._place(bounds,area)
+        self.display_key=key;self.frame=frame
+
+    def bounds(self,lesson):
+        frames=[s['frames'][j] for s in lesson['steps'] for j in (0,-1)]
+        return ([min(v[i] for f in frames for v in f['vertices']) for i in range(3)],
+                [max(v[i] for f in frames for v in f['vertices']) for i in range(3)])
+
     def overview(self,lesson,window_id,area_id):
-        """Show the completed reconstruction in the real teacher scene before teaching."""
         win,area,region=self.enter(window_id,area_id)
         frame=lesson['steps'][-1]['frames'][-1]
-        p={'index':-1,'stage':'OVERVIEW','step':{'frames':[frame]}}
-        with bpy.context.temp_override(window=win,area=area,region=region):
-            if self.step!=-1:
-                self._checkpoint(frame)
-                bpy.ops.object.mode_set(mode='OBJECT')
-                self.step=-1;self.applied=True;self.tool_active=False
-                self.last_fraction=-1;self.focus_key=None
-            self.update_focus(p,area,'overview')
+        self.lesson_bounds=self.bounds(lesson)
+        self._display(frame,('overview',),self.lesson_bounds,area)
+        self.step=-1;self.applied=True;self.tool_active=False
         area.tag_redraw()
-        return p
+        return {'index':-1,'stage':'OVERVIEW','step':{'frames':[frame]}}
 
     def update(self,p,window_id,area_id,allow_tool=True,focus_override=None):
         win,area,region=self.enter(window_id,area_id)
-        with bpy.context.temp_override(window=win,area=area,region=region):
-            step=p['step'];fraction=p['fraction']
-            reset=self.step!=p['index'] or fraction<self.last_fraction-.001
-            if reset:
-                self._checkpoint(step['frames'][0])
-                self.step=p['index'];self.applied=False;self.tool_active=False
-                self.selected=False;self.tool_attempted=False
-            if allow_tool and not self.tool_attempted:
-                self.tool_attempted=True
-                # Set the real active workspace tool, highlighting its native toolbar button.
-                ident=TOOL_IDS.get(step['operator'])
-                self.tool_id=ident
-                if ident:
-                    try:
-                        result=bpy.ops.wm.tool_set_by_id(name=ident,space_type='VIEW_3D')
-                        active=bpy.context.workspace.tools.from_space_view3d_mode('EDIT_MESH',create=False)
-                        self.tool_active='FINISHED' in result and bool(active and active.idname==ident)
-                    except Exception:self.tool_active=False
-            if allow_tool and fraction>=.16 and not self.selected:
-                if step['operator']=='mesh.intersect_boolean':native_compiler._prepare_boolean(step['args'])
-                else:native_compiler._select(self.object,step['select'])
-                self.selected=True
-            if allow_tool and fraction>=.55 and not self.applied:
-                if self.object.mode!='EDIT':raise RuntimeError('Teacher demonstration is not in Edit Mode.')
-                if step['operator']=='mesh.intersect_boolean':native_compiler._execute_boolean(step['args'])
-                else:native_compiler._apply_builtin(step['operator'],step['args'],1.)
-                self.applied=True
-            self.last_fraction=fraction
-            self.update_focus(p,area,focus_override)
+        step=p['step'];self.step=p['index']
+        self.tool_id=TOOL_IDS.get(step['operator'])
+        # The learner owns the real active tool. Never switch it or inject input.
+        self.tool_active=False
+        self.applied=p['fraction']>=.79
+        sample=p['sample']
+        frame=step['frames'][sample]
+        if not hasattr(self,'lesson_bounds'):
+            vs=[v for f in step['frames'] for v in f['vertices']]
+            self.lesson_bounds=([min(v[i] for v in vs) for i in range(3)],
+                                [max(v[i] for v in vs) for i in range(3)])
+        self._display(frame,(p['index'],sample),self.lesson_bounds,area)
+        self.last_fraction=p['fraction']
         area.tag_redraw()
