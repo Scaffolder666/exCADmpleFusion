@@ -645,6 +645,13 @@ def _hud_state():
     _init_follow_selection()
     p=engine.position(S['lesson'],S['elapsed']) if S['lesson'] else None
     chapters=engine.design_decisions(spec)
+    ops=spec.get('steps',[])
+    for d in chapters:
+        # Timeline card chips: the native operations realizing this decision.
+        members=ops[d['start']:d['end']+1]
+        d['tools']=[m.get('tool') or m.get('operator','') for m in members]
+        d['operator']=next((m.get('operator','') for m in members if m.get('teaching',{}).get('emphasis','key')=='key'),
+                           members[0].get('operator','') if members else '')
     op_index=p['index'] if p else S['hud_index']
     overview=bool(S.get('overview_active'))
     return {'ready':bool(S['lesson']), 'playing':S['playing'],
@@ -666,6 +673,14 @@ def _hud_state():
             'skipped':sorted(FOLLOW.skipped),'feedback':FOLLOW.feedback,
             'observed_seconds':FOLLOW.observed_seconds,'preview':PREVIEW,
             'opacity':FOLLOW.opacity,'callouts':FOLLOW.callouts,'overlay':OVERLAY}
+
+
+def _hud_icon(x,y,size,operator):
+    """Chapter card icon: Blender's real icon of the decision's key tool."""
+    _toolbar_entries(bpy.context)
+    tool_id=teacher.TOOL_IDS.get(operator)
+    letter={'mesh.subdivide':'S','mesh.intersect_boolean':'B'}.get(operator,'•')
+    _tool_icon(x,y,size,tool_id,size/64,letter)
 
 
 def _hud_target(context):
@@ -690,7 +705,7 @@ def _draw_hud():
     gpu.state.blend_set('ALPHA')
     try:
         hud.dpi=_dpi()
-        hud.draw(ctx.region.width,ctx.region.height,_hud_state(),_rect,_font,_measure,_rrect)
+        hud.draw(ctx.region.width,ctx.region.height,_hud_state(),_rect,_font,_measure,_rrect,_hud_icon)
     finally:
         gpu.state.blend_set('NONE')
 
@@ -1043,6 +1058,9 @@ def _hud_action(context,area,region,action,value):
                 bpy.ops.view3d.excad_native_import('INVOKE_DEFAULT')
         elif action=='TEACHER_VIEW':
             _teacher_view(area)
+        elif action=='SPEED_SET':
+            speeds=viewport_hud.SPEEDS
+            _apply_floating_action({'action':'SPEED','value':speeds[round(float(value)*(len(speeds)-1))]})
         elif action=='SPEED':
             current=float(context.window_manager.excadmple_speed)
             speeds=viewport_hud.SPEEDS
