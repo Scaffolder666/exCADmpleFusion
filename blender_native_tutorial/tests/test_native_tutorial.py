@@ -120,9 +120,13 @@ class AuthoredNativeTutorialTests(unittest.TestCase):
         self.assertNotIn('step.get(',panel)
         self.assertNotIn('stage',panel)
         self.assertNotIn('why_source',panel)
-        self.assertIn('EXCAD_OT_transport',panel)
-        self.assertIn('excadmple_scrub',panel)
-        self.assertIn('excadmple_speed',panel)
+        self.assertIn('EXCAD_OT_open_floating',panel)
+        self.assertNotIn('EXCAD_OT_transport',panel)
+        self.assertNotIn('excadmple_scrub',panel)
+        self.assertNotIn('excadmple_speed',panel)
+        self.assertIn('floating_player.PlayerBridge',source)
+        self.assertIn('_jump_to_step',source)
+        self.assertIn('_following_index',source)
         draw=source.split('def _draw_2d():',1)[1].split('\ndef _start_in_context',1)[0]
         for word in ('TOOL','SELECT','OPERATE','PARAMETER','WHY'):
             self.assertIn(word,draw)
