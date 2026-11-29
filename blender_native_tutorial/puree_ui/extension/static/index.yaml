@@ -69,6 +69,17 @@ app:
               continue_step:
                 class: button
                 text: Continue
+            assistance_actions:
+              class: row
+              apply_step:
+                class: button
+                text: Apply step...
+              overlay:
+                class: button
+                text: Side by side
+              concept:
+                class: button
+                text: Design reason
             selection:
               class: row
               all:
