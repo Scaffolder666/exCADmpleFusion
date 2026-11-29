@@ -133,6 +133,12 @@ def _apply_builtin(op,args,fraction):
     elif op=='transform.resize':
         value=tuple(1+(float(n)-1)*fraction for n in args['value'])
         result=bpy.ops.transform.resize(value=value,orient_type='GLOBAL')
+    elif op=='mesh.intersect_boolean':
+        # The selected closed cube is the operand, unselected mesh the target.
+        bpy.ops.mesh.select_all(action='DESELECT')
+        bpy.context.tool_settings.mesh_select_mode=(False,False,True)
+        bpy.ops.mesh.primitive_cube_add(size=2,location=tuple(args['cutter_center']),scale=tuple(float(n)/2 for n in args['cutter_size']))
+        result=bpy.ops.mesh.intersect_boolean(operation=args['operation'],use_self=False,solver='EXACT')
     elif op=='mesh.subdivide':
         result=bpy.ops.mesh.subdivide(number_cuts=int(args.get('number_cuts',1)))
     else:
