@@ -5,7 +5,7 @@ import subprocess
 import json
 from pathlib import Path
 from . import native_tutorial as backend, studio_store, studio_jobs
-bl_info={'name':'exCAMple Native','version':(1,14,0),'blender':(4,2,0),'category':'3D View'}
+bl_info={'name':'exCAMple Native','version':(1,15,0),'blender':(4,2,0),'category':'3D View'}
 _picker=None
 _current_job=None
 _notice=''
@@ -107,6 +107,8 @@ def _open_player(context,ident):
     backend.FOLLOW.set_mode('WATCH')
     backend.S['studio_mode']=False
     backend.S['studio_player']=True
+    backend.S['overview_active']=True;backend.S['overview_hold']=None
+    backend.S['teaching_beat']=None;backend.S['callout_button']=None
     if backend.S['hud_open'] and backend._hud_target(context):
         backend.S['hud'].scroll=0;backend.S['hud'].last_active=None
         backend.S['visible']=True
@@ -119,6 +121,7 @@ def _open_player(context,ident):
         if 'CANCELLED' in result:raise RuntimeError('Could not open player.')
     if context.area and context.area.type=='VIEW_3D':
         context.area.spaces.active.show_region_ui=False
+    backend._play()
     backend._redraw()
 
 
