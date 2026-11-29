@@ -1,0 +1,14 @@
+library_card:
+  class: library_card
+  thumb:
+    class: thumb
+    text: "◇"
+    passive: true
+  title:
+    class: card_title
+    text: Model
+    passive: true
+  status:
+    class: card_status
+    text: ""
+    passive: true
