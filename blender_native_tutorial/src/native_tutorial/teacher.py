@@ -46,7 +46,7 @@ class Teacher:
         if self.scene:self.leave()
         with bpy.context.temp_override(window=win,area=area,region=region):
             if bpy.context.mode!='OBJECT':
-                raise RuntimeError('Exit Edit Mode before starting Watch. Follow leaves your scene unchanged.')
+                raise RuntimeError('Exit Edit Mode before opening the demonstration.')
         self.original=win.scene
         self.window_id=window_id;self.area_id=area_id
         self.scene=bpy.data.scenes.new('exCAMple | Teacher demonstration')
@@ -84,6 +84,9 @@ class Teacher:
                                          stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
             self.audio_phase='render'
         except OSError as exc:self.audio_error=str(exc)
+    def voice_active(self):
+        # Read-only status for draw handlers; only the timer advances audio.
+        return self.audio_phase in ('render','play') and self.speech is not None and (self.audio_phase=='render' or self.speech.poll() is None)
     def voice_pending(self):
         if self.audio_phase=='failed':return False
         if not self.speech:return False
@@ -127,6 +130,7 @@ class Teacher:
             t=t*t*(3-2*t)
             view.view_location=self.focus_from[0].lerp(self.focus_to[0],t)
             view.view_distance=self.focus_from[1]*(1-t)+self.focus_to[1]*t
+            if t>=1:self.focus_to=None
     def focus_pending(self):
         return self.focus_to is not None and time.monotonic()-self.focus_time<.65
     def leave(self):
