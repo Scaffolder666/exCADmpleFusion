@@ -5,7 +5,7 @@ import subprocess
 import json
 from pathlib import Path
 from . import native_tutorial as backend, studio_store, studio_jobs
-bl_info={'name':'exCAMple Native','version':(1,11,0),'blender':(4,2,0),'category':'3D View'}
+bl_info={'name':'exCAMple Native','version':(1,12,0),'blender':(4,2,0),'category':'3D View'}
 _picker=None
 _current_job=None
 _notice=''
@@ -102,6 +102,8 @@ def _open_player(context,ident):
     result=bpy.ops.view3d.excad_native_import('EXEC_DEFAULT',filepath=entry['lesson'])
     if 'FINISHED' not in result:raise RuntimeError('Could not load tutorial.')
     backend.TEACHER.leave()
+    backend.TOUR=backend.guidance.Tour(studio_store.guide_seen(ident))
+    backend.S['guide_save']=lambda key:studio_store.guide_ack(ident,key)
     backend.FOLLOW.set_mode('WATCH')
     backend.S['studio_mode']=False
     backend.S['studio_player']=True
