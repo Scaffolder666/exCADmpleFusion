@@ -42,6 +42,17 @@ def analyze(source,out):
     vertices,triangles=shape.tessellate(max(.01,span*.012))
     points=[(float(v.x),float(v.y),float(v.z)) for v in vertices]
     if not points:raise ValueError('No tessellated geometry')
+    # Optional target geometry for comparison. Normalize the longest axis
+    # to four Blender units; preserve original millimetres in the summary.
+    if len(points)<=60000 and len(triangles)<=60000:
+        center=[(lo+hi)/2 for lo,hi in zip(summary['bounds_mm']['min'],summary['bounds_mm']['max'])]
+        factor=4/span
+        mesh={'vertices':[[round((p[i]-center[i])*factor,6) for i in range(3)] for p in points],
+              'faces':[list(t) for t in triangles],
+              'scale_mm_per_unit':span/4}
+        (out/'reference.json').write_text(json.dumps(mesh,separators=(',',':')),encoding='utf8')
+        summary['normalized_reference']={'longest_axis_blender_units':4,'mm_per_blender_unit':span/4}
+        (out/'geometry.json').write_text(json.dumps(summary,indent=2),encoding='utf8')
     def project(p):
         x,y,z=p
         return ((x-y)*.7071,(x+y)*.4082-z*.8165,(x+y+z)*.57735)
@@ -72,16 +83,28 @@ def ai_draft(summary,context,out):
         return {'status':'analyzed','message':'STEP analyzed. Configure EXCAM_AI_ENDPOINT and EXCAM_AI_MODEL to generate an AI draft.'}
     if not endpoint.startswith('https://') and not endpoint.startswith(('http://127.0.0.1:','http://localhost:')):
         raise ValueError('AI endpoint must use HTTPS (or local loopback HTTP)')
-    system="""You are an expert Blender modeling instructor. Use the provided B-rep
-summary to propose a plausible Blender-native reconstruction from an empty scene.
-Do not claim to recover the original design history. Never output executable code.
-Return a JSON object with title, assumptions, and steps (array). Each step has
-title, native Blender operator identifier, user-facing tool name, shortcut,
-selection instruction, numerical parameters, expected geometry change, and
-optional teaching_note. Include teaching_note only for important decisions,
-explain tool choice and benefits. Identify inferred explanations vs user-provided
-context. Explicitly mark uncertain or unsupported geometry. The output is a draft,
-not a verified reconstruction. Do not suggest non-native proprietary tools."""
+    system="""You are an expert Blender modeling instructor. From the B-rep summary
+propose a plausible reconstruction using a restricted set of real Blender operations.
+Never claim original design history, never output executable code. Return JSON with
+format "excadmple.native-ops.v1", title, description, base {"kind":"cube"} or
+{"kind":"plane"}, steps array (1-20). Every step has unique id, title, tool,
+shortcut, mode "EDIT_MESH", select, operator, args, duration (2-120 seconds),
+optional why, and why_source "ai-inferred" if why is present.
+Available operators and arguments:
+mesh.extrude_region_move {"distance": number} (global Z);
+mesh.bevel {"offset": positive number,"segments": integer 1-16};
+mesh.inset {"thickness": positive number,"depth": number};
+transform.translate {"value":[x,y,z]};
+transform.rotate {"angle": radians,"orient_axis":"X" or "Y" or "Z"};
+transform.resize {"value":[x,y,z]} (scale factors);
+mesh.subdivide {"number_cuts": integer 1-4}.
+Selectors: top_face, bottom_face, front_face, back_face, left_face, right_face,
+all_faces, all_verts, all_edges, highest_edges. Cube and plane start at size 2.
+Use normalized target geometry with longest axis 4 Blender units. Give inferred
+teaching notes only for key decisions, clearly identify assumptions. If the
+target cannot be plausibly reconstructed using these operations, return a
+description of the limitation and steps as an empty array. Do not fabricate
+an executable reconstruction or claim geometry matches the STEP."""
     payload={'model':model,'messages':[{'role':'system','content':system},
         {'role':'user','content':json.dumps({'geometry':summary,'optional_context':context})}],
         'response_format':{'type':'json_object'}}
@@ -92,11 +115,13 @@ not a verified reconstruction. Do not suggest non-native proprietary tools."""
     with urllib.request.urlopen(req,timeout=180) as res:
         response=json.load(res)
     draft=json.loads(response['choices'][0]['message']['content'])
-    if not isinstance(draft,dict) or not isinstance(draft.get('steps'),list) or not draft['steps']:
+    if not isinstance(draft,dict) or not isinstance(draft.get('steps'),list):
         raise ValueError('Model response did not contain a structured tutorial draft')
     if len(draft['steps'])>80:raise ValueError('Draft exceeds prototype step limit')
     (out/'draft.json').write_text(json.dumps(draft,ensure_ascii=False,indent=2),encoding='utf8')
-    return {'status':'draft','message':'AI draft saved. Native geometry reconstruction and validation are required before Play.'}
+    if draft['steps']:
+        (out/'candidate.json').write_text(json.dumps(draft,ensure_ascii=False,indent=2),encoding='utf8')
+    return {'status':'draft','message':'AI draft saved. Geometry correspondence is not verified.'}
 
 def main():
     p=argparse.ArgumentParser()
