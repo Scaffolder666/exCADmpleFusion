@@ -65,6 +65,7 @@ def save_context(value):
 def studio_command(context,action,value):
     global studio_selected,studio_message,from_library
     if action=='STUDIO_BROWSE':
+        print('[exCAMple] Studio: opening Blender file selector',flush=True)
         bpy.ops.view3d.excam_studio_file('INVOKE_DEFAULT')
     elif action=='STUDIO_SELECT':
         studio_selected=value
@@ -117,9 +118,12 @@ def open_studio(context):
     studio_message=''
     wm=context.window_manager
     wm.xwz_ui_conf_path='static/studio.yaml'
+    print('[exCAMple] Studio: parsing layout',flush=True)
     if not parse_space_config(wm.xwz_ui_conf_path):raise RuntimeError('Could not parse Studio UI')
+    print('[exCAMple] Studio: starting native UI',flush=True)
     with context.temp_override(area=context.area,region=region):
         result=bpy.ops.xwz.start_ui()
+    print('[exCAMple] Studio: start result',result,flush=True)
     if 'CANCELLED' in result or view is None:raise RuntimeError('Puree Studio did not start')
     if not bpy.app.timers.is_registered(tick):bpy.app.timers.register(tick,first_interval=.05)
     backend._redraw()
@@ -196,9 +200,12 @@ def open_player(context):
     if backend.S['lesson'] is None:backend.PREVIEW='FINAL'
     wm=context.window_manager
     wm.xwz_ui_conf_path='static/index.yaml'
+    print('[exCAMple] Player: parsing layout',flush=True)
     if not parse_space_config(wm.xwz_ui_conf_path):raise RuntimeError('Puree could not parse exCAMple UI')
+    print('[exCAMple] Player: starting native UI',flush=True)
     with context.temp_override(area=context.area,region=region):
         result=bpy.ops.xwz.start_ui()
+    print('[exCAMple] Player: start result',result,flush=True)
     if 'CANCELLED' in result or view is None:raise RuntimeError('Puree did not start or bind the UI; see Blender console')
     if backend.S['lesson'] is None and backend.S['worker'] is None:
         backend.S['autoplay']=False
