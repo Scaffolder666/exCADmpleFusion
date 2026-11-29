@@ -174,6 +174,7 @@ def _time_set(t):
     FOLLOW.index=-1
     if not S['lesson']:return
     TOUR.clear()
+    S['intro_pending']=False
     TEACHER.stop_voice()
     TEACHER.last_fraction=-1;TEACHER.step=None;TEACHER.focus_key=None
     S['teacher_seek']=True
@@ -253,10 +254,18 @@ def _tick():
     if S.get('studio_player') and S['hud_open'] and S['lesson'] and (S['playing'] or S.get('teacher_seek')):
         try:
             pos=engine.position(S['lesson'],S['elapsed'])
-            TEACHER.update(pos,S['window_id'],S['area_id'])
-            S['teacher_seek']=False
+            intro=bool(engine.decision_narration(S['lesson'],pos))
             if S['playing']:TEACHER.narrate(pos,float(bpy.context.window_manager.excadmple_speed),S['lesson'])
+            pending=intro and (not S['playing'] or TEACHER.voice_pending())
+            S['intro_pending']=pending
+            TEACHER.update(pos,S['window_id'],S['area_id'],allow_tool=not pending)
+            S['teacher_seek']=False
             if TEACHER.audio_error: S['status']=TEACHER.audio_error
+            # Freeze at the introduction itself, not merely its end boundary.
+            # No tool selection, mesh selection, or operation until speech ends.
+            if S['playing'] and pending:
+                S['last_tick']=time.monotonic()
+                _redraw();return .035
         except Exception as exc:
             TEACHER.stop_voice()
             S['teacher_seek']=False
@@ -524,6 +533,9 @@ def _hud_state():
             'title':str(spec.get('title','Design steps')),
             'steps':chapters, 'included':S['included'],
             'speaking':TEACHER.voice_active(), 'guide_waiting':bool(TOUR.waiting),
+            'intro_pending':bool(S.get('intro_pending')),
+            'guide_tool':p['step'].get('tool','Tool') if p and TEACHER.tool_active and p['stage']=='TOOL' else '',
+            'guide_geometry':bool(p and p['stage']=='SELECT'),
             'status':S['status'], 'error':S['error'],
             'mode':FOLLOW.mode,'waiting':FOLLOW.waiting,'completed':sorted(FOLLOW.completed),
             'skipped':sorted(FOLLOW.skipped),'feedback':FOLLOW.feedback,
@@ -824,7 +836,7 @@ def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
     """Nonmodal spotlight in the viewport. Blender draws its real active tool."""
     ctx=bpy.context
     if not (TEACHER.scene and ctx.window.scene==TEACHER.scene):return
-    if not (S['playing'] or TOUR.waiting):return
+    if S.get('intro_pending') or not (S['playing'] or TOUR.waiting):return
     region=ctx.region;W,H=region.width,region.height
     accent=(.30,.79,1,1)
     shade=(.015,.02,.035,.50 if TOUR.waiting else .25)
@@ -854,8 +866,16 @@ def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
                 if TOUR.waiting:
                     _rect(tx+5,0,max(0,W-tx-5),H,shade)
                     _rect(tx+2,0,4,H,accent)
-                ty=max(40,min(H-40,tools.y+tools.height/2-region.y))
-                arrow(tx+10,ty)
+                # Exact tool button is highlighted by Blender itself.
+                # Do not draw an arrow to a guessed button position.
+                label=step.get('tool','Native tool')
+                cx=tx+18;cy=max(12,H-84)
+                cw=min(330,W-cx-12)
+                if cw>=160:
+                    _rect(cx,cy,cw,66,(.075,.09,.12,.97))
+                    _rect(cx,cy,4,66,accent)
+                    _font(cx+13,cy+40,label[:36],18,accent)
+                    _font(cx+13,cy+18,'Look for the blue tool on the left.',14,(.96,.97,1,1))
         elif stage in ('SELECT','OPERATE','PARAMETER') and anchor:
             x,y=anchor.x,anchor.y
             if not (0<=x<=W and 0<=y<=H):return
