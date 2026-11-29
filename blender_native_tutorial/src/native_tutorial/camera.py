@@ -70,10 +70,10 @@ def focus_target(model_points,selected_points,kind,offset=(0,0,0)):
     sc,sr=sel if sel else (mc,mr)
     if kind=='chapter':
         # Whole artifact in view, slightly biased toward this decision's region.
-        center=_add(mc,_mul(_sub(sc,mc),.35));distance=mr*2.7
+        center=_add(mc,_mul(_sub(sc,mc),.35));distance=mr*4.0
     else:
         # Closer than the chapter view, but never so close that context is lost.
-        center=sc;distance=max(mr*1.2,min(sr*3.0,mr*2.2))
+        center=sc;distance=max(mr*2.0,min(sr*3.4,mr*3.2))
     return _add(center,tuple(offset)),max(.5,distance)
 
 

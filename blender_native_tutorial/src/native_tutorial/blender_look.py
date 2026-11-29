@@ -140,12 +140,13 @@ def learner_mode_hint(mode):
 # --- Toolbar slot estimate ---------------------------------------------------
 # Blender draws the single-column toolbar with ToolSelectPanelHelper: each tool
 # (or tool group) is one button of scale_y 1.75 UI units; separators start a new
-# aligned column. These constants are an ESTIMATE that must be checked on the
-# desktop; callers fall back to region-level guidance when unsupported.
-UI_UNIT=20.
-BUTTON_UNITS=1.75
-TOP_PAD=6.
-SEPARATOR_GAP=8.
+# aligned column. Constants calibrated against real Blender 5.3 toolbar pixels
+# (display scale 1.04: first button 9 px down, 35.6 px pitch, 6.4 px group
+# gap; predicted vs actual within 2 px). Re-check if Blender changes its
+# toolbar layout; callers fall back to region-level guidance when unsupported.
+BUTTON=34.2
+TOP_PAD=8.6
+SEPARATOR_GAP=6.1
 SINGLE_COLUMN_MAX=80.
 
 
@@ -155,7 +156,7 @@ def toolbar_slot(entries,tool_id,ui_scale,region_width):
     entries: toolbar items in order; None for a separator, otherwise a tuple of
     tool idnames sharing one button (a tool group)."""
     if not tool_id or ui_scale<=0 or region_width/ui_scale>SINGLE_COLUMN_MAX:return None
-    h=UI_UNIT*BUTTON_UNITS*ui_scale;y=TOP_PAD*ui_scale;started=False
+    h=BUTTON*ui_scale;y=TOP_PAD*ui_scale;started=False
     for entry in entries:
         if entry is None:
             if started:y+=SEPARATOR_GAP*ui_scale

@@ -59,8 +59,16 @@ class LookTests(unittest.TestCase):
         entries=[('builtin.select_box','builtin.select_circle'),('builtin.cursor',),None,
                  ('builtin.move',),('builtin.rotate',),None,('builtin.extrude_region','builtin.extrude_manifold'),('builtin.inset_faces',)]
         y,h=look['toolbar_slot'](entries,'builtin.extrude_region',1.,40)
-        self.assertEqual(h,35.)
-        self.assertEqual(y,6+4*35+2*8)
+        self.assertAlmostEqual(h,34.2)
+        self.assertAlmostEqual(y,8.6+4*34.2+2*6.1)
+    def test_toolbar_slot_matches_real_blender_53_pixels(self):
+        # Measured in Blender 5.3 at display scale 1.0417: Extrude tile top
+        # 353 px and Bevel 424 px below the toolbar region top.
+        entries=[('s',),('c',),None,('m',),('r',),('sc',),('t',),None,('a',),('me',),None,('cube',),None,
+                 ('builtin.extrude_region',),('builtin.inset_faces',),('builtin.bevel',)]
+        for tool,actual in (('builtin.extrude_region',353),('builtin.inset_faces',388),('builtin.bevel',424)):
+            y,_=look['toolbar_slot'](entries,tool,1.0417,58)
+            self.assertLess(abs(y-actual),3,tool)
         self.assertIsNone(look['toolbar_slot'](entries,'builtin.missing',1.,40))
         # Multi-column toolbars are not estimated; fall back to region cue.
         self.assertIsNone(look['toolbar_slot'](entries,'builtin.move',1.,200))
@@ -102,6 +110,26 @@ class WalkthroughTests(unittest.TestCase):
         self.assertNotIn('Scroll',attention['narration'](beat,True))
         t=Tour();self.assertEqual(t.check_key('d:b:TOOL','d'),'d:b:TOOL')
         t.acknowledge();self.assertIsNone(t.check_key('d:b:TOOL','d'))
+
+class OptionalTipTests(unittest.TestCase):
+    """Deeper layer: offered as a choice, spoken = shown only when chosen."""
+    def test_tip_text_is_the_disclosed_details(self):
+        beat=attention['presented_beat']({'id':'c','tool':'Intersect (Boolean)','operator':'mesh.intersect_boolean',
+                                          'tool_why':'Why.','tip':'Tip.','how':'How.'},'TOOL',None,True)
+        self.assertEqual(beat['details'][:2],['Tip.','How.'])
+        self.assertIn('Face ▸ Intersect (Boolean)',beat['details'][2])
+        self.assertEqual(attention['tip_text'](beat),' '.join(beat['details']))
+        self.assertNotIn('Tip.',attention['narration'](beat,True))
+    def test_quiet_cue_with_tip_stays_long_enough_to_choose(self):
+        quiet=attention['presented_beat']({'id':'b','tool':'Bevel','operator':'mesh.bevel'},'TOOL',None,False)
+        self.assertTrue(quiet['compact']);self.assertTrue(quiet['details'])
+        self.assertGreater(attention['minimum_dwell'](quiet),attention['minimum_dwell']({'compact':True}))
+    def test_tip_holds_and_next_resumes_in_controller(self):
+        tree=ast.parse((ROOT/'__init__.py').read_text(encoding='utf8'))
+        fns={n.name:ast.unparse(n) for n in tree.body if isinstance(n,ast.FunctionDef)}
+        self.assertIn("S['tip_hold'] = cue",fns['_toggle_tip'])
+        self.assertIn("TEACHER.spoken = cue",fns['_finish_tip'])
+        self.assertIn("S.get('tip_hold') == cue",fns['_tick'])
 
 class SpokenEqualsShownTests(unittest.TestCase):
     def test_card_shows_exactly_what_is_spoken(self):

@@ -182,7 +182,7 @@ def _time_set(t):
     TEACHER.stop_voice()
     TEACHER.last_fraction=-1;TEACHER.step=None;TEACHER.focus_key=None;TEACHER.gesture_key=None
     TEACHER.focus_to=None;TEACHER.teacher_mode='OBJECT'
-    S['followed']=None;S['follow_hint']=''
+    S['followed']=None;S['follow_hint']='';S['tip_hold']=None
     S['teacher_seek']=True
     S['elapsed']=max(0.0,min(float(t),engine.total_seconds(S['lesson'])))
     S['playing']=False
@@ -302,6 +302,12 @@ def _tick():
             focus=beat['target'] if beat else 'none'
             TEACHER.update(pos,S['window_id'],S['area_id'],focus_override=focus)
             S['teacher_seek']=False
+            if S['playing'] and S.get('tip_hold')==cue and beat:
+                # The learner chose the optional tip: speak it, show it, wait for Next.
+                TEACHER.narrate({'index':('tip',pos['index']),'stage':pos['stage']},
+                                float(bpy.context.window_manager.excadmple_speed),S['lesson'],
+                                text_override=attention.tip_text(beat))
+                S['last_tick']=time.monotonic();_redraw();return .035
             if S['playing']:
                 _request_teacher_focus(pos,decision,beat)
                 _follow_teacher_modes(pos)
@@ -699,7 +705,7 @@ def _hud_target(context):
 
 
 def _measure(value,size):
-    blf.size(0,size)
+    blf.size(0,max(6,size))
     return blf.dimensions(0,str(value))[0]
 
 
@@ -949,8 +955,29 @@ def _draw_viewport_pixels():
         if overlay:overlay()
 
 
+def _toggle_tip():
+    """Learner asked for (or dismissed) the optional tip on the current card."""
+    cue=S.get('card_more_cue')
+    if not S.get('card_more'):
+        S['card_more']=True;S['tip_hold']=cue
+        TEACHER.stop_voice()
+        S['playing']=True;S['last_tick']=time.monotonic()
+    else:
+        _finish_tip();S['card_more']=False
+
+
+def _finish_tip():
+    cue=S.get('tip_hold')
+    S['tip_hold']=None
+    if cue:
+        # The beat itself was already spoken; do not repeat it.
+        TEACHER.stop_voice();TEACHER.spoken=cue
+    S['playing']=True;S['last_tick']=time.monotonic()
+
+
 def _acknowledge_guide():
     S['callout_button']=None
+    if S.get('tip_hold'):_finish_tip()
     key=TOUR.acknowledge()
     if key and S.get('guide_save'):
         try:S['guide_save'](key)
@@ -1038,6 +1065,10 @@ def _hud_action(context,area,region,action,value):
     try:
         if action=='GUIDE_NEXT' and TOUR.waiting:
             _acknowledge_guide()
+        elif action=='GUIDE_NEXT' and S.get('tip_hold'):
+            _finish_tip()
+        elif action=='TIP':
+            _toggle_tip()
         elif action=='LIBRARY' and S.get('studio_player'):
             S['overview_active']=False;S['overview_hold']=None
             TOUR.clear()
@@ -1381,7 +1412,9 @@ def _illustration(rel):
             if 0<w<=4096 and 0<h<=4096 and len(raw)==w*h*4:
                 pixels=np.frombuffer(raw,dtype=np.uint8).astype(np.float32)/255.
                 buffer=gpu.types.Buffer('FLOAT',w*h*4,pixels)
-                result=(gpu.types.GPUTexture((w,h),format='RGBA8',data=buffer),w,h)
+                # Keep the source buffer alive with the texture: GPU backends
+                # may upload it after this call returns.
+                result=(gpu.types.GPUTexture((w,h),format='RGBA8',data=buffer),w,h,buffer)
     except Exception:result=None
     _TEX_CACHE[key]=result
     return result
@@ -1423,7 +1456,7 @@ def _tool_icon(x,y,size,tool_id,k,fallback=''):
     _rrect(x,y,size,size,8*k,(.24,.24,.24,1))
     name=(S.get('toolbar_icons') or {}).get(tool_id)
     geom=_icon_triangles(name) if name else None
-    if geom:
+    if geom and len(geom[0])>=3:
         pos,col=geom;pad=size*.14;inner=size-2*pad
         shader=gpu.shader.from_builtin('SMOOTH_COLOR')
         batch=batch_for_shader(shader,'TRIS',{'pos':[(x+pad+u*inner,y+pad+v*inner,0.) for u,v in pos],'color':col})
@@ -1462,7 +1495,7 @@ def _cursor(x,y,scale,outline,fill):
 
 
 def _font(x,y,value,size=12,color=(.93,.97,.99,1)):
-    blf.size(0,size)
+    blf.size(0,max(6,size))
     blf.color(0,*color)
     blf.position(0,x,y,0)
     blf.draw(0,str(value))
@@ -1643,6 +1676,7 @@ def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
     if not beat or TEACHER.scene is None:return
     if not (S['playing'] or TOUR.waiting or TEACHER.voice_active()):return
     target=beat.get('target','none')
+    if beat.get('details') and target=='none':target='tool'
     if target=='none' and beat.get('image'):target='overview'
     if target=='none':
         if S.get('attention_visible_since') is None:S['attention_visible_since']=time.monotonic()
@@ -1705,10 +1739,9 @@ def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
     cue=(p['index'],stage)
     if S.get('card_more_cue')!=cue:S['card_more']=False;S['card_more_cue']=cue
     details=list(beat.get('details',[]))
-    if tool_target and not TEACHER.tool_id:details.append(blender_look.tool_location(step.get('operator'),False,False))
     more=bool(details) and bool(S.get('card_more'))
-    detail_lines=[l for d in details for l in _wrap_px('• '+d,text_w,round(body*.85),3)] if more else []
-    more_button=bool(details) and not compact
+    detail_lines=[l for d in details for l in _wrap_px('• '+d,text_w,round(body*.85),8)] if more else []
+    more_button=bool(details)
     # Same words as the narration; silent beats fall back to a short prompt.
     turn=S.get('beat_turn','') or (attention.turn_text(beat,True) if waiting else '')
     turn_lines=_wrap_px(turn,text_w-8*k,round(body),2) if turn else []
@@ -1717,7 +1750,7 @@ def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
     picture=_illustration(beat.get('image')) if beat.get('image') else None
     pic_h=0;pic_lines=[]
     if picture:
-        _,pw,ph=picture
+        _,pw,ph=picture[:3]
         pic_h=min(text_w*ph/max(1,pw),(240 if compact else 300)*k)
         label=IMAGE_LABELS.get(beat.get('image_source'),'Illustration')
         if beat.get('image_source')=='web' and beat.get('image_credit'):label+=' · '+beat['image_credit']
@@ -1726,8 +1759,9 @@ def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
     ch+=(pic_h+14*k+len(pic_lines)*body*.95) if picture else 0
     ch+=len(hint_lines)*body*1.3+(8*k if hint_lines else 0)
     ch+=len(detail_lines)*body*1.2+(10*k if detail_lines else 0)
-    button=(150*k,56*k) if waiting else None
-    ch+=(max(button[1],40*k)+14*k) if (button or more_button) else 0
+    holding=S.get('tip_hold')==cue
+    button=(150*k,56*k) if (waiting or holding) else None
+    ch+=(max(button[1] if button else 0,40*k)+14*k) if (button or more_button) else 0
     ch+=pad
     panel=None
     if _hud_target(ctx) and S['hud']:panel,_,_=S['hud'].layout(W,H,_hud_state())
@@ -1780,7 +1814,7 @@ def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
                 y-=header_h
             y-=14*k
             if picture:
-                tex,pw,ph=picture;pw_draw=pic_h*pw/max(1,ph)
+                tex,pw,ph=picture[:3];pw_draw=pic_h*pw/max(1,ph)
                 px=cx+pad+(text_w-pw_draw)/2
                 _rrect(px-1.5*k,y-pic_h-1.5*k,pw_draw+3*k,pic_h+3*k,4*k,(.78,.80,.83,1))
                 _draw_texture(tex,px,y-pic_h,pw_draw,pic_h)
@@ -1804,7 +1838,7 @@ def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
                     y-=body*1.2;_font(cx+pad,y+body*.3,line,round(body*.85),(.30,.34,.40,1))
             S['callout_more']=None
             if more_button:
-                label=('Less  ‹' if more else 'More  ›');size=round(17*k)
+                label=('Hide tip' if more else 'Tip  ›');size=round(17*k)
                 mw=_measure(label,size)+28*k;mh=40*k
                 rect=(cx+pad,cy+pad+((56*k-mh)/2 if button else 0),mw,mh)
                 _rrect(rect[0]-1.5*k,rect[1]-1.5*k,mw+3*k,mh+3*k,mh/2+1.5*k,(.30,.39,.47,1))
@@ -2097,10 +2131,10 @@ class EXCAD_OT_open_floating(bpy.types.Operator):
             button=S.get('callout_button')
             more=S.get('callout_more')
             if event.value=='PRESS' and more and viewport_hud.contains(more,x,y):
-                S['card_more']=not S.get('card_more');S['callout_capture']=True
-                area.tag_redraw()
+                S['callout_capture']=True
+                _hud_action(context,area,region,'TIP',None)
                 return {'RUNNING_MODAL'}
-            if event.value=='PRESS' and TOUR.waiting and button and viewport_hud.contains(button,x,y):
+            if event.value=='PRESS' and (TOUR.waiting or S.get('tip_hold')) and button and viewport_hud.contains(button,x,y):
                 S['callout_capture']=True
                 _hud_action(context,area,region,'GUIDE_NEXT',None)
                 return {'RUNNING_MODAL'}

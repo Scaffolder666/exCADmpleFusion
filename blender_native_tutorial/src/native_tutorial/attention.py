@@ -4,12 +4,12 @@ No Blender API, persistence, mesh, or playback ownership. Durations are real
 seconds, independent of nominal modeling time and speed.
 """
 try:
-    from .blender_look import TOOL_TIERS as TIERS, TOOL_TIPS as TIPS
+    from .blender_look import TOOL_TIERS as TIERS, TOOL_TIPS as TIPS, MENU_PATHS
 except ImportError:  # loaded standalone (tests)
     import runpy as _runpy
     from pathlib import Path as _Path
     _look=_runpy.run_path(str(_Path(__file__).with_name('blender_look.py')))
-    TIERS,TIPS=_look['TOOL_TIERS'],_look['TOOL_TIPS']
+    TIERS,TIPS,MENU_PATHS=_look['TOOL_TIERS'],_look['TOOL_TIPS'],_look['MENU_PATHS']
 
 TOOL_COPY={
     'mesh.extrude_region_move':'Extend the selected region along the extrusion direction.',
@@ -36,7 +36,8 @@ def presented_beat(step,stage,scripted,first_use=True):
     if tier=='basic':return None
     name=step.get('tool') or 'Native operation'
     why=step.get('tool_why') or TOOL_COPY.get(op,'Apply this operation to the selected geometry.')
-    details=[t for t in (step.get('tip') or TIPS.get(op,''),step.get('how','')) if t]
+    details=[t for t in (step.get('tip') or TIPS.get(op,''),step.get('how',''),
+                         (MENU_PATHS[op]+'.') if op in MENU_PATHS else '') if t]
     teach=tier=='advanced' and first_use
     beat={'step_id':step.get('id',''),'phase':'TOOL','target':'tool','title':name,'caption':why,
           'speech':why if teach else '','details':details,
@@ -66,9 +67,17 @@ def display_text(beat):
     return beat.get('speech','').strip() or beat.get('caption','')
 
 
+def tip_text(beat):
+    """Optional deeper layer: spoken and shown only when the learner asks."""
+    return ' '.join((beat or {}).get('details',[]))
+
+
 def minimum_dwell(beat):
     if not beat:return 0.
-    return 1.15 if beat.get('compact') else 2.5
+    if beat.get('compact'):
+        # Leave time to notice the optional Tip before a quiet cue moves on.
+        return 2.2 if beat.get('details') else 1.15
+    return 2.5
 
 def after_speech_dwell(beat):
     return .8 if beat and not beat.get('compact') else 0.
