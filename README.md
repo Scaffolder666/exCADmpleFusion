@@ -1,3 +1,19 @@
+# New: Fusion-style Floating Player for Blender
+
+The Blender version now has a **separate movable player window**, not a fixed
+sidebar controller. Open it using **N → exCADmple → Open Floating Player**.
+It supports an arbitrary clickable operation list, clickable submoments
+Tool / Select / Operate / Parameter / Why, full/partial Follow selection,
+Play/Pause, back/next/repeat, timeline scrubbing, playback speed and Import.
+
+The actual expert operation preview, geometry and contextual reasoning
+remain in **the one real Blender 3D Viewport**, beside the learner's editable
+model. The N sidebar is now only the launcher.
+
+See [Blender installation and Floating Player guide](blender_native_tutorial/README.md).
+
+---
+
 # exCADmple — Native Blender Interactive Tutorial
 
 **Current canonical Blender implementation:** [Blender native tutorial source and installation](blender_native_tutorial/README.md).
