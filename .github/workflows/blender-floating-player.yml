@@ -1,0 +1,42 @@
+name: Blender floating player checks
+on:
+  push:
+    branches: [blender-native-interactive-tutorial]
+  workflow_dispatch:
+
+jobs:
+  bridge-and-addon:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compile Python sources
+        run: python -m compileall -q blender_native_tutorial/src/native_tutorial
+      - name: Validate JavaScript syntax
+        run: node --check blender_native_tutorial/src/native_tutorial/player.js
+      - name: Test native operation schema and detached player HTTP API
+        working-directory: blender_native_tutorial
+        run: python -m unittest discover -s tests -v
+      - name: Package Blender add-on including browser player assets
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile, ZIP_DEFLATED
+          root=Path('blender_native_tutorial/src/native_tutorial')
+          output=Path('exCADmple_Blender_Floating_Player.zip')
+          with ZipFile(output,'w',compression=ZIP_DEFLATED) as zipfile:
+              for item in sorted(root.iterdir()):
+                  if item.is_file() and item.suffix in {'.py','.json','.html','.js','.css'}:
+                      zipfile.write(item,'native_tutorial/'+item.name)
+          print(output,output.stat().st_size)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: excadmple-blender-floating-player
+          path: exCADmple_Blender_Floating_Player.zip
+          if-no-files-found: error
