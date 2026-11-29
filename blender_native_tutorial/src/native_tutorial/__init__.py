@@ -5,15 +5,15 @@ executed in an isolated background Blender process. All pedagogical cues
 and frames are drawn in one genuine Blender 3D viewport with POST_VIEW and
 POST_PIXEL. Learner edits use genuine native tools and their own Undo.
 
-The N sidebar is ONLY a playback controller and a lesson-import control.
+The N sidebar launches the native draggable viewport HUD; it contains no lesson content.
 The source operation history is authored JSON; no recorder is required.
 """
 bl_info={
     'name':'exCADmple: Native Blender Interactive Tutorial',
     'author':'exCADmple research prototype',
-    'version':(1,1,0),
+    'version':(1,2,0),
     'blender':(4,2,0),
-    'location':'3D View > Sidebar > exCADmple (playback controls)',
+    'location':'3D View > Sidebar > exCADmple > Open Floating Player',
     'description':'Native Blender operation walkthrough in the SAME viewport while you keep modeling',
     'category':'3D View',
 }
@@ -31,7 +31,7 @@ from bpy.props import EnumProperty, FloatProperty
 from gpu_extras.batch import batch_for_shader
 from bpy_extras.view3d_utils import location_3d_to_region_2d
 from mathutils import Vector
-from . import engine, floating_player
+from . import engine, viewport_hud
 from .starter import practice_mesh
 
 REF_OFFSET=(5.2,0.0,0.0)
@@ -42,7 +42,8 @@ S={
     'log_path':None,'compiled_path':None,'spec':None,'autoplay':False,
     'status':'Press Play to prepare the native operation walkthrough',
     'error':None,'changing_seek':False,
-    'bridge':None, 'included':None, 'spec_meta':None, 'pending_jump':None,
+    'included':None, 'spec_meta':None, 'pending_jump':None,
+    'hud':None, 'hud_token':0, 'hud_open':False, 'hud_index':0, 'hud_stage':'TOOL',
 }
 SHADER=None
 COLOR_FACES=(.17,.74,.81,.25)
@@ -142,6 +143,13 @@ def _play():
         _begin_compile()
         return
     if S['elapsed']>=engine.total_seconds(S['lesson']):S['elapsed']=0.0
+    current=engine.position(S['lesson'],S['elapsed'])['index']
+    if not S['included'][current]:
+        nxt=_following_index(current-1,1)
+        if nxt is None:nxt=_following_index(-1,1)
+        if nxt is None:return
+        _time_set(engine.step_start(S['lesson'],nxt))
+    S['autoplay']=False
     S['playing']=True
     S['visible']=True
     S['explore']=False
@@ -176,8 +184,9 @@ def _on_scrub(self,context):
 
 
 def _tick():
+    was_compiling=S['worker'] is not None
     _poll_compile()
-    _poll_floating_actions()
+    if was_compiling and S['worker'] is None:_redraw()
     if S['playing'] and S['lesson']:
         now=time.monotonic()
         delta=max(0.0,min(.12,now-S['last_tick']))
@@ -201,7 +210,6 @@ def _tick():
         if S['elapsed']>=engine.total_seconds(S['lesson']):S['playing']=False
         _slider_sync()
         _redraw()
-    _publish_player_state()
     return .035
 
 
@@ -245,14 +253,16 @@ def _jump_to_step(index, stage='TOOL'):
     steps = (S['lesson'] or S.get('spec_meta') or {}).get('steps', [])
     if not 0 <= index < len(steps):
         return
+    S['hud_index'],S['hud_stage']=index,stage
     if not S['lesson']:
         S['pending_jump'] = (index, stage)
+        S['autoplay']=False
         if S['worker'] is None:
             _begin_compile()
         return
     d = float(S['lesson']['steps'][index].get('duration', 10))
     frac = next(lo for name, lo, hi in engine.STAGES if name == stage)
-    _time_set(engine.step_start(S['lesson'], index) + d * frac)
+    _time_set(engine.step_start(S['lesson'], index) + d * (frac + 1e-7))
 
 
 def _following_index(start, direction):
@@ -292,28 +302,6 @@ def _apply_floating_action(msg):
         except (ValueError, TypeError):
             pass
         return
-    if action == 'IMPORT':
-        try:
-            content = engine.validate_spec(msg.get('lesson'))
-            encoded = __import__('json').dumps(content, ensure_ascii=False)
-            if len(encoded) > 1_500_000:
-                raise ValueError('Lesson exceeds import limit')
-            if S['worker'] is not None:
-                raise RuntimeError('Wait for current tutorial to compile before importing')
-            path = Path(bpy.utils.user_resource('CONFIG')) / 'excadmple' / 'native_tutorial'
-            path.mkdir(parents=True, exist_ok=True)
-            digest = hashlib.sha256(encoded.encode('utf-8')).hexdigest()[:16]
-            target = path / ('imported_' + digest + '.json')
-            target.write_text(encoded, encoding='utf-8')
-            S['spec']=target;S['spec_meta']=content;S['lesson']=None
-            S['included']=None;S['pending_jump']=None
-            S['playing']=False;S['elapsed']=0.0;S['autoplay']=False
-            S['status']='Imported lesson: '+str(content.get('title','Custom tutorial'))
-            S['error']=None
-            _begin_compile()
-        except Exception as exc:
-            S['error']='Import rejected: '+str(exc)
-        return
     if action == 'SEEK':
         try:
             value = float(msg.get('value'))
@@ -347,7 +335,7 @@ def _apply_floating_action(msg):
                 _jump_to_step(i)
         _play()
     elif action == 'PAUSE':
-        S['playing']=False
+        S['playing']=False;S['autoplay']=False
     elif action in ('NEXT','PREVIOUS') and S['lesson']:
         p=engine.position(S['lesson'],S['elapsed'])
         if action == 'NEXT':
@@ -364,60 +352,88 @@ def _apply_floating_action(msg):
         if S['lesson']:
             _time_set(0)
     elif action == 'EXPLORE' and S['lesson']:
-        S['playing']=False
+        S['playing']=False;S['autoplay']=False
         S['explore']=not S['explore']
     elif action == 'HIDE':
-        S['playing']=False
+        S['playing']=False;S['autoplay']=False
         S['visible']=False
     _redraw()
 
 
-def _poll_floating_actions():
-    bridge=S.get('bridge')
-    if bridge is None:
-        return
-    for msg in bridge.commands():
-        try:
-            _apply_floating_action(msg)
-        except Exception as exc:
-            S['error']='Player command failed: '+str(exc)
-
-
-def _publish_player_state():
-    bridge=S.get('bridge')
-    if bridge is None:
-        return
-    try:
-        spec = S['lesson'] or S.get('spec_meta')
-        if spec is None:
-            spec=engine.read_spec(_spec_path())
-            S['spec_meta']=spec
-        _init_follow_selection()
-        steps=spec.get('steps',[])
-        total=engine.total_seconds(spec)
-        p=engine.position(S['lesson'],S['elapsed']) if S['lesson'] else None
-        included=S['included'] or [False]*len(steps)
-        bridge.update({
-            'ready':bool(S['lesson']),
-            'playing':bool(S['playing']),
-            'visible':bool(S['visible']),
-            'elapsed':S['elapsed'],
-            'total':total,
-            'index':p['index'] if p else 0,
-            'stage':p['stage'] if p else 'TOOL',
+def _hud_state():
+    spec=S['lesson'] or S.get('spec_meta') or {'steps':[]}
+    _init_follow_selection()
+    p=engine.position(S['lesson'],S['elapsed']) if S['lesson'] else None
+    return {'ready':bool(S['lesson']), 'playing':S['playing'],
+            'autoplay':S['autoplay'] and S['worker'] is not None,
+            'explore':S['explore'], 'elapsed':S['elapsed'],
+            'total':engine.total_seconds(spec),
+            'index':p['index'] if p else S['hud_index'],
+            'stage':p['stage'] if p else S['hud_stage'],
             'speed':float(bpy.context.window_manager.excadmple_speed),
-            'title':str(spec.get('title') or 'Design steps'),
-            'steps':[{'title':step.get('title','Operation'),
-                      'tool':step.get('tool',''),
-                      'operator':step.get('operator',''),
-                      'duration':float(step.get('duration',10)),
-                      'follow':included[i] if i<len(included) else True}
-                     for i,step in enumerate(steps)],
-            'status':S['status'],
-            'error':S['error'],
-        })
+            'title':str(spec.get('title','Design steps')),
+            'steps':spec['steps'], 'included':S['included'],
+            'status':S['status'], 'error':S['error']}
+
+
+def _hud_target(context):
+    try:
+        return bool(S['hud_open'] and context.area and context.window and
+                    context.area.type=='VIEW_3D' and
+                    context.area.as_pointer()==S['area_id'] and
+                    context.window.as_pointer()==S['window_id'])
+    except (ReferenceError,AttributeError):return False
+
+
+def _measure(value,size):
+    blf.size(0,size)
+    return blf.dimensions(0,str(value))[0]
+
+
+def _draw_hud():
+    ctx=bpy.context
+    if not _hud_target(ctx) or not ctx.region or ctx.region.type!='WINDOW':return
+    hud=S['hud']
+    if hud is None:return
+    gpu.state.blend_set('ALPHA')
+    try:
+        hud.draw(ctx.region.width,ctx.region.height,_hud_state(),_rect,_font,_measure)
+    finally:
+        gpu.state.blend_set('NONE')
+
+
+def _draw_viewport_pixels():
+    _draw_2d()
+    _draw_hud()
+
+
+def _hud_action(context,area,region,action,value):
+    """UI dispatch runs only inside Blender's main-thread modal operator."""
+    try:
+        if action=='CLOSE':
+            S['hud_open']=False
+            _apply_floating_action({'action':'HIDE'})
+        elif action=='IMPORT_FILE':
+            with context.temp_override(area=area,region=region):
+                bpy.ops.view3d.excad_native_import('INVOKE_DEFAULT')
+        elif action=='SPEED':
+            current=float(context.window_manager.excadmple_speed)
+            speeds=viewport_hud.SPEEDS
+            nxt=next((s for s in speeds if s>current+.001),speeds[0])
+            _apply_floating_action({'action':'SPEED','value':nxt})
+        elif action=='PHASE':
+            _apply_floating_action({'action':'PHASE','index':value[0],'stage':value[1]})
+        elif action=='STEP':
+            _apply_floating_action({'action':'STEP','index':value})
+        elif action=='INCLUDE':
+            _init_follow_selection()
+            _apply_floating_action({'action':'INCLUDE','index':value,'value':not S['included'][value]})
+        else:
+            _apply_floating_action({'action':action,'value':value})
     except Exception as exc:
-        S['error']='Floating player data error: '+str(exc)
+        S['error']='HUD: '+str(exc)
+    finally:
+        _redraw()
 
 
 def _frame_data():
@@ -504,7 +520,7 @@ def _wrap(value,width=47,lines=3):
 
 
 def _draw_2d():
-    if not _view_is_target():return
+    if not _view_is_target() or S['explore']:return
     p=engine.position(S['lesson'],S['elapsed'])
     step=p['step'];frame=p['frame'];stage=p['stage']
     ctx=bpy.context;region=ctx.region
@@ -518,6 +534,16 @@ def _draw_2d():
     boxh=167 if stage=='WHY' else 145
     left=max(12,min(region.width-boxw-12,x0+33))
     bottom=max(65,min(region.height-boxh-22,y0+40))
+    # Keep contextual reasoning out from underneath the movable player
+    # whenever there is sufficient free viewport space.
+    if _hud_target(ctx) and S['hud']:
+        panel,_,_=S['hud'].layout(region.width,region.height,_hud_state())
+        hx,hy,hw,hh=panel
+        if left<hx+hw and left+boxw>hx and bottom<hy+hh and bottom+boxh>hy:
+            if hx-boxw-12>=12:left=hx-boxw-12
+            elif hx+hw+boxw+12<=region.width:left=hx+hw+12
+            elif hy-boxh-12>=12:bottom=hy-boxh-12
+            elif hy+hh+boxh+12<=region.height:bottom=hy+hh+12
     gpu.state.blend_set('ALPHA')
     try:
         # Strong spatial anchor on the actual selected geometry, not a side tutorial.
@@ -674,11 +700,15 @@ class EXCAD_OT_import(bpy.types.Operator):
             if S['worker'] is not None:
                 raise RuntimeError('Finish or cancel current native lesson compilation first')
             S['playing']=False;S['lesson']=None;S['elapsed']=0
+            S['hud_index']=0;S['hud_stage']='TOOL'
+            if S['hud']:S['hud'].scroll=0;S['hud'].last_active=None
             S['spec_meta']=engine.read_spec(self.filepath)
             S['included']=None;S['pending_jump']=None
             S['spec']=Path(self.filepath).resolve()
             S['autoplay']=False
             S['status']='Authored native operation lesson selected — Play to compile'
+            S['error']=None;S['explore']=False
+            _redraw()
             return {'FINISHED'}
         except Exception as e:
             self.report({'ERROR'},str(e));return {'CANCELLED'}
@@ -687,28 +717,95 @@ class EXCAD_OT_import(bpy.types.Operator):
 class EXCAD_OT_open_floating(bpy.types.Operator):
     bl_idname='view3d.excad_native_floating_player'
     bl_label='exCADmple: Open Floating Player'
-    bl_description='Open a separate movable player with direct navigation to any tutorial step'
+    bl_description='Open the draggable tutorial player directly inside the 3D Viewport'
     bl_options={'INTERNAL'}
+
+    @classmethod
+    def poll(cls,context):
+        return context.area is not None and context.area.type=='VIEW_3D'
+
     def execute(self,context):
         try:
+            if _hud_target(context):
+                S['hud'].collapsed=False
+                S['visible']=True
+                _redraw()
+                return {'FINISHED'}
             _start_in_context(context)
-            if S['spec_meta'] is None:
-                S['spec_meta']=engine.read_spec(_spec_path())
+            if S['spec_meta'] is None:S['spec_meta']=engine.read_spec(_spec_path())
             _init_follow_selection()
+            if S['hud'] is None:S['hud']=viewport_hud.PlayerHUD()
+            self.hud=S['hud']
+            self.hud.reset_input()
+            self.hud.collapsed=False
+            S['hud_token']+=1
+            self.token=S['hud_token']
+            S['hud_open']=True
+            context.window_manager.modal_handler_add(self)
             if S['lesson'] is None and S['worker'] is None:
                 S['autoplay']=False
-                _begin_compile()
-            if S['bridge'] is None:
-                S['bridge']=floating_player.PlayerBridge(
-                    Path(__file__).resolve().parent/'player.html')
-            _publish_player_state()
-            url=S['bridge'].open_window()
-            S['status']='Floating player opened: '+url.split('/player/')[0]
+                try:_begin_compile()
+                except Exception as exc:S['error']=str(exc)
             _redraw()
-            return {'FINISHED'}
+            return {'RUNNING_MODAL'}
         except Exception as error:
+            S['hud_open']=False
             self.report({'ERROR'},str(error))
             return {'CANCELLED'}
+
+    def modal(self,context,event):
+        if self.token!=S['hud_token']:
+            return {'CANCELLED','PASS_THROUGH'}
+        if not S['hud_open']:
+            # Eat only the release corresponding to the close button.
+            if self.hud.capture and event.type=='LEFTMOUSE' and event.value=='RELEASE':
+                self.hud.reset_input()
+                return {'FINISHED'}
+            if self.hud.capture and event.type=='MOUSEMOVE':
+                return {'RUNNING_MODAL'}
+            self.hud.reset_input()
+            return {'FINISHED','PASS_THROUGH'}
+        win=context.window
+        if not win or win.as_pointer()!=S['window_id']:
+            return {'PASS_THROUGH'}
+        area=next((a for a in win.screen.areas if a.as_pointer()==S['area_id']
+                   and a.type=='VIEW_3D'),None)
+        if area is None:
+            S['hud_open']=False;S['playing']=False;S['autoplay']=False;S['visible']=False
+            self.hud.reset_input()
+            return {'CANCELLED','PASS_THROUGH'}
+        region=next((r for r in area.regions if r.type=='WINDOW'),None)
+        if region is None:return {'PASS_THROUGH'}
+        x,y=event.mouse_x-region.x,event.mouse_y-region.y
+        # Never capture shortcuts, native modeling, or another editor.
+        # When dragging a HUD control, retain ownership until mouse release.
+        if not self.hud.capture:
+            if not (0<=x<region.width and 0<=y<region.height):
+                if self.hud.hover is not None:
+                    self.hud.hover=None;area.tag_redraw()
+                return {'PASS_THROUGH'}
+            # Overlapping N-sidebar/toolbar should keep their native input.
+            if any(r.type in ('UI','TOOLS','HEADER','TOOL_HEADER') and r.width>1 and r.height>1
+                   and r.x<=event.mouse_x<r.x+r.width and r.y<=event.mouse_y<r.y+r.height
+                   for r in area.regions):
+                return {'PASS_THROUGH'}
+        previous_hover=self.hud.hover
+        try:
+            consumed=self.hud.handle(event,x,y,region.width,region.height,_hud_state(),
+                                      lambda action,value:_hud_action(context,area,region,action,value))
+        except Exception as exc:
+            S['error']='HUD input: '+str(exc)
+            self.hud.reset_input()
+            area.tag_redraw()
+            return {'PASS_THROUGH'}
+        if consumed or previous_hover!=self.hud.hover:area.tag_redraw()
+        return {'RUNNING_MODAL'} if consumed else {'PASS_THROUGH'}
+
+    def cancel(self,context):
+        if getattr(self,'token',None)==S['hud_token']:
+            S['hud_open']=False;S['playing']=False;S['autoplay']=False;S['visible']=False
+            if S['hud']:S['hud'].reset_input()
+            _redraw()
 
 
 class EXCAD_PT_player(bpy.types.Panel):
@@ -721,11 +818,11 @@ class EXCAD_PT_player(bpy.types.Panel):
         l=self.layout
         l.operator(EXCAD_OT_open_floating.bl_idname,
                    text='Open Floating Player',icon='WINDOW')
-        l.label(text='Step list and transport in floating window')
+        l.label(text='Drag, resize and collapse in the viewport')
         if S['worker'] is not None:
             l.label(text='Compiling native Blender lesson...',icon='TIME')
         elif S['error']:
-            l.label(text='Player error; inspect floating window',icon='ERROR')
+            l.label(text='Player error; inspect viewport HUD',icon='ERROR')
 
 
 CLASSES=(EXCAD_OT_transport,EXCAD_OT_practice,EXCAD_OT_frame,EXCAD_OT_import,
@@ -734,6 +831,12 @@ CLASSES=(EXCAD_OT_transport,EXCAD_OT_practice,EXCAD_OT_frame,EXCAD_OT_import,
 
 @persistent
 def _file_loaded(_dummy):
+    S['hud_open']=False;S['hud_token']+=1;S['hud']=None
+    S['hud_index']=0;S['hud_stage']='TOOL';S['autoplay']=False
+    worker=S.get('worker')
+    if worker and worker.poll() is None:worker.terminate()
+    S['worker']=None
+    if S['log_handle']:S['log_handle'].close();S['log_handle']=None
     S['playing']=False;S['visible']=False;S['area_id']=None;S['window_id']=None
     S['elapsed']=0.0
     S['lesson']=None;S['spec']=None;S['spec_meta']=None
@@ -748,7 +851,7 @@ def register():
         name='Speed',min=.25,max=3,default=1)
     if not bpy.app.background:
         S['draw3d']=bpy.types.SpaceView3D.draw_handler_add(_draw_3d,(),'WINDOW','POST_VIEW')
-        S['draw2d']=bpy.types.SpaceView3D.draw_handler_add(_draw_2d,(),'WINDOW','POST_PIXEL')
+        S['draw2d']=bpy.types.SpaceView3D.draw_handler_add(_draw_viewport_pixels,(),'WINDOW','POST_PIXEL')
     if not bpy.app.timers.is_registered(_tick):
         bpy.app.timers.register(_tick,first_interval=.05,persistent=True)
     if _file_loaded not in bpy.app.handlers.load_post:
@@ -757,9 +860,9 @@ def register():
 
 def unregister():
     S['playing']=False;S['visible']=False
-    if S['bridge'] is not None:
-        S['bridge'].stop()
-        S['bridge']=None
+    S['hud_open']=False;S['hud_token']+=1
+    if S['hud']:S['hud'].reset_input()
+    S['hud']=None
     worker=S.get('worker')
     if worker and worker.poll() is None:
         worker.terminate()
