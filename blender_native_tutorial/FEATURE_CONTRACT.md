@@ -1,0 +1,141 @@
+# exCAMple — Feature contract and development baseline
+
+**Baseline:** native v1.16.1, branch `blender-puree-ui` (historical branch name), 2026-11-29.
+Code baseline: [4db6ad29](https://github.com/Scaffolder666/exCADmpleFusion/commit/4db6ad29b964887269dba0fb047df92bbe931f4f).
+This is the current interaction contract, not a claim that every item is runtime-verified. It supersedes conflicting older READMEs and design notes. Preserve feature IDs across releases.
+
+## Research scope
+
+exCAMple turns a shared STEP model and optional context into an interactive CAD tutorial about **how fabrication considerations influence design decisions**. Show how those decisions are realized through Blender's native modeling tools. Organize chapters by design decisions, not individual operators. The learner may model freely beside the tutorial.
+
+The geometry alone does not establish the original design history, designer's intent, fabrication method, or manufacturability. Label inferred explanations and manufacturing assumptions; do not fabricate dimensions, material properties, machine limits, or validated outcomes.
+
+## Change policy (binding for implementation and refactoring)
+
+- The following features are a protected baseline. A request to change one feature is not permission to remove, replace, weaken, or redesign another.
+- Before editing, identify the requested feature IDs, affected modules and dependencies. Read this contract and relevant code. Preserve the externally visible behavior of all other IDs.
+- If a requested change cannot coexist with a protected feature, explain the specific conflict and seek explicit user approval before making that behavioral change. Do not silently substitute a less capable implementation.
+- Internal refactoring is allowed only when behavior is preserved. Keep unrelated fixes and experiments separate; do not add extra UI, modes, buttons, or dependencies without a request.
+- Add or update regression coverage for the changed behavior and affected neighboring features. Run existing tests, and perform relevant Blender desktop checks when available. Report actual test outcomes and unverified areas; a commit, build, syntax check, or mock test is not desktop verification.
+- Update this contract only for expressly approved behavior changes or accurate implementation/verification status. A bug fix must restore, not redefine, a protected requirement.
+- Never delete or overwrite a learner's geometry, scene, file, settings, tutorial library, or API credential as part of playback, navigation, installation, migration, or testing.
+
+## Protected functional baseline
+
+Status notation: **S** = code path exists in baseline; **P** = partial/known limitation; **R** = required invariant with runtime verification pending. These are not pass/fail results. The latest build and complete interaction flow have not been independently exercised on a Mac by the coding agent.
+
+| ID | Feature | Behavior that must be preserved | Status |
+|---|---|---|---|
+| F01 | Native platform | Blender-native UI and execution; no Puree/Rust/ModernGL UI dependency, browser-based UI or new framework required. macOS file loading avoids the problematic Blender file browser. | S, desktop check pending |
+| F02 | Unified Studio / Player | One consistent draggable, resizable, collapsible floating HUD. Studio and Player are two views of it; Library returns to Studio. Sidebar is a launcher only. | S |
+| F03 | Minimal upload | Studio has Load STEP (.step/.stp), optional context (.txt/.json), Upload, and Tutorial Library. File picker and drag/drop paths supported by code. No exposed AI connection, manual authoring, practice-base or frame-reference controls. | S |
+| F04 | Automatic generation | Upload initiates STEP analysis, Gemini planning, schema validation and isolated native compilation. Successful tutorial is saved and opens Player automatically. Failure reports the issue, not a fake successful tutorial. | S/P: arbitrary STEP reconstruction and full geometry validation not solved |
+| F05 | Persistent library | Ready tutorials, including the built-in Phone Stand, remain available across sessions; selecting a tutorial opens it. Return and reopen without losing learner work or saved tutorials. | S |
+| F06 | Short opening | Show complete reconstructed geometry and give a concise 25–45-word overview of artifact, use and fabrication context/assumption. Play automatically on opening. Overview is selectable again. | S; prompt target, not a strict length guarantee for older lessons |
+| F07 | Decision chapters | Group ordered operations into fabrication-related design decisions; clicking any chapter starts it immediately, clicking again replays it. Prev/Next move between chapters; Play/Pause, timeline, speed, Library remain. No Repeat or Watch/Follow UI. | S |
+| F08 | Persistent reasoning | Current chapter's readable, scrollable fabrication rationale remains in the main HUD, including while paused; show provenance for inferred reasoning. Do not put transient instructional prompts or confirmation buttons here. | S |
+| F09 | Fabrication-first AI | Explain cause, geometric consequence and relevant manufacturing trade-off. Use supplied process/material/constraints; otherwise label assumptions. Routine operations are grouped and demonstrated quietly. Do not revert to general design or a tutorial organized around software tools. | S/P: generated content needs evaluation |
+| F10 | Native modeling results | Use allowlisted actual Blender operators in isolated background Blender to compile ordered geometry samples; foreground displays those results. Do not replace them with hand-authored fake geometry animation or inject learner input. | S/P: foreground is reference playback, not live native teacher Edit Mode |
+| F11 | Tool attention | Show which Blender tool is used, where to find it, and shortcut if available. Arrow/bracket points at a relevant visible toolbar region or an explicitly separate teacher cue if the tool is unavailable in current mode. Do not claim a guessed pixel is a particular icon. | P: exact individual native button coordinates/highlight not implemented |
+| F12 | Interaction demonstration | Virtual teacher cursor shows movement from tool area to geometry, click/select, drag/push/transform where applicable, parameters, confirmation and changing geometry. Keep learner cursor independent. | P: generated illustrative gestures, not actual modal event replay; some paths are approximations |
+| F13 | Anchored visual guidance | At meaningful teaching beats, use geometry highlight/spotlight, visible arrow and local explanatory bubble next to the referent. Avoid covering player or learner work where possible. Ordinary operations get compact cues, not full spotlight every time. | S/P: latest restored arrows/callouts need desktop checks |
+| F14 | Camera guidance | Overview and important geometry should be clearly framed; selective smooth focus supports attention, not repetitive camera jumps. Never hijack learner navigation while modeling. | P: initial framing exists; selective automatic focus was disabled during learner-isolation refactor and needs a safe solution |
+| F15 | Coherent teaching script | Bind meaningful spoken explanation, highlighted referent, view, operation and result into one teaching beat. Explain before the relevant change or review its result; do not mechanically speak every tool or phase. Wait for actual audio completion before automatically advancing. | S/P: macOS say/afplay, timing and camera integration need runtime verification |
+| F16 | First-visit guidance | For selected consequential beats, local bubble contains Next after narration, not the main player. Acknowledgements persist per tutorial/cue. Replay proceeds automatically for acknowledged cues. No obligatory clicks for routine operations. | S |
+| F17 | Learner autonomy / isolation | User and tutorial coexist in the same viewport. Learner can add/edit/delete their own objects, change mode/tool, orbit and use Undo independently at any tutorial position. Seeking, replay, close, library switch and generation never alter their modeling state. | R: source-level isolation implemented; desktop regression is release-critical |
+| F18 | Readability / input | Larger readable UI and buttons, independently scrollable reasoning, movable panel. Clicks outside HUD/local Next pass through to Blender. No incidental mouse capture, duplicate entry points, or unrelated controls. | S/P: small-window and Retina fit need testing |
+| F19 | Local configuration and persistence | Gemini API key configured once locally, never stored in Git or shown in Studio. Existing library, generation cache and confirmations survive upgrades; no hidden credential or data deletion. | S |
+| F20 | Packaging and compatibility | Build/install native extension; stable extension ID maintained; syntax checks, registered regression tests and fresh-process backend import check. Legacy files may exist but are not the active UI. | S; no claim that all tests have passed on this exact revision |
+
+**Do not reintroduce by default:** manual teacher recording/authoring, exposed AI settings, separate incompatible Studio UI, Watch/Follow or Repeat controls, mandatory explanations for each operation, destructive live teacher scene changes, Puree, or arbitrary AI-generated executable Python.
+
+## Code ownership and boundaries
+
+All paths below are relative to `blender_native_tutorial/`. This is the current module map, not a promise of completed modularization. `src/native_tutorial/__init__.py` still coordinates multiple concerns; keep its interfaces stable while extracting them in future explicitly scoped refactors.
+
+| Module | Owns | Features / dependencies |
+|---|---|---|
+| `puree_ui/native_extension.py` | Studio actions, macOS picker/drop, upload entry, library-to-player transitions, registration | F01–F06, F19; calls store/jobs/backend |
+| `puree_ui/extension/studio_store.py` | Persistent library, local files and seen-cue acknowledgements | F03–F05, F16, F19 |
+| `puree_ui/extension/studio_jobs.py` | Worker orchestration, credentials, isolated compile, ready callback, coarse dimensional check | F04, F10, F19 |
+| `puree_ui/extension/step_worker.py` | B-rep/STEP analysis and Gemini system prompt; structured lesson generation | F04, F06, F09, F15 |
+| `src/native_tutorial/engine.py` | Lesson validation, operation timeline, design-decision grouping, geometry helpers | F06–F10, F15; pure logic |
+| `src/native_tutorial/teaching.py` | Teaching script validation, meaningful beat selection, cue keys, wait conditions | F09, F13–F16; pure logic |
+| `src/native_tutorial/guidance.py` | First-visit / repeat acknowledgement state | F16; pure logic |
+| `src/native_tutorial/native_compiler.py`, `compiler_cli.py` | Native operator allowlist execution and samples in isolated Blender | F10, F17; never execute teacher ops in learner scene |
+| `src/native_tutorial/teacher.py` | Reference frame state, offset/framing, virtual gesture timing, speech rendering/playback | F10, F12, F14–F17; no learner object/scene/tool/selection mutation |
+| `src/native_tutorial/viewport_hud.py` | Shared Studio/Player layout, transport, reasoning, scrolling, drag/resize and hit testing | F02, F03, F05–F08, F18 |
+| `src/native_tutorial/__init__.py` | Blender integration, clock/transport, draw handlers, modal routing, visual cues | F07, F10–F18; coordinates, not an excuse to couple features |
+| `src/native_tutorial/lesson.json`, `starter.py` | Built-in Phone Stand baseline fixture and geometry | F06–F10, F12–F16 |
+| `puree_ui/build_native.py`, `build.py` | Native packaging, install, tests and local configuration | F01, F19–F20 |
+
+### Interfaces to preserve
+
+1. **Generation → playback:** structured, validated lesson containing overview, base, ordered steps, decisions and teaching scripts. Decisions partition steps; scripts reference operation IDs and phases. Keep older saved lessons readable or provide a non-destructive migration.
+2. **Compiler → reference:** compiled native geometry frames and metadata are read-only input to playback. The compiler runs in an isolated process.
+3. **Player → teaching:** transport selects semantic chapters; teaching selects cues, narration and confirmation. The visual layer must not redefine the timeline or write learner geometry.
+4. **HUD → controller:** semantic commands and shared layout/hit testing. Contextual Next acknowledges the local teaching cue, not the next chapter.
+5. **Teacher → learner:** read-only observation/projection in the learner viewport. Only the learner's own input or an explicitly requested modeling command may mutate learner CAD data. Legacy commands that do mutate data must never be invoked by automatic playback.
+6. **Storage → generation/player:** local stable IDs, ready/error states, saved lesson paths and acknowledgement keys; no automatic deletion on navigation or update.
+
+### Suggested future extraction (not implemented or authorized by this document)
+
+When an actual change requires it, separate the existing coordinator into playback controller, reference renderer, gesture renderer, attention/callout renderer, and input router. Keep semantic state machines pure where possible. Do not reorganize the repository or rename the historical `puree_ui` path as part of a feature fix. Extract one responsibility at a time with before/after regression checks; preserve all public behavior and install commands.
+
+## Regression gate
+
+The native builder invokes these existing pure-Python tests before packaging:
+
+| Test | Scope |
+|---|---|
+| `puree_ui/test_playback_clock.py` | Phase/audio gating and decision grouping |
+| `puree_ui/test_guidance.py` | First-time acknowledgement and replay |
+| `puree_ui/test_teaching.py` | Script validity and meaningful teaching beats |
+| `puree_ui/test_player_hud.py` | HUD controls, overview and scaled layout |
+| `puree_ui/test_learner_isolation.py` | Source-level guards against teacher mutation, native compiler presence |
+
+Run all five from repository root, e.g.:
+
+```bash
+for f in blender_native_tutorial/puree_ui/test_{playback_clock,guidance,teaching,player_hud,learner_isolation}.py; do
+  python3 "$f" || exit 1
+done
+```
+
+These are necessary but insufficient. They do not prove GPU rendering, actual geometry correctness, audio playback, UI coexistence or native modal/Undo behavior.
+
+### Desktop acceptance checklist (run after changes that affect interaction)
+
+- [ ] Fresh install/update launches Library without crash or legacy duplicate panel; load files via buttons and drop; no exposed AI settings.
+- [ ] Phone Stand opens directly into a short final-model overview; select 01/02/03 and reselect same chapter; Play/Pause/Prev/Next/seek/speed and Library behave as specified.
+- [ ] All three fabrication-oriented decisions have matching readable rationale; ordinary operations remain quiet; actual visible selection, drag and geometry result agree.
+- [ ] Tool arrow points to a valid region/cue in Object and Edit Mode; geometry arrow, spotlight and bubble are visible, legible and do not unnecessarily cover learner workspace.
+- [ ] First viewing: narration finishes, local Next appears on important cues and continues the same decision. Replay and reopen: acknowledged cues do not block; no Next in main HUD.
+- [ ] Long narration finishes without truncation or overlap. Camera/focus does not prevent independent learner interaction.
+- [ ] **Critical isolation test:** start a lesson, jump to decision 03, create a learner Cube in Object Mode, change its dimensions and name, jump to 01, replay, pause, switch Library and reopen. Cube and edits remain. Repeat with an existing mesh in Edit Mode (add geometry, select, change tool, Undo); verify topology, active selection/mode, scene and Undo history are not overwritten by teacher playback.
+- [ ] While tutorial plays, model with Blender tools, orbit/zoom and use keyboard shortcuts; unrelated mouse and keyboard events are not swallowed.
+- [ ] With valid Gemini credentials, upload a simple STEP and optional TXT/JSON, verify generated script and native compilation, auto-open and persistent library. Try a malformed input and unsupported geometry: failures are explicit. Verify no key appears in logs or files committed to Git.
+- [ ] Reinstall without losing saved tutorials, acknowledgement history, or credentials.
+
+Use the built-in Phone Stand as a stable regression fixture; do not casually replace its semantic teaching behaviors just to make a new test pass. Add representative cases for complex geometry or new operations separately.
+
+## Known gaps — not approved feature removals
+
+- Exact per-icon toolbar hitboxes and true mouse-event replay are not implemented. Current visual cue is region-level and generated, not a recording.
+- Safe selective camera framing during a learner's own modeling is still unresolved.
+- STEP-to-native reconstruction is limited to the operation and selector whitelist. Current dimensional comparison is not shape equivalence, fabrication validation, or original feature history recovery.
+- Pure Python and source checks are not proof of real Blender/macOS execution. v1.16.1 has code changes committed, but no independent desktop pass reported for the complete baseline.
+- Previous generated lessons may retain older design reasoning; re-generation is needed for the revised prompt. Do not automatically overwrite them.
+
+## Change report template
+
+```text
+Request:
+Target feature IDs:
+Protected neighboring features:
+Files changed and why:
+Behavior changes approved by user:
+Regression tests run / outcomes:
+Desktop checks performed / remaining:
+Known limitations or unintended effects:
+```
