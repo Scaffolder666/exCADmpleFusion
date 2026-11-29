@@ -108,7 +108,7 @@ class Teacher:
     def update_focus(self,p,area):
         """Smooth geometry-aware framing; no camera jumps during explanations."""
         view=area.spaces.active.region_3d
-        key=(p['index'],p['stage'])
+        key=(p['index'],p['stage'],self.applied)
         frame=p['step']['frames'][-1 if self.applied else 0]
         if key!=self.focus_key:
             self.focus_key=key
@@ -118,7 +118,8 @@ class Teacher:
             span=max(1.,(high-low).length)
             overall=(low+high)/2
             selected=Vector(engine.selected_centroid(frame))
-            if p['stage'] in ('TOOL','WHY'):
+            teaching=p['step'].get('teaching',{})
+            if p['stage'] in ('TOOL','WHY') or teaching.get('focus')=='overview':
                 center=overall;distance=span*1.9
             else:
                 center=selected;distance=max(span*.85,1.5)
