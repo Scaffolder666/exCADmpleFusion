@@ -14,7 +14,7 @@ $muted: #a9b4bf;
 }
 .player {
   position: absolute; left: 72px; top: 64px;
-  width: 366px; height: 470px;
+  width: 366px; height: 570px;
   display: flex; flex-direction: column;
   background-color: $surface;
   border: 1px solid #4e5862;
@@ -59,3 +59,5 @@ $muted: #a9b4bf;
 .footer { flex-direction: row; height: 18px; flex-shrink: 0; gap: 5px; }
 .status { flex-grow: 1; font-size: 10px; color: $muted; white-space: nowrap; text-overflow: ellipsis; }
 .resize { width: 20px; height: 18px; background-color: $raised; text-align: center; font-size: 11px; color: $muted; }
+
+.instruction { height: 27px; flex-shrink: 0; font-size: 11px; color: #e9c27f; white-space: nowrap; text-overflow: ellipsis; }
