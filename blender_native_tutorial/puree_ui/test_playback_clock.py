@@ -39,11 +39,13 @@ class DecisionTests(unittest.TestCase):
         chapters=core['design_decisions'](self.lesson)
         self.assertEqual([(d['start'],d['end']) for d in chapters],[(0,0),(1,2)])
         self.assertEqual(core['decision_index'](self.lesson,2),1)
-    def test_only_chapter_end_is_narrated(self):
+    def test_only_chapter_start_is_narrated(self):
         speak=core['decision_narration']
-        self.assertEqual(speak(self.lesson,{'index':0,'stage':'TOOL'}),'')
+        self.assertEqual(speak(self.lesson,{'index':0,'stage':'TOOL'}),'Stable base')
         self.assertEqual(speak(self.lesson,{'index':1,'stage':'WHY'}),'')
-        self.assertEqual(speak(self.lesson,{'index':2,'stage':'WHY'}),'Keep phone in place')
+        self.assertEqual(speak(self.lesson,{'index':1,'stage':'TOOL'}),'Keep phone in place')
+        self.assertEqual(speak(self.lesson,{'index':2,'stage':'TOOL'}),'')
+        self.assertEqual(speak(self.lesson,{'index':2,'stage':'WHY'}),'')
     def test_reject_out_of_order(self):
         self.lesson['decisions'][1]['step_ids']=['c','b']
         with self.assertRaises(ValueError):core['validate_decisions'](self.lesson)
