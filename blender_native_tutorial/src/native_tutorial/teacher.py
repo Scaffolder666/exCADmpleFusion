@@ -4,6 +4,8 @@ The compiled first frame is a seek checkpoint only. Each demonstrated operation
 is executed once through the original Blender operator in the visible Edit Mode.
 """
 import bpy
+import sys
+import subprocess
 from . import native_compiler
 
 TOOL_IDS={
@@ -20,6 +22,7 @@ class Teacher:
         self.step=None;self.applied=False;self.tool_active=False
         self.window_id=None;self.area_id=None
         self.last_fraction=-1;self.view=None
+        self.speech=None;self.spoken=None;self.manual=False
     def target(self,window_id,area_id):
         for win in bpy.context.window_manager.windows:
             if win.as_pointer()!=window_id:continue
@@ -48,7 +51,25 @@ class Teacher:
         view.view_location=(0,0,1)
         view.view_distance=9
         return target
+    def stop_voice(self):
+        if self.speech and self.speech.poll() is None:self.speech.terminate()
+        self.speech=None;self.spoken=None
+    def narrate(self,p,speed=1):
+        if sys.platform!='darwin':return
+        key=(p['index'],p['stage'])
+        if key==self.spoken:return
+        self.stop_voice();self.spoken=key
+        step=p['step'];stage=p['stage']
+        text={'TOOL':step.get('tool_why') or step.get('why',''),
+              'SELECT':step.get('selection_why') or 'Select the '+step.get('select','geometry').replace('_',' '),
+              'OPERATE':step.get('how') or step.get('tool','Execute the operation'),
+              'PARAMETER':'Set the parameters as shown.',
+              'WHY':step.get('why','')}[stage]
+        if text:
+            try:self.speech=subprocess.Popen(['/usr/bin/say','-r',str(int(175*max(.5,min(2,speed)))),'--',text],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            except OSError:pass
     def leave(self):
+        self.stop_voice()
         if not self.scene:return
         target=self.target(self.window_id,self.area_id)
         scene=self.scene;obj=self.object
@@ -65,7 +86,7 @@ class Teacher:
         # Never delete user-created objects. Keep the scene if they added any.
         if not any(w.scene==scene for w in bpy.context.window_manager.windows):
             if obj and obj.name in bpy.data.objects:
-                if len(scene.objects)==1:
+                if len(scene.objects)==1 and not self.manual:
                     mesh=obj.data
                     bpy.data.objects.remove(obj,do_unlink=True)
                     if mesh.users==0:bpy.data.meshes.remove(mesh)
@@ -103,7 +124,7 @@ class Teacher:
                         active=bpy.context.workspace.tools.from_space_view3d_mode('EDIT_MESH',create=False)
                         self.tool_active='FINISHED' in result and bool(active and active.idname==ident)
                     except Exception:self.tool_active=False
-            if fraction>=.20 and not self.selected:
+            if fraction>=.16 and not self.selected:
                 native_compiler._select(self.object,step['select'])
                 self.selected=True
             if fraction>=.55 and not self.applied:
