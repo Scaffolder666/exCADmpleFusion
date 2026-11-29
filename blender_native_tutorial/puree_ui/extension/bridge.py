@@ -88,6 +88,7 @@ def open_player(context):
     target=(context.window.as_pointer(),context.area.as_pointer())
     active=True
     backend.S['puree_open']=True
+    if backend.S['lesson'] is None:backend.PREVIEW='FINAL'
     wm=context.window_manager
     wm.xwz_ui_conf_path='static/index.yaml'
     if not parse_space_config(wm.xwz_ui_conf_path):raise RuntimeError('Puree could not parse exCAMple UI')
@@ -112,6 +113,8 @@ def close_player():
         backend.S['puree_open']=False
         backend.S['puree_bounds']=None
         if was_active:
+            backend.FOLLOW.waiting=False
+            backend.PREVIEW=None
             backend.S['playing']=False
             backend.S['autoplay']=False
             backend.S['visible']=False
