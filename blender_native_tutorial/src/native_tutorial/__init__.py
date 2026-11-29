@@ -1089,16 +1089,17 @@ def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
             if target in ('geometry','result'):spotlight(lx,ly,rx-lx,ry-ly)
             # Overview uses the whole model without covering it with a box.
             ax=max(12,min(W-12,ax));ay=max(12,min(H-12,ay))
-        cw=min(475,max(200,W-32));title=beat.get('title') or step.get('title','')
+        compact=tool_target and not scripted and step.get('teaching',{}).get('emphasis')=='routine'
+        cw=min(320 if compact else 475,max(170,W-32));title=beat.get('title') or step.get('title','')
         caption=beat.get('caption','')
         if tool_target:
             shortcut=step.get('shortcut','')
             where='Mesh Edit Mode · Toolbar area' if tools else 'Mesh Edit Mode · F3 tool search'
             caption=where+(' · '+shortcut if shortcut else '')+('. '+caption if caption else '.')
-            if not tools:caption+=' Your active tool stays unchanged.'
-        lines=_wrap(caption,max(15,int((cw-26)/9.5)),8)
+            if not tools and not compact:caption+=' Your active tool stays unchanged.'
+        lines=_wrap(caption,max(15,int((cw-26)/(8.5 if compact else 9.5))),4 if compact else 8)
         button=bool(TOUR.waiting)
-        ch=64+len(lines)*25+(53 if button else 0)
+        ch=(48+len(lines)*21 if compact else 64+len(lines)*25)+(53 if button else 0)
         # Place bubble beside the referent, away from the persistent HUD.
         panel=None
         if _hud_target(ctx) and S['hud']:panel,_,_=S['hud'].layout(W,H,_hud_state())
@@ -1117,8 +1118,8 @@ def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
         _rect(cx-2,cy-2,cw+4,ch+4,(.02,.03,.04,.85))
         _rect(cx,cy,cw,ch,(.09,.11,.14,.99))
         _rect(cx,cy+ch-4,cw,4,accent)
-        _font(cx+13,cy+ch-32,title[:42],22,ink)
-        for i,line in enumerate(lines):_font(cx+13,cy+ch-58-i*25,line,19,ink)
+        _font(cx+13,cy+ch-(25 if compact else 32),title[:42],18 if compact else 22,ink)
+        for i,line in enumerate(lines):_font(cx+13,cy+ch-(44 if compact else 58)-i*(21 if compact else 25),line,16 if compact else 19,ink)
         if button:
             rect=(cx+cw-126,cy+10,114,38)
             _rect(*rect,(.12,.49,.76,1))
