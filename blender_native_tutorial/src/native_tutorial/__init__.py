@@ -31,7 +31,8 @@ from bpy.props import EnumProperty, FloatProperty
 from gpu_extras.batch import batch_for_shader
 from bpy_extras.view3d_utils import location_3d_to_region_2d
 from mathutils import Vector
-from . import engine, viewport_hud
+from . import engine, viewport_hud, follow_session
+import bmesh
 from .starter import practice_mesh
 
 REF_OFFSET=(5.2,0.0,0.0)
@@ -45,6 +46,10 @@ S={
     'included':None, 'spec_meta':None, 'pending_jump':None,
     'hud':None, 'hud_token':0, 'hud_open':False, 'hud_index':0, 'hud_stage':'TOOL',
 }
+FOLLOW=follow_session.FollowSession()
+PREVIEW=None
+PREVIEW_RETURN=None
+LAST_OBSERVE=0.0
 SHADER=None
 COLOR_FACES=(.17,.74,.81,.25)
 COLOR_SELECTED=(1.0,.62,.13,.72)
@@ -158,6 +163,10 @@ def _play():
 
 
 def _time_set(t):
+    global PREVIEW
+    PREVIEW=None
+    FOLLOW.waiting=False
+    FOLLOW.index=-1
     if not S['lesson']:return
     S['elapsed']=max(0.0,min(float(t),engine.total_seconds(S['lesson'])))
     S['playing']=False
@@ -183,10 +192,54 @@ def _on_scrub(self,context):
     _time_set(context.window_manager.excadmple_scrub*engine.total_seconds(S['lesson']))
 
 
+def _learner_sample():
+    """Read a bounded edit-mesh signature; never edit the learner's scene."""
+    try:
+        wm=bpy.context.window_manager
+        win=next((w for w in wm.windows if w.as_pointer()==S['window_id']),None)
+        if win is None:return 0,None,None
+        obj=win.view_layer.objects.active
+        ops=wm.operators
+        op=ops[-1] if len(ops) else None
+        token=(op.as_pointer(),op.bl_idname) if op else None
+        if not obj or obj.type!='MESH' or obj.mode!='EDIT':return 0,None,token
+        bm=bmesh.from_edit_mesh(obj.data)
+        if not bm.is_valid:return 0,None,token
+        # Coordinate checksum includes transforms; selection alone cannot pass.
+        # Limit cost on large imported meshes.
+        n=len(bm.verts)
+        stride=max(1,n//2048)
+        coords=tuple(tuple(round(float(c),5) for c in v.co)
+                     for i,v in enumerate(bm.verts) if i%stride==0)
+        signature=(n,len(bm.edges),len(bm.faces),hash(coords))
+        return obj.as_pointer(),signature,token
+    except (ReferenceError,RuntimeError,AttributeError):
+        return 0,None,None
+
+
+def _observe_follow(now):
+    global LAST_OBSERVE
+    if not S.get('puree_open') or not S['lesson'] or FOLLOW.mode!='FOLLOW':
+        return
+    if now-LAST_OBSERVE<.1:return
+    LAST_OBSERVE=now
+    p=engine.position(S['lesson'],S['elapsed'])
+    oid,sig,op=_learner_sample()
+    if FOLLOW.index!=p['index']:
+        FOLLOW.enter(p['index'],oid,sig,op,now)
+    if FOLLOW.observe(oid,sig,op,p['step']['operator'],now):
+        if FOLLOW.waiting:
+            FOLLOW.waiting=False
+            S['playing']=True
+            S['last_tick']=now
+        _redraw()
+
+
 def _tick():
     was_compiling=S['worker'] is not None
     _poll_compile()
     if was_compiling and S['worker'] is None:_redraw()
+    _observe_follow(time.monotonic())
     if S['playing'] and S['lesson']:
         now=time.monotonic()
         delta=max(0.0,min(.12,now-S['last_tick']))
@@ -196,6 +249,15 @@ def _tick():
         old=engine.position(S['lesson'],S['elapsed'])
         S['elapsed']=min(engine.total_seconds(S['lesson']),S['elapsed']+delta*speed)
         current=engine.position(S['lesson'],S['elapsed'])
+        boundary=current['index']!=old['index'] or S['elapsed']>=engine.total_seconds(S['lesson'])
+        if boundary and S.get('puree_open') and FOLLOW.mode=='FOLLOW':
+            if FOLLOW.index==old['index'] and FOLLOW.gate():
+                S['elapsed']=max(0.,engine.step_start(S['lesson'],old['index'])+
+                                 float(old['step'].get('duration',10))-.001)
+                S['playing']=False
+                _slider_sync()
+                _redraw()
+                return .035
         if current['index']!=old['index']:
             _init_follow_selection()
             if not S['included'][current['index']]:
@@ -291,6 +353,32 @@ def _frame_workspace():
 
 def _apply_floating_action(msg):
     action = msg.get('action')
+    global PREVIEW,PREVIEW_RETURN
+    if action=='MODE':
+        mode=msg.get('value')
+        FOLLOW.set_mode(mode)
+        FOLLOW.index=-1
+        PREVIEW=None
+        S['explore']=mode=='FREEFORM'
+        if mode=='FREEFORM':S['playing']=False;S['autoplay']=False
+        _redraw();return
+    if action=='CONTINUE':
+        if FOLLOW.waiting:
+            FOLLOW.bypass()
+            S['playing']=True;S['last_tick']=time.monotonic()
+        _redraw();return
+    if action=='PREVIEW':
+        mode=msg.get('value')
+        if mode not in ('CURRENT','STEP','FINAL',None):return
+        PREVIEW=None if mode==PREVIEW else mode
+        S['visible']=True
+        _redraw();return
+    if action=='OPACITY':
+        FOLLOW.opacity=max(0.,min(1.,float(msg.get('value',1.))))
+        _redraw();return
+    if action=='CALLOUTS':
+        FOLLOW.callouts=not FOLLOW.callouts
+        _redraw();return
     if action == 'FRAME':
         _frame_workspace()
         return
@@ -324,8 +412,11 @@ def _apply_floating_action(msg):
                 S['included'][i]=msg['value']
         return
     if action == 'PLAY':
+        if FOLLOW.waiting:FOLLOW.bypass()
+        PREVIEW=None
         _play()
     elif action == 'PAUSE':
+        FOLLOW.waiting=False
         S['playing']=False;S['autoplay']=False
     elif action in ('NEXT','PREVIOUS') and S['lesson']:
         p=engine.position(S['lesson'],S['elapsed'])
@@ -340,12 +431,14 @@ def _apply_floating_action(msg):
         _jump_to_step(p['index'])
         _play()
     elif action == 'RESTART':
+        FOLLOW.reset()
         if S['lesson']:
             _time_set(0)
     elif action == 'EXPLORE' and S['lesson']:
         S['playing']=False;S['autoplay']=False
         S['explore']=not S['explore']
     elif action == 'HIDE':
+        FOLLOW.waiting=False;PREVIEW=None
         S['playing']=False;S['autoplay']=False
         S['visible']=False
     _redraw()
@@ -364,7 +457,11 @@ def _hud_state():
             'speed':float(bpy.context.window_manager.excadmple_speed),
             'title':str(spec.get('title','Design steps')),
             'steps':spec['steps'], 'included':S['included'],
-            'status':S['status'], 'error':S['error']}
+            'status':S['status'], 'error':S['error'],
+            'mode':FOLLOW.mode,'waiting':FOLLOW.waiting,'completed':sorted(FOLLOW.completed),
+            'skipped':sorted(FOLLOW.skipped),'feedback':FOLLOW.feedback,
+            'observed_seconds':FOLLOW.observed_seconds,'preview':PREVIEW,
+            'opacity':FOLLOW.opacity,'callouts':FOLLOW.callouts}
 
 
 def _hud_target(context):
@@ -430,6 +527,10 @@ def _hud_action(context,area,region,action,value):
 def _frame_data():
     if not S['lesson']:return None
     p=engine.position(S['lesson'],S['elapsed'])
+    if PREVIEW=='STEP':
+        step=p['step'];p=dict(p,frame=step['frames'][-1])
+    elif PREVIEW=='FINAL':
+        p=dict(p,frame=S['lesson']['steps'][-1]['frames'][-1])
     return p,engine.triangles(p['frame'])
 
 
@@ -445,7 +546,8 @@ def _batch(kind,positions,color):
     shader=_shader()
     batch=batch_for_shader(shader,kind,{'pos':vertices})
     shader.bind()
-    shader.uniform_float('color',color)
+    opacity=FOLLOW.opacity if S.get('puree_open') else 1.
+    shader.uniform_float('color',(*color[:3],color[3]*opacity))
     batch.draw(shader)
 
 
@@ -512,6 +614,7 @@ def _wrap(value,width=47,lines=3):
 
 def _draw_2d():
     if not _view_is_target() or S['explore']:return
+    if S.get('puree_open') and (not FOLLOW.callouts or PREVIEW is not None):return
     p=engine.position(S['lesson'],S['elapsed'])
     step=p['step'];frame=p['frame'];stage=p['stage']
     ctx=bpy.context;region=ctx.region
@@ -692,6 +795,7 @@ class EXCAD_OT_import(bpy.types.Operator):
             engine.read_spec(self.filepath)
             if S['worker'] is not None:
                 raise RuntimeError('Finish or cancel current native lesson compilation first')
+            FOLLOW.reset()
             S['playing']=False;S['lesson']=None;S['elapsed']=0
             S['hud_index']=0;S['hud_stage']='TOOL'
             if S['hud']:S['hud'].scroll=0;S['hud'].last_active=None
@@ -834,6 +938,8 @@ CLASSES=(EXCAD_OT_transport,EXCAD_OT_practice,EXCAD_OT_frame,EXCAD_OT_import,
 
 @persistent
 def _file_loaded(_dummy):
+    global PREVIEW
+    PREVIEW=None;FOLLOW.reset()
     S['hud_open']=False;S['hud_token']+=1;S['hud']=None
     S['hud_index']=0;S['hud_stage']='TOOL';S['autoplay']=False
     worker=S.get('worker')
