@@ -30,6 +30,7 @@ class Teacher:
         self.speech=None;self.spoken=None;self.manual=False
         self.audio_dir=None;self.audio_file=None;self.audio_phase=None;self.audio_error=None
         self.focus_key=None;self.focus_from=None;self.focus_to=None;self.focus_time=0
+        self.tool_id=None
     def target(self,window_id,area_id):
         for win in bpy.context.window_manager.windows:
             if win.as_pointer()!=window_id:continue
@@ -65,14 +66,14 @@ class Teacher:
         if self.audio_dir:
             self.audio_dir.cleanup();self.audio_dir=None
         self.audio_file=None
-    def narrate(self,p,speed=1):
+    def narrate(self,p,speed=1,lesson=None):
         if sys.platform!='darwin':return
         key=(p['index'],p['stage'])
         if key==self.spoken:return
         # Never interrupt an unfinished sentence on an automatic transition.
         if self.voice_pending():raise RuntimeError('Narration transition attempted before audio ended')
         self.stop_voice();self.spoken=key;self.audio_error=None
-        text=engine.narration(p['step'],p['stage'])
+        text=engine.decision_narration(lesson,p) if lesson else ''
         if not text.strip():return
         try:
             self.audio_dir=tempfile.TemporaryDirectory(prefix='excam-voice-')
@@ -184,6 +185,7 @@ class Teacher:
                 self.selected=False
                 # Set the real active workspace tool, highlighting its native toolbar button.
                 ident=TOOL_IDS.get(step['operator'])
+                self.tool_id=ident
                 if ident:
                     try:
                         result=bpy.ops.wm.tool_set_by_id(name=ident,space_type='VIEW_3D')
