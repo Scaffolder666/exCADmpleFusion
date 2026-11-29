@@ -176,6 +176,21 @@ class Teacher:
         obj.select_set(True);bpy.context.view_layer.objects.active=obj
         bpy.ops.object.mode_set(mode='EDIT')
         bpy.ops.mesh.select_all(action='DESELECT')
+    def overview(self,lesson,window_id,area_id):
+        """Show the completed reconstruction in the real teacher scene before teaching."""
+        win,area,region=self.enter(window_id,area_id)
+        frame=lesson['steps'][-1]['frames'][-1]
+        p={'index':-1,'stage':'OVERVIEW','step':{'frames':[frame]}}
+        with bpy.context.temp_override(window=win,area=area,region=region):
+            if self.step!=-1:
+                self._checkpoint(frame)
+                bpy.ops.object.mode_set(mode='OBJECT')
+                self.step=-1;self.applied=True;self.tool_active=False
+                self.last_fraction=-1;self.focus_key=None
+            self.update_focus(p,area,'overview')
+        area.tag_redraw()
+        return p
+
     def update(self,p,window_id,area_id,allow_tool=True,focus_override=None):
         win,area,region=self.enter(window_id,area_id)
         with bpy.context.temp_override(window=win,area=area,region=region):
