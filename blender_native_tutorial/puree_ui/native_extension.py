@@ -5,7 +5,7 @@ import subprocess
 import json
 from pathlib import Path
 from . import native_tutorial as backend, studio_store, studio_jobs
-bl_info={'name':'exCAMple Native','version':(1,10,0),'blender':(4,2,0),'category':'3D View'}
+bl_info={'name':'exCAMple Native','version':(1,11,0),'blender':(4,2,0),'category':'3D View'}
 _picker=None
 _current_job=None
 _notice=''
