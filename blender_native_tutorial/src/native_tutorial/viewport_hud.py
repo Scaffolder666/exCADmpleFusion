@@ -33,12 +33,13 @@ class PlayerHUD:
         self.capture = None
         self.last_active = None
         self.hover = None
+        self.ui_scale = 1.5
 
     def reset_input(self):
         self.capture = None
         self.hover = None
 
-    def layout(self, width, height, state):
+    def _layout(self, width, height, state):
         """Return the panel and its visible controls, with semantic actions."""
         margin = 8
         w = min(max(340, self.w), max(1, width-2*margin))
@@ -83,8 +84,9 @@ class PlayerHUD:
             add('//',(x+w-18,y,18,18),'RESIZE')
             return panel,items,max_scroll
         add('‹ Library',(x+10,top-79,105,30),'LIBRARY')
-        steps=state.get('steps',[])
-        active=state.get('index',0)
+        chapters=state.get('steps',[])
+        steps=[{'title':'Overview','reasoning':state.get('overview_text',''),'source':''}]+chapters
+        active=state.get('index',0)+1
         add(state.get('title','Design decisions'),(x+124,top-79,w-134,30),role='heading')
         list_top=top-90
         # Reserve a persistent, independently scrollable transcript below steps.
@@ -103,8 +105,8 @@ class PlayerHUD:
             symbols={'mesh.extrude_region_move':'↑','mesh.bevel':'◇','mesh.inset':'□',
                      'transform.translate':'↔','transform.rotate':'↻','transform.resize':'↗',
                      'mesh.intersect_boolean':'⊞','mesh.subdivide':'▦'}
-            label=f'{i+1:02d}  ◇  '+str(step.get('title','Design decision'))
-            add(label,(x+10,bottom+3,w-28,35),'STEP',i,i==active)
+            label=('▶  Overview' if i==0 else f'{i:02d}  ▶  '+str(step.get('title','Design decision')))
+            add(label,(x+10,bottom+3,w-28,35),'OVERVIEW' if i==0 else 'STEP',None if i==0 else i-1,i==active)
         if max_scroll:
             track_h=max(1,list_height)
             thumb=max(18,track_h*capacity/max(1,len(steps)))
@@ -116,13 +118,13 @@ class PlayerHUD:
         rb=y+138
         if steps and 0<=active<len(steps) and rt-rb>=48:
             step=steps[active]
-            add('Decision '+str(active+1)+' · Reasoning',(x+10,rt-27,w-20,25),role='heading')
+            add('Overview · Design goals' if active==0 else 'Decision '+str(active)+' · Reasoning',(x+10,rt-27,w-20,25),role='heading')
             body_top=rt-31
             self.reason_rect=(x+10,rb,w-20,max(0,body_top-rb))
             lines=[]
             phase=state.get('stage','TOOL')
             chars=max(15,int((w-48)/8.7))
-            lines.append(('Design rationale','WHY','section'))
+            lines.append(('Purpose and goals' if active==0 else 'Design rationale','WHY','section'))
             lines.extend((line,'WHY','body') for line in textwrap.wrap(step.get('reasoning',''),width=chars,break_long_words=True,break_on_hyphens=False))
             if step.get('source')=='ai-inferred':
                 lines.append(('', 'WHY','spacer'))
@@ -151,24 +153,37 @@ class PlayerHUD:
                 add('',(x+w-16,thumb_y,4,thumb),role='reason_thumb')
         elapsed=state.get('elapsed',0.)
         total=max(.001,state.get('total',0.))
-        time_label=f'{elapsed:.1f} / {total:.1f} s'
+        time_label='Introduction' if state.get('overview') else f'{elapsed:.1f} / {total:.1f} s'
 
         add(time_label,(x+10,y+111,w-20,20))
         add('',(x+10,y+98,w-20,13),'SEEK',clamp(elapsed/total,0,1))
         running=state.get('playing') or state.get('autoplay')
-        labels=[('‹ Prev','PREVIOUS'),('Ⅱ Pause' if running else '▶ Play','PAUSE' if running else 'PLAY'),
-                ('Next ›','NEXT'),('↻ Repeat','REPEAT')]
-        bw=(w-28)/4
+        labels=[('‹ Prev','PREVIOUS'),('Ⅱ Pause' if running else '▶ Play','PAUSE' if running else 'PLAY'),('Next ›','NEXT')]
+        bw=(w-28)/3
         for i,(label,action) in enumerate(labels):
             add(label,(x+10+i*bw,y+60,bw-3,32),action,enabled=action in ('PLAY','PAUSE') or state.get('ready',False))
         add(f"{state.get('speed',1):g}x",(x+w-100,y+24,90,30),'SPEED')
         status=state.get('error') or ('Waiting for your operation' if state.get('waiting') else state.get('feedback') or state.get('status',''))
-        add(status,(x+10,y+3,w-30,18),role='status')
+        if state.get('error'):add(state['error'],(x+10,y+3,w-30,18),role='status')
         add('//',(x+w-18,y,18,18),'RESIZE')
         return panel,items,max_scroll
 
+    def _scale(self,width,height):
+        return max(1.,min(self.ui_scale,width/480,height/500))
+
+    def layout(self,width,height,state):
+        scale=self._scale(width,height)
+        panel,items,scroll=self._layout(width/scale,height/scale,state)
+        def scaled(r):return tuple(v*scale for v in r)
+        return scaled(panel),[dict(item,rect=scaled(item['rect'])) for item in items],scroll
+
     def draw(self, width, height, state, rect, font, measure):
-        panel, items, _ = self.layout(width,height,state)
+        scale=self._scale(width,height)
+        orig_rect,orig_font,orig_measure=rect,font,measure
+        rect=lambda x,y,w,h,c:orig_rect(x*scale,y*scale,w*scale,h*scale,c)
+        font=lambda x,y,t,s,c:orig_font(x*scale,y*scale,t,round(s*scale),c)
+        measure=lambda t,s:orig_measure(t,round(s*scale))/scale
+        panel, items, _ = self._layout(width/scale,height/scale,state)
         x,y,w,h=panel
         rect(x-2,y-2,w+4,h+4,(.015,.017,.021,.88))
         rect(x,y,w,h,(.12,.13,.15,.97))
@@ -214,16 +229,18 @@ class PlayerHUD:
                     if measure(label[:mid]+'…',size)<=available:lo=mid
                     else:hi=mid-1
                 label=label[:lo]+'…' if lo else ''
-            left=a+4 if action in (None,'MOVE','STEP','STUDIO_PLAY') else a+max(2,(c-measure(label,size))/2)
+            left=a+4 if action in (None,'MOVE','STEP','OVERVIEW','STUDIO_PLAY') else a+max(2,(c-measure(label,size))/2)
             if label: font(left,b+(d-size)/2+2,label,size,color)
 
-    def handle(self, event, x, y, width, height, state, send):
+    def handle(self,event,x,y,width,height,state,send):
         """Return True ONLY for pointer events owned by this HUD.
 
         send(action, value) is the main-thread adapter. Keyboard and middle
         mouse navigation remain Blender's, including when hovering the panel.
         """
-        panel, items, max_scroll=self.layout(width,height,state)
+        scale=self._scale(width,height)
+        x,y,width,height=x/scale,y/scale,width/scale,height/scale
+        panel, items, max_scroll=self._layout(width,height,state)
         typ,val=event.type,event.value
         inside=contains(panel,x,y)
         if typ=='MOUSEMOVE':
