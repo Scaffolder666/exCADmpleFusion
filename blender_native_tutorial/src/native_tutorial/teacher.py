@@ -6,6 +6,10 @@ is executed once through the original Blender operator in the visible Edit Mode.
 import bpy
 import sys
 import subprocess
+import tempfile
+from pathlib import Path
+from mathutils import Vector
+import time
 from . import engine
 from . import native_compiler
 
@@ -24,6 +28,8 @@ class Teacher:
         self.window_id=None;self.area_id=None
         self.last_fraction=-1;self.view=None
         self.speech=None;self.spoken=None;self.manual=False
+        self.audio_dir=None;self.audio_file=None;self.audio_phase=None;self.audio_error=None
+        self.focus_key=None;self.focus_from=None;self.focus_to=None;self.focus_time=0
     def target(self,window_id,area_id):
         for win in bpy.context.window_manager.windows:
             if win.as_pointer()!=window_id:continue
@@ -53,19 +59,76 @@ class Teacher:
         view.view_distance=9
         return target
     def stop_voice(self):
-        if self.speech and self.speech.poll() is None:self.speech.terminate()
-        self.speech=None;self.spoken=None
+        if self.speech and self.speech.poll() is None:
+            self.speech.terminate()
+        self.speech=None;self.spoken=None;self.audio_phase=None
+        if self.audio_dir:
+            self.audio_dir.cleanup();self.audio_dir=None
+        self.audio_file=None
     def narrate(self,p,speed=1):
         if sys.platform!='darwin':return
         key=(p['index'],p['stage'])
         if key==self.spoken:return
-        self.stop_voice();self.spoken=key
+        # Never interrupt an unfinished sentence on an automatic transition.
+        if self.voice_pending():raise RuntimeError('Narration transition attempted before audio ended')
+        self.stop_voice();self.spoken=key;self.audio_error=None
         text=engine.narration(p['step'],p['stage'])
-        if text:
-            try:self.speech=subprocess.Popen(['/usr/bin/say','-r',str(int(175*max(.5,min(2,speed)))),'--',text],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-            except OSError:pass
+        if not text.strip():return
+        try:
+            self.audio_dir=tempfile.TemporaryDirectory(prefix='excam-voice-')
+            self.audio_file=Path(self.audio_dir.name)/'sentence.aiff'
+            script=Path(self.audio_dir.name)/'sentence.txt'
+            script.write_text(text,encoding='utf8')
+            self.speech=subprocess.Popen(['/usr/bin/say','-r',str(int(165*max(.5,min(2,speed)))),
+                                         '-f',str(script),'-o',str(self.audio_file)],
+                                         stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            self.audio_phase='render'
+        except OSError as exc:self.audio_error=str(exc)
     def voice_pending(self):
-        return self.speech is not None and self.speech.poll() is None
+        if self.audio_phase=='failed':return False
+        if not self.speech:return False
+        code=self.speech.poll()
+        if code is None:return True
+        if code!=0:
+            self.audio_error='Narration '+str(self.audio_phase)+' failed (exit '+str(code)+')'
+            self.audio_phase='failed';return False
+        if self.audio_phase=='render':
+            try:
+                if not self.audio_file.is_file() or self.audio_file.stat().st_size<100:raise OSError('Empty speech file')
+                self.speech=subprocess.Popen(['/usr/bin/afplay',str(self.audio_file)],
+                                             stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+                self.audio_phase='play'
+                return True
+            except OSError as exc:
+                self.audio_error=str(exc);self.audio_phase='failed';return False
+        return False
+    def update_focus(self,p,area):
+        """Smooth geometry-aware framing; no camera jumps during explanations."""
+        view=area.spaces.active.region_3d
+        key=(p['index'],p['stage'])
+        frame=p['step']['frames'][-1 if self.applied else 0]
+        if key!=self.focus_key:
+            self.focus_key=key
+            vertices=[Vector(v) for v in frame['vertices']]
+            low=Vector(tuple(min(v[i] for v in vertices) for i in range(3)))
+            high=Vector(tuple(max(v[i] for v in vertices) for i in range(3)))
+            span=max(1.,(high-low).length)
+            overall=(low+high)/2
+            selected=Vector(engine.selected_centroid(frame))
+            if p['stage'] in ('TOOL','WHY'):
+                center=overall;distance=span*1.9
+            else:
+                center=selected;distance=max(span*.85,1.5)
+            self.focus_from=(view.view_location.copy(),view.view_distance)
+            self.focus_to=(center,distance)
+            self.focus_time=time.monotonic()
+        if self.focus_to:
+            t=min(1.,max(0.,(time.monotonic()-self.focus_time)/.65))
+            t=t*t*(3-2*t)
+            view.view_location=self.focus_from[0].lerp(self.focus_to[0],t)
+            view.view_distance=self.focus_from[1]*(1-t)+self.focus_to[1]*t
+    def focus_pending(self):
+        return self.focus_to is not None and time.monotonic()-self.focus_time<.65
     def leave(self):
         self.stop_voice()
         if not self.scene:return
@@ -132,4 +195,5 @@ class Teacher:
                 else:native_compiler._apply_builtin(step['operator'],step['args'],1.)
                 self.applied=True
             self.last_fraction=fraction
+            self.update_focus(p,area)
         area.tag_redraw()
