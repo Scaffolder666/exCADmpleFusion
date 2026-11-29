@@ -153,11 +153,11 @@ def decision_index(lesson,operation_index):
 
 
 def decision_narration(lesson,p):
-    """Speak only design reasoning at the end of a semantic chapter."""
+    """Introduce design reasoning before the first operation of a chapter."""
     decisions=design_decisions(lesson)
-    if not decisions or p['stage']!='WHY':return ''
+    if not decisions or p['stage']!='TOOL':return ''
     d=decisions[decision_index(lesson,p['index'])]
-    return d['reasoning'] if p['index']==d['end'] else ''
+    return d['reasoning'] if p['index']==d['start'] else ''
 
 
 def validate_compiled(data):
