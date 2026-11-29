@@ -252,7 +252,7 @@ def _tick():
             pos=engine.position(S['lesson'],S['elapsed'])
             TEACHER.update(pos,S['window_id'],S['area_id'])
             S['teacher_seek']=False
-            if S['playing']:TEACHER.narrate(pos,float(bpy.context.window_manager.excadmple_speed))
+            if S['playing']:TEACHER.narrate(pos,float(bpy.context.window_manager.excadmple_speed),S['lesson'])
             if TEACHER.audio_error: S['status']=TEACHER.audio_error
         except Exception as exc:
             TEACHER.stop_voice()
@@ -504,15 +504,17 @@ def _hud_state():
     spec=S['lesson'] or S.get('spec_meta') or {'steps':[]}
     _init_follow_selection()
     p=engine.position(S['lesson'],S['elapsed']) if S['lesson'] else None
+    chapters=engine.design_decisions(spec)
+    op_index=p['index'] if p else S['hud_index']
     return {'ready':bool(S['lesson']), 'playing':S['playing'],
             'autoplay':S['autoplay'] and S['worker'] is not None,
             'explore':S['explore'], 'elapsed':S['elapsed'],
             'total':engine.total_seconds(spec),
-            'index':p['index'] if p else S['hud_index'],
+            'index':engine.decision_index(spec,op_index),'operation_index':op_index,
             'stage':p['stage'] if p else S['hud_stage'],
             'speed':float(bpy.context.window_manager.excadmple_speed),
             'title':str(spec.get('title','Design steps')),
-            'steps':spec['steps'], 'included':S['included'],
+            'steps':chapters, 'included':S['included'],
             'speaking':TEACHER.voice_active(),
             'status':S['status'], 'error':S['error'],
             'mode':FOLLOW.mode,'waiting':FOLLOW.waiting,'completed':sorted(FOLLOW.completed),
@@ -584,7 +586,17 @@ def _hud_action(context,area,region,action,value):
             _apply_floating_action({'action':'PHASE','index':value[0],'stage':value[1]})
         elif action=='STEP':
             S['hud'].reason_scroll=0
-            _apply_floating_action({'action':'STEP','index':value})
+            chapters=engine.design_decisions(S['lesson'] or S.get('spec_meta') or {})
+            if 0<=value<len(chapters):_jump_to_step(chapters[value]['start'])
+        elif action in ('NEXT','PREVIOUS','REPEAT') and S['lesson']:
+            p=engine.position(S['lesson'],S['elapsed'])
+            chapters=engine.design_decisions(S['lesson'])
+            index=engine.decision_index(S['lesson'],p['index'])
+            shift={'NEXT':1,'PREVIOUS':-1,'REPEAT':0}[action]
+            target=max(0,min(len(chapters)-1,index+shift))
+            running=S['playing']
+            _jump_to_step(chapters[target]['start'])
+            if running or action=='REPEAT':_play()
         elif action=='INCLUDE':
             _init_follow_selection()
             _apply_floating_action({'action':'INCLUDE','index':value,'value':not S['included'][value]})
@@ -792,55 +804,33 @@ def _draw_2d():
 
 
 def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
-    """Teacher's generated narration and a virtual pointer, anchored to geometry."""
+    """Visual attention cues only: native active tool, actual selected geometry."""
     accent=(.34,.71,.91,1)
-    ink=(.95,.96,.97,1);muted=(.77,.82,.86,1)
-    live=bool(TEACHER.scene and bpy.context.window.scene==TEACHER.scene)
+    ctx=bpy.context
+    live=bool(TEACHER.scene and ctx.window.scene==TEACHER.scene)
+    if not live:return
     gpu.state.blend_set('ALPHA')
     try:
-        tool=step.get('tool','Operation');shortcut=step.get('shortcut','')
-        why=step.get('why','')
-        args=', '.join(f'{k.replace("_"," ")}: {v}' for k,v in step.get('args',{}).items())
-        if stage=='TOOL':
-            heading=tool+('  ·  '+shortcut if shortcut else '')
-            detail=step.get('tool_why') or why or 'Choose this native Blender tool.'
-            footer='Native tool active' if live and TEACHER.tool_active else 'Tool / shortcut'
-        elif stage=='SELECT':
-            heading='Select '+step.get('select','').replace('_',' ')
-            detail=step.get('selection_why') or 'Select the highlighted geometry for this operation.'
-            footer='Native geometry selection' if live else 'Reference selection'
-        elif stage=='OPERATE':
-            heading=tool
-            detail=step.get('how') or args
-            footer=('Operation executed' if TEACHER.applied else 'Executing native operation') if live else 'Native operation preview'
-        elif stage=='PARAMETER':
-            heading='Set parameters'
-            detail=args
-            footer='Confirm the operation in Blender'
-        else:
-            heading='Design reasoning'
-            detail=why or 'No design rationale supplied for this step.'
-            footer='AI-inferred explanation' if step.get('why_source')=='ai-inferred' else 'Tutorial explanation'
-        _rect(left-2,bottom-2,w+4,h+4,(.02,.03,.04,.3))
-        _rect(left,bottom,w,h,(.12,.13,.15,.97))
-        _rect(left,bottom,3,h,accent)
-        max_chars=max(16,int((w-24)/8))
-        _font(left+12,bottom+h-21,heading[:max_chars],15,ink)
-        for i,line in enumerate(_wrap(detail,max_chars,3)):
-            _font(left+12,bottom+h-45-i*20,line,14,muted)
-        _font(left+12,bottom+8,footer[:max_chars],12,accent)
-        if anchor:
+        if stage=='TOOL' and TEACHER.tool_active:
+            # Blender itself renders the exact selected tool button. We draw
+            # a directional cue to the real toolbar, never guess button coordinates.
+            region=ctx.region
+            tools=next((r for r in ctx.area.regions if r.type=='TOOLS' and r.width>1),None)
+            if tools:
+                tx=max(8,min(region.width-20,tools.x+tools.width-region.x+12))
+                ty=max(24,min(region.height-24,tools.y+tools.height/2-region.y))
+                pulse=.5+.5*math.sin(time.monotonic()*5)
+                c=(accent[0],accent[1],accent[2],.65+.35*pulse)
+                _line([(tx+28,ty),(tx,ty),(tx+11,ty+8),(tx,ty),(tx+11,ty-8)],c)
+                _rect(tx+28,ty-2,12,4,c)
+        elif stage in ('SELECT','OPERATE','PARAMETER') and anchor:
             x,y=anchor.x,anchor.y
-            sx,sy=left+12,bottom+h-18
-            if stage=='TOOL':px,py=sx,sy
-            elif stage=='SELECT':
-                t=max(0,min(1,(p['fraction']-.16)/.16))
-                px,py=sx+(x-sx)*t,sy+(y-sy)*t
-            else:px,py=x,y
-            _line([(px,py),(px+9,py-15),(px+12,py-8),(px+19,py-8),(px,py)],accent)
-            if stage in ('SELECT','OPERATE'):
-                _line([(x-9,y),(x+9,y),(x,y-9),(x,y+9)],accent)
-                _line([(x,y),(left if x<left+w/2 else left+w,bottom+h/2)],accent)
+            r=12+3*math.sin(time.monotonic()*5)
+            _line([(x-r,y-5),(x-r,y-r),(x-5,y-r)],accent)
+            _line([(x+5,y-r),(x+r,y-r),(x+r,y-5)],accent)
+            _line([(x+r,y+5),(x+r,y+r),(x+5,y+r)],accent)
+            _line([(x-5,y+r),(x-r,y+r),(x-r,y+5)],accent)
+            _line([(x+5,y-5),(x+15,y-22),(x+17,y-14),(x+24,y-14),(x+5,y-5)],accent)
     finally:
         gpu.state.blend_set('NONE')
 
