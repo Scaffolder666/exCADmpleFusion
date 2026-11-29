@@ -1,16 +1,21 @@
-# New: Fusion-style Floating Player for Blender
+# exCAMple — Native Blender Viewport Player (v1.2)
 
-The Blender version now has a **separate movable player window**, not a fixed
-sidebar controller. Open it using **N → exCADmple → Open Floating Player**.
-It supports an arbitrary clickable operation list, clickable submoments
-Tool / Select / Operate / Parameter / Why, full/partial Follow selection,
-Play/Pause, back/next/repeat, timeline scrubbing, playback speed and Import.
+The Blender tutorial now uses a **draggable, resizable HUD drawn directly
+inside the existing 3D Viewport**. No Chrome, separate browser window, HTTP
+server, or Qt dependency. Open with **N → exCADmple → Open Floating Player**
+or F3 search; close the sidebar to reclaim space.
 
-The actual expert operation preview, geometry and contextual reasoning
-remain in **the one real Blender 3D Viewport**, beside the learner's editable
-model. The N sidebar is now only the launcher.
+Click any operation or its Tool / Select / Operate / Param / Why submoment.
+Follow checkboxes, Follow all / Skip all, transport, scrubbing, speed,
+Explore, Fit 3D and JSON import are in the HUD. Drag its header, drag the
+bottom-right corner to resize, or collapse to the header. Scroll the step
+list to reach longer lessons. The actual expert operation preview,
+geometry, selection, and reasoning stay in the same Blender viewport as
+the learner's editable model.
 
-See [Blender installation and Floating Player guide](blender_native_tutorial/README.md).
+[Installation and HUD guide](blender_native_tutorial/README.md).
+**Blender Desktop runtime verification is pending.** The older descriptions
+below document earlier iterations and Fusion branches.
 
 ---
 
