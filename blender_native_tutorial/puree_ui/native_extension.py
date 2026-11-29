@@ -1,221 +1,227 @@
-"""Native-only exCAMple extension. No Puree, ModernGL or file-browser calls."""
+"""Minimal Blender-native Studio: choose STEP, optional context, upload, or play."""
 import bpy
+import sys
+import subprocess
 import json
-import math
 from pathlib import Path
 from . import native_tutorial as backend, studio_store, studio_jobs
+bl_info={'name':'exCAMple Native','version':(1,8,0),'blender':(4,2,0),'category':'3D View'}
+_picker=None
+_current_job=None
+_notice=''
 
-bl_info={'name':'exCAMple Native','version':(1,7,0),'blender':(4,2,0),'category':'3D View'}
-selected=studio_store.DEMO
+def _redraw():
+    for win in bpy.context.window_manager.windows:
+        for area in win.screen.areas:
+            if area.type=='VIEW_3D':area.tag_redraw()
 
-class EXCAM_OT_native_add(bpy.types.Operator):
-    bl_idname='view3d.excam_native_add'
-    bl_label='Add to Tutorial Library'
+def _validate_path(path,kind):
+    p=Path(path).expanduser().resolve()
+    allowed=('.step','.stp') if kind=='MODEL' else ('.txt','.json')
+    if not p.is_file() or p.suffix.lower() not in allowed:
+        raise ValueError('Choose '+('a STEP model (.step / .stp)' if kind=='MODEL' else 'a context file (.txt / .json)'))
+    if kind=='CONTEXT' and p.stat().st_size>100_000:raise ValueError('Context file exceeds 100 KB')
+    return str(p)
+
+def _set_path(wm,kind,path):
+    value=_validate_path(path,kind)
+    if kind=='MODEL':wm.excam_model_path=value
+    else:wm.excam_context_path=value
+
+def _poll_picker():
+    global _picker,_notice
+    if not _picker:return None
+    proc,kind=_picker
+    if proc.poll() is None:return .2
+    _picker=None
+    output,err=proc.communicate()
+    try:
+        if proc.returncode==0:_set_path(bpy.context.window_manager,kind,output.strip());_notice=''
+        elif '(-128)' not in err:_notice='File selection failed. Drop the file into the viewport instead.'
+    except Exception as exc:_notice=str(exc)
+    _redraw()
+    return None
+
+class EXCAM_OT_choose(bpy.types.Operator):
+    bl_idname='view3d.excam_choose'
+    bl_label='Load file'
+    kind:bpy.props.EnumProperty(items=[('MODEL','STEP Model',''),('CONTEXT','Context','')])
+    filepath:bpy.props.StringProperty(subtype='FILE_PATH')
+    filter_glob:bpy.props.StringProperty(default='*',options={'HIDDEN'})
+    def invoke(self,context,event):
+        global _picker,_notice
+        if _picker:return {'CANCELLED'}
+        if sys.platform=='darwin':
+            # macOS chooser in a separate process, never Blender's crashing file browser.
+            prompt='Choose a STEP model' if self.kind=='MODEL' else 'Choose optional TXT or JSON context'
+            try:
+                proc=subprocess.Popen(['/usr/bin/osascript','-e','POSIX path of (choose file with prompt "'+prompt+'")'],
+                                      stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+                _picker=(proc,self.kind);_notice=''
+                bpy.app.timers.register(_poll_picker,first_interval=.2)
+                return {'FINISHED'}
+            except Exception as exc:
+                self.report({'ERROR'},str(exc));return {'CANCELLED'}
+        self.filter_glob='*.step;*.stp' if self.kind=='MODEL' else '*.txt;*.json'
+        context.window_manager.fileselect_add(self)
+        return {'RUNNING_MODAL'}
     def execute(self,context):
-        global selected
-        try:
-            path=context.window_manager.excam_source_path.strip().strip('"').strip("'")
-            entry=studio_store.add_file(bpy.path.abspath(path))
-            selected=entry['id']
-            context.window_manager.excam_source_path=''
-            context.window_manager.excam_context=entry.get('context','')
-            self.report({'INFO'},'Added '+entry['title'])
-            return {'FINISHED'}
-        except Exception as exc:
-            self.report({'ERROR'},str(exc))
-            return {'CANCELLED'}
+        try:_set_path(context.window_manager,self.kind,self.filepath);return {'FINISHED'}
+        except Exception as exc:self.report({'ERROR'},str(exc));return {'CANCELLED'}
 
-class EXCAM_OT_native_select(bpy.types.Operator):
-    bl_idname='view3d.excam_native_select'
-    bl_label='Select tutorial'
-    entry_id:bpy.props.StringProperty(options={'SKIP_SAVE'})
-    def execute(self,context):
-        global selected
-        selected=self.entry_id
-        entry=studio_store.get(selected)
-        context.window_manager.excam_context=entry.get('context','') if entry else ''
-        return {'FINISHED'}
-
-class EXCAM_OT_native_context(bpy.types.Operator):
-    bl_idname='view3d.excam_native_save_context'
-    bl_label='Save design context'
-    def execute(self,context):
-        try:
-            studio_store.update(selected,context=context.window_manager.excam_context)
-            return {'FINISHED'}
-        except Exception as exc:
-            self.report({'ERROR'},str(exc))
-            return {'CANCELLED'}
-
-class EXCAM_OT_native_play(bpy.types.Operator):
-    bl_idname='view3d.excam_native_play'
-    bl_label='Open Tutorial Player'
-    entry_id:bpy.props.StringProperty(options={'SKIP_SAVE'})
-    def execute(self,context):
-        try:
-            entry=studio_store.get(self.entry_id or selected)
-            if not entry or entry['status']!='ready' or not entry.get('lesson'):
-                raise ValueError('Choose a playable tutorial.')
-            if backend.S['worker'] is not None:
-                raise RuntimeError('A tutorial is compiling. Finish it before switching.')
-            # Never open a file selector: the library provides a validated path.
-            result=bpy.ops.view3d.excad_native_import('EXEC_DEFAULT',filepath=entry['lesson'])
-            if 'FINISHED' not in result:raise RuntimeError('Could not load tutorial.')
-            backend.S['hud_open']=False
-            backend.S['hud_token']+=1
-            if backend.S['hud']:backend.S['hud'].reset_input()
-            result=bpy.ops.view3d.excad_native_floating_player('EXEC_DEFAULT')
-            if 'CANCELLED' in result:raise RuntimeError('Could not open viewport player.')
-            return {'FINISHED'}
-        except Exception as exc:
-            self.report({'ERROR'},str(exc))
-            return {'CANCELLED'}
-
-class EXCAM_OT_native_drop(bpy.types.Operator):
-    bl_idname='view3d.excam_native_drop'
-    bl_label='Add STEP or tutorial'
+class EXCAM_OT_drop(bpy.types.Operator):
+    bl_idname='view3d.excam_drop'
+    bl_label='Load model or context'
     directory:bpy.props.StringProperty(subtype='DIR_PATH',options={'SKIP_SAVE'})
     files:bpy.props.CollectionProperty(type=bpy.types.OperatorFileListElement,options={'SKIP_SAVE'})
     def execute(self,context):
-        global selected
-        added=0
+        global _notice
+        added=False
         for item in self.files:
+            p=Path(self.directory)/item.name
             try:
-                entry=studio_store.add_file(str(Path(self.directory)/item.name))
-                selected=entry['id']
-                context.window_manager.excam_context=entry.get('context','')
-                added+=1
-            except Exception as exc:self.report({'WARNING'},str(exc))
+                kind='MODEL' if p.suffix.lower() in ('.step','.stp') else 'CONTEXT'
+                _set_path(context.window_manager,kind,str(p));added=True
+            except Exception as exc:_notice=str(exc)
+        if added:_notice=''
         return {'FINISHED'} if added else {'CANCELLED'}
-    def invoke(self,context,event):
-        # This operator only accepts a supplied drag/drop path.
-        return self.execute(context)
+    def invoke(self,context,event):return self.execute(context)
 
-class EXCAM_FH_native_drop(bpy.types.FileHandler):
-    bl_idname='EXCAM_FH_native_drop'
-    bl_label='Add to exCAMple Tutorial Library'
-    bl_import_operator='view3d.excam_native_drop'
-    bl_file_extensions='.step;.stp;.json'
+class EXCAM_FH_drop(bpy.types.FileHandler):
+    bl_idname='EXCAM_FH_drop'
+    bl_label='Load exCAMple model or context'
+    bl_import_operator='view3d.excam_drop'
+    bl_file_extensions='.step;.stp;.txt;.json'
     @classmethod
-    def poll_drop(cls,context):
-        return bool(context.area and context.area.type=='VIEW_3D')
+    def poll_drop(cls,context):return bool(context.area and context.area.type=='VIEW_3D' and not backend.S['hud_open'])
 
-class EXCAM_OT_native_process(bpy.types.Operator):
-    bl_idname='view3d.excam_native_process'
-    bl_label='Generate Interactive Tutorial'
+def _open_player(context,ident):
+    entry=studio_store.get(ident)
+    if not entry or entry['status']!='ready' or not entry.get('lesson'):raise ValueError('Tutorial is not ready.')
+    if backend.S['worker'] is not None:raise RuntimeError('Wait for the current tutorial to finish loading.')
+    result=bpy.ops.view3d.excad_native_import('EXEC_DEFAULT',filepath=entry['lesson'])
+    if 'FINISHED' not in result:raise RuntimeError('Could not load tutorial.')
+    backend.S['hud_open']=False
+    backend.S['hud_token']+=1
+    if backend.S['hud']:backend.S['hud'].reset_input()
+    result=bpy.ops.view3d.excad_native_floating_player('EXEC_DEFAULT')
+    if 'CANCELLED' in result:raise RuntimeError('Could not open player.')
+    if context.area and context.area.type=='VIEW_3D':
+        context.area.spaces.active.show_region_ui=False
+    backend._frame_workspace()
+    backend._redraw()
+
+def _on_ready(ident,window_id,area_id):
+    global _current_job,_notice
+    _current_job=None
+    try:
+        for win in bpy.context.window_manager.windows:
+            if win.as_pointer()!=window_id:continue
+            for area in win.screen.areas:
+                if area.as_pointer()!=area_id or area.type!='VIEW_3D':continue
+                region=next((r for r in area.regions if r.type=='WINDOW'),None)
+                if not region:continue
+                with bpy.context.temp_override(window=win,area=area,region=region):
+                    _open_player(bpy.context,ident)
+                    wm=bpy.context.window_manager
+                    wm.excam_model_path='';wm.excam_context_path=''
+                return
+        _notice='Tutorial ready. Open it in Tutorial Library.'
+    except Exception as exc:_notice='Tutorial saved; open from library. '+str(exc)
+    _redraw()
+
+class EXCAM_OT_upload(bpy.types.Operator):
+    bl_idname='view3d.excam_upload'
+    bl_label='Upload'
+    bl_description='Generate a tutorial using Gemini; send geometry summary and optional context to Google'
     def execute(self,context):
+        global _current_job,_notice
         try:
-            entry=studio_store.get(selected)
-            if not entry or entry.get('kind')!='step':raise ValueError('Select a STEP model.')
-            studio_store.update(selected,context=context.window_manager.excam_context)
+            if studio_jobs.jobs:raise RuntimeError('A tutorial is already generating.')
             wm=context.window_manager
-            studio_jobs.start(studio_store.get(selected),generate=True,ai_config={
-                'EXCAM_AI_ENDPOINT':wm.excam_ai_endpoint.strip(),
-                'EXCAM_AI_MODEL':wm.excam_ai_model.strip(),
-                'EXCAM_AI_API_KEY':wm.excam_ai_key})
+            model=_validate_path(wm.excam_model_path,'MODEL')
+            if not studio_jobs.gemini_key():raise RuntimeError('Gemini key not configured. Run build_native.py --configure-gemini once.')
+            content=''
+            if wm.excam_context_path:
+                p=Path(_validate_path(wm.excam_context_path,'CONTEXT'))
+                content=p.read_text(encoding='utf-8-sig')
+                if p.suffix.lower()=='.json':content=json.dumps(json.loads(content),ensure_ascii=False)
+                if len(content)>100000:raise ValueError('Context exceeds 100,000 characters.')
+            entry=studio_store.add_file(model)
+            studio_store.update(entry['id'],context=content)
+            window_id=context.window.as_pointer();area_id=context.area.as_pointer()
+            studio_jobs.start(studio_store.get(entry['id']),generate=True,on_ready=lambda ident:_on_ready(ident,window_id,area_id))
+            _current_job=entry['id'];_notice=''
             return {'FINISHED'}
         except Exception as exc:
-            self.report({'ERROR'},str(exc))
-            return {'CANCELLED'}
+            _notice=str(exc);self.report({'ERROR'},str(exc));return {'CANCELLED'}
 
-class EXCAM_OT_native_reference(bpy.types.Operator):
-    bl_idname='view3d.excam_native_reference'
-    bl_label='Show STEP Target in Viewport'
-    bl_options={'REGISTER','UNDO'}
+class EXCAM_OT_play(bpy.types.Operator):
+    bl_idname='view3d.excam_play'
+    bl_label='Open Tutorial'
+    entry_id:bpy.props.StringProperty(options={'SKIP_SAVE'})
     def execute(self,context):
-        try:
-            entry=studio_store.get(selected)
-            path=Path(entry['source']).parent/'reference.json'
-            data=json.loads(path.read_text(encoding='utf8'))
-            verts,faces=data['vertices'],data['faces']
-            if not 3<=len(verts)<=60000 or not 1<=len(faces)<=60000:raise ValueError('Reference mesh exceeds limit.')
-            if any(len(v)!=3 or any(not isinstance(n,(int,float)) or not math.isfinite(n) for n in v) for v in verts):raise ValueError('Invalid vertices')
-            if any(len(f)!=3 or any(type(i)!=int or not 0<=i<len(verts) for i in f) for f in faces):raise ValueError('Invalid faces')
-            mesh=bpy.data.meshes.new('exCAMple STEP target')
-            mesh.from_pydata(verts,[],faces);mesh.update()
-            obj=bpy.data.objects.new('STEP target | '+entry['title'],mesh)
-            context.collection.objects.link(obj)
-            obj.location.x=10.4
-            obj.display_type='WIRE';obj.hide_render=True
-            self.report({'INFO'},'Normalized STEP reference added. Longest axis = 4 Blender units.')
-            return {'FINISHED'}
-        except Exception as exc:
-            self.report({'ERROR'},str(exc))
-            return {'CANCELLED'}
+        try:_open_player(context,self.entry_id);return {'FINISHED'}
+        except Exception as exc:self.report({'ERROR'},str(exc));return {'CANCELLED'}
 
-class EXCAM_PT_native_studio(bpy.types.Panel):
+class EXCAM_OT_clear_context(bpy.types.Operator):
+    bl_idname='view3d.excam_clear_context'
+    bl_label='Remove context file'
+    def execute(self,context):
+        context.window_manager.excam_context_path=''
+        return {'FINISHED'}
+
+class EXCAM_PT_studio(bpy.types.Panel):
     bl_idname='EXCAM_PT_native_studio'
-    bl_label='exCAMple · Tutorial Studio (1.7)'
+    bl_label='exCAMple · Tutorial Studio'
     bl_space_type='VIEW_3D'
     bl_region_type='UI'
-    bl_category='exCADmple'
+    bl_category='exCAMple'
     def draw(self,context):
-        l=self.layout
-        wm=context.window_manager
-        try:
-            new=l.box()
-            new.label(text='Create tutorial from STEP',icon='IMPORT')
-            new.label(text='Drop a STEP file into the viewport')
-            new.prop(wm,'excam_source_path',text='Path')
-            new.operator('view3d.excam_native_add',text='Add model',icon='ADD')
-            entry=studio_store.get(selected)
-            if entry and entry.get('kind')=='step':
-                new.label(text=entry['title'],icon='MESH_DATA')
-                new.prop(wm,'excam_context',text='Context (optional)')
-                status=entry.get('status','')
-                busy=selected in studio_jobs.jobs
-                row=new.row()
-                row.enabled=not busy
-                row.operator('view3d.excam_native_process',text='Generate Tutorial',icon='PLAY')
-                new.label(text='Working…' if busy else status.replace('_',' ').title())
-                if entry.get('message'):
-                    import textwrap
-                    for line in textwrap.wrap(entry['message'],width=35)[:8]:new.label(text=line)
-                if (Path(entry['source']).parent/'reference.json').exists():
-                    new.operator('view3d.excam_native_reference',text='Show STEP reference')
-                if status=='ready' and entry.get('lesson'):
-                    op=new.operator('view3d.excam_native_play',text='Open Interactive Tutorial',icon='PLAY')
-                    op.entry_id=selected
-            new.prop(wm,'excam_ai_settings',text='AI connection',toggle=True)
-            if wm.excam_ai_settings:
-                new.prop(wm,'excam_ai_endpoint',text='Endpoint')
-                new.prop(wm,'excam_ai_model',text='Model')
-                new.prop(wm,'excam_ai_key',text='API key')
-                new.label(text='Geometry summary sent on Generate only')
-                new.label(text='Key is session-only; env vars also work')
-            l.separator()
-            l.label(text='Tutorial library',icon='BOOKMARKS')
-            for item in studio_store.entries():
-                if item.get('kind')=='authored' and item.get('status')!='ready':continue
-                row=l.row(align=True)
-                op=row.operator('view3d.excam_native_select',text=item['title'],depress=item['id']==selected)
-                op.entry_id=item['id']
-                if item.get('status')=='ready' and item.get('lesson'):
-                    op=row.operator('view3d.excam_native_play',text='',icon='PLAY')
-                    op.entry_id=item['id']
-            if backend.S['spec_meta'] or backend.S['lesson']:
-                l.separator()
-                l.operator('view3d.excad_native_practice',text='Create Editable Practice Base',icon='MESH_CUBE')
-                l.operator('view3d.excad_native_frame',text='Frame Practice and Reference')
-        except Exception as exc:
-            l.label(text=str(exc)[:75],icon='ERROR')
+        import textwrap
+        l=self.layout;wm=context.window_manager
+        box=l.box()
+        box.label(text='Upload Model',icon='IMPORT')
+        row=box.row()
+        row.enabled=not studio_jobs.jobs and not _picker
+        row.operator('view3d.excam_choose',text='Load STEP Model',icon='FILE_FOLDER').kind='MODEL'
+        if wm.excam_model_path:box.label(text=Path(wm.excam_model_path).name,icon='CHECKMARK')
+        row=box.row(align=True);row.enabled=not studio_jobs.jobs and not _picker
+        row.operator('view3d.excam_choose',text='Context (Optional)',icon='FILE_TEXT').kind='CONTEXT'
+        if wm.excam_context_path:
+            row.operator('view3d.excam_clear_context',text='',icon='X')
+            box.label(text=Path(wm.excam_context_path).name,icon='CHECKMARK')
+        row=box.row();row.enabled=bool(wm.excam_model_path) and not studio_jobs.jobs and not _picker
+        row.scale_y=1.4;row.operator('view3d.excam_upload',text='Upload',icon='EXPORT')
+        entry=studio_store.get(_current_job) if _current_job else None
+        if entry:
+            status=entry.get('status','')
+            box.label(text={'generating':'Generating tutorial…','compiling':'Preparing playback…','error':'Upload failed','draft':'Generation incomplete','analyzed':'Generation incomplete'}.get(status,status.title()),icon='TIME' if studio_jobs.jobs else 'INFO')
+            if not studio_jobs.jobs:
+                for line in textwrap.wrap(entry.get('message',''),35)[:6]:box.label(text=line)
+        if _notice:
+            for line in textwrap.wrap(_notice,35)[:6]:box.label(text=line,icon='INFO')
+        l.separator()
+        l.label(text='Tutorial Library',icon='BOOKMARKS')
+        for item in studio_store.entries():
+            if item.get('status')!='ready' or not item.get('lesson'):continue
+            row=l.row()
+            row.enabled=not studio_jobs.jobs
+            row.operator('view3d.excam_play',text=item['title'],icon='PLAY').entry_id=item['id']
 
-CLASSES=(EXCAM_OT_native_add,EXCAM_OT_native_select,EXCAM_OT_native_context,EXCAM_OT_native_play,
-         EXCAM_OT_native_drop,EXCAM_FH_native_drop,EXCAM_OT_native_process,EXCAM_OT_native_reference,EXCAM_PT_native_studio)
-
+CLASSES=(EXCAM_OT_choose,EXCAM_OT_drop,EXCAM_FH_drop,EXCAM_OT_upload,EXCAM_OT_play,EXCAM_OT_clear_context,EXCAM_PT_studio)
 def register():
-    backend.register()
-    bpy.types.WindowManager.excam_source_path=bpy.props.StringProperty(name='Path',subtype='NONE',options={'SKIP_SAVE'})
-    bpy.types.WindowManager.excam_context=bpy.props.StringProperty(name='Design context',maxlen=10000,options={'SKIP_SAVE'})
-    bpy.types.WindowManager.excam_ai_settings=bpy.props.BoolProperty(default=False,options={'SKIP_SAVE'})
-    bpy.types.WindowManager.excam_ai_endpoint=bpy.props.StringProperty(name='Endpoint',options={'SKIP_SAVE'})
-    bpy.types.WindowManager.excam_ai_model=bpy.props.StringProperty(name='Model',options={'SKIP_SAVE'})
-    bpy.types.WindowManager.excam_ai_key=bpy.props.StringProperty(name='API key',subtype='PASSWORD',options={'SKIP_SAVE'})
+    backend.register(include_panel=False)
+    for name in ('excam_model_path','excam_context_path'):
+        setattr(bpy.types.WindowManager,name,bpy.props.StringProperty(options={'SKIP_SAVE'}))
     for cls in CLASSES:bpy.utils.register_class(cls)
-
 def unregister():
+    global _picker
+    if _picker:
+        _picker[0].terminate();_picker=None
+    if bpy.app.timers.is_registered(_poll_picker):bpy.app.timers.unregister(_poll_picker)
     studio_jobs.shutdown()
     for cls in reversed(CLASSES):bpy.utils.unregister_class(cls)
-    for prop in ('excam_source_path','excam_context','excam_ai_settings','excam_ai_endpoint','excam_ai_model','excam_ai_key'):
-        if hasattr(bpy.types.WindowManager,prop):delattr(bpy.types.WindowManager,prop)
+    for name in ('excam_model_path','excam_context_path'):
+        if hasattr(bpy.types.WindowManager,name):delattr(bpy.types.WindowManager,name)
     backend.unregister()
