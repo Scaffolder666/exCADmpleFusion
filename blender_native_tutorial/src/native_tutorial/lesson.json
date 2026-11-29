@@ -1,7 +1,7 @@
 {
   "format": "excadmple.native-ops.v1",
-  "title": "Phone Stand — Design Reasoning",
-  "description": "Explore a plausible design strategy for a phone stand through native Blender modeling.",
+  "title": "Phone Stand",
+  "description": "A phone stand used to explore fabrication-aware design decisions.",
   "unit": "Blender units",
   "steps": [
     {
@@ -38,14 +38,14 @@
         "offset": 0.08,
         "segments": 4
       },
-      "duration": 5,
+      "duration": 3,
       "why": "A softened upper edge is easier to handle and reduces sharp corners.",
       "why_source": "authored-example",
       "tool_why": "Bevel creates a softened edge without changing the entire wall profile.",
       "selection_why": "Select the upper edges that contact the phone and the hand.",
       "how": "Press Ctrl+B, set the offset to 0.08 and use four segments.",
       "teaching": {
-        "emphasis": "key",
+        "emphasis": "routine",
         "focus": "detail"
       }
     },
@@ -82,14 +82,14 @@
       "args": {
         "distance": 0.38
       },
-      "duration": 5,
+      "duration": 3,
       "why": "The front lip helps prevent sliding without covering much of the screen.",
       "why_source": "authored-example",
       "tool_why": "Extrude raises the inset face into a small continuous retaining lip.",
       "selection_why": "Select the inset front face, not the taller rear wall.",
       "how": "Press E, move along Z by 0.38 and confirm.",
       "teaching": {
-        "emphasis": "key",
+        "emphasis": "routine",
         "focus": "detail"
       }
     }
@@ -97,8 +97,8 @@
   "decisions": [
     {
       "id": "support",
-      "title": "Support the phone securely",
-      "reasoning": "A phone stand needs to support the phone against gravity and resist tipping. The rear wall provides support while the extended base creates a larger footprint. Their connected geometry keeps the support continuous with the base.",
+      "title": "Plan a continuous printable body",
+      "reasoning": "For an assumed single-piece FDM print, a continuous base and rear wall avoid a separate joining operation. The base offers a bed-contact surface; the upright wall grows from it. Actual stability, printability, and minimum thickness still depend on dimensions, material and print settings.",
       "source": "authored-example",
       "step_ids": [
         "back-extrude"
@@ -106,37 +106,28 @@
       "script": [
         {
           "step_id": "back-extrude",
-          "phase": "TOOL",
-          "target": "tool",
-          "title": "Build a continuous support",
-          "caption": "Use the selected Extrude tool to extend the existing base into a rear support.",
-          "speech": "Let's build a rear support that is continuous with the base. I will extend the existing geometry instead of adding a separate piece.",
-          "confirm": true
-        },
-        {
-          "step_id": "back-extrude",
           "phase": "SELECT",
           "target": "geometry",
-          "title": "Where the support meets the base",
-          "caption": "The rear face becomes the wall; the rest of the footprint stays flat.",
-          "speech": "Look at this rear face. By raising only this area, we keep a wide footprint underneath the phone, which helps resist tipping.",
-          "confirm": false
+          "title": "Grow from the base",
+          "caption": "For a one-piece print, extend this rear face rather than fabricate and attach a separate wall.",
+          "speech": "Assuming we print this as a single piece, look at the rear face. Extending it directly from the base avoids a separate assembly step. The flat base can sit on the print bed.",
+          "confirm": true
         },
         {
           "step_id": "back-extrude",
           "phase": "WHY",
           "target": "overview",
-          "title": "Support and stability",
-          "caption": "A connected wall and broad base serve different structural roles.",
-          "speech": "Now the wall can support the phone, and the base gives it a stable footprint. The two are still part of one continuous body.",
+          "title": "Continuous body",
+          "caption": "The wall and base remain connected. Verify wall thickness and stability for the intended printer.",
+          "speech": "We now have a connected body. Its actual strength depends on wall thickness and print orientation, so those still need checking.",
           "confirm": false
         }
       ]
     },
     {
       "id": "handling",
-      "title": "Make the contact edges comfortable",
-      "reasoning": "The upper edge is a potential contact point for the phone and the user's hand. Softening this edge reduces sharp corners while retaining the wall's overall proportions.",
+      "title": "Control the printed edge detail",
+      "reasoning": "A bevel removes a sharp edge locally. For FDM, a very small bevel may not be resolved reliably by the chosen nozzle and layer height. The edge treatment should be sized for the fabrication process rather than assumed to reproduce exactly.",
       "source": "authored-example",
       "step_ids": [
         "back-bevel"
@@ -144,37 +135,19 @@
       "script": [
         {
           "step_id": "back-bevel",
-          "phase": "TOOL",
-          "target": "tool",
-          "title": "Soften contact edges",
-          "caption": "The selected Bevel tool rounds a sharp edge without changing the whole wall.",
-          "speech": "Next, consider how the phone and your hand will contact the support. I will use a bevel to soften its exposed edges.",
-          "confirm": true
-        },
-        {
-          "step_id": "back-bevel",
           "phase": "SELECT",
           "target": "geometry",
-          "title": "Look at the upper edge",
-          "caption": "This exposed edge is a likely contact point.",
-          "speech": "See this upper edge? A sharp corner could be uncomfortable to handle. A small radius makes the contact gentler while keeping the wall's overall shape.",
-          "confirm": false
-        },
-        {
-          "step_id": "back-bevel",
-          "phase": "WHY",
-          "target": "result",
-          "title": "Preserve the overall proportions",
-          "caption": "The rounded edge changes the local contact surface.",
-          "speech": "Notice that the change is local. We have softened the contact edge without substantially changing the support.",
+          "title": "Check the scale of the edge detail",
+          "caption": "A small bevel may be below the printer's practical resolution.",
+          "speech": "Look at the exposed upper edge. If we soften it for handling, the detail must be large enough for the chosen printing resolution. A tiny bevel might not reproduce as intended.",
           "confirm": false
         }
       ]
     },
     {
       "id": "retention",
-      "title": "Prevent sliding without obstructing the screen",
-      "reasoning": "A small retaining lip keeps the phone from sliding forward. Its footprint and height must balance retention with access: a lip that is too tall could obstruct the screen or make removal awkward. The inset and extrusion jointly create this feature.",
+      "title": "Balance lip geometry and printability",
+      "reasoning": "A low lip rising from the base can be printed in the same build without a separately attached piece. The inset controls the lip footprint and the extrusion controls its height. The remaining wall thickness, clearances and toolpath need verification for the selected process.",
       "source": "authored-example",
       "step_ids": [
         "lip-inset",
@@ -185,31 +158,22 @@
           "step_id": "lip-inset",
           "phase": "SELECT",
           "target": "geometry",
-          "title": "Leave room for the phone",
-          "caption": "Define the retaining lip inside the front face.",
-          "speech": "Now look at the front of the base. We need a lip to stop the phone from sliding, but we also need enough space to place and remove it. I will define a smaller region here.",
+          "title": "Define a printable retaining feature",
+          "caption": "Reserve enough width for the lip and preserve clearance for inserting the phone.",
+          "speech": "At the front, the lip must retain the phone without making a thin, fragile feature. For printing, its width and the remaining clearance should be checked against the chosen process.",
           "confirm": true
-        },
-        {
-          "step_id": "lip-extrude",
-          "phase": "SELECT",
-          "target": "geometry",
-          "title": "Keep the lip low",
-          "caption": "Raise only the inset area, leaving the screen accessible.",
-          "speech": "This inset face becomes the lip. Keeping it low balances retention with access to the screen.",
-          "confirm": false
         },
         {
           "step_id": "lip-extrude",
           "phase": "WHY",
           "target": "overview",
-          "title": "Balance retention and access",
-          "caption": "The lip, base, and support now work together.",
-          "speech": "The lip limits forward sliding, the rear wall supports the phone, and the base provides stability. These features work together to satisfy the design goals.",
+          "title": "Check the completed form",
+          "caption": "The raised lip and support grow from the same base; check thickness and clearance before fabrication.",
+          "speech": "The lip now grows from the same base. Before printing, check the actual wall dimensions and phone clearance, then inspect the slicer's toolpaths.",
           "confirm": false
         }
       ]
     }
   ],
-  "overview": "This is a phone stand. It holds a phone upright so that its screen remains accessible while it rests on a desk. Look at the finished form: a broad base, a rear support, softened contact edges, and a small front lip. We will build this form by considering three design goals: supporting the phone securely, making the contact edges comfortable, and preventing forward sliding while keeping the screen accessible."
+  "overview": "This phone stand supports a phone on a desk. Assuming single-piece FDM printing, we'll explore how fabrication influences its connected structure, edge treatment, and retaining lip."
 }
