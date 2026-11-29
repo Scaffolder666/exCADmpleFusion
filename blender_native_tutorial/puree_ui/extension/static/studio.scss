@@ -30,3 +30,6 @@ $accent: #426e84;
 .primary {height:36px;flex-shrink:0;border-radius:7px;background-color:$accent;color:#ffffff;font-size:13px;text-align:center;display:flex;justify-content:center;align-items:center;}
 .primary:hover {background-color:#36596b;}
 .status {min-height:30px;color:$muted;font-size:11px;}
+
+.review {display:none;height:30px;flex-shrink:0;border-radius:6px;background-color:#e6edf1;color:#426e84;font-size:11px;text-align:center;justify-content:center;align-items:center;}
+.review:hover {background-color:#d7e4eb;}
