@@ -20,6 +20,7 @@ def load_pure(name):
 
 engine=load_pure('engine')
 starter=load_pure('starter')
+hud=load_pure('viewport_hud')
 
 
 class AuthoredNativeTutorialTests(unittest.TestCase):
@@ -124,7 +125,10 @@ class AuthoredNativeTutorialTests(unittest.TestCase):
         self.assertNotIn('EXCAD_OT_transport',panel)
         self.assertNotIn('excadmple_scrub',panel)
         self.assertNotIn('excadmple_speed',panel)
-        self.assertIn('floating_player.PlayerBridge',source)
+        self.assertNotIn('floating_player.PlayerBridge',source)
+        self.assertIn('viewport_hud.PlayerHUD',source)
+        self.assertIn('modal_handler_add',source)
+        self.assertIn("{'PASS_THROUGH'}",source)
         self.assertIn('_jump_to_step',source)
         self.assertIn('_following_index',source)
         draw=source.split('def _draw_2d():',1)[1].split('\ndef _start_in_context',1)[0]
@@ -136,6 +140,84 @@ class AuthoredNativeTutorialTests(unittest.TestCase):
         self.assertIn('--background',source)
         self.assertNotIn('bpy.ops.mesh.',draw)
         self.assertNotIn('bpy.data.objects.new',draw)
+
+
+
+class ViewportHUDTests(unittest.TestCase):
+    def setUp(self):
+        self.player=hud.PlayerHUD()
+        self.state={'steps':[{'title':f'Operation {i}'} for i in range(80)],
+                    'index':0,'stage':'TOOL','ready':True,'included':[True]*80,
+                    'elapsed':5,'total':800,'speed':1}
+        self.actions=[]
+
+    def layout(self):
+        return self.player.layout(1100,800,self.state)
+
+    def event(self,kind,value,x,y):
+        e=type('Event',(),{'type':kind,'value':value})()
+        return self.player.handle(e,x,y,1100,800,self.state,
+                                  lambda a,v:self.actions.append((a,v)))
+
+    def click(self,action,value=None):
+        _,items,_=self.layout()
+        item=next(i for i in items if i['action']==action and
+                  (value is None or i['value']==value))
+        x,y,w,h=item['rect']
+        self.assertTrue(self.event('LEFTMOUSE','PRESS',x+w/2,y+h/2))
+        self.assertTrue(self.event('LEFTMOUSE','RELEASE',x+w/2,y+h/2))
+
+    def test_step_and_phase_direct_navigation(self):
+        self.click('STEP',2)
+        self.assertEqual(self.actions[-1],('STEP',2))
+        self.state['index']=2
+        self.click('PHASE',(2,'WHY'))
+        self.assertEqual(self.actions[-1],('PHASE',(2,'WHY')))
+        self.click('INCLUDE',2)
+        self.assertEqual(self.actions[-1],('INCLUDE',2))
+
+    def test_scroll_and_native_events_pass_through(self):
+        (x,y,w,h),_,max_scroll=self.layout()
+        self.assertGreater(max_scroll,60)
+        self.assertTrue(self.event('WHEELDOWNMOUSE','PRESS',x+50,y+h/2))
+        self.assertGreater(self.player.scroll,0)
+        self.assertFalse(self.event('WHEELDOWNMOUSE','PRESS',2,2))
+        self.assertFalse(self.event('LEFTMOUSE','PRESS',2,2))
+        self.assertFalse(self.event('E','PRESS',x+50,y+h/2))
+        self.assertFalse(self.event('MIDDLEMOUSE','PRESS',x+50,y+h/2))
+        self.player.scroll=max_scroll
+        _,items,_=self.layout()
+        self.assertTrue(any(i['action']=='STEP' and i['value']==79 for i in items))
+
+    def test_drag_collapse_resize_and_seek(self):
+        (x,y,w,h),_,_=self.layout()
+        self.assertTrue(self.event('LEFTMOUSE','PRESS',x+30,y+h-15))
+        self.assertTrue(self.event('MOUSEMOVE','NOTHING',x-100,y+h-45))
+        self.assertTrue(self.event('LEFTMOUSE','RELEASE',x-100,y+h-45))
+        self.assertLess(self.layout()[0][0],x)
+        self.click('COLLAPSE')
+        self.assertEqual(self.layout()[0][3],32)
+        self.click('COLLAPSE')
+        self.assertGreater(self.layout()[0][3],32)
+        (x,y,w,h),_,_=self.layout()
+        self.assertTrue(self.event('LEFTMOUSE','PRESS',x+w-8,y+8))
+        self.assertTrue(self.event('MOUSEMOVE','NOTHING',x+w+42,y-32))
+        self.assertTrue(self.event('LEFTMOUSE','RELEASE',x+w+42,y-32))
+        self.assertGreater(self.layout()[0][2],w)
+        self.click('SEEK')
+        self.assertEqual(self.actions[-1][0],'SEEK')
+        self.assertAlmostEqual(self.actions[-1][1],.5)
+        self.assertFalse(self.event('MOUSEMOVE','NOTHING',2,2))
+
+    def test_layout_stays_in_viewport_after_resize(self):
+        self.player.x=-500
+        self.player.top=3000
+        panel,_,_=self.player.layout(500,400,self.state)
+        x,y,w,h=panel
+        self.assertGreaterEqual(x,0)
+        self.assertGreaterEqual(y,0)
+        self.assertLessEqual(x+w,500)
+        self.assertLessEqual(y+h,400)
 
 
 if __name__=='__main__':unittest.main()
