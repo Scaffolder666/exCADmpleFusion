@@ -48,14 +48,26 @@ static files or copy changed static files into it. Puree upstream supports
 hot reload; actual hot reload in this integration is not yet verified.
 To change the structure in source and rebuild, repeat the build command.
 
-Player controls: click arbitrary operation, click Tool/Select/Operate/Param/Why
-for its submoment, Follow/Skip any step, Play/Pause/Prev/Next/Repeat/Restart,
-scrub the progress bar, change speed, Explore/Resume, Fit 3D, import authored
-JSON. Drag the header; resize from bottom right; collapse or close.
-The learner's model and Undo remain separate from the expert geometry.
-Puree owns the UI event stream; it passes events outside drawn UI to Blender.
-It can consume keyboard/mouse events while hovering the drawn panel, unlike
-the fallback HUD's more selective policy.
+## Compact HiM-inspired player
+
+The floating panel is intentionally restricted to Previous / Play-Pause /
+Next / Repeat, Watch / Follow, a clickable feature-card history, scrubber
+and speed. Each card shows its operation type, authored step name and a
+feature-specific accent color; the active card is highlighted. The number
+changes to a completion mark when operation evidence is observed. Next skips
+a waiting step; Play can manually resume. There is no Freeform switch:
+pause or stop the tutorial and continue normal Blender modeling.
+
+Import is available from the native N-panel (Open Tutorial). Reasoning,
+tool, selection and parameter information appear automatically near the
+reference geometry, not as Player buttons. Final overview, opacity,
+overlay, explicit apply-step and other experimental commands remain in
+the backend, but are not exposed in the compact player. The legacy HUD
+is retained separately for fallback and debugging.
+
+The visual organization is inspired by Figure 1 and Section 4.3 of
+Veuskens et al., History in Motion (SCF 2023),
+https://doi.org/10.1145/3623263.3623358. It is not a pixel-identical clone.
 
 ## Verification / caveats
 
