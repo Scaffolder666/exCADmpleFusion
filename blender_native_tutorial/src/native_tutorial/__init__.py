@@ -179,7 +179,7 @@ def _time_set(t):
     S['intro_pending']=False
     S['teaching_beat']=None;S['callout_button']=None
     TEACHER.stop_voice()
-    TEACHER.last_fraction=-1;TEACHER.step=None;TEACHER.focus_key=None
+    TEACHER.last_fraction=-1;TEACHER.step=None;TEACHER.focus_key=None;TEACHER.gesture_key=None
     S['teacher_seek']=True
     S['elapsed']=max(0.0,min(float(t),engine.total_seconds(S['lesson'])))
     S['playing']=False
@@ -278,8 +278,6 @@ def _tick():
             chapters=engine.design_decisions(S['lesson'])
             decision=chapters[engine.decision_index(S['lesson'],pos['index'])]
             beat=teaching.beat_at(decision,pos)
-            if not beat and pos['stage']=='TOOL':
-                beat={'target':'tool','title':pos['step'].get('tool','Native tool'),'caption':'','speech':'','confirm':False}
             S['teaching_beat']=beat
             S['intro_pending']=False
             # First make the relevant object visible. Narration begins only
@@ -288,7 +286,7 @@ def _tick():
             TEACHER.update(pos,S['window_id'],S['area_id'],focus_override=focus)
             S['teacher_seek']=False
             if S['playing']:
-                if TEACHER.focus_pending():
+                if TEACHER.focus_pending() or (pos['stage']=='SELECT' and TEACHER.gesture_progress()<1.):
                     S['last_tick']=time.monotonic()
                     _redraw();return .035
                 TEACHER.narrate(pos,float(bpy.context.window_manager.excadmple_speed),
@@ -325,7 +323,8 @@ def _tick():
                 stamp=(old['index'],TEACHER.step)
                 if S.get('tool_stamp')!=stamp:
                     S['tool_stamp']=stamp;S['tool_since']=now
-                if now-S.get('tool_since',now)<1.1:
+                dwell=.35 if old['step'].get('teaching',{}).get('emphasis')=='routine' else .85
+                if now-S.get('tool_since',now)<dwell:
                     _redraw();return .035
             if gate:
                 _redraw();return .035
@@ -644,7 +643,7 @@ def _draw_teacher_gesture():
         pos=start+Vector((-48.,36.))
         label=step.get('tool','Native tool')+(' · '+step['shortcut'] if step.get('shortcut') else '')
     elif stage=='SELECT':
-        t=max(0.,min(.9999,(frac-.16)/.16))
+        t=min(.9999,TEACHER.gesture_progress())
         index=min(len(targets)-1,int(t*len(targets)))
         segment=t*len(targets)-index
         origin=targets[index-1] if index else start+Vector((-48.,36.))
@@ -822,10 +821,11 @@ def _draw_3d():
         gpu.state.blend_set('ALPHA');gpu.state.depth_test_set('LESS_EQUAL');gpu.state.depth_mask_set(True)
         try:
             _batch('TRIS',solid,(.31,.55,.65,1))
-            _batch('TRIS',selected,(.95,.64,.24,1) if not S.get('overview_active') else (.31,.55,.65,1))
+            selecting=not S.get('overview_active') and p['stage']!='TOOL' and (p['stage']!='SELECT' or TEACHER.gesture_progress()>.55)
+            _batch('TRIS',selected,(.95,.64,.24,1) if selecting else (.31,.55,.65,1))
             gpu.state.depth_mask_set(False)
             _batch('LINES',edges,(.12,.20,.25,1))
-            if not S.get('overview_active'):
+            if selecting:
                 _batch('LINES',[v for a,b in frame.get('selected_edges',[]) if a<len(frame['vertices']) and b<len(frame['vertices']) for v in (frame['vertices'][a],frame['vertices'][b])],(1,.72,.24,1))
         finally:
             gpu.state.depth_mask_set(True);gpu.state.depth_test_set('NONE');gpu.state.blend_set('NONE')
