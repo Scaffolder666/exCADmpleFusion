@@ -11,7 +11,7 @@ import hashlib
 import ast
 from pathlib import Path
 HERE=Path(__file__).resolve().parent
-VERSION='1.16.0'
+VERSION='1.16.1'
 
 def run(*args):
     print('+',' '.join(map(str,args)),flush=True)
@@ -64,7 +64,7 @@ def main():
                         ignore=shutil.ignore_patterns('__pycache__','*.pyc','*.log'))
         (stage/'blender_manifest.toml').write_text('''schema_version = "1.0.0"
 id = "excam_puree"
-version = "1.16.0"
+version = "1.16.1"
 name = "exCAMple Native"
 tagline = "Interactive design reasoning in Blender"
 maintainer = "exCAMple research prototype"
