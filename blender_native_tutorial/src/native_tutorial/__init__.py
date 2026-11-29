@@ -31,7 +31,7 @@ from bpy.props import EnumProperty, FloatProperty
 from gpu_extras.batch import batch_for_shader
 from bpy_extras.view3d_utils import location_3d_to_region_2d
 from mathutils import Vector
-from . import engine
+from . import engine, floating_player
 from .starter import practice_mesh
 
 REF_OFFSET=(5.2,0.0,0.0)
@@ -42,6 +42,7 @@ S={
     'log_path':None,'compiled_path':None,'spec':None,'autoplay':False,
     'status':'Press Play to prepare the native operation walkthrough',
     'error':None,'changing_seek':False,
+    'bridge':None, 'included':None, 'spec_meta':None, 'pending_jump':None,
 }
 SHADER=None
 COLOR_FACES=(.17,.74,.81,.25)
@@ -71,6 +72,8 @@ def _begin_compile():
     if compiled.exists():
         try:
             S['lesson']=engine.read_compiled(compiled)
+            _init_follow_selection()
+            _apply_pending_jump()
             S['status']='Native Blender operators loaded'
             if S['autoplay']:_play()
             return
@@ -110,6 +113,8 @@ def _poll_compile():
     if code==0 and S['compiled_path'].exists():
         try:
             S['lesson']=engine.read_compiled(S['compiled_path'])
+            _init_follow_selection()
+            _apply_pending_jump()
             S['status']='Ready — original Blender operators, sampled in isolation'
             S['error']=None
             if S['autoplay']:_play()
@@ -167,16 +172,29 @@ def _on_scrub(self,context):
 
 def _tick():
     _poll_compile()
+    _poll_floating_actions()
     if S['playing'] and S['lesson']:
         now=time.monotonic()
         delta=max(0.0,min(.12,now-S['last_tick']))
         S['last_tick']=now
         try:speed=float(bpy.context.window_manager.excadmple_speed)
         except Exception:speed=1
+        old=engine.position(S['lesson'],S['elapsed'])
         S['elapsed']=min(engine.total_seconds(S['lesson']),S['elapsed']+delta*speed)
+        current=engine.position(S['lesson'],S['elapsed'])
+        if current['index']!=old['index']:
+            _init_follow_selection()
+            if not S['included'][current['index']]:
+                nxt=_following_index(current['index']-1,1)
+                if nxt is None:
+                    S['playing']=False
+                    S['elapsed']=engine.total_seconds(S['lesson'])
+                else:
+                    S['elapsed']=engine.step_start(S['lesson'],nxt)
         if S['elapsed']>=engine.total_seconds(S['lesson']):S['playing']=False
         _slider_sync()
         _redraw()
+    _publish_player_state()
     return .035
 
 
@@ -197,6 +215,202 @@ def _view_is_target():
                     c.window.as_pointer()==S['window_id'] and
                     c.region and c.region.type=='WINDOW')
     except Exception:return False
+
+
+def _init_follow_selection():
+    steps = (S['lesson'] or S.get('spec_meta') or {}).get('steps', [])
+    if S['included'] is None or len(S['included']) != len(steps):
+        S['included'] = [True] * len(steps)
+
+
+def _apply_pending_jump():
+    pending = S.get('pending_jump')
+    if pending is not None and S['lesson']:
+        S['pending_jump'] = None
+        _jump_to_step(*pending)
+
+
+def _jump_to_step(index, stage='TOOL'):
+    if not isinstance(index, int) or isinstance(index, bool):
+        return
+    if stage not in {name for name, _, _ in engine.STAGES}:
+        return
+    steps = (S['lesson'] or S.get('spec_meta') or {}).get('steps', [])
+    if not 0 <= index < len(steps):
+        return
+    if not S['lesson']:
+        S['pending_jump'] = (index, stage)
+        if S['worker'] is None:
+            _begin_compile()
+        return
+    d = float(S['lesson']['steps'][index].get('duration', 10))
+    frac = next(lo for name, lo, hi in engine.STAGES if name == stage)
+    _time_set(engine.step_start(S['lesson'], index) + d * frac)
+
+
+def _following_index(start, direction):
+    _init_follow_selection()
+    i = start + direction
+    while 0 <= i < len(S['included']):
+        if S['included'][i]:
+            return i
+        i += direction
+    return None
+
+
+def _frame_workspace():
+    # Floating-player commands are processed on the Blender MAIN thread.
+    for win in bpy.context.window_manager.windows:
+        if S['window_id'] is not None and win.as_pointer() != S['window_id']:
+            continue
+        for area in win.screen.areas:
+            if area.type == 'VIEW_3D' and area.as_pointer() == S['area_id']:
+                view = area.spaces.active.region_3d
+                view.view_location = (REF_OFFSET[0] / 2, 0, 1.25)
+                view.view_distance = 14.8
+                area.tag_redraw()
+                return
+
+
+def _apply_floating_action(msg):
+    action = msg.get('action')
+    if action == 'FRAME':
+        _frame_workspace()
+        return
+    if action == 'SPEED':
+        try:
+            speed = float(msg.get('value'))
+            if math.isfinite(speed) and .25 <= speed <= 3:
+                bpy.context.window_manager.excadmple_speed = speed
+        except (ValueError, TypeError):
+            pass
+        return
+    if action == 'IMPORT':
+        try:
+            content = engine.validate_spec(msg.get('lesson'))
+            encoded = __import__('json').dumps(content, ensure_ascii=False)
+            if len(encoded) > 1_500_000:
+                raise ValueError('Lesson exceeds import limit')
+            if S['worker'] is not None:
+                raise RuntimeError('Wait for current tutorial to compile before importing')
+            path = Path(bpy.utils.user_resource('CONFIG')) / 'excadmple' / 'native_tutorial'
+            path.mkdir(parents=True, exist_ok=True)
+            digest = hashlib.sha256(encoded.encode('utf-8')).hexdigest()[:16]
+            target = path / ('imported_' + digest + '.json')
+            target.write_text(encoded, encoding='utf-8')
+            S['spec']=target;S['spec_meta']=content;S['lesson']=None
+            S['included']=None;S['pending_jump']=None
+            S['playing']=False;S['elapsed']=0.0;S['autoplay']=False
+            S['status']='Imported lesson: '+str(content.get('title','Custom tutorial'))
+            S['error']=None
+            _begin_compile()
+        except Exception as exc:
+            S['error']='Import rejected: '+str(exc)
+        return
+    if action == 'SEEK':
+        try:
+            value = float(msg.get('value'))
+            if S['lesson'] and math.isfinite(value):
+                _time_set(value * engine.total_seconds(S['lesson']))
+        except (TypeError, ValueError):
+            pass
+        return
+    if action in ('STEP', 'PHASE'):
+        _jump_to_step(msg.get('index'),
+                      msg.get('stage','TOOL') if action == 'PHASE' else 'TOOL')
+        return
+    if action in ('ALL', 'NONE', 'INCLUDE'):
+        _init_follow_selection()
+        if action in ('ALL','NONE'):
+            S['included']=[action == 'ALL'] * len(S['included'])
+        else:
+            i=msg.get('index')
+            if type(i) is int and 0 <= i < len(S['included']) and type(msg.get('value')) is bool:
+                S['included'][i]=msg['value']
+        return
+    if action == 'PLAY':
+        if S['lesson']:
+            _init_follow_selection()
+            p=engine.position(S['lesson'],S['elapsed'])
+            if not S['included'][p['index']]:
+                i=_following_index(p['index']-1,1)
+                if i is None:
+                    S['status']='Select at least one Follow step before playing'
+                    return
+                _jump_to_step(i)
+        _play()
+    elif action == 'PAUSE':
+        S['playing']=False
+    elif action in ('NEXT','PREVIOUS') and S['lesson']:
+        p=engine.position(S['lesson'],S['elapsed'])
+        if action == 'NEXT':
+            i=_following_index(p['index'],1)
+        else:
+            i=_following_index(p['index'],-1) if p['local_seconds']<.5 else p['index']
+        if i is not None:
+            _jump_to_step(i)
+    elif action == 'REPEAT' and S['lesson']:
+        p=engine.position(S['lesson'],S['elapsed'])
+        _jump_to_step(p['index'])
+        _play()
+    elif action == 'RESTART':
+        if S['lesson']:
+            _time_set(0)
+    elif action == 'EXPLORE' and S['lesson']:
+        S['playing']=False
+        S['explore']=not S['explore']
+    elif action == 'HIDE':
+        S['playing']=False
+        S['visible']=False
+    _redraw()
+
+
+def _poll_floating_actions():
+    bridge=S.get('bridge')
+    if bridge is None:
+        return
+    for msg in bridge.commands():
+        try:
+            _apply_floating_action(msg)
+        except Exception as exc:
+            S['error']='Player command failed: '+str(exc)
+
+
+def _publish_player_state():
+    bridge=S.get('bridge')
+    if bridge is None:
+        return
+    try:
+        spec = S['lesson'] or S.get('spec_meta')
+        if spec is None:
+            spec=engine.read_spec(_spec_path())
+            S['spec_meta']=spec
+        _init_follow_selection()
+        steps=spec.get('steps',[])
+        total=engine.total_seconds(spec)
+        p=engine.position(S['lesson'],S['elapsed']) if S['lesson'] else None
+        included=S['included'] or [False]*len(steps)
+        bridge.update({
+            'ready':bool(S['lesson']),
+            'playing':bool(S['playing']),
+            'visible':bool(S['visible']),
+            'elapsed':S['elapsed'],
+            'total':total,
+            'index':p['index'] if p else 0,
+            'stage':p['stage'] if p else 'TOOL',
+            'speed':float(bpy.context.window_manager.excadmple_speed),
+            'title':str(spec.get('title') or 'Design steps'),
+            'steps':[{'title':step.get('title','Operation'),
+                      'tool':step.get('tool',''),
+                      'operator':step.get('operator',''),
+                      'duration':float(step.get('duration',10)),
+                      'follow':included[i] if i<len(included) else True}
+                     for i,step in enumerate(steps)],
+            'status':S['status'],
+            'error':S['error'],
+        })
+    except Exception as exc:
+        S['error']='Floating player data error: '+str(exc)
 
 
 def _frame_data():
@@ -453,12 +667,41 @@ class EXCAD_OT_import(bpy.types.Operator):
             if S['worker'] is not None:
                 raise RuntimeError('Finish or cancel current native lesson compilation first')
             S['playing']=False;S['lesson']=None;S['elapsed']=0
+            S['spec_meta']=engine.read_spec(self.filepath)
+            S['included']=None;S['pending_jump']=None
             S['spec']=Path(self.filepath).resolve()
             S['autoplay']=False
             S['status']='Authored native operation lesson selected — Play to compile'
             return {'FINISHED'}
         except Exception as e:
             self.report({'ERROR'},str(e));return {'CANCELLED'}
+
+
+class EXCAD_OT_open_floating(bpy.types.Operator):
+    bl_idname='view3d.excad_native_floating_player'
+    bl_label='exCADmple: Open Floating Player'
+    bl_description='Open a separate movable player with direct navigation to any tutorial step'
+    bl_options={'INTERNAL'}
+    def execute(self,context):
+        try:
+            _start_in_context(context)
+            if S['spec_meta'] is None:
+                S['spec_meta']=engine.read_spec(_spec_path())
+            _init_follow_selection()
+            if S['lesson'] is None and S['worker'] is None:
+                S['autoplay']=False
+                _begin_compile()
+            if S['bridge'] is None:
+                S['bridge']=floating_player.PlayerBridge(
+                    Path(__file__).resolve().parent/'player.html')
+            _publish_player_state()
+            url=S['bridge'].open_window()
+            S['status']='Floating player opened: '+url.split('/player/')[0]
+            _redraw()
+            return {'FINISHED'}
+        except Exception as error:
+            self.report({'ERROR'},str(error))
+            return {'CANCELLED'}
 
 
 class EXCAD_PT_player(bpy.types.Panel):
@@ -469,31 +712,25 @@ class EXCAD_PT_player(bpy.types.Panel):
     bl_category='exCADmple'
     def draw(self,context):
         l=self.layout
-        row=l.row(align=True)
-        for action,icon in [('PREVIOUS','BACK'),('PLAY','PLAY'),('PAUSE','PAUSE'),('NEXT','FORWARD')]:
-            row.operator(EXCAD_OT_transport.bl_idname,text='',icon=icon).action=action
-        row=l.row(align=True)
-        for action,name in [('REPEAT','Repeat'),('RESTART','Reset'),('EXPLORE','Explore')]:
-            row.operator(EXCAD_OT_transport.bl_idname,text=name).action=action
-        l.prop(context.window_manager,'excadmple_scrub',text='Timeline',slider=True)
-        l.prop(context.window_manager,'excadmple_speed',text='Speed')
-        row=l.row(align=True)
-        row.operator(EXCAD_OT_import.bl_idname,text='Import',icon='FILE_FOLDER')
-        row.operator(EXCAD_OT_transport.bl_idname,text='Hide',icon='HIDE_OFF').action='HIDE'
+        l.operator(EXCAD_OT_open_floating.bl_idname,
+                   text='Open Floating Player',icon='WINDOW')
+        l.label(text='Step list and transport in floating window')
         if S['worker'] is not None:
-            l.label(text='Compiling native Blender operations…',icon='TIME')
+            l.label(text='Compiling native Blender lesson...',icon='TIME')
         elif S['error']:
-            l.label(text='Compilation failed — see error below',icon='ERROR')
-            for line in _wrap(S['error'],35,5):l.label(text=line[:35])
+            l.label(text='Player error; inspect floating window',icon='ERROR')
 
 
-CLASSES=(EXCAD_OT_transport,EXCAD_OT_practice,EXCAD_OT_frame,EXCAD_OT_import,EXCAD_PT_player)
+CLASSES=(EXCAD_OT_transport,EXCAD_OT_practice,EXCAD_OT_frame,EXCAD_OT_import,
+         EXCAD_OT_open_floating,EXCAD_PT_player)
 
 
 @persistent
 def _file_loaded(_dummy):
     S['playing']=False;S['visible']=False;S['area_id']=None;S['window_id']=None
     S['elapsed']=0.0
+    S['lesson']=None;S['spec']=None;S['spec_meta']=None
+    S['included']=None;S['pending_jump']=None
 
 
 def register():
@@ -513,6 +750,9 @@ def register():
 
 def unregister():
     S['playing']=False;S['visible']=False
+    if S['bridge'] is not None:
+        S['bridge'].stop()
+        S['bridge']=None
     worker=S.get('worker')
     if worker and worker.poll() is None:
         worker.terminate()
