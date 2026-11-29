@@ -1,3 +1,8 @@
+> **On the blender-puree-ui branch:** The Studio is now the primary entry point.
+> Do NOT install only `src/native_tutorial` if you want Studio. Follow the
+> [v1.4.0 installation/update instructions](blender_native_tutorial/puree_ui/README.md).
+> The following legacy HUD instructions remain for reference.
+
 # exCAMple — Puree UI research branch (v1.3)
 
 The new Player uses the actual Puree declarative GPU UI framework, with YAML
