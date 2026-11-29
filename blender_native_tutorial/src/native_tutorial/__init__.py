@@ -132,6 +132,11 @@ def _poll_compile():
 
 
 def _play():
+    _init_follow_selection()
+    if S['included'] is not None and not any(S['included']):
+        S['playing']=False
+        S['status']='Select at least one Follow step before playing'
+        return
     if not S['lesson']:
         S['autoplay']=True
         _begin_compile()
@@ -188,7 +193,9 @@ def _tick():
                 nxt=_following_index(current['index']-1,1)
                 if nxt is None:
                     S['playing']=False
-                    S['elapsed']=engine.total_seconds(S['lesson'])
+                    S['elapsed']=min(engine.total_seconds(S['lesson']),
+                                     engine.step_start(S['lesson'],old['index'])+
+                                     float(old['step'].get('duration',10))-.001)
                 else:
                     S['elapsed']=engine.step_start(S['lesson'],nxt)
         if S['elapsed']>=engine.total_seconds(S['lesson']):S['playing']=False
