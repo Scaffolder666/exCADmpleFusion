@@ -102,6 +102,7 @@ def validate_spec(data):
                 raise ValueError(f'Invalid {key} text')
         if step.get('why') and step.get('why_source') not in ('authored-example','author-recorded','author-written','ai-inferred'):
             raise ValueError('Reasoning requires explicit provenance')
+    if 'overview' in data and (not isinstance(data['overview'],str) or not data['overview'].strip() or len(data['overview'])>1800):raise ValueError('Invalid tutorial overview')
     if 'decisions' in data:
         validate_decisions(data)
     return data
@@ -300,3 +301,10 @@ def advance_with_voice(lesson,elapsed,delta,voice_pending=False):
     if proposed<boundary:return proposed
     if voice_pending:return max(elapsed,boundary-min(.0001,duration*.00001))
     return min(p['total'],boundary+min(.0001,duration*.00001))
+
+
+def overview_text(lesson):
+    if lesson.get('overview'):return lesson['overview']
+    description=lesson.get('description') or ('This is '+lesson.get('title','the reconstructed model')+'.')
+    goals=[d['title'].rstrip('.') for d in design_decisions(lesson)]
+    return description+(' We will explore these design goals: '+'; '.join(goals)+'.' if goals else '')
