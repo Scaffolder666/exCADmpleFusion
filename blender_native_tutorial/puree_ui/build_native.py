@@ -50,6 +50,7 @@ def main():
     run(sys.executable,HERE/'test_playback_clock.py')
     run(sys.executable,HERE/'test_guidance.py')
     run(sys.executable,HERE/'test_teaching.py')
+    run(sys.executable,HERE/'test_player_hud.py')
     dist=HERE/'dist'
     dist.mkdir(exist_ok=True)
     dest=dist/f'excam_native_{VERSION}.zip'
