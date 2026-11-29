@@ -174,7 +174,7 @@ class Teacher:
         obj.select_set(True);bpy.context.view_layer.objects.active=obj
         bpy.ops.object.mode_set(mode='EDIT')
         bpy.ops.mesh.select_all(action='DESELECT')
-    def update(self,p,window_id,area_id):
+    def update(self,p,window_id,area_id,allow_tool=True):
         win,area,region=self.enter(window_id,area_id)
         with bpy.context.temp_override(window=win,area=area,region=region):
             step=p['step'];fraction=p['fraction']
@@ -182,7 +182,9 @@ class Teacher:
             if reset:
                 self._checkpoint(step['frames'][0])
                 self.step=p['index'];self.applied=False;self.tool_active=False
-                self.selected=False
+                self.selected=False;self.tool_attempted=False
+            if allow_tool and not self.tool_attempted:
+                self.tool_attempted=True
                 # Set the real active workspace tool, highlighting its native toolbar button.
                 ident=TOOL_IDS.get(step['operator'])
                 self.tool_id=ident
@@ -192,11 +194,11 @@ class Teacher:
                         active=bpy.context.workspace.tools.from_space_view3d_mode('EDIT_MESH',create=False)
                         self.tool_active='FINISHED' in result and bool(active and active.idname==ident)
                     except Exception:self.tool_active=False
-            if fraction>=.16 and not self.selected:
+            if allow_tool and fraction>=.16 and not self.selected:
                 if step['operator']=='mesh.intersect_boolean':native_compiler._prepare_boolean(step['args'])
                 else:native_compiler._select(self.object,step['select'])
                 self.selected=True
-            if fraction>=.55 and not self.applied:
+            if allow_tool and fraction>=.55 and not self.applied:
                 if self.object.mode!='EDIT':raise RuntimeError('Teacher demonstration is not in Edit Mode.')
                 if step['operator']=='mesh.intersect_boolean':native_compiler._execute_boolean(step['args'])
                 else:native_compiler._apply_builtin(step['operator'],step['args'],1.)
