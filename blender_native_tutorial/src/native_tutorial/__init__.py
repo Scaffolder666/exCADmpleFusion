@@ -219,7 +219,7 @@ def _learner_sample():
 
 def _observe_follow(now):
     global LAST_OBSERVE
-    if not S.get('puree_open') or not S['lesson'] or FOLLOW.mode!='FOLLOW':
+    if not (S.get('puree_open') or S['hud_open']) or not S['lesson'] or FOLLOW.mode!='FOLLOW':
         return
     if now-LAST_OBSERVE<.1:return
     LAST_OBSERVE=now
@@ -250,7 +250,7 @@ def _tick():
         S['elapsed']=min(engine.total_seconds(S['lesson']),S['elapsed']+delta*speed)
         current=engine.position(S['lesson'],S['elapsed'])
         boundary=current['index']!=old['index'] or S['elapsed']>=engine.total_seconds(S['lesson'])
-        if boundary and S.get('puree_open') and FOLLOW.mode=='FOLLOW':
+        if boundary and (S.get('puree_open') or S['hud_open']) and FOLLOW.mode=='FOLLOW':
             if FOLLOW.index==old['index'] and FOLLOW.gate():
                 S['elapsed']=max(0.,engine.step_start(S['lesson'],old['index'])+
                                  float(old['step'].get('duration',10))-.001)
@@ -435,17 +435,17 @@ def _apply_floating_action(msg):
         was_running=S['playing'] or FOLLOW.waiting
         if action == 'NEXT':
             i=_following_index(p['index'],1)
-            if S.get('puree_open') and FOLLOW.waiting:
+            if (S.get('puree_open') or S['hud_open']) and FOLLOW.waiting:
                 FOLLOW.bypass()
                 if i is None:
                     _time_set(engine.total_seconds(S['lesson']))
                     return
         else:
-            i=_following_index(p['index'],-1) if S.get('puree_open') or p['local_seconds']<.5 else p['index']
-            if i is None and S.get('puree_open'):i=p['index']
+            i=_following_index(p['index'],-1) if S.get('puree_open') or S['hud_open'] or p['local_seconds']<.5 else p['index']
+            if i is None and (S.get('puree_open') or S['hud_open']):i=p['index']
         if i is not None:
             _jump_to_step(i)
-            if S.get('puree_open') and was_running:_play()
+            if (S.get('puree_open') or S['hud_open']) and was_running:_play()
     elif action == 'REPEAT' and S['lesson']:
         p=engine.position(S['lesson'],S['elapsed'])
         _jump_to_step(p['index'])
@@ -648,7 +648,7 @@ def _wrap(value,width=47,lines=3):
 
 def _draw_2d():
     if not _view_is_target() or S['explore']:return
-    if S.get('puree_open') and (not FOLLOW.callouts or PREVIEW is not None):return
+    if (S.get('puree_open') or S['hud_open']) and (not FOLLOW.callouts or PREVIEW is not None):return
     p=engine.position(S['lesson'],S['elapsed'])
     step=p['step'];frame=p['frame'];stage=p['stage']
     ctx=bpy.context;region=ctx.region
@@ -660,7 +660,7 @@ def _draw_2d():
     x0,y0=(anchor.x,anchor.y) if anchor else (region.width*.60,region.height*.40)
     # Keep the lightweight tutorial content near its source geometry,
     # rather than presenting a second large control panel.
-    minimal=bool(S.get('puree_open'))
+    minimal=bool(S.get('puree_open') or S['hud_open'])
     boxw=min(300,max(180,region.width-32)) if minimal else min(408,max(235,region.width*.48))
     boxh=(94 if stage=='WHY' else 64) if minimal else (167 if stage=='WHY' else 145)
     left=max(12,min(region.width-boxw-12,x0+33))
