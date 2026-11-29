@@ -20,7 +20,7 @@ ALLOWED = {
     'transform.resize': {'value'},
     'mesh.subdivide': {'number_cuts'},
 }
-SELECTORS = {'rear_top_face', 'front_top_face', 'highest_edges', 'all_faces', 'all_verts'}
+SELECTORS = {'rear_top_face', 'front_top_face', 'highest_edges', 'all_faces', 'all_verts', 'all_edges', 'top_face', 'bottom_face', 'front_face', 'back_face', 'left_face', 'right_face'}
 STAGES = (('TOOL',0.00,0.16),('SELECT',0.16,0.32),('OPERATE',0.32,0.79),
           ('PARAMETER',0.79,0.90),('WHY',0.90,1.00))
 MAX_STEPS=80
@@ -34,6 +34,17 @@ def _finite(x):
 def validate_spec(data):
     if not isinstance(data,dict) or data.get('format')!=FORMAT:
         raise ValueError('Expected excadmple.native-ops.v1 lesson')
+    base=data.get('base',{'kind':'phone_stand'})
+    if not isinstance(base,dict) or base.get('kind') not in ('phone_stand','cube','plane','mesh'):
+        raise ValueError('Unsupported lesson starting geometry')
+    if base['kind']=='mesh':
+        vs,fs=base.get('vertices'),base.get('faces')
+        if not isinstance(vs,list) or not 3<=len(vs)<=12000 or not isinstance(fs,list) or not 1<=len(fs)<=12000:
+            raise ValueError('Starting mesh needs 3–12000 vertices and 1–12000 faces')
+        if any(not isinstance(v,list) or len(v)!=3 or any(not _finite(n) or abs(n)>10000 for n in v) for v in vs):
+            raise ValueError('Invalid starting mesh vertices')
+        if any(not isinstance(f,list) or not 3<=len(f)<=2000 or len(set(f))!=len(f) or any(type(i)!=int or not 0<=i<len(vs) for i in f) for f in fs):
+            raise ValueError('Invalid starting mesh faces')
     steps=data.get('steps')
     if not isinstance(steps,list) or not 1<=len(steps)<=MAX_STEPS:
         raise ValueError('Lesson requires 1–80 authored native operations')
@@ -62,13 +73,28 @@ def validate_spec(data):
                     raise ValueError(f'Invalid string parameter {key}')
             elif not _finite(v) or abs(v)>10000:
                 raise ValueError(f'Nonfinite or unsupported parameter {key}')
+        required={'mesh.extrude_region_move':{'distance'},'mesh.bevel':{'offset'},'mesh.inset':{'thickness'},
+                  'transform.translate':{'value'},'transform.rotate':{'angle'},'transform.resize':{'value'},
+                  'mesh.subdivide':set()}[operator]
+        if not required.issubset(args):raise ValueError('Missing required parameters in '+ident)
+        for key,v in args.items():
+            if key=='value' and (not isinstance(v,(list,tuple)) or len(v)!=3):
+                raise ValueError('Expected a 3D vector')
+            if key!='value' and key!='orient_axis' and not _finite(v):
+                raise ValueError('Expected a numeric parameter: '+key)
+        if 'segments' in args and (type(args['segments']) is not int or not 1<=args['segments']<=16):
+            raise ValueError('Bevel segments must be 1–16')
+        if 'number_cuts' in args and (type(args['number_cuts']) is not int or not 1<=args['number_cuts']<=4):
+            raise ValueError('Subdivide cuts must be 1–4')
+        if operator in ('mesh.bevel','mesh.inset') and args[next(iter(required))]<=0:
+            raise ValueError('Bevel/inset size must be positive')
         duration=step.get('duration',10)
         if not _finite(duration) or not 2<=duration<=120:
             raise ValueError('Step duration must be 2–120 seconds')
         for key in ('title','tool','shortcut','why'):
             if not isinstance(step.get(key,''),str) or len(step.get(key,''))>500:
                 raise ValueError(f'Invalid {key} text')
-        if step.get('why') and step.get('why_source') not in ('authored-example','author-recorded','author-written'):
+        if step.get('why') and step.get('why_source') not in ('authored-example','author-recorded','author-written','ai-inferred'):
             raise ValueError('Reasoning requires explicit provenance')
     return data
 
