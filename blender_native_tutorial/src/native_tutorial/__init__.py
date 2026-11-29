@@ -276,7 +276,7 @@ def _following_index(start, direction):
 
 
 def _frame_workspace():
-    # Floating-player commands are processed on the Blender MAIN thread.
+    # HUD commands are processed on Blender's main thread.
     for win in bpy.context.window_manager.windows:
         if S['window_id'] is not None and win.as_pointer() != S['window_id']:
             continue
@@ -324,15 +324,6 @@ def _apply_floating_action(msg):
                 S['included'][i]=msg['value']
         return
     if action == 'PLAY':
-        if S['lesson']:
-            _init_follow_selection()
-            p=engine.position(S['lesson'],S['elapsed'])
-            if not S['included'][p['index']]:
-                i=_following_index(p['index']-1,1)
-                if i is None:
-                    S['status']='Select at least one Follow step before playing'
-                    return
-                _jump_to_step(i)
         _play()
     elif action == 'PAUSE':
         S['playing']=False;S['autoplay']=False
@@ -734,7 +725,14 @@ class EXCAD_OT_open_floating(bpy.types.Operator):
             _start_in_context(context)
             if S['spec_meta'] is None:S['spec_meta']=engine.read_spec(_spec_path())
             _init_follow_selection()
-            if S['hud'] is None:S['hud']=viewport_hud.PlayerHUD()
+            if S['hud'] is None:
+                S['hud']=viewport_hud.PlayerHUD()
+                region=next((r for r in context.area.regions if r.type=='WINDOW'),None)
+                sidebar=next((r for r in context.area.regions if r.type=='UI'),None)
+                if region and sidebar and sidebar.width>1:
+                    overlap=max(0,min(region.x+region.width,sidebar.x+sidebar.width)-
+                                max(region.x,sidebar.x))
+                    S['hud'].x=max(8,region.width-S['hud'].w-overlap-18)
             self.hud=S['hud']
             self.hud.reset_input()
             self.hud.collapsed=False
