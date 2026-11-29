@@ -32,6 +32,43 @@ app:
               class: title
               text: "Design steps"
               passive: true
+            modes:
+              class: row
+              watch:
+                class: button
+                text: Watch
+              follow:
+                class: button
+                text: Follow
+              freeform:
+                class: button
+                text: Freeform
+            progress:
+              class: instruction
+              text: "Watch the reference"
+              passive: true
+            previews:
+              class: row
+              current:
+                class: button
+                text: Current
+              step:
+                class: button
+                text: Step end
+              final:
+                class: button
+                text: Final model
+            assist:
+              class: row
+              opacity:
+                class: button
+                text: Opacity 100%
+              callouts:
+                class: button
+                text: Hints on
+              continue_step:
+                class: button
+                text: Continue
             selection:
               class: row
               all:
