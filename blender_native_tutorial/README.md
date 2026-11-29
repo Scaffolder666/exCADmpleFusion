@@ -1,3 +1,20 @@
+# Updated — Independent Floating Player (Blender 5.3)
+
+**与原来 Fusion 的分工重新对齐：**
+
+- **独立浮动窗口**：在 Blender 中按 N → exCADmple → **Open Floating Player**，或按 F3 搜索同名命令。macOS 安装了 Chrome 时，尝试以 Chrome App 样式打开可自由移动和调整尺寸的独立控制窗口；否则通过默认浏览器打开控制页面（可以将其独立成一个窗口）。
+- **完整步骤列表**：直接点击任意一步跳转到对应几何状态；也可以点一步里的 **TOOL / SELECT / OPERATE / PARAM / WHY**，直接跳到操作中的某个时刻。
+- **灵活 Follow**：每步都有 Follow 复选框；Follow all / Skip all；连续播放会跳过未勾选步骤，用户仍可直接点击查看任何一步。
+- **播放控制**：Play / Pause / Previous / Next / Repeat / Restart / 总时间轴 / Speed / Explore / Fit 3D / Import，全部放在浮窗。
+- **Blender 3D Viewport**：仍是唯一的建模视图；师傅的原生操作回放、参考几何、选取高亮、参数、Why 在 Viewport 展示，学生继续使用真实 Blender 工具。
+- **N 面板**：现在只用于打开浮动 Player，不再承载完整控制器。
+
+**通过 GitHub Desktop 安装的用户：**确保本地仓库在 `blender-native-interactive-tutorial` 分支；点击 **Pull Origin**、重启 Blender，然后 N → exCADmple → **Open Floating Player**。已有指向 `blender_native_tutorial/src/native_tutorial` 的符号链接不需要重建。
+
+浮动控制页面由 Blender 插件在 `127.0.0.1` 上启动，仅用于本机通信，不连接外部服务；页面输入只会作为播放控制请求送入 Blender 主线程。Window 不是第二个 CAD Viewport。**还未在 Blender 5.3 Desktop 实机验收**；本地 Python 单元测试及独立窗口 HTTP 交互测试已通过。
+
+---
+
 # exCADmple — Native Blender Interactive Tutorial
 
 这是一套基于 **Blender 原生 Modeling Operators** 的交互式教程 Add-on。它不是另一套 Extrude、Bevel、Inset 的自研建模算法。
@@ -5,7 +22,7 @@
 ## 你要求的界面分工
 
 - **Blender 3D Viewport（只有一个）**：师傅 Reference Geometry、选取区域、原生 Operation 的逐帧结果、Tool/快捷键提示、数值输入、Why/Design Reasoning；学生的真实模型也在同一个 Viewport，自由选取、建模和 Undo。
-- **N 面板 > exCADmple**：只有 Play / Pause / Previous / Next / Repeat / Reset / Explore / Hide、Timeline、Speed、Import（加载教程）。没有教学文字或视频窗口。
+- **N 面板 > exCADmple**：只用于启动独立 Floating Player；所有播放与步骤选择控件在独立窗口。
 - **Expert 不占学生的 Scene/Undo**：播放过程只读编译后的网格数据，使用 `POST_VIEW`/`POST_PIXEL` GPU Draw Handler 绘制。不会在学生正在操作的 Blender 场景运行师傅的 `bpy.ops`。
 
 ## 关键架构：真的调用 Blender 现有工具
