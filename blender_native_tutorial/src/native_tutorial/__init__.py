@@ -300,7 +300,7 @@ def _tick():
             gate=TOUR.check_key(key,decision['id'])
             if gate:
                 _redraw();return .035
-            waiting=TEACHER.voice_pending() or TEACHER.focus_pending()
+            waiting=teaching.hold_for_beat(TEACHER.focus_pending(),TEACHER.voice_pending(),bool(TOUR.waiting))
             S['elapsed']=engine.advance_with_voice(S['lesson'],S['elapsed'],delta*speed,waiting)
         else:S['elapsed']=min(engine.total_seconds(S['lesson']),S['elapsed']+delta*speed)
         current=engine.position(S['lesson'],S['elapsed'])
@@ -581,7 +581,7 @@ def _draw_hud():
 
 
 def _draw_viewport_pixels():
-    S['callout_button']=None
+    if _hud_target(bpy.context):S['callout_button']=None
     _draw_2d()
     _draw_hud()
 
@@ -590,6 +590,7 @@ def _hud_action(context,area,region,action,value):
     """UI dispatch runs only inside Blender's main-thread modal operator."""
     try:
         if action=='GUIDE_NEXT' and TOUR.waiting:
+            S['callout_button']=None
             key=TOUR.acknowledge()
             if key and S.get('guide_save'):
                 try:S['guide_save'](key)
@@ -912,6 +913,7 @@ def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
         cw=min(355,max(170,W-32));title=beat.get('title') or step.get('title','')
         caption=beat.get('caption','')
         if tools:caption=step.get('tool','Tool')+' · Blue active tool. '+caption
+        elif target=='tool':caption=step.get('tool','Native operation')+' · '+caption
         lines=_wrap(caption,max(15,int((cw-26)/7.5)),8)
         button=bool(TOUR.waiting)
         ch=54+len(lines)*19+(43 if button else 0)
@@ -928,7 +930,7 @@ def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
         cx,cy=min(candidates,key=lambda q:overlap(*q)*100+abs(q[0]+cw/2-ax)+abs(q[1]+ch/2-ay))
         bx=max(cx,min(cx+cw,ax));by=max(cy,min(cy+ch,ay))
         # Toolbar cue points to the region boundary, never a guessed icon.
-        pointer(ax,ay,bx,by)
+        if tools or target!='tool':pointer(ax,ay,bx,by)
         _rect(cx-2,cy-2,cw+4,ch+4,(.02,.03,.04,.85))
         _rect(cx,cy,cw,ch,(.09,.11,.14,.99))
         _rect(cx,cy+ch-4,cw,4,accent)
