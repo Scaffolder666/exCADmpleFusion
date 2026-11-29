@@ -126,6 +126,14 @@ def validate_decisions(data):
         flattened.extend(ids)
         if d.get('source') not in ('ai-inferred','authored-example','author-written','context-supported'):
             raise ValueError('Design decision needs provenance')
+        if 'script' in d:
+            # The semantic script validator lives alongside this pure engine.
+            try:
+                from .teaching import validate_script
+            except ImportError:
+                import runpy
+                validate_script=runpy.run_path(str(Path(__file__).with_name('teaching.py')))['validate_script']
+            validate_script(d)
     if flattened!=[step['id'] for step in data['steps']]:
         raise ValueError('Design decisions must partition all native operations in execution order')
 
