@@ -1,74 +1,124 @@
-"""Main-thread lifecycle for isolated local analysis and AI draft requests."""
+"""STEP-to-tutorial pipeline. Every heavy operation runs outside the Blender UI."""
 import json
 import os
-from pathlib import Path
+import math
 import shutil
 import subprocess
+import tempfile
+import time
+from pathlib import Path
 import bpy
 from . import studio_store as store
+from . import native_tutorial as backend
 
 ROOT=Path(__file__).resolve().parent
 jobs={}
 
-def start(entry,generate=False):
+def _launch(args,folder,phase,env=None,resources=None):
+    log=(folder/(phase+'.log')).open('w',encoding='utf8')
+    try:
+        proc=subprocess.Popen(args,stdin=subprocess.DEVNULL,stdout=log,stderr=subprocess.STDOUT,env=env)
+    except Exception:
+        log.close()
+        if resources:resources.cleanup()
+        raise
+    return {'proc':proc,'log':log,'folder':folder,'phase':phase,
+            'started':time.monotonic(),'resources':resources}
+
+def start(entry,generate=True):
     ident=entry['id']
     if ident in jobs:raise RuntimeError('This model is already being processed.')
     source=entry.get('source')
     if not source:raise ValueError('Select a STEP model first.')
     folder=Path(source).parent
     python=os.environ.get('EXCAM_STEP_PYTHON') or next((str(p) for p in (Path.home()/'.excam-step/bin/python',Path('/Library/Frameworks/Python.framework/Versions/3.13/bin/python3')) if p.is_file()),None) or shutil.which('python3')
-    if not python:raise RuntimeError('Configure EXCAM_STEP_PYTHON with a Python environment containing CadQuery.')
+    if not python:raise RuntimeError('No Python environment for STEP analysis.')
     (folder/'context.txt').write_text(entry.get('context',''),encoding='utf8')
-    (folder/'result.json').unlink(missing_ok=True)
-    if generate:(folder/'candidate.json').unlink(missing_ok=True)
+    for name in ('result.json','candidate.json','draft.json'):
+        (folder/name).unlink(missing_ok=True)
     args=[python,str(ROOT/'step_worker.py'),'--source',source,'--directory',str(folder)]
     if generate:args.append('--generate')
-    log=(folder/'worker.log').open('w',encoding='utf8')
-    try:proc=subprocess.Popen(args,stdin=subprocess.DEVNULL,stdout=log,stderr=subprocess.STDOUT)
-    except Exception:
-        log.close()
+    store.update(ident,status='generating',message='Analyzing STEP and planning native modeling steps…',lesson=None)
+    try:jobs[ident]=_launch(args,folder,'worker')
+    except Exception as exc:
+        store.update(ident,status='error',message=str(exc))
         raise
-    jobs[ident]=(proc,log,folder)
-    store.update(ident,status='generating' if generate else 'analyzing')
     if not bpy.app.timers.is_registered(poll):bpy.app.timers.register(poll,first_interval=.4)
 
+def _start_compile(ident,folder):
+    spec=folder/'candidate.json'
+    backend.engine.read_spec(spec)
+    output=backend._cache_path(spec)
+    # Isolate from installed extensions and preferences, including old Puree.
+    resources=tempfile.TemporaryDirectory(prefix='excam-compile-')
+    env=dict(os.environ,BLENDER_USER_RESOURCES=resources.name)
+    compiler=ROOT/'native_tutorial'/'compiler_cli.py'
+    args=[bpy.app.binary_path,'--background','--factory-startup','--python-exit-code','1','--python',str(compiler),'--','--spec',str(spec),'--output',str(output)]
+    job=_launch(args,folder,'compile',env,resources)
+    job['output']=output
+    jobs[ident]=job
+    store.update(ident,status='compiling',message='Executing the AI plan with actual Blender tools…')
+
+def _dimension_check(compiled,folder):
+    # Bounding-box comparison is a coarse sanity check, not shape equivalence.
+    target=json.loads((folder/'geometry.json').read_text(encoding='utf8'))
+    size=target['bounds_mm']['size']
+    span=max(size)
+    if span<=0:raise ValueError('Invalid target bounds')
+    expected=[4*x/span for x in size]
+    verts=compiled['steps'][-1]['frames'][-1]['vertices']
+    observed=[max(v[i] for v in verts)-min(v[i] for v in verts) for i in range(3)]
+    max_error=max(abs(a-b) for a,b in zip(expected,observed))/4
+    if max_error>.15:
+        return 'Native operations executed; target dimensions differ (max axis error '+str(round(max_error*100))+'% of target span).'
+    return 'Native operations executed; dimensions approximately match. Shape equivalence is not verified.'
+
+def _redraw():
+    for win in bpy.context.window_manager.windows:
+        for area in win.screen.areas:
+            if area.type=='VIEW_3D':area.tag_redraw()
+
 def poll():
-    for ident,(proc,log,folder) in list(jobs.items()):
-        if proc.poll() is None:continue
-        log.close()
+    for ident,job in list(jobs.items()):
+        proc=job['proc']
+        folder=job['folder']
+        if proc.poll() is None:
+            if time.monotonic()-job['started']<300:continue
+            proc.kill()
+            try:proc.wait(timeout=3)
+            except subprocess.TimeoutExpired:continue
+        job['log'].close()
         del jobs[ident]
+        if job.get('resources'):job['resources'].cleanup()
         try:
-            result=json.loads((folder/'result.json').read_text(encoding='utf8'))
-        except Exception:
-            result={'status':'error','message':'STEP worker did not finish. Check worker.log and EXCAM_STEP_PYTHON.'}
-        if (folder/'geometry.json').exists():
-            result['geometry']=str(folder/'geometry.json')
-        if (folder/'preview.svg').exists():
-            result['thumbnail_path']=str(folder/'preview.svg')
-        if (folder/'reference.json').exists():
-            result['reference']=str(folder/'reference.json')
-        if (folder/'candidate.json').exists() and result.get('status')=='draft':
-            try:
-                from .native_tutorial.engine import read_spec
-                read_spec(folder/'candidate.json')
-                result['lesson']=str(folder/'candidate.json')
-                result['status']='candidate'
-                result['message']='Candidate passes schema validation; playback compiles native operations. Target geometry is not verified.'
-            except Exception as exc:
-                result['message']='Draft is not playable: '+str(exc)
-        if (folder/'draft.json').exists():
-            result['draft']=str(folder/'draft.json')
-        if 'No module named' in result.get('message','') and 'cadquery' in result.get('message',''):
-            result['message']='Optional STEP analysis needs CadQuery in EXCAM_STEP_PYTHON or ~/.excam-step/bin/python.'
-        store.update(ident,**result)
-        for win in bpy.context.window_manager.windows:
-            for area in win.screen.areas:
-                if area.type=='VIEW_3D':area.tag_redraw()
+            if proc.returncode!=0:raise RuntimeError(job['phase']+' failed; see '+str(folder/(job['phase']+'.log')))
+            if job['phase']=='compile':
+                compiled=backend.engine.read_compiled(job['output'])
+                message=_dimension_check(compiled,folder)
+                store.update(ident,status='ready',lesson=str(folder/'candidate.json'),message=message)
+            else:
+                result=json.loads((folder/'result.json').read_text(encoding='utf8'))
+                for name,key in (('geometry.json','geometry'),('reference.json','reference'),('preview.svg','thumbnail_path'),('draft.json','draft')):
+                    if (folder/name).exists():result[key]=str(folder/name)
+                if 'No module named' in result.get('message','') and 'cadquery' in result.get('message',''):
+                    result['message']='STEP reader missing: install CadQuery in ~/.excam-step or configure EXCAM_STEP_PYTHON.'
+                store.update(ident,**result)
+                if result.get('status')=='draft' and (folder/'candidate.json').exists():_start_compile(ident,folder)
+        except Exception as exc:
+            store.update(ident,status='error',message=str(exc),lesson=None)
+        _redraw()
     return .4 if jobs else None
 
 def shutdown():
-    for proc,log,folder in jobs.values():
-        if proc.poll() is None:proc.terminate()
-        log.close()
+    for ident,job in list(jobs.items()):
+        proc=job['proc']
+        if proc.poll() is None:
+            proc.kill()
+            try:proc.wait(timeout=3)
+            except subprocess.TimeoutExpired:pass
+        job['log'].close()
+        if job.get('resources'):job['resources'].cleanup()
+        try:store.update(ident,status='interrupted',message='Generation interrupted. Generate again.')
+        except Exception:pass
     jobs.clear()
     if bpy.app.timers.is_registered(poll):bpy.app.timers.unregister(poll)
