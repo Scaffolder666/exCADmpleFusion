@@ -1,0 +1,34 @@
+# exCAMple development instructions
+
+## Current branch and protected behavior
+
+On `blender-puree-ui`, the active implementation is the Blender-native
+exCAMple tutorial, not Puree. Read
+[the feature contract](blender_native_tutorial/FEATURE_CONTRACT.md) before
+changing code. It defines the protected feature IDs F01–F20, module boundaries,
+regression checks and known limitations.
+
+- A request to change one feature authorizes that feature only. Preserve every
+  other protected behavior. If requirements conflict, explain the conflict and
+  obtain explicit approval before changing another feature.
+- Before editing, identify requested feature IDs, affected files, dependencies
+  and relevant regression tests. Avoid unrelated UI changes and refactors.
+- Learner autonomy is a hard invariant: automatic tutorial playback,
+  generation, seeking and navigation must never modify learner model data,
+  selection, scene, mode, active tool or Undo history.
+- Preserve the STEP + optional context workflow, consistent Studio/Player HUD,
+  fabrication-oriented chapters, actual native operation results, teaching
+  gestures, contextual visual/audio guidance and local first-visit Next.
+- Do not reintroduce removed modes, settings, dependencies or extra controls
+  without explicit approval.
+- Keep local credentials and user data out of commits. Do not overwrite saved
+  tutorials or prior learner work.
+- Run relevant existing tests and add focused regressions when appropriate.
+  Report the actual results and any unverified Blender desktop behavior.
+  Do not claim a source change or automated test proves live behavior.
+- Update the contract only when user-approved requirements or verified
+  implementation status change. Use its change-report template.
+
+The root README and historical branch documents are not substitutes for
+the feature contract. Older Puree and Fusion instructions describe prior
+implementations, not the active Blender UI.
