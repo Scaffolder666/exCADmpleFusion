@@ -6,6 +6,7 @@ is executed once through the original Blender operator in the visible Edit Mode.
 import bpy
 import sys
 import subprocess
+from . import engine
 from . import native_compiler
 
 TOOL_IDS={
@@ -59,15 +60,12 @@ class Teacher:
         key=(p['index'],p['stage'])
         if key==self.spoken:return
         self.stop_voice();self.spoken=key
-        step=p['step'];stage=p['stage']
-        text={'TOOL':step.get('tool_why') or step.get('why',''),
-              'SELECT':step.get('selection_why') or 'Select the '+step.get('select','geometry').replace('_',' '),
-              'OPERATE':step.get('how') or step.get('tool','Execute the operation'),
-              'PARAMETER':'Set the parameters as shown.',
-              'WHY':step.get('why','')}[stage]
+        text=engine.narration(p['step'],p['stage'])
         if text:
             try:self.speech=subprocess.Popen(['/usr/bin/say','-r',str(int(175*max(.5,min(2,speed)))),'--',text],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
             except OSError:pass
+    def voice_pending(self):
+        return self.speech is not None and self.speech.poll() is None
     def leave(self):
         self.stop_voice()
         if not self.scene:return
