@@ -49,6 +49,8 @@ class EXCAM_PT_puree(bpy.types.Panel):
             l.operator('view3d.excam_close_puree')
         else:
             l.operator('view3d.excam_open_puree',icon='WINDOW')
+        l.separator()
+        l.operator('view3d.excad_native_import',text='Open Tutorial…',icon='FILE_FOLDER')
         if ERROR: l.label(text=ERROR[:70])
 
 CLASSES=(EXCAM_OT_open_puree,EXCAM_OT_close_puree,EXCAM_PT_puree)
