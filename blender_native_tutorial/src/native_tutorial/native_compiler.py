@@ -242,6 +242,7 @@ def compile_lesson(spec_path,output_path):
         'method':'Actual Blender builtin bpy.ops executed in an isolated background process',
         'steps':compiled,
     }
+    if 'decisions' in spec:result['decisions']=spec['decisions']
     destination=Path(output_path).resolve()
     destination.parent.mkdir(parents=True,exist_ok=True)
     part=destination.with_name(destination.name+'.pending')
