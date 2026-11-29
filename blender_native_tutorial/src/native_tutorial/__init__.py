@@ -31,7 +31,8 @@ from bpy.props import EnumProperty, FloatProperty
 from gpu_extras.batch import batch_for_shader
 from bpy_extras.view3d_utils import location_3d_to_region_2d
 from mathutils import Vector
-from . import engine, viewport_hud, follow_session
+from . import engine, viewport_hud, follow_session, teacher
+TEACHER=teacher.Teacher()
 import bmesh
 from .starter import practice_mesh
 
@@ -168,6 +169,7 @@ def _time_set(t):
     FOLLOW.waiting=False
     FOLLOW.index=-1
     if not S['lesson']:return
+    TEACHER.last_fraction=-1;TEACHER.step=None
     S['elapsed']=max(0.0,min(float(t),engine.total_seconds(S['lesson'])))
     S['playing']=False
     S['visible']=True
@@ -239,6 +241,14 @@ def _tick():
     was_compiling=S['worker'] is not None
     _poll_compile()
     if was_compiling and S['worker'] is None:_redraw()
+    if S.get('studio_mode'):
+        return .1
+    if S.get('studio_player') and S['hud_open'] and S['lesson'] and FOLLOW.mode=='WATCH' and S['playing']:
+        try:
+            TEACHER.update(engine.position(S['lesson'],S['elapsed']),S['window_id'],S['area_id'])
+        except Exception as exc:
+            S['playing']=False;S['error']='Live teacher: '+str(exc)
+            _redraw();return .1
     _observe_follow(time.monotonic())
     if S['playing'] and S['lesson']:
         now=time.monotonic()
@@ -284,7 +294,7 @@ def _redraw():
 
 
 def _view_is_target():
-    if not S['visible'] or not S['lesson']:return False
+    if S.get('studio_mode') or not S['visible'] or not S['lesson']:return False
     try:
         c=bpy.context
         return bool(c.area and c.area.type=='VIEW_3D' and
@@ -366,6 +376,8 @@ def _apply_floating_action(msg):
         _redraw();return
     if action=='MODE':
         mode=msg.get('value')
+        if mode!='WATCH':TEACHER.leave()
+        S['playing']=False;S['autoplay']=False
         FOLLOW.set_mode(mode)
         FOLLOW.index=-1
         PREVIEW=None
@@ -468,6 +480,7 @@ def _apply_floating_action(msg):
 
 
 def _hud_state():
+    if S.get('studio_mode') and S.get('studio_state'):return S['studio_state']()
     spec=S['lesson'] or S.get('spec_meta') or {'steps':[]}
     _init_follow_selection()
     p=engine.position(S['lesson'],S['elapsed']) if S['lesson'] else None
@@ -521,7 +534,15 @@ def _draw_viewport_pixels():
 def _hud_action(context,area,region,action,value):
     """UI dispatch runs only inside Blender's main-thread modal operator."""
     try:
-        if action=='CLOSE':
+        if action=='LIBRARY' and S.get('studio_player'):
+            TEACHER.leave()
+            S['playing']=False;S['autoplay']=False;S['visible']=False;FOLLOW.waiting=False
+            S['studio_mode']=True;S['hud'].scroll=0;S['hud'].last_active=None
+        elif S.get('studio_mode') and action!='CLOSE':
+            if S.get('studio_action'):S['studio_action'](context,area,region,action,value)
+        elif action=='CLOSE':
+            TEACHER.leave()
+            S['studio_mode']=False
             S['hud_open']=False
             _apply_floating_action({'action':'HIDE'})
             if S.get('studio_player'):
@@ -570,6 +591,7 @@ def _shader():
 
 
 def _reference_point(p):
+    if TEACHER.scene and bpy.context.window and bpy.context.window.scene==TEACHER.scene:return tuple(p)
     if S.get('puree_open') and OVERLAY:
         obj=bpy.context.active_object
         if obj and obj.type=='MESH':return tuple(obj.matrix_world @ Vector(p))
@@ -590,6 +612,7 @@ def _batch(kind,positions,color):
 
 def _draw_3d():
     if not _view_is_target():return
+    if TEACHER.scene and bpy.context.window.scene==TEACHER.scene:return
     info=_frame_data()
     if not info:return
     p,(solid,selected,edges)=info
@@ -654,6 +677,8 @@ def _draw_2d():
     if (S.get('puree_open') or S['hud_open']) and (not FOLLOW.callouts or PREVIEW is not None):return
     p=engine.position(S['lesson'],S['elapsed'])
     step=p['step'];frame=p['frame'];stage=p['stage']
+    if TEACHER.scene and bpy.context.window.scene==TEACHER.scene:
+        frame=step['frames'][-1 if TEACHER.applied else 0]
     ctx=bpy.context;region=ctx.region
     if not region:return
     center=engine.selected_centroid(frame)
@@ -665,7 +690,7 @@ def _draw_2d():
     # rather than presenting a second large control panel.
     minimal=bool(S.get('puree_open') or S['hud_open'])
     boxw=min(300,max(180,region.width-32)) if minimal else min(408,max(235,region.width*.48))
-    boxh=(94 if stage=='WHY' else 64) if minimal else (167 if stage=='WHY' else 145)
+    boxh=112 if minimal else (167 if stage=='WHY' else 145)
     left=max(12,min(region.width-boxw-12,x0+33))
     bottom=max(65,min(region.height-boxh-22,y0+40))
     # Keep contextual reasoning out from underneath the movable player
@@ -745,47 +770,55 @@ def _draw_2d():
 
 
 def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
-    """Noninteractive spatial label: only the information needed at this moment."""
-    colors={'mesh.extrude_region_move':(.34,.49,.65,1),
-            'mesh.bevel':(.55,.43,.65,1),
-            'mesh.inset':(.30,.57,.53,1)}
-    accent=colors.get(step.get('operator'),(.33,.47,.55,1))
-    ink=(.10,.14,.18,1)
-    muted=(.25,.31,.36,1)
+    """Teacher's generated narration and a virtual pointer, anchored to geometry."""
+    accent=(.34,.71,.91,1)
+    ink=(.95,.96,.97,1);muted=(.77,.82,.86,1)
+    live=bool(TEACHER.scene and bpy.context.window.scene==TEACHER.scene)
     gpu.state.blend_set('ALPHA')
     try:
-        if anchor:
-            # Closest side of the hint to the reference point.
-            edge=left if anchor.x<left+w/2 else left+w
-            _line([(anchor.x,anchor.y),(edge,bottom+h/2)],accent)
-        _rect(left-2,bottom-2,w+4,h+4,(.02,.03,.04,.20))
-        _rect(left,bottom,w,h,(.95,.96,.97,.97))
-        _rect(left,bottom,3,h,accent)
-        tool=step.get('tool','Operation')
-        shortcut=step.get('shortcut','')
+        tool=step.get('tool','Operation');shortcut=step.get('shortcut','')
+        why=step.get('why','')
         args=', '.join(f'{k.replace("_"," ")}: {v}' for k,v in step.get('args',{}).items())
         if stage=='TOOL':
             heading=tool+('  ·  '+shortcut if shortcut else '')
-            detail='Choose the tool to begin.'
+            detail=step.get('tool_why') or why or 'Choose this native Blender tool.'
+            footer='Native tool active' if live and TEACHER.tool_active else 'Tool / shortcut'
         elif stage=='SELECT':
-            heading='Select geometry'
-            detail=step.get('select','').replace('_',' ').capitalize()
+            heading='Select '+step.get('select','').replace('_',' ')
+            detail=step.get('selection_why') or 'Select the highlighted geometry for this operation.'
+            footer='Native geometry selection' if live else 'Reference selection'
         elif stage=='OPERATE':
             heading=tool
-            detail=args
+            detail=step.get('how') or args
+            footer=('Operation executed' if TEACHER.applied else 'Executing native operation') if live else 'Try this operation in your model'
         elif stage=='PARAMETER':
-            heading=tool+' parameters'
+            heading='Set parameters'
             detail=args
+            footer='Confirm the operation in Blender'
         else:
-            heading=step.get('title','Design reason')
-            detail=step.get('why','')
+            heading='Design reasoning'
+            detail=why or 'No design rationale supplied for this step.'
+            footer='AI-inferred explanation' if step.get('why_source')=='ai-inferred' else 'Tutorial explanation'
+        _rect(left-2,bottom-2,w+4,h+4,(.02,.03,.04,.3))
+        _rect(left,bottom,w,h,(.12,.13,.15,.97))
+        _rect(left,bottom,3,h,accent)
         max_chars=max(16,int((w-20)/6.5))
-        _font(left+12,bottom+h-20,heading[:max_chars],12,ink)
-        for i,line in enumerate(_wrap(detail,max_chars,3 if stage=='WHY' else 2)):
-            _font(left+12,bottom+h-38-i*15,line,11,muted)
-        if anchor and stage in ('SELECT','OPERATE'):
+        _font(left+12,bottom+h-21,heading[:max_chars],12,ink)
+        for i,line in enumerate(_wrap(detail,max_chars,3)):
+            _font(left+12,bottom+h-39-i*15,line,11,muted)
+        _font(left+12,bottom+8,footer[:max_chars],10,accent)
+        if anchor:
             x,y=anchor.x,anchor.y
-            _line([(x-8,y),(x+8,y),(x,y-8),(x,y+8)],accent)
+            sx,sy=left+12,bottom+h-18
+            if stage=='TOOL':px,py=sx,sy
+            elif stage=='SELECT':
+                t=max(0,min(1,(p['fraction']-.16)/.16))
+                px,py=sx+(x-sx)*t,sy+(y-sy)*t
+            else:px,py=x,y
+            _line([(px,py),(px+9,py-15),(px+12,py-8),(px+19,py-8),(px,py)],accent)
+            if stage in ('SELECT','OPERATE'):
+                _line([(x-9,y),(x+9,y),(x,y-9),(x,y+9)],accent)
+                _line([(x,y),(left if x<left+w/2 else left+w,bottom+h/2)],accent)
     finally:
         gpu.state.blend_set('NONE')
 
@@ -979,8 +1012,9 @@ class EXCAD_OT_open_floating(bpy.types.Operator):
                 _redraw()
                 return {'FINISHED'}
             _start_in_context(context)
-            if S['spec_meta'] is None:S['spec_meta']=engine.read_spec(_spec_path())
-            _init_follow_selection()
+            if not S.get('studio_mode'):
+                if S['spec_meta'] is None:S['spec_meta']=engine.read_spec(_spec_path())
+                _init_follow_selection()
             if S['hud'] is None:
                 S['hud']=viewport_hud.PlayerHUD()
                 region=next((r for r in context.area.regions if r.type=='WINDOW'),None)
@@ -996,7 +1030,7 @@ class EXCAD_OT_open_floating(bpy.types.Operator):
             self.token=S['hud_token']
             S['hud_open']=True
             context.window_manager.modal_handler_add(self)
-            if S['lesson'] is None and S['worker'] is None:
+            if not S.get('studio_mode') and S['lesson'] is None and S['worker'] is None:
                 S['autoplay']=False
                 try:_begin_compile()
                 except Exception as exc:S['error']=str(exc)
@@ -1086,6 +1120,8 @@ CLASSES=(EXCAD_OT_transport,EXCAD_OT_apply_step,EXCAD_OT_practice,EXCAD_OT_frame
 @persistent
 def _file_loaded(_dummy):
     global PREVIEW,OVERLAY
+    TEACHER.__init__()
+    S['studio_mode']=False
     PREVIEW=None;OVERLAY=False;FOLLOW.reset()
     S['hud_open']=False;S['hud_token']+=1;S['hud']=None
     S['hud_index']=0;S['hud_stage']='TOOL';S['autoplay']=False
@@ -1120,6 +1156,7 @@ def register(include_panel=True):
 
 
 def unregister():
+    TEACHER.leave()
     S['playing']=False;S['visible']=False
     S['hud_open']=False;S['hud_token']+=1
     if S['hud']:S['hud'].reset_input()
