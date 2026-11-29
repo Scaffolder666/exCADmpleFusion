@@ -223,6 +223,40 @@ def _native_step(obj, step, frames_count=SAMPLES):
     return out
 
 
+IMAGE_MAX=640
+
+
+def _prepare_illustrations(spec,spec_path):
+    """Decode teaching illustrations HERE, in the isolated process, into raw
+    RGBA (<image>.rgba.z) so the player never adds images to the learner's
+    Blender data. Missing or unreadable images are dropped from the lesson."""
+    import struct,zlib
+    import numpy as np
+    folder=Path(spec_path).resolve().parent
+    for d in spec.get('decisions',[]):
+        for beat in d.get('script',[]) or []:
+            rel=beat.get('image')
+            if not rel:continue
+            source=(folder/rel).resolve()
+            try:
+                if folder not in source.parents:raise ValueError('outside tutorial folder')
+                image=bpy.data.images.load(str(source))
+                w,h=image.size
+                if w<1 or h<1:raise ValueError('empty image')
+                f=min(1.,IMAGE_MAX/max(w,h))
+                if f<1.:image.scale(max(1,int(w*f)),max(1,int(h*f)));w,h=image.size
+                pixels=np.empty(w*h*4,dtype=np.float32)
+                image.pixels.foreach_get(pixels)
+                raw=(np.clip(pixels,0,1)*255+.5).astype(np.uint8).tobytes()
+                out=source.with_name(source.name+'.rgba.z')
+                out.write_bytes(b'EXIMG1'+struct.pack('<II',w,h)+zlib.compress(raw,6))
+                bpy.data.images.remove(image)
+                print(f'[exCADmple] Prepared illustration {rel} ({w}x{h})',flush=True)
+            except Exception as exc:
+                print(f'[exCADmple] Dropped illustration {rel}: {exc}',flush=True)
+                for key in ('image','image_source','image_caption','image_credit'):beat.pop(key,None)
+
+
 def compile_lesson(spec_path,output_path):
     spec=read_spec(spec_path)
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -242,7 +276,9 @@ def compile_lesson(spec_path,output_path):
         'method':'Actual Blender builtin bpy.ops executed in an isolated background process',
         'steps':compiled,
     }
-    if 'decisions' in spec:result['decisions']=spec['decisions']
+    if 'decisions' in spec:
+        _prepare_illustrations(spec,spec_path)
+        result['decisions']=spec['decisions']
     if 'overview' in spec:result['overview']=spec['overview']
     destination=Path(output_path).resolve()
     destination.parent.mkdir(parents=True,exist_ok=True)

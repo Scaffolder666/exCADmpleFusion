@@ -89,6 +89,7 @@ TEACHER VOICE: write as an instructor designing the part live in Blender, speaki
 Overview: 2 short sentences, 25–45 words. Identify the artifact and purpose; state the fabrication context/assumption and the main fabrication-driven design goal(s). Do not list every operation.
 Chapter reasoning: open with the part's requirement in one clause, then the fabrication cause, geometric consequence and trade-off, labelled as an assumption where not supplied.
 The player itself demonstrates Blender's mechanics in Blender's own look: entering Edit Mode (Tab), switching select mode (1/2/3), clicking the toolbar tool or pressing its shortcut, the modal header value and the Adjust Last Operation panel, and it frames the view at chapter starts. Do not narrate these mechanics; speech carries the design reasoning. Each beat's speech is shown verbatim in the on-screen card while it is spoken, so write it as readable on-screen text (15–40 words); caption is used only for silent beats.
+ILLUSTRATIONS: when a fabrication consequence is easier to see than to describe (e.g. an overhang that would need support, a too-thin wall, a tool radius left in a corner, build direction, part split vs one piece), you may add to ONE meaningful beat per decision "visual_prompt" (max 400 chars: a neutral technical illustration of that consequence, no text, no brand, no claim of measured results) and "image_caption" (max 160 chars, what to notice; mark assumptions). At most 4 per tutorial. They are rendered once now and only displayed during playback.
 Organize chapters by manufacturing-related decisions (e.g., assembly/part consolidation, material use, accessibility, tool radius, stock dimensions, build direction, support/overhang, thickness/clearance, achievable detail). Choose only concerns supported by geometry and context. No generic comfort/aesthetics/function narration unless it creates a specific fabrication trade-off.
 Separate routine implementation operations from meaningful teaching moments. Every operation must be executable and visibly demonstrated with tool, selected geometry and parameters. The player synthesizes selection and drag gestures from native operation results; do NOT invent recorded mouse coordinates or arbitrary code. Most routine operations should run silently without spotlight, callout, camera jump or Next. Use at most 1–2 spoken teaching beats and at most one first-visit confirmation per chapter, only when a fabrication constraint materially changes a decision. Explain the cause, geometric consequence and relevant trade-off in natural concise sentences (15–40 words per beat). Show the relevant geometry before the operation, or the result after it. No repetition of tool names, shortcut instructions or the chapter rationale in speech unless necessary for understanding. Chapters without meaningful fabrication reasoning should not be invented; group their routine actions into adjacent real decisions.
 Return JSON only, format "excadmple.native-ops.v1", title, description, overview, base {"kind":"cube"} or {"kind":"plane"}, decisions array and steps array (1–20). Each decision has id, title (fabrication-driven goal), reasoning (concise fabrication-to-geometry explanation, with assumptions or checks, max 1800 characters), source "ai-inferred" or "context-supported", step_ids (ordered operation IDs), script (ordered teaching beats). Decisions must partition all steps exactly once in execution order. Each teaching beat has step_id, phase, target, title, caption (max 250 chars), speech (max 1000 chars), confirm (boolean). Legal phase/target pairs: TOOL/tool or overview, SELECT/geometry or overview, OPERATE/geometry, PARAMETER/result, WHY/result or overview. Only include meaningful beats, ordered by step and phase, at most one per phase. Each decision needs at least one spoken fabrication explanation. Every step has unique id,title,tool,shortcut,mode "EDIT_MESH",select,operator,args,duration (2–120 seconds). teaching {"emphasis":"key" or "routine","focus":"detail" or "overview"}. Use short 2–5 second durations for routine steps. 
@@ -121,9 +122,58 @@ Selectors: top_face,bottom_face,front_face,back_face,left_face,right_face,all_fa
     (out/'draft.json').write_text(json.dumps(draft,ensure_ascii=False,indent=2),encoding='utf8')
     if not draft['steps']:
         return {'status':'draft','message':str(draft.get('description','Model cannot be reconstructed using supported tools.'))[:600]}
+    made,problems=render_illustrations(draft,out,token)
     if draft['steps']:
         (out/'candidate.json').write_text(json.dumps(draft,ensure_ascii=False,indent=2),encoding='utf8')
-    return {'status':'draft','message':'AI draft saved. Geometry correspondence is not verified.'}
+    note=f' {made} illustration(s) prepared.' if made else ''
+    if problems:note+=' Some illustrations were skipped.'
+    return {'status':'draft','message':'AI draft saved. Geometry correspondence is not verified.'+note}
+
+def _png_or_jpeg(data):
+    return data[:8]==b'\x89PNG\r\n\x1a\n' or data[:3]==b'\xff\xd8\xff' or (data[:4]==b'RIFF' and data[8:12]==b'WEBP')
+
+
+def render_illustrations(draft,out,token):
+    """Render requested illustrations at generation time (never at playback).
+
+    Failures are non-fatal: the beat simply has no picture. Images are labelled
+    as AI-generated illustrations in the player."""
+    import base64,re
+    model=os.environ.get('EXCAM_GEMINI_IMAGE_MODEL','gemini-2.5-flash-image').strip()
+    if not re.fullmatch(r'gemini-[a-zA-Z0-9.-]+',model):return 0,['Invalid image model identifier']
+    endpoint='https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent'
+    made=0;problems=[]
+    folder=out/'visuals'
+    for d in draft.get('decisions',[]):
+        for beat in d.get('script',[]) or []:
+            prompt=str(beat.pop('visual_prompt','') or '').strip()[:400]
+            if not prompt:continue
+            if made>=4:continue
+            style=('Clean neutral technical illustration for a fabrication design tutorial, light background, '
+                   'simple shaded 3D or cross-section view, no text, no labels, no logos, no people. Show: ')
+            payload={'contents':[{'role':'user','parts':[{'text':style+prompt}]}],
+                     'generationConfig':{'responseModalities':['IMAGE']}}
+            req=urllib.request.Request(endpoint,data=json.dumps(payload).encode(),
+                                       headers={'Content-Type':'application/json','x-goog-api-key':token},method='POST')
+            try:
+                with urllib.request.urlopen(req,timeout=180) as res:response=json.load(res)
+                parts=response.get('candidates',[{}])[0].get('content',{}).get('parts',[])
+                blob=next((p['inlineData'] for p in parts if p.get('inlineData',{}).get('data')),None)
+                data=base64.b64decode(blob['data']) if blob else b''
+                if not data or not _png_or_jpeg(data) or len(data)>8_000_000:raise ValueError('no usable image returned')
+                ext='png' if data[:4]==b'\x89PNG' else 'webp' if data[:4]==b'RIFF' else 'jpg'
+                name=re.sub(r'[^A-Za-z0-9_-]','-',f"{d.get('id','d')}_{beat.get('step_id','s')}_{beat.get('phase','p')}")[:80]
+                folder.mkdir(parents=True,exist_ok=True)
+                (folder/(name+'.'+ext)).write_bytes(data)
+                beat['image']='visuals/'+name+'.'+ext
+                beat['image_source']='ai-generated'
+                beat['image_caption']=str(beat.get('image_caption',''))[:200]
+                made+=1
+            except Exception as exc:
+                beat.pop('image_caption',None)
+                problems.append(str(exc)[:120])
+    return made,problems
+
 
 def main():
     p=argparse.ArgumentParser()

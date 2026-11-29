@@ -1355,6 +1355,43 @@ def _arrow(ax,ay,bx,by,k,color):
     shader.bind();shader.uniform_float('color',color);batch.draw(shader)
 
 
+_TEX_CACHE={}
+IMAGE_LABELS={'ai-generated':'AI-generated illustration','web':'Web image','author-supplied':'Author image'}
+
+
+def _illustration(rel):
+    """GPU texture for a teaching illustration prepared by the isolated compiler.
+
+    Reads <image>.rgba.z only; never loads images into the learner's bpy.data."""
+    lesson=S.get('lesson') or {}
+    source=lesson.get('source')
+    if not rel or not source:return None
+    path=Path(source).parent/(rel+'.rgba.z')
+    key=str(path)
+    if key in _TEX_CACHE:return _TEX_CACHE[key]
+    result=None
+    try:
+        import struct,zlib
+        import numpy as np
+        data=path.read_bytes()
+        if data[:6]==b'EXIMG1':
+            w,h=struct.unpack('<II',data[6:14]);raw=zlib.decompress(data[14:])
+            if 0<w<=4096 and 0<h<=4096 and len(raw)==w*h*4:
+                pixels=np.frombuffer(raw,dtype=np.uint8).astype(np.float32)/255.
+                buffer=gpu.types.Buffer('FLOAT',w*h*4,pixels)
+                result=(gpu.types.GPUTexture((w,h),format='RGBA8',data=buffer),w,h)
+    except Exception:result=None
+    _TEX_CACHE[key]=result
+    return result
+
+
+def _draw_texture(texture,x,y,w,h):
+    shader=gpu.shader.from_builtin('IMAGE')
+    batch=batch_for_shader(shader,'TRI_FAN',{'pos':((x,y),(x+w,y),(x+w,y+h),(x,y+h)),
+                                             'texCoord':((0,0),(1,0),(1,1),(0,1))})
+    shader.bind();shader.uniform_sampler('image',texture);batch.draw(shader)
+
+
 _ICON_CACHE={}
 
 
@@ -1604,6 +1641,7 @@ def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
     if not beat or TEACHER.scene is None:return
     if not (S['playing'] or TOUR.waiting or TEACHER.voice_active()):return
     target=beat.get('target','none')
+    if target=='none' and beat.get('image'):target='overview'
     if target=='none':
         if S.get('attention_visible_since') is None:S['attention_visible_since']=time.monotonic()
         return
@@ -1666,7 +1704,16 @@ def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
     turn_lines=_wrap_px(turn,text_w-8*k,round(body),2) if turn else []
     hint_lines=_wrap_px(hint,text_w,round(body*.9),2) if hint else []
     header_h=max(icon,head*1.3+(body*1.5 if tool_target else 0))
+    picture=_illustration(beat.get('image')) if beat.get('image') else None
+    pic_h=0;pic_lines=[]
+    if picture:
+        _,pw,ph=picture
+        pic_h=min(text_w*ph/max(1,pw),(240 if compact else 300)*k)
+        label=IMAGE_LABELS.get(beat.get('image_source'),'Illustration')
+        if beat.get('image_source')=='web' and beat.get('image_credit'):label+=' · '+beat['image_credit']
+        pic_lines=_wrap_px(' · '.join(t for t in (beat.get('image_caption',''),label) if t),text_w,round(body*.75),2)
     ch=pad+header_h+(14*k)+len(lines)*line_h+(len(turn_lines)*line_h+18*k if turn_lines else 0)
+    ch+=(pic_h+14*k+len(pic_lines)*body*.95) if picture else 0
     ch+=len(hint_lines)*body*1.3+(8*k if hint_lines else 0)
     button=(150*k,56*k) if waiting else None
     ch+=(button[1]+14*k) if button else 0
@@ -1726,6 +1773,15 @@ def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
                 _font(cx+pad,y-head*1.05,title[:48],round(head),INK)
                 y-=header_h
             y-=14*k
+            if picture:
+                tex,pw,ph=picture;pw_draw=pic_h*pw/max(1,ph)
+                px=cx+pad+(text_w-pw_draw)/2
+                _rrect(px-1.5*k,y-pic_h-1.5*k,pw_draw+3*k,pic_h+3*k,4*k,(.78,.80,.83,1))
+                _draw_texture(tex,px,y-pic_h,pw_draw,pic_h)
+                y-=pic_h+6*k
+                for line in pic_lines:
+                    y-=body*.95;_font(cx+pad,y+body*.2,line,round(body*.75),(.42,.46,.52,1))
+                y-=8*k
             for line in lines:
                 y-=line_h;_font(cx+pad,y+line_h*.25,line,round(body),INK)
             if turn_lines:

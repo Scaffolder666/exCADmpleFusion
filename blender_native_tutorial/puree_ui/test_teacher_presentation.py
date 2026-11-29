@@ -105,6 +105,46 @@ class SpokenEqualsShownTests(unittest.TestCase):
         self.assertEqual(attention['display_text'](beat),'Routine bevel.')
         self.assertEqual(attention['narration'](beat,True),'')
 
+class IllustrationTests(unittest.TestCase):
+    def test_schema_confines_paths_and_requires_provenance(self):
+        ok={'image':'visuals/d1_a_WHY.png','image_source':'ai-generated','image_caption':'Assumed FDM'}
+        teaching['validate_image'](ok)
+        for bad in ({'image':'../secret.png','image_source':'ai-generated'},{'image':'visuals/a.png'},
+                    {'image':'visuals/a.svg','image_source':'ai-generated'},{'image':'visuals/a.png','image_source':'web'}):
+            with self.assertRaises(ValueError):teaching['validate_image'](bad)
+    def test_player_never_loads_images_into_blend_data(self):
+        tree=ast.parse((ROOT/'__init__.py').read_text(encoding='utf8'))
+        # Code only: skip the docstring, which may mention bpy.data.
+        def code(n):
+            body=n.body[1:] if ast.get_docstring(n) else n.body
+            return '\n'.join(ast.unparse(b) for b in body)
+        fns={n.name:code(n) for n in tree.body if isinstance(n,ast.FunctionDef)}
+        for name in ('_illustration','_draw_texture'):
+            self.assertNotIn('bpy.data',fns[name]);self.assertNotIn('images.load',fns[name])
+        self.assertIn("'.rgba.z'",fns['_illustration'])
+    def test_worker_renders_once_and_is_non_fatal(self):
+        import base64,io,json,tempfile,urllib.request
+        worker=runpy.run_path(str(ROOT.parent.parent/'puree_ui'/'extension'/'step_worker.py'))
+        png=b'\x89PNG\r\n\x1a\n'+b'0'*64
+        calls=[]
+        def fake(req,timeout=0):
+            calls.append(req.full_url)
+            if len(calls)==2:raise OSError('quota')
+            return io.BytesIO(json.dumps({'candidates':[{'content':{'parts':[{'inlineData':{'mimeType':'image/png','data':base64.b64encode(png).decode()}}]}}]}).encode())
+        draft={'decisions':[{'id':'d1','script':[{'step_id':'a','phase':'WHY','visual_prompt':'overhang','image_caption':'c'}]},
+                            {'id':'d2','script':[{'step_id':'b','phase':'WHY','visual_prompt':'wall','image_caption':'c'}]}]}
+        original=urllib.request.urlopen;urllib.request.urlopen=fake
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                made,problems=worker['render_illustrations'](draft,Path(tmp),'test-key')
+                self.assertEqual((made,len(problems)),(1,1))
+                first=draft['decisions'][0]['script'][0];second=draft['decisions'][1]['script'][0]
+                self.assertEqual(first['image'],'visuals/d1_a_WHY.png');self.assertEqual(first['image_source'],'ai-generated')
+                self.assertTrue((Path(tmp)/first['image']).is_file())
+                self.assertNotIn('image',second);self.assertNotIn('visual_prompt',second)
+                teaching['validate_image'](first)
+        finally:urllib.request.urlopen=original
+
 class BubbleTests(unittest.TestCase):
     def test_bubble_avoids_model_and_hud(self):
         model=(300,300,300,300);hud=(1100,0,500,1000)

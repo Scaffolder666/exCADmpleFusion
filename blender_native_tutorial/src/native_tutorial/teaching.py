@@ -26,12 +26,33 @@ def validate_script(decision):
             if not isinstance(beat.get(field,''),str) or len(beat.get(field,''))>limit:
                 raise ValueError('Invalid teaching '+field)
         if type(beat.get('confirm',False)) is not bool:raise ValueError('Invalid teaching confirmation')
+        validate_image(beat)
         if beat.get('confirm') and (target=='none' or not beat.get('caption')):
             raise ValueError('Confirmation requires a visible referent and explanation')
     if sum(bool(b.get('confirm')) for b in script)>2:
         raise ValueError('Use at most two meaningful confirmations per design decision')
     if not any(b.get('speech','').strip() for b in script):
         raise ValueError('A design decision needs a spoken explanation')
+
+IMAGE_SOURCES=('ai-generated','web','author-supplied')
+
+
+def validate_image(beat):
+    """Optional illustration prepared at generation time (never at playback).
+
+    The path is relative to the tutorial folder and confined to visuals/."""
+    if 'image' not in beat:return
+    import re
+    image=beat['image']
+    if not isinstance(image,str) or not re.fullmatch(r'visuals/[A-Za-z0-9_-]{1,80}\.(png|jpg|jpeg|webp)',image):
+        raise ValueError('Invalid teaching illustration path')
+    if beat.get('image_source') not in IMAGE_SOURCES:
+        raise ValueError('Teaching illustration needs provenance')
+    if not isinstance(beat.get('image_caption',''),str) or len(beat.get('image_caption',''))>200:
+        raise ValueError('Invalid teaching illustration caption')
+    if beat.get('image_source')=='web' and not isinstance(beat.get('image_credit'),str):
+        raise ValueError('Web illustrations need a credit/source URL')
+
 
 def beat_at(decision,position):
     """Return a single authored cue, with a conservative fallback for old lessons."""

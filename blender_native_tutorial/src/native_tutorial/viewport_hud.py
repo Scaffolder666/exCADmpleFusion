@@ -118,7 +118,7 @@ class PlayerHUD:
         # Vertical history timeline of design decisions.
         list_top=row-12
         bottom_area=118+(22 if state.get('error') else 0)
-        reason_min=150
+        reason_min=126
         pitch=86
         room=list_top-(y+bottom_area+reason_min)
         list_height=max(pitch,min(len(steps)*pitch,int(room/pitch)*pitch if room>=pitch else pitch))
@@ -159,22 +159,22 @@ class PlayerHUD:
             add('',(x+w-13,thumb_y,5,thumb),'SCROLL_THUMB')
         # Reasoning never disappears when playback is paused (F08).
         rt=list_bottom-14
-        rb=y+bottom_area
+        rb=max(y+bottom_area,rt-150)
         if steps and 0<=active<len(steps) and rt-rb>=60:
             step=steps[active];color=chapter_color(active)
             add('',(x+12,rb,w-24,rt-rb),role='reason_card',color=color)
-            heading='OVERVIEW · DESIGN GOALS' if active==0 else f'DECISION {active} · DESIGN RATIONALE'
-            add(heading,(x+26,rt-34,w-52,24),role='reason_heading',color=color)
-            body_top=rt-40
+            heading='WHY · BACKGROUND'
+            add(heading,(x+26,rt-30,w-52,20),role='reason_heading',color=color)
+            body_top=rt-34
             self.reason_rect=(x+12,rb,w-24,max(0,body_top-rb))
             lines=[]
             phase=state.get('stage','TOOL')
-            chars=max(15,int((w-60)/8.6))
+            chars=max(15,int((w-60)/7.4))
             lines.extend((line,'WHY','body') for line in textwrap.wrap(step.get('reasoning',''),width=chars,break_long_words=True,break_on_hyphens=False))
             if step.get('source')=='ai-inferred':
                 lines.append(('', 'WHY','spacer'))
                 lines.append(('AI-inferred design rationale','WHY','section'))
-            line_h=22
+            line_h=19
             visible=max(1,int((body_top-rb-8)/line_h))
             self.reason_max_scroll=max(0,len(lines)-visible)
             if active!=self.reason_step:
@@ -291,11 +291,11 @@ class PlayerHUD:
                 centered(fit(label,10,c-8),a,b,c,d,10,tint(color,.75))
                 continue
             if role=='reason_card':
-                card(a,b,c,d,14,(1,1,1,1),color,2);continue
+                card(a,b,c,d,12,(1,1,1,1),tint(color,.5),1);continue
             if role=='reason_heading':
-                font(a,b+5,fit(label,13,c),13,color);continue
+                font(a,b+4,fit(label,11,c),11,tint(color,.8));continue
             if role in ('reason_body','reason_section'):
-                font(a,b+5,label,15 if role=='reason_body' else 13,INK if role=='reason_body' else color);continue
+                font(a,b+4,label,13 if role=='reason_body' else 11,MUTED if role=='reason_body' else color);continue
             if role in ('reason_track','reason_thumb'):
                 round_rect(a,b,c,d,2,(.60,.66,.72,1) if role=='reason_thumb' else (.90,.91,.93,1));continue
             if action=='SEEK':
