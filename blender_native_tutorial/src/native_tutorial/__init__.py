@@ -148,7 +148,8 @@ def _play():
         S['autoplay']=True
         _begin_compile()
         return
-    if S['elapsed']>=engine.total_seconds(S['lesson']):S['elapsed']=0.0
+    if S['elapsed']>=engine.total_seconds(S['lesson']):
+        S['elapsed']=0.0;TEACHER.step=None
     current=engine.position(S['lesson'],S['elapsed'])['index']
     if not S['included'][current]:
         nxt=_following_index(current-1,1)
@@ -169,6 +170,7 @@ def _time_set(t):
     FOLLOW.waiting=False
     FOLLOW.index=-1
     if not S['lesson']:return
+    TEACHER.stop_voice()
     TEACHER.last_fraction=-1;TEACHER.step=None
     S['elapsed']=max(0.0,min(float(t),engine.total_seconds(S['lesson'])))
     S['playing']=False
@@ -245,10 +247,14 @@ def _tick():
         return .1
     if S.get('studio_player') and S['hud_open'] and S['lesson'] and FOLLOW.mode=='WATCH' and S['playing']:
         try:
-            TEACHER.update(engine.position(S['lesson'],S['elapsed']),S['window_id'],S['area_id'])
+            pos=engine.position(S['lesson'],S['elapsed'])
+            TEACHER.update(pos,S['window_id'],S['area_id'])
+            TEACHER.narrate(pos,float(bpy.context.window_manager.excadmple_speed))
         except Exception as exc:
+            TEACHER.stop_voice()
             S['playing']=False;S['error']='Live teacher: '+str(exc)
             _redraw();return .1
+    if not S['playing']:TEACHER.stop_voice()
     _observe_follow(time.monotonic())
     if S['playing'] and S['lesson']:
         now=time.monotonic()
@@ -440,6 +446,7 @@ def _apply_floating_action(msg):
         PREVIEW=None
         _play()
     elif action == 'PAUSE':
+        TEACHER.stop_voice()
         FOLLOW.waiting=False
         S['playing']=False;S['autoplay']=False
     elif action in ('NEXT','PREVIOUS') and S['lesson']:
@@ -1086,6 +1093,8 @@ class EXCAD_OT_open_floating(bpy.types.Operator):
             self.hud.reset_input()
             area.tag_redraw()
             return {'PASS_THROUGH'}
+        if not consumed and TEACHER.scene and win.scene==TEACHER.scene and event.value=='PRESS' and event.type not in ('MIDDLEMOUSE','WHEELUPMOUSE','WHEELDOWNMOUSE','TIMER','TIMER_REPORT','MOUSEMOVE'):
+            S['playing']=False;TEACHER.stop_voice();TEACHER.manual=True
         if consumed or previous_hover!=self.hud.hover:area.tag_redraw()
         return {'RUNNING_MODAL'} if consumed else {'PASS_THROUGH'}
 
