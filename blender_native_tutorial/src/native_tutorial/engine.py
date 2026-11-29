@@ -200,3 +200,32 @@ def read_compiled(path):
     path=Path(path)
     if path.stat().st_size>50_000_000:raise ValueError('Compiled native lesson too large')
     return validate_compiled(json.loads(path.read_text(encoding='utf8')))
+
+def narration(step,stage):
+    """Single source of truth for teacher speech and the persistent transcript."""
+    tool=step.get('tool') or 'Native Blender operation'
+    selection=step.get('select','geometry').replace('_',' ')
+    args=', '.join(f"{k.replace('_',' ')}: {v}" for k,v in step.get('args',{}).items())
+    return {
+        'TOOL':tool+'. '+(step.get('tool_why') or 'Choose this Blender tool.'),
+        'SELECT':step.get('selection_why') or ('Select the '+selection+'.'),
+        'OPERATE':step.get('how') or ('Execute '+tool+'.'),
+        'PARAMETER':('Parameters: '+args+'.') if args else '',
+        'WHY':step.get('why') or '',
+    }.get(stage,'')
+
+
+def advance_with_voice(lesson,elapsed,delta,voice_pending=False):
+    """Nominal timeline advances only as far as the current phase boundary.
+
+    A live speech process owns the gate; no word-count prediction or blocking
+    sleep. The next phase starts on the next timer tick after both tracks end.
+    """
+    p=position(lesson,elapsed)
+    duration=float(p['step'].get('duration',10))
+    hi=next(hi for name,lo,hi in STAGES if name==p['stage'])
+    boundary=min(p['total'],p['step_start']+duration*hi)
+    proposed=elapsed+max(0,delta)
+    if proposed<boundary:return proposed
+    if voice_pending:return max(elapsed,boundary-min(.0001,duration*.00001))
+    return boundary
