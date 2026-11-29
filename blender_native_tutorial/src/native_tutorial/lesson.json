@@ -15,7 +15,7 @@
       "args": {
         "distance": 2.4
       },
-      "duration": 12,
+      "duration": 5,
       "why": "A taller rear support carries the phone while a wider base resists tipping.",
       "why_source": "authored-example",
       "tool_why": "Extrude creates height from the existing connected base, so the rear support remains part of the same mesh.",
@@ -38,7 +38,7 @@
         "offset": 0.08,
         "segments": 4
       },
-      "duration": 10,
+      "duration": 5,
       "why": "A softened upper edge is easier to handle and reduces sharp corners.",
       "why_source": "authored-example",
       "tool_why": "Bevel creates a softened edge without changing the entire wall profile.",
@@ -60,7 +60,7 @@
       "args": {
         "thickness": 0.18
       },
-      "duration": 10,
+      "duration": 5,
       "why": "The inset defines a smaller lip footprint, leaving room to place and remove the phone.",
       "why_source": "authored-example",
       "tool_why": "Inset creates a smaller face inside the existing top surface before raising the retaining lip.",
@@ -82,7 +82,7 @@
       "args": {
         "distance": 0.38
       },
-      "duration": 11,
+      "duration": 5,
       "why": "The front lip helps prevent sliding without covering much of the screen.",
       "why_source": "authored-example",
       "tool_why": "Extrude raises the inset face into a small continuous retaining lip.",
