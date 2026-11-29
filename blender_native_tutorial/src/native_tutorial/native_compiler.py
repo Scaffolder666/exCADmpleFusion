@@ -41,7 +41,7 @@ def _select(obj, selector):
     """Choose source CAD geometry for a Blender native Edit Mode operation."""
     _enter_edit(obj)
     tool=bpy.context.tool_settings
-    edge_mode=selector=='highest_edges'
+    edge_mode=selector in ('highest_edges','all_edges')
     tool.mesh_select_mode=(False, True, False) if edge_mode else (False,False,True)
     bm=bmesh.from_edit_mesh(obj.data)
     bm.select_mode={'EDGE'} if edge_mode else {'FACE'}
@@ -75,6 +75,18 @@ def _select(obj, selector):
         chosen=max(candidates,key=lambda f:f.calc_area())
         chosen.select_set(True)
         selected=[chosen]
+        points=[tuple(v.co) for v in chosen.verts]
+    elif selector=='all_edges':
+        for e in bm.edges:e.select_set(True)
+        points=[tuple(v.co) for v in bm.verts]
+    elif selector in ('top_face','bottom_face','front_face','back_face','left_face','right_face'):
+        axis,sign={'top_face':(2,1),'bottom_face':(2,-1),'front_face':(1,-1),
+                   'back_face':(1,1),'left_face':(0,-1),'right_face':(0,1)}[selector]
+        candidates=[f for f in bm.faces if f.normal[axis]*sign>.6]
+        if not candidates:raise ValueError('No face matching '+selector)
+        extreme=max(f.calc_center_median()[axis]*sign for f in candidates)
+        chosen=max((f for f in candidates if f.calc_center_median()[axis]*sign>=extreme-.001),key=lambda f:f.calc_area())
+        chosen.select_set(True)
         points=[tuple(v.co) for v in chosen.verts]
     elif selector=='all_faces':
         selected=list(bm.faces)
@@ -147,8 +159,14 @@ def _capture(obj, target):
     return frame
 
 
-def _make_base():
-    vertices,faces=practice_mesh()
+def _make_base(base=None):
+    base=base or {'kind':'phone_stand'}
+    if base['kind'] in ('cube','plane'):
+        if base['kind']=='cube':bpy.ops.mesh.primitive_cube_add(size=2)
+        else:bpy.ops.mesh.primitive_plane_add(size=2)
+        return bpy.context.active_object
+    if base['kind']=='mesh':vertices,faces=base['vertices'],base['faces']
+    else:vertices,faces=practice_mesh()
     mesh=bpy.data.meshes.new('exCADmple native author source')
     mesh.from_pydata(vertices,[],faces)
     mesh.update()
@@ -192,7 +210,7 @@ def _native_step(obj, step, frames_count=SAMPLES):
 def compile_lesson(spec_path,output_path):
     spec=read_spec(spec_path)
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    obj=_make_base()
+    obj=_make_base(spec.get('base'))
     compiled=[]
     for i,step in enumerate(spec['steps']):
         print(f'[exCADmple] Executing native {i+1}/{len(spec["steps"])}: {step["operator"]}',flush=True)
@@ -204,6 +222,7 @@ def compile_lesson(spec_path,output_path):
         'blender_version':bpy.app.version_string,
         'source':str(Path(spec_path).resolve()),
         'description':spec.get('description',''),
+        'base':spec.get('base',{'kind':'phone_stand'}),
         'method':'Actual Blender builtin bpy.ops executed in an isolated background process',
         'steps':compiled,
     }
