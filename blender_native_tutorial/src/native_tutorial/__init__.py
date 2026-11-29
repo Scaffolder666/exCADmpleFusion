@@ -63,7 +63,7 @@ def _spec_path():
 
 def _cache_path(spec):
     source=Path(spec).read_bytes()
-    fingerprint=hashlib.sha256(source+str(bpy.app.version).encode()).hexdigest()[:20]
+    fingerprint=hashlib.sha256(source+str(bpy.app.version).encode()+Path(__file__).with_name('native_compiler.py').read_bytes()).hexdigest()[:20]
     parent=Path(bpy.utils.user_resource('CONFIG'))/'excadmple'/'native_tutorial'
     parent.mkdir(parents=True,exist_ok=True)
     return parent/('native_'+fingerprint+'.json')
@@ -886,16 +886,29 @@ class EXCAD_OT_practice(bpy.types.Operator):
     @classmethod
     def poll(cls,context):return context.mode=='OBJECT' and context.scene is not None
     def execute(self,context):
-        verts,faces=practice_mesh()
-        mesh=bpy.data.meshes.new('Phone stand lesson · learner mesh')
-        mesh.from_pydata(verts,[],faces);mesh.update()
-        obj=bpy.data.objects.new('MY PHONE STAND | Editable',mesh)
-        context.collection.objects.link(obj)
-        for selected in context.selected_objects:selected.select_set(False)
-        obj.select_set(True)
-        context.view_layer.objects.active=obj
-        self.report({'INFO'},'Real Blender Edit Mode: Tab, Face Select (3), select rear strip, E, 2.4')
-        return {'FINISHED'}
+        try:
+            spec=S['lesson'] or S['spec_meta'] or engine.read_spec(_spec_path())
+            base=spec.get('base',{'kind':'phone_stand'})
+            if base['kind'] in ('cube','plane'):
+                if base['kind']=='cube':bpy.ops.mesh.primitive_cube_add(size=2)
+                else:bpy.ops.mesh.primitive_plane_add(size=2)
+                obj=context.active_object
+            else:
+                verts,faces=(base['vertices'],base['faces']) if base['kind']=='mesh' else practice_mesh()
+                mesh=bpy.data.meshes.new('Tutorial learner mesh')
+                mesh.from_pydata(verts,[],faces);mesh.update()
+                obj=bpy.data.objects.new('My practice | Editable',mesh)
+                context.collection.objects.link(obj)
+                for selected in context.selected_objects:selected.select_set(False)
+                obj.select_set(True)
+                context.view_layer.objects.active=obj
+            obj.name='My practice | Editable'
+            self.report({'INFO'},'Your practice geometry is ready. Tab to Edit Mode.')
+            return {'FINISHED'}
+        except Exception as exc:
+            self.report({'ERROR'},str(exc))
+            return {'CANCELLED'}
+
 
 
 class EXCAD_OT_frame(bpy.types.Operator):
