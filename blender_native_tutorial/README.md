@@ -1,3 +1,8 @@
+> **On the blender-puree-ui branch:** The Studio is now the primary entry point.
+> Do NOT install only `src/native_tutorial` if you want Studio. Follow the
+> [v1.4.0 installation/update instructions](puree_ui/README.md).
+> The following legacy HUD instructions remain for reference.
+
 # exCAMple — Native viewport Floating HUD (v1.2)
 
 ## 使用方式
