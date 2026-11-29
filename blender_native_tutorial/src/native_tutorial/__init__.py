@@ -31,7 +31,7 @@ from bpy.props import EnumProperty, FloatProperty
 from gpu_extras.batch import batch_for_shader
 from bpy_extras.view3d_utils import location_3d_to_region_2d
 from mathutils import Vector
-from . import engine, viewport_hud, follow_session, teacher, guidance, teaching
+from . import engine, viewport_hud, follow_session, teacher, guidance, teaching, attention
 TOUR=guidance.Tour()
 TEACHER=teacher.Teacher()
 import bmesh
@@ -178,6 +178,7 @@ def _time_set(t):
     S['overview_active']=False;S['overview_hold']=None;S['tool_stamp']=None
     S['intro_pending']=False
     S['teaching_beat']=None;S['callout_button']=None
+    S['attention_key']=None;S['attention_visible_since']=None;S['attention_quiet_since']=None
     TEACHER.stop_voice()
     TEACHER.last_fraction=-1;TEACHER.step=None;TEACHER.focus_key=None;TEACHER.gesture_key=None
     S['teacher_seek']=True
@@ -277,7 +278,12 @@ def _tick():
             pos=engine.position(S['lesson'],S['elapsed'])
             chapters=engine.design_decisions(S['lesson'])
             decision=chapters[engine.decision_index(S['lesson'],pos['index'])]
-            beat=teaching.beat_at(decision,pos)
+            scripted=teaching.beat_at(decision,pos)
+            beat=attention.presented_beat(pos['step'],pos['stage'],scripted)
+            cue=(pos['index'],pos['stage'])
+            if S.get('attention_key')!=cue:
+                S['attention_key']=cue;S['attention_visible_since']=None;S['attention_quiet_since']=None
+                S['callout_button']=None
             S['teaching_beat']=beat
             S['intro_pending']=False
             # First make the relevant object visible. Narration begins only
@@ -286,15 +292,16 @@ def _tick():
             TEACHER.update(pos,S['window_id'],S['area_id'],focus_override=focus)
             S['teacher_seek']=False
             if S['playing']:
-                if TEACHER.focus_pending() or (pos['stage']=='SELECT' and TEACHER.gesture_progress()<1.):
+                if (beat and S.get('attention_visible_since') is None) or TEACHER.focus_pending() or (pos['stage']=='SELECT' and TEACHER.gesture_progress()<1.):
                     S['last_tick']=time.monotonic()
                     _redraw();return .035
                 TEACHER.narrate(pos,float(bpy.context.window_manager.excadmple_speed),
                                 S['lesson'],text_override=beat.get('speech','') if beat else '')
                 if TEACHER.audio_error:S['status']=TEACHER.audio_error
                 if TEACHER.voice_pending():
-                    S['last_tick']=time.monotonic()
+                    S['attention_quiet_since']=None;S['last_tick']=time.monotonic()
                     _redraw();return .035
+                if S.get('attention_quiet_since') is None:S['attention_quiet_since']=time.monotonic()
         except Exception as exc:
             TEACHER.stop_voice()
             S['teacher_seek']=False
@@ -315,17 +322,13 @@ def _tick():
         if S.get('studio_player') and S['hud_open']:
             chapters=engine.design_decisions(S['lesson'])
             decision=chapters[engine.decision_index(S['lesson'],old['index'])]
-            beat=teaching.beat_at(decision,old)
+            beat=S.get('teaching_beat')
+            visible=now-(S.get('attention_visible_since') or now)
+            quiet=now-(S.get('attention_quiet_since') or now)
+            if not attention.ready_to_advance(beat,visible,TEACHER.voice_pending(),quiet,TEACHER.focus_pending()):
+                _redraw();return .035
             key=teaching.cue_key(decision,beat) if beat and beat.get('confirm') else None
             gate=TOUR.check_key(key,decision['id'])
-            # Every real tool receives a readable visual dwell, even on silent operations.
-            if old['stage']=='TOOL':
-                stamp=(old['index'],TEACHER.step)
-                if S.get('tool_stamp')!=stamp:
-                    S['tool_stamp']=stamp;S['tool_since']=now
-                dwell=.35 if old['step'].get('teaching',{}).get('emphasis')=='routine' else .85
-                if now-S.get('tool_since',now)<dwell:
-                    _redraw();return .035
             if gate:
                 _redraw();return .035
             waiting=teaching.hold_for_beat(TEACHER.focus_pending(),TEACHER.voice_pending(),bool(TOUR.waiting))
@@ -687,17 +690,20 @@ def _draw_teacher_gesture():
         _line(shape,dark);_line([(xx+1,yy+1) for xx,yy in shape],col)
         lw=min(region.width-20,_measure(label,17)+18)
         lx=max(8,min(region.width-lw-8,x+24));ly=max(8,min(region.height-30,y-35))
-        _rect(lx,ly,lw,28,(.06,.10,.14,.92))
-        _font(lx+9,ly+7,label,17,(.96,.98,1,1))
+        _rect(lx,ly,lw,28,(1,1,1,.98))
+        _font(lx+9,ly+7,label,17,(.11,.16,.23,1))
     finally:gpu.state.blend_set('NONE')
 
 
 def _draw_viewport_pixels():
-    if _hud_target(bpy.context):S['callout_button']=None
+    if _hud_target(bpy.context):S['callout_button']=None;S['attention_overlay']=None
     _draw_2d()
     if _hud_target(bpy.context) and not S.get('studio_mode') and S.get('studio_player'):
         _draw_teacher_gesture()
     _draw_hud()
+    if _hud_target(bpy.context) and bpy.context.region.type=='WINDOW':
+        overlay=S.get('attention_overlay')
+        if overlay:overlay()
 
 
 def _hud_action(context,area,region,action,value):
@@ -1008,15 +1014,15 @@ def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
     """The teacher points, speaks and waits at the same visible referent."""
     ctx=bpy.context
     beat=S.get('teaching_beat')
-    scripted=bool(beat)
-    if not beat and stage=='TOOL':
-        beat={'target':'tool','title':step.get('tool','Native operation'),'caption':'','confirm':False}
+    if S.get('attention_key')!=(p['index'],stage):return
     if not beat or TEACHER.scene is None:return
     if not (S['playing'] or TOUR.waiting or TEACHER.voice_active()):return
     target=beat.get('target','none')
-    if target=='none':return
+    if target=='none':
+        if S.get('attention_visible_since') is None:S['attention_visible_since']=time.monotonic()
+        return
     region=ctx.region;W,H=region.width,region.height
-    accent=(.30,.79,1,1);ink=(.98,.98,1,1)
+    accent=(.10,.46,.82,1);ink=(.11,.16,.23,1)
     shade=(.015,.02,.035,.46 if TOUR.waiting else .27)
     pulse=.5+.5*math.sin(time.monotonic()*4)
     def spotlight(x,y,bw,bh):
@@ -1055,29 +1061,32 @@ def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
                 q=location_3d_to_region_2d(region,ctx.space_data.region_3d,Vector(_reference_point(verts[i])))
                 if q:projected.append(q)
         tool_target=target=='tool'
-        tools=False
-        chip=None
+        compact=bool(beat.get('compact'))
+        chip=None;native=False;offscreen=False
+        # Respect native overlay regions when laying out clickable content.
+        left,bottom,right,top=12,12,W-12,H-12
+        for nr in ctx.area.regions:
+            if nr.width<=1 or nr.height<=1:continue
+            if nr.type=='TOOLS':left=max(left,nr.x+nr.width-region.x+10)
+            elif nr.type=='UI':right=min(right,nr.x-region.x-10)
+            elif nr.type in ('HEADER','TOOL_HEADER'):
+                ny=nr.y-region.y
+                if ny>H/2:top=min(top,ny-8)
+                elif ny+nr.height>0:bottom=max(bottom,ny+nr.height+8)
+        if right-left<120:left,right=12,W-12
+        if top-bottom<100:bottom,top=12,H-12
         if tool_target:
-            target_point,tools,extent=_teacher_tool_anchor(ctx,step)
-            ax,ay=target_point
-            if tools:
-                # A bracket marks the actual visible toolbar REGION, not a
-                # fabricated coordinate for the individual tool button.
+            target_point,native,extent=_teacher_tool_anchor(ctx,step)
+            # Anchor the exact teacher tool tile, not an invented native hitbox.
+            tx=max(left,min(right-150,target_point.x+8));ty=max(bottom+30,min(top-30,target_point.y))
+            chipw=min(250,max(115,right-tx));ch0=62
+            chip=(tx,ty-ch0/2,chipw,ch0)
+            if native:
                 lo,hi=extent
-                _rect(ax-3,lo,4,hi-lo,accent)
-                _rect(ax-3,lo,15,4,accent)
-                _rect(ax-3,hi-4,15,4,accent)
-            else:
-                # The user's current mode may not expose the relevant tool.
-                # This small teacher cue is visibly not part of Blender's toolbar.
-                cw0=min(220,max(100,W*.25))
-                ch0=58
-                chip=(ax,ay-ch0/2,cw0,ch0)
-                _rect(*chip,(.065,.13,.18,.98))
-                _rect(ax,ay-ch0/2,4,ch0,accent)
-                _font(ax+11,ay+8,'Teacher tool · Edit Mode',16,accent)
-                _font(ax+11,ay-15,step.get('tool','Native operation')[:24],17,ink)
-                ax+=cw0
+                _rect(target_point.x-3,lo,4,hi-lo,accent)
+                _rect(target_point.x-3,lo,15,4,accent)
+                _rect(target_point.x-3,hi-4,15,4,accent)
+            ax,ay=tx+chipw,ty
         else:
             if projected:
                 lx=min(q.x for q in projected)-20;ly=min(q.y for q in projected)-20
@@ -1085,46 +1094,57 @@ def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
                 ax=(lx+rx)/2;ay=(ly+ry)/2
             elif anchor:
                 ax,ay=anchor.x,anchor.y;lx,ly,rx,ry=ax-42,ay-42,ax+42,ay+42
-            else:return
-            if target in ('geometry','result'):spotlight(lx,ly,rx-lx,ry-ly)
-            # Overview uses the whole model without covering it with a box.
-            ax=max(12,min(W-12,ax));ay=max(12,min(H-12,ay))
-        compact=tool_target and not scripted and step.get('teaching',{}).get('emphasis')=='routine'
-        cw=min(320 if compact else 475,max(170,W-32));title=beat.get('title') or step.get('title','')
-        caption=beat.get('caption','')
+            else:
+                ax,ay=left+20,top-20;lx=ly=rx=ry=0;offscreen=True
+            offscreen=offscreen or not (left<=ax<=right and bottom<=ay<=top)
+            if not offscreen and target in ('geometry','result'):spotlight(lx,ly,rx-lx,ry-ly)
+            ax=max(left,min(right,ax));ay=max(bottom,min(top,ay))
+        cw=min(320 if compact else 475,max(100,right-left));title=beat.get('title') or step.get('title','')
+        caption=beat.get('caption','') or beat.get('speech','')
         if tool_target:
             shortcut=step.get('shortcut','')
-            where='Mesh Edit Mode · Toolbar area' if tools else 'Mesh Edit Mode · F3 tool search'
+            where='Mesh Edit Mode · Toolbar' if native else 'Mesh Edit Mode · F3 search'
             caption=where+(' · '+shortcut if shortcut else '')+('. '+caption if caption else '.')
-            if not tools and not compact:caption+=' Your active tool stays unchanged.'
-        lines=_wrap(caption,max(15,int((cw-26)/(8.5 if compact else 9.5))),4 if compact else 8)
+        elif offscreen:
+            caption='Target is outside the visible area. Orbit or pan to inspect it. '+caption
+        lines=_wrap(caption,max(12,int((cw-26)/(8.5 if compact else 9.5))),4 if compact else 8)
         button=bool(TOUR.waiting)
         ch=(48+len(lines)*21 if compact else 64+len(lines)*25)+(53 if button else 0)
-        # Place bubble beside the referent, away from the persistent HUD.
         panel=None
         if _hud_target(ctx) and S['hud']:panel,_,_=S['hud'].layout(W,H,_hud_state())
-        candidates=[(ax+42,ay-ch/2),(ax-cw-42,ay-ch/2),(ax-cw/2,ay+48),(ax-cw/2,ay-ch-48)]
-        if tool_target:candidates=[(ax+48,ay-ch/2),(ax+48,H-ch-22),(ax+48,22),(ax-cw-42,ay-ch/2)]
-        def overlap(x,y):
-            if not panel:return 0
-            px,py,pw,ph=panel
-            return max(0,min(x+cw,px+pw)-max(x,px))*max(0,min(y+ch,py+ph)-max(y,py))
-        candidates=[(max(10,min(W-cw-10,x)),max(10,min(H-ch-10,y))) for x,y in candidates]
-        cx,cy=min(candidates,key=lambda q:overlap(*q)*100+abs(q[0]+cw/2-ax)+abs(q[1]+ch/2-ay))
+        obstacles=[r for r in (panel,chip) if r]
+        cx,cy,cw,ch=attention.best_bubble((ax,ay),(cw,ch),(left,bottom,right,top),obstacles)
         bx=max(cx,min(cx+cw,ax));by=max(cy,min(cy+ch,ay))
-        # The arrow points to the visible panel boundary or the explicit
-        # teacher tool chip, and never to a guessed native button.
-        pointer(ax,ay,bx,by)
-        _rect(cx-2,cy-2,cw+4,ch+4,(.02,.03,.04,.85))
-        _rect(cx,cy,cw,ch,(.09,.11,.14,.99))
-        _rect(cx,cy+ch-4,cw,4,accent)
-        _font(cx+13,cy+ch-(25 if compact else 32),title[:42],18 if compact else 22,ink)
-        for i,line in enumerate(lines):_font(cx+13,cy+ch-(44 if compact else 58)-i*(21 if compact else 25),line,16 if compact else 19,ink)
-        if button:
-            rect=(cx+cw-126,cy+10,114,38)
-            _rect(*rect,(.12,.49,.76,1))
-            _font(rect[0]+25,rect[1]+11,'Next  ›',20,ink)
-            S['callout_button']=rect
+        # Callout is drawn after the HUD so the local Next cannot be hidden
+        # under it in small viewports. The spotlight stays behind the HUD.
+        def overlay():
+            gpu.state.blend_set('ALPHA')
+            try:
+                if chip:
+                    tx,ty,tw,th=chip
+                    _rect(tx-2,ty-2,tw+4,th+4,(.10,.15,.22,.55))
+                    _rect(tx,ty,tw,th,(.96,.98,1,1))
+                    _rect(tx,ty,4,th,accent)
+                    _font(tx+11,ty+th-21,'Teacher tool',15,accent)
+                    _font(tx+11,ty+12,step.get('tool','Native operation')[:25],19,ink)
+                if not offscreen and not compact:pointer(ax,ay,bx,by)
+                _rect(cx-2,cy-2,cw+4,ch+4,(.10,.15,.22,.5))
+                _rect(cx,cy,cw,ch,(1,1,1,1))
+                _rect(cx,cy+ch-4,cw,4,accent)
+                _font(cx+13,cy+ch-(25 if compact else 32),title[:42],18 if compact else 22,ink)
+                line_h=21 if compact else 25
+                max_lines=max(0,int((ch-(100 if button else 48))/line_h))
+                for i,line in enumerate(lines[:max_lines]):
+                    _font(cx+13,cy+ch-(44 if compact else 58)-i*line_h,line,16 if compact else 19,ink)
+                if button:
+                    rect=(cx+cw-126,cy+10,114,38)
+                    _rect(*rect,accent)
+                    _font(rect[0]+25,rect[1]+11,'Next  ›',20,(1,1,1,1))
+                    S['callout_button']=rect
+                if S.get('attention_visible_since') is None:S['attention_visible_since']=time.monotonic()
+            finally:
+                gpu.state.blend_set('NONE')
+        S['attention_overlay']=overlay
     finally:
         gpu.state.blend_set('NONE')
 
@@ -1372,6 +1392,8 @@ class EXCAD_OT_open_floating(bpy.types.Operator):
         region=next((r for r in area.regions if r.type=='WINDOW'),None)
         if region is None:return {'PASS_THROUGH'}
         x,y=event.mouse_x-region.x,event.mouse_y-region.y
+        if event.type=='LEFTMOUSE' and event.value=='RELEASE' and S.pop('callout_capture',False):
+            return {'RUNNING_MODAL'}
         # Never capture shortcuts, native modeling, or another editor.
         # When dragging a HUD control, retain ownership until mouse release.
         if not self.hud.capture:
@@ -1386,8 +1408,6 @@ class EXCAD_OT_open_floating(bpy.types.Operator):
                 return {'PASS_THROUGH'}
         # The contextual Next is owned by its local callout, not the player HUD.
         if event.type=='LEFTMOUSE':
-            if event.value=='RELEASE' and S.pop('callout_capture',False):
-                return {'RUNNING_MODAL'}
             button=S.get('callout_button')
             if event.value=='PRESS' and TOUR.waiting and button and viewport_hud.contains(button,x,y):
                 S['callout_capture']=True
