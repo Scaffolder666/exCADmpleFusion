@@ -4,6 +4,18 @@ This is a real Puree integration, not a hand-painted imitation. The previous
 `blender-native-interactive-tutorial` branch stays unchanged. Here, the existing
 native tutorial backend is packaged alongside an independent declarative UI.
 
+## Tutorial Studio (new entry point)
+
+Start with **N > exCADmple > Open Tutorial Studio**. Browse existing tutorials,
+drop a STEP file, add optional context, or click a ready library entry and
+Play. Closing a Player launched from the library returns to Studio.
+
+[STEP-to-tutorial architecture, setup and implementation limits](STUDIO_DESIGN.md).
+The Studio supports real STEP analysis/thumbnail generation and AI draft
+generation with a configured endpoint; **generated drafts are not yet
+playable** because general reconstruction and geometric validation are not
+implemented. Existing authored tutorial JSON and the example remain playable.
+
 ## Build on macOS (Apple Silicon) / Linux
 
 Requires Blender 5.1+, native Python 3.11+, Git and Rust/Cargo
