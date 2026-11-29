@@ -185,9 +185,9 @@ class PlayerHUD:
         measure=lambda t,s:orig_measure(t,round(s*scale))/scale
         panel, items, _ = self._layout(width/scale,height/scale,state)
         x,y,w,h=panel
-        rect(x-2,y-2,w+4,h+4,(.015,.017,.021,.88))
-        rect(x,y,w,h,(.12,.13,.15,.97))
-        rect(x,y+h-42,w,42,(.20,.22,.25,1))
+        rect(x-2,y-2,w+4,h+4,(.09,.13,.18,.48))
+        rect(x,y,w,h,(1.,1.,1.,1.))
+        rect(x,y+h-42,w,42,(.93,.95,.97,1))
         for item in items:
             a,b,c,d=item['rect']
             action=item['action']
@@ -195,31 +195,32 @@ class PlayerHUD:
             enabled=item['enabled']
             role=item.get('role')
             if role=='transcript_bg':
-                rect(a,b,c,d,(.085,.095,.11,1));continue
+                rect(a,b,c,d,(.96,.97,.98,1));continue
             if role in ('reason_track','reason_thumb'):
-                rect(a,b,c,d,(.56,.60,.65,1) if role=='reason_thumb' else (.22,.24,.27,1));continue
+                rect(a,b,c,d,(.60,.66,.72,1) if role=='reason_thumb' else (.88,.90,.92,1));continue
             if action=='SEEK':
-                rect(a,b+3,c,6,(.30,.32,.36,1))
-                rect(a,b+3,c*item['value'],6,(.32,.68,.78,1))
-                rect(a+clamp(c*item['value']-3,0,c-6),b,6,12,(.74,.91,.94,1))
+                rect(a,b+3,c,6,(.87,.90,.93,1))
+                rect(a,b+3,c*item['value'],6,(.10,.46,.82,1))
+                rect(a+clamp(c*item['value']-3,0,c-6),b,6,12,(.10,.46,.82,1))
                 continue
             if action in ('SCROLL_TRACK','SCROLL_THUMB'):
-                rect(a,b,c,d,(.55,.58,.63,1) if action=='SCROLL_THUMB' else (.25,.27,.30,1))
+                rect(a,b,c,d,(.60,.66,.72,1) if action=='SCROLL_THUMB' else (.88,.90,.92,1))
                 continue
             if action and action not in ('MOVE','RESIZE'):
                 hot=self.hover is not None and contains(item['rect'],*self.hover)
-                bg=(.12,.46,.71,1) if action=='GUIDE_NEXT' else (.20,.38,.45,1) if selected else (.24,.26,.29,1)
-                if hot and enabled: bg=(.33,.39,.43,1) if not selected else (.25,.51,.59,1)
-                if not enabled: bg=(.17,.18,.20,1)
+                bg=(.10,.46,.82,1) if action=='GUIDE_NEXT' else (.83,.91,1,1) if selected else (.94,.96,.98,1)
+                if hot and enabled: bg=(.87,.91,.95,1) if not selected else (.74,.86,1,1)
+                if not enabled: bg=(.96,.97,.98,1)
                 rect(a,b,c,d,bg)
             size=18 if action=='MOVE' else 16 if role=='heading' else 14 if role=='status' else 15
             label=str(item['label'])
-            color=(.93,.95,.97,1) if enabled else (.50,.52,.56,1)
-            if action is None: color=(.80,.83,.87,1)
-            if role=='reason_section':color=(.40,.79,.96,1) if selected else (.66,.74,.81,1)
-            elif role=='reason_body':color=(.97,.98,1,1) if selected else (.79,.83,.87,1)
-            elif role=='heading':color=(.97,.98,1,1)
-            if action is None and state.get('error') and label==state['error']: color=(1,.55,.42,1)
+            color=(.10,.15,.22,1) if enabled else (.55,.60,.65,1)
+            if action is None: color=(.22,.28,.36,1)
+            if action=='GUIDE_NEXT':color=(1,1,1,1)
+            if role=='reason_section':color=(.07,.35,.67,1) if selected else (.27,.36,.46,1)
+            elif role=='reason_body':color=(.08,.14,.22,1) if selected else (.23,.30,.39,1)
+            elif role=='heading':color=(.08,.14,.22,1)
+            if action is None and state.get('error') and label==state['error']: color=(.72,.13,.10,1)
             available=max(0,c-8)
             if measure(label,size)>available:
                 # Avoid drawing labels outside the same hit rectangle.
