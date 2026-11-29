@@ -11,9 +11,10 @@ class Tour:
             return decision['id']+':intro'
         return None
     def check(self,position,decision,tool_active=True):
-        if self.replay_decision is not None and self.replay_decision!=decision['id']:self.replay_decision=None
-        key=self.cue(position,decision,tool_active)
-        self.waiting=key if key and not self.replay and self.replay_decision!=decision['id'] and key not in self.seen else None
+        return self.check_key(self.cue(position,decision,tool_active),decision['id'])
+    def check_key(self,key,decision_id):
+        if self.replay_decision is not None and self.replay_decision!=decision_id:self.replay_decision=None
+        self.waiting=key if key and not self.replay and self.replay_decision!=decision_id and key not in self.seen else None
         return self.waiting
     def acknowledge(self):
         key=self.waiting
