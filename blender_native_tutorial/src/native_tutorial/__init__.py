@@ -153,8 +153,9 @@ def _play():
     if S['elapsed']>=engine.total_seconds(S['lesson']):
         TOUR.repeat()
         S['elapsed']=0.0;TEACHER.step=None
+        if S.get('studio_player'):S['overview_active']=True;S['overview_hold']=None
     current=engine.position(S['lesson'],S['elapsed'])['index']
-    if not S['included'][current]:
+    if not S.get('overview_active') and not S['included'][current]:
         nxt=_following_index(current-1,1)
         if nxt is None:nxt=_following_index(-1,1)
         if nxt is None:return
@@ -174,6 +175,7 @@ def _time_set(t):
     FOLLOW.index=-1
     if not S['lesson']:return
     TOUR.clear()
+    S['overview_active']=False;S['overview_hold']=None;S['tool_stamp']=None
     S['intro_pending']=False
     S['teaching_beat']=None;S['callout_button']=None
     TEACHER.stop_voice()
@@ -252,12 +254,32 @@ def _tick():
     if was_compiling and S['worker'] is None:_redraw()
     if S.get('studio_mode'):
         return .1
+    if S.get('studio_player') and S['hud_open'] and S['lesson'] and S.get('overview_active'):
+        try:
+            p=TEACHER.overview(S['lesson'],S['window_id'],S['area_id'])
+            if S['playing'] and not TEACHER.focus_pending():
+                speed=float(bpy.context.window_manager.excadmple_speed)
+                TEACHER.narrate(p,speed,S['lesson'],text_override=engine.overview_text(S['lesson']))
+                if TEACHER.audio_error:S['status']=TEACHER.audio_error
+                if not TEACHER.voice_pending():
+                    if not S.get('overview_hold'):S['overview_hold']=time.monotonic()
+                    if time.monotonic()-S['overview_hold']>=1.0:
+                        S['overview_active']=False;S['overview_hold']=None
+                        TEACHER.stop_voice();TEACHER.step=None;TEACHER.focus_key=None
+                        S['elapsed']=0.;S['last_tick']=time.monotonic()
+            elif not S['playing']:TEACHER.voice_pending()
+            _redraw();return .035
+        except Exception as exc:
+            TEACHER.stop_voice();S['playing']=False;S['overview_active']=False
+            S['error']='Overview: '+str(exc);_redraw();return .1
     if S.get('studio_player') and S['hud_open'] and S['lesson'] and (S['playing'] or S.get('teacher_seek')):
         try:
             pos=engine.position(S['lesson'],S['elapsed'])
             chapters=engine.design_decisions(S['lesson'])
             decision=chapters[engine.decision_index(S['lesson'],pos['index'])]
             beat=teaching.beat_at(decision,pos)
+            if not beat and pos['stage']=='TOOL':
+                beat={'target':'tool','title':pos['step'].get('tool','Native tool'),'caption':'','speech':'','confirm':False}
             S['teaching_beat']=beat
             S['intro_pending']=False
             # First make the relevant object visible. Narration begins only
@@ -298,6 +320,13 @@ def _tick():
             beat=teaching.beat_at(decision,old)
             key=teaching.cue_key(decision,beat) if beat and beat.get('confirm') else None
             gate=TOUR.check_key(key,decision['id'])
+            # Every real tool receives a readable visual dwell, even on silent operations.
+            if old['stage']=='TOOL':
+                stamp=(old['index'],TEACHER.step)
+                if S.get('tool_stamp')!=stamp:
+                    S['tool_stamp']=stamp;S['tool_since']=now
+                if now-S.get('tool_since',now)<1.1:
+                    _redraw();return .035
             if gate:
                 _redraw();return .035
             waiting=teaching.hold_for_beat(TEACHER.focus_pending(),TEACHER.voice_pending(),bool(TOUR.waiting))
@@ -534,11 +563,13 @@ def _hud_state():
     p=engine.position(S['lesson'],S['elapsed']) if S['lesson'] else None
     chapters=engine.design_decisions(spec)
     op_index=p['index'] if p else S['hud_index']
+    overview=bool(S.get('overview_active'))
     return {'ready':bool(S['lesson']), 'playing':S['playing'],
             'autoplay':S['autoplay'] and S['worker'] is not None,
             'explore':S['explore'], 'elapsed':S['elapsed'],
             'total':engine.total_seconds(spec),
-            'index':engine.decision_index(spec,op_index),'operation_index':op_index,
+            'index':-1 if overview else engine.decision_index(spec,op_index),'operation_index':op_index,
+            'overview':overview,'overview_text':engine.overview_text(spec),
             'stage':p['stage'] if p else S['hud_stage'],
             'speed':float(bpy.context.window_manager.excadmple_speed),
             'title':str(spec.get('title','Design steps')),
@@ -597,6 +628,7 @@ def _hud_action(context,area,region,action,value):
                 except Exception as exc:S['status']='Guidance progress could not be saved: '+str(exc)
             S['playing']=True;S['last_tick']=time.monotonic()
         elif action=='LIBRARY' and S.get('studio_player'):
+            S['overview_active']=False;S['overview_hold']=None
             TOUR.clear()
             TEACHER.leave()
             S['playing']=False;S['autoplay']=False;S['visible']=False;FOLLOW.waiting=False
@@ -604,6 +636,7 @@ def _hud_action(context,area,region,action,value):
         elif S.get('studio_mode') and action!='CLOSE':
             if S.get('studio_action'):S['studio_action'](context,area,region,action,value)
         elif action=='CLOSE':
+            S['overview_active']=False;S['overview_hold']=None
             TOUR.clear()
             TEACHER.leave()
             S['studio_mode']=False
@@ -625,20 +658,28 @@ def _hud_action(context,area,region,action,value):
             _apply_floating_action({'action':'SPEED','value':nxt})
         elif action=='PHASE':
             _apply_floating_action({'action':'PHASE','index':value[0],'stage':value[1]})
+        elif action=='OVERVIEW':
+            TOUR.clear();TEACHER.stop_voice();TEACHER.step=None;TEACHER.focus_key=None
+            S['overview_active']=True;S['overview_hold']=None;S['teaching_beat']=None;S['callout_button']=None
+            S['elapsed']=0.;S['hud'].reason_scroll=0;_play()
         elif action=='STEP':
             S['hud'].reason_scroll=0
             chapters=engine.design_decisions(S['lesson'] or S.get('spec_meta') or {})
-            if 0<=value<len(chapters):_jump_to_step(chapters[value]['start'])
+            if 0<=value<len(chapters):
+                S['overview_active']=False;S['overview_hold']=None
+                _jump_to_step(chapters[value]['start']);_play()
         elif action in ('NEXT','PREVIOUS','REPEAT') and S['lesson']:
             p=engine.position(S['lesson'],S['elapsed'])
             chapters=engine.design_decisions(S['lesson'])
-            index=engine.decision_index(S['lesson'],p['index'])
+            index=-1 if S.get('overview_active') else engine.decision_index(S['lesson'],p['index'])
+            if action=='PREVIOUS' and index<=0:
+                _hud_action(context,area,region,'OVERVIEW',None);return
             shift={'NEXT':1,'PREVIOUS':-1,'REPEAT':0}[action]
             target=max(0,min(len(chapters)-1,index+shift))
             running=S['playing']
             if action=='REPEAT':TOUR.repeat(chapters[target]['id'])
             _jump_to_step(chapters[target]['start'])
-            if running or action=='REPEAT':_play()
+            _play()
         elif action=='INCLUDE':
             _init_follow_selection()
             _apply_floating_action({'action':'INCLUDE','index':value,'value':not S['included'][value]})
@@ -687,7 +728,7 @@ def _batch(kind,positions,color):
 
 
 def _draw_3d():
-    if not _view_is_target():return
+    if not _view_is_target() or S.get('overview_active'):return
     if TEACHER.scene and bpy.context.window.scene==TEACHER.scene:return
     info=_frame_data()
     if not info:return
@@ -749,7 +790,7 @@ def _wrap(value,width=47,lines=3):
 
 
 def _draw_2d():
-    if not _view_is_target() or S['explore']:return
+    if not _view_is_target() or S['explore'] or S.get('overview_active'):return
     if (S.get('puree_open') or S['hud_open']) and (not FOLLOW.callouts or PREVIEW is not None):return
     p=engine.position(S['lesson'],S['elapsed'])
     step=p['step'];frame=p['frame'];stage=p['stage']
@@ -912,7 +953,8 @@ def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
             ax=max(12,min(W-12,ax));ay=max(12,min(H-12,ay))
         cw=min(355,max(170,W-32));title=beat.get('title') or step.get('title','')
         caption=beat.get('caption','')
-        if tools:caption=step.get('tool','Tool')+' · Blue active tool. '+caption
+        if tools and caption:caption=step.get('tool','Tool')+' · Blue active tool. '+caption
+        elif tools:caption='Selected native Blender tool.'
         elif target=='tool':caption=step.get('tool','Native operation')+' · '+caption
         lines=_wrap(caption,max(15,int((cw-26)/7.5)),8)
         button=bool(TOUR.waiting)
@@ -1099,6 +1141,7 @@ class EXCAD_OT_import(bpy.types.Operator):
                 raise RuntimeError('Finish or cancel current native lesson compilation first')
             FOLLOW.reset()
             S['playing']=False;S['lesson']=None;S['elapsed']=0
+            S['overview_active']=False;S['overview_hold']=None;S['tool_stamp']=None
             S['hud_index']=0;S['hud_stage']='TOOL'
             if S['hud']:S['hud'].scroll=0;S['hud'].last_active=None
             S['spec_meta']=engine.read_spec(self.filepath)
