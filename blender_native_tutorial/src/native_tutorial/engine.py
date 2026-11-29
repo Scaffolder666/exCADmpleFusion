@@ -102,7 +102,62 @@ def validate_spec(data):
                 raise ValueError(f'Invalid {key} text')
         if step.get('why') and step.get('why_source') not in ('authored-example','author-recorded','author-written','ai-inferred'):
             raise ValueError('Reasoning requires explicit provenance')
+    if 'decisions' in data:
+        validate_decisions(data)
     return data
+
+
+def validate_decisions(data):
+    decisions=data.get('decisions')
+    if not isinstance(decisions,list) or not 1<=len(decisions)<=len(data['steps']):
+        raise ValueError('Expected ordered design decisions')
+    flattened=[];seen=set()
+    for d in decisions:
+        if not isinstance(d,dict):raise ValueError('Invalid design decision')
+        ident=d.get('id')
+        if not isinstance(ident,str) or not ident or ident in seen:raise ValueError('Unique design decision IDs required')
+        seen.add(ident)
+        for key,limit in [('title',120),('reasoning',1800)]:
+            if not isinstance(d.get(key),str) or not d[key].strip() or len(d[key])>limit:
+                raise ValueError('Invalid decision '+key)
+        ids=d.get('step_ids')
+        if not isinstance(ids,list) or not ids or any(not isinstance(i,str) for i in ids):
+            raise ValueError('Each decision needs an ordered operation list')
+        flattened.extend(ids)
+        if d.get('source') not in ('ai-inferred','authored-example','author-written','context-supported'):
+            raise ValueError('Design decision needs provenance')
+    if flattened!=[step['id'] for step in data['steps']]:
+        raise ValueError('Design decisions must partition all native operations in execution order')
+
+
+def design_decisions(lesson):
+    """Public teaching chapters; native operation timeline remains internal."""
+    steps=lesson.get('steps',[])
+    if not steps:return []
+    raw=lesson.get('decisions')
+    if raw:
+        try:validate_decisions(lesson)
+        except ValueError:raw=None
+    if not raw:
+        # Older saved lessons remain playable without pretending to recover intent.
+        raw=[{'id':step['id'],'title':step.get('title','Design decision'),
+              'reasoning':step.get('why') or 'No design rationale supplied in this earlier tutorial.',
+              'source':step.get('why_source','ai-inferred'),'step_ids':[step['id']]}
+             for step in steps]
+    index={step['id']:i for i,step in enumerate(steps)}
+    return [dict(d,start=index[d['step_ids'][0]],end=index[d['step_ids'][-1]]) for d in raw]
+
+
+def decision_index(lesson,operation_index):
+    return next((i for i,d in enumerate(design_decisions(lesson)) if d['start']<=operation_index<=d['end']),0)
+
+
+def decision_narration(lesson,p):
+    """Speak only design reasoning at the end of a semantic chapter."""
+    decisions=design_decisions(lesson)
+    if not decisions or p['stage']!='WHY':return ''
+    d=decisions[decision_index(lesson,p['index'])]
+    return d['reasoning'] if p['index']==d['end'] else ''
 
 
 def validate_compiled(data):
@@ -126,6 +181,7 @@ def validate_compiled(data):
             if any(not isinstance(face,list) or len(face)<3 or len(face)>2000 or
                    any(not isinstance(i,int) or i<0 or i>=len(vs) for i in face) for face in fs):
                 raise ValueError('Invalid native mesh topology')
+    if 'decisions' in data:validate_decisions(data)
     return data
 
 
