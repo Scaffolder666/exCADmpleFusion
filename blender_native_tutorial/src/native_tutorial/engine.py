@@ -19,6 +19,7 @@ ALLOWED = {
     'transform.rotate': {'angle', 'orient_axis'},
     'transform.resize': {'value'},
     'mesh.subdivide': {'number_cuts'},
+    'mesh.intersect_boolean': {'cutter_center','cutter_size','operation'},
 }
 SELECTORS = {'rear_top_face', 'front_top_face', 'highest_edges', 'all_faces', 'all_verts', 'all_edges', 'top_face', 'bottom_face', 'front_face', 'back_face', 'left_face', 'right_face'}
 STAGES = (('TOOL',0.00,0.16),('SELECT',0.16,0.32),('OPERATE',0.32,0.79),
@@ -69,19 +70,21 @@ def validate_spec(data):
                 if len(v)!=3 or any(not _finite(n) or abs(n)>10000 for n in v):
                     raise ValueError(f'Invalid vector for {key}')
             elif isinstance(v,str):
-                if key!='orient_axis' or v not in ('X','Y','Z'):
+                if not ((key=='orient_axis' and v in ('X','Y','Z')) or (key=='operation' and v in ('DIFFERENCE','UNION','INTERSECT'))):
                     raise ValueError(f'Invalid string parameter {key}')
             elif not _finite(v) or abs(v)>10000:
                 raise ValueError(f'Nonfinite or unsupported parameter {key}')
         required={'mesh.extrude_region_move':{'distance'},'mesh.bevel':{'offset'},'mesh.inset':{'thickness'},
                   'transform.translate':{'value'},'transform.rotate':{'angle'},'transform.resize':{'value'},
-                  'mesh.subdivide':set()}[operator]
+                  'mesh.subdivide':set(),'mesh.intersect_boolean':{'cutter_center','cutter_size','operation'}}[operator]
         if not required.issubset(args):raise ValueError('Missing required parameters in '+ident)
         for key,v in args.items():
-            if key=='value' and (not isinstance(v,(list,tuple)) or len(v)!=3):
+            if key in ('value','cutter_center','cutter_size') and (not isinstance(v,(list,tuple)) or len(v)!=3):
                 raise ValueError('Expected a 3D vector')
-            if key!='value' and key!='orient_axis' and not _finite(v):
+            if key not in ('value','cutter_center','cutter_size','orient_axis','operation') and not _finite(v):
                 raise ValueError('Expected a numeric parameter: '+key)
+        if operator=='mesh.intersect_boolean' and (any(n<=0 or n>100 for n in args['cutter_size']) or any(abs(n)>100 for n in args['cutter_center'])):
+            raise ValueError('Boolean cutter must have positive bounded dimensions')
         if 'segments' in args and (type(args['segments']) is not int or not 1<=args['segments']<=16):
             raise ValueError('Bevel segments must be 1–16')
         if 'number_cuts' in args and (type(args['number_cuts']) is not int or not 1<=args['number_cuts']<=4):
@@ -91,7 +94,7 @@ def validate_spec(data):
         duration=step.get('duration',10)
         if not _finite(duration) or not 2<=duration<=120:
             raise ValueError('Step duration must be 2–120 seconds')
-        for key in ('title','tool','shortcut','why'):
+        for key in ('title','tool','shortcut','why','tool_why','selection_why','how'):
             if not isinstance(step.get(key,''),str) or len(step.get(key,''))>500:
                 raise ValueError(f'Invalid {key} text')
         if step.get('why') and step.get('why_source') not in ('authored-example','author-recorded','author-written','ai-inferred'):
