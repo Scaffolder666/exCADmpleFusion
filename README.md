@@ -1,3 +1,16 @@
+# exCAMple — Puree UI research branch (v1.3)
+
+The new Player uses the actual Puree declarative GPU UI framework, with YAML
+components, SCSS styles and Python event handlers. The original Blender
+geometry/lesson backend is retained; the older native HUD remains available.
+
+**Start here:** [Puree build and installation instructions](blender_native_tutorial/puree_ui/README.md).
+The Puree source is pinned to an inspected upstream revision. Blender 5.1+
+and a local native build are required; the extension has not yet been
+validated in Blender Desktop.
+
+---
+
 # exCAMple — Native Blender Viewport Player (v1.2)
 
 The Blender tutorial now uses a **draggable, resizable HUD drawn directly
