@@ -228,4 +228,4 @@ def advance_with_voice(lesson,elapsed,delta,voice_pending=False):
     proposed=elapsed+max(0,delta)
     if proposed<boundary:return proposed
     if voice_pending:return max(elapsed,boundary-min(.0001,duration*.00001))
-    return boundary
+    return min(p['total'],boundary+min(.0001,duration*.00001))
