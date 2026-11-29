@@ -4,7 +4,6 @@ All rectangles are in WINDOW-region pixels (bottom-left origin). The same
 layout is used for hit-testing and drawing; no browser, Qt, or web server.
 """
 import textwrap
-from .engine import narration
 
 STAGES = ('TOOL', 'SELECT', 'OPERATE', 'PARAMETER', 'WHY')
 STAGE_LABELS = ('Tool', 'Select', 'Operate', 'Param', 'Why')
@@ -86,7 +85,7 @@ class PlayerHUD:
         add('‹ Library',(x+10,top-79,105,30),'LIBRARY')
         steps=state.get('steps',[])
         active=state.get('index',0)
-        add(state.get('title','Design steps'),(x+124,top-79,w-134,30),role='heading')
+        add(state.get('title','Design decisions'),(x+124,top-79,w-134,30),role='heading')
         list_top=top-90
         # Reserve a persistent, independently scrollable transcript below steps.
         list_height=min(max(42,len(steps)*40),max(42,int((h-222)*.42)))
@@ -104,7 +103,7 @@ class PlayerHUD:
             symbols={'mesh.extrude_region_move':'↑','mesh.bevel':'◇','mesh.inset':'□',
                      'transform.translate':'↔','transform.rotate':'↻','transform.resize':'↗',
                      'mesh.intersect_boolean':'⊞','mesh.subdivide':'▦'}
-            label=f'{i+1:02d}  {symbols.get(step.get("operator"),"•")}  '+str(step.get('title','Operation'))
+            label=f'{i+1:02d}  ◇  '+str(step.get('title','Design decision'))
             add(label,(x+10,bottom+3,w-28,35),'STEP',i,i==active)
         if max_scroll:
             track_h=max(1,list_height)
@@ -117,20 +116,17 @@ class PlayerHUD:
         rb=y+138
         if steps and 0<=active<len(steps) and rt-rb>=48:
             step=steps[active]
-            add('Step '+str(active+1)+' · Reasoning',(x+10,rt-27,w-20,25),role='heading')
+            add('Decision '+str(active+1)+' · Reasoning',(x+10,rt-27,w-20,25),role='heading')
             body_top=rt-31
             self.reason_rect=(x+10,rb,w-20,max(0,body_top-rb))
             lines=[]
             phase=state.get('stage','TOOL')
-            headings={'TOOL':'Tool choice','SELECT':'Geometry selection','OPERATE':'How to model',
-                      'PARAMETER':'Parameters','WHY':'Design reasoning'}
             chars=max(15,int((w-48)/8.7))
-            for key in STAGES:
-                content=narration(step,key)
-                if not content:continue
-                lines.append((headings[key],key,'section'))
-                lines.extend((line,key,'body') for line in textwrap.wrap(content,width=chars,break_long_words=True,break_on_hyphens=False))
-                lines.append(('',key,'spacer'))
+            lines.append(('Design rationale','WHY','section'))
+            lines.extend((line,'WHY','body') for line in textwrap.wrap(step.get('reasoning',''),width=chars,break_long_words=True,break_on_hyphens=False))
+            if step.get('source')=='ai-inferred':
+                lines.append(('', 'WHY','spacer'))
+                lines.append(('AI-inferred design rationale','WHY','section'))
             line_h=21
             visible=max(1,int((body_top-rb-3)/line_h))
             self.reason_max_scroll=max(0,len(lines)-visible)
@@ -165,7 +161,7 @@ class PlayerHUD:
         bw=(w-28)/4
         for i,(label,action) in enumerate(labels):
             add(label,(x+10+i*bw,y+60,bw-3,32),action,enabled=action in ('PLAY','PAUSE') or state.get('ready',False))
-        add('Native demonstration',(x+10,y+24,w-115,30),role='status')
+        add('Design walkthrough',(x+10,y+24,w-115,30),role='status')
         add(f"{state.get('speed',1):g}x",(x+w-100,y+24,90,30),'SPEED')
         status=state.get('error') or ('Waiting for your operation' if state.get('waiting') else state.get('feedback') or state.get('status',''))
         add(status,(x+10,y+3,w-30,18),role='status')
