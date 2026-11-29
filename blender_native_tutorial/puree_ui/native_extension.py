@@ -106,6 +106,7 @@ def _open_player(context,ident):
     if backend.S['hud']:backend.S['hud'].reset_input()
     result=bpy.ops.view3d.excad_native_floating_player('EXEC_DEFAULT')
     if 'CANCELLED' in result:raise RuntimeError('Could not open player.')
+    backend.S['studio_player']=True
     if context.area and context.area.type=='VIEW_3D':
         context.area.spaces.active.show_region_ui=False
     backend._frame_workspace()
@@ -177,6 +178,9 @@ class EXCAM_PT_studio(bpy.types.Panel):
     bl_space_type='VIEW_3D'
     bl_region_type='UI'
     bl_category='exCAMple'
+    @classmethod
+    def poll(cls,context):
+        return not (backend.S['hud_open'] and backend.S.get('area_id')==context.area.as_pointer())
     def draw(self,context):
         import textwrap
         l=self.layout;wm=context.window_manager
