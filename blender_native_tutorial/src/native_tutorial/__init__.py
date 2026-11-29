@@ -277,7 +277,7 @@ def _tick():
         if S.get('studio_player') and S['hud_open']:
             chapters=engine.design_decisions(S['lesson'])
             decision=chapters[engine.decision_index(S['lesson'],old['index'])]
-            gate=TOUR.check(old,decision)
+            gate=TOUR.check(old,decision,TEACHER.tool_active)
             if gate:
                 _redraw();return .035
             waiting=TEACHER.voice_pending() or TEACHER.focus_pending()
@@ -570,7 +570,7 @@ def _hud_action(context,area,region,action,value):
             if key and S.get('guide_save'):
                 try:S['guide_save'](key)
                 except Exception as exc:S['status']='Guidance progress could not be saved: '+str(exc)
-            S['last_tick']=time.monotonic()
+            S['playing']=True;S['last_tick']=time.monotonic()
         elif action=='LIBRARY' and S.get('studio_player'):
             TOUR.clear()
             TEACHER.leave()
@@ -611,7 +611,7 @@ def _hud_action(context,area,region,action,value):
             shift={'NEXT':1,'PREVIOUS':-1,'REPEAT':0}[action]
             target=max(0,min(len(chapters)-1,index+shift))
             running=S['playing']
-            if action=='REPEAT':TOUR.repeat()
+            if action=='REPEAT':TOUR.repeat(chapters[target]['id'])
             _jump_to_step(chapters[target]['start'])
             if running or action=='REPEAT':_play()
         elif action=='INCLUDE':
