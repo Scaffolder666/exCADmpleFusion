@@ -22,6 +22,12 @@ regression checks and known limitations.
 - Preserve the STEP + optional context workflow, consistent Studio/Player HUD,
   fabrication-oriented chapters, actual native operation results, teaching
   gestures, contextual visual/audio guidance and local first-visit Next.
+- Teaching rules live in two places that must stay in sync: the player
+  (`attention.py`, `__init__.py`, `lesson.json`) and the STEP-to-tutorial
+  generation prompt in `puree_ui/extension/step_worker.py`. When a rule
+  changes (audience level, tool tiers, progressive disclosure, spoken = shown,
+  illustrations, beat structure), update the prompt and
+  `GenerationPromptTests` in the same change.
 - Do not reintroduce removed modes, settings, dependencies or extra controls
   without explicit approval.
 - Keep local credentials and user data out of commits. Do not overwrite saved

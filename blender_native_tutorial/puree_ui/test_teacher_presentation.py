@@ -161,6 +161,16 @@ class IllustrationTests(unittest.TestCase):
                 teaching['validate_image'](first)
         finally:urllib.request.urlopen=original
 
+class GenerationPromptTests(unittest.TestCase):
+    """The STEP-to-tutorial prompt must state the same teaching rules as the player."""
+    def test_prompt_matches_player_rules(self):
+        src=(ROOT.parent.parent/'puree_ui'/'extension'/'step_worker.py').read_text(encoding='utf8')
+        for rule in ('already know general 3D modeling','Never introduce or explain generic transforms',
+                     'tool_why','compared with an alternative','do NOT write TOOL-phase beats',
+                     'PROGRESSIVE DISCLOSURE','"tip"','"how"','shown verbatim','ILLUSTRATIONS',
+                     'Do not narrate these mechanics','fabrication'):
+            self.assertIn(rule,src,rule)
+
 class BubbleTests(unittest.TestCase):
     def test_bubble_avoids_model_and_hud(self):
         model=(300,300,300,300);hud=(1100,0,500,1000)
