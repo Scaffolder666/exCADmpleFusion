@@ -16,10 +16,11 @@ def start(entry,generate=False):
     source=entry.get('source')
     if not source:raise ValueError('Select a STEP model first.')
     folder=Path(source).parent
-    python=os.environ.get('EXCAM_STEP_PYTHON') or shutil.which('python3')
+    python=os.environ.get('EXCAM_STEP_PYTHON') or next((str(p) for p in (Path.home()/'.excam-step/bin/python',Path('/Library/Frameworks/Python.framework/Versions/3.13/bin/python3')) if p.is_file()),None) or shutil.which('python3')
     if not python:raise RuntimeError('Configure EXCAM_STEP_PYTHON with a Python environment containing CadQuery.')
     (folder/'context.txt').write_text(entry.get('context',''),encoding='utf8')
     (folder/'result.json').unlink(missing_ok=True)
+    if generate:(folder/'candidate.json').unlink(missing_ok=True)
     args=[python,str(ROOT/'step_worker.py'),'--source',source,'--directory',str(folder)]
     if generate:args.append('--generate')
     log=(folder/'worker.log').open('w',encoding='utf8')
@@ -40,19 +41,21 @@ def poll():
             result=json.loads((folder/'result.json').read_text(encoding='utf8'))
         except Exception:
             result={'status':'error','message':'STEP worker did not finish. Check worker.log and EXCAM_STEP_PYTHON.'}
-        preview=folder/'preview.svg'
-        if preview.exists():
-            # Puree assets are loaded by name. Use a unique local asset.
+        if (folder/'geometry.json').exists():
+            result['geometry']=str(folder/'geometry.json')
+        if (folder/'preview.svg').exists():
+            result['thumbnail_path']=str(folder/'preview.svg')
+        if (folder/'reference.obj').exists():
+            result['reference']=str(folder/'reference.obj')
+        if (folder/'candidate.json').exists() and result.get('status')=='draft':
             try:
-                assets=ROOT/'assets'/'generated'
-                assets.mkdir(parents=True,exist_ok=True)
-                dst=assets/(ident+'.svg')
-                shutil.copy2(preview,dst)
-                from puree.img_op import image_manager
-                image_manager._load_images()
-                result['thumbnail']='generated/'+dst.name
+                from .native_tutorial.engine import read_spec
+                read_spec(folder/'candidate.json')
+                result['lesson']=str(folder/'candidate.json')
+                result['status']='candidate'
+                result['message']='Candidate passes schema validation; playback compiles native operations. Target geometry is not verified.'
             except Exception as exc:
-                print('exCAMple thumbnail:',exc)
+                result['message']='Draft is not playable: '+str(exc)
         if (folder/'draft.json').exists():
             result['draft']=str(folder/'draft.json')
         store.update(ident,**result)
