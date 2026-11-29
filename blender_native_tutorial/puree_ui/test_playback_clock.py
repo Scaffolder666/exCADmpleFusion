@@ -28,4 +28,24 @@ class ClockTests(unittest.TestCase):
         self.assertEqual(narration(step,'TOOL'),'')
         self.assertEqual(narration(step,'OPERATE'),'Press E')
 
+class DecisionTests(unittest.TestCase):
+    def setUp(self):
+        self.lesson={'steps':[{'id':'a','duration':4,'frames':[{}, {}, {}]},
+                              {'id':'b','duration':4,'frames':[{}, {}, {}]},
+                              {'id':'c','duration':4,'frames':[{}, {}, {}]}],
+                     'decisions':[{'id':'d1','title':'Stability','reasoning':'Stable base','source':'ai-inferred','step_ids':['a']},
+                                  {'id':'d2','title':'Retention','reasoning':'Keep phone in place','source':'ai-inferred','step_ids':['b','c']}]}
+    def test_group_navigation(self):
+        chapters=core['design_decisions'](self.lesson)
+        self.assertEqual([(d['start'],d['end']) for d in chapters],[(0,0),(1,2)])
+        self.assertEqual(core['decision_index'](self.lesson,2),1)
+    def test_only_chapter_end_is_narrated(self):
+        speak=core['decision_narration']
+        self.assertEqual(speak(self.lesson,{'index':0,'stage':'TOOL'}),'')
+        self.assertEqual(speak(self.lesson,{'index':1,'stage':'WHY'}),'')
+        self.assertEqual(speak(self.lesson,{'index':2,'stage':'WHY'}),'Keep phone in place')
+    def test_reject_out_of_order(self):
+        self.lesson['decisions'][1]['step_ids']=['c','b']
+        with self.assertRaises(ValueError):core['validate_decisions'](self.lesson)
+
 if __name__=='__main__':unittest.main()
