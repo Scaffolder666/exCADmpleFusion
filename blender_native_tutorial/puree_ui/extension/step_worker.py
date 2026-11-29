@@ -1,8 +1,7 @@
 """External Python worker for local STEP analysis and optional AI draft.
 
 Requires cadquery in EXCAM_STEP_PYTHON. No Blender API or user scene writes.
-Only geometry summaries and the user-entered context are sent to an explicitly
-configured model endpoint when Generate is requested.
+Only geometry summaries and the user-entered context are sent to the Gemini API when Upload is requested.
 """
 import argparse
 from collections import Counter
@@ -11,6 +10,7 @@ import math
 import os
 from pathlib import Path
 import urllib.request
+import urllib.error
 
 def vec(v):
     return [round(float(x),5) for x in v.toTuple()]
@@ -77,12 +77,12 @@ def analyze(source,out):
     return summary
 
 def ai_draft(summary,context,out):
-    endpoint=os.environ.get('EXCAM_AI_ENDPOINT','').strip()
-    model=os.environ.get('EXCAM_AI_MODEL','').strip()
-    if not endpoint or not model:
-        return {'status':'analyzed','message':'STEP analyzed. Configure EXCAM_AI_ENDPOINT and EXCAM_AI_MODEL to generate an AI draft.'}
-    if not endpoint.startswith('https://') and not endpoint.startswith(('http://127.0.0.1:','http://localhost:')):
-        raise ValueError('AI endpoint must use HTTPS (or local loopback HTTP)')
+    token=os.environ.get('GEMINI_API_KEY','').strip()
+    if not token:raise ValueError('Gemini API key not configured.')
+    model=os.environ.get('EXCAM_GEMINI_MODEL','gemini-3.8-flash').strip()
+    import re
+    if not re.fullmatch(r'gemini-[a-zA-Z0-9.-]+',model):raise ValueError('Invalid Gemini model identifier')
+    endpoint='https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent'
     system="""You are an expert Blender modeling instructor. From the B-rep summary
 propose a plausible reconstruction using a restricted set of real Blender operations.
 Never claim original design history, never output executable code. Return JSON with
@@ -105,20 +105,25 @@ teaching notes only for key decisions, clearly identify assumptions. If the
 target cannot be plausibly reconstructed using these operations, return a
 description of the limitation and steps as an empty array. Do not fabricate
 an executable reconstruction or claim geometry matches the STEP."""
-    payload={'model':model,'messages':[{'role':'system','content':system},
-        {'role':'user','content':json.dumps({'geometry':summary,'optional_context':context})}],
-        'response_format':{'type':'json_object'}}
-    headers={'Content-Type':'application/json'}
-    token=os.environ.get('EXCAM_AI_API_KEY')
-    if token:headers['Authorization']='Bearer '+token
+    payload={'systemInstruction':{'parts':[{'text':system}]},
+             'contents':[{'role':'user','parts':[{'text':json.dumps({'geometry':summary,'optional_context':context})}]}],
+             'generationConfig':{'responseMimeType':'application/json','maxOutputTokens':12000}}
+    headers={'Content-Type':'application/json','x-goog-api-key':token}
     req=urllib.request.Request(endpoint,data=json.dumps(payload).encode(),headers=headers,method='POST')
-    with urllib.request.urlopen(req,timeout=180) as res:
-        response=json.load(res)
-    draft=json.loads(response['choices'][0]['message']['content'])
+    try:
+        with urllib.request.urlopen(req,timeout=180) as res:response=json.load(res)
+    except urllib.error.HTTPError as exc:
+        raise RuntimeError('Gemini API request failed (HTTP '+str(exc.code)+'). Check key, quota and model access.') from None
+    candidates=response.get('candidates',[])
+    if not candidates:raise ValueError('Gemini returned no tutorial candidate')
+    parts=candidates[0].get('content',{}).get('parts',[])
+    draft=json.loads(''.join(p.get('text','') for p in parts if not p.get('thought')))
     if not isinstance(draft,dict) or not isinstance(draft.get('steps'),list):
         raise ValueError('Model response did not contain a structured tutorial draft')
     if len(draft['steps'])>80:raise ValueError('Draft exceeds prototype step limit')
     (out/'draft.json').write_text(json.dumps(draft,ensure_ascii=False,indent=2),encoding='utf8')
+    if not draft['steps']:
+        return {'status':'draft','message':str(draft.get('description','Model cannot be reconstructed using supported tools.'))[:600]}
     if draft['steps']:
         (out/'candidate.json').write_text(json.dumps(draft,ensure_ascii=False,indent=2),encoding='utf8')
     return {'status':'draft','message':'AI draft saved. Geometry correspondence is not verified.'}
