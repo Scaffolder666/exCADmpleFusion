@@ -13,10 +13,12 @@ class Studio:
         self.body=self.window.body
         self.author=self.body.author
         self.signature=None
+        self.review_visible=None
         self.window.header.close.click.append(lambda _:bridge.send('CLOSE'))
         self.author.drop.click.append(lambda _:bridge.send('STUDIO_BROWSE'))
         self.author.context.click.append(lambda _:bridge.send('STUDIO_CONTEXT'))
         self.author.action.click.append(lambda _:bridge.send('STUDIO_GENERATE'))
+        self.author.review.click.append(lambda _:bridge.send('STUDIO_REVIEW'))
 
     def dispose(self):pass
 
@@ -44,7 +46,14 @@ class Studio:
         entry=next((e for e in records if e['id']==selected),None)
         text(self.author.selected,entry['title'] if entry else 'No model selected')
         text(self.author.context,(entry.get('context') or 'Add design goals, constraints or teaching notes...') if entry else 'Add design goals, constraints or teaching notes...')
-        text(self.author.action,'Play tutorial' if entry and entry['status']=='ready' else 'Generate tutorial')
+        status=entry['status'] if entry else ''
+        label={'ready':'Play tutorial','generating':'Generating…','analyzing':'Analyzing…','draft':'Regenerate draft'}.get(status,'Generate tutorial')
+        text(self.author.action,label)
+        review_visible=bool(entry and entry.get('draft'))
+        if self.review_visible!=review_visible:
+            self.author.review.set_property('display','flex' if review_visible else 'none')
+            self.author.review.mark_dirty()
+            self.review_visible=review_visible
         text(self.author.status,state.get('message',''))
 
 def main(self,app):
