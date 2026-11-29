@@ -611,9 +611,90 @@ def _draw_hud():
         gpu.state.blend_set('NONE')
 
 
+def _draw_teacher_gesture():
+    """Illustrative teacher cursor, grounded in native selected geometry.
+
+    No OS cursor movement, clicks, or keyboard events are sent. The learner
+    can work independently while the reference shows select/drag/confirm.
+    """
+    if not S['playing'] or not S['lesson'] or S.get('overview_active') or not getattr(TEACHER,'frame',None):return
+    ctx=bpy.context;region=ctx.region
+    p=engine.position(S['lesson'],S['elapsed']);step=p['step'];stage=p['stage']
+    if stage not in ('TOOL','SELECT','OPERATE','PARAMETER'):return
+    def project(point):
+        return location_3d_to_region_2d(region,ctx.space_data.region_3d,Vector(_reference_point(point)))
+    def center(frame):
+        return project(engine.selected_centroid(frame))
+    first=step['frames'][0];last=step['frames'][-1]
+    start=center(first);end=center(last)
+    if start is None:return
+    # Selection samples are actual face centers, edge midpoints or vertices.
+    targets=[]
+    for fid in first.get('selected_faces',[])[:4]:
+        face=first['faces'][fid]
+        q=project([sum(first['vertices'][i][k] for i in face)/len(face) for k in range(3)])
+        if q is not None:targets.append(q)
+    if not targets:
+        for edge in first.get('selected_edges',[])[:4]:
+            q=project([(first['vertices'][edge[0]][k]+first['vertices'][edge[1]][k])/2 for k in range(3)])
+            if q is not None:targets.append(q)
+    if not targets:targets=[start]
+    frac=p['fraction'];label='';click=False
+    if stage=='TOOL':
+        pos=start+Vector((-48.,36.))
+        label=step.get('tool','Native tool')+(' · '+step['shortcut'] if step.get('shortcut') else '')
+    elif stage=='SELECT':
+        t=max(0.,min(.9999,(frac-.16)/.16))
+        index=min(len(targets)-1,int(t*len(targets)))
+        segment=t*len(targets)-index
+        origin=targets[index-1] if index else start+Vector((-48.,36.))
+        pos=origin.lerp(targets[index],min(1.,segment*1.8))
+        click=segment>=.55
+        label='Select '+('edge' if first.get('selected_edges') and not first.get('selected_faces') else 'face / region')
+    elif stage=='OPERATE':
+        t=max(0.,min(1.,(frac-.32)/(.79-.32)))
+        op=step['operator'];args=step.get('args',{})
+        pos=start.lerp(end if end is not None else start,t)
+        if op=='mesh.extrude_region_move':
+            z=project([engine.selected_centroid(first)[0],engine.selected_centroid(first)[1],engine.selected_centroid(first)[2]+float(args['distance'])])
+            if z is not None:pos=start.lerp(z,t)
+            label='Drag / extrude  '+format(float(args['distance']),'.3g')
+        elif op=='mesh.bevel':
+            pos=targets[0]+Vector((t*35,-t*25));label='Drag / bevel  '+str(args.get('offset',''))
+        elif op=='mesh.inset':
+            pos=targets[0].lerp(start,t) if (targets[0]-start).length>3 else start+Vector((t*26,t*17))
+            label='Drag / inset  '+str(args.get('thickness',''))
+        elif op.startswith('transform.'):
+            if end is None or (end-start).length<3:pos=start+Vector((t*40,-t*25))
+            label={'transform.translate':'Drag / move','transform.rotate':'Drag / rotate','transform.resize':'Drag / scale'}[op]
+        else:label='Execute '+step.get('tool','operation');click=True
+        click=True
+    else:
+        pos=end if end is not None else start;label='Confirm';click=True
+    x,y=pos
+    if not (12<x<region.width-12 and 12<y<region.height-12):return
+    gpu.state.blend_set('ALPHA')
+    try:
+        col=(.35,.87,1,1);dark=(.04,.08,.12,1)
+        if stage=='OPERATE' and (pos-start).length>2:
+            _line([tuple(start),tuple(pos)],(.35,.87,1,.8))
+        if click:
+            rr=13+3*math.sin(time.monotonic()*7)
+            _line([(x+rr*math.cos(i*math.tau/24),y+rr*math.sin(i*math.tau/24)) for i in range(25)],col)
+        shape=[(x,y),(x+10,y-22),(x+14,y-12),(x+25,y-11),(x,y)]
+        _line(shape,dark);_line([(xx+1,yy+1) for xx,yy in shape],col)
+        lw=min(region.width-20,_measure(label,17)+18)
+        lx=max(8,min(region.width-lw-8,x+24));ly=max(8,min(region.height-30,y-35))
+        _rect(lx,ly,lw,28,(.06,.10,.14,.92))
+        _font(lx+9,ly+7,label,17,(.96,.98,1,1))
+    finally:gpu.state.blend_set('NONE')
+
+
 def _draw_viewport_pixels():
     if _hud_target(bpy.context):S['callout_button']=None
     _draw_2d()
+    if _hud_target(bpy.context) and not S.get('studio_mode') and S.get('studio_player'):
+        _draw_teacher_gesture()
     _draw_hud()
 
 
@@ -708,7 +789,8 @@ def _shader():
 
 
 def _reference_point(p):
-    if TEACHER.scene and bpy.context.window and bpy.context.window.scene==TEACHER.scene:return tuple(p)
+    if S.get('studio_player') and TEACHER.scene is not None:
+        return tuple(Vector(p)+TEACHER.offset)
     if S.get('puree_open') and OVERLAY:
         obj=bpy.context.active_object
         if obj and obj.type=='MESH':return tuple(obj.matrix_world @ Vector(p))
@@ -728,8 +810,26 @@ def _batch(kind,positions,color):
 
 
 def _draw_3d():
-    if not _view_is_target() or S.get('overview_active'):return
-    if TEACHER.scene and bpy.context.window.scene==TEACHER.scene:return
+    if not _view_is_target():return
+    if S.get('studio_player'):
+        frame=getattr(TEACHER,'frame',None)
+        if frame is None:return
+        p=engine.position(S['lesson'],S['elapsed'])
+        p=dict(p,frame=frame)
+        solid,selected,edges=engine.triangles(frame)
+        # All vertices are native Blender operation results; no model data
+        # or Undo entries are inserted in the learner scene.
+        gpu.state.blend_set('ALPHA');gpu.state.depth_test_set('LESS_EQUAL');gpu.state.depth_mask_set(True)
+        try:
+            _batch('TRIS',solid,(.31,.55,.65,1))
+            _batch('TRIS',selected,(.95,.64,.24,1) if not S.get('overview_active') else (.31,.55,.65,1))
+            gpu.state.depth_mask_set(False)
+            _batch('LINES',edges,(.12,.20,.25,1))
+            if not S.get('overview_active'):
+                _batch('LINES',[v for a,b in frame.get('selected_edges',[]) if a<len(frame['vertices']) and b<len(frame['vertices']) for v in (frame['vertices'][a],frame['vertices'][b])],(1,.72,.24,1))
+        finally:
+            gpu.state.depth_mask_set(True);gpu.state.depth_test_set('NONE');gpu.state.blend_set('NONE')
+        return
     info=_frame_data()
     if not info:return
     p,(solid,selected,edges)=info
@@ -794,8 +894,8 @@ def _draw_2d():
     if (S.get('puree_open') or S['hud_open']) and (not FOLLOW.callouts or PREVIEW is not None):return
     p=engine.position(S['lesson'],S['elapsed'])
     step=p['step'];frame=p['frame'];stage=p['stage']
-    if TEACHER.scene and bpy.context.window.scene==TEACHER.scene:
-        frame=step['frames'][-1 if TEACHER.applied else 0]
+    if S.get('studio_player') and getattr(TEACHER,'frame',None):
+        frame=TEACHER.frame
     ctx=bpy.context;region=ctx.region
     if not region:return
     center=engine.selected_centroid(frame)
@@ -890,7 +990,7 @@ def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
     """The teacher points, speaks and waits at the same visible referent."""
     ctx=bpy.context
     beat=S.get('teaching_beat')
-    if not beat or not (TEACHER.scene and ctx.window.scene==TEACHER.scene):return
+    if not beat or TEACHER.scene is None:return
     if not (S['playing'] or TOUR.waiting or TEACHER.voice_active()):return
     target=beat.get('target','none')
     if target=='none':return
@@ -920,7 +1020,7 @@ def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
         shader.bind();shader.uniform_float('color',accent);batch.draw(shader)
     gpu.state.blend_set('ALPHA')
     try:
-        frame=step['frames'][-1 if TEACHER.applied else 0]
+        frame=getattr(TEACHER,'frame',None) or step['frames'][0]
         verts=frame['vertices']
         ids=set()
         if target=='overview':ids=set(range(len(verts)))
@@ -931,7 +1031,7 @@ def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
         projected=[]
         for i in list(ids)[:4000]:
             if 0<=i<len(verts):
-                q=location_3d_to_region_2d(region,ctx.space_data.region_3d,Vector(verts[i]))
+                q=location_3d_to_region_2d(region,ctx.space_data.region_3d,Vector(_reference_point(verts[i])))
                 if q:projected.append(q)
         tool=target=='tool' and TEACHER.tool_active
         tools=next((r for r in ctx.area.regions if r.type=='TOOLS' and r.width>1),None) if tool else None
@@ -955,7 +1055,9 @@ def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
         caption=beat.get('caption','')
         if tools and caption:caption=step.get('tool','Tool')+' · Blue active tool. '+caption
         elif tools:caption='Selected native Blender tool.'
-        elif target=='tool':caption=step.get('tool','Native operation')+' · '+caption
+        elif target=='tool':
+            shortcut=step.get('shortcut','')
+            caption=step.get('tool','Native operation')+('  ·  '+shortcut if shortcut else '')+('. '+caption if caption else '')
         lines=_wrap(caption,max(15,int((cw-26)/9.5)),8)
         button=bool(TOUR.waiting)
         ch=64+len(lines)*25+(53 if button else 0)
@@ -1260,9 +1362,8 @@ class EXCAD_OT_open_floating(bpy.types.Operator):
             self.hud.reset_input()
             area.tag_redraw()
             return {'PASS_THROUGH'}
-        if not consumed and TEACHER.scene and win.scene==TEACHER.scene and event.value=='PRESS' and event.type in {'LEFTMOUSE','RIGHTMOUSE','E','G','R','S','I','B','X','DEL','TAB','Z','A'}:
-            # Direct modeling input pauses geometry, but let the current sentence finish.
-            S['playing']=False;S['finish_sentence']=True;TEACHER.manual=True
+        # Modeling events are the learner's own input. The reference has no
+        # object, mode, selection or tool state to reset, so playback can continue.
         if consumed or previous_hover!=self.hud.hover:area.tag_redraw()
         return {'RUNNING_MODAL'} if consumed else {'PASS_THROUGH'}
 
@@ -1297,7 +1398,7 @@ CLASSES=(EXCAD_OT_transport,EXCAD_OT_apply_step,EXCAD_OT_practice,EXCAD_OT_frame
 @persistent
 def _file_loaded(_dummy):
     global PREVIEW,OVERLAY
-    TEACHER.__init__()
+    TEACHER.stop_voice();TEACHER.__init__()
     TOUR.clear()
     S['studio_mode']=False
     PREVIEW=None;OVERLAY=False;FOLLOW.reset()
