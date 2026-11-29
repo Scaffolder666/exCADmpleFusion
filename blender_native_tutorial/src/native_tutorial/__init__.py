@@ -432,12 +432,20 @@ def _apply_floating_action(msg):
         S['playing']=False;S['autoplay']=False
     elif action in ('NEXT','PREVIOUS') and S['lesson']:
         p=engine.position(S['lesson'],S['elapsed'])
+        was_running=S['playing'] or FOLLOW.waiting
         if action == 'NEXT':
             i=_following_index(p['index'],1)
+            if S.get('puree_open') and FOLLOW.waiting:
+                FOLLOW.bypass()
+                if i is None:
+                    _time_set(engine.total_seconds(S['lesson']))
+                    return
         else:
-            i=_following_index(p['index'],-1) if p['local_seconds']<.5 else p['index']
+            i=_following_index(p['index'],-1) if S.get('puree_open') or p['local_seconds']<.5 else p['index']
+            if i is None and S.get('puree_open'):i=p['index']
         if i is not None:
             _jump_to_step(i)
+            if S.get('puree_open') and was_running:_play()
     elif action == 'REPEAT' and S['lesson']:
         p=engine.position(S['lesson'],S['elapsed'])
         _jump_to_step(p['index'])
@@ -650,8 +658,11 @@ def _draw_2d():
     try:anchor=location_3d_to_region_2d(region,ctx.space_data.region_3d,point)
     except Exception:anchor=None
     x0,y0=(anchor.x,anchor.y) if anchor else (region.width*.60,region.height*.40)
-    boxw=min(408,max(235,region.width*.48))
-    boxh=167 if stage=='WHY' else 145
+    # Keep the lightweight tutorial content near its source geometry,
+    # rather than presenting a second large control panel.
+    minimal=bool(S.get('puree_open'))
+    boxw=min(300,max(180,region.width-32)) if minimal else min(408,max(235,region.width*.48))
+    boxh=(94 if stage=='WHY' else 64) if minimal else (167 if stage=='WHY' else 145)
     left=max(12,min(region.width-boxw-12,x0+33))
     bottom=max(65,min(region.height-boxh-22,y0+40))
     # Keep contextual reasoning out from underneath the movable player
@@ -666,6 +677,9 @@ def _draw_2d():
             elif hx+hw+boxw+12<=region.width:left=hx+hw+12
             elif hy-boxh-12>=12:bottom=hy-boxh-12
             elif hy+hh+boxh+12<=region.height:bottom=hy+hh+12
+    if minimal:
+        _draw_compact_hint(p,stage,step,anchor,left,bottom,boxw,boxh)
+        return
     gpu.state.blend_set('ALPHA')
     try:
         # Strong spatial anchor on the actual selected geometry, not a side tutorial.
@@ -723,6 +737,52 @@ def _draw_2d():
         _rect(12,region.height-51,222,35,(.06,.15,.19,.81))
         _font(22,region.height-34,'VIRTUAL EXPERT · REFERENCE',11,(.4,.94,.95,1))
         _font(22,region.height-47,'Your real Blender model stays editable',9)
+    finally:
+        gpu.state.blend_set('NONE')
+
+
+def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
+    """Noninteractive spatial label: only the information needed at this moment."""
+    colors={'mesh.extrude_region_move':(.34,.49,.65,1),
+            'mesh.bevel':(.55,.43,.65,1),
+            'mesh.inset':(.30,.57,.53,1)}
+    accent=colors.get(step.get('operator'),(.33,.47,.55,1))
+    ink=(.10,.14,.18,1)
+    muted=(.25,.31,.36,1)
+    gpu.state.blend_set('ALPHA')
+    try:
+        if anchor:
+            # Closest side of the hint to the reference point.
+            edge=left if anchor.x<left+w/2 else left+w
+            _line([(anchor.x,anchor.y),(edge,bottom+h/2)],accent)
+        _rect(left-2,bottom-2,w+4,h+4,(.02,.03,.04,.20))
+        _rect(left,bottom,w,h,(.95,.96,.97,.97))
+        _rect(left,bottom,3,h,accent)
+        tool=step.get('tool','Operation')
+        shortcut=step.get('shortcut','')
+        args=', '.join(f'{k.replace("_"," ")}: {v}' for k,v in step.get('args',{}).items())
+        if stage=='TOOL':
+            heading=tool+('  ·  '+shortcut if shortcut else '')
+            detail='Choose the tool to begin.'
+        elif stage=='SELECT':
+            heading='Select geometry'
+            detail=step.get('select','').replace('_',' ').capitalize()
+        elif stage=='OPERATE':
+            heading=tool
+            detail=args
+        elif stage=='PARAMETER':
+            heading=tool+' parameters'
+            detail=args
+        else:
+            heading=step.get('title','Design reason')
+            detail=step.get('why','')
+        max_chars=max(16,int((w-20)/6.5))
+        _font(left+12,bottom+h-20,heading[:max_chars],12,ink)
+        for i,line in enumerate(_wrap(detail,max_chars,3 if stage=='WHY' else 2)):
+            _font(left+12,bottom+h-38-i*15,line,11,muted)
+        if anchor and stage in ('SELECT','OPERATE'):
+            x,y=anchor.x,anchor.y
+            _line([(x-8,y),(x+8,y),(x,y-8),(x,y+8)],accent)
     finally:
         gpu.state.blend_set('NONE')
 
