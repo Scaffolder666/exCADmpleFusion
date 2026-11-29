@@ -25,7 +25,7 @@ def _launch(args,folder,phase,env=None,resources=None):
     return {'proc':proc,'log':log,'folder':folder,'phase':phase,
             'started':time.monotonic(),'resources':resources}
 
-def start(entry,generate=True):
+def start(entry,generate=True,ai_config=None):
     ident=entry['id']
     if ident in jobs:raise RuntimeError('This model is already being processed.')
     source=entry.get('source')
@@ -39,7 +39,9 @@ def start(entry,generate=True):
     args=[python,str(ROOT/'step_worker.py'),'--source',source,'--directory',str(folder)]
     if generate:args.append('--generate')
     store.update(ident,status='generating',message='Analyzing STEP and planning native modeling steps…',lesson=None)
-    try:jobs[ident]=_launch(args,folder,'worker')
+    env=dict(os.environ)
+    env.update({k:v for k,v in (ai_config or {}).items() if v and k in ('EXCAM_AI_ENDPOINT','EXCAM_AI_MODEL','EXCAM_AI_API_KEY')})
+    try:jobs[ident]=_launch(args,folder,'worker',env=env)
     except Exception as exc:
         store.update(ident,status='error',message=str(exc))
         raise
