@@ -48,7 +48,6 @@ S={
 }
 FOLLOW=follow_session.FollowSession()
 PREVIEW=None
-PREVIEW_RETURN=None
 LAST_OBSERVE=0.0
 SHADER=None
 COLOR_FACES=(.17,.74,.81,.25)
@@ -353,7 +352,7 @@ def _frame_workspace():
 
 def _apply_floating_action(msg):
     action = msg.get('action')
-    global PREVIEW,PREVIEW_RETURN
+    global PREVIEW
     if action=='MODE':
         mode=msg.get('value')
         FOLLOW.set_mode(mode)
@@ -371,6 +370,7 @@ def _apply_floating_action(msg):
         mode=msg.get('value')
         if mode not in ('CURRENT','STEP','FINAL',None):return
         PREVIEW=None if mode==PREVIEW else mode
+        S['playing']=False;S['autoplay']=False;FOLLOW.waiting=False
         S['visible']=True
         _redraw();return
     if action=='OPACITY':
@@ -437,6 +437,9 @@ def _apply_floating_action(msg):
     elif action == 'EXPLORE' and S['lesson']:
         S['playing']=False;S['autoplay']=False
         S['explore']=not S['explore']
+        if S.get('puree_open'):
+            FOLLOW.set_mode('FREEFORM' if S['explore'] else 'WATCH')
+            FOLLOW.index=-1
     elif action == 'HIDE':
         FOLLOW.waiting=False;PREVIEW=None
         S['playing']=False;S['autoplay']=False
@@ -501,6 +504,9 @@ def _hud_action(context,area,region,action,value):
         if action=='CLOSE':
             S['hud_open']=False
             _apply_floating_action({'action':'HIDE'})
+        elif action=='APPLY_STEP':
+            with context.temp_override(area=area,region=region):
+                bpy.ops.view3d.excad_apply_step('INVOKE_DEFAULT')
         elif action=='IMPORT_FILE':
             with context.temp_override(area=area,region=region):
                 bpy.ops.view3d.excad_native_import('INVOKE_DEFAULT')
@@ -747,6 +753,51 @@ class EXCAD_OT_transport(bpy.types.Operator):
             return {'CANCELLED'}
 
 
+class EXCAD_OT_apply_step(bpy.types.Operator):
+    bl_idname='view3d.excad_apply_step'
+    bl_label='Apply reference operation to your selection?'
+    bl_description='Execute the current native operation with the author parameters on the learner selected mesh geometry'
+    bl_options={'REGISTER','UNDO'}
+
+    @classmethod
+    def poll(cls,context):
+        return bool(S['lesson'] and context.mode=='EDIT_MESH' and
+                    context.active_object and context.active_object.type=='MESH')
+
+    def invoke(self,context,event):
+        return context.window_manager.invoke_confirm(self,event)
+
+    def execute(self,context):
+        p=engine.position(S['lesson'],S['elapsed'])
+        try:
+            if FOLLOW.index==p['index'] and FOLLOW.evidence:
+                raise ValueError('This operation has already been observed; undo or navigate first')
+            if len(context.objects_in_mode_unique_data)!=1:
+                raise ValueError('Select geometry on a single editable mesh')
+            bm=bmesh.from_edit_mesh(context.active_object.data)
+            if not any(v.select for v in bm.verts):
+                raise ValueError('Select the intended geometry first')
+            selector=p['step']['select']
+            if selector=='highest_edges' and not any(e.select for e in bm.edges):
+                raise ValueError('Select the intended edges first')
+            if selector.endswith('_face') and not any(f.select for f in bm.faces):
+                raise ValueError('Select the intended face first')
+            # Uses original built-in operators, not copied reference geometry.
+            from .native_compiler import _apply_builtin
+            _apply_builtin(p['step']['operator'],p['step']['args'],1.)
+            FOLLOW.index=p['index']
+            FOLLOW.evidence=True
+            FOLLOW.completed.add(p['index'])
+            FOLLOW.feedback='Applied author parameters to your selection'
+            if FOLLOW.waiting:
+                FOLLOW.waiting=False;S['playing']=True;S['last_tick']=time.monotonic()
+            _redraw()
+            return {'FINISHED'}
+        except Exception as exc:
+            self.report({'ERROR'},str(exc))
+            return {'CANCELLED'}
+
+
 class EXCAD_OT_practice(bpy.types.Operator):
     bl_idname='view3d.excad_native_practice'
     bl_label='exCADmple: Create Editable Practice Base'
@@ -932,7 +983,7 @@ class EXCAD_PT_player(bpy.types.Panel):
             l.label(text='Player error; inspect viewport HUD',icon='ERROR')
 
 
-CLASSES=(EXCAD_OT_transport,EXCAD_OT_practice,EXCAD_OT_frame,EXCAD_OT_import,
+CLASSES=(EXCAD_OT_transport,EXCAD_OT_apply_step,EXCAD_OT_practice,EXCAD_OT_frame,EXCAD_OT_import,
          EXCAD_OT_open_floating,EXCAD_PT_player)
 
 
