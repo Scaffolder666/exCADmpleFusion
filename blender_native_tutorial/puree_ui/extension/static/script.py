@@ -31,7 +31,7 @@ class Player:
         self.signature=None
         self.last={}
         self.x,self.y=72,64
-        self.w,self.h=366,570
+        self.w,self.h=366,610
         self.collapsed=False
         self.capture=None
         self.size=None
@@ -54,6 +54,11 @@ class Player:
             {1.:.75,.75:.5,.5:.25,.25:0.,0.:1.}.get(self.last.get('opacity',1.),1.)))
         self.body.assist.callouts.click.append(lambda _:bridge.send('CALLOUTS'))
         self.body.assist.continue_step.click.append(lambda _:bridge.send('CONTINUE'))
+        for node,action in (
+            (self.body.assistance_actions.apply_step,'APPLY_STEP'),
+            (self.body.assistance_actions.overlay,'OVERLAY'),
+            (self.body.assistance_actions.concept,'CONCEPT')):
+            node.click.append(lambda _,a=action:bridge.send(a))
         self.body.transport.play.click.append(lambda _:bridge.send(
             'PAUSE' if self.last.get('playing') or self.last.get('autoplay') else 'PLAY'))
         for stage in STAGES:
@@ -180,6 +185,7 @@ class Player:
         text(self.body.progress,instruction)
         text(self.body.assist.opacity,f"Opacity {round(state.get('opacity',1)*100)}%")
         text(self.body.assist.callouts,'Hints on' if state.get('callouts',True) else 'Hints off')
+        text(self.body.assistance_actions.overlay,'On model' if state.get('overlay') else 'Side by side')
         playing=state.get('playing') or state.get('autoplay')
         text(self.body.transport.play,'Pause' if playing else 'Play')
         text(self.body.utilities.explore,'Resume' if state.get('explore') else 'Explore')
