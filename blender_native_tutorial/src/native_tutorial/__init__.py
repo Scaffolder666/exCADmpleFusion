@@ -31,7 +31,7 @@ from bpy.props import EnumProperty, FloatProperty
 from gpu_extras.batch import batch_for_shader
 from bpy_extras.view3d_utils import location_3d_to_region_2d
 from mathutils import Vector
-from . import engine, viewport_hud, follow_session, teacher, guidance
+from . import engine, viewport_hud, follow_session, teacher, guidance, teaching
 TOUR=guidance.Tour()
 TEACHER=teacher.Teacher()
 import bmesh
@@ -175,6 +175,7 @@ def _time_set(t):
     if not S['lesson']:return
     TOUR.clear()
     S['intro_pending']=False
+    S['teaching_beat']=None;S['callout_button']=None
     TEACHER.stop_voice()
     TEACHER.last_fraction=-1;TEACHER.step=None;TEACHER.focus_key=None
     S['teacher_seek']=True
@@ -254,18 +255,26 @@ def _tick():
     if S.get('studio_player') and S['hud_open'] and S['lesson'] and (S['playing'] or S.get('teacher_seek')):
         try:
             pos=engine.position(S['lesson'],S['elapsed'])
-            intro=bool(engine.decision_narration(S['lesson'],pos))
-            if S['playing']:TEACHER.narrate(pos,float(bpy.context.window_manager.excadmple_speed),S['lesson'])
-            pending=intro and (not S['playing'] or TEACHER.voice_pending())
-            S['intro_pending']=pending
-            TEACHER.update(pos,S['window_id'],S['area_id'],allow_tool=not pending)
+            chapters=engine.design_decisions(S['lesson'])
+            decision=chapters[engine.decision_index(S['lesson'],pos['index'])]
+            beat=teaching.beat_at(decision,pos)
+            S['teaching_beat']=beat
+            S['intro_pending']=False
+            # First make the relevant object visible. Narration begins only
+            # after the view arrives, while the same referent remains highlighted.
+            focus=beat['target'] if beat else 'none'
+            TEACHER.update(pos,S['window_id'],S['area_id'],focus_override=focus)
             S['teacher_seek']=False
-            if TEACHER.audio_error: S['status']=TEACHER.audio_error
-            # Freeze at the introduction itself, not merely its end boundary.
-            # No tool selection, mesh selection, or operation until speech ends.
-            if S['playing'] and pending:
-                S['last_tick']=time.monotonic()
-                _redraw();return .035
+            if S['playing']:
+                if TEACHER.focus_pending():
+                    S['last_tick']=time.monotonic()
+                    _redraw();return .035
+                TEACHER.narrate(pos,float(bpy.context.window_manager.excadmple_speed),
+                                S['lesson'],text_override=beat.get('speech','') if beat else '')
+                if TEACHER.audio_error:S['status']=TEACHER.audio_error
+                if TEACHER.voice_pending():
+                    S['last_tick']=time.monotonic()
+                    _redraw();return .035
         except Exception as exc:
             TEACHER.stop_voice()
             S['teacher_seek']=False
@@ -286,7 +295,9 @@ def _tick():
         if S.get('studio_player') and S['hud_open']:
             chapters=engine.design_decisions(S['lesson'])
             decision=chapters[engine.decision_index(S['lesson'],old['index'])]
-            gate=TOUR.check(old,decision,TEACHER.tool_active)
+            beat=teaching.beat_at(decision,old)
+            key=teaching.cue_key(decision,beat) if beat and beat.get('confirm') else None
+            gate=TOUR.check_key(key,decision['id'])
             if gate:
                 _redraw();return .035
             waiting=TEACHER.voice_pending() or TEACHER.focus_pending()
@@ -570,6 +581,7 @@ def _draw_hud():
 
 
 def _draw_viewport_pixels():
+    S['callout_button']=None
     _draw_2d()
     _draw_hud()
 
@@ -833,14 +845,17 @@ def _draw_2d():
 
 
 def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
-    """Nonmodal spotlight in the viewport. Blender draws its real active tool."""
+    """The teacher points, speaks and waits at the same visible referent."""
     ctx=bpy.context
-    if not (TEACHER.scene and ctx.window.scene==TEACHER.scene):return
-    if S.get('intro_pending') or not (S['playing'] or TOUR.waiting):return
+    beat=S.get('teaching_beat')
+    if not beat or not (TEACHER.scene and ctx.window.scene==TEACHER.scene):return
+    if not (S['playing'] or TOUR.waiting or TEACHER.voice_active()):return
+    target=beat.get('target','none')
+    if target=='none':return
     region=ctx.region;W,H=region.width,region.height
-    accent=(.30,.79,1,1)
-    shade=(.015,.02,.035,.50 if TOUR.waiting else .25)
-    pulse=.5+.5*math.sin(time.monotonic()*5)
+    accent=(.30,.79,1,1);ink=(.98,.98,1,1)
+    shade=(.015,.02,.035,.46 if TOUR.waiting else .27)
+    pulse=.5+.5*math.sin(time.monotonic()*4)
     def spotlight(x,y,bw,bh):
         x=max(0,min(W,x));y=max(0,min(H,y))
         r=max(x,min(W,x+bw));t=max(y,min(H,y+bh))
@@ -849,56 +864,81 @@ def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
         border=3+2*pulse
         for xx,yy,ww,hh in [(x,y,r-x,border),(x,t-border,r-x,border),(x,y,border,t-y),(r-border,y,border,t-y)]:
             if ww>0 and hh>0:_rect(xx,yy,ww,hh,accent)
-    def arrow(x,y):
-        # A filled, high-contrast arrow instead of a thin line.
-        _rect(x+24,y-4,64,8,accent)
+    def pointer(ax,ay,bx,by):
+        d=Vector((bx-ax,by-ay))
+        if d.length<3:return
+        d.normalize();n=Vector((-d.y,d.x))
+        pts=[(ax+d.x*4+n.x*3,ay+d.y*4+n.y*3),(ax+d.x*4-n.x*3,ay+d.y*4-n.y*3),
+             (bx+n.x*3,by+n.y*3),(bx-n.x*3,by-n.y*3)]
+        base=Vector((ax,ay))+d*19
+        verts=[pts[0],pts[1],pts[2],pts[1],pts[3],pts[2],(ax,ay),
+               tuple(base+n*9),tuple(base-n*9)]
         shader=_shader()
-        batch=batch_for_shader(shader,'TRIS',{'pos':[(x,y),(x+28,y+14),(x+28,y-14)]})
+        batch=batch_for_shader(shader,'TRIS',{'pos':verts})
         shader.bind();shader.uniform_float('color',accent);batch.draw(shader)
     gpu.state.blend_set('ALPHA')
     try:
-        if stage=='TOOL' and TEACHER.tool_active:
-            tools=next((r for r in ctx.area.regions if r.type=='TOOLS' and r.width>1),None)
-            if tools:
-                tx=max(0,min(W-30,tools.x+tools.width-region.x))
-                # The native API exposes the region, not individual button rectangles.
-                # Leave toolbar visible and use its real blue active-tool highlight.
-                if TOUR.waiting:
-                    _rect(tx+5,0,max(0,W-tx-5),H,shade)
-                    _rect(tx+2,0,4,H,accent)
-                # Exact tool button is highlighted by Blender itself.
-                # Do not draw an arrow to a guessed button position.
-                label=step.get('tool','Native tool')
-                cx=tx+18;cy=max(12,H-84)
-                cw=min(330,W-cx-12)
-                if cw>=160:
-                    _rect(cx,cy,cw,66,(.075,.09,.12,.97))
-                    _rect(cx,cy,4,66,accent)
-                    _font(cx+13,cy+40,label[:36],18,accent)
-                    _font(cx+13,cy+18,'Look for the blue tool on the left.',14,(.96,.97,1,1))
-        elif stage in ('SELECT','OPERATE','PARAMETER') and anchor:
-            x,y=anchor.x,anchor.y
-            if not (0<=x<=W and 0<=y<=H):return
-            frame=step['frames'][-1 if TEACHER.applied else 0]
-            ids=set()
+        frame=step['frames'][-1 if TEACHER.applied else 0]
+        verts=frame['vertices']
+        ids=set()
+        if target=='overview':ids=set(range(len(verts)))
+        else:
             for f in frame.get('selected_faces',[]):
                 if 0<=f<len(frame['faces']):ids.update(frame['faces'][f])
             for e in frame.get('selected_edges',[]):ids.update(e)
-            projected=[]
-            for i in list(ids)[:4000]:
-                if 0<=i<len(frame['vertices']):
-                    q=location_3d_to_region_2d(region,ctx.space_data.region_3d,Vector(frame['vertices'][i]))
-                    if q:projected.append(q)
+        projected=[]
+        for i in list(ids)[:4000]:
+            if 0<=i<len(verts):
+                q=location_3d_to_region_2d(region,ctx.space_data.region_3d,Vector(verts[i]))
+                if q:projected.append(q)
+        tool=target=='tool' and TEACHER.tool_active
+        tools=next((r for r in ctx.area.regions if r.type=='TOOLS' and r.width>1),None) if tool else None
+        if tools:
+            tx=max(0,min(W-20,tools.x+tools.width-region.x))
+            _rect(tx+5,0,max(0,W-tx-5),H,shade)
+            _rect(tx+2,0,4,H,accent)
+            ax=tx+7;ay=max(50,min(H-50,H*.72))
+        else:
             if projected:
-                lx=min(q.x for q in projected)-24;ly=min(q.y for q in projected)-24
-                rx=max(q.x for q in projected)+24;ry=max(q.y for q in projected)+24
-            else:lx,ly,rx,ry=x-40,y-40,x+40,y+40
-            if stage=='SELECT':spotlight(lx,ly,rx-lx,ry-ly)
-            else:
-                r=18+4*pulse
-                for xx,yy in [(x-r,y-r),(x+r-4,y-r),(x-r,y+r-4),(x+r-4,y+r-4)]:
-                    _rect(xx,yy,4,4,accent)
-            if rx+100<W:arrow(rx+6,y)
+                lx=min(q.x for q in projected)-20;ly=min(q.y for q in projected)-20
+                rx=max(q.x for q in projected)+20;ry=max(q.y for q in projected)+20
+                ax=(lx+rx)/2;ay=(ly+ry)/2
+            elif anchor:
+                ax,ay=anchor.x,anchor.y;lx,ly,rx,ry=ax-42,ay-42,ax+42,ay+42
+            else:return
+            if target in ('geometry','result'):spotlight(lx,ly,rx-lx,ry-ly)
+            # Overview uses the whole model without covering it with a box.
+            ax=max(12,min(W-12,ax));ay=max(12,min(H-12,ay))
+        cw=min(355,max(170,W-32));title=beat.get('title') or step.get('title','')
+        caption=beat.get('caption','')
+        if tools:caption=step.get('tool','Tool')+' · Blue active tool. '+caption
+        lines=_wrap(caption,max(15,int((cw-26)/7.5)),8)
+        button=bool(TOUR.waiting)
+        ch=54+len(lines)*19+(43 if button else 0)
+        # Place bubble beside the referent, away from the persistent HUD.
+        panel=None
+        if _hud_target(ctx) and S['hud']:panel,_,_=S['hud'].layout(W,H,_hud_state())
+        candidates=[(ax+42,ay-ch/2),(ax-cw-42,ay-ch/2),(ax-cw/2,ay+48),(ax-cw/2,ay-ch-48)]
+        if tools:candidates=[(ax+48,ay-ch/2),(ax+48,H-ch-22),(ax+48,22)]
+        def overlap(x,y):
+            if not panel:return 0
+            px,py,pw,ph=panel
+            return max(0,min(x+cw,px+pw)-max(x,px))*max(0,min(y+ch,py+ph)-max(y,py))
+        candidates=[(max(10,min(W-cw-10,x)),max(10,min(H-ch-10,y))) for x,y in candidates]
+        cx,cy=min(candidates,key=lambda q:overlap(*q)*100+abs(q[0]+cw/2-ax)+abs(q[1]+ch/2-ay))
+        bx=max(cx,min(cx+cw,ax));by=max(cy,min(cy+ch,ay))
+        # Toolbar cue points to the region boundary, never a guessed icon.
+        pointer(ax,ay,bx,by)
+        _rect(cx-2,cy-2,cw+4,ch+4,(.02,.03,.04,.85))
+        _rect(cx,cy,cw,ch,(.09,.11,.14,.99))
+        _rect(cx,cy+ch-4,cw,4,accent)
+        _font(cx+13,cy+ch-27,title[:42],17,ink)
+        for i,line in enumerate(lines):_font(cx+13,cy+ch-48-i*19,line,14,ink)
+        if button:
+            rect=(cx+cw-100,cy+9,88,30)
+            _rect(*rect,(.12,.49,.76,1))
+            _font(rect[0]+23,rect[1]+9,'Next  ›',15,ink)
+            S['callout_button']=rect
     finally:
         gpu.state.blend_set('NONE')
 
@@ -1157,6 +1197,15 @@ class EXCAD_OT_open_floating(bpy.types.Operator):
                    and r.x<=event.mouse_x<r.x+r.width and r.y<=event.mouse_y<r.y+r.height
                    for r in area.regions):
                 return {'PASS_THROUGH'}
+        # The contextual Next is owned by its local callout, not the player HUD.
+        if event.type=='LEFTMOUSE':
+            if event.value=='RELEASE' and S.pop('callout_capture',False):
+                return {'RUNNING_MODAL'}
+            button=S.get('callout_button')
+            if event.value=='PRESS' and TOUR.waiting and button and viewport_hud.contains(button,x,y):
+                S['callout_capture']=True
+                _hud_action(context,area,region,'GUIDE_NEXT',None)
+                return {'RUNNING_MODAL'}
         previous_hover=self.hud.hover
         try:
             consumed=self.hud.handle(event,x,y,region.width,region.height,_hud_state(),
