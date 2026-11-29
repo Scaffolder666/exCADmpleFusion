@@ -19,7 +19,7 @@ class TeachingTests(unittest.TestCase):
     def test_meaningful_targets_and_silent_operation(self):
         tool=core['beat_at'](self.decision,{'step':self.step,'stage':'TOOL','index':0})
         geo=core['beat_at'](self.decision,{'step':self.step,'stage':'SELECT','index':0})
-        self.assertEqual(tool['target'],'tool')
+        self.assertIsNone(tool)  # Tool cue is drawn without forcing a teaching beat.
         self.assertEqual(geo['target'],'geometry')
         self.assertTrue(geo['speech'])
         self.assertIsNone(core['beat_at'](self.decision,{'step':self.step,'stage':'OPERATE','index':0}))
