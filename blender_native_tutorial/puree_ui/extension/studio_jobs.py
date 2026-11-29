@@ -45,8 +45,8 @@ def poll():
             result['geometry']=str(folder/'geometry.json')
         if (folder/'preview.svg').exists():
             result['thumbnail_path']=str(folder/'preview.svg')
-        if (folder/'reference.obj').exists():
-            result['reference']=str(folder/'reference.obj')
+        if (folder/'reference.json').exists():
+            result['reference']=str(folder/'reference.json')
         if (folder/'candidate.json').exists() and result.get('status')=='draft':
             try:
                 from .native_tutorial.engine import read_spec
@@ -58,7 +58,12 @@ def poll():
                 result['message']='Draft is not playable: '+str(exc)
         if (folder/'draft.json').exists():
             result['draft']=str(folder/'draft.json')
+        if 'No module named' in result.get('message','') and 'cadquery' in result.get('message',''):
+            result['message']='Optional STEP analysis needs CadQuery in EXCAM_STEP_PYTHON or ~/.excam-step/bin/python.'
         store.update(ident,**result)
+        for win in bpy.context.window_manager.windows:
+            for area in win.screen.areas:
+                if area.type=='VIEW_3D':area.tag_redraw()
     return .4 if jobs else None
 
 def shutdown():
