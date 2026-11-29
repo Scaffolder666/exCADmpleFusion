@@ -15,6 +15,7 @@ ROOT=Path(__file__).resolve().parent
 jobs={}
 callbacks={}
 KEY_PATH=Path.home()/'.config'/'exCAMple'/'gemini_api_key'
+IMAGE_MODEL_PATH=Path.home()/'.config'/'exCAMple'/'gemini_image_model'
 
 def gemini_key():
     return (os.environ.get('GEMINI_API_KEY') or os.environ.get('GOOGLE_API_KEY') or
@@ -48,6 +49,8 @@ def start(entry,generate=True,on_ready=None):
     store.update(ident,status='generating',message='Analyzing STEP and planning native modeling steps…',lesson=None)
     env=dict(os.environ)
     env['GEMINI_API_KEY']=gemini_key()
+    if not env.get('EXCAM_GEMINI_IMAGE_MODEL') and IMAGE_MODEL_PATH.is_file():
+        env['EXCAM_GEMINI_IMAGE_MODEL']=IMAGE_MODEL_PATH.read_text(encoding='utf8').strip()
     if on_ready:callbacks[ident]=on_ready
     try:jobs[ident]=_launch(args,folder,'worker',env=env)
     except Exception as exc:

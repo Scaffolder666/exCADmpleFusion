@@ -1691,7 +1691,7 @@ def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
     icon=(64 if compact else 84)*k if tool_target else 0
     if tool_target:
         title=step.get('tool') or beat.get('title') or 'Tool'
-        where='Left toolbar' if native else 'Toolbar in Edit Mode'
+        where=blender_look.tool_location(step.get('operator'),bool(TEACHER.tool_id),native)
         if offscreen:pass
     else:
         title=beat.get('title') or step.get('title','')

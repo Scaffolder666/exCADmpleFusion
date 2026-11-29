@@ -20,11 +20,20 @@ with tempfile.TemporaryDirectory() as temp:
     target=Path(temp)/'compiled.json'
     data=compile_lesson(ROOT/'src/native_tutorial/lesson.json',target)
     lesson=read_compiled(target)
-    assert len(lesson['steps'])==4
+    assert len(lesson['steps'])==6
     for step in lesson['steps']:
         assert step['provenance']=='native-bpy.ops'
         assert len(step['frames'])==15
         assert len(step['frames'][-1]['vertices'])>=len(step['frames'][0]['vertices'])
     assert len(lesson['steps'][0]['frames'][-1]['vertices'])>len(lesson['steps'][0]['frames'][0]['vertices'])
     assert len(lesson['steps'][2]['frames'][-1]['faces'])>len(lesson['steps'][2]['frames'][0]['faces'])
-    print('PASS: four ACTUAL native Blender operations, sampled and reusable independent of learner')
+    # Lean: native Move shifts only the top of the back support backward.
+    lean=lesson['steps'][1]['frames']
+    assert max(v[1] for v in lean[-1]['vertices'])>max(v[1] for v in lean[0]['vertices'])+.3
+    assert min(v[2] for v in lean[-1]['vertices'])==0.0
+    # Cable notch: native Boolean Difference leaves no material in the notch,
+    # open to the front and down to the print bed.
+    final=lesson['steps'][5]['frames'][-1];vs=final['vertices']
+    assert not [f for f in final['faces'] if all(abs(vs[i][0])<.249 and vs[i][1]<-.6 for i in f)]
+    assert any(abs(abs(v[0])-.25)<1e-3 and abs(v[2])<1e-6 and abs(v[1]+1.15)<1e-3 for v in vs)
+    print('PASS: six ACTUAL native Blender operations, sampled and reusable independent of learner')

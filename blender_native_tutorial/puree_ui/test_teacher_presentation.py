@@ -49,6 +49,9 @@ class LookTests(unittest.TestCase):
         self.assertEqual(look['select_mode']('highest_edges'),'EDGE')
         self.assertEqual(look['select_mode']('top_face'),'FACE')
         self.assertEqual(look['select_mode']('all_verts'),'VERT')
+    def test_tool_location_for_menu_only_operators(self):
+        self.assertIn('Face ▸ Intersect (Boolean)',look['tool_location']('mesh.intersect_boolean',False,True))
+        self.assertEqual(look['tool_location']('mesh.inset',True,True),'Left toolbar')
     def test_learner_mode_hint_only_suggests(self):
         self.assertEqual(look['learner_mode_hint']('EDIT_MESH'),'')
         self.assertIn('Tab',look['learner_mode_hint']('OBJECT'))

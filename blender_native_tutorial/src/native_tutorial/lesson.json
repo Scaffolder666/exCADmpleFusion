@@ -27,6 +27,32 @@
       }
     },
     {
+      "id": "back-lean",
+      "title": "Lean the back support",
+      "operator": "transform.translate",
+      "tool": "Move",
+      "shortcut": "G",
+      "mode": "EDIT_MESH",
+      "select": "top_face",
+      "args": {
+        "value": [
+          0.0,
+          0.32,
+          0.0
+        ]
+      },
+      "duration": 5,
+      "why": "Leaning the support back gives a comfortable viewing angle while keeping the overhang well under the common 45° self-supporting guideline for FDM.",
+      "why_source": "authored-example",
+      "tool_why": "Moving only the top face tilts the wall without rebuilding it.",
+      "selection_why": "Select the top face of the back support so the base stays fixed.",
+      "how": "Select the top face, press G, then Y, type 0.32 and confirm.",
+      "teaching": {
+        "emphasis": "key",
+        "focus": "detail"
+      }
+    },
+    {
       "id": "back-bevel",
       "title": "Round the back support",
       "operator": "mesh.bevel",
@@ -92,6 +118,38 @@
         "emphasis": "routine",
         "focus": "detail"
       }
+    },
+    {
+      "id": "cable-notch",
+      "title": "Cut the cable notch",
+      "operator": "mesh.intersect_boolean",
+      "tool": "Intersect (Boolean)",
+      "shortcut": "",
+      "mode": "EDIT_MESH",
+      "select": "all_faces",
+      "args": {
+        "cutter_center": [
+          0.0,
+          -0.95,
+          0.3
+        ],
+        "cutter_size": [
+          0.5,
+          0.7,
+          1.2
+        ],
+        "operation": "DIFFERENCE"
+      },
+      "duration": 5,
+      "why": "A notch open to the front and to the print bed lets the cable pass without a bridged roof that would need support or sag.",
+      "why_source": "authored-example",
+      "tool_why": "Boolean Difference removes the overlapping volume of a box cutter from the stand.",
+      "selection_why": "The cutter is placed through the front edge of the base and lip.",
+      "how": "Add a box cutter through the front, then use Intersect (Boolean) with Difference.",
+      "teaching": {
+        "emphasis": "key",
+        "focus": "detail"
+      }
     }
   ],
   "decisions": [
@@ -120,7 +178,42 @@
           "title": "Continuous body",
           "caption": "The wall and base remain connected. Verify wall thickness and stability for the intended printer.",
           "speech": "We now have a connected body. Its actual strength depends on wall thickness and print orientation, so those still need checking.",
-          "confirm": false
+          "confirm": false,
+          "image": "visuals/one_piece_vs_assembly.png",
+          "image_source": "author-supplied",
+          "image_caption": "Schematic: one continuous print vs. two printed parts that must be joined."
+        }
+      ]
+    },
+    {
+      "id": "lean",
+      "title": "Lean within the self-supporting angle",
+      "reasoning": "Assuming the stand prints upright on its base, a back support that leans slightly creates a viewing angle while each layer still rests mostly on the one below. Common FDM guidance treats overhangs below about 45° as printable without support; this lean is about 8°. The real limit depends on material, cooling and printer, and the leaning top also shifts weight backward, so stability should be checked.",
+      "source": "authored-example",
+      "step_ids": [
+        "back-lean"
+      ],
+      "script": [
+        {
+          "step_id": "back-lean",
+          "phase": "SELECT",
+          "target": "geometry",
+          "title": "Tilt from the top face",
+          "caption": "Move only the top face back; the base stays on the bed.",
+          "speech": "We tilt the support by moving only its top face backward. The base stays flat on the print bed, so the wall still grows layer by layer from it.",
+          "confirm": true
+        },
+        {
+          "step_id": "back-lean",
+          "phase": "WHY",
+          "target": "result",
+          "title": "Under the overhang limit",
+          "caption": "About 8° from vertical: each layer is mostly supported by the layer beneath.",
+          "speech": "The wall now leans about eight degrees. That stays well under the usual forty-five degree overhang guideline, so it should print without support, though your printer may differ.",
+          "confirm": false,
+          "image": "visuals/overhang_angle.png",
+          "image_source": "author-supplied",
+          "image_caption": "Schematic: a small lean prints on its own; beyond roughly 45° the overhang needs support (assumed FDM guideline)."
         }
       ]
     },
@@ -140,7 +233,10 @@
           "title": "Check the scale of the edge detail",
           "caption": "A small bevel may be below the printer's practical resolution.",
           "speech": "Look at the exposed upper edge. If we soften it for handling, the detail must be large enough for the chosen printing resolution. A tiny bevel might not reproduce as intended.",
-          "confirm": false
+          "confirm": false,
+          "image": "visuals/bevel_layer_steps.png",
+          "image_source": "author-supplied",
+          "image_caption": "Schematic: layer steps approximate a bevel; a bevel near one layer height barely appears."
         }
       ]
     },
@@ -173,7 +269,39 @@
           "confirm": false
         }
       ]
+    },
+    {
+      "id": "cable",
+      "title": "Route the cable without supports",
+      "reasoning": "A charging cable needs a path under the phone. A closed hole through the lip would leave a roof that the printer has to bridge in mid-air, which may sag or need support. A notch that stays open to the front and down to the bed only has vertical walls, so it prints cleanly in the same upright orientation. Its width should be checked against the actual cable plug.",
+      "source": "authored-example",
+      "step_ids": [
+        "cable-notch"
+      ],
+      "script": [
+        {
+          "step_id": "cable-notch",
+          "phase": "SELECT",
+          "target": "geometry",
+          "title": "Open to the bed",
+          "caption": "Cut the notch all the way down so no roof has to be printed in mid-air.",
+          "speech": "For the cable, we cut a notch through the front, all the way down to the print bed. With no roof above the opening, nothing has to be printed in mid-air.",
+          "confirm": true,
+          "image": "visuals/notch_vs_bridge.png",
+          "image_source": "author-supplied",
+          "image_caption": "Schematic: a closed hole needs a bridged roof that can sag; an open notch has only vertical walls."
+        },
+        {
+          "step_id": "cable-notch",
+          "phase": "WHY",
+          "target": "result",
+          "title": "Check the plug width",
+          "caption": "The notch prints with the stand; confirm its width against the real cable plug.",
+          "speech": "The notch prints together with the stand in one piece. Before printing, check its width against your actual cable plug.",
+          "confirm": false
+        }
+      ]
     }
   ],
-  "overview": "This phone stand supports a phone on a desk. Assuming single-piece FDM printing, we'll explore how fabrication influences its connected structure, edge treatment, and retaining lip."
+  "overview": "This phone stand holds a phone upright on a desk. Assuming one-piece FDM printing, we'll see how printing shapes its continuous body, lean, edge detail, retaining lip and cable notch."
 }

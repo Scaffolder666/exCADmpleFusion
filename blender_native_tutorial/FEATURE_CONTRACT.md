@@ -124,7 +124,7 @@ These are necessary but insufficient. They do not prove GPU rendering, actual ge
 - [ ] With valid Gemini credentials, upload a simple STEP and optional TXT/JSON, verify generated script and native compilation, auto-open and persistent library. Try a malformed input and unsupported geometry: failures are explicit. Verify no key appears in logs or files committed to Git.
 - [ ] Reinstall without losing saved tutorials, acknowledgement history, or credentials.
 
-Use the built-in Phone Stand as a stable regression fixture; do not casually replace its semantic teaching behaviors just to make a new test pass. Add representative cases for complex geometry or new operations separately.
+Use the built-in Phone Stand as a stable regression fixture; do not casually replace its semantic teaching behaviors just to make a new test pass. User-approved extension: it now has six native operations in five fabrication decisions (continuous body; lean within the self-supporting angle; printed edge detail; lip; cable notch open to the bed) and four author-made schematic illustrations (`tools/make_example_visuals.py`). `tests/blender_live_test.py` compiles it with real Blender and checks the lean and the Boolean notch geometry; it passed on Blender 4.2.3 (Linux, background mode), which is not a desktop/GPU check. Add representative cases for complex geometry or new operations separately.
 
 ## Known gaps — not approved feature removals
 

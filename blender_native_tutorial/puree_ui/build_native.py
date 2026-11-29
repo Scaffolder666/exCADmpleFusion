@@ -22,6 +22,7 @@ def main():
     p.add_argument('--install',action='store_true')
     p.add_argument('--blender')
     p.add_argument('--configure-gemini',action='store_true',help='Save Gemini API key locally, outside the repository')
+    p.add_argument('--gemini-image-model',metavar='MODEL',help='Save the Gemini image model used for tutorial illustrations (e.g. gemini-2.5-flash-image)')
     p.add_argument('--with-step',action='store_true',help='Install isolated STEP reader in ~/.excam-step using binary packages only')
     args=p.parse_args()
     blender=Path(args.blender or shutil.which('blender') or '/Applications/Blender.app/Contents/MacOS/Blender').expanduser()
@@ -36,6 +37,14 @@ def main():
         os.chmod(temp,0o600)
         os.replace(temp,path)
         print('Gemini API key saved locally.')
+    if args.gemini_image_model:
+        import re
+        model=args.gemini_image_model.strip()
+        if not re.fullmatch(r'gemini-[a-zA-Z0-9.-]+',model):raise SystemExit('Invalid Gemini model identifier.')
+        path=Path.home()/'.config'/'exCAMple'/'gemini_image_model'
+        path.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
+        path.write_text(model+'\n',encoding='utf8')
+        print('Gemini image model saved locally:',model)
     if args.with_step:
         venv=Path.home()/'.excam-step'
         python=venv/'bin'/'python'
@@ -62,7 +71,7 @@ def main():
         for filename in ('studio_store.py','studio_jobs.py','step_worker.py'):
             shutil.copy2(HERE/'extension'/filename,stage/filename)
         shutil.copytree(HERE.parent/'src'/'native_tutorial',stage/'native_tutorial',
-                        ignore=shutil.ignore_patterns('__pycache__','*.pyc','*.log'))
+                        ignore=shutil.ignore_patterns('__pycache__','*.pyc','*.log','*.rgba.z'))
         (stage/'blender_manifest.toml').write_text('''schema_version = "1.0.0"
 id = "excam_puree"
 version = "1.16.1"

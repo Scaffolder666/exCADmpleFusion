@@ -97,6 +97,18 @@ def redo_rows(step):
     return []
 
 
+# Operators that have no toolbar tool: where Blender's own menu puts them.
+MENU_PATHS={
+    'mesh.intersect_boolean':'Edit Mode menu: Face ▸ Intersect (Boolean)',
+    'mesh.subdivide':'Edit Mode menu: Edge ▸ Subdivide',
+}
+
+
+def tool_location(operator,has_toolbar_tool,toolbar_visible):
+    if not has_toolbar_tool:return MENU_PATHS.get(operator,'F3 search')
+    return 'Left toolbar' if toolbar_visible else 'Toolbar in Edit Mode'
+
+
 def learner_mode_hint(mode):
     """Follow-along prompt; the learner switches mode themselves (F17)."""
     if mode=='EDIT_MESH':return ''

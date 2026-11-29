@@ -29,10 +29,11 @@ class AuthoredNativeTutorialTests(unittest.TestCase):
 
     def test_blender_builtin_operators_explicit(self):
         valid=engine.validate_spec(self.spec)
-        self.assertEqual(len(valid['steps']),4)
+        self.assertEqual(len(valid['steps']),6)
         ops=[step['operator'] for step in valid['steps']]
         self.assertEqual(ops,[
-            'mesh.extrude_region_move','mesh.bevel','mesh.inset','mesh.extrude_region_move'])
+            'mesh.extrude_region_move','transform.translate','mesh.bevel','mesh.inset',
+            'mesh.extrude_region_move','mesh.intersect_boolean'])
         self.assertTrue(all(s.get('why_source')=='authored-example' for s in valid['steps']))
 
     def test_disallow_arbitrary_native_code_and_unsupported_commands(self):
