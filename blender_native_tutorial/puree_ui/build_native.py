@@ -6,9 +6,12 @@ import getpass
 import shutil
 import subprocess
 import tempfile
+import zipfile
+import hashlib
+import ast
 from pathlib import Path
 HERE=Path(__file__).resolve().parent
-VERSION='1.9.0'
+VERSION='1.9.1'
 
 def run(*args):
     print('+',' '.join(map(str,args)),flush=True)
@@ -39,6 +42,11 @@ def main():
         if not python.is_file():run(sys.executable,'-m','venv',venv)
         run(python,'-m','pip','install','--only-binary=:all:','cadquery')
         run(python,'-c','import cadquery; print("STEP reader ready")')
+    # Fail before installing if the local checkout mixes incompatible revisions.
+    backend=HERE.parent/'src'/'native_tutorial'
+    tree=ast.parse((backend/'__init__.py').read_text(encoding='utf8'))
+    if not (backend/'teacher.py').is_file() or not any(isinstance(node,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='TEACHER' for t in node.targets) for node in tree.body):
+        raise SystemExit('Incomplete checkout: teacher backend missing. Switch to blender-puree-ui and pull latest code.')
     dist=HERE/'dist'
     dist.mkdir(exist_ok=True)
     dest=dist/f'excam_native_{VERSION}.zip'
@@ -51,7 +59,7 @@ def main():
                         ignore=shutil.ignore_patterns('__pycache__','*.pyc','*.log'))
         (stage/'blender_manifest.toml').write_text('''schema_version = "1.0.0"
 id = "excam_puree"
-version = "1.9.0"
+version = "1.9.1"
 name = "exCAMple Native"
 tagline = "Interactive design reasoning in Blender"
 maintainer = "exCAMple research prototype"
@@ -65,9 +73,24 @@ license = ["SPDX:GPL-3.0-or-later"]
         dest.unlink(missing_ok=True)
         run(blender,'--background','--command','extension','build','--source-dir',stage,'--output-filepath',dest)
     if not dest.is_file():raise SystemExit('Extension zip missing.')
+    with zipfile.ZipFile(dest) as z:
+        names=z.namelist()
+        for member in ('native_tutorial/__init__.py','native_tutorial/teacher.py','__init__.py'):
+            actual=next((n for n in names if n==member or n.endswith('/'+member)),None)
+            if not actual:raise SystemExit('Incomplete archive: '+member)
+            if member=='native_tutorial/__init__.py' and b'TEACHER=teacher.Teacher()' not in z.read(actual):raise SystemExit('Archive contains stale backend')
     print('Native-only extension:',dest)
     if args.install:
         run(blender,'--background','--command','extension','install-file','--repo','user_default','--enable',dest)
-        print('Installed exCAMple Native '+VERSION+'. Open Blender > N > exCADmple.')
+        # Verify the installed files in a NEW interpreter rather than relying on
+        # modules retained by the extension installation process.
+        check="""import bpy, importlib
+m=importlib.import_module('bl_ext.user_default.excam_puree.native_tutorial')
+assert hasattr(m,'TEACHER'), 'Installed backend has no TEACHER: '+str(m.__file__)
+assert hasattr(m.TEACHER,'update'), 'Invalid teacher backend'
+print('exCAMple backend verified:',m.__file__,flush=True)
+"""
+        run(blender,'--background','--python-exit-code','1','--python-expr',check)
+        print('Installed exCAMple Native '+VERSION+'. Open Blender > N > exCAMple.')
 
 if __name__=='__main__':main()
