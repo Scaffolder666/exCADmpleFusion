@@ -22,7 +22,7 @@ def contains(rect, x, y):
 class PlayerHUD:
     def __init__(self):
         self.x = self.top = None
-        self.w, self.h = 440, 665
+        self.w, self.h = 400, 665
         self.collapsed = False
         self.scroll = 0
         self.reason_scroll = 0
@@ -33,7 +33,9 @@ class PlayerHUD:
         self.capture = None
         self.last_active = None
         self.hover = None
-        self.ui_scale = 1.5
+        # Large by design: logical size x Blender's display scale (Retina = 2).
+        self.ui_scale = 1.35
+        self.dpi = 1.
 
     def reset_input(self):
         self.capture = None
@@ -123,13 +125,13 @@ class PlayerHUD:
             self.reason_rect=(x+10,rb,w-20,max(0,body_top-rb))
             lines=[]
             phase=state.get('stage','TOOL')
-            chars=max(15,int((w-48)/8.7))
+            chars=max(15,int((w-48)/9.6))
             lines.append(('Purpose and goals' if active==0 else 'Design rationale','WHY','section'))
             lines.extend((line,'WHY','body') for line in textwrap.wrap(step.get('reasoning',''),width=chars,break_long_words=True,break_on_hyphens=False))
             if step.get('source')=='ai-inferred':
                 lines.append(('', 'WHY','spacer'))
                 lines.append(('AI-inferred design rationale','WHY','section'))
-            line_h=21
+            line_h=24
             visible=max(1,int((body_top-rb-3)/line_h))
             self.reason_max_scroll=max(0,len(lines)-visible)
             if active!=self.reason_step:
@@ -169,7 +171,8 @@ class PlayerHUD:
         return panel,items,max_scroll
 
     def _scale(self,width,height):
-        return max(1.,min(self.ui_scale,width/480,height/500))
+        target=self.ui_scale*max(.5,self.dpi)
+        return max(.75,min(target,width/420,height/560))
 
     def layout(self,width,height,state):
         scale=self._scale(width,height)
@@ -177,22 +180,23 @@ class PlayerHUD:
         def scaled(r):return tuple(v*scale for v in r)
         return scaled(panel),[dict(item,rect=scaled(item['rect'])) for item in items],scroll
 
-    def draw(self, width, height, state, rect, font, measure):
+    def draw(self, width, height, state, rect, font, measure, rrect=None):
         scale=self._scale(width,height)
         orig_rect,orig_font,orig_measure=rect,font,measure
         rect=lambda x,y,w,h,c:orig_rect(x*scale,y*scale,w*scale,h*scale,c)
+        if rrect is None:round_rect=lambda x,y,w,h,r,c:rect(x,y,w,h,c)
+        else:round_rect=lambda x,y,w,h,r,c:rrect(x*scale,y*scale,w*scale,h*scale,r*scale,c)
         font=lambda x,y,t,s,c:orig_font(x*scale,y*scale,t,round(s*scale),c)
         measure=lambda t,s:orig_measure(t,round(s*scale))/scale
         panel, items, _ = self._layout(width/scale,height/scale,state)
         x,y,w,h=panel
-        ink=(.04,.04,.05,1)
-        def frame(a,b,c,d,t,col):
-            rect(a,b,c,t,col);rect(a,b+d-t,c,t,col);rect(a,b,t,d,col);rect(a+c-t,b,t,d,col)
-        # White surface with a black frame, distinct from Blender's dark UI.
-        rect(x+4,y-4,w,h,(0,0,0,.22))
-        rect(x,y,w,h,(1.,1.,1.,1.))
-        rect(x,y+h-42,w,2,ink)
-        frame(x,y,w,h,2.5,ink)
+        ink=(.04,.04,.05,1);accent=(.10,.46,.82,1)
+        def card(a,b,c,d,r,fill,border,t):
+            round_rect(a-t,b-t,c+2*t,d+2*t,r+t,border);round_rect(a,b,c,d,r,fill)
+        # White rounded card with a black frame, distinct from Blender's dark UI.
+        round_rect(x+5,y-6,w,h,14,(0,0,0,.20))
+        card(x,y,w,h,12,(1.,1.,1.,1.),ink,2.5)
+        rect(x,y+h-44,w,2,ink)
         for item in items:
             a,b,c,d=item['rect']
             action=item['action']
@@ -200,30 +204,33 @@ class PlayerHUD:
             enabled=item['enabled']
             role=item.get('role')
             if role=='transcript_bg':
-                rect(a,b,c,d,(1,1,1,1));frame(a,b,c,d,1,(.55,.57,.60,1));continue
+                card(a,b,c,d,8,(.97,.98,.99,1),(.62,.64,.68,1),1);continue
             if role in ('reason_track','reason_thumb'):
                 rect(a,b,c,d,(.60,.66,.72,1) if role=='reason_thumb' else (.88,.90,.92,1));continue
             if action=='SEEK':
-                rect(a,b+3,c,6,(.87,.90,.93,1))
-                rect(a,b+3,c*item['value'],6,(.10,.46,.82,1))
-                rect(a+clamp(c*item['value']-3,0,c-6),b,6,12,(.10,.46,.82,1))
+                round_rect(a,b+3,c,7,3.5,(.85,.88,.91,1))
+                round_rect(a,b+3,max(7,c*item['value']),7,3.5,accent)
+                knob=clamp(c*item['value']-8,0,c-16)
+                card(a+knob,b-2,16,16,8,(1,1,1,1),accent,2)
                 continue
             if action in ('SCROLL_TRACK','SCROLL_THUMB'):
                 rect(a,b,c,d,(.60,.66,.72,1) if action=='SCROLL_THUMB' else (.88,.90,.92,1))
                 continue
+            primary=action in ('GUIDE_NEXT','PLAY','PAUSE','STUDIO_UPLOAD') or (selected and action in ('STEP','OVERVIEW'))
             if action and action not in ('MOVE','RESIZE'):
                 hot=self.hover is not None and contains(item['rect'],*self.hover)
-                bg=(.10,.46,.82,1) if action=='GUIDE_NEXT' else (.83,.91,1,1) if selected else (1,1,1,1)
-                if hot and enabled: bg=(.92,.94,.96,1) if not selected else (.74,.86,1,1)
-                if not enabled: bg=(.96,.97,.98,1)
-                rect(a,b,c,d,bg)
-                if action not in ('COLLAPSE','CLOSE'):
-                    frame(a,b,c,d,2 if selected else 1,ink if enabled else (.70,.72,.75,1))
-            size=18 if action=='MOVE' else 16 if role=='heading' else 14 if role=='status' else 15
+                bg=accent if primary else (1,1,1,1)
+                if hot and enabled: bg=(.06,.36,.68,1) if primary else (.93,.95,.97,1)
+                if not enabled: bg=(.95,.96,.97,1);primary=False
+                if action in ('COLLAPSE','CLOSE'):
+                    if hot:round_rect(a,b,c,d,8,(.90,.92,.95,1))
+                else:
+                    card(a+1,b+1,c-2,d-2,8,bg,accent if primary else (ink if enabled else (.75,.77,.80,1)),1.5)
+            size=20 if action=='MOVE' else 18 if role=='heading' else 15 if role=='status' else 17 if role and role.startswith('reason') else 17
             label=str(item['label'])
             color=(.10,.15,.22,1) if enabled else (.55,.60,.65,1)
             if action is None: color=(.22,.28,.36,1)
-            if action=='GUIDE_NEXT':color=(1,1,1,1)
+            if primary and action:color=(1,1,1,1)
             if role=='reason_section':color=(.07,.35,.67,1) if selected else (.27,.36,.46,1)
             elif role=='reason_body':color=(.08,.14,.22,1) if selected else (.23,.30,.39,1)
             elif role=='heading':color=(.08,.14,.22,1)

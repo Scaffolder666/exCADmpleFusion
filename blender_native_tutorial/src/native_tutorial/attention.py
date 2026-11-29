@@ -21,9 +21,11 @@ def presented_beat(step,stage,scripted):
     name=step.get('tool') or 'Native operation'
     action=TOOL_COPY.get(step.get('operator'),'Apply this operation to the selected geometry.')
     routine=step.get('teaching',{}).get('emphasis')=='routine'
-    return {'target':'tool','title':name,'caption':action,
+    # Key operations become a first-visit walkthrough stop: the learner is
+    # invited to pick the same tool (auto-continues) or press the local Next.
+    return {'step_id':step.get('id',''),'phase':'TOOL','target':'tool','title':name,'caption':action,
             'speech':'' if routine else 'Watch the '+name+' tool. '+action,
-            'confirm':False,'compact':routine,'generated_tool_cue':True}
+            'confirm':not routine,'compact':routine,'generated_tool_cue':True}
 
 def minimum_dwell(beat):
     if not beat:return 0.
@@ -44,6 +46,10 @@ def best_bubble(anchor,size,usable,obstacles=()):
     candidates=[(ax+44,ay-ch/2),(ax-cw-44,ay-ch/2),
                 (ax-cw/2,ay+44),(ax-cw/2,ay-ch-44),
                 (left,bottom),(left,top-ch),(right-cw,bottom),(right-cw,top-ch)]
+    # Also try sitting directly beside each obstacle (model, HUD, panels).
+    for ox,oy,ow,oh in obstacles:
+        candidates+=[(ox-cw-16,ay-ch/2),(ox+ow+16,ay-ch/2),(ax-cw/2,oy-ch-16),(ax-cw/2,oy+oh+16),
+                     (ox-cw-16,bottom),(ox+ow+16,bottom),(left,oy-ch-16),(left,oy+oh+16)]
     def overlap(x,y,r):
         px,py,pw,ph=r
         return max(0,min(x+cw,px+pw)-max(x,px))*max(0,min(y+ch,py+ph)-max(y,py))

@@ -74,6 +74,48 @@ class NextPreviewTests(unittest.TestCase):
         t=Tour();t.repeat()
         self.assertFalse(t.would_wait('e:b:SELECT','e'))
 
+attention=runpy.run_path(str(ROOT/'attention.py'))
+teaching=runpy.run_path(str(ROOT/'teaching.py'))
+
+class WalkthroughTests(unittest.TestCase):
+    def test_key_tool_cue_waits_once_routine_does_not(self):
+        key=attention['presented_beat']({'id':'a','tool':'Inset Faces','operator':'mesh.inset'},'TOOL',None)
+        self.assertTrue(key['confirm']);self.assertEqual(key['target'],'tool')
+        self.assertEqual(teaching['cue_key']({'id':'d'},key),'d:a:TOOL')
+        routine=attention['presented_beat']({'id':'b','tool':'Bevel','operator':'mesh.bevel','teaching':{'emphasis':'routine'}},'TOOL',None)
+        self.assertFalse(routine['confirm'])
+        t=Tour();self.assertEqual(t.check_key('d:a:TOOL','d'),'d:a:TOOL')
+        t.acknowledge();self.assertIsNone(t.check_key('d:a:TOOL','d'))
+
+class BubbleTests(unittest.TestCase):
+    def test_bubble_avoids_model_and_hud(self):
+        model=(300,300,300,300);hud=(1100,0,500,1000)
+        x,y,w,h=attention['best_bubble']((330,450),(400,200),(10,10,1090,990),(model,hud))
+        overlap=lambda r:max(0,min(x+w,r[0]+r[2])-max(x,r[0]))*max(0,min(y+h,r[1]+r[3])-max(y,r[1]))
+        self.assertEqual(overlap(model),0);self.assertEqual(overlap(hud),0)
+
+class FollowAlongTests(unittest.TestCase):
+    """The only learner-state change is the user-approved Tab/select-mode follow."""
+    def setUp(self):
+        self.tree=ast.parse((ROOT/'__init__.py').read_text(encoding='utf8'))
+        self.funcs={n.name:n for n in self.tree.body if isinstance(n,ast.FunctionDef)}
+    def owners(self,needle):
+        # Body only, so a function's own definition line is not a call site.
+        return {name for name,fn in self.funcs.items() if any(needle in ast.unparse(b) for b in fn.body)}
+    def test_mode_changes_are_confined(self):
+        self.assertEqual(self.owners('mode_set('),{'_follow_mode'})
+        self.assertEqual(self.owners('mesh_select_mode ='),{'_follow_select_mode'})
+        self.assertEqual(self.owners('_follow_mode('),{'_follow_teacher_modes'})
+        self.assertEqual(self.owners('_follow_teacher_modes('),{'_tick'})
+    def test_follow_never_touches_geometry_or_tool(self):
+        for name in ('_follow_mode','_follow_select_mode','_follow_teacher_modes'):
+            src=ast.unparse(self.funcs[name])
+            for banned in ('select_set','tool_set_by_id','bmesh','.data.','objects.active =','delete'):
+                self.assertNotIn(banned,src,name)
+    def test_follow_respects_busy_learner(self):
+        self.assertIn('_learner_busy(win)',ast.unparse(self.funcs['_follow_mode']))
+        self.assertIn('_learner_busy(win)',ast.unparse(self.funcs['_follow_select_mode']))
+
 class IsolationTests(unittest.TestCase):
     def test_pure_modules_have_no_blender(self):
         for name in ('camera.py','blender_look.py'):
