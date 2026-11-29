@@ -13,6 +13,13 @@ from . import native_tutorial as backend
 
 ROOT=Path(__file__).resolve().parent
 jobs={}
+callbacks={}
+KEY_PATH=Path.home()/'.config'/'exCAMple'/'gemini_api_key'
+
+def gemini_key():
+    return (os.environ.get('GEMINI_API_KEY') or os.environ.get('GOOGLE_API_KEY') or
+            (KEY_PATH.read_text(encoding='utf8').strip() if KEY_PATH.is_file() else '')).strip()
+
 
 def _launch(args,folder,phase,env=None,resources=None):
     log=(folder/(phase+'.log')).open('w',encoding='utf8')
@@ -25,7 +32,7 @@ def _launch(args,folder,phase,env=None,resources=None):
     return {'proc':proc,'log':log,'folder':folder,'phase':phase,
             'started':time.monotonic(),'resources':resources}
 
-def start(entry,generate=True,ai_config=None):
+def start(entry,generate=True,on_ready=None):
     ident=entry['id']
     if ident in jobs:raise RuntimeError('This model is already being processed.')
     source=entry.get('source')
@@ -40,9 +47,11 @@ def start(entry,generate=True,ai_config=None):
     if generate:args.append('--generate')
     store.update(ident,status='generating',message='Analyzing STEP and planning native modeling steps…',lesson=None)
     env=dict(os.environ)
-    env.update({k:v for k,v in (ai_config or {}).items() if v and k in ('EXCAM_AI_ENDPOINT','EXCAM_AI_MODEL','EXCAM_AI_API_KEY')})
+    env['GEMINI_API_KEY']=gemini_key()
+    if on_ready:callbacks[ident]=on_ready
     try:jobs[ident]=_launch(args,folder,'worker',env=env)
     except Exception as exc:
+        callbacks.pop(ident,None)
         store.update(ident,status='error',message=str(exc))
         raise
     if not bpy.app.timers.is_registered(poll):bpy.app.timers.register(poll,first_interval=.4)
@@ -98,6 +107,10 @@ def poll():
                 compiled=backend.engine.read_compiled(job['output'])
                 message=_dimension_check(compiled,folder)
                 store.update(ident,status='ready',lesson=str(folder/'candidate.json'),message=message)
+                callback=callbacks.pop(ident,None)
+                if callback:
+                    try:callback(ident)
+                    except Exception as exc:print('exCAMple: tutorial saved; automatic player open failed:',exc)
             else:
                 result=json.loads((folder/'result.json').read_text(encoding='utf8'))
                 for name,key in (('geometry.json','geometry'),('reference.json','reference'),('preview.svg','thumbnail_path'),('draft.json','draft')):
@@ -108,6 +121,7 @@ def poll():
                 if result.get('status')=='draft' and (folder/'candidate.json').exists():_start_compile(ident,folder)
         except Exception as exc:
             store.update(ident,status='error',message=str(exc),lesson=None)
+        if ident not in jobs:callbacks.pop(ident,None)
         _redraw()
     return .4 if jobs else None
 
@@ -123,4 +137,5 @@ def shutdown():
         try:store.update(ident,status='interrupted',message='Generation interrupted. Generate again.')
         except Exception:pass
     jobs.clear()
+    callbacks.clear()
     if bpy.app.timers.is_registered(poll):bpy.app.timers.unregister(poll)
