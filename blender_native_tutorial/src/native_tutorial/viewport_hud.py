@@ -20,7 +20,7 @@ def contains(rect, x, y):
 class PlayerHUD:
     def __init__(self):
         self.x = self.top = None
-        self.w, self.h = 350, 425
+        self.w, self.h = 310, 390
         self.collapsed = False
         self.scroll = 0
         self.capture = None
@@ -51,43 +51,25 @@ class PlayerHUD:
             return panel, items, 0
         steps = state.get('steps', [])
         active = state.get('index', 0)
-        included = state.get('included', [])
         add(state.get('title','Design steps'), (x+10,top-56,w-20,20))
-        bw=(w-28)/2
-        add('Follow all',(x+10,top-84,bw,24),'ALL')
-        add('Skip all',(x+18+bw,top-84,bw,24),'NONE')
-        # Footer remains visible while even 80 authored operations are scrolled.
-        list_top = top-91
-        list_bottom = y+117
-        row_h = 27
-        rows = []
-        for i, step in enumerate(steps):
-            rows.append(('STEP',i))
-            if i == active:
-                rows.append(('PHASE',i))
-        capacity = max(0,int((list_top-list_bottom)/row_h))
-        max_scroll = max(0,len(rows)-capacity)
-        if active != self.last_active:
-            self.last_active = active
-            a = next((j for j,r in enumerate(rows) if r == ('STEP',active)),0)
-            if a < self.scroll: self.scroll = a
-            if a+1 >= self.scroll+capacity: self.scroll = max(0,a+2-capacity)
-        self.scroll = int(clamp(self.scroll,0,max_scroll))
-        for k,(kind,i) in enumerate(rows[self.scroll:self.scroll+capacity]):
-            bottom = list_top-(k+1)*row_h
-            if kind == 'STEP':
-                follow = included[i] if i < len(included) else True
-                add('✓' if follow else '',(x+10,bottom+2,22,23),'INCLUDE',i,follow)
-                add(f'{i+1:02d}  '+steps[i].get('title','Operation'),
-                    (x+36,bottom+2,w-62,23),'STEP',i,i==active)
-            else:
-                sw=(w-52)/5
-                for j,stage in enumerate(STAGES):
-                    add(STAGE_LABELS[j],(x+36+j*sw,bottom+2,sw-2,23),
-                        'PHASE',(i,stage),stage==state.get('stage'))
+        list_top=top-64
+        list_bottom=y+117
+        row_h=32
+        capacity=max(0,int((list_top-list_bottom)/row_h))
+        max_scroll=max(0,len(steps)-capacity)
+        if active!=self.last_active:
+            self.last_active=active
+            if active<self.scroll:self.scroll=active
+            if active>=self.scroll+capacity:self.scroll=max(0,active+1-capacity)
+        self.scroll=int(clamp(self.scroll,0,max_scroll))
+        for k,step in enumerate(steps[self.scroll:self.scroll+capacity]):
+            i=self.scroll+k
+            bottom=list_top-(k+1)*row_h
+            label=f'{i+1:02d}  '+str(step.get('title','Operation'))
+            add(label,(x+10,bottom+2,w-28,28),'STEP',i,i==active)
         if max_scroll:
             track_h=max(1,list_top-list_bottom)
-            thumb=max(14,track_h*capacity/max(1,len(rows)))
+            thumb=max(14,track_h*capacity/max(1,len(steps)))
             thumb_y=list_top-thumb-(track_h-thumb)*self.scroll/max_scroll
             add('',(x+w-13,list_bottom,4,track_h),'SCROLL_TRACK')
             add('',(x+w-13,thumb_y,4,thumb),'SCROLL_THUMB')
@@ -95,18 +77,17 @@ class PlayerHUD:
         total=max(.001,state.get('total',0.))
         add(f'{elapsed:.1f} / {total:.1f} s',(x+10,y+95,w-20,17))
         add('',(x+10,y+81,w-20,12),'SEEK',clamp(elapsed/total,0,1))
-        labels=[('Prev','PREVIOUS'),('Pause' if state.get('playing') or state.get('autoplay') else 'Play',
-                  'PAUSE' if state.get('playing') or state.get('autoplay') else 'PLAY'),
-                ('Next','NEXT'),('Repeat','REPEAT'),('Restart','RESTART')]
-        bw=(w-28)/5
-        for i,(label,action) in enumerate(labels):
-            add(label,(x+10+i*bw,y+52,bw-3,24),action,enabled=action in ('PLAY','PAUSE') or state.get('ready',False))
-        labels=[('Explore' if not state.get('explore') else 'Resume','EXPLORE'),
-                ('Fit 3D','FRAME'),(f"{state.get('speed',1):g}x",'SPEED'),('Import','IMPORT_FILE')]
+        running=state.get('playing') or state.get('autoplay')
+        labels=[('Prev','PREVIOUS'),('Pause' if running else 'Play','PAUSE' if running else 'PLAY'),
+                ('Next','NEXT'),('Repeat','REPEAT')]
         bw=(w-28)/4
         for i,(label,action) in enumerate(labels):
-            add(label,(x+10+i*bw,y+24,bw-3,24),action,selected=action=='EXPLORE' and state.get('explore',False))
-        status=state.get('error') or state.get('status','')
+            add(label,(x+10+i*bw,y+52,bw-3,24),action,enabled=action in ('PLAY','PAUSE') or state.get('ready',False))
+        bw=(w-28)/3
+        for i,mode in enumerate(('WATCH','FOLLOW')):
+            add(mode.title(),(x+10+i*bw,y+24,bw-3,24),'MODE',mode,selected=state.get('mode')==mode)
+        add(f"{state.get('speed',1):g}x",(x+10+2*bw,y+24,bw-3,24),'SPEED')
+        status=state.get('error') or ('Waiting for your operation' if state.get('waiting') else state.get('feedback') or state.get('status',''))
         add(status,(x+10,y+4,w-30,15))
         add('//',(x+w-18,y,18,18),'RESIZE')
         return panel, items, max_scroll
