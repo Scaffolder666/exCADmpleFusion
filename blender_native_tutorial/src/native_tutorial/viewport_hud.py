@@ -156,13 +156,20 @@ class PlayerHUD:
         add(time_label,(x+10,y+111,w-20,20))
         add('',(x+10,y+98,w-20,13),'SEEK',clamp(elapsed/total,0,1))
         guiding=state.get('guide_waiting',False)
+        intro=state.get('intro_pending',False)
         running=state.get('playing') or state.get('autoplay')
-        labels=[('‹ Prev','PREVIOUS'),('Ⅱ Pause' if running else '▶ Play','PAUSE' if running else 'PLAY'),
-                ('Next ›','GUIDE_NEXT' if guiding else 'NEXT'),('↻ Repeat','REPEAT')]
-        bw=(w-28)/4
-        for i,(label,action) in enumerate(labels):
-            add(label,(x+10+i*bw,y+60,bw-3,32),action,selected=action=='GUIDE_NEXT',enabled=action in ('PLAY','PAUSE') or state.get('ready',False))
-        add('Look at the highlight, then click Next' if guiding else 'Design walkthrough',(x+10,y+24,w-115,30),role='status')
+        if guiding:
+            # Distinguish acknowledgement from skipping to the next decision.
+            add('Continue demonstration  ›',(x+10,y+60,w-20,32),'GUIDE_NEXT',selected=True)
+            hint='No need to click the tool.' if state.get('guide_tool') else 'Observe the selected geometry.'
+        else:
+            labels=[('‹ Prev','PREVIOUS'),('Ⅱ Pause' if running else '▶ Play','PAUSE' if running else 'PLAY'),
+                    ('Next ›','NEXT'),('↻ Repeat','REPEAT')]
+            bw=(w-28)/4
+            for i,(label,action) in enumerate(labels):
+                add(label,(x+10+i*bw,y+60,bw-3,32),action,enabled=action in ('PLAY','PAUSE') or state.get('ready',False))
+            hint='Explaining design intent…' if intro else 'Design walkthrough'
+        add(hint,(x+10,y+24,w-115,30),role='status')
         add(f"{state.get('speed',1):g}x",(x+w-100,y+24,90,30),'SPEED')
         status=state.get('error') or ('Waiting for your operation' if state.get('waiting') else state.get('feedback') or state.get('status',''))
         add(status,(x+10,y+3,w-30,18),role='status')
