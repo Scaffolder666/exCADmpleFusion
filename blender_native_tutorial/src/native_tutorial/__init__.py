@@ -48,6 +48,7 @@ S={
 }
 FOLLOW=follow_session.FollowSession()
 PREVIEW=None
+OVERLAY=False
 LAST_OBSERVE=0.0
 SHADER=None
 COLOR_FACES=(.17,.74,.81,.25)
@@ -352,7 +353,17 @@ def _frame_workspace():
 
 def _apply_floating_action(msg):
     action = msg.get('action')
-    global PREVIEW
+    global PREVIEW,OVERLAY
+    if action=='OVERLAY':
+        OVERLAY=not OVERLAY
+        _redraw();return
+    if action=='CONCEPT':
+        if S['lesson']:
+            p=engine.position(S['lesson'],S['elapsed'])
+            FOLLOW.callouts=True
+            S['explore']=False
+            _jump_to_step(p['index'],'WHY')
+        _redraw();return
     if action=='MODE':
         mode=msg.get('value')
         FOLLOW.set_mode(mode)
@@ -412,6 +423,7 @@ def _apply_floating_action(msg):
                 S['included'][i]=msg['value']
         return
     if action == 'PLAY':
+        if FOLLOW.mode=='FREEFORM':FOLLOW.set_mode('WATCH')
         if FOLLOW.waiting:FOLLOW.bypass()
         PREVIEW=None
         _play()
@@ -464,7 +476,7 @@ def _hud_state():
             'mode':FOLLOW.mode,'waiting':FOLLOW.waiting,'completed':sorted(FOLLOW.completed),
             'skipped':sorted(FOLLOW.skipped),'feedback':FOLLOW.feedback,
             'observed_seconds':FOLLOW.observed_seconds,'preview':PREVIEW,
-            'opacity':FOLLOW.opacity,'callouts':FOLLOW.callouts}
+            'opacity':FOLLOW.opacity,'callouts':FOLLOW.callouts,'overlay':OVERLAY}
 
 
 def _hud_target(context):
@@ -546,9 +558,17 @@ def _shader():
     return SHADER
 
 
+def _reference_point(p):
+    if S.get('puree_open') and OVERLAY:
+        obj=bpy.context.active_object
+        if obj and obj.type=='MESH':return tuple(obj.matrix_world @ Vector(p))
+        return tuple(p)
+    return tuple(p[i]+REF_OFFSET[i] for i in range(3))
+
+
 def _batch(kind,positions,color):
     if not positions:return
-    vertices=[(p[0]+REF_OFFSET[0],p[1]+REF_OFFSET[1],p[2]+REF_OFFSET[2]) for p in positions]
+    vertices=[_reference_point(p) for p in positions]
     shader=_shader()
     batch=batch_for_shader(shader,kind,{'pos':vertices})
     shader.bind()
@@ -626,7 +646,7 @@ def _draw_2d():
     ctx=bpy.context;region=ctx.region
     if not region:return
     center=engine.selected_centroid(frame)
-    point=Vector((center[0]+REF_OFFSET[0],center[1]+REF_OFFSET[1],center[2]+REF_OFFSET[2]))
+    point=Vector(_reference_point(center))
     try:anchor=location_3d_to_region_2d(region,ctx.space_data.region_3d,point)
     except Exception:anchor=None
     x0,y0=(anchor.x,anchor.y) if anchor else (region.width*.60,region.height*.40)
@@ -989,8 +1009,8 @@ CLASSES=(EXCAD_OT_transport,EXCAD_OT_apply_step,EXCAD_OT_practice,EXCAD_OT_frame
 
 @persistent
 def _file_loaded(_dummy):
-    global PREVIEW
-    PREVIEW=None;FOLLOW.reset()
+    global PREVIEW,OVERLAY
+    PREVIEW=None;OVERLAY=False;FOLLOW.reset()
     S['hud_open']=False;S['hud_token']+=1;S['hud']=None
     S['hud_index']=0;S['hud_stage']='TOOL';S['autoplay']=False
     worker=S.get('worker')
