@@ -101,54 +101,40 @@ class AuthoredNativeTutorialTests(unittest.TestCase):
         compiled={'format':engine.COMPILED_FORMAT,'steps':[
             dict(s,frames=[copy.deepcopy(f) for _ in range(5)]) for s in self.spec['steps']]}
         engine.validate_compiled(compiled)
-        self.assertGreater(engine.total_seconds(compiled),40)
+        self.assertGreater(engine.total_seconds(compiled),20)
         at=engine.position(compiled,.01)
         self.assertEqual(at['stage'],'TOOL')
         self.assertEqual(at['sample'],0)
-        at=engine.position(compiled,6.5)
+        at=engine.position(compiled,3.0)
         self.assertEqual(at['stage'],'OPERATE')
         self.assertGreater(at['sample'],0)
         at=engine.position(compiled,engine.total_seconds(compiled))
         self.assertEqual(at['stage'],'WHY')
         self.assertEqual(at['index'],len(self.spec['steps'])-1)
         self.assertEqual(at['sample'],4)
-        p=engine.position(compiled,engine.step_start(compiled,2))
+        p=engine.position(compiled,engine.step_start(compiled,3))
         self.assertEqual(p['step']['operator'],'mesh.inset')
 
-    def test_sidebar_contains_controls_only_and_all_didactic_material_in_viewport(self):
+    def test_player_never_mutates_learner_scene(self):
         source=(ROOT/'src/native_tutorial/__init__.py').read_text()
-        tree=ast.parse(source)
-        panel=source.split('class EXCAD_PT_player(',1)[1].split('\nCLASSES=',1)[0]
-        self.assertNotIn('step.get(',panel)
-        self.assertNotIn('stage',panel)
-        self.assertNotIn('why_source',panel)
-        self.assertIn('EXCAD_OT_open_floating',panel)
-        self.assertNotIn('EXCAD_OT_transport',panel)
-        self.assertNotIn('excadmple_scrub',panel)
-        self.assertNotIn('excadmple_speed',panel)
-        self.assertNotIn('floating_player.PlayerBridge',source)
+        # Legacy mutating operators and modes are gone from the Player.
+        for legacy in ('EXCAD_OT_apply_step','EXCAD_OT_practice','FollowSession','PREVIEW','OVERLAY',
+                       'bpy.ops.mesh.','bpy.data.objects.new','from_pydata','select_set('):
+            self.assertNotIn(legacy,source)
         self.assertIn('viewport_hud.PlayerHUD',source)
         self.assertIn('modal_handler_add',source)
         self.assertIn("{'PASS_THROUGH'}",source)
-        self.assertIn('_jump_to_step',source)
-        self.assertIn('_following_index',source)
-        draw=source.split('def _draw_2d():',1)[1].split('\ndef _start_in_context',1)[0]
-        for word in ('TOOL','SELECT','OPERATE','PARAMETER','WHY'):
-            self.assertIn(word,draw)
         self.assertIn("'POST_VIEW'",source)
         self.assertIn("'POST_PIXEL'",source)
         self.assertIn('subprocess.Popen',source)
         self.assertIn('--background',source)
-        self.assertNotIn('bpy.ops.mesh.',draw)
-        self.assertNotIn('bpy.data.objects.new',draw)
-
 
 
 class ViewportHUDTests(unittest.TestCase):
     def setUp(self):
         self.player=hud.PlayerHUD()
         self.state={'steps':[{'title':f'Operation {i}'} for i in range(80)],
-                    'index':0,'stage':'TOOL','ready':True,'included':[True]*80,
+                    'index':0,'stage':'TOOL','ready':True,
                     'elapsed':5,'total':800,'speed':1}
         self.actions=[]
 
@@ -168,14 +154,12 @@ class ViewportHUDTests(unittest.TestCase):
         self.assertTrue(self.event('LEFTMOUSE','PRESS',x+w/2,y+h/2))
         self.assertTrue(self.event('LEFTMOUSE','RELEASE',x+w/2,y+h/2))
 
-    def test_step_and_phase_direct_navigation(self):
-        self.click('STEP',2)
-        self.assertEqual(self.actions[-1],('STEP',2))
-        self.state['index']=2
-        self.click('PHASE',(2,'WHY'))
-        self.assertEqual(self.actions[-1],('PHASE',(2,'WHY')))
-        self.click('INCLUDE',2)
-        self.assertEqual(self.actions[-1],('INCLUDE',2))
+    def test_direct_chapter_navigation(self):
+        _,items,_=self.layout()
+        visible=[i['value'] for i in items if i['action']=='STEP']
+        self.click('STEP',visible[-1])
+        self.assertEqual(self.actions[-1],('STEP',visible[-1]))
+        self.assertFalse(any(i['action'] in ('PHASE','INCLUDE','REPEAT') for i in items))
 
     def test_scroll_and_native_events_pass_through(self):
         (x,y,w,h),_,max_scroll=self.layout()
@@ -197,9 +181,9 @@ class ViewportHUDTests(unittest.TestCase):
         self.assertTrue(self.event('LEFTMOUSE','RELEASE',x-100,y+h-45))
         self.assertLess(self.layout()[0][0],x)
         self.click('COLLAPSE')
-        self.assertEqual(self.layout()[0][3],32)
+        self.assertAlmostEqual(self.layout()[0][3],42*self.player._scale(1100,800))
         self.click('COLLAPSE')
-        self.assertGreater(self.layout()[0][3],32)
+        self.assertGreater(self.layout()[0][3],42*self.player._scale(1100,800))
         (x,y,w,h),_,_=self.layout()
         self.assertTrue(self.event('LEFTMOUSE','PRESS',x+w-8,y+8))
         self.assertTrue(self.event('MOUSEMOVE','NOTHING',x+w+42,y-32))

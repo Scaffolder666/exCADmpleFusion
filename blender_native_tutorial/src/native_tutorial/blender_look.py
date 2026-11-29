@@ -114,10 +114,6 @@ TOOL_TIPS={
 }
 
 
-def tool_tier(operator):
-    return TOOL_TIERS.get(operator,'core')
-
-
 # Operators that have no toolbar tool: where Blender's own menu puts them.
 MENU_PATHS={
     'mesh.intersect_boolean':'Edit Mode menu: Face ▸ Intersect (Boolean)',

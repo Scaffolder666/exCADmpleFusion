@@ -1,6 +1,6 @@
 # exCAMple — Feature contract and development baseline
 
-**Baseline:** native v1.16.1, branch `blender-puree-ui` (historical branch name), 2026-11-29.
+**Baseline:** native v1.17.0, branch `blender-puree-ui` (historical branch name), 2026-11-29. Earlier baseline: v1.16.1.
 Code baseline: [4db6ad29](https://github.com/Scaffolder666/exCADmpleFusion/commit/4db6ad29b964887269dba0fb047df92bbe931f4f).
 This is the current interaction contract, not a claim that every item is runtime-verified. It supersedes conflicting older READMEs and design notes. Preserve feature IDs across releases.
 
@@ -105,7 +105,12 @@ for f in blender_native_tutorial/puree_ui/test_{playback_clock,guidance,teaching
 done
 ```
 
-These are necessary but insufficient. They do not prove GPU rendering, actual geometry correctness, audio playback, UI coexistence or native modal/Undo behavior.
+Also run `python3 -m unittest discover -s blender_native_tutorial/tests` (engine/HUD regressions, all passing as of v1.17.0) and, with a Blender binary:
+
+- `tests/blender_live_test.py` (background): compiles the Phone Stand with real native operators and checks the lean and notch geometry.
+- `tests/gui_playthrough.py` (real GUI, see its docstring; works headless with Xvfb and `--gpu-backend opengl`): drives the installed add-on through the whole Phone Stand with first-visit stops and optional tips and fails on any player error. v1.17.0 passed on Blender 5.3.0 Linux/OpenGL. Note: Blender 5.3 on the software Vulkan driver (lavapipe) crashes even without the add-on, so use OpenGL there.
+
+These are necessary but insufficient. They do not prove Metal/macOS rendering, audio playback or every native modal/Undo interaction.
 
 ### Desktop acceptance checklist (run after changes that affect interaction)
 
@@ -132,7 +137,8 @@ Use the built-in Phone Stand as a stable regression fixture; do not casually rep
 - The follow-along mode switch and camera framing rely on an input heuristic (pass-through events and window modal operators) that needs desktop validation. Tool icons are read from Blender's icon data files; a missing file falls back to the shortcut letter.
 - STEP-to-native reconstruction is limited to the operation and selector whitelist. Current dimensional comparison is not shape equivalence, fabrication validation, or original feature history recovery.
 - Illustrations are AI-generated (Gemini image model, `EXCAM_GEMINI_IMAGE_MODEL`) at generation time and labelled as such; they illustrate assumed consequences, not measured outcomes. Web-image sourcing is supported by the schema (credit required) but not yet automated. The isolated compiler converts them to `<image>.rgba.z`; the player never adds images to the learner's .blend data.
-- Pure Python and source checks are not proof of real Blender/macOS execution. v1.16.1 has code changes committed, but no independent desktop pass reported for the complete baseline.
+- Pure Python and source checks are not proof of real Blender/macOS execution. v1.17.0 passed a full real-GUI playthrough on Linux/OpenGL; macOS/Metal and audio are not verified by the coding agent.
+- v1.17.0 removed legacy code paths that were no longer reachable from the Library/Player: the Follow/Watch session, preview/overlay modes, the old dark side panel and N-panel player, the HTML player, the Puree web UI, and the legacy `apply_step` / `practice` operators (which could modify learner data).
 - Previous generated lessons may retain older design reasoning; re-generation is needed for the revised prompt. Do not automatically overwrite them.
 
 ## Change report template

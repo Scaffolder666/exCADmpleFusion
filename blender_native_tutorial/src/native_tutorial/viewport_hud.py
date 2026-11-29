@@ -6,7 +6,6 @@ layout is used for hit-testing and drawing; no browser, Qt, or web server.
 import textwrap
 
 STAGES = ('TOOL', 'SELECT', 'OPERATE', 'PARAMETER', 'WHY')
-STAGE_LABELS = ('Tool', 'Select', 'Operate', 'Param', 'Why')
 SPEEDS = (.25, .5, .75, 1., 1.25, 1.5, 2., 3.)
 # Timeline-card palette in the spirit of History in Motion: one outline colour
 # per design decision; the overview is slate.

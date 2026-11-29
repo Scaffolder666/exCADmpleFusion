@@ -4,7 +4,6 @@ A beat binds a sentence to its visible referent, then optionally asks for
 acknowledgement. Native operation execution remains the source of geometry.
 """
 PHASES=('TOOL','SELECT','OPERATE','PARAMETER','WHY')
-TARGETS={'overview','tool','geometry','result','none'}
 COMPAT={'TOOL':{'overview','tool','none'},'SELECT':{'geometry','overview','none'},
         'OPERATE':{'geometry','none'},'PARAMETER':{'result','none'},'WHY':{'result','overview','none'}}
 

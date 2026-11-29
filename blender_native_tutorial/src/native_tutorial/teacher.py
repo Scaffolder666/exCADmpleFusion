@@ -19,10 +19,9 @@ TOOL_IDS={
 class Teacher:
     def __init__(self):
         self.scene=None;self.original=None;self.object=None
-        self.step=None;self.applied=False;self.tool_active=False
+        self.step=None
         self.window_id=None;self.area_id=None
-        self.last_fraction=-1;self.view=None
-        self.speech=None;self.spoken=None;self.manual=False
+        self.speech=None;self.spoken=None
         self.audio_dir=None;self.audio_file=None;self.audio_phase=None;self.audio_error=None
         self.focus_key=None;self.focus_from=None;self.focus_to=None;self.focus_time=0
         self.tool_id=None
@@ -50,7 +49,7 @@ class Teacher:
             raise RuntimeError('Return to the scene containing the tutorial.')
         if self.scene is None:
             self.scene=win.scene;self.window_id=window_id;self.area_id=area_id
-            self.offset=Vector((0,0,0));self.display_key=None
+            self.offset=Vector((0,0,0))
             self.frame=None;self.did_frame=False;self.gesture_key=None;self.gesture_since=0.
         return target
     def stop_voice(self):
@@ -184,7 +183,7 @@ class Teacher:
 
     def _display(self,frame,key,bounds,area):
         if not self.did_frame:self._place(bounds,area)
-        self.display_key=key;self.frame=frame
+        self.frame=frame
 
     def bounds(self,lesson):
         frames=[s['frames'][j] for s in lesson['steps'] for j in (0,-1)]
@@ -196,12 +195,12 @@ class Teacher:
         frame=lesson['steps'][-1]['frames'][-1]
         if not hasattr(self,'lesson_bounds'):self.lesson_bounds=self.bounds(lesson)
         self._display(frame,('overview',),self.lesson_bounds,area)
-        self.step=-1;self.applied=True;self.tool_active=False
+        self.step=-1
         self.teacher_mode='OBJECT'
         area.tag_redraw()
         return {'index':-1,'stage':'OVERVIEW','step':{'frames':[frame]}}
 
-    def update(self,p,window_id,area_id,allow_tool=True,focus_override=None):
+    def update(self,p,window_id,area_id):
         win,area,region=self.enter(window_id,area_id)
         step=p['step'];self.step=p['index']
         key=(p['index'],p['stage'])
@@ -216,8 +215,6 @@ class Teacher:
                 self.select_mode=wanted;self.select_switch_key=key
         self.tool_id=TOOL_IDS.get(step['operator'])
         # The learner owns the real active tool. Never switch it or inject input.
-        self.tool_active=False
-        self.applied=p['fraction']>=.79
         sample=p['sample']
         frame=step['frames'][sample]
         if not hasattr(self,'lesson_bounds'):
@@ -225,5 +222,4 @@ class Teacher:
             self.lesson_bounds=([min(v[i] for v in vs) for i in range(3)],
                                 [max(v[i] for v in vs) for i in range(3)])
         self._display(frame,(p['index'],sample),self.lesson_bounds,area)
-        self.last_fraction=p['fraction']
         area.tag_redraw()

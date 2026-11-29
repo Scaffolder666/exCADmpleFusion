@@ -99,12 +99,10 @@ def _open_player(context,ident):
     entry=studio_store.get(ident)
     if not entry or entry['status']!='ready' or not entry.get('lesson'):raise ValueError('Tutorial is not ready.')
     if backend.S['worker'] is not None:raise RuntimeError('Wait for the current tutorial to finish loading.')
-    result=bpy.ops.view3d.excad_native_import('EXEC_DEFAULT',filepath=entry['lesson'])
-    if 'FINISHED' not in result:raise RuntimeError('Could not load tutorial.')
+    backend.load_lesson(entry['lesson'])
     backend.TEACHER.leave()
     backend.TOUR=backend.guidance.Tour(studio_store.guide_seen(ident))
     backend.S['guide_save']=lambda key:studio_store.guide_ack(ident,key)
-    backend.FOLLOW.set_mode('WATCH')
     backend.S['studio_mode']=False
     backend.S['studio_player']=True
     backend.S['overview_active']=True;backend.S['overview_hold']=None
