@@ -31,7 +31,7 @@ class Player:
         self.signature=None
         self.last={}
         self.x,self.y=72,64
-        self.w,self.h=366,470
+        self.w,self.h=366,570
         self.collapsed=False
         self.capture=None
         self.size=None
@@ -44,6 +44,16 @@ class Player:
             (self.body.utilities.explore,'EXPLORE'),(self.body.utilities.frame,'FRAME'),
             (self.body.utilities.speed,'SPEED'),(self.body.utilities.import_file,'IMPORT_FILE')):
             node.click.append(lambda _,a=action:bridge.send(a))
+        for mode in ('WATCH','FOLLOW','FREEFORM'):
+            getattr(self.body.modes,mode.lower()).click.append(
+                lambda _,m=mode:bridge.send('MODE',m))
+        for mode in ('CURRENT','STEP','FINAL'):
+            getattr(self.body.previews,mode.lower()).click.append(
+                lambda _,m=mode:bridge.send('PREVIEW',m))
+        self.body.assist.opacity.click.append(lambda _:bridge.send('OPACITY',
+            {1.:.75,.75:.5,.5:.25,.25:0.,0.:1.}.get(self.last.get('opacity',1.),1.)))
+        self.body.assist.callouts.click.append(lambda _:bridge.send('CALLOUTS'))
+        self.body.assist.continue_step.click.append(lambda _:bridge.send('CONTINUE'))
         self.body.transport.play.click.append(lambda _:bridge.send(
             'PAUSE' if self.last.get('playing') or self.last.get('autoplay') else 'PLAY'))
         for stage in STAGES:
@@ -109,7 +119,7 @@ class Player:
             elif action=='resize':
                 vw,vh=bridge.region_size()
                 self.w=clamp(a+x-sx,290,vw-self.x-8)
-                self.h=clamp(b+y-sy,330,vh-self.y-8)
+                self.h=clamp(b+y-sy,465,vh-self.y-8)
                 self.update_layout()
             elif action=='seek':self.seek(x)
 
@@ -134,15 +144,42 @@ class Player:
         if self.size!=bridge.region_size():self.update_layout()
         index=state.get('index',0)
         included=tuple(state.get('included',[]))
-        if index!=self.last.get('index') or included!=self.last.get('included'):
+        completed=tuple(state.get('completed',[]))
+        skipped=tuple(state.get('skipped',[]))
+        if index!=self.last.get('index') or included!=self.last.get('included') or completed!=self.last.get('completed') or skipped!=self.last.get('skipped'):
             for i,row in enumerate(self.rows):
                 on=i<len(included) and included[i]
                 text(row.follow,'+' if on else '-')
+                mark='✓ ' if i in completed else '– ' if i in skipped else ''
+                text(row.label,f"{mark}{i+1:02d}  {steps[i].get('title','Operation')}")
                 prop(row.follow,'background-color',ACTIVE if on else NORMAL)
                 prop(row.label,'background-color',ACTIVE if i==index else NORMAL)
         stage=state.get('stage')
         if stage!=self.last.get('stage'):
             for s in STAGES:prop(getattr(self.body.phases,s.lower()),'background-color',ACTIVE if s==stage else NORMAL)
+        mode=state.get('mode','WATCH')
+        if mode!=self.last.get('mode'):
+            for m in ('WATCH','FOLLOW','FREEFORM'):
+                prop(getattr(self.body.modes,m.lower()),'background-color',ACTIVE if m==mode else NORMAL)
+        preview=state.get('preview')
+        if preview!=self.last.get('preview'):
+            for m in ('CURRENT','STEP','FINAL'):
+                prop(getattr(self.body.previews,m.lower()),'background-color',ACTIVE if m==preview else NORMAL)
+        step=steps[index] if 0<=index<len(steps) else {}
+        next_tool=steps[index+1].get('tool','') if index+1<len(steps) else ''
+        if state.get('waiting'):
+            instruction='Waiting: '+step.get('tool','operation')+' · or Continue'
+        elif mode=='FREEFORM':
+            instruction='Freeform · tutorial progress is frozen'
+        elif state.get('feedback'):
+            instruction=state['feedback']
+        elif mode=='FOLLOW':
+            instruction='Try: '+step.get('tool','operation')+' ('+step.get('shortcut','')+')'
+        else:
+            instruction='Next: '+next_tool if next_tool else 'Watch the reference'
+        text(self.body.progress,instruction)
+        text(self.body.assist.opacity,f"Opacity {round(state.get('opacity',1)*100)}%")
+        text(self.body.assist.callouts,'Hints on' if state.get('callouts',True) else 'Hints off')
         playing=state.get('playing') or state.get('autoplay')
         text(self.body.transport.play,'Pause' if playing else 'Play')
         text(self.body.utilities.explore,'Resume' if state.get('explore') else 'Explore')
@@ -153,7 +190,7 @@ class Player:
         percent=round(100*clamp(elapsed/max(.001,total),0,1),1)
         if percent!=self.last.get('percent'):prop(self.body.timeline.fill,'width',f'{percent}%')
         text(self.body.footer.status,state.get('error') or state.get('status',''))
-        self.last=dict(state,index=index,included=included,stage=stage,percent=percent)
+        self.last=dict(state,index=index,included=included,stage=stage,percent=percent,completed=completed,skipped=skipped)
 
 def main(self,app):
     player=Player(app)
