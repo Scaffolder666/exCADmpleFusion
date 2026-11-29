@@ -11,7 +11,7 @@ import hashlib
 import ast
 from pathlib import Path
 HERE=Path(__file__).resolve().parent
-VERSION='1.15.0'
+VERSION='1.16.0'
 
 def run(*args):
     print('+',' '.join(map(str,args)),flush=True)
@@ -51,6 +51,7 @@ def main():
     run(sys.executable,HERE/'test_guidance.py')
     run(sys.executable,HERE/'test_teaching.py')
     run(sys.executable,HERE/'test_player_hud.py')
+    run(sys.executable,HERE/'test_learner_isolation.py')
     dist=HERE/'dist'
     dist.mkdir(exist_ok=True)
     dest=dist/f'excam_native_{VERSION}.zip'
@@ -63,7 +64,7 @@ def main():
                         ignore=shutil.ignore_patterns('__pycache__','*.pyc','*.log'))
         (stage/'blender_manifest.toml').write_text('''schema_version = "1.0.0"
 id = "excam_puree"
-version = "1.15.0"
+version = "1.16.0"
 name = "exCAMple Native"
 tagline = "Interactive design reasoning in Blender"
 maintainer = "exCAMple research prototype"
