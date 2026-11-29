@@ -7,7 +7,7 @@ from bpy.app.handlers import persistent
 from . import native_tutorial as backend
 from . import bridge, studio_store, studio_jobs
 
-bl_info = {'name':'exCAMple Puree', 'version':(1,4,0),
+bl_info = {'name':'exCAMple Puree', 'version':(1,4,1),
            'blender':(5,1,0), 'category':'3D View'}
 ROOT=Path(__file__).resolve().parent
 PUREE=None
@@ -141,7 +141,7 @@ class EXCAM_OT_close_puree(bpy.types.Operator):
         return {'FINISHED'}
 
 class EXCAM_PT_puree(bpy.types.Panel):
-    bl_label='exCAMple · Studio (1.4)'
+    bl_label='exCAMple · Studio (1.4.1)'
     bl_idname='EXCAM_PT_puree'
     bl_space_type='VIEW_3D'
     bl_region_type='UI'
@@ -182,6 +182,16 @@ def register():
         if hasattr(bpy.types.WindowManager,'xwz_ui_conf_path'):
             raise RuntimeError('Another Puree extension is active; disable it first')
         puree.set_addon_root(str(ROOT))
+        # Puree's optional ModernGL compute path is unnecessary for its
+        # Blender-native draw pass. Avoid acquiring an OpenGL context in
+        # Blender's Metal renderer; a driver crash cannot be caught in Python.
+        if sys.platform=='darwin':
+            from puree import render
+            def skip_legacy_gl(self):
+                self.mgl_context=None
+                print('[exCAMple] macOS: using native GPU path, skipping ModernGL',flush=True)
+                return False
+            render.RenderPipeline.init_moderngl_context=skip_legacy_gl
         puree.register()
         PUREE=puree
         wm=bpy.context.window_manager
