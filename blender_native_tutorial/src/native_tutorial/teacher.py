@@ -66,14 +66,14 @@ class Teacher:
         if self.audio_dir:
             self.audio_dir.cleanup();self.audio_dir=None
         self.audio_file=None
-    def narrate(self,p,speed=1,lesson=None):
+    def narrate(self,p,speed=1,lesson=None,text_override=None):
         if sys.platform!='darwin':return
         key=(p['index'],p['stage'])
         if key==self.spoken:return
         # Never interrupt an unfinished sentence on an automatic transition.
         if self.voice_pending():raise RuntimeError('Narration transition attempted before audio ended')
         self.stop_voice();self.spoken=key;self.audio_error=None
-        text=engine.decision_narration(lesson,p) if lesson else ''
+        text=text_override if text_override is not None else (engine.decision_narration(lesson,p) if lesson else '')
         if not text.strip():return
         try:
             self.audio_dir=tempfile.TemporaryDirectory(prefix='excam-voice-')
@@ -106,10 +106,10 @@ class Teacher:
             except OSError as exc:
                 self.audio_error=str(exc);self.audio_phase='failed';return False
         return False
-    def update_focus(self,p,area):
+    def update_focus(self,p,area,focus_override=None):
         """Smooth geometry-aware framing; no camera jumps during explanations."""
         view=area.spaces.active.region_3d
-        key=(p['index'],p['stage'],self.applied)
+        key=(p['index'],focus_override or p['stage'],self.applied)
         frame=p['step']['frames'][-1 if self.applied else 0]
         if key!=self.focus_key:
             self.focus_key=key
@@ -120,10 +120,12 @@ class Teacher:
             overall=(low+high)/2
             selected=Vector(engine.selected_centroid(frame))
             teaching=p['step'].get('teaching',{})
-            if p['stage'] in ('TOOL','WHY') or teaching.get('focus')=='overview':
+            if focus_override in ('overview','tool') or (not focus_override and (p['stage'] in ('TOOL','WHY') or teaching.get('focus')=='overview')):
                 center=overall;distance=span*1.9
+            elif focus_override=='none':
+                self.focus_to=None;return
             else:
-                center=selected;distance=max(span*.85,1.5)
+                center=selected;distance=max(span*1.1,1.5)
             self.focus_from=(view.view_location.copy(),view.view_distance)
             self.focus_to=(center,distance)
             self.focus_time=time.monotonic()
@@ -174,7 +176,7 @@ class Teacher:
         obj.select_set(True);bpy.context.view_layer.objects.active=obj
         bpy.ops.object.mode_set(mode='EDIT')
         bpy.ops.mesh.select_all(action='DESELECT')
-    def update(self,p,window_id,area_id,allow_tool=True):
+    def update(self,p,window_id,area_id,allow_tool=True,focus_override=None):
         win,area,region=self.enter(window_id,area_id)
         with bpy.context.temp_override(window=win,area=area,region=region):
             step=p['step'];fraction=p['fraction']
@@ -204,5 +206,5 @@ class Teacher:
                 else:native_compiler._apply_builtin(step['operator'],step['args'],1.)
                 self.applied=True
             self.last_fraction=fraction
-            self.update_focus(p,area)
+            self.update_focus(p,area,focus_override)
         area.tag_redraw()
