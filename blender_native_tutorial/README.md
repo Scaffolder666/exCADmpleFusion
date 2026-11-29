@@ -1,3 +1,61 @@
+# exCAMple — Fabrication-aware interactive CAD tutorials
+
+**Current implementation: Blender-native v1.16.1** · branch `blender-puree-ui`
+(historical name only; Puree is no longer a runtime dependency).
+
+exCAMple generates interactive tutorials from STEP models and optional context,
+showing how fabrication considerations influence design decisions and how those
+decisions can be realized using native Blender modeling operations. Learners
+can model independently beside the tutorial.
+
+## Protected features and development rules
+
+**Read the [Feature Contract](FEATURE_CONTRACT.md) before editing.**
+It is the authoritative current specification: F01–F20, protected interaction
+behavior, module ownership, regression checklist and known limitations.
+
+A change to one feature must not silently remove or weaken another. In
+particular, tutorial playback and navigation must never change the learner's
+geometry, scene, selection, modeling mode, active tool or Undo history.
+
+The current Studio has STEP upload, optional TXT/JSON context and a persistent
+Tutorial Library. The same floating HUD becomes the Player, with a short
+overview, directly playable fabrication-related decisions, persistent reasoning,
+and basic transport. Tool/geometry attention, cursor gestures, speech and local
+first-visit Next appear in context. There is no Watch/Follow, Repeat, manual
+authoring, or exposed AI connection panel.
+
+## Install / update
+
+Close Blender. In Terminal at the repository root:
+
+```bash
+git pull origin blender-puree-ui
+python3 blender_native_tutorial/puree_ui/build_native.py --install
+```
+
+For initial STEP setup only, add `--with-step`. For initial Gemini credential
+setup only, add `--configure-gemini`. The credential stays on the local machine.
+Do not commit it. Disable the earlier legacy native_tutorial add-on to avoid
+registration conflicts. Reopen Blender, press N in the 3D Viewport and choose
+**exCAMple → Open Tutorial Library**. See [native build instructions](puree_ui/README.md).
+
+The builder runs the current regression scripts and syntax/package/import
+checks before reporting a successful install. Desktop interaction remains
+a separate verification requirement. The latest baseline is committed but
+the complete v1.16.1 Mac flow has not been independently verified by the coding
+agent. Exact native tool-button coordinates, safe selective camera focus and
+general STEP reconstruction remain known gaps; see the contract.
+
+## Earlier implementations
+
+The following archived content is retained for project history only. It does
+**not** describe current controls, installation or dependencies. If it
+conflicts with the feature contract above, follow the current contract.
+
+<details>
+<summary>Historical README (before v1.16.1 documentation baseline)</summary>
+
 > **On the blender-puree-ui branch:** The Studio is now the primary entry point.
 > Do NOT install only `src/native_tutorial` if you want Studio. Follow the
 > [v1.4.0 installation/update instructions](puree_ui/README.md).
@@ -126,3 +184,5 @@ blender --background --factory-startup \
 - `tests/blender_live_test.py`：只在 Blender 中运行的真实 `bpy.ops` 验证。
 
 目前工具支持 `mesh.extrude_region_move`、`mesh.bevel`、`mesh.inset`、`transform.translate`、`transform.rotate`、`transform.resize`、`mesh.subdivide`。这代表支持已有 Blender Operator 的参数化教学描述，不是额外实现七种自研建模工具。
+
+</details>
