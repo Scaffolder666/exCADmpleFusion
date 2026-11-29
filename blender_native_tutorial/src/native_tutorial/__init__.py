@@ -140,6 +140,7 @@ def _poll_compile():
 
 def _play():
     _init_follow_selection()
+    if S.get('studio_player'):FOLLOW.set_mode('WATCH')
     if S['included'] is not None and not any(S['included']):
         S['playing']=False
         S['status']='Select at least one Follow step before playing'
@@ -171,7 +172,7 @@ def _time_set(t):
     FOLLOW.index=-1
     if not S['lesson']:return
     TEACHER.stop_voice()
-    TEACHER.last_fraction=-1;TEACHER.step=None
+    TEACHER.last_fraction=-1;TEACHER.step=None;TEACHER.focus_key=None
     S['teacher_seek']=True
     S['elapsed']=max(0.0,min(float(t),engine.total_seconds(S['lesson'])))
     S['playing']=False
@@ -246,19 +247,23 @@ def _tick():
     if was_compiling and S['worker'] is None:_redraw()
     if S.get('studio_mode'):
         return .1
-    if S.get('studio_player') and S['hud_open'] and S['lesson'] and FOLLOW.mode=='WATCH' and (S['playing'] or (TEACHER.scene and S.get('teacher_seek'))):
+    if S.get('studio_player') and S['hud_open'] and S['lesson'] and (S['playing'] or S.get('teacher_seek')):
         try:
             pos=engine.position(S['lesson'],S['elapsed'])
             TEACHER.update(pos,S['window_id'],S['area_id'])
             S['teacher_seek']=False
             if S['playing']:TEACHER.narrate(pos,float(bpy.context.window_manager.excadmple_speed))
+            if TEACHER.audio_error: S['status']=TEACHER.audio_error
         except Exception as exc:
             TEACHER.stop_voice()
             S['teacher_seek']=False
             S['playing']=False;S['error']='Live teacher: '+str(exc)
             _redraw();return .1
-    if not S['playing']:TEACHER.stop_voice()
-    _observe_follow(time.monotonic())
+    if not S['playing']:
+        if S.get('finish_sentence') and TEACHER.voice_pending():pass
+        else:
+            S['finish_sentence']=False;TEACHER.stop_voice()
+    if not S.get('studio_player'):_observe_follow(time.monotonic())
     if S['playing'] and S['lesson']:
         now=time.monotonic()
         delta=max(0.0,min(.12,now-S['last_tick']))
@@ -267,12 +272,12 @@ def _tick():
         except Exception:speed=1
         old=engine.position(S['lesson'],S['elapsed'])
         if S.get('studio_player') and S['hud_open']:
-            if FOLLOW.mode!='WATCH':TEACHER.narrate(old,speed)
-            S['elapsed']=engine.advance_with_voice(S['lesson'],S['elapsed'],delta*speed,TEACHER.voice_pending())
+            waiting=TEACHER.voice_pending() or TEACHER.focus_pending()
+            S['elapsed']=engine.advance_with_voice(S['lesson'],S['elapsed'],delta*speed,waiting)
         else:S['elapsed']=min(engine.total_seconds(S['lesson']),S['elapsed']+delta*speed)
         current=engine.position(S['lesson'],S['elapsed'])
         boundary=current['index']!=old['index'] or S['elapsed']>=engine.total_seconds(S['lesson'])
-        if boundary and (S.get('puree_open') or S['hud_open']) and FOLLOW.mode=='FOLLOW':
+        if boundary and not S.get('studio_player') and FOLLOW.mode=='FOLLOW':
             if FOLLOW.index==old['index'] and FOLLOW.gate():
                 S['elapsed']=max(0.,engine.step_start(S['lesson'],old['index'])+
                                  float(old['step'].get('duration',10))-.001)
@@ -387,6 +392,7 @@ def _apply_floating_action(msg):
             _jump_to_step(p['index'],'WHY')
         _redraw();return
     if action=='MODE':
+        if S.get('studio_player'):return
         mode=msg.get('value')
         if mode!='WATCH':TEACHER.leave()
         S['playing']=False;S['autoplay']=False
@@ -447,12 +453,13 @@ def _apply_floating_action(msg):
                 S['included'][i]=msg['value']
         return
     if action == 'PLAY':
+        S['finish_sentence']=False
         if FOLLOW.mode=='FREEFORM':FOLLOW.set_mode('WATCH')
         if FOLLOW.waiting:FOLLOW.bypass()
         PREVIEW=None
         _play()
     elif action == 'PAUSE':
-        TEACHER.stop_voice()
+        S['finish_sentence']=True
         FOLLOW.waiting=False
         S['playing']=False;S['autoplay']=False
     elif action in ('NEXT','PREVIOUS') and S['lesson']:
@@ -805,7 +812,7 @@ def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
         elif stage=='OPERATE':
             heading=tool
             detail=step.get('how') or args
-            footer=('Operation executed' if TEACHER.applied else 'Executing native operation') if live else 'Try this operation in your model'
+            footer=('Operation executed' if TEACHER.applied else 'Executing native operation') if live else 'Native operation preview'
         elif stage=='PARAMETER':
             heading='Set parameters'
             detail=args
@@ -1101,8 +1108,9 @@ class EXCAD_OT_open_floating(bpy.types.Operator):
             self.hud.reset_input()
             area.tag_redraw()
             return {'PASS_THROUGH'}
-        if not consumed and TEACHER.scene and win.scene==TEACHER.scene and event.value=='PRESS' and event.type not in ('MIDDLEMOUSE','WHEELUPMOUSE','WHEELDOWNMOUSE','TIMER','TIMER_REPORT','MOUSEMOVE'):
-            S['playing']=False;TEACHER.stop_voice();TEACHER.manual=True
+        if not consumed and TEACHER.scene and win.scene==TEACHER.scene and event.value=='PRESS' and event.type in {'LEFTMOUSE','RIGHTMOUSE','E','G','R','S','I','B','X','DEL','TAB','Z','A'}:
+            # Direct modeling input pauses geometry, but let the current sentence finish.
+            S['playing']=False;S['finish_sentence']=True;TEACHER.manual=True
         if consumed or previous_hover!=self.hud.hover:area.tag_redraw()
         return {'RUNNING_MODAL'} if consumed else {'PASS_THROUGH'}
 
