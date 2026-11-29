@@ -1,0 +1,91 @@
+"""Regression checks for camera guidance (F14), Blender-look teacher cues
+(F11/F12) and the read-only Next preview (F16). No Blender needed."""
+import ast
+import math
+import runpy
+import unittest
+from pathlib import Path
+ROOT=Path(__file__).resolve().parent.parent/'src'/'native_tutorial'
+cam=runpy.run_path(str(ROOT/'camera.py'))
+look=runpy.run_path(str(ROOT/'blender_look.py'))
+Tour=runpy.run_path(str(ROOT/'guidance.py'))['Tour']
+
+CUBE={'vertices':[[x,y,z] for x in (-1,1) for y in (-1,1) for z in (0,2)],
+      'faces':[[1,3,7,5],[0,4,6,2]],'selected_faces':[0],'selected_edges':[]}
+
+class CameraTests(unittest.TestCase):
+    def test_selection_normal_is_top(self):
+        n=cam['selection_normal'](CUBE)
+        self.assertAlmostEqual(abs(n[2]),1.)
+    def test_focus_targets(self):
+        c,d=cam['focus_target'](CUBE['vertices'],cam['selection_points'](CUBE),'chapter',(5,0,0))
+        self.assertAlmostEqual(c[0],5.);self.assertGreater(d,2.)
+        c2,d2=cam['focus_target'](CUBE['vertices'],cam['selection_points'](CUBE),'detail')
+        self.assertAlmostEqual(c2[2],2.);self.assertLess(d2,d)
+    def test_keep_learner_orbit_when_referent_visible(self):
+        current=(0.,-.6,.8)
+        self.assertEqual(cam['eye_direction']((0,0,1),current),cam['normalize'](current))
+        turned=cam['eye_direction']((0,0,1),(0,0,-1))
+        self.assertGreater(turned[2],.5)
+    def test_never_refocus_during_learner_activity(self):
+        self.assertFalse(cam['may_refocus'](10.,9.5))
+        self.assertTrue(cam['may_refocus'](10.,8.))
+        self.assertTrue(cam['may_refocus'](10.,None))
+    def test_ease_bounds(self):
+        self.assertEqual(cam['ease'](-1),0.);self.assertEqual(cam['ease'](2),1.)
+
+class LookTests(unittest.TestCase):
+    STEP={'operator':'mesh.extrude_region_move','args':{'distance':2.4},'select':'rear_top_face'}
+    def test_modal_header_tracks_progress(self):
+        self.assertIn('D: 1.2000',look['header_text'](self.STEP,.5))
+        self.assertIn('global Z',look['header_text'](self.STEP,1))
+        self.assertEqual(look['constraint_axis'](self.STEP),'Z')
+    def test_redo_panel_rows(self):
+        rows=dict(look['redo_rows']({'operator':'mesh.bevel','args':{'offset':.08,'segments':4}}))
+        self.assertEqual(rows['Segments'],'4')
+        rot=dict(look['redo_rows']({'operator':'transform.rotate','args':{'angle':math.pi/2,'orient_axis':'X'}}))
+        self.assertEqual(rot['Angle'],'90.0°')
+    def test_select_modes(self):
+        self.assertEqual(look['select_mode']('highest_edges'),'EDGE')
+        self.assertEqual(look['select_mode']('top_face'),'FACE')
+        self.assertEqual(look['select_mode']('all_verts'),'VERT')
+    def test_learner_mode_hint_only_suggests(self):
+        self.assertEqual(look['learner_mode_hint']('EDIT_MESH'),'')
+        self.assertIn('Tab',look['learner_mode_hint']('OBJECT'))
+    def test_toolbar_slot(self):
+        entries=[('builtin.select_box','builtin.select_circle'),('builtin.cursor',),None,
+                 ('builtin.move',),('builtin.rotate',),None,('builtin.extrude_region','builtin.extrude_manifold'),('builtin.inset_faces',)]
+        y,h=look['toolbar_slot'](entries,'builtin.extrude_region',1.,40)
+        self.assertEqual(h,35.)
+        self.assertEqual(y,6+4*35+2*8)
+        self.assertIsNone(look['toolbar_slot'](entries,'builtin.missing',1.,40))
+        # Multi-column toolbars are not estimated; fall back to region cue.
+        self.assertIsNone(look['toolbar_slot'](entries,'builtin.move',1.,200))
+
+class NextPreviewTests(unittest.TestCase):
+    def test_would_wait_is_read_only(self):
+        t=Tour()
+        self.assertTrue(t.would_wait('d:a:SELECT','d'))
+        self.assertIsNone(t.waiting)
+        t.seen.add('d:a:SELECT')
+        self.assertFalse(t.would_wait('d:a:SELECT','d'))
+        t=Tour();t.repeat('d')
+        self.assertFalse(t.would_wait('d:a:SELECT','d'))
+        t=Tour();t.repeat()
+        self.assertFalse(t.would_wait('e:b:SELECT','e'))
+
+class IsolationTests(unittest.TestCase):
+    def test_pure_modules_have_no_blender(self):
+        for name in ('camera.py','blender_look.py'):
+            tree=ast.parse((ROOT/name).read_text(encoding='utf8'))
+            imports={a.name for n in ast.walk(tree) if isinstance(n,ast.Import) for a in n.names}
+            imports|={n.module for n in ast.walk(tree) if isinstance(n,ast.ImportFrom)}
+            self.assertFalse(imports&{'bpy','bmesh','mathutils'},name)
+    def test_focus_only_writes_the_view(self):
+        tree=ast.parse((ROOT/'teacher.py').read_text(encoding='utf8'))
+        fn=next(n for n in ast.walk(tree) if isinstance(n,ast.FunctionDef) and n.name=='step_focus')
+        targets={ast.unparse(t) for n in ast.walk(fn) if isinstance(n,ast.Assign) for t in n.targets}
+        writes={t for t in targets if t.startswith('view.')}
+        self.assertEqual(writes,{'view.view_location','view.view_distance','view.view_rotation'})
+
+if __name__=='__main__':unittest.main()

@@ -36,10 +36,10 @@ Status notation: **S** = code path exists in baseline; **P** = partial/known lim
 | F08 | Persistent reasoning | Current chapter's readable, scrollable fabrication rationale remains in the main HUD, including while paused; show provenance for inferred reasoning. Do not put transient instructional prompts or confirmation buttons here. | S |
 | F09 | Fabrication-first AI | Explain cause, geometric consequence and relevant manufacturing trade-off. Use supplied process/material/constraints; otherwise label assumptions. Routine operations are grouped and demonstrated quietly. Do not revert to general design or a tutorial organized around software tools. | S/P: generated content needs evaluation |
 | F10 | Native modeling results | Use allowlisted actual Blender operators in isolated background Blender to compile ordered geometry samples; foreground displays those results. Do not replace them with hand-authored fake geometry animation or inject learner input. | S/P: foreground is reference playback, not live native teacher Edit Mode |
-| F11 | Tool attention | Show which Blender tool is used, where to find it, and shortcut if available. Arrow/bracket points at a relevant visible toolbar region or an explicitly separate teacher cue if the tool is unavailable in current mode. Do not claim a guessed pixel is a particular icon. | P: exact individual native button coordinates/highlight not implemented |
-| F12 | Interaction demonstration | Virtual teacher cursor shows movement from tool area to geometry, click/select, drag/push/transform where applicable, parameters, confirmation and changing geometry. Keep learner cursor independent. | P: generated illustrative gestures, not actual modal event replay; some paths are approximations |
+| F11 | Tool attention | Show which Blender tool is used, where to find it, and shortcut if available. In a single-column Edit Mode toolbar, frame the tool's button at a slot estimated from Blender's own toolbar definition (never by activating the tool); otherwise point at the toolbar region or an explicitly separate teacher cue with shortcut/F3. When the learner is not in Edit Mode, suggest Tab; never switch their mode. | P: per-button slot is an estimate (constants in `blender_look.py`) pending desktop calibration |
+| F12 | Interaction demonstration | Virtual teacher cursor (large, high-contrast) shows Blender's own sequence: Object Mode → Tab → Edit Mode, select-mode key (1/2/3), clicking the toolbar tool or pressing its shortcut (key caps), click/select, drag/push/transform, modal header value with axis constraint, Adjust Last Operation panel and changing geometry. The reference mesh is drawn in Blender's Object/Edit Mode look and labelled Teacher. Keep learner cursor, mode and UI independent. | P: drawn imitation of Blender UI and generated gestures, not modal event replay; theme colours approximate |
 | F13 | Anchored visual guidance | At meaningful teaching beats, use geometry highlight/spotlight, visible arrow and local explanatory bubble next to the referent. Avoid covering player or learner work where possible. Ordinary operations get compact cues, not full spotlight every time. | S/P: latest restored arrows/callouts need desktop checks |
-| F14 | Camera guidance | Overview and important geometry should be clearly framed; selective smooth focus supports attention, not repetitive camera jumps. Never hijack learner navigation while modeling. | P: initial framing exists; selective automatic focus was disabled during learner-isolation refactor and needs a safe solution |
+| F14 | Camera guidance | Overview and important geometry should be clearly framed. Smoothly re-frame (view only) once at the start of each design chapter and at a first-visit Next stop; keep the learner's orbit when the referent is already visible. Never refocus within 1.5 s of learner input, and abandon a move as soon as the learner changes the view. | S/P: implemented with learner-idle guard; desktop feel and timing need checks |
 | F15 | Coherent teaching script | Bind meaningful spoken explanation, highlighted referent, view, operation and result into one teaching beat. Explain before the relevant change or review its result; do not mechanically speak every tool or phase. Wait for actual audio completion before automatically advancing. | S/P: macOS say/afplay, timing and camera integration need runtime verification |
 | F16 | First-visit guidance | For selected consequential beats, local bubble contains Next after narration, not the main player. Acknowledgements persist per tutorial/cue. Replay proceeds automatically for acknowledged cues. No obligatory clicks for routine operations. | S |
 | F17 | Learner autonomy / isolation | User and tutorial coexist in the same viewport. Learner can add/edit/delete their own objects, change mode/tool, orbit and use Undo independently at any tutorial position. Seeking, replay, close, library switch and generation never alter their modeling state. | R: source-level isolation implemented; desktop regression is release-critical |
@@ -64,6 +64,8 @@ All paths below are relative to `blender_native_tutorial/`. This is the current 
 | `src/native_tutorial/guidance.py` | First-visit / repeat acknowledgement state | F16; pure logic |
 | `src/native_tutorial/native_compiler.py`, `compiler_cli.py` | Native operator allowlist execution and samples in isolated Blender | F10, F17; never execute teacher ops in learner scene |
 | `src/native_tutorial/teacher.py` | Reference frame state, offset/framing, virtual gesture timing, speech rendering/playback | F10, F12, F14–F17; no learner object/scene/tool/selection mutation |
+| `src/native_tutorial/camera.py` | Pure framing targets, view direction choice, easing and learner-idle rule | F14; no Blender API |
+| `src/native_tutorial/blender_look.py` | Pure Blender-look vocabulary: mode/select-mode, modal header text, Adjust Last Operation rows, toolbar slot estimate, follow-along hint | F11, F12; no Blender API |
 | `src/native_tutorial/viewport_hud.py` | Shared Studio/Player layout, transport, reasoning, scrolling, drag/resize and hit testing | F02, F03, F05–F08, F18 |
 | `src/native_tutorial/__init__.py` | Blender integration, clock/transport, draw handlers, modal routing, visual cues | F07, F10–F18; coordinates, not an excuse to couple features |
 | `src/native_tutorial/lesson.json`, `starter.py` | Built-in Phone Stand baseline fixture and geometry | F06–F10, F12–F16 |
@@ -93,11 +95,12 @@ The native builder invokes these existing pure-Python tests before packaging:
 | `puree_ui/test_teaching.py` | Script validity and meaningful teaching beats |
 | `puree_ui/test_player_hud.py` | HUD controls, overview and scaled layout |
 | `puree_ui/test_learner_isolation.py` | Source-level guards against teacher mutation, native compiler presence |
+| `puree_ui/test_teacher_presentation.py` | Camera targets and idle rule, Blender-look header/redo/select mode, toolbar slot estimate, read-only Next preview, focus writes only the view |
 
-Run all five from repository root, e.g.:
+Run all six from repository root, e.g.:
 
 ```bash
-for f in blender_native_tutorial/puree_ui/test_{playback_clock,guidance,teaching,player_hud,learner_isolation}.py; do
+for f in blender_native_tutorial/puree_ui/test_{playback_clock,guidance,teaching,player_hud,learner_isolation,teacher_presentation}.py; do
   python3 "$f" || exit 1
 done
 ```
@@ -109,7 +112,9 @@ These are necessary but insufficient. They do not prove GPU rendering, actual ge
 - [ ] Fresh install/update launches Library without crash or legacy duplicate panel; load files via buttons and drop; no exposed AI settings.
 - [ ] Phone Stand opens directly into a short final-model overview; select 01/02/03 and reselect same chapter; Play/Pause/Prev/Next/seek/speed and Library behave as specified.
 - [ ] All three fabrication-oriented decisions have matching readable rationale; ordinary operations remain quiet; actual visible selection, drag and geometry result agree.
-- [ ] Tool arrow points to a valid region/cue in Object and Edit Mode; geometry arrow, spotlight and bubble are visible, legible and do not unnecessarily cover learner workspace.
+- [ ] Tool arrow points to a valid region/cue in Object and Edit Mode; in Edit Mode the framed toolbar slot sits on the named tool's button (check default and changed UI scale, Retina, scrolled toolbar); geometry arrow, spotlight and bubble are visible, legible and do not unnecessarily cover learner workspace.
+- [ ] Teacher demonstration reads like Blender: Object → Tab → Edit Mode header, select-mode key and icons, toolbar click or key cap, modal header value with axis line, Adjust Last Operation panel. The learner's own mode, tool and header are unchanged.
+- [ ] Chapter start and first-visit Next stops reframe smoothly once; orbiting, zooming or modeling during or shortly before a move is never overridden.
 - [ ] First viewing: narration finishes, local Next appears on important cues and continues the same decision. Replay and reopen: acknowledged cues do not block; no Next in main HUD.
 - [ ] Long narration finishes without truncation or overlap. Camera/focus does not prevent independent learner interaction.
 - [ ] **Critical isolation test:** start a lesson, jump to decision 03, create a learner Cube in Object Mode, change its dimensions and name, jump to 01, replay, pause, switch Library and reopen. Cube and edits remain. Repeat with an existing mesh in Edit Mode (add geometry, select, change tool, Undo); verify topology, active selection/mode, scene and Undo history are not overwritten by teacher playback.
@@ -121,8 +126,8 @@ Use the built-in Phone Stand as a stable regression fixture; do not casually rep
 
 ## Known gaps — not approved feature removals
 
-- Exact per-icon toolbar hitboxes and true mouse-event replay are not implemented. Current visual cue is region-level and generated, not a recording.
-- Safe selective camera framing during a learner's own modeling is still unresolved.
+- Per-icon toolbar positions are estimated, not read from Blender; true mouse-event replay is not implemented. Gestures and Blender-look headers are generated imitations, not recordings.
+- The learner's mode is never switched automatically; the tutorial only suggests Tab. Camera framing relies on an input heuristic (pass-through events) that needs desktop validation.
 - STEP-to-native reconstruction is limited to the operation and selector whitelist. Current dimensional comparison is not shape equivalence, fabrication validation, or original feature history recovery.
 - Pure Python and source checks are not proof of real Blender/macOS execution. v1.16.1 has code changes committed, but no independent desktop pass reported for the complete baseline.
 - Previous generated lessons may retain older design reasoning; re-generation is needed for the revised prompt. Do not automatically overwrite them.

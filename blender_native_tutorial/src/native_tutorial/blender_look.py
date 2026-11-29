@@ -1,0 +1,133 @@
+"""Blender-native presentation vocabulary for the teacher reference. Pure.
+
+The teacher's demonstration should read like Blender itself: mode and
+select-mode headers, modal header text with the live value, axis constraint
+colour, and an "Adjust Last Operation" panel. These are drawn imitations of
+Blender's UI around actual native-operator results; nothing here runs an
+operator, changes the learner's mode, or claims to be a recording.
+"""
+import math
+
+OPERATOR_TITLES={
+    'mesh.extrude_region_move':'Extrude Region and Move',
+    'mesh.bevel':'Bevel',
+    'mesh.inset':'Inset Faces',
+    'transform.translate':'Move',
+    'transform.rotate':'Rotate',
+    'transform.resize':'Resize',
+    'mesh.subdivide':'Subdivide',
+    'mesh.intersect_boolean':'Intersect (Boolean)',
+}
+SELECT_MODES=('VERT','EDGE','FACE')
+SELECT_KEYS={'VERT':'1','EDGE':'2','FACE':'3'}
+SELECT_LABELS={'VERT':'Vertex','EDGE':'Edge','FACE':'Face'}
+# Blender default theme axis colours (approximate).
+AXIS_COLORS={'X':(1.,.21,.32,1.),'Y':(.55,.86,0.,1.),'Z':(.16,.56,1.,1.)}
+# Blender default theme colours used for the teacher mesh (approximate).
+THEME={
+    'header':(.19,.19,.19,.96),'header_text':(.90,.90,.90,1),
+    'button':(.33,.33,.33,1),'button_active':(.28,.45,.70,1),
+    'panel':(.16,.16,.16,.94),'field':(.33,.33,.33,1),'label':(.80,.80,.80,1),
+    'solid':(.62,.62,.62),'wire':(0.,0.,0.,.85),'select':(1.,.48,0.,1.),
+    'face_select':(1.,.65,0.,.30),'vertex':(0.,0.,0.,1.),
+}
+
+
+def select_mode(selector):
+    if selector in ('highest_edges','all_edges'):return 'EDGE'
+    if selector=='all_verts':return 'VERT'
+    return 'FACE'
+
+
+def _f(v):return format(float(v),'.4f')
+
+
+def constraint_axis(step):
+    op=step.get('operator');args=step.get('args',{})
+    if op=='mesh.extrude_region_move':return 'Z'
+    if op=='transform.rotate':return args.get('orient_axis','Z')
+    if op=='transform.translate':
+        v=args.get('value',[0,0,0])
+        nonzero=[a for a,x in zip('XYZ',v) if abs(float(x))>1e-9]
+        return nonzero[0] if len(nonzero)==1 else None
+    return None
+
+
+def header_text(step,t):
+    """Blender-style modal header at operator progress t (0..1)."""
+    op=step.get('operator');a=step.get('args',{});t=max(0.,min(1.,t))
+    if op=='mesh.extrude_region_move':
+        d=float(a['distance'])*t
+        return f'D: {_f(d)} ({_f(d)}) along global Z'
+    if op=='mesh.bevel':
+        return f"Width: {_f(float(a['offset'])*t)}   Segments: {a.get('segments',1)}   Profile: 0.5000"
+    if op=='mesh.inset':
+        return f"Thickness: {_f(float(a['thickness'])*t)}   Depth: {_f(float(a.get('depth',0))*t)}"
+    if op=='transform.translate':
+        v=[float(x)*t for x in a['value']];axis=constraint_axis(step)
+        if axis:return f"D: {_f(v['XYZ'.index(axis)])} along global {axis}"
+        return 'Dx: '+_f(v[0])+'  Dy: '+_f(v[1])+'  Dz: '+_f(v[2])
+    if op=='transform.rotate':
+        return f"Rot: {math.degrees(float(a['angle'])*t):.2f}°  along global {a.get('orient_axis','Z')}"
+    if op=='transform.resize':
+        v=[1+(float(x)-1)*t for x in a['value']]
+        return 'Scale X: '+_f(v[0])+'  Y: '+_f(v[1])+'  Z: '+_f(v[2])
+    return OPERATOR_TITLES.get(op,'Operation')
+
+
+def redo_rows(step):
+    """Rows of Blender's 'Adjust Last Operation' panel for this operator."""
+    op=step.get('operator');a=step.get('args',{})
+    if op=='mesh.extrude_region_move':
+        return [('Move X','0 m'),('Y','0 m'),('Z',format(float(a['distance']),'g')+' m'),('Orientation','Global')]
+    if op=='mesh.bevel':
+        return [('Affect','Edges'),('Width Type','Offset'),('Width',format(float(a['offset']),'g')+' m'),('Segments',str(a.get('segments',1)))]
+    if op=='mesh.inset':
+        return [('Thickness',format(float(a['thickness']),'g')+' m'),('Depth',format(float(a.get('depth',0)),'g')+' m')]
+    if op=='transform.translate':
+        return [(k,format(float(v),'g')+' m') for k,v in zip(('Move X','Y','Z'),a['value'])]
+    if op=='transform.rotate':
+        return [('Angle',format(math.degrees(float(a['angle'])),'.1f')+'°'),('Axis',a.get('orient_axis','Z'))]
+    if op=='transform.resize':
+        return [(k,format(float(v),'g')) for k,v in zip(('Scale X','Y','Z'),a['value'])]
+    if op=='mesh.subdivide':
+        return [('Number of Cuts',str(a.get('number_cuts',1)))]
+    if op=='mesh.intersect_boolean':
+        return [('Operation',str(a.get('operation','DIFFERENCE')).title()),('Solver','Exact')]
+    return []
+
+
+def learner_mode_hint(mode):
+    """Follow-along prompt; the learner switches mode themselves (F17)."""
+    if mode=='EDIT_MESH':return ''
+    if mode=='OBJECT':return 'To follow along: select your mesh and press Tab for Edit Mode.'
+    return 'To follow along, return to a mesh in Edit Mode (Tab).'
+
+
+# --- Toolbar slot estimate ---------------------------------------------------
+# Blender draws the single-column toolbar with ToolSelectPanelHelper: each tool
+# (or tool group) is one button of scale_y 1.75 UI units; separators start a new
+# aligned column. These constants are an ESTIMATE that must be checked on the
+# desktop; callers fall back to region-level guidance when unsupported.
+UI_UNIT=20.
+BUTTON_UNITS=1.75
+TOP_PAD=6.
+SEPARATOR_GAP=8.
+SINGLE_COLUMN_MAX=80.
+
+
+def toolbar_slot(entries,tool_id,ui_scale,region_width):
+    """Return (offset_from_top, height) in pixels for a tool's button, or None.
+
+    entries: toolbar items in order; None for a separator, otherwise a tuple of
+    tool idnames sharing one button (a tool group)."""
+    if not tool_id or ui_scale<=0 or region_width/ui_scale>SINGLE_COLUMN_MAX:return None
+    h=UI_UNIT*BUTTON_UNITS*ui_scale;y=TOP_PAD*ui_scale;started=False
+    for entry in entries:
+        if entry is None:
+            if started:y+=SEPARATOR_GAP*ui_scale
+            continue
+        started=True
+        if tool_id in entry:return y,h
+        y+=h
+    return None

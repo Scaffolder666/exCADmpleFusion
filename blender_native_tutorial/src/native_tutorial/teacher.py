@@ -4,9 +4,9 @@ import sys
 import subprocess
 import tempfile
 from pathlib import Path
-from mathutils import Vector
+from mathutils import Vector, Matrix
 import time
-from . import engine
+from . import engine, camera, blender_look
 
 TOOL_IDS={
     'mesh.extrude_region_move':'builtin.extrude_region',
@@ -26,6 +26,13 @@ class Teacher:
         self.audio_dir=None;self.audio_file=None;self.audio_phase=None;self.audio_error=None
         self.focus_key=None;self.focus_from=None;self.focus_to=None;self.focus_time=0
         self.tool_id=None
+        # Displayed teacher state (drawn imitation of Blender's headers only).
+        self.teacher_mode='OBJECT';self.select_mode='VERT';self.prev_select_mode='VERT'
+        self.mode_switch_key=None;self.select_switch_key=None
+        self.learner_input_at=None;self.focus_area=None;self.focus_last=None
+    def note_learner_input(self):
+        self.learner_input_at=time.monotonic()
+        if self.focus_to is not None:self.focus_to=None
     def target(self,window_id,area_id):
         for win in bpy.context.window_manager.windows:
             if win.as_pointer()!=window_id:continue
@@ -93,10 +100,57 @@ class Teacher:
                 self.audio_error=str(exc);self.audio_phase='failed';return False
         return False
     def focus_pending(self):
-        return False
+        return self.focus_to is not None
+
+    def request_focus(self,key,center,distance,normal,area):
+        """Smoothly frame a referent once per key, only when the learner is idle.
+
+        Only the viewport's RegionView3D is changed (view, not model data):
+        no object, mode, selection, tool or Undo entry is touched."""
+        if key==self.focus_key:return
+        self.focus_key=key
+        now=time.monotonic()
+        if not camera.may_refocus(now,self.learner_input_at):return
+        view=area.spaces.active.region_3d
+        rot=view.view_rotation.copy()
+        if view.view_perspective=='PERSP':
+            eye=camera.eye_direction(normal,tuple(rot@Vector((0,0,1))))
+            forward=-Vector(eye);x=forward.cross(Vector((0,0,1)))
+            if x.length>1e-6:
+                x.normalize();z=Vector(eye);y=z.cross(x)
+                rot=Matrix((x,y,z)).transposed().to_quaternion()
+        self.focus_from=(view.view_location.copy(),float(view.view_distance),view.view_rotation.copy())
+        self.focus_to=(Vector(center),float(distance),rot)
+        self.focus_time=now;self.focus_area=area.as_pointer();self.focus_last=None
+
+    def step_focus(self):
+        if self.focus_to is None:return
+        found=self.target(self.window_id,self.focus_area) if self.window_id else None
+        if not found:self.focus_to=None;return
+        view=found[1].spaces.active.region_3d
+        if self.focus_last is not None:
+            loc,dist,rot=self.focus_last
+            # The learner moved the view meanwhile: give it back immediately.
+            if (view.view_location-loc).length>1e-4 or abs(view.view_distance-dist)>1e-4 or rot.rotation_difference(view.view_rotation).angle>1e-3:
+                self.focus_to=None;return
+        t=camera.ease((time.monotonic()-self.focus_time)/camera.FOCUS_SECONDS)
+        (l0,d0,r0),(l1,d1,r1)=self.focus_from,self.focus_to
+        view.view_location=l0.lerp(l1,t)
+        view.view_distance=d0+(d1-d0)*t
+        view.view_rotation=r0.slerp(r1,t)
+        self.focus_last=(view.view_location.copy(),float(view.view_distance),view.view_rotation.copy())
+        found[1].tag_redraw()
+        if t>=1.:self.focus_to=None
+
+    def gesture_duration(self):
+        key=getattr(self,'gesture_key',None)
+        if not key:return .85
+        if key[1]=='TOOL':return 1.4+(.9 if key==self.mode_switch_key else 0.)
+        if key[1]=='SELECT':return .85+(.7 if key==self.select_switch_key else 0.)
+        return .85
 
     def gesture_progress(self):
-        return min(1.,max(0.,(time.monotonic()-getattr(self,'gesture_since',0.))/.85))
+        return min(1.,max(0.,(time.monotonic()-getattr(self,'gesture_since',0.))/self.gesture_duration()))
 
     def leave(self):
         self.stop_voice()
@@ -136,6 +190,7 @@ class Teacher:
         if not hasattr(self,'lesson_bounds'):self.lesson_bounds=self.bounds(lesson)
         self._display(frame,('overview',),self.lesson_bounds,area)
         self.step=-1;self.applied=True;self.tool_active=False
+        self.teacher_mode='OBJECT'
         area.tag_redraw()
         return {'index':-1,'stage':'OVERVIEW','step':{'frames':[frame]}}
 
@@ -145,6 +200,13 @@ class Teacher:
         key=(p['index'],p['stage'])
         if key!=self.gesture_key:
             self.gesture_key=key;self.gesture_since=time.monotonic()
+            # Demonstrate Blender's own mode and select-mode switches once.
+            if self.teacher_mode!='EDIT':
+                self.teacher_mode='EDIT';self.mode_switch_key=(p['index'],'TOOL') if p['stage']=='TOOL' else None
+            wanted=blender_look.select_mode(step.get('select'))
+            if p['stage']=='SELECT' and wanted!=self.select_mode:
+                self.prev_select_mode=self.select_mode
+                self.select_mode=wanted;self.select_switch_key=key
         self.tool_id=TOOL_IDS.get(step['operator'])
         # The learner owns the real active tool. Never switch it or inject input.
         self.tool_active=False

@@ -31,7 +31,7 @@ from bpy.props import EnumProperty, FloatProperty
 from gpu_extras.batch import batch_for_shader
 from bpy_extras.view3d_utils import location_3d_to_region_2d
 from mathutils import Vector
-from . import engine, viewport_hud, follow_session, teacher, guidance, teaching, attention
+from . import engine, viewport_hud, follow_session, teacher, guidance, teaching, attention, camera, blender_look
 TOUR=guidance.Tour()
 TEACHER=teacher.Teacher()
 import bmesh
@@ -181,6 +181,7 @@ def _time_set(t):
     S['attention_key']=None;S['attention_visible_since']=None;S['attention_quiet_since']=None
     TEACHER.stop_voice()
     TEACHER.last_fraction=-1;TEACHER.step=None;TEACHER.focus_key=None;TEACHER.gesture_key=None
+    TEACHER.focus_to=None;TEACHER.teacher_mode='OBJECT'
     S['teacher_seek']=True
     S['elapsed']=max(0.0,min(float(t),engine.total_seconds(S['lesson'])))
     S['playing']=False
@@ -255,6 +256,9 @@ def _tick():
     if was_compiling and S['worker'] is None:_redraw()
     if S.get('studio_mode'):
         return .1
+    if S.get('studio_player') and S['hud_open']:
+        try:TEACHER.step_focus()
+        except Exception:TEACHER.focus_to=None
     if S.get('studio_player') and S['hud_open'] and S['lesson'] and S.get('overview_active'):
         try:
             p=TEACHER.overview(S['lesson'],S['window_id'],S['area_id'])
@@ -292,7 +296,10 @@ def _tick():
             TEACHER.update(pos,S['window_id'],S['area_id'],focus_override=focus)
             S['teacher_seek']=False
             if S['playing']:
-                if (beat and S.get('attention_visible_since') is None) or TEACHER.focus_pending() or (pos['stage']=='SELECT' and TEACHER.gesture_progress()<1.):
+                _request_teacher_focus(pos,decision,beat)
+                # The demonstration gesture starts once the view has arrived.
+                if TEACHER.focus_pending():TEACHER.gesture_since=time.monotonic()
+                if (beat and S.get('attention_visible_since') is None) or TEACHER.focus_pending() or (pos['stage'] in ('TOOL','SELECT') and TEACHER.gesture_progress()<1.):
                     S['last_tick']=time.monotonic()
                     _redraw();return .035
                 TEACHER.narrate(pos,float(bpy.context.window_manager.excadmple_speed),
@@ -359,6 +366,59 @@ def _tick():
         _slider_sync()
         _redraw()
     return .035
+
+
+def _request_teacher_focus(pos,decision,beat):
+    """F14: frame a chapter at its start, or a referent at a first-visit Next stop.
+
+    Never more than once per key, never while the learner is navigating or
+    modeling (see camera.may_refocus and Teacher.step_focus)."""
+    if TEACHER.scene is None:return
+    lesson=S['lesson']
+    if pos['index']==decision['start'] and pos['stage'] in ('TOOL','SELECT'):
+        key=('chapter',decision['id']);kind='chapter'
+    elif (beat and beat.get('confirm') and beat.get('target') in ('geometry','result')
+          and TOUR.would_wait(teaching.cue_key(decision,beat),decision['id'])):
+        key=('cue',teaching.cue_key(decision,beat));kind='detail'
+    else:return
+    if key==TEACHER.focus_key:return
+    found=TEACHER.target(S['window_id'],S['area_id'])
+    if not found:return
+    if kind=='chapter':
+        first=lesson['steps'][decision['start']]['frames'][0]
+        last=lesson['steps'][decision['end']]['frames'][-1]
+        model=first['vertices']+last['vertices'];frame=first
+    else:
+        frame=pos['step']['frames'][-1 if beat.get('target')=='result' else 0]
+        model=frame['vertices']
+    target=camera.focus_target(model,camera.selection_points(frame),kind,tuple(TEACHER.offset))
+    if target:TEACHER.request_focus(key,target[0],target[1],camera.selection_normal(frame),found[1])
+
+
+def _gesture_phase(p):
+    """Sub-phase of the teacher's demonstration: MODE/TOOL or SELECTMODE/SELECT."""
+    stage=p['stage'];key=(p['index'],stage)
+    if TEACHER.gesture_key!=key:return stage,0.
+    elapsed=TEACHER.gesture_progress()*TEACHER.gesture_duration()
+    if stage=='TOOL':
+        if key==TEACHER.mode_switch_key:
+            if elapsed<.9:return 'MODE',elapsed/.9
+            elapsed-=.9
+        return 'TOOL',min(1.,elapsed/1.4)
+    if stage=='SELECT':
+        if key==TEACHER.select_switch_key:
+            if elapsed<.7:return 'SELECTMODE',elapsed/.7
+            elapsed-=.7
+        return 'SELECT',min(1.,elapsed/.85)
+    return stage,1.
+
+
+def _shown_modes(p):
+    """Teacher mode and select mode as currently demonstrated."""
+    phase,t=_gesture_phase(p) if p else ('',1.)
+    edit=not S.get('overview_active') and TEACHER.teacher_mode=='EDIT' and not (phase=='MODE' and t<.6)
+    sel=getattr(TEACHER,'prev_select_mode','VERT') if phase=='SELECTMODE' and t<.6 else TEACHER.select_mode
+    return ('EDIT' if edit else 'OBJECT'),sel
 
 
 def _redraw():
@@ -641,18 +701,29 @@ def _draw_teacher_gesture():
             q=project([(first['vertices'][edge[0]][k]+first['vertices'][edge[1]][k])/2 for k in range(3)])
             if q is not None:targets.append(q)
     if not targets:targets=[start]
-    frac=p['fraction'];label='';click=False
-    if stage=='TOOL':
-        # The dedicated tool callout identifies the panel and shortcut.
-        # Avoid a duplicate floating label over the geometry.
-        return
+    frac=p['fraction'];label='';click=False;key=None
+    phase,pt=_gesture_phase(p)
+    rest=start+Vector((34,-30))
+    if phase=='MODE':
+        # Blender's own first move: Object Mode -> Tab -> Edit Mode.
+        pos=rest;click=pt>.45;key='Tab';label='Edit Mode'
+    elif phase=='TOOL':
+        tool_anchor,native,_,slot=_teacher_tool_anchor(ctx,step)
+        shortcut=step.get('shortcut','')
+        if slot:
+            # Move to the tool button and click it, as a teacher would.
+            pos=rest.lerp(tool_anchor+Vector((-slot[2]*.45,0)),camera.ease(pt*1.35))
+            click=pt>.78;label=step.get('tool','Tool')
+        else:
+            pos=rest;click=pt>.45;key=shortcut or 'F3';label=step.get('tool','Tool')
+    elif phase=='SELECTMODE':
+        mode=TEACHER.select_mode
+        pos=rest;click=pt>.45;key=blender_look.SELECT_KEYS[mode];label=blender_look.SELECT_LABELS[mode]+' select'
     elif stage=='SELECT':
-        t=min(.9999,TEACHER.gesture_progress())
+        t=min(.9999,pt)
         index=min(len(targets)-1,int(t*len(targets)))
         segment=t*len(targets)-index
-        tool_anchor,native,_=_teacher_tool_anchor(ctx,step)
-        if not native:tool_anchor+=Vector((min(220,max(100,region.width*.25)),0))
-        origin=targets[index-1] if index else tool_anchor
+        origin=targets[index-1] if index else rest
         pos=origin.lerp(targets[index],min(1.,segment*1.8))
         click=segment>=.55
         label='Select '+('edge' if first.get('selected_edges') and not first.get('selected_faces') else 'face / region')
@@ -688,18 +759,128 @@ def _draw_teacher_gesture():
             for k in (0.,1.5,3.):
                 _segments([(x+(rr+k)*math.cos(i*math.tau/32),y+(rr+k)*math.sin(i*math.tau/32)) for i in range(33)],col)
         _cursor(x,y,2.0,dark,(1,1,1,1))
-        lw=min(region.width-20,_measure(label,18)+22)
+        kw=_keycap_width(key) if key else 0
+        lw=min(region.width-20,_measure(label,18)+22+(kw+8 if key else 0))
         lx=max(8,min(region.width-lw-8,x+38));ly=max(8,min(region.height-34,y-62))
         _rect(lx-2,ly-2,lw+4,36,dark)
         _rect(lx,ly,lw,32,(1,1,1,1))
-        _font(lx+11,ly+9,label,18,dark)
+        if key:_keycap(lx+6,ly+3,key,click)
+        _font(lx+11+(kw+8 if key else 0),ly+9,label,18,dark)
     finally:gpu.state.blend_set('NONE')
+
+
+def _keycap_width(label):
+    return max(30,_measure(label,16)+18)
+
+
+def _keycap(x,y,label,pressed=False):
+    """A keyboard key, as in Blender screencast key overlays."""
+    w=_keycap_width(label);h=26;dy=-2 if pressed else 0
+    dark=(.04,.04,.05,1)
+    if not pressed:_rect(x,y-3,w,h,dark)
+    _rect(x-1.5,y+dy-1.5,w+3,h+3,dark)
+    _rect(x,y+dy,w,h,(.10,.46,.82,1) if pressed else (1,1,1,1))
+    _font(x+(w-_measure(label,16))/2,y+dy+7,label,16,(1,1,1,1) if pressed else dark)
+    return w
+
+
+def _usable_window(ctx):
+    region=ctx.region;W,H=region.width,region.height
+    left,bottom,right,top=12,12,W-12,H-12
+    for nr in ctx.area.regions:
+        if nr.width<=1 or nr.height<=1:continue
+        if nr.type=='TOOLS':left=max(left,nr.x+nr.width-region.x+10)
+        elif nr.type=='UI':right=min(right,nr.x-region.x-10)
+        elif nr.type in ('HEADER','TOOL_HEADER'):
+            ny=nr.y-region.y
+            if ny>H/2:top=min(top,ny-8)
+            elif ny+nr.height>0:bottom=max(bottom,ny+nr.height+8)
+    return left,bottom,right,top
+
+
+def _redo_rows(p):
+    if S.get('overview_active') or p['stage'] not in ('PARAMETER','WHY'):return []
+    return blender_look.redo_rows(p['step'])
+
+
+def _redo_rect(ctx,p):
+    rows=_redo_rows(p)
+    if not rows:return None
+    left,bottom,_,_=_usable_window(ctx)
+    return (left,bottom,280,40+len(rows)*28)
+
+
+def _draw_teacher_blender_ui():
+    """Blender-looking teacher headers: mode, select mode, modal header text
+    and 'Adjust Last Operation'. Drawn only; the learner's own Blender UI,
+    mode and tool are untouched."""
+    if not S['lesson'] or not getattr(TEACHER,'frame',None) or TEACHER.scene is None:return
+    ctx=bpy.context;region=ctx.region;theme=blender_look.THEME
+    p=None if S.get('overview_active') else engine.position(S['lesson'],S['elapsed'])
+    mode,sel_mode=_shown_modes(p)
+    dark=(.04,.04,.05,1)
+    gpu.state.blend_set('ALPHA')
+    try:
+        # 1. Teacher mode header above the reference model.
+        if not hasattr(TEACHER,'lesson_bounds'):return
+        lo,hi=TEACHER.lesson_bounds
+        top=[(lo[0]+hi[0])/2,(lo[1]+hi[1])/2,hi[2]]
+        q=location_3d_to_region_2d(region,ctx.space_data.region_3d,Vector(_reference_point(top)))
+        if q is not None:
+            label='Edit Mode' if mode=='EDIT' else 'Object Mode'
+            tw=_measure('Teacher',15)+16;mw=_measure(label,15)+34
+            total=tw+mw+(3*30+6 if mode=='EDIT' else 0)
+            x=max(8,min(region.width-total-8,q.x-total/2));y=max(8,min(region.height-40,q.y+36))
+            _rect(x-2,y-2,tw+4,30,dark);_rect(x,y,tw,26,(1,1,1,1))
+            _font(x+8,y+7,'Teacher',15,dark)
+            bx=x+tw+4
+            _rect(bx,y,mw,26,theme['header'])
+            _rect(bx+8,y+8,10,10,theme['select'] if mode=='EDIT' else theme['label'])
+            _font(bx+24,y+7,label+'  ▾',15,theme['header_text'])
+            if mode=='EDIT':
+                sx=bx+mw+6
+                for i,m in enumerate(blender_look.SELECT_MODES):
+                    cx=sx+i*30
+                    _rect(cx,y,29,26,theme['button_active'] if m==sel_mode else theme['button'])
+                    ink=(1,1,1,1)
+                    if m=='VERT':_rect(cx+11,y+9,7,7,ink)
+                    elif m=='EDGE':_segments([(cx+8,y+7),(cx+21,y+19)],ink);_segments([(cx+8,y+8),(cx+21,y+20)],ink)
+                    else:_rect(cx+8,y+7,13,12,ink)
+        if p is None:return
+        # 2. Modal header text while the operator runs (Blender shows it in the header).
+        if p['stage']=='OPERATE' and mode=='EDIT':
+            t=max(0.,min(1.,(p['fraction']-.32)/(.79-.32)))
+            text=blender_look.OPERATOR_TITLES.get(p['step']['operator'],'')+'    '+blender_look.header_text(p['step'],t)
+            left,_,right,top_y=_usable_window(ctx)
+            w=min(right-left,_measure(text,16)+_measure('Teacher',14)+44)
+            y=top_y-74
+            _rect(left,y,w,30,theme['header'])
+            _rect(left+6,y+5,_measure('Teacher',14)+12,20,(1,1,1,1))
+            _font(left+12,y+9,'Teacher',14,dark)
+            _font(left+_measure('Teacher',14)+30,y+8,text,16,theme['header_text'])
+        # 3. Adjust Last Operation panel after confirming.
+        rect=_redo_rect(ctx,p)
+        if rect and mode=='EDIT':
+            x,y,w,h=rect;rows=_redo_rows(p)
+            _rect(x,y,w,h,theme['panel'])
+            _rect(x,y+h-30,w,30,theme['header'])
+            _font(x+10,y+h-21,'▾  '+blender_look.OPERATOR_TITLES.get(p['step']['operator'],'Operation'),15,theme['header_text'])
+            tag=_measure('Teacher',13)+12
+            _rect(x+w-tag-6,y+h-25,tag,20,(1,1,1,1));_font(x+w-tag,y+h-20,'Teacher',13,dark)
+            for i,(name,value) in enumerate(rows):
+                ry=y+h-30-(i+1)*28+4
+                _font(x+w*.42-_measure(name,14)-8,ry+6,name,14,theme['label'])
+                _rect(x+w*.42,ry,w*.55,22,theme['field'])
+                _font(x+w*.42+(w*.55-_measure(value,14))/2,ry+6,value,14,theme['header_text'])
+    finally:
+        gpu.state.blend_set('NONE')
 
 
 def _draw_viewport_pixels():
     if _hud_target(bpy.context):S['callout_button']=None;S['attention_overlay']=None
     _draw_2d()
     if _hud_target(bpy.context) and not S.get('studio_mode') and S.get('studio_player'):
+        _draw_teacher_blender_ui()
         _draw_teacher_gesture()
     _draw_hud()
     if _hud_target(bpy.context) and bpy.context.region.type=='WINDOW':
@@ -811,6 +992,10 @@ def _batch(kind,positions,color):
     if not positions:return
     vertices=[_reference_point(p) for p in positions]
     shader=_shader()
+    if kind=='POINTS':
+        # Point size is only honoured by the point shader on some GPU backends.
+        try:shader=gpu.shader.from_builtin('POINT_UNIFORM_COLOR')
+        except Exception:pass
     batch=batch_for_shader(shader,kind,{'pos':vertices})
     shader.bind()
     opacity=FOLLOW.opacity if S.get('puree_open') else 1.
@@ -824,19 +1009,38 @@ def _draw_3d():
         frame=getattr(TEACHER,'frame',None)
         if frame is None:return
         p=engine.position(S['lesson'],S['elapsed'])
-        p=dict(p,frame=frame)
-        solid,selected,edges=engine.triangles(frame)
         # All vertices are native Blender operation results; no model data
-        # or Undo entries are inserted in the learner scene.
+        # or Undo entries are inserted in the learner scene. Only the look
+        # imitates Blender's own Object/Edit Mode display.
+        mode,sel_mode=_shown_modes(p)
+        edit=mode=='EDIT'
+        phase,t=_gesture_phase(p)
+        selecting=edit and p['stage']!='TOOL' and (p['stage']!='SELECT' or (phase=='SELECT' and t>.55))
+        mesh=_teacher_mesh(frame)
+        theme=blender_look.THEME
         gpu.state.blend_set('ALPHA');gpu.state.depth_test_set('LESS_EQUAL');gpu.state.depth_mask_set(True)
         try:
-            _batch('TRIS',solid,(.31,.55,.65,1))
-            selecting=not S.get('overview_active') and p['stage']!='TOOL' and (p['stage']!='SELECT' or TEACHER.gesture_progress()>.55)
-            _batch('TRIS',selected,(.95,.64,.24,1) if selecting else (.31,.55,.65,1))
+            _draw_shaded(mesh,theme['solid'])
             gpu.state.depth_mask_set(False)
-            _batch('LINES',edges,(.12,.20,.25,1))
-            if selecting:
-                _batch('LINES',[v for a,b in frame.get('selected_edges',[]) if a<len(frame['vertices']) and b<len(frame['vertices']) for v in (frame['vertices'][a],frame['vertices'][b])],(1,.72,.24,1))
+            if selecting:_batch('TRIS',mesh['selected'],theme['face_select'])
+            if edit:
+                _batch('LINES',mesh['edges'],theme['wire'])
+                verts=frame['vertices']
+                if selecting:
+                    _batch('LINES',[v for a,b in frame.get('selected_edges',[]) if a<len(verts) and b<len(verts) for v in (verts[a],verts[b])],theme['select'])
+                if sel_mode=='VERT':
+                    gpu.state.point_size_set(5)
+                    _batch('POINTS',verts[:20000],theme['vertex'])
+                    if selecting:
+                        chosen={i for a,b in frame.get('selected_edges',[]) for i in (a,b)}
+                        _batch('POINTS',[verts[i] for i in chosen if i<len(verts)],theme['select'])
+                    gpu.state.point_size_set(1)
+                axis=blender_look.constraint_axis(p['step'])
+                if p['stage']=='OPERATE' and axis:
+                    c=engine.selected_centroid(p['step']['frames'][0])
+                    span=max(1.,max(TEACHER.lesson_bounds[1][i]-TEACHER.lesson_bounds[0][i] for i in range(3))) if hasattr(TEACHER,'lesson_bounds') else 4.
+                    d=[0.,0.,0.];d['XYZ'.index(axis)]=span*3
+                    _batch('LINES',[[c[i]-d[i] for i in range(3)],[c[i]+d[i] for i in range(3)]],blender_look.AXIS_COLORS[axis])
         finally:
             gpu.state.depth_mask_set(True);gpu.state.depth_test_set('NONE');gpu.state.blend_set('NONE')
         return
@@ -864,6 +1068,40 @@ def _draw_3d():
         gpu.state.depth_mask_set(True)
         gpu.state.depth_test_set('NONE')
         gpu.state.blend_set('NONE')
+
+
+_MESH_CACHE={}
+
+
+def _teacher_mesh(frame):
+    """Triangles and per-triangle normals of a native snapshot, cached per frame."""
+    key=(id(S['lesson']),id(frame),len(frame['vertices']))
+    if _MESH_CACHE.get('key')!=key:
+        import numpy as np
+        solid,selected,edges=engine.triangles(frame)
+        tris=np.array(solid+selected,dtype=np.float32).reshape(-1,3)
+        tri=tris.reshape(-1,3,3)
+        normals=np.cross(tri[:,1]-tri[:,0],tri[:,2]-tri[:,0])
+        normals/=np.maximum(np.linalg.norm(normals,axis=1,keepdims=True),1e-12)
+        _MESH_CACHE.clear()
+        _MESH_CACHE.update(key=key,tris=tris,normals=normals,selected=selected,edges=edges)
+    return _MESH_CACHE
+
+
+def _draw_shaded(mesh,base):
+    """Solid-mode style shading: grey, lit from the viewer like Blender's studio light."""
+    import numpy as np
+    if not len(mesh['tris']):return
+    rv3d=bpy.context.space_data.region_3d
+    eye=rv3d.view_rotation@Vector((0,0,1))
+    light=np.array((eye+Vector((0,0,.6))).normalized(),dtype=np.float32)
+    shade=.34+.66*np.abs(mesh['normals']@light)
+    rgb=np.repeat(shade[:,None]*np.array(base,dtype=np.float32),3,axis=0)
+    colors=np.concatenate([rgb,np.ones((len(rgb),1),dtype=np.float32)],axis=1)
+    pos=mesh['tris']+np.array(tuple(TEACHER.offset),dtype=np.float32)
+    shader=gpu.shader.from_builtin('SMOOTH_COLOR')
+    batch=batch_for_shader(shader,'TRIS',{'pos':pos,'color':colors})
+    shader.bind();batch.draw(shader)
 
 
 def _rect(x,y,w,h,color):
@@ -1024,8 +1262,29 @@ def _draw_2d():
         gpu.state.blend_set('NONE')
 
 
+def _toolbar_entries(ctx):
+    """Edit Mode toolbar order from Blender's own tool definitions (read-only)."""
+    cached=S.get('toolbar_entries')
+    if cached is not None:return cached
+    entries=[]
+    try:
+        from bl_ui.space_toolsystem_common import ToolSelectPanelHelper
+        cls=ToolSelectPanelHelper._tool_class_from_space_type('VIEW_3D')
+        for item in cls.tools_from_context(ctx,mode='EDIT_MESH'):
+            if item is None:entries.append(None)
+            elif type(item) is tuple:entries.append(tuple(getattr(i,'idname','') for i in item if i is not None))
+            else:entries.append((getattr(item,'idname',''),))
+    except Exception:entries=[]
+    S['toolbar_entries']=entries
+    return entries
+
+
 def _teacher_tool_anchor(ctx,step):
-    """Read-only region anchor; never activate or guess a native button."""
+    """Read-only toolbar anchor; never activates a native tool.
+
+    Returns (point, native, (lo, hi), slot). slot is the ESTIMATED rectangle of
+    this tool's button (blender_look.toolbar_slot) or None, in which case the
+    whole toolbar region is indicated."""
     region=ctx.region
     tools=next((r for r in ctx.area.regions if r.type=='TOOLS' and r.width>1),None)
     # Mesh tools are not present in the Object Mode toolbar. In that case
@@ -1034,9 +1293,24 @@ def _teacher_tool_anchor(ctx,step):
         x=max(6,min(region.width-20,tools.x+tools.width-region.x+6))
         lo=max(12,tools.y-region.y)
         hi=min(region.height-12,tools.y+tools.height-region.y)
+        slot=None
+        found=blender_look.toolbar_slot(_toolbar_entries(ctx),TEACHER.tool_id,
+                                        ctx.preferences.system.ui_scale,tools.width)
+        if found:
+            offset,height=found
+            try:
+                top=tools.view2d.view_to_region(0,-offset,clip=False)[1]
+                bottom=tools.view2d.view_to_region(0,-offset-height,clip=False)[1]
+            except Exception:
+                top=tools.height-offset;bottom=top-height
+            dy=tools.y-region.y
+            top+=dy;bottom+=dy
+            if lo<=bottom and top<=hi:
+                slot=(tools.x-region.x,bottom,tools.width,top-bottom)
+                return Vector((slot[0]+slot[2],(bottom+top)/2)),True,(lo,hi),slot
         if hi>lo:
-            return Vector((x,(lo+hi)/2)),True,(lo,hi)
-    return Vector((24,max(44,region.height-100))),False,None
+            return Vector((x,(lo+hi)/2)),True,(lo,hi),None
+    return Vector((24,max(44,region.height-100))),False,None,None
 
 
 def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
@@ -1105,12 +1379,18 @@ def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
         if right-left<120:left,right=12,W-12
         if top-bottom<100:bottom,top=12,H-12
         if tool_target:
-            target_point,native,extent=_teacher_tool_anchor(ctx,step)
+            target_point,native,extent,slot=_teacher_tool_anchor(ctx,step)
             # Anchor the exact teacher tool tile, not an invented native hitbox.
             tx=max(left,min(right-150,target_point.x+8));ty=max(bottom+30,min(top-30,target_point.y))
             chipw=min(250,max(115,right-tx));ch0=62
             chip=(tx,ty-ch0/2,chipw,ch0)
-            if native:
+            if slot:
+                # Pulsing frame around the (estimated) tool button. The native
+                # button is drawn over its interior by the toolbar region.
+                sx,sy,sw,sh=slot;b=3+2*pulse
+                for xx,yy,ww,hh in [(sx-b,sy-b,sw+2*b,b),(sx-b,sy+sh,sw+2*b,b),(sx-b,sy,b,sh),(sx+sw,sy,b,sh)]:
+                    _rect(xx,yy,ww,hh,accent)
+            elif native:
                 lo,hi=extent
                 _rect(target_point.x-3,lo,4,hi-lo,accent)
                 _rect(target_point.x-3,lo,15,4,accent)
@@ -1132,8 +1412,10 @@ def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
         caption=beat.get('caption','') or beat.get('speech','')
         if tool_target:
             shortcut=step.get('shortcut','')
-            where='Mesh Edit Mode · Toolbar' if native else 'Mesh Edit Mode · F3 search'
+            where='Edit Mode toolbar' if native else 'Edit Mode · toolbar or F3 search'
             caption=where+(' · '+shortcut if shortcut else '')+('. '+caption if caption else '.')
+            hint=blender_look.learner_mode_hint(ctx.mode)
+            if hint:caption+=' '+hint
         elif offscreen:
             caption='Target is outside the visible area. Orbit or pan to inspect it. '+caption
         lines=_wrap(caption,max(12,int((cw-26)/(8.5 if compact else 9.5))),4 if compact else 8)
@@ -1141,7 +1423,7 @@ def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
         ch=(48+len(lines)*21 if compact else 64+len(lines)*25)+(53 if button else 0)
         panel=None
         if _hud_target(ctx) and S['hud']:panel,_,_=S['hud'].layout(W,H,_hud_state())
-        obstacles=[r for r in (panel,chip) if r]
+        obstacles=[r for r in (panel,chip,_redo_rect(ctx,p)) if r]
         cx,cy,cw,ch=attention.best_bubble((ax,ay),(cw,ch),(left,bottom,right,top),obstacles)
         bx=max(cx,min(cx+cw,ax));by=max(cy,min(cy+ch,ay))
         # Callout is drawn after the HUD so the local Next cannot be hidden
@@ -1348,6 +1630,17 @@ class EXCAD_OT_import(bpy.types.Operator):
             self.report({'ERROR'},str(e));return {'CANCELLED'}
 
 
+_PASSIVE_EVENTS={'MOUSEMOVE','INBETWEEN_MOUSEMOVE','TIMER','TIMER0','TIMER1','TIMER2',
+                 'TIMER_JOBS','TIMER_AUTOSAVE','TIMER_REPORT','TIMERREGION','NONE',
+                 'WINDOW_DEACTIVATE','ACTIONZONE_AREA','ACTIONZONE_REGION'}
+
+
+def _note_learner_event(event):
+    """The learner is navigating or modeling: the teacher must not move the view."""
+    if event.type not in _PASSIVE_EVENTS and event.value!='NOTHING':
+        TEACHER.note_learner_input()
+
+
 class EXCAD_OT_open_floating(bpy.types.Operator):
     bl_idname='view3d.excad_native_floating_player'
     bl_label='exCADmple: Open Floating Player'
@@ -1435,6 +1728,7 @@ class EXCAD_OT_open_floating(bpy.types.Operator):
             if any(r.type in ('UI','TOOLS','HEADER','TOOL_HEADER') and r.width>1 and r.height>1
                    and r.x<=event.mouse_x<r.x+r.width and r.y<=event.mouse_y<r.y+r.height
                    for r in area.regions):
+                _note_learner_event(event)
                 return {'PASS_THROUGH'}
         # The contextual Next is owned by its local callout, not the player HUD.
         if event.type=='LEFTMOUSE':
@@ -1455,6 +1749,7 @@ class EXCAD_OT_open_floating(bpy.types.Operator):
         # Modeling events are the learner's own input. The reference has no
         # object, mode, selection or tool state to reset, so playback can continue.
         if consumed or previous_hover!=self.hud.hover:area.tag_redraw()
+        if not consumed:_note_learner_event(event)
         return {'RUNNING_MODAL'} if consumed else {'PASS_THROUGH'}
 
     def cancel(self,context):
