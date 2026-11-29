@@ -155,13 +155,14 @@ class PlayerHUD:
         if state.get('speaking'):time_label+='  ·  Speaking'
         add(time_label,(x+10,y+111,w-20,20))
         add('',(x+10,y+98,w-20,13),'SEEK',clamp(elapsed/total,0,1))
+        guiding=state.get('guide_waiting',False)
         running=state.get('playing') or state.get('autoplay')
         labels=[('‹ Prev','PREVIOUS'),('Ⅱ Pause' if running else '▶ Play','PAUSE' if running else 'PLAY'),
-                ('Next ›','NEXT'),('↻ Repeat','REPEAT')]
+                ('Next ›','GUIDE_NEXT' if guiding else 'NEXT'),('↻ Repeat','REPEAT')]
         bw=(w-28)/4
         for i,(label,action) in enumerate(labels):
-            add(label,(x+10+i*bw,y+60,bw-3,32),action,enabled=action in ('PLAY','PAUSE') or state.get('ready',False))
-        add('Design walkthrough',(x+10,y+24,w-115,30),role='status')
+            add(label,(x+10+i*bw,y+60,bw-3,32),action,selected=action=='GUIDE_NEXT',enabled=action in ('PLAY','PAUSE') or state.get('ready',False))
+        add('Look at the highlight, then click Next' if guiding else 'Design walkthrough',(x+10,y+24,w-115,30),role='status')
         add(f"{state.get('speed',1):g}x",(x+w-100,y+24,90,30),'SPEED')
         status=state.get('error') or ('Waiting for your operation' if state.get('waiting') else state.get('feedback') or state.get('status',''))
         add(status,(x+10,y+3,w-30,18),role='status')
@@ -194,7 +195,7 @@ class PlayerHUD:
                 continue
             if action and action not in ('MOVE','RESIZE'):
                 hot=self.hover is not None and contains(item['rect'],*self.hover)
-                bg=(.20,.38,.45,1) if selected else (.24,.26,.29,1)
+                bg=(.12,.46,.71,1) if action=='GUIDE_NEXT' else (.20,.38,.45,1) if selected else (.24,.26,.29,1)
                 if hot and enabled: bg=(.33,.39,.43,1) if not selected else (.25,.51,.59,1)
                 if not enabled: bg=(.17,.18,.20,1)
                 rect(a,b,c,d,bg)
