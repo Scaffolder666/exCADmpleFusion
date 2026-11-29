@@ -5,7 +5,7 @@ import subprocess
 import json
 from pathlib import Path
 from . import native_tutorial as backend, studio_store, studio_jobs
-bl_info={'name':'exCAMple Native','version':(1,8,0),'blender':(4,2,0),'category':'3D View'}
+bl_info={'name':'exCAMple Native','version':(1,9,0),'blender':(4,2,0),'category':'3D View'}
 _picker=None
 _current_job=None
 _notice=''
@@ -93,7 +93,7 @@ class EXCAM_FH_drop(bpy.types.FileHandler):
     bl_import_operator='view3d.excam_drop'
     bl_file_extensions='.step;.stp;.txt;.json'
     @classmethod
-    def poll_drop(cls,context):return bool(context.area and context.area.type=='VIEW_3D' and not backend.S['hud_open'])
+    def poll_drop(cls,context):return bool(context.area and context.area.type=='VIEW_3D' and (not backend.S['hud_open'] or backend.S.get('studio_mode')))
 
 def _open_player(context,ident):
     entry=studio_store.get(ident)
@@ -101,16 +101,24 @@ def _open_player(context,ident):
     if backend.S['worker'] is not None:raise RuntimeError('Wait for the current tutorial to finish loading.')
     result=bpy.ops.view3d.excad_native_import('EXEC_DEFAULT',filepath=entry['lesson'])
     if 'FINISHED' not in result:raise RuntimeError('Could not load tutorial.')
-    backend.S['hud_open']=False
-    backend.S['hud_token']+=1
-    if backend.S['hud']:backend.S['hud'].reset_input()
-    result=bpy.ops.view3d.excad_native_floating_player('EXEC_DEFAULT')
-    if 'CANCELLED' in result:raise RuntimeError('Could not open player.')
+    backend.TEACHER.leave()
+    backend.FOLLOW.set_mode('WATCH')
+    backend.S['studio_mode']=False
     backend.S['studio_player']=True
+    if backend.S['hud_open'] and backend._hud_target(context):
+        backend.S['hud'].scroll=0;backend.S['hud'].last_active=None
+        backend.S['visible']=True
+        if backend.S['lesson'] is None and backend.S['worker'] is None:
+            backend.S['autoplay']=False
+            backend._begin_compile()
+    else:
+        backend.S['hud_open']=False;backend.S['hud_token']+=1
+        result=bpy.ops.view3d.excad_native_floating_player('EXEC_DEFAULT')
+        if 'CANCELLED' in result:raise RuntimeError('Could not open player.')
     if context.area and context.area.type=='VIEW_3D':
         context.area.spaces.active.show_region_ui=False
-    backend._frame_workspace()
     backend._redraw()
+
 
 def _on_ready(ident,window_id,area_id):
     global _current_job,_notice
@@ -172,50 +180,61 @@ class EXCAM_OT_clear_context(bpy.types.Operator):
         context.window_manager.excam_context_path=''
         return {'FINISHED'}
 
+def _studio_state():
+    wm=bpy.context.window_manager
+    entry=studio_store.get(_current_job) if _current_job else None
+    status=_notice
+    if entry and not status:status=entry.get('message','')
+    return {'studio':True,'model':Path(wm.excam_model_path).name if wm.excam_model_path else '',
+            'context':Path(wm.excam_context_path).name if wm.excam_context_path else '',
+            'busy':bool(studio_jobs.jobs or _picker),
+            'entries':[{'id':e['id'],'title':e['title']} for e in studio_store.entries()
+                       if e.get('status')=='ready' and e.get('lesson')],
+            'status':status}
+
+def _studio_action(context,area,region,action,value):
+    global _notice
+    try:
+        with context.temp_override(area=area,region=region):
+            if action=='STUDIO_MODEL':bpy.ops.view3d.excam_choose('INVOKE_DEFAULT',kind='MODEL')
+            elif action=='STUDIO_CONTEXT':bpy.ops.view3d.excam_choose('INVOKE_DEFAULT',kind='CONTEXT')
+            elif action=='STUDIO_CLEAR':bpy.ops.view3d.excam_clear_context()
+            elif action=='STUDIO_UPLOAD':bpy.ops.view3d.excam_upload()
+            elif action=='STUDIO_PLAY':_open_player(bpy.context,value)
+    except Exception as exc:_notice=str(exc)
+    _redraw()
+
+class EXCAM_OT_studio(bpy.types.Operator):
+    bl_idname='view3d.excam_open_studio'
+    bl_label='exCAMple: Open Tutorial Library'
+    def execute(self,context):
+        try:
+            backend.TEACHER.leave()
+            backend.S['studio_mode']=True
+            backend.S['studio_player']=True
+            backend.S['studio_state']=_studio_state
+            backend.S['studio_action']=_studio_action
+            backend.S['playing']=False;backend.S['autoplay']=False;backend.S['visible']=False
+            result=bpy.ops.view3d.excad_native_floating_player('EXEC_DEFAULT')
+            if 'CANCELLED' in result:return {'CANCELLED'}
+            context.area.spaces.active.show_region_ui=False
+            return {'FINISHED'}
+        except Exception as exc:self.report({'ERROR'},str(exc));return {'CANCELLED'}
+
 class EXCAM_PT_studio(bpy.types.Panel):
     bl_idname='EXCAM_PT_native_studio'
-    bl_label='exCAMple · Tutorial Studio'
+    bl_label='exCAMple'
     bl_space_type='VIEW_3D'
     bl_region_type='UI'
     bl_category='exCAMple'
-    @classmethod
-    def poll(cls,context):
-        return not (backend.S['hud_open'] and backend.S.get('area_id')==context.area.as_pointer())
     def draw(self,context):
-        import textwrap
-        l=self.layout;wm=context.window_manager
-        box=l.box()
-        box.label(text='Upload Model',icon='IMPORT')
-        row=box.row()
-        row.enabled=not studio_jobs.jobs and not _picker
-        row.operator('view3d.excam_choose',text='Load STEP Model',icon='FILE_FOLDER').kind='MODEL'
-        if wm.excam_model_path:box.label(text=Path(wm.excam_model_path).name,icon='CHECKMARK')
-        row=box.row(align=True);row.enabled=not studio_jobs.jobs and not _picker
-        row.operator('view3d.excam_choose',text='Context (Optional)',icon='FILE_TEXT').kind='CONTEXT'
-        if wm.excam_context_path:
-            row.operator('view3d.excam_clear_context',text='',icon='X')
-            box.label(text=Path(wm.excam_context_path).name,icon='CHECKMARK')
-        row=box.row();row.enabled=bool(wm.excam_model_path) and not studio_jobs.jobs and not _picker
-        row.scale_y=1.4;row.operator('view3d.excam_upload',text='Upload',icon='EXPORT')
-        entry=studio_store.get(_current_job) if _current_job else None
-        if entry:
-            status=entry.get('status','')
-            box.label(text={'generating':'Generating tutorial…','compiling':'Preparing playback…','error':'Upload failed','draft':'Generation incomplete','analyzed':'Generation incomplete'}.get(status,status.title()),icon='TIME' if studio_jobs.jobs else 'INFO')
-            if not studio_jobs.jobs:
-                for line in textwrap.wrap(entry.get('message',''),35)[:6]:box.label(text=line)
-        if _notice:
-            for line in textwrap.wrap(_notice,35)[:6]:box.label(text=line,icon='INFO')
-        l.separator()
-        l.label(text='Tutorial Library',icon='BOOKMARKS')
-        for item in studio_store.entries():
-            if item.get('status')!='ready' or not item.get('lesson'):continue
-            row=l.row()
-            row.enabled=not studio_jobs.jobs
-            row.operator('view3d.excam_play',text=item['title'],icon='PLAY').entry_id=item['id']
+        self.layout.operator('view3d.excam_open_studio',text='Open Tutorial Library',icon='WINDOW')
 
-CLASSES=(EXCAM_OT_choose,EXCAM_OT_drop,EXCAM_FH_drop,EXCAM_OT_upload,EXCAM_OT_play,EXCAM_OT_clear_context,EXCAM_PT_studio)
+CLASSES=(EXCAM_OT_choose,EXCAM_OT_drop,EXCAM_FH_drop,EXCAM_OT_upload,EXCAM_OT_play,EXCAM_OT_clear_context,EXCAM_OT_studio,EXCAM_PT_studio)
 def register():
     backend.register(include_panel=False)
+    backend.S['studio_state']=_studio_state
+    backend.S['studio_action']=_studio_action
     for name in ('excam_model_path','excam_context_path'):
         setattr(bpy.types.WindowManager,name,bpy.props.StringProperty(options={'SKIP_SAVE'}))
     for cls in CLASSES:bpy.utils.register_class(cls)
@@ -229,3 +248,4 @@ def unregister():
     for name in ('excam_model_path','excam_context_path'):
         if hasattr(bpy.types.WindowManager,name):delattr(bpy.types.WindowManager,name)
     backend.unregister()
+    backend.S.pop('studio_state',None);backend.S.pop('studio_action',None)
