@@ -100,7 +100,7 @@ transform.resize {"value":[x,y,z]} (scale factors);
 mesh.subdivide {"number_cuts": integer 1-4};\nmesh.intersect_boolean {"cutter_center":[x,y,z],"cutter_size":[x,y,z],"operation":"DIFFERENCE" or "UNION" or "INTERSECT"} (closed cube operand, target is unselected mesh).
 Selectors: top_face, bottom_face, front_face, back_face, left_face, right_face,
 all_faces, all_verts, all_edges, highest_edges. Cube and plane start at size 2.
-Use normalized target geometry with longest axis 4 Blender units. Explain tool selection and geometry choices in each step; keep notes concise and identify assumptions. If the
+Use normalized target geometry with longest axis 4 Blender units. For each step include teaching {"emphasis":"key" or "routine", "focus":"detail" or "overview"}. Mark a step key when it introduces an unfamiliar tool, consequential geometric choice, nonobvious parameter, or functional constraint. Explain why such choices matter; use short how instructions for routine repetitive actions. Choose detail for localized selection, cuts, or edge work; overview for proportions and overall form. Assign longer nominal durations to key decisions and shorter durations to routine actions. Identify assumptions. The player holds the view until both narration and operation complete. If the
 target cannot be plausibly reconstructed using these operations, return a
 description of the limitation and steps as an empty array. Do not fabricate
 an executable reconstruction or claim geometry matches the STEP."""
