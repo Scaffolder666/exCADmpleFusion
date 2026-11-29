@@ -1,12 +1,14 @@
 """Build/install the Blender-only extension, replacing the experimental Puree extension."""
 import argparse
 import sys
+import os
+import getpass
 import shutil
 import subprocess
 import tempfile
 from pathlib import Path
 HERE=Path(__file__).resolve().parent
-VERSION='1.7.0'
+VERSION='1.8.0'
 
 def run(*args):
     print('+',' '.join(map(str,args)),flush=True)
@@ -16,10 +18,21 @@ def main():
     p=argparse.ArgumentParser()
     p.add_argument('--install',action='store_true')
     p.add_argument('--blender')
+    p.add_argument('--configure-gemini',action='store_true',help='Save Gemini API key locally, outside the repository')
     p.add_argument('--with-step',action='store_true',help='Install isolated STEP reader in ~/.excam-step using binary packages only')
     args=p.parse_args()
     blender=Path(args.blender or shutil.which('blender') or '/Applications/Blender.app/Contents/MacOS/Blender').expanduser()
     if not blender.is_file():raise SystemExit('Cannot find Blender; use --blender.')
+    if args.configure_gemini:
+        key=getpass.getpass('Gemini API key (hidden input): ').strip()
+        if not key:raise SystemExit('No key entered.')
+        path=Path.home()/'.config'/'exCAMple'/'gemini_api_key'
+        path.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
+        fd,temp=tempfile.mkstemp(prefix='.gemini-',dir=path.parent)
+        with os.fdopen(fd,'w',encoding='utf8') as stream:stream.write(key+'\n')
+        os.chmod(temp,0o600)
+        os.replace(temp,path)
+        print('Gemini API key saved locally.')
     if args.with_step:
         venv=Path.home()/'.excam-step'
         python=venv/'bin'/'python'
@@ -38,7 +51,7 @@ def main():
                         ignore=shutil.ignore_patterns('__pycache__','*.pyc','*.log'))
         (stage/'blender_manifest.toml').write_text('''schema_version = "1.0.0"
 id = "excam_puree"
-version = "1.7.0"
+version = "1.8.0"
 name = "exCAMple Native"
 tagline = "Interactive design reasoning in Blender"
 maintainer = "exCAMple research prototype"
