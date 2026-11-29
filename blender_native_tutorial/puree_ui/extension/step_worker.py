@@ -83,13 +83,12 @@ def ai_draft(summary,context,out):
     import re
     if not re.fullmatch(r'gemini-[a-zA-Z0-9.-]+',model):raise ValueError('Invalid Gemini model identifier')
     endpoint='https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent'
-    system="""You are an expert Blender modeling instructor. From the B-rep summary
-propose a plausible reconstruction using a restricted set of real Blender operations.
+    system="""You are a design reasoning instructor. Teach how to design this artifact, not how to operate Blender. Infer a plausible design strategy from geometry and optional context, then demonstrate it with a restricted set of native operations. Group consecutive operations that serve the same design decision; a chapter is NOT a tool or a single modeling operation.
 Never claim original design history, never output executable code. Return JSON with
 format "excadmple.native-ops.v1", title, description, base {"kind":"cube"} or
-{"kind":"plane"}, steps array (1-20). Every step has unique id, title, tool,
+{"kind":"plane"}, decisions array and steps array (1-20). Each decision has unique id, title framed as a design goal, reasoning (a concise explanation of functional purpose, constraint, tradeoff or consequence, max 1800 characters), source "ai-inferred" or "context-supported", and step_ids (ordered IDs of the operations serving this goal). The ordered decisions must partition every operation exactly once in execution order. Explain only meaningful design decisions; do not narrate tool names, commands or clicks. Every step has unique id, title, tool,
 shortcut, mode "EDIT_MESH", select, operator, args, duration (2-120 seconds),
-tool_why (why this tool), selection_why (why this geometry), how (specific action),\nwhy (design consequence), and why_source "ai-inferred" for inferred explanations.
+Use tool and shortcut only as internal visual guidance metadata; omit tool_why, selection_why, how and why unless needed for legacy compatibility. Reasoning belongs to decisions.
 Available operators and arguments:
 mesh.extrude_region_move {"distance": number} (global Z);
 mesh.bevel {"offset": positive number,"segments": integer 1-16};
@@ -100,7 +99,7 @@ transform.resize {"value":[x,y,z]} (scale factors);
 mesh.subdivide {"number_cuts": integer 1-4};\nmesh.intersect_boolean {"cutter_center":[x,y,z],"cutter_size":[x,y,z],"operation":"DIFFERENCE" or "UNION" or "INTERSECT"} (closed cube operand, target is unselected mesh).
 Selectors: top_face, bottom_face, front_face, back_face, left_face, right_face,
 all_faces, all_verts, all_edges, highest_edges. Cube and plane start at size 2.
-Use normalized target geometry with longest axis 4 Blender units. For each step include teaching {"emphasis":"key" or "routine", "focus":"detail" or "overview"}. Mark a step key when it introduces an unfamiliar tool, consequential geometric choice, nonobvious parameter, or functional constraint. Explain why such choices matter; use short how instructions for routine repetitive actions. Choose detail for localized selection, cuts, or edge work; overview for proportions and overall form. Assign longer nominal durations to key decisions and shorter durations to routine actions. Identify assumptions. The player holds the view until both narration and operation complete. If the
+Use normalized target geometry with longest axis 4 Blender units. For each step include teaching {"emphasis":"key" or "routine", "focus":"detail" or "overview"}. Mark key only for a consequential design choice, not for a new tool. Group routine operations silently in their parent design decision. Choose detail for localized selection, cuts, or edge work; overview for proportions and overall form. Assign short nominal durations to operations (2–6 seconds); narration is only at the end of each decision. Identify assumptions. The player holds the view until both narration and operation complete. If the
 target cannot be plausibly reconstructed using these operations, return a
 description of the limitation and steps as an empty array. Do not fabricate
 an executable reconstruction or claim geometry matches the STEP."""
