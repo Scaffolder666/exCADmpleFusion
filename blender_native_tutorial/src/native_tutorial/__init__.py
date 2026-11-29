@@ -640,13 +640,16 @@ def _draw_teacher_gesture():
     if not targets:targets=[start]
     frac=p['fraction'];label='';click=False
     if stage=='TOOL':
-        pos=start+Vector((-48.,36.))
-        label=step.get('tool','Native tool')+(' · '+step['shortcut'] if step.get('shortcut') else '')
+        # The dedicated tool callout identifies the panel and shortcut.
+        # Avoid a duplicate floating label over the geometry.
+        return
     elif stage=='SELECT':
         t=min(.9999,TEACHER.gesture_progress())
         index=min(len(targets)-1,int(t*len(targets)))
         segment=t*len(targets)-index
-        origin=targets[index-1] if index else start+Vector((-48.,36.))
+        tool_anchor,native,_=_teacher_tool_anchor(ctx,step)
+        if not native:tool_anchor+=Vector((min(220,max(100,region.width*.25)),0))
+        origin=targets[index-1] if index else tool_anchor
         pos=origin.lerp(targets[index],min(1.,segment*1.8))
         click=segment>=.55
         label='Select '+('edge' if first.get('selected_edges') and not first.get('selected_faces') else 'face / region')
@@ -891,7 +894,7 @@ def _wrap(value,width=47,lines=3):
 
 def _draw_2d():
     if not _view_is_target() or S['explore'] or S.get('overview_active'):return
-    if (S.get('puree_open') or S['hud_open']) and (not FOLLOW.callouts or PREVIEW is not None):return
+    if not S.get('studio_player') and (S.get('puree_open') or S['hud_open']) and (not FOLLOW.callouts or PREVIEW is not None):return
     p=engine.position(S['lesson'],S['elapsed'])
     step=p['step'];frame=p['frame'];stage=p['stage']
     if S.get('studio_player') and getattr(TEACHER,'frame',None):
@@ -986,10 +989,28 @@ def _draw_2d():
         gpu.state.blend_set('NONE')
 
 
+def _teacher_tool_anchor(ctx,step):
+    """Read-only region anchor; never activate or guess a native button."""
+    region=ctx.region
+    tools=next((r for r in ctx.area.regions if r.type=='TOOLS' and r.width>1),None)
+    # Mesh tools are not present in the Object Mode toolbar. In that case
+    # show an explicitly separate teacher cue instead of pointing at a wrong icon.
+    if tools and ctx.mode=='EDIT_MESH' and TEACHER.tool_id:
+        x=max(6,min(region.width-20,tools.x+tools.width-region.x+6))
+        lo=max(12,tools.y-region.y)
+        hi=min(region.height-12,tools.y+tools.height-region.y)
+        if hi>lo:
+            return Vector((x,(lo+hi)/2)),True,(lo,hi)
+    return Vector((24,max(44,region.height-100))),False,None
+
+
 def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
     """The teacher points, speaks and waits at the same visible referent."""
     ctx=bpy.context
     beat=S.get('teaching_beat')
+    scripted=bool(beat)
+    if not beat and stage=='TOOL':
+        beat={'target':'tool','title':step.get('tool','Native operation'),'caption':'','confirm':False}
     if not beat or TEACHER.scene is None:return
     if not (S['playing'] or TOUR.waiting or TEACHER.voice_active()):return
     target=beat.get('target','none')
@@ -1033,13 +1054,30 @@ def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
             if 0<=i<len(verts):
                 q=location_3d_to_region_2d(region,ctx.space_data.region_3d,Vector(_reference_point(verts[i])))
                 if q:projected.append(q)
-        tool=target=='tool' and TEACHER.tool_active
-        tools=next((r for r in ctx.area.regions if r.type=='TOOLS' and r.width>1),None) if tool else None
-        if tools:
-            tx=max(0,min(W-20,tools.x+tools.width-region.x))
-            _rect(tx+5,0,max(0,W-tx-5),H,shade)
-            _rect(tx+2,0,4,H,accent)
-            ax=tx+7;ay=max(50,min(H-50,H*.72))
+        tool_target=target=='tool'
+        tools=False
+        chip=None
+        if tool_target:
+            target_point,tools,extent=_teacher_tool_anchor(ctx,step)
+            ax,ay=target_point
+            if tools:
+                # A bracket marks the actual visible toolbar REGION, not a
+                # fabricated coordinate for the individual tool button.
+                lo,hi=extent
+                _rect(ax-3,lo,4,hi-lo,accent)
+                _rect(ax-3,lo,15,4,accent)
+                _rect(ax-3,hi-4,15,4,accent)
+            else:
+                # The user's current mode may not expose the relevant tool.
+                # This small teacher cue is visibly not part of Blender's toolbar.
+                cw0=min(220,max(100,W*.25))
+                ch0=58
+                chip=(ax,ay-ch0/2,cw0,ch0)
+                _rect(*chip,(.065,.13,.18,.98))
+                _rect(ax,ay-ch0/2,4,ch0,accent)
+                _font(ax+11,ay+8,'Teacher tool · Edit Mode',16,accent)
+                _font(ax+11,ay-15,step.get('tool','Native operation')[:24],17,ink)
+                ax+=cw0
         else:
             if projected:
                 lx=min(q.x for q in projected)-20;ly=min(q.y for q in projected)-20
@@ -1053,11 +1091,11 @@ def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
             ax=max(12,min(W-12,ax));ay=max(12,min(H-12,ay))
         cw=min(475,max(200,W-32));title=beat.get('title') or step.get('title','')
         caption=beat.get('caption','')
-        if tools and caption:caption=step.get('tool','Tool')+' · Blue active tool. '+caption
-        elif tools:caption='Selected native Blender tool.'
-        elif target=='tool':
+        if tool_target:
             shortcut=step.get('shortcut','')
-            caption=step.get('tool','Native operation')+('  ·  '+shortcut if shortcut else '')+('. '+caption if caption else '')
+            where='Mesh Edit Mode · Toolbar area' if tools else 'Mesh Edit Mode · F3 tool search'
+            caption=where+(' · '+shortcut if shortcut else '')+('. '+caption if caption else '.')
+            if not tools:caption+=' Your active tool stays unchanged.'
         lines=_wrap(caption,max(15,int((cw-26)/9.5)),8)
         button=bool(TOUR.waiting)
         ch=64+len(lines)*25+(53 if button else 0)
@@ -1065,7 +1103,7 @@ def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
         panel=None
         if _hud_target(ctx) and S['hud']:panel,_,_=S['hud'].layout(W,H,_hud_state())
         candidates=[(ax+42,ay-ch/2),(ax-cw-42,ay-ch/2),(ax-cw/2,ay+48),(ax-cw/2,ay-ch-48)]
-        if tools:candidates=[(ax+48,ay-ch/2),(ax+48,H-ch-22),(ax+48,22)]
+        if tool_target:candidates=[(ax+48,ay-ch/2),(ax+48,H-ch-22),(ax+48,22),(ax-cw-42,ay-ch/2)]
         def overlap(x,y):
             if not panel:return 0
             px,py,pw,ph=panel
@@ -1073,8 +1111,9 @@ def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
         candidates=[(max(10,min(W-cw-10,x)),max(10,min(H-ch-10,y))) for x,y in candidates]
         cx,cy=min(candidates,key=lambda q:overlap(*q)*100+abs(q[0]+cw/2-ax)+abs(q[1]+ch/2-ay))
         bx=max(cx,min(cx+cw,ax));by=max(cy,min(cy+ch,ay))
-        # Toolbar cue points to the region boundary, never a guessed icon.
-        if tools or target!='tool':pointer(ax,ay,bx,by)
+        # The arrow points to the visible panel boundary or the explicit
+        # teacher tool chip, and never to a guessed native button.
+        pointer(ax,ay,bx,by)
         _rect(cx-2,cy-2,cw+4,ch+4,(.02,.03,.04,.85))
         _rect(cx,cy,cw,ch,(.09,.11,.14,.99))
         _rect(cx,cy+ch-4,cw,4,accent)
