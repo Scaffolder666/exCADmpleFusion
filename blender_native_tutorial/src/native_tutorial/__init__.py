@@ -31,7 +31,8 @@ from bpy.props import EnumProperty, FloatProperty
 from gpu_extras.batch import batch_for_shader
 from bpy_extras.view3d_utils import location_3d_to_region_2d
 from mathutils import Vector
-from . import engine, viewport_hud, follow_session, teacher
+from . import engine, viewport_hud, follow_session, teacher, guidance
+TOUR=guidance.Tour()
 TEACHER=teacher.Teacher()
 import bmesh
 from .starter import practice_mesh
@@ -150,6 +151,7 @@ def _play():
         _begin_compile()
         return
     if S['elapsed']>=engine.total_seconds(S['lesson']):
+        TOUR.repeat()
         S['elapsed']=0.0;TEACHER.step=None
     current=engine.position(S['lesson'],S['elapsed'])['index']
     if not S['included'][current]:
@@ -171,6 +173,7 @@ def _time_set(t):
     FOLLOW.waiting=False
     FOLLOW.index=-1
     if not S['lesson']:return
+    TOUR.clear()
     TEACHER.stop_voice()
     TEACHER.last_fraction=-1;TEACHER.step=None;TEACHER.focus_key=None
     S['teacher_seek']=True
@@ -272,6 +275,11 @@ def _tick():
         except Exception:speed=1
         old=engine.position(S['lesson'],S['elapsed'])
         if S.get('studio_player') and S['hud_open']:
+            chapters=engine.design_decisions(S['lesson'])
+            decision=chapters[engine.decision_index(S['lesson'],old['index'])]
+            gate=TOUR.check(old,decision)
+            if gate:
+                _redraw();return .035
             waiting=TEACHER.voice_pending() or TEACHER.focus_pending()
             S['elapsed']=engine.advance_with_voice(S['lesson'],S['elapsed'],delta*speed,waiting)
         else:S['elapsed']=min(engine.total_seconds(S['lesson']),S['elapsed']+delta*speed)
@@ -515,7 +523,7 @@ def _hud_state():
             'speed':float(bpy.context.window_manager.excadmple_speed),
             'title':str(spec.get('title','Design steps')),
             'steps':chapters, 'included':S['included'],
-            'speaking':TEACHER.voice_active(),
+            'speaking':TEACHER.voice_active(), 'guide_waiting':bool(TOUR.waiting),
             'status':S['status'], 'error':S['error'],
             'mode':FOLLOW.mode,'waiting':FOLLOW.waiting,'completed':sorted(FOLLOW.completed),
             'skipped':sorted(FOLLOW.skipped),'feedback':FOLLOW.feedback,
@@ -557,13 +565,21 @@ def _draw_viewport_pixels():
 def _hud_action(context,area,region,action,value):
     """UI dispatch runs only inside Blender's main-thread modal operator."""
     try:
-        if action=='LIBRARY' and S.get('studio_player'):
+        if action=='GUIDE_NEXT' and TOUR.waiting:
+            key=TOUR.acknowledge()
+            if key and S.get('guide_save'):
+                try:S['guide_save'](key)
+                except Exception as exc:S['status']='Guidance progress could not be saved: '+str(exc)
+            S['last_tick']=time.monotonic()
+        elif action=='LIBRARY' and S.get('studio_player'):
+            TOUR.clear()
             TEACHER.leave()
             S['playing']=False;S['autoplay']=False;S['visible']=False;FOLLOW.waiting=False
             S['studio_mode']=True;S['hud'].scroll=0;S['hud'].last_active=None
         elif S.get('studio_mode') and action!='CLOSE':
             if S.get('studio_action'):S['studio_action'](context,area,region,action,value)
         elif action=='CLOSE':
+            TOUR.clear()
             TEACHER.leave()
             S['studio_mode']=False
             S['hud_open']=False
@@ -595,6 +611,7 @@ def _hud_action(context,area,region,action,value):
             shift={'NEXT':1,'PREVIOUS':-1,'REPEAT':0}[action]
             target=max(0,min(len(chapters)-1,index+shift))
             running=S['playing']
+            if action=='REPEAT':TOUR.repeat()
             _jump_to_step(chapters[target]['start'])
             if running or action=='REPEAT':_play()
         elif action=='INCLUDE':
@@ -804,33 +821,64 @@ def _draw_2d():
 
 
 def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
-    """Visual attention cues only: native active tool, actual selected geometry."""
-    accent=(.34,.71,.91,1)
+    """Nonmodal spotlight in the viewport. Blender draws its real active tool."""
     ctx=bpy.context
-    live=bool(TEACHER.scene and ctx.window.scene==TEACHER.scene)
-    if not live:return
+    if not (TEACHER.scene and ctx.window.scene==TEACHER.scene):return
+    if not (S['playing'] or TOUR.waiting):return
+    region=ctx.region;W,H=region.width,region.height
+    accent=(.30,.79,1,1)
+    shade=(.015,.02,.035,.50 if TOUR.waiting else .25)
+    pulse=.5+.5*math.sin(time.monotonic()*5)
+    def spotlight(x,y,bw,bh):
+        x=max(0,min(W,x));y=max(0,min(H,y))
+        r=max(x,min(W,x+bw));t=max(y,min(H,y+bh))
+        for xx,yy,ww,hh in [(0,0,W,y),(0,t,W,H-t),(0,y,x,t-y),(r,y,W-r,t-y)]:
+            if ww>0 and hh>0:_rect(xx,yy,ww,hh,shade)
+        border=3+2*pulse
+        for xx,yy,ww,hh in [(x,y,r-x,border),(x,t-border,r-x,border),(x,y,border,t-y),(r-border,y,border,t-y)]:
+            if ww>0 and hh>0:_rect(xx,yy,ww,hh,accent)
+    def arrow(x,y):
+        # A filled, high-contrast arrow instead of a thin line.
+        _rect(x+24,y-4,64,8,accent)
+        shader=_shader()
+        batch=batch_for_shader(shader,'TRIS',{'pos':[(x,y),(x+28,y+14),(x+28,y-14)]})
+        shader.bind();shader.uniform_float('color',accent);batch.draw(shader)
     gpu.state.blend_set('ALPHA')
     try:
         if stage=='TOOL' and TEACHER.tool_active:
-            # Blender itself renders the exact selected tool button. We draw
-            # a directional cue to the real toolbar, never guess button coordinates.
-            region=ctx.region
             tools=next((r for r in ctx.area.regions if r.type=='TOOLS' and r.width>1),None)
             if tools:
-                tx=max(8,min(region.width-20,tools.x+tools.width-region.x+12))
-                ty=max(24,min(region.height-24,tools.y+tools.height/2-region.y))
-                pulse=.5+.5*math.sin(time.monotonic()*5)
-                c=(accent[0],accent[1],accent[2],.65+.35*pulse)
-                _line([(tx+28,ty),(tx,ty),(tx+11,ty+8),(tx,ty),(tx+11,ty-8)],c)
-                _rect(tx+28,ty-2,12,4,c)
+                tx=max(0,min(W-30,tools.x+tools.width-region.x))
+                # The native API exposes the region, not individual button rectangles.
+                # Leave toolbar visible and use its real blue active-tool highlight.
+                if TOUR.waiting:
+                    _rect(tx+5,0,max(0,W-tx-5),H,shade)
+                    _rect(tx+2,0,4,H,accent)
+                ty=max(40,min(H-40,tools.y+tools.height/2-region.y))
+                arrow(tx+10,ty)
         elif stage in ('SELECT','OPERATE','PARAMETER') and anchor:
             x,y=anchor.x,anchor.y
-            r=12+3*math.sin(time.monotonic()*5)
-            _line([(x-r,y-5),(x-r,y-r),(x-5,y-r)],accent)
-            _line([(x+5,y-r),(x+r,y-r),(x+r,y-5)],accent)
-            _line([(x+r,y+5),(x+r,y+r),(x+5,y+r)],accent)
-            _line([(x-5,y+r),(x-r,y+r),(x-r,y+5)],accent)
-            _line([(x+5,y-5),(x+15,y-22),(x+17,y-14),(x+24,y-14),(x+5,y-5)],accent)
+            if not (0<=x<=W and 0<=y<=H):return
+            frame=step['frames'][-1 if TEACHER.applied else 0]
+            ids=set()
+            for f in frame.get('selected_faces',[]):
+                if 0<=f<len(frame['faces']):ids.update(frame['faces'][f])
+            for e in frame.get('selected_edges',[]):ids.update(e)
+            projected=[]
+            for i in list(ids)[:4000]:
+                if 0<=i<len(frame['vertices']):
+                    q=location_3d_to_region_2d(region,ctx.space_data.region_3d,Vector(frame['vertices'][i]))
+                    if q:projected.append(q)
+            if projected:
+                lx=min(q.x for q in projected)-24;ly=min(q.y for q in projected)-24
+                rx=max(q.x for q in projected)+24;ry=max(q.y for q in projected)+24
+            else:lx,ly,rx,ry=x-40,y-40,x+40,y+40
+            if stage=='SELECT':spotlight(lx,ly,rx-lx,ry-ly)
+            else:
+                r=18+4*pulse
+                for xx,yy in [(x-r,y-r),(x+r-4,y-r),(x-r,y+r-4),(x+r-4,y+r-4)]:
+                    _rect(xx,yy,4,4,accent)
+            if rx+100<W:arrow(rx+6,y)
     finally:
         gpu.state.blend_set('NONE')
 
@@ -1136,6 +1184,7 @@ CLASSES=(EXCAD_OT_transport,EXCAD_OT_apply_step,EXCAD_OT_practice,EXCAD_OT_frame
 def _file_loaded(_dummy):
     global PREVIEW,OVERLAY
     TEACHER.__init__()
+    TOUR.clear()
     S['studio_mode']=False
     PREVIEW=None;OVERLAY=False;FOLLOW.reset()
     S['hud_open']=False;S['hud_token']+=1;S['hud']=None
