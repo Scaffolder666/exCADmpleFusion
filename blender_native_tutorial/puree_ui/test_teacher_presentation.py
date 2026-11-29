@@ -87,6 +87,24 @@ class WalkthroughTests(unittest.TestCase):
         t=Tour();self.assertEqual(t.check_key('d:a:TOOL','d'),'d:a:TOOL')
         t.acknowledge();self.assertIsNone(t.check_key('d:a:TOOL','d'))
 
+class SpokenEqualsShownTests(unittest.TestCase):
+    def test_card_shows_exactly_what_is_spoken(self):
+        step={'id':'a','tool':'Inset Faces','operator':'mesh.inset','shortcut':'I'}
+        beat=attention['presented_beat'](step,'TOOL',None)
+        spoken=attention['narration'](beat,True)
+        shown=' '.join([attention['display_text'](beat),attention['turn_text'](beat,True)])
+        self.assertEqual(spoken,shown)
+        self.assertIn('press I',spoken)
+        self.assertNotIn('Your turn',attention['narration'](beat,False))
+    def test_scripted_beat_shows_speech_not_caption(self):
+        beat={'speech':'Look at the rear face.','caption':'Different words','confirm':True}
+        self.assertEqual(attention['display_text'](beat),'Look at the rear face.')
+        self.assertEqual(attention['narration'](beat,True),'Look at the rear face. Take a look, then press Next.')
+    def test_silent_beat_shows_caption_says_nothing(self):
+        beat={'speech':'','caption':'Routine bevel.'}
+        self.assertEqual(attention['display_text'](beat),'Routine bevel.')
+        self.assertEqual(attention['narration'](beat,True),'')
+
 class BubbleTests(unittest.TestCase):
     def test_bubble_avoids_model_and_hud(self):
         model=(300,300,300,300);hud=(1100,0,500,1000)

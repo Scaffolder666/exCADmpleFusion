@@ -23,9 +23,34 @@ def presented_beat(step,stage,scripted):
     routine=step.get('teaching',{}).get('emphasis')=='routine'
     # Key operations become a first-visit walkthrough stop: the learner is
     # invited to pick the same tool (auto-continues) or press the local Next.
+    shortcut=step.get('shortcut','')
+    turn='Your turn: pick it in the toolbar'+(' or press '+shortcut if shortcut else '')+'.'
     return {'step_id':step.get('id',''),'phase':'TOOL','target':'tool','title':name,'caption':action,
-            'speech':'' if routine else 'Watch the '+name+' tool. '+action,
+            'speech':'' if routine else 'This is '+name+'. '+action,
+            'turn':'' if routine else turn,
             'confirm':not routine,'compact':routine,'generated_tool_cue':True}
+
+def turn_text(beat,will_wait):
+    """The spoken + shown invitation at a first-visit stop, else nothing."""
+    if not beat or not will_wait:return ''
+    return beat.get('turn') or 'Take a look, then press Next.'
+
+
+def narration(beat,will_wait):
+    """Exactly what is spoken; the card shows the same words (F15).
+
+    Silent beats (no speech) show their caption and say nothing."""
+    if not beat:return ''
+    speech=beat.get('speech','').strip()
+    if not speech:return ''
+    return ' '.join(t for t in (speech,turn_text(beat,will_wait)) if t)
+
+
+def display_text(beat):
+    """Card body: the spoken sentence when there is one, otherwise the caption."""
+    if not beat:return ''
+    return beat.get('speech','').strip() or beat.get('caption','')
+
 
 def minimum_dwell(beat):
     if not beat:return 0.

@@ -290,6 +290,10 @@ def _tick():
                 S['attention_key']=cue;S['attention_visible_since']=None;S['attention_quiet_since']=None
                 S['callout_button']=None
             S['teaching_beat']=beat
+            # Decide once per cue whether this is a first-visit stop, so the
+            # spoken words and the card text stay identical.
+            will_wait=bool(beat and beat.get('confirm') and TOUR.would_wait(teaching.cue_key(decision,beat),decision['id']))
+            S['beat_turn']=attention.turn_text(beat,will_wait) if beat and beat.get('speech','').strip() else ''
             S['intro_pending']=False
             # First make the relevant object visible. Narration begins only
             # after the view arrives, while the same referent remains highlighted.
@@ -305,7 +309,7 @@ def _tick():
                     S['last_tick']=time.monotonic()
                     _redraw();return .035
                 TEACHER.narrate(pos,float(bpy.context.window_manager.excadmple_speed),
-                                S['lesson'],text_override=beat.get('speech','') if beat else '')
+                                S['lesson'],text_override=attention.narration(beat,bool(S.get('beat_turn'))))
                 if TEACHER.audio_error:S['status']=TEACHER.audio_error
                 if TEACHER.voice_pending():
                     S['attention_quiet_since']=None;S['last_tick']=time.monotonic()
@@ -1156,11 +1160,12 @@ def _draw_3d():
         phase,t=_gesture_phase(p)
         selecting=edit and p['stage']!='TOOL' and (p['stage']!='SELECT' or (phase=='SELECT' and t>.55))
         mesh=_teacher_mesh(frame)
-        theme=blender_look.THEME
+        theme=_blender_theme()
         gpu.state.blend_set('ALPHA');gpu.state.depth_test_set('LESS_EQUAL');gpu.state.depth_mask_set(True)
         try:
-            _draw_shaded(mesh,theme['solid'])
+            _draw_shaded(mesh,theme['solid'],theme['light'])
             gpu.state.depth_mask_set(False)
+            if edit:_batch('TRIS',mesh['all'],theme['face'])
             if selecting:_batch('TRIS',mesh['selected'],theme['face_select'])
             if edit:
                 _batch('LINES',mesh['edges'],theme['wire'])
@@ -1168,7 +1173,7 @@ def _draw_3d():
                 if selecting:
                     _batch('LINES',[v for a,b in frame.get('selected_edges',[]) if a<len(verts) and b<len(verts) for v in (verts[a],verts[b])],theme['select'])
                 if sel_mode=='VERT':
-                    gpu.state.point_size_set(5)
+                    gpu.state.point_size_set(theme['vertex_size'])
                     _batch('POINTS',verts[:20000],theme['vertex'])
                     if selecting:
                         chosen={i for a,b in frame.get('selected_edges',[]) for i in (a,b)}
@@ -1223,18 +1228,45 @@ def _teacher_mesh(frame):
         normals=np.cross(tri[:,1]-tri[:,0],tri[:,2]-tri[:,0])
         normals/=np.maximum(np.linalg.norm(normals,axis=1,keepdims=True),1e-12)
         _MESH_CACHE.clear()
-        _MESH_CACHE.update(key=key,tris=tris,normals=normals,selected=selected,edges=edges)
+        _MESH_CACHE.update(key=key,tris=tris,normals=normals,selected=selected,edges=edges,all=solid+selected)
     return _MESH_CACHE
 
 
-def _draw_shaded(mesh,base):
-    """Solid-mode style shading: grey, lit from the viewer like Blender's studio light."""
+def _blender_theme():
+    """The learner's own Blender theme and viewport shading, so the teacher
+    looks like Blender itself; falls back to default-theme values."""
+    t=dict(blender_look.THEME);t['light']='STUDIO';t['vertex_size']=3*_dpi();t['face']=(0,0,0,.04)
+    try:
+        v3d=bpy.context.preferences.themes[0].view_3d
+        def rgba(name,alpha=None):
+            c=tuple(getattr(v3d,name))
+            return (c[0],c[1],c[2],c[3] if len(c)>3 and alpha is None else (alpha if alpha is not None else 1.))
+        t['wire']=rgba('wire_edit',1.);t['select']=rgba('edge_select',1.)
+        t['face_select']=rgba('face_select');t['face']=rgba('face')
+        t['vertex']=rgba('vertex',1.);t['vertex_size']=float(v3d.vertex_size)*_dpi()
+    except Exception:pass
+    try:
+        shading=bpy.context.space_data.shading
+        t['light']=shading.light
+        if shading.color_type=='SINGLE':t['solid']=tuple(shading.single_color)[:3]
+        else:t['solid']=(.8,.8,.8)  # Blender's default material viewport colour
+    except Exception:pass
+    return t
+
+
+def _draw_shaded(mesh,base,light_mode='STUDIO'):
+    """Solid-mode shading approximating Blender's studio light (key light from
+    the upper left of the view plus a camera fill); FLAT is unlit."""
     import numpy as np
     if not len(mesh['tris']):return
     rv3d=bpy.context.space_data.region_3d
-    eye=rv3d.view_rotation@Vector((0,0,1))
-    light=np.array((eye+Vector((0,0,.6))).normalized(),dtype=np.float32)
-    shade=.34+.66*np.abs(mesh['normals']@light)
+    eye=np.array(tuple(rv3d.view_rotation@Vector((0,0,1))),dtype=np.float32)
+    key=np.array(tuple((rv3d.view_rotation@Vector((-.45,.6,.66))).normalized()),dtype=np.float32)
+    if light_mode=='FLAT':shade=np.ones(len(mesh['normals']),dtype=np.float32)
+    else:
+        n=mesh['normals']
+        shade=.28+.52*np.abs(n@key)+.22*np.abs(n@eye)
+        shade=np.minimum(shade,1.)
     rgb=np.repeat(shade[:,None]*np.array(base,dtype=np.float32),3,axis=0)
     colors=np.concatenate([rgb,np.ones((len(rgb),1),dtype=np.float32)],axis=1)
     pos=mesh['tris']+np.array(tuple(TEACHER.offset),dtype=np.float32)
@@ -1616,7 +1648,7 @@ def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
     # ---- content, measured in tutorial units
     pad=20*k;head=(22 if compact else 28)*k;body=(18 if compact else 21)*k;line_h=body*1.4
     cw=min((430 if compact else 600)*k,right-left)
-    caption=beat.get('caption','') or beat.get('speech','')
+    caption=attention.display_text(beat)
     shortcut=step.get('shortcut','')
     icon=(64 if compact else 84)*k if tool_target else 0
     if tool_target:
@@ -1629,9 +1661,8 @@ def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
     text_w=cw-2*pad
     lines=_wrap_px(caption,text_w,round(body),3 if compact else 6)
     hint=(S.get('follow_hint') or blender_look.learner_mode_hint(ctx.mode)) if tool_target else ''
-    turn=''
-    if waiting:
-        turn=('Your turn: click this tool'+(' or press '+shortcut if shortcut else '')) if tool_target else 'Take a look, then continue.'
+    # Same words as the narration; silent beats fall back to a short prompt.
+    turn=S.get('beat_turn','') or (attention.turn_text(beat,True) if waiting else '')
     turn_lines=_wrap_px(turn,text_w-8*k,round(body),2) if turn else []
     hint_lines=_wrap_px(hint,text_w,round(body*.9),2) if hint else []
     header_h=max(icon,head*1.3+(body*1.5 if tool_target else 0))
