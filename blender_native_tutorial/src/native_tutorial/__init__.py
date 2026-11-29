@@ -122,7 +122,7 @@ def _poll_compile():
             S['lesson']=engine.read_compiled(S['compiled_path'])
             _init_follow_selection()
             _apply_pending_jump()
-            S['status']='Ready — original Blender operators, sampled in isolation'
+            S['status']='Ready — live Blender demonstration'
             S['error']=None
             if S['autoplay']:_play()
             return
@@ -513,7 +513,7 @@ def _hud_state():
             'speed':float(bpy.context.window_manager.excadmple_speed),
             'title':str(spec.get('title','Design steps')),
             'steps':spec['steps'], 'included':S['included'],
-            'speaking':TEACHER.voice_pending(),
+            'speaking':TEACHER.voice_active(),
             'status':S['status'], 'error':S['error'],
             'mode':FOLLOW.mode,'waiting':FOLLOW.waiting,'completed':sorted(FOLLOW.completed),
             'skipped':sorted(FOLLOW.skipped),'feedback':FOLLOW.feedback,
