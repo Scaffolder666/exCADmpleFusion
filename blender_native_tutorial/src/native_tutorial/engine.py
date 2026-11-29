@@ -91,6 +91,9 @@ def validate_spec(data):
             raise ValueError('Subdivide cuts must be 1–4')
         if operator in ('mesh.bevel','mesh.inset') and args[next(iter(required))]<=0:
             raise ValueError('Bevel/inset size must be positive')
+        teaching=step.get('teaching',{})
+        if not isinstance(teaching,dict) or set(teaching)-{'emphasis','focus'} or teaching.get('emphasis','key') not in ('key','routine') or teaching.get('focus','detail') not in ('detail','overview'):
+            raise ValueError('Invalid teaching emphasis or focus')
         duration=step.get('duration',10)
         if not _finite(duration) or not 2<=duration<=120:
             raise ValueError('Step duration must be 2–120 seconds')
@@ -206,6 +209,10 @@ def narration(step,stage):
     tool=step.get('tool') or 'Native Blender operation'
     selection=step.get('select','geometry').replace('_',' ')
     args=', '.join(f"{k.replace('_',' ')}: {v}" for k,v in step.get('args',{}).items())
+    routine=step.get('teaching',{}).get('emphasis')=='routine'
+    if routine and stage in ('TOOL','SELECT','PARAMETER'):
+        # Routine actions do not need a repetitive spoken explanation.
+        return ''
     return {
         'TOOL':tool+'. '+(step.get('tool_why') or 'Choose this Blender tool.'),
         'SELECT':step.get('selection_why') or ('Select the '+selection+'.'),
