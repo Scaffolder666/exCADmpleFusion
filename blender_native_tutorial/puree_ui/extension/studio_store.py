@@ -1,0 +1,73 @@
+"""Local Tutorial Library. Model/context belong to the user, not the add-on."""
+import json
+import shutil
+import uuid
+from pathlib import Path
+import bpy
+
+ROOT=Path(__file__).resolve().parent
+DEMO='demo-phone-stand'
+
+def root():
+    p=Path(bpy.utils.user_resource('CONFIG'))/'excadmple'/'tutorial_library'
+    p.mkdir(parents=True,exist_ok=True)
+    return p
+
+def read():
+    p=root()/'library.json'
+    if not p.exists():return []
+    result=json.loads(p.read_text(encoding='utf8'))
+    if not isinstance(result,list):raise ValueError('Invalid library index')
+    return result
+
+def write(entries):
+    p=root()/'library.json'
+    temporary=p.with_suffix('.tmp')
+    temporary.write_text(json.dumps(entries,ensure_ascii=False,indent=2),encoding='utf8')
+    temporary.replace(p)
+
+def entries():
+    demo={'id':DEMO,'title':'Phone stand','status':'ready','kind':'example',
+          'context':'Authored demo tutorial','lesson':str(ROOT/'native_tutorial'/'lesson.json')}
+    return [demo]+read()
+
+def get(ident):
+    return next((e for e in entries() if e['id']==ident),None)
+
+def add_file(path):
+    p=Path(path).expanduser().resolve()
+    if not p.is_file() or p.suffix.lower() not in ('.stp','.step','.json'):
+        raise ValueError('Choose a STEP model or a validated lesson JSON.')
+    if p.stat().st_size>100_000_000:raise ValueError('File exceeds 100 MB prototype limit.')
+    is_lesson=p.suffix.lower()=='.json'
+    if is_lesson:
+        from .native_tutorial.engine import read_spec
+        lesson=read_spec(p)
+    else:
+        with p.open('rb') as f:header=f.read(4096).upper()
+        if b'ISO-10303-21' not in header:
+            raise ValueError('Not a STEP Part 21 exchange file.')
+    ident=uuid.uuid4().hex
+    directory=root()/ident
+    directory.mkdir()
+    destination=directory/('lesson.json' if is_lesson else 'source.step')
+    shutil.copy2(p,destination)
+    e={'id':ident,'title':lesson.get('title',p.stem) if is_lesson else p.stem,
+       'kind':'lesson' if is_lesson else 'step',
+       'context':'','status':'ready' if is_lesson else 'model imported',
+       'lesson':str(destination) if is_lesson else None,
+       'source':None if is_lesson else str(destination),
+       'original_filename':p.name}
+    records=read()
+    records.insert(0,e)
+    write(records)
+    return e
+
+def update(ident,**changes):
+    records=read()
+    for e in records:
+        if e['id']==ident:
+            e.update(changes)
+            write(records)
+            return e
+    raise ValueError('Select an editable library item.')
