@@ -44,14 +44,39 @@ class PlayerHUD:
         def add(label, rect, action=None, value=None, selected=False, enabled=True):
             items.append(dict(label=label, rect=rect, action=action, value=value,
                               selected=selected, enabled=enabled))
-        add('exCAMple  /  Tutorial', (x,top-32,max(1,w-60),32), 'MOVE')
+        studio=state.get('studio',False)
+        add('exCAMple  /  Library' if studio else 'exCAMple  /  Tutorial', (x,top-32,max(1,w-60),32), 'MOVE')
         add('+' if self.collapsed else '-', (x+w-60,top-30,28,28), 'COLLAPSE')
         add('x', (x+w-30,top-30,28,28), 'CLOSE')
         if self.collapsed or h < 212 or w < 220:
             return panel, items, 0
+        if studio:
+            busy=state.get('busy',False)
+            add('Upload Model',(x+10,top-57,w-20,20))
+            add(state.get('model') or 'Load STEP Model',(x+10,top-86,w-20,26),'STUDIO_MODEL',enabled=not busy)
+            add(state.get('context') or 'Load Context (Optional)',(x+10,top-117,w-50,26),'STUDIO_CONTEXT',enabled=not busy)
+            add('x',(x+w-36,top-117,26,26),'STUDIO_CLEAR',enabled=bool(state.get('context')) and not busy)
+            add('Generating…' if busy else 'Upload',(x+10,top-151,w-20,30),'STUDIO_UPLOAD',selected=True,enabled=bool(state.get('model')) and not busy)
+            add('Tutorial Library',(x+10,top-177,w-20,20))
+            entries=state.get('entries',[])
+            list_top=top-180;list_bottom=y+27;row_h=30
+            capacity=max(0,int((list_top-list_bottom)/row_h))
+            max_scroll=max(0,len(entries)-capacity)
+            self.scroll=int(clamp(self.scroll,0,max_scroll))
+            for k,entry in enumerate(entries[self.scroll:self.scroll+capacity]):
+                add('▶  '+entry['title'],(x+10,list_top-(k+1)*row_h+2,w-28,26),'STUDIO_PLAY',entry['id'],enabled=not busy)
+            if max_scroll:
+                track_h=max(1,list_top-list_bottom);thumb=max(14,track_h*capacity/max(1,len(entries)))
+                thumb_y=list_top-thumb-(track_h-thumb)*self.scroll/max_scroll
+                add('',(x+w-13,list_bottom,4,track_h),'SCROLL_TRACK')
+                add('',(x+w-13,thumb_y,4,thumb),'SCROLL_THUMB')
+            add(state.get('status',''),(x+10,y+4,w-30,18))
+            add('//',(x+w-18,y,18,18),'RESIZE')
+            return panel,items,max_scroll
+        add('‹ Library',(x+10,top-57,80,22),'LIBRARY')
         steps = state.get('steps', [])
         active = state.get('index', 0)
-        add(state.get('title','Design steps'), (x+10,top-56,w-20,20))
+        add(state.get('title','Design steps'), (x+96,top-57,w-106,22))
         list_top=top-64
         list_bottom=y+117
         row_h=32
