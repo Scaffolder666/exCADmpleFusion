@@ -680,18 +680,19 @@ def _draw_teacher_gesture():
     if not (12<x<region.width-12 and 12<y<region.height-12):return
     gpu.state.blend_set('ALPHA')
     try:
-        col=(.35,.87,1,1);dark=(.04,.08,.12,1)
+        col=(.10,.46,.82,1);dark=(.04,.04,.05,1)
         if stage=='OPERATE' and (pos-start).length>2:
-            _line([tuple(start),tuple(pos)],(.35,.87,1,.8))
+            _segments([tuple(start),tuple(pos)],col)
         if click:
-            rr=13+3*math.sin(time.monotonic()*7)
-            _line([(x+rr*math.cos(i*math.tau/24),y+rr*math.sin(i*math.tau/24)) for i in range(25)],col)
-        shape=[(x,y),(x+10,y-22),(x+14,y-12),(x+25,y-11),(x,y)]
-        _line(shape,dark);_line([(xx+1,yy+1) for xx,yy in shape],col)
-        lw=min(region.width-20,_measure(label,17)+18)
-        lx=max(8,min(region.width-lw-8,x+24));ly=max(8,min(region.height-30,y-35))
-        _rect(lx,ly,lw,28,(1,1,1,.98))
-        _font(lx+9,ly+7,label,17,(.11,.16,.23,1))
+            rr=20+4*math.sin(time.monotonic()*7)
+            for k in (0.,1.5,3.):
+                _segments([(x+(rr+k)*math.cos(i*math.tau/32),y+(rr+k)*math.sin(i*math.tau/32)) for i in range(33)],col)
+        _cursor(x,y,2.0,dark,(1,1,1,1))
+        lw=min(region.width-20,_measure(label,18)+22)
+        lx=max(8,min(region.width-lw-8,x+38));ly=max(8,min(region.height-34,y-62))
+        _rect(lx-2,ly-2,lw+4,36,dark)
+        _rect(lx,ly,lw,32,(1,1,1,1))
+        _font(lx+11,ly+9,label,18,dark)
     finally:gpu.state.blend_set('NONE')
 
 
@@ -881,6 +882,34 @@ def _line(points,color):
     shader.bind();shader.uniform_float('color',color);batch.draw(shader)
 
 
+def _segments(points,color):
+    """Connected polyline; LINES primitives need explicit vertex pairs."""
+    if len(points)<2:return
+    pairs=[q for a,b in zip(points,points[1:]) for q in (a,b)]
+    _line(pairs,color)
+
+
+# Classic pointer silhouette, tip at origin, y pointing down (pixel units at scale 1).
+CURSOR_SHAPE=((0,0),(0,-21),(5,-16),(9,-25),(12.5,-23.5),(8.5,-15),(15,-15))
+
+
+def _cursor(x,y,scale,outline,fill):
+    """Large filled teacher pointer; drawn only, never moves the OS cursor."""
+    def tris(points):
+        # Fan around the shaft/hand split keeps this concave outline correct.
+        a,b,c,d,e,f,g=points
+        return [a,b,c, a,c,f, a,f,g, c,d,f, d,e,f]
+    shader=_shader()
+    for grow,color in ((1.9,outline),(0.,fill)):
+        cx,cy=5.5,-15.
+        pts=[]
+        for px,py in CURSOR_SHAPE:
+            dx,dy=px-cx,py-cy;length=max(1e-6,math.hypot(dx,dy))
+            pts.append((x+(px+dx/length*grow)*scale,y+(py+dy/length*grow)*scale))
+        batch=batch_for_shader(shader,'TRIS',{'pos':tris(pts)})
+        shader.bind();shader.uniform_float('color',color);batch.draw(shader)
+
+
 def _font(x,y,value,size=12,color=(.93,.97,.99,1)):
     blf.size(0,size)
     blf.color(0,*color)
@@ -1022,7 +1051,7 @@ def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
         if S.get('attention_visible_since') is None:S['attention_visible_since']=time.monotonic()
         return
     region=ctx.region;W,H=region.width,region.height
-    accent=(.10,.46,.82,1);ink=(.11,.16,.23,1)
+    accent=(.10,.46,.82,1);ink=(.04,.04,.05,1)
     shade=(.015,.02,.035,.46 if TOUR.waiting else .27)
     pulse=.5+.5*math.sin(time.monotonic()*4)
     def spotlight(x,y,bw,bh):
@@ -1122,15 +1151,16 @@ def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
             try:
                 if chip:
                     tx,ty,tw,th=chip
-                    _rect(tx-2,ty-2,tw+4,th+4,(.10,.15,.22,.55))
-                    _rect(tx,ty,tw,th,(.96,.98,1,1))
-                    _rect(tx,ty,4,th,accent)
+                    _rect(tx-2.5,ty-2.5,tw+5,th+5,ink)
+                    _rect(tx,ty,tw,th,(1,1,1,1))
+                    _rect(tx,ty,5,th,accent)
                     _font(tx+11,ty+th-21,'Teacher tool',15,accent)
                     _font(tx+11,ty+12,step.get('tool','Native operation')[:25],19,ink)
                 if not offscreen and not compact:pointer(ax,ay,bx,by)
-                _rect(cx-2,cy-2,cw+4,ch+4,(.10,.15,.22,.5))
+                _rect(cx+4,cy-4,cw,ch,(0,0,0,.22))
+                _rect(cx-2.5,cy-2.5,cw+5,ch+5,ink)
                 _rect(cx,cy,cw,ch,(1,1,1,1))
-                _rect(cx,cy+ch-4,cw,4,accent)
+                _rect(cx,cy+ch-5,cw,5,accent)
                 _font(cx+13,cy+ch-(25 if compact else 32),title[:42],18 if compact else 22,ink)
                 line_h=21 if compact else 25
                 max_lines=max(0,int((ch-(100 if button else 48))/line_h))

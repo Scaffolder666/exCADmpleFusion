@@ -185,9 +185,14 @@ class PlayerHUD:
         measure=lambda t,s:orig_measure(t,round(s*scale))/scale
         panel, items, _ = self._layout(width/scale,height/scale,state)
         x,y,w,h=panel
-        rect(x-2,y-2,w+4,h+4,(.09,.13,.18,.48))
+        ink=(.04,.04,.05,1)
+        def frame(a,b,c,d,t,col):
+            rect(a,b,c,t,col);rect(a,b+d-t,c,t,col);rect(a,b,t,d,col);rect(a+c-t,b,t,d,col)
+        # White surface with a black frame, distinct from Blender's dark UI.
+        rect(x+4,y-4,w,h,(0,0,0,.22))
         rect(x,y,w,h,(1.,1.,1.,1.))
-        rect(x,y+h-42,w,42,(.93,.95,.97,1))
+        rect(x,y+h-42,w,2,ink)
+        frame(x,y,w,h,2.5,ink)
         for item in items:
             a,b,c,d=item['rect']
             action=item['action']
@@ -195,7 +200,7 @@ class PlayerHUD:
             enabled=item['enabled']
             role=item.get('role')
             if role=='transcript_bg':
-                rect(a,b,c,d,(.96,.97,.98,1));continue
+                rect(a,b,c,d,(1,1,1,1));frame(a,b,c,d,1,(.55,.57,.60,1));continue
             if role in ('reason_track','reason_thumb'):
                 rect(a,b,c,d,(.60,.66,.72,1) if role=='reason_thumb' else (.88,.90,.92,1));continue
             if action=='SEEK':
@@ -208,10 +213,12 @@ class PlayerHUD:
                 continue
             if action and action not in ('MOVE','RESIZE'):
                 hot=self.hover is not None and contains(item['rect'],*self.hover)
-                bg=(.10,.46,.82,1) if action=='GUIDE_NEXT' else (.83,.91,1,1) if selected else (.94,.96,.98,1)
-                if hot and enabled: bg=(.87,.91,.95,1) if not selected else (.74,.86,1,1)
+                bg=(.10,.46,.82,1) if action=='GUIDE_NEXT' else (.83,.91,1,1) if selected else (1,1,1,1)
+                if hot and enabled: bg=(.92,.94,.96,1) if not selected else (.74,.86,1,1)
                 if not enabled: bg=(.96,.97,.98,1)
                 rect(a,b,c,d,bg)
+                if action not in ('COLLAPSE','CLOSE'):
+                    frame(a,b,c,d,2 if selected else 1,ink if enabled else (.70,.72,.75,1))
             size=18 if action=='MOVE' else 16 if role=='heading' else 14 if role=='status' else 15
             label=str(item['label'])
             color=(.10,.15,.22,1) if enabled else (.55,.60,.65,1)
