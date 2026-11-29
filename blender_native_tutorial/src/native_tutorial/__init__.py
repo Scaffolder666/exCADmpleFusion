@@ -266,7 +266,7 @@ def _tick():
                     if time.monotonic()-S['overview_hold']>=1.0:
                         S['overview_active']=False;S['overview_hold']=None
                         TEACHER.stop_voice();TEACHER.step=None;TEACHER.focus_key=None
-                        S['elapsed']=0.;S['last_tick']=time.monotonic()
+                        S['elapsed']=0.;S['tool_stamp']=None;S['last_tick']=time.monotonic()
             elif not S['playing']:TEACHER.voice_pending()
             _redraw();return .035
         except Exception as exc:
@@ -951,14 +951,14 @@ def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
             if target in ('geometry','result'):spotlight(lx,ly,rx-lx,ry-ly)
             # Overview uses the whole model without covering it with a box.
             ax=max(12,min(W-12,ax));ay=max(12,min(H-12,ay))
-        cw=min(355,max(170,W-32));title=beat.get('title') or step.get('title','')
+        cw=min(475,max(200,W-32));title=beat.get('title') or step.get('title','')
         caption=beat.get('caption','')
         if tools and caption:caption=step.get('tool','Tool')+' · Blue active tool. '+caption
         elif tools:caption='Selected native Blender tool.'
         elif target=='tool':caption=step.get('tool','Native operation')+' · '+caption
-        lines=_wrap(caption,max(15,int((cw-26)/7.5)),8)
+        lines=_wrap(caption,max(15,int((cw-26)/9.5)),8)
         button=bool(TOUR.waiting)
-        ch=54+len(lines)*19+(43 if button else 0)
+        ch=64+len(lines)*25+(53 if button else 0)
         # Place bubble beside the referent, away from the persistent HUD.
         panel=None
         if _hud_target(ctx) and S['hud']:panel,_,_=S['hud'].layout(W,H,_hud_state())
@@ -976,12 +976,12 @@ def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
         _rect(cx-2,cy-2,cw+4,ch+4,(.02,.03,.04,.85))
         _rect(cx,cy,cw,ch,(.09,.11,.14,.99))
         _rect(cx,cy+ch-4,cw,4,accent)
-        _font(cx+13,cy+ch-27,title[:42],17,ink)
-        for i,line in enumerate(lines):_font(cx+13,cy+ch-48-i*19,line,14,ink)
+        _font(cx+13,cy+ch-32,title[:42],22,ink)
+        for i,line in enumerate(lines):_font(cx+13,cy+ch-58-i*25,line,19,ink)
         if button:
-            rect=(cx+cw-100,cy+9,88,30)
+            rect=(cx+cw-126,cy+10,114,38)
             _rect(*rect,(.12,.49,.76,1))
-            _font(rect[0]+23,rect[1]+9,'Next  ›',15,ink)
+            _font(rect[0]+25,rect[1]+11,'Next  ›',20,ink)
             S['callout_button']=rect
     finally:
         gpu.state.blend_set('NONE')
