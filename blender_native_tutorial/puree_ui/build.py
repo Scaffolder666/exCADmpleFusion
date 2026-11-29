@@ -19,7 +19,7 @@ HERE=Path(__file__).resolve().parent
 BUILD=HERE/'.build'
 UPSTREAM='https://github.com/nicolaiprodromov/puree.git'
 PIN='409cd2f57a14012be3be357ceef626d7fec4ea53'
-VERSION='1.4.0'
+VERSION='1.4.1'
 
 def run(*args,cwd=None):
     print('+',' '.join(map(str,args)),flush=True)
