@@ -108,7 +108,11 @@ class EXCAM_OT_native_process(bpy.types.Operator):
             entry=studio_store.get(selected)
             if not entry or entry.get('kind')!='step':raise ValueError('Select a STEP model.')
             studio_store.update(selected,context=context.window_manager.excam_context)
-            studio_jobs.start(studio_store.get(selected),generate=True)
+            wm=context.window_manager
+            studio_jobs.start(studio_store.get(selected),generate=True,ai_config={
+                'EXCAM_AI_ENDPOINT':wm.excam_ai_endpoint.strip(),
+                'EXCAM_AI_MODEL':wm.excam_ai_model.strip(),
+                'EXCAM_AI_API_KEY':wm.excam_ai_key})
             return {'FINISHED'}
         except Exception as exc:
             self.report({'ERROR'},str(exc))
@@ -172,6 +176,13 @@ class EXCAM_PT_native_studio(bpy.types.Panel):
                 if status=='ready' and entry.get('lesson'):
                     op=new.operator('view3d.excam_native_play',text='Open Interactive Tutorial',icon='PLAY')
                     op.entry_id=selected
+            new.prop(wm,'excam_ai_settings',text='AI connection',toggle=True)
+            if wm.excam_ai_settings:
+                new.prop(wm,'excam_ai_endpoint',text='Endpoint')
+                new.prop(wm,'excam_ai_model',text='Model')
+                new.prop(wm,'excam_ai_key',text='API key')
+                new.label(text='Geometry summary sent on Generate only')
+                new.label(text='Key is session-only; env vars also work')
             l.separator()
             l.label(text='Tutorial library',icon='BOOKMARKS')
             for item in studio_store.entries():
@@ -196,11 +207,15 @@ def register():
     backend.register()
     bpy.types.WindowManager.excam_source_path=bpy.props.StringProperty(name='Path',subtype='NONE',options={'SKIP_SAVE'})
     bpy.types.WindowManager.excam_context=bpy.props.StringProperty(name='Design context',maxlen=10000,options={'SKIP_SAVE'})
+    bpy.types.WindowManager.excam_ai_settings=bpy.props.BoolProperty(default=False,options={'SKIP_SAVE'})
+    bpy.types.WindowManager.excam_ai_endpoint=bpy.props.StringProperty(name='Endpoint',options={'SKIP_SAVE'})
+    bpy.types.WindowManager.excam_ai_model=bpy.props.StringProperty(name='Model',options={'SKIP_SAVE'})
+    bpy.types.WindowManager.excam_ai_key=bpy.props.StringProperty(name='API key',subtype='PASSWORD',options={'SKIP_SAVE'})
     for cls in CLASSES:bpy.utils.register_class(cls)
 
 def unregister():
     studio_jobs.shutdown()
     for cls in reversed(CLASSES):bpy.utils.unregister_class(cls)
-    for prop in ('excam_source_path','excam_context'):
+    for prop in ('excam_source_path','excam_context','excam_ai_settings','excam_ai_endpoint','excam_ai_model','excam_ai_key'):
         if hasattr(bpy.types.WindowManager,prop):delattr(bpy.types.WindowManager,prop)
     backend.unregister()
