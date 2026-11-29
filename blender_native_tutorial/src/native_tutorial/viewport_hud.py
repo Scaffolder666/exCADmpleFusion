@@ -165,10 +165,8 @@ class PlayerHUD:
         bw=(w-28)/4
         for i,(label,action) in enumerate(labels):
             add(label,(x+10+i*bw,y+60,bw-3,32),action,enabled=action in ('PLAY','PAUSE') or state.get('ready',False))
-        bw=(w-28)/3
-        for i,mode in enumerate(('WATCH','FOLLOW')):
-            add(mode.title(),(x+10+i*bw,y+24,bw-3,30),'MODE',mode,selected=state.get('mode')==mode)
-        add(f"{state.get('speed',1):g}x",(x+10+2*bw,y+24,bw-3,30),'SPEED')
+        add('Native demonstration',(x+10,y+24,w-115,30),role='status')
+        add(f"{state.get('speed',1):g}x",(x+w-100,y+24,90,30),'SPEED')
         status=state.get('error') or ('Waiting for your operation' if state.get('waiting') else state.get('feedback') or state.get('status',''))
         add(status,(x+10,y+3,w-30,18),role='status')
         add('//',(x+w-18,y,18,18),'RESIZE')
