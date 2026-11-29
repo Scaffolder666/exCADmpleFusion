@@ -19,140 +19,61 @@ app:
             class: header
             grip:
               class: grip
-              text: "exCAMple / Tutorial"
+              text: exCAMple
             collapse:
-              class: iconbutton
+              class: window_button
               text: "-"
             close:
-              class: iconbutton
+              class: window_button
               text: "x"
           body:
             class: body
             title:
               class: title
-              text: "Design steps"
+              text: Tutorial
               passive: true
+            transport:
+              class: transport
+              previous:
+                class: transport_button
+                text: "|<"
+              play:
+                class: play_button
+                text: "Play"
+              next:
+                class: transport_button
+                text: ">|"
+              repeat:
+                class: transport_button
+                text: "Repeat"
             modes:
-              class: row
+              class: modes
               watch:
-                class: button
+                class: mode
                 text: Watch
               follow:
-                class: button
+                class: mode
                 text: Follow
-              freeform:
-                class: button
-                text: Freeform
-            progress:
-              class: instruction
-              text: "Watch the reference"
-              passive: true
-            previews:
-              class: row
-              current:
-                class: button
-                text: Current
-              step:
-                class: button
-                text: Step end
-              final:
-                class: button
-                text: Final model
-            assist:
-              class: row
-              opacity:
-                class: button
-                text: Opacity 100%
-              callouts:
-                class: button
-                text: Hints on
-              continue_step:
-                class: button
-                text: Continue
-            assistance_actions:
-              class: row
-              apply_step:
-                class: button
-                text: Apply step...
-              overlay:
-                class: button
-                text: Side by side
-              concept:
-                class: button
-                text: Design reason
-            selection:
-              class: row
-              all:
-                class: button
-                text: Follow all
-              none:
-                class: button
-                text: Skip all
             steps:
               class: steps
-            phases:
-              class: row
-              tool:
-                class: phase
-                text: Tool
-              select:
-                class: phase
-                text: Select
-              operate:
-                class: phase
-                text: Operate
-              parameter:
-                class: phase
-                text: Param
-              why:
-                class: phase
-                text: Why
-            time:
-              class: time
-              text: "0.0 / 0.0 s"
+            progress:
+              class: progress
+              text: ""
               passive: true
             timeline:
               class: timeline
               fill:
                 class: fill
                 passive: true
-            transport:
-              class: row
-              previous:
-                class: button
-                text: Prev
-              play:
-                class: primary
-                text: Play
-              next:
-                class: button
-                text: Next
-              repeat:
-                class: button
-                text: Repeat
-              restart:
-                class: button
-                text: Restart
-            utilities:
-              class: row
-              explore:
-                class: button
-                text: Explore
-              frame:
-                class: button
-                text: Fit 3D
-              speed:
-                class: button
-                text: "1x"
-              import_file:
-                class: button
-                text: Import
             footer:
               class: footer
-              status:
-                class: status
-                text: Ready
+              time:
+                class: time
+                text: "0:00 / 0:00"
                 passive: true
+              speed:
+                class: speed
+                text: "1x"
               resize:
                 class: resize
                 text: "//"
