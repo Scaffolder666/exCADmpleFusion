@@ -16,33 +16,34 @@ generation with a configured endpoint; **generated drafts are not yet
 playable** because general reconstruction and geometric validation are not
 implemented. Existing authored tutorial JSON and the example remain playable.
 
-## Build on macOS (Apple Silicon) / Linux
+## Install / update the Studio (v1.4.0)
 
-Requires Blender 5.1+, native Python 3.11+, Git and Rust/Cargo
-(https://rustup.rs/). Blender must be installed; on macOS the build script
-detects /Applications/Blender.app automatically.
+**GitHub Desktop branch:** `blender-puree-ui`. Fetch and pull latest.
+The previously installed legacy `native_tutorial` add-on is NOT the Studio
+extension, even if its linked source is updated.
 
-From the repository root:
+1. In Blender Preferences > Add-ons, disable any old exCADmple / Native
+   Blender Interactive Tutorial add-on. Close Blender.
+2. Open Terminal in the repository root. Run:
 
-```bash
-python3 blender_native_tutorial/puree_ui/build.py
-```
+   ```bash
+   python3 blender_native_tutorial/puree_ui/build.py --install
+   ```
 
-If Blender is installed elsewhere, append `--blender /path/to/blender`.
-The script clones and builds **Puree commit
-409cd2f57a14012be3be357ceef626d7fec4ea53** and collects its platform wheels.
-It builds a local ZIP in `blender_native_tutorial/puree_ui/dist/` without
-modifying the Blender installation. Do not substitute the older PyPI 0.1.3
-release: it predates the inspected GPU-native API.
+   Requires Blender 5.1+, native Python 3.11+, Git and Rust/Cargo for the first
+   build. Subsequent builds reuse the pinned wheels for the detected
+   architecture and Blender Python ABI. If the CLI installer fails, install
+   the generated ZIP from `blender_native_tutorial/puree_ui/dist/` via
+   Blender Preferences > Add-ons > Install from Disk.
+3. Restart Blender. In the 3D viewport press N > exCADmple > **exCAMple ·
+   Studio (1.4)** > **Open Tutorial Studio**. Alternatively use F3 and search
+   "Open Tutorial Studio". If only "Playback" appears, check that the
+   `exCAMple Puree` extension is enabled, rather than only the legacy add-on.
+   If Studio is present but disabled, read its Puree initialization error.
 
-Disable the old exCADmple add-on (both versions register the same modeling
-operators). In Blender Preferences > Add-ons > Install from Disk, select
-the generated ZIP and enable **exCAMple Puree**.
-
-In 3D View: N > exCADmple > Open Puree Player, or F3 > exCAMple: Open Puree
-Player. Close the N panel. The old Open Floating Player remains a fallback.
-Close Puree before opening the fallback. If Puree cannot register, its error
-appears in the N panel. Only one Puree extension should be enabled.
+The installed extension is a copy, not a live link to the GitHub checkout.
+Repeat the same install command after a pull. The builder will not
+automatically disable other add-ons or change their settings.
 
 ## Interaction design files
 
