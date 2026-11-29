@@ -527,8 +527,10 @@ def _draw_2d():
     bottom=max(65,min(region.height-boxh-22,y0+40))
     # Keep contextual reasoning out from underneath the movable player
     # whenever there is sufficient free viewport space.
+    panel=S.get('puree_bounds') if S.get('puree_open') else None
     if _hud_target(ctx) and S['hud']:
         panel,_,_=S['hud'].layout(region.width,region.height,_hud_state())
+    if panel:
         hx,hy,hw,hh=panel
         if left<hx+hw and left+boxw>hx and bottom<hy+hh and bottom+boxh>hy:
             if hx-boxw-12>=12:left=hx-boxw-12
@@ -717,6 +719,9 @@ class EXCAD_OT_open_floating(bpy.types.Operator):
 
     def execute(self,context):
         try:
+            if S.get('puree_open'):
+                self.report({'WARNING'},'Close the Puree Player before opening the fallback HUD')
+                return {'CANCELLED'}
             if _hud_target(context):
                 S['hud'].collapsed=False
                 S['visible']=True
