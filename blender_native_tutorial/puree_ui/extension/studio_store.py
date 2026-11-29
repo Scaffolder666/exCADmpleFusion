@@ -71,3 +71,25 @@ def update(ident,**changes):
             write(records)
             return e
     raise ValueError('Select an editable library item.')
+
+
+def guide_seen(ident):
+    """Save acknowledged guidance per tutorial, including the built-in demo."""
+    p=root()/'guidance.json'
+    if not p.exists():return []
+    try:
+        data=json.loads(p.read_text(encoding='utf8'))
+        values=data.get(ident,[])
+        return [v for v in values if isinstance(v,str)] if isinstance(values,list) else []
+    except (OSError,ValueError,AttributeError):return []
+
+def guide_ack(ident,key):
+    p=root()/'guidance.json'
+    try:data=json.loads(p.read_text(encoding='utf8')) if p.exists() else {}
+    except (OSError,ValueError):data={}
+    if not isinstance(data,dict):data={}
+    seen=set(guide_seen(ident));seen.add(key)
+    data[ident]=sorted(seen)
+    tmp=p.with_suffix('.tmp')
+    tmp.write_text(json.dumps(data,indent=2),encoding='utf8')
+    tmp.replace(p)
