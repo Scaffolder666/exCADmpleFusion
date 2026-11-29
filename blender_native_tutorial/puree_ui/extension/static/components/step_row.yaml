@@ -1,0 +1,8 @@
+step_row:
+  class: step_row
+  follow:
+    class: check
+    text: "+"
+  label:
+    class: step_label
+    text: "Operation"
