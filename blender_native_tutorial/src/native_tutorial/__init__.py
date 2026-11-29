@@ -266,7 +266,10 @@ def _tick():
         try:speed=float(bpy.context.window_manager.excadmple_speed)
         except Exception:speed=1
         old=engine.position(S['lesson'],S['elapsed'])
-        S['elapsed']=min(engine.total_seconds(S['lesson']),S['elapsed']+delta*speed)
+        if S.get('studio_player') and S['hud_open']:
+            if FOLLOW.mode!='WATCH':TEACHER.narrate(old,speed)
+            S['elapsed']=engine.advance_with_voice(S['lesson'],S['elapsed'],delta*speed,TEACHER.voice_pending())
+        else:S['elapsed']=min(engine.total_seconds(S['lesson']),S['elapsed']+delta*speed)
         current=engine.position(S['lesson'],S['elapsed'])
         boundary=current['index']!=old['index'] or S['elapsed']>=engine.total_seconds(S['lesson'])
         if boundary and (S.get('puree_open') or S['hud_open']) and FOLLOW.mode=='FOLLOW':
@@ -503,6 +506,7 @@ def _hud_state():
             'speed':float(bpy.context.window_manager.excadmple_speed),
             'title':str(spec.get('title','Design steps')),
             'steps':spec['steps'], 'included':S['included'],
+            'speaking':TEACHER.voice_pending(),
             'status':S['status'], 'error':S['error'],
             'mode':FOLLOW.mode,'waiting':FOLLOW.waiting,'completed':sorted(FOLLOW.completed),
             'skipped':sorted(FOLLOW.skipped),'feedback':FOLLOW.feedback,
@@ -572,6 +576,7 @@ def _hud_action(context,area,region,action,value):
         elif action=='PHASE':
             _apply_floating_action({'action':'PHASE','index':value[0],'stage':value[1]})
         elif action=='STEP':
+            S['hud'].reason_scroll=0
             _apply_floating_action({'action':'STEP','index':value})
         elif action=='INCLUDE':
             _init_follow_selection()
@@ -699,8 +704,8 @@ def _draw_2d():
     # Keep the lightweight tutorial content near its source geometry,
     # rather than presenting a second large control panel.
     minimal=bool(S.get('puree_open') or S['hud_open'])
-    boxw=min(300,max(180,region.width-32)) if minimal else min(408,max(235,region.width*.48))
-    boxh=112 if minimal else (167 if stage=='WHY' else 145)
+    boxw=min(360,max(180,region.width-32)) if minimal else min(408,max(235,region.width*.48))
+    boxh=138 if minimal else (167 if stage=='WHY' else 145)
     left=max(12,min(region.width-boxw-12,x0+33))
     bottom=max(65,min(region.height-boxh-22,y0+40))
     # Keep contextual reasoning out from underneath the movable player
@@ -812,11 +817,11 @@ def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
         _rect(left-2,bottom-2,w+4,h+4,(.02,.03,.04,.3))
         _rect(left,bottom,w,h,(.12,.13,.15,.97))
         _rect(left,bottom,3,h,accent)
-        max_chars=max(16,int((w-20)/6.5))
-        _font(left+12,bottom+h-21,heading[:max_chars],12,ink)
+        max_chars=max(16,int((w-24)/8))
+        _font(left+12,bottom+h-21,heading[:max_chars],15,ink)
         for i,line in enumerate(_wrap(detail,max_chars,3)):
-            _font(left+12,bottom+h-39-i*15,line,11,muted)
-        _font(left+12,bottom+8,footer[:max_chars],10,accent)
+            _font(left+12,bottom+h-45-i*20,line,14,muted)
+        _font(left+12,bottom+8,footer[:max_chars],12,accent)
         if anchor:
             x,y=anchor.x,anchor.y
             sx,sy=left+12,bottom+h-18
