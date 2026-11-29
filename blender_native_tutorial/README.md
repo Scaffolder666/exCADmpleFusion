@@ -1,17 +1,37 @@
-# Updated — Independent Floating Player (Blender 5.3)
+# exCAMple — Native viewport Floating HUD (v1.2)
 
-**与原来 Fusion 的分工重新对齐：**
+## 使用方式
 
-- **独立浮动窗口**：在 Blender 中按 N → exCADmple → **Open Floating Player**，或按 F3 搜索同名命令。macOS 安装了 Chrome 时，尝试以 Chrome App 样式打开可自由移动和调整尺寸的独立控制窗口；否则通过默认浏览器打开控制页面（可以将其独立成一个窗口）。
-- **完整步骤列表**：直接点击任意一步跳转到对应几何状态；也可以点一步里的 **TOOL / SELECT / OPERATE / PARAM / WHY**，直接跳到操作中的某个时刻。
-- **灵活 Follow**：每步都有 Follow 复选框；Follow all / Skip all；连续播放会跳过未勾选步骤，用户仍可直接点击查看任何一步。
-- **播放控制**：Play / Pause / Previous / Next / Repeat / Restart / 总时间轴 / Speed / Explore / Fit 3D / Import，全部放在浮窗。
-- **Blender 3D Viewport**：仍是唯一的建模视图；师傅的原生操作回放、参考几何、选取高亮、参数、Why 在 Viewport 展示，学生继续使用真实 Blender 工具。
-- **N 面板**：现在只用于打开浮动 Player，不再承载完整控制器。
+1. GitHub Desktop 切换到 `blender-native-interactive-tutorial`，Pull Origin；
+   重启 Blender（如果已通过符号链接安装，无需重新安装）。
+2. 在 3D Viewport 按 N → exCADmple → Open Floating Player，或 F3 搜索
+   exCADmple: Open Floating Player。按 N 关闭侧栏后继续建模。
+3. Player 直接在当前 Viewport 中绘制；拖标题栏移动，拖右下角缩放，
+   减号折叠，x 关闭教程；通过相同的入口再次打开。
+4. 点击任意 operation；当前步骤展开 Tool / Select / Operate / Param / Why，
+   可直接跳至任意阶段。滚轮或滚动条浏览全部步骤。Follow 复选框决定
+   连续播放范围；Follow all / Skip all 批量设置。
+5. 底部保留 Prev / Play / Pause / Next / Repeat / Restart、时间轴、
+   Explore / Resume、Fit 3D、速度和 Import。速度按钮依次切换
+   0.25x–3x；Import 使用 Blender 原生文件选择器。
+6. Explore 暂停播放并隐藏教学提示，保留当前参考几何；Play 继续教学。
+   HUD 外的点击、缩放、旋转和建模快捷键不由 HUD 消费。
 
-**通过 GitHub Desktop 安装的用户：**确保本地仓库在 `blender-native-interactive-tutorial` 分支；点击 **Pull Origin**、重启 Blender，然后 N → exCADmple → **Open Floating Player**。已有指向 `blender_native_tutorial/src/native_tutorial` 的符号链接不需要重建。
+## 实现
 
-浮动控制页面由 Blender 插件在 `127.0.0.1` 上启动，仅用于本机通信，不连接外部服务；页面输入只会作为播放控制请求送入 Blender 主线程。Window 不是第二个 CAD Viewport。**还未在 Blender 5.3 Desktop 实机验收**；本地 Python 单元测试及独立窗口 HTTP 交互测试已通过。
+- `viewport_hud.py`: shared pixel-space layout, drawing, hit testing,
+  drag/resize, scrolling, step and phase navigation.
+- `__init__.py`: POST_PIXEL drawing + Blender modal input. Pointer events
+  owned by the HUD are handled; other events pass through to Blender.
+- `native_compiler.py`, `engine.py`, authored lesson format and expert
+  POST_VIEW geometry playback remain unchanged.
+- Legacy HTML/localhost player source is retained for comparison but not
+  imported, started or used by the current add-on.
+
+The HUD lives inside the 3D Viewport, not an independent OS window.
+Existing Python tests were extended for layout/navigation/input regressions.
+Actual Blender Desktop/Metal, native modal-tool coexistence and Undo must
+still be checked in Blender; no desktop runtime verification is claimed.
 
 ---
 
@@ -22,7 +42,7 @@
 ## 你要求的界面分工
 
 - **Blender 3D Viewport（只有一个）**：师傅 Reference Geometry、选取区域、原生 Operation 的逐帧结果、Tool/快捷键提示、数值输入、Why/Design Reasoning；学生的真实模型也在同一个 Viewport，自由选取、建模和 Undo。
-- **N 面板 > exCADmple**：只用于启动独立 Floating Player；所有播放与步骤选择控件在独立窗口。
+- **N 面板 > exCADmple**：只用于启动视口内 Floating HUD；所有播放与步骤选择控件在 HUD。
 - **Expert 不占学生的 Scene/Undo**：播放过程只读编译后的网格数据，使用 `POST_VIEW`/`POST_PIXEL` GPU Draw Handler 绘制。不会在学生正在操作的 Blender 场景运行师傅的 `bpy.ops`。
 
 ## 关键架构：真的调用 Blender 现有工具
@@ -63,13 +83,13 @@ Blender (当前用户界面 · 学生持续建模)
 1. 下载 `exCADmple_Blender_Native_Tutorial.zip`。
 2. Blender → **Edit → Preferences → Add-ons → Install from Disk**（旧版插件选项名称可能略有差异），选择该 ZIP；启用 **exCADmple: Native Blender Interactive Tutorial**。
 3. 禁用旧的 `exCADmple: Virtual Expert` 或旧 `In-Viewport Operation Tutorial` 插件，避免 N 面板名字重复。
-4. 在任意 Blender 3D Viewport 按 **N → exCADmple → Play**。第一次会自动启动一个后台 Blender 进程，调用真正的原生工具，缓存结果。后面重复播放直接读取缓存。
+4. 在任意 Blender 3D Viewport 按 **N → exCADmple → Open Floating Player**，再点 HUD 中的 Play。第一次会自动启动一个后台 Blender 进程，调用真正的原生工具，缓存结果。后面重复播放直接读取缓存。
 5. 按 **F3** 搜索 `exCADmple: Frame Learner and Expert`，手动将两个模型位置一起纳入视野（教程默认**不移动学生相机**）。
 6. 按 **F3** 搜索 `exCADmple: Create Editable Practice Base`，显式创建属于你的学习模型（这一步才会创建场景对象、进入你的 Undo）。
 7. 选中自己的练习模型，按 Tab 进入 Edit Mode，按主键盘 `3` 切换 Face Select，选中后侧小顶面，按 `E`，输入 `2.4`。其他 Inset、Bevel 同理使用 Blender 原生命令。
 8. 教程运行时，你可以自由 Orbit、Zoom、选择、编辑、撤销。点击 Pause/Repeat/Next 或直接拖动时间轴不会修改你的模型。
 
-默认示例是教学用人工编排教程，不要求任何历史恢复或操作录制。也可以在 N 面板点击 Import，选择遵守 `lesson.json` 结构的其他原生操作教程。当前原生工具调用有显式 allowlist，禁止任意 Python 执行。
+默认示例是教学用人工编排教程，不要求任何历史恢复或操作录制。也可以在 HUD 点击 Import，选择遵守 `lesson.json` 结构的其他原生操作教程。当前原生工具调用有显式 allowlist，禁止任意 Python 执行。
 
 ## 技术验证
 
@@ -91,7 +111,7 @@ blender --background --factory-startup \
 
 ## 文件
 
-- `src/native_tutorial/__init__.py`：Blender Add-on、Viewport GPU Renderer、Playback Controls、隔离后台编译与缓存。
+- `src/native_tutorial/__init__.py`：Blender Add-on、Viewport GPU Renderer、HUD integration、Playback Controls、隔离后台编译与缓存。
 - `src/native_tutorial/native_compiler.py`：真正执行 Blender 原生 `bpy.ops`，为操作生成多个采样点；一次仅修改后台场景。
 - `src/native_tutorial/compiler_cli.py`：后台 Blender 启动入口。
 - `src/native_tutorial/engine.py`：安全教程结构、播放调度、原生结果的可视化处理。
