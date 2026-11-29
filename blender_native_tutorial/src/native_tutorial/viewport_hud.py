@@ -35,7 +35,7 @@ class PlayerHUD:
         """Return the panel and its visible controls, with semantic actions."""
         margin = 8
         w = min(max(250, self.w), max(1, width-2*margin))
-        h = 32 if self.collapsed else min(max(218, self.h), max(1, height-2*margin))
+        h = 32 if self.collapsed else min(max(300, self.h), max(1, height-2*margin))
         x = clamp(width-w-18 if self.x is None else self.x, margin, width-w-margin)
         top = clamp(height-45 if self.top is None else self.top, h+margin, height-margin)
         y = top-h
@@ -144,8 +144,12 @@ class PlayerHUD:
             available=max(0,c-8)
             if measure(label,size)>available:
                 # Avoid drawing labels outside the same hit rectangle.
-                while label and measure(label+'…',size)>available: label=label[:-1]
-                label=label+'…' if label else ''
+                lo,hi=0,len(label)
+                while lo<hi:
+                    mid=(lo+hi+1)//2
+                    if measure(label[:mid]+'…',size)<=available:lo=mid
+                    else:hi=mid-1
+                label=label[:lo]+'…' if lo else ''
             left=a+4 if action in (None,'MOVE','STEP') else a+max(2,(c-measure(label,size))/2)
             if label: font(left,b+(d-size)/2+2,label,size,color)
 
@@ -168,7 +172,7 @@ class PlayerHUD:
                 elif action=='RESIZE':
                     self.x,self.top=original[:2]
                     self.w=clamp(original[2]+x-start_x,250,width-self.x-8)
-                    self.h=clamp(original[3]-y+start_y,218,self.top-8)
+                    self.h=clamp(original[3]-y+start_y,300,self.top-8)
                 elif action=='SEEK':
                     send('SEEK',clamp((x-original[0])/max(1,original[2]),0,1))
                 elif action=='SCROLL':
@@ -198,6 +202,7 @@ class PlayerHUD:
             elif action=='COLLAPSE':
                 self.x,self.top=a,b+h
                 self.collapsed=not self.collapsed
+                self.capture=('CLICK',x,y,None)
             elif action=='SEEK':
                 self.capture=('SEEK',x,y,item['rect'])
                 send(action,clamp((x-item['rect'][0])/max(1,item['rect'][2]),0,1))
