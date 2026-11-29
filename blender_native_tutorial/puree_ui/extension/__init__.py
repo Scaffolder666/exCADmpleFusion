@@ -7,7 +7,7 @@ from bpy.app.handlers import persistent
 from . import native_tutorial as backend
 from . import bridge, studio_store, studio_jobs
 
-bl_info = {'name':'exCAMple Puree', 'version':(1,3,0),
+bl_info = {'name':'exCAMple Puree', 'version':(1,4,0),
            'blender':(5,1,0), 'category':'3D View'}
 ROOT=Path(__file__).resolve().parent
 PUREE=None
@@ -48,7 +48,7 @@ class EXCAM_OT_open_studio(bpy.types.Operator):
 class EXCAM_OT_studio_file(bpy.types.Operator):
     bl_idname='view3d.excam_studio_file'
     bl_label='Add a model or existing tutorial'
-    filepath:bpy.props.StringProperty(subtype='FILE_PATH')
+    filepath:bpy.props.StringProperty(subtype='FILE_PATH',options={'SKIP_SAVE'})
     filter_glob:bpy.props.StringProperty(default='*.step;*.stp;*.json',options={'HIDDEN'})
     def invoke(self,context,event):
         if self.filepath:return self.execute(context)
@@ -135,13 +135,13 @@ class EXCAM_OT_studio_review(bpy.types.Operator):
 
 class EXCAM_OT_close_puree(bpy.types.Operator):
     bl_idname='view3d.excam_close_puree'
-    bl_label='Close Puree Player'
+    bl_label='Close exCAMple'
     def execute(self,context):
         bridge.close_player()
         return {'FINISHED'}
 
 class EXCAM_PT_puree(bpy.types.Panel):
-    bl_label='exCAMple · Puree'
+    bl_label='exCAMple · Studio (1.4)'
     bl_idname='EXCAM_PT_puree'
     bl_space_type='VIEW_3D'
     bl_region_type='UI'
@@ -149,11 +149,14 @@ class EXCAM_PT_puree(bpy.types.Panel):
     def draw(self,context):
         l=self.layout
         if PUREE is None:
-            l.label(text='Puree unavailable; use HUD below',icon='ERROR')
+            l.label(text='Puree unavailable',icon='ERROR')
+            row=l.row();row.enabled=False
+            row.operator('view3d.excam_open_studio',text='Open Tutorial Studio')
+            l.label(text='See error below; use fallback if needed.')
         elif bridge.active:
             l.operator('view3d.excam_close_puree')
         else:
-            l.operator('view3d.excam_open_studio',text='Open Tutorial Studio',icon='ASSET_MANAGER')
+            l.operator('view3d.excam_open_studio',text='Open Tutorial Studio',icon='FILE_FOLDER')
             l.operator('view3d.excam_open_puree',text='Open Player',icon='WINDOW')
         l.separator()
         l.operator('view3d.excad_native_import',text='Open Tutorial…',icon='FILE_FOLDER')
