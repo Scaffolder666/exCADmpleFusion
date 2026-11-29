@@ -81,23 +81,36 @@ attention=runpy.run_path(str(ROOT/'attention.py'))
 teaching=runpy.run_path(str(ROOT/'teaching.py'))
 
 class WalkthroughTests(unittest.TestCase):
-    def test_key_tool_cue_waits_once_routine_does_not(self):
-        key=attention['presented_beat']({'id':'a','tool':'Inset Faces','operator':'mesh.inset'},'TOOL',None)
-        self.assertTrue(key['confirm']);self.assertEqual(key['target'],'tool')
-        self.assertEqual(teaching['cue_key']({'id':'d'},key),'d:a:TOOL')
-        routine=attention['presented_beat']({'id':'b','tool':'Bevel','operator':'mesh.bevel','teaching':{'emphasis':'routine'}},'TOOL',None)
-        self.assertFalse(routine['confirm'])
-        t=Tour();self.assertEqual(t.check_key('d:a:TOOL','d'),'d:a:TOOL')
-        t.acknowledge();self.assertIsNone(t.check_key('d:a:TOOL','d'))
+    """Learners know general modeling: teach CAD-specific tools once, with why."""
+    def test_basic_transforms_get_no_card(self):
+        for op in ('transform.translate','transform.rotate','transform.resize'):
+            self.assertIsNone(attention['presented_beat']({'id':'m','tool':'Move','operator':op},'TOOL',None))
+    def test_advanced_tool_explained_once_with_why(self):
+        step={'id':'a','tool':'Inset Faces','operator':'mesh.inset','tool_why':'Inset keeps an even border.'}
+        first=attention['presented_beat'](step,'TOOL',None,True)
+        self.assertTrue(first['confirm']);self.assertEqual(first['speech'],'Inset keeps an even border.')
+        self.assertNotIn('This is',first['speech'])
+        self.assertEqual(teaching['cue_key']({'id':'d'},first),'d:a:TOOL')
+        again=attention['presented_beat'](step,'TOOL',None,False)
+        self.assertFalse(again['confirm']);self.assertEqual(again['speech'],'');self.assertTrue(again['compact'])
+    def test_core_tool_is_a_quiet_compact_hint(self):
+        beat=attention['presented_beat']({'id':'e','tool':'Extrude Region','operator':'mesh.extrude_region_move'},'TOOL',None,True)
+        self.assertFalse(beat['confirm']);self.assertEqual(beat['speech'],'')
+    def test_details_are_disclosed_not_spoken(self):
+        beat=attention['presented_beat']({'id':'b','tool':'Bevel','operator':'mesh.bevel','tool_why':'Why.','how':'Ctrl+B, 0.08'},'TOOL',None,True)
+        self.assertEqual(len(beat['details']),2)
+        self.assertNotIn('Scroll',attention['narration'](beat,True))
+        t=Tour();self.assertEqual(t.check_key('d:b:TOOL','d'),'d:b:TOOL')
+        t.acknowledge();self.assertIsNone(t.check_key('d:b:TOOL','d'))
 
 class SpokenEqualsShownTests(unittest.TestCase):
     def test_card_shows_exactly_what_is_spoken(self):
-        step={'id':'a','tool':'Inset Faces','operator':'mesh.inset','shortcut':'I'}
-        beat=attention['presented_beat'](step,'TOOL',None)
+        step={'id':'a','tool':'Inset Faces','operator':'mesh.inset','shortcut':'I','tool_why':'Inset keeps an even border.'}
+        beat=attention['presented_beat'](step,'TOOL',None,True)
         spoken=attention['narration'](beat,True)
         shown=' '.join([attention['display_text'](beat),attention['turn_text'](beat,True)])
         self.assertEqual(spoken,shown)
-        self.assertIn('press I',spoken)
+        self.assertIn('Your turn',spoken)
         self.assertNotIn('Your turn',attention['narration'](beat,False))
     def test_scripted_beat_shows_speech_not_caption(self):
         beat={'speech':'Look at the rear face.','caption':'Different words','confirm':True}

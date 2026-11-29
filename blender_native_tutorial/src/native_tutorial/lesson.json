@@ -18,7 +18,7 @@
       "duration": 5,
       "why": "A taller rear support carries the phone while a wider base resists tipping.",
       "why_source": "authored-example",
-      "tool_why": "Extrude creates height from the existing connected base, so the rear support remains part of the same mesh.",
+      "tool_why": "Extruding the rear face grows the support from the base itself, so wall and base stay one watertight body instead of two parts to join.",
       "selection_why": "Select the rear top face to raise only the supporting wall, leaving the base unchanged.",
       "how": "Press E, move along Z, enter 2.4, and confirm.",
       "teaching": {
@@ -67,13 +67,14 @@
       "duration": 3,
       "why": "A softened upper edge is easier to handle and reduces sharp corners.",
       "why_source": "authored-example",
-      "tool_why": "Bevel creates a softened edge without changing the entire wall profile.",
+      "tool_why": "Bevel rounds only the selected edges and leaves the flat wall faces untouched, so the edge size is one controllable value we can match to the printer.",
       "selection_why": "Select the upper edges that contact the phone and the hand.",
       "how": "Press Ctrl+B, set the offset to 0.08 and use four segments.",
       "teaching": {
         "emphasis": "routine",
         "focus": "detail"
-      }
+      },
+      "tip": "Scroll the mouse wheel during Ctrl+B to change segments, then set the exact width in Adjust Last Operation."
     },
     {
       "id": "lip-inset",
@@ -89,13 +90,14 @@
       "duration": 5,
       "why": "The inset defines a smaller lip footprint, leaving room to place and remove the phone.",
       "why_source": "authored-example",
-      "tool_why": "Inset creates a smaller face inside the existing top surface before raising the retaining lip.",
+      "tool_why": "Inset gives the lip an even border inside the top face, so its footprint is set by one thickness value instead of moving four edges by hand.",
       "selection_why": "Select the front top face, where the phone will rest.",
       "how": "Press I, enter 0.18, and confirm the inset.",
       "teaching": {
         "emphasis": "key",
         "focus": "detail"
-      }
+      },
+      "tip": "Press I twice to inset faces individually; hold Ctrl while dragging to add depth."
     },
     {
       "id": "lip-extrude",
@@ -143,13 +145,14 @@
       "duration": 5,
       "why": "A notch open to the front and to the print bed lets the cable pass without a bridged roof that would need support or sag.",
       "why_source": "authored-example",
-      "tool_why": "Boolean Difference removes the overlapping volume of a box cutter from the stand.",
+      "tool_why": "A Boolean Difference cuts the notch from one simple box, so its width and depth stay a single editable cutter rather than faces modeled one by one.",
       "selection_why": "The cutter is placed through the front edge of the base and lip.",
       "how": "Add a box cutter through the front, then use Intersect (Boolean) with Difference.",
       "teaching": {
         "emphasis": "key",
         "focus": "detail"
-      }
+      },
+      "tip": "In Edit Mode the selected faces act as the cutter; the Exact solver is the most reliable on overlapping faces."
     }
   ],
   "decisions": [

@@ -3,6 +3,14 @@
 No Blender API, persistence, mesh, or playback ownership. Durations are real
 seconds, independent of nominal modeling time and speed.
 """
+try:
+    from .blender_look import TOOL_TIERS as TIERS, TOOL_TIPS as TIPS
+except ImportError:  # loaded standalone (tests)
+    import runpy as _runpy
+    from pathlib import Path as _Path
+    _look=_runpy.run_path(str(_Path(__file__).with_name('blender_look.py')))
+    TIERS,TIPS=_look['TOOL_TIERS'],_look['TOOL_TIPS']
+
 TOOL_COPY={
     'mesh.extrude_region_move':'Extend the selected region along the extrusion direction.',
     'mesh.bevel':'Soften the selected edges by removing a controlled amount of material.',
@@ -14,21 +22,27 @@ TOOL_COPY={
     'mesh.intersect_boolean':'Combine or cut geometry using the specified Boolean operation.',
 }
 
-def presented_beat(step,stage,scripted):
-    """Preserve authored cues; add a short tool demonstration, not another chapter."""
+def presented_beat(step,stage,scripted,first_use=True):
+    """Preserve authored cues; add a tool cue only where it teaches something.
+
+    Learners know general modeling: basic transforms get no card at all (the
+    teacher gesture and key cap suffice). CAD-specific tools are explained the
+    first time they appear: WHY this tool suits the design, with details
+    (tip, how-to, location) disclosed only on request."""
     if scripted:return dict(scripted,compact=False)
     if stage!='TOOL':return None
+    op=step.get('operator')
+    tier=TIERS.get(op,'core')
+    if tier=='basic':return None
     name=step.get('tool') or 'Native operation'
-    action=TOOL_COPY.get(step.get('operator'),'Apply this operation to the selected geometry.')
-    routine=step.get('teaching',{}).get('emphasis')=='routine'
-    # Key operations become a first-visit walkthrough stop: the learner is
-    # invited to pick the same tool (auto-continues) or press the local Next.
-    shortcut=step.get('shortcut','')
-    turn='Your turn: pick it in the toolbar'+(' or press '+shortcut if shortcut else '')+'.'
-    return {'step_id':step.get('id',''),'phase':'TOOL','target':'tool','title':name,'caption':action,
-            'speech':'' if routine else 'This is '+name+'. '+action,
-            'turn':'' if routine else turn,
-            'confirm':not routine,'compact':routine,'generated_tool_cue':True}
+    why=step.get('tool_why') or TOOL_COPY.get(op,'Apply this operation to the selected geometry.')
+    details=[t for t in (step.get('tip') or TIPS.get(op,''),step.get('how','')) if t]
+    teach=tier=='advanced' and first_use
+    beat={'step_id':step.get('id',''),'phase':'TOOL','target':'tool','title':name,'caption':why,
+          'speech':why if teach else '','details':details,
+          'turn':'Your turn: try '+name+' on your own model.' if teach else '',
+          'confirm':teach,'compact':not teach,'generated_tool_cue':True}
+    return beat
 
 def turn_text(beat,will_wait):
     """The spoken + shown invitation at a first-visit stop, else nothing."""

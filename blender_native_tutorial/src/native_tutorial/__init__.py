@@ -284,7 +284,9 @@ def _tick():
             chapters=engine.design_decisions(S['lesson'])
             decision=chapters[engine.decision_index(S['lesson'],pos['index'])]
             scripted=teaching.beat_at(decision,pos)
-            beat=attention.presented_beat(pos['step'],pos['stage'],scripted)
+            op=pos['step'].get('operator')
+            first_use=next(i for i,st in enumerate(S['lesson']['steps']) if st.get('operator')==op)==pos['index']
+            beat=attention.presented_beat(pos['step'],pos['stage'],scripted,first_use)
             cue=(pos['index'],pos['stage'])
             if S.get('attention_key')!=cue:
                 S['attention_key']=cue;S['attention_visible_since']=None;S['attention_quiet_since']=None
@@ -936,7 +938,7 @@ def _draw_teacher_blender_ui():
 
 
 def _draw_viewport_pixels():
-    if _hud_target(bpy.context):S['callout_button']=None;S['attention_overlay']=None
+    if _hud_target(bpy.context):S['callout_button']=None;S['callout_more']=None;S['attention_overlay']=None
     _draw_2d()
     if _hud_target(bpy.context) and not S.get('studio_mode') and S.get('studio_player'):
         _draw_teacher_blender_ui()
@@ -1688,7 +1690,7 @@ def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
     cw=min((430 if compact else 600)*k,right-left)
     caption=attention.display_text(beat)
     shortcut=step.get('shortcut','')
-    icon=(64 if compact else 84)*k if tool_target else 0
+    icon=(52 if compact else 64)*k if tool_target else 0
     if tool_target:
         title=step.get('tool') or beat.get('title') or 'Tool'
         where=blender_look.tool_location(step.get('operator'),bool(TEACHER.tool_id),native)
@@ -1699,11 +1701,19 @@ def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
     text_w=cw-2*pad
     lines=_wrap_px(caption,text_w,round(body),3 if compact else 6)
     hint=(S.get('follow_hint') or blender_look.learner_mode_hint(ctx.mode)) if tool_target else ''
+    # Progressive disclosure: tip / how-to / menu location only on request.
+    cue=(p['index'],stage)
+    if S.get('card_more_cue')!=cue:S['card_more']=False;S['card_more_cue']=cue
+    details=list(beat.get('details',[]))
+    if tool_target and not TEACHER.tool_id:details.append(blender_look.tool_location(step.get('operator'),False,False))
+    more=bool(details) and bool(S.get('card_more'))
+    detail_lines=[l for d in details for l in _wrap_px('• '+d,text_w,round(body*.85),3)] if more else []
+    more_button=bool(details) and not compact
     # Same words as the narration; silent beats fall back to a short prompt.
     turn=S.get('beat_turn','') or (attention.turn_text(beat,True) if waiting else '')
     turn_lines=_wrap_px(turn,text_w-8*k,round(body),2) if turn else []
     hint_lines=_wrap_px(hint,text_w,round(body*.9),2) if hint else []
-    header_h=max(icon,head*1.3+(body*1.5 if tool_target else 0))
+    header_h=max(icon,head*1.3)
     picture=_illustration(beat.get('image')) if beat.get('image') else None
     pic_h=0;pic_lines=[]
     if picture:
@@ -1715,8 +1725,9 @@ def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
     ch=pad+header_h+(14*k)+len(lines)*line_h+(len(turn_lines)*line_h+18*k if turn_lines else 0)
     ch+=(pic_h+14*k+len(pic_lines)*body*.95) if picture else 0
     ch+=len(hint_lines)*body*1.3+(8*k if hint_lines else 0)
+    ch+=len(detail_lines)*body*1.2+(10*k if detail_lines else 0)
     button=(150*k,56*k) if waiting else None
-    ch+=(button[1]+14*k) if button else 0
+    ch+=(max(button[1],40*k)+14*k) if (button or more_button) else 0
     ch+=pad
     panel=None
     if _hud_target(ctx) and S['hud']:panel,_,_=S['hud'].layout(W,H,_hud_state())
@@ -1759,15 +1770,10 @@ def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
             _rrect(cx,cy+ch-7*k,cw,7*k,3*k,ACCENT)
             y=cy+ch-pad
             if tool_target:
-                _tool_icon(cx+pad,y-icon,icon,TEACHER.tool_id,k,(shortcut or title[:1]).upper())
-                tx=cx+pad+icon+16*k
-                _font(tx,y-head*1.05,title[:34],round(head),INK)
-                row=y-head*1.3-body*1.25
-                _font(tx,row,where,round(body*.9),(.30,.34,.40,1))
-                if shortcut:
-                    kx=tx+_measure(where,round(body*.9))+12*k
-                    _font(kx,row,'or',round(body*.9),(.30,.34,.40,1))
-                    _keycap(kx+_measure('or',round(body*.9))+10*k,row-6*k,shortcut,False,k)
+                _tool_icon(cx+pad,y-icon,icon,TEACHER.tool_id,k,title[:1].upper())
+                tx=cx+pad+icon+16*k;ty=y-icon/2-head*.4
+                _font(tx,ty,title[:34],round(head),INK)
+                if shortcut:_keycap(tx+_measure(title[:34],round(head))+14*k,ty-6*k,shortcut,False,k)
                 y-=header_h
             else:
                 _font(cx+pad,y-head*1.05,title[:48],round(head),INK)
@@ -1792,6 +1798,19 @@ def _draw_compact_hint(p,stage,step,anchor,left,bottom,w,h):
                 y-=8*k
             for line in hint_lines:
                 y-=body*1.3;_font(cx+pad,y+body*.3,line,round(body*.9),(.55,.25,.05,1))
+            if detail_lines:
+                y-=10*k
+                for line in detail_lines:
+                    y-=body*1.2;_font(cx+pad,y+body*.3,line,round(body*.85),(.30,.34,.40,1))
+            S['callout_more']=None
+            if more_button:
+                label=('Less  ‹' if more else 'More  ›');size=round(17*k)
+                mw=_measure(label,size)+28*k;mh=40*k
+                rect=(cx+pad,cy+pad+((56*k-mh)/2 if button else 0),mw,mh)
+                _rrect(rect[0]-1.5*k,rect[1]-1.5*k,mw+3*k,mh+3*k,mh/2+1.5*k,(.30,.39,.47,1))
+                _rrect(*rect,mh/2,(1,1,1,1))
+                _font(rect[0]+14*k,rect[1]+(mh-size)/2+3*k,label,size,(.30,.39,.47,1))
+                S['callout_more']=rect
             if button:
                 bw,bh=button;rect=(cx+cw-pad-bw,cy+pad,bw,bh)
                 _rrect(*rect,10*k,ACCENT)
@@ -2076,6 +2095,11 @@ class EXCAD_OT_open_floating(bpy.types.Operator):
         # The contextual Next is owned by its local callout, not the player HUD.
         if event.type=='LEFTMOUSE':
             button=S.get('callout_button')
+            more=S.get('callout_more')
+            if event.value=='PRESS' and more and viewport_hud.contains(more,x,y):
+                S['card_more']=not S.get('card_more');S['callout_capture']=True
+                area.tag_redraw()
+                return {'RUNNING_MODAL'}
             if event.value=='PRESS' and TOUR.waiting and button and viewport_hud.contains(button,x,y):
                 S['callout_capture']=True
                 _hud_action(context,area,region,'GUIDE_NEXT',None)

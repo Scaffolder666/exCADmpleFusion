@@ -97,7 +97,7 @@ def validate_spec(data):
         duration=step.get('duration',10)
         if not _finite(duration) or not 2<=duration<=120:
             raise ValueError('Step duration must be 2–120 seconds')
-        for key in ('title','tool','shortcut','why','tool_why','selection_why','how'):
+        for key in ('title','tool','shortcut','why','tool_why','selection_why','how','tip'):
             if not isinstance(step.get(key,''),str) or len(step.get(key,''))>500:
                 raise ValueError(f'Invalid {key} text')
         if step.get('why') and step.get('why_source') not in ('authored-example','author-recorded','author-written','ai-inferred'):

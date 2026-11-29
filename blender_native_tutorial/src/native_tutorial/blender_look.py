@@ -97,6 +97,27 @@ def redo_rows(step):
     return []
 
 
+# Learners are assumed to know general modeling. Generic transforms found in
+# any 3D/2D software are never introduced; CAD-specific operations are
+# explained once, with why they suit this design and one practical tip.
+TOOL_TIERS={
+    'transform.translate':'basic','transform.rotate':'basic','transform.resize':'basic',
+    'mesh.extrude_region_move':'core','mesh.subdivide':'core',
+    'mesh.bevel':'advanced','mesh.inset':'advanced','mesh.intersect_boolean':'advanced',
+}
+TOOL_TIPS={
+    'mesh.extrude_region_move':'Type a number right after E for an exact distance; Alt+E offers extrude along normals.',
+    'mesh.bevel':'Scroll the mouse wheel during Ctrl+B to change segments, then set the exact width in Adjust Last Operation.',
+    'mesh.inset':'Press I twice to inset faces individually; hold Ctrl while dragging to add depth.',
+    'mesh.intersect_boolean':'In Edit Mode the selected faces act as the cutter; the Exact solver is the most reliable on overlapping faces.',
+    'mesh.subdivide':'Use Number of Cuts in Adjust Last Operation instead of repeating Subdivide.',
+}
+
+
+def tool_tier(operator):
+    return TOOL_TIERS.get(operator,'core')
+
+
 # Operators that have no toolbar tool: where Blender's own menu puts them.
 MENU_PATHS={
     'mesh.intersect_boolean':'Edit Mode menu: Face ▸ Intersect (Boolean)',
