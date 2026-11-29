@@ -68,6 +68,9 @@ app:
               action:
                 class: primary
                 text: Generate tutorial
+              review:
+                class: review
+                text: Review draft
               status:
                 class: status
                 text: ""
