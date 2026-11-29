@@ -85,6 +85,12 @@ def open_player(context):
     backend._start_in_context(context)
     if backend.S['spec_meta'] is None:backend.S['spec_meta']=backend.engine.read_spec(backend._spec_path())
     backend._init_follow_selection()
+    # The compact player has no step-inclusion toggles. Every feature is
+    # navigable, even if a previous fallback HUD session excluded it.
+    backend.S['included']=[True]*len(backend.S['included'])
+    if backend.FOLLOW.mode not in ('WATCH','FOLLOW'):
+        backend.FOLLOW.set_mode('WATCH')
+    backend.S['explore']=False
     target=(context.window.as_pointer(),context.area.as_pointer())
     active=True
     backend.S['puree_open']=True
