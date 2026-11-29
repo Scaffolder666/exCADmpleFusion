@@ -102,6 +102,35 @@
       "source": "authored-example",
       "step_ids": [
         "back-extrude"
+      ],
+      "script": [
+        {
+          "step_id": "back-extrude",
+          "phase": "TOOL",
+          "target": "tool",
+          "title": "Build a continuous support",
+          "caption": "Use the selected Extrude tool to extend the existing base into a rear support.",
+          "speech": "Let's build a rear support that is continuous with the base. I will extend the existing geometry instead of adding a separate piece.",
+          "confirm": true
+        },
+        {
+          "step_id": "back-extrude",
+          "phase": "SELECT",
+          "target": "geometry",
+          "title": "Where the support meets the base",
+          "caption": "The rear face becomes the wall; the rest of the footprint stays flat.",
+          "speech": "Look at this rear face. By raising only this area, we keep a wide footprint underneath the phone, which helps resist tipping.",
+          "confirm": false
+        },
+        {
+          "step_id": "back-extrude",
+          "phase": "WHY",
+          "target": "overview",
+          "title": "Support and stability",
+          "caption": "A connected wall and broad base serve different structural roles.",
+          "speech": "Now the wall can support the phone, and the base gives it a stable footprint. The two are still part of one continuous body.",
+          "confirm": false
+        }
       ]
     },
     {
@@ -111,6 +140,35 @@
       "source": "authored-example",
       "step_ids": [
         "back-bevel"
+      ],
+      "script": [
+        {
+          "step_id": "back-bevel",
+          "phase": "TOOL",
+          "target": "tool",
+          "title": "Soften contact edges",
+          "caption": "The selected Bevel tool rounds a sharp edge without changing the whole wall.",
+          "speech": "Next, consider how the phone and your hand will contact the support. I will use a bevel to soften its exposed edges.",
+          "confirm": true
+        },
+        {
+          "step_id": "back-bevel",
+          "phase": "SELECT",
+          "target": "geometry",
+          "title": "Look at the upper edge",
+          "caption": "This exposed edge is a likely contact point.",
+          "speech": "See this upper edge? A sharp corner could be uncomfortable to handle. A small radius makes the contact gentler while keeping the wall's overall shape.",
+          "confirm": false
+        },
+        {
+          "step_id": "back-bevel",
+          "phase": "WHY",
+          "target": "result",
+          "title": "Preserve the overall proportions",
+          "caption": "The rounded edge changes the local contact surface.",
+          "speech": "Notice that the change is local. We have softened the contact edge without substantially changing the support.",
+          "confirm": false
+        }
       ]
     },
     {
@@ -121,6 +179,35 @@
       "step_ids": [
         "lip-inset",
         "lip-extrude"
+      ],
+      "script": [
+        {
+          "step_id": "lip-inset",
+          "phase": "SELECT",
+          "target": "geometry",
+          "title": "Leave room for the phone",
+          "caption": "Define the retaining lip inside the front face.",
+          "speech": "Now look at the front of the base. We need a lip to stop the phone from sliding, but we also need enough space to place and remove it. I will define a smaller region here.",
+          "confirm": true
+        },
+        {
+          "step_id": "lip-extrude",
+          "phase": "SELECT",
+          "target": "geometry",
+          "title": "Keep the lip low",
+          "caption": "Raise only the inset area, leaving the screen accessible.",
+          "speech": "This inset face becomes the lip. Keeping it low balances retention with access to the screen.",
+          "confirm": false
+        },
+        {
+          "step_id": "lip-extrude",
+          "phase": "WHY",
+          "target": "overview",
+          "title": "Balance retention and access",
+          "caption": "The lip, base, and support now work together.",
+          "speech": "The lip limits forward sliding, the rear wall supports the phone, and the base provides stability. These features work together to satisfy the design goals.",
+          "confirm": false
+        }
       ]
     }
   ]
