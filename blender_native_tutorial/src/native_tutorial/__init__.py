@@ -172,6 +172,7 @@ def _time_set(t):
     if not S['lesson']:return
     TEACHER.stop_voice()
     TEACHER.last_fraction=-1;TEACHER.step=None
+    S['teacher_seek']=True
     S['elapsed']=max(0.0,min(float(t),engine.total_seconds(S['lesson'])))
     S['playing']=False
     S['visible']=True
@@ -245,13 +246,15 @@ def _tick():
     if was_compiling and S['worker'] is None:_redraw()
     if S.get('studio_mode'):
         return .1
-    if S.get('studio_player') and S['hud_open'] and S['lesson'] and FOLLOW.mode=='WATCH' and S['playing']:
+    if S.get('studio_player') and S['hud_open'] and S['lesson'] and FOLLOW.mode=='WATCH' and (S['playing'] or (TEACHER.scene and S.get('teacher_seek'))):
         try:
             pos=engine.position(S['lesson'],S['elapsed'])
             TEACHER.update(pos,S['window_id'],S['area_id'])
-            TEACHER.narrate(pos,float(bpy.context.window_manager.excadmple_speed))
+            S['teacher_seek']=False
+            if S['playing']:TEACHER.narrate(pos,float(bpy.context.window_manager.excadmple_speed))
         except Exception as exc:
             TEACHER.stop_voice()
+            S['teacher_seek']=False
             S['playing']=False;S['error']='Live teacher: '+str(exc)
             _redraw();return .1
     if not S['playing']:TEACHER.stop_voice()
