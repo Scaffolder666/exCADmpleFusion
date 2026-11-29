@@ -11,7 +11,7 @@ import hashlib
 import ast
 from pathlib import Path
 HERE=Path(__file__).resolve().parent
-VERSION='1.11.0'
+VERSION='1.12.0'
 
 def run(*args):
     print('+',' '.join(map(str,args)),flush=True)
@@ -48,6 +48,7 @@ def main():
     if not (backend/'teacher.py').is_file() or not any(isinstance(node,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='TEACHER' for t in node.targets) for node in tree.body):
         raise SystemExit('Incomplete checkout: teacher backend missing. Switch to blender-puree-ui and pull latest code.')
     run(sys.executable,HERE/'test_playback_clock.py')
+    run(sys.executable,HERE/'test_guidance.py')
     dist=HERE/'dist'
     dist.mkdir(exist_ok=True)
     dest=dist/f'excam_native_{VERSION}.zip'
@@ -60,7 +61,7 @@ def main():
                         ignore=shutil.ignore_patterns('__pycache__','*.pyc','*.log'))
         (stage/'blender_manifest.toml').write_text('''schema_version = "1.0.0"
 id = "excam_puree"
-version = "1.11.0"
+version = "1.12.0"
 name = "exCAMple Native"
 tagline = "Interactive design reasoning in Blender"
 maintainer = "exCAMple research prototype"
