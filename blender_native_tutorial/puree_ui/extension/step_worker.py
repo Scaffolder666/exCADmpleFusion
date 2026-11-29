@@ -89,7 +89,7 @@ Never claim original design history, never output executable code. Return JSON w
 format "excadmple.native-ops.v1", title, description, base {"kind":"cube"} or
 {"kind":"plane"}, steps array (1-20). Every step has unique id, title, tool,
 shortcut, mode "EDIT_MESH", select, operator, args, duration (2-120 seconds),
-optional why, and why_source "ai-inferred" if why is present.
+tool_why (why this tool), selection_why (why this geometry), how (specific action),\nwhy (design consequence), and why_source "ai-inferred" for inferred explanations.
 Available operators and arguments:
 mesh.extrude_region_move {"distance": number} (global Z);
 mesh.bevel {"offset": positive number,"segments": integer 1-16};
@@ -97,11 +97,10 @@ mesh.inset {"thickness": positive number,"depth": number};
 transform.translate {"value":[x,y,z]};
 transform.rotate {"angle": radians,"orient_axis":"X" or "Y" or "Z"};
 transform.resize {"value":[x,y,z]} (scale factors);
-mesh.subdivide {"number_cuts": integer 1-4}.
+mesh.subdivide {"number_cuts": integer 1-4};\nmesh.intersect_boolean {"cutter_center":[x,y,z],"cutter_size":[x,y,z],"operation":"DIFFERENCE" or "UNION" or "INTERSECT"} (closed cube operand, target is unselected mesh).
 Selectors: top_face, bottom_face, front_face, back_face, left_face, right_face,
 all_faces, all_verts, all_edges, highest_edges. Cube and plane start at size 2.
-Use normalized target geometry with longest axis 4 Blender units. Give inferred
-teaching notes only for key decisions, clearly identify assumptions. If the
+Use normalized target geometry with longest axis 4 Blender units. Explain tool selection and geometry choices in each step; keep notes concise and identify assumptions. If the
 target cannot be plausibly reconstructed using these operations, return a
 description of the limitation and steps as an empty array. Do not fabricate
 an executable reconstruction or claim geometry matches the STEP."""
