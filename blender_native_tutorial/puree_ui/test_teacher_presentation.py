@@ -103,7 +103,9 @@ class WalkthroughTests(unittest.TestCase):
         self.assertFalse(again['confirm']);self.assertEqual(again['speech'],'');self.assertTrue(again['compact'])
     def test_core_tool_is_a_quiet_compact_hint(self):
         beat=attention['presented_beat']({'id':'e','tool':'Extrude Region','operator':'mesh.extrude_region_move'},'TOOL',None,True)
-        self.assertFalse(beat['confirm']);self.assertEqual(beat['speech'],'')
+        self.assertEqual(beat['speech'],'');self.assertTrue(beat['compact'])
+        # It waits only because its card offers a Tip (Tip or Next, first use).
+        self.assertEqual(beat['confirm'],bool(beat['details']))
     def test_details_are_disclosed_not_spoken(self):
         beat=attention['presented_beat']({'id':'b','tool':'Bevel','operator':'mesh.bevel','tool_why':'Why.','how':'Ctrl+B, 0.08'},'TOOL',None,True)
         self.assertEqual(len(beat['details']),2)
@@ -120,10 +122,17 @@ class OptionalTipTests(unittest.TestCase):
         self.assertIn('Face ▸ Intersect (Boolean)',beat['details'][2])
         self.assertEqual(attention['tip_text'](beat),' '.join(beat['details']))
         self.assertNotIn('Tip.',attention['narration'](beat,True))
-    def test_quiet_cue_with_tip_stays_long_enough_to_choose(self):
-        quiet=attention['presented_beat']({'id':'b','tool':'Bevel','operator':'mesh.bevel'},'TOOL',None,False)
-        self.assertTrue(quiet['compact']);self.assertTrue(quiet['details'])
-        self.assertGreater(attention['minimum_dwell'](quiet),attention['minimum_dwell']({'compact':True}))
+    def test_tip_always_comes_with_next_and_only_at_first_use(self):
+        first=attention['presented_beat']({'id':'e','tool':'Extrude Region','operator':'mesh.extrude_region_move'},'TOOL',None,True)
+        self.assertTrue(first['details']);self.assertTrue(first['confirm'])  # Tip + Next: the card waits
+        self.assertEqual(first['speech'],'');self.assertEqual(first['turn'],'')  # silent: nothing unspoken shown
+        later=attention['presented_beat']({'id':'f','tool':'Bevel','operator':'mesh.bevel'},'TOOL',None,False)
+        self.assertEqual(later['details'],[]);self.assertFalse(later['confirm'])
+    def test_pauses_leave_time_to_react_and_click(self):
+        self.assertGreaterEqual(attention['minimum_dwell']({'compact':True}),2.5)
+        self.assertGreaterEqual(attention['minimum_dwell']({'compact':False}),4.0)
+        self.assertGreaterEqual(attention['after_speech_dwell']({'compact':False}),1.5)
+        self.assertGreaterEqual(attention['after_speech_dwell']({'compact':True}),1.0)
     def test_tip_holds_and_next_resumes_in_controller(self):
         tree=ast.parse((ROOT/'__init__.py').read_text(encoding='utf8'))
         fns={n.name:ast.unparse(n) for n in tree.body if isinstance(n,ast.FunctionDef)}

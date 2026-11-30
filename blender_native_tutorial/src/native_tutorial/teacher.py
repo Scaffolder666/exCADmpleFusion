@@ -16,6 +16,9 @@ TOOL_IDS={
     'transform.rotate':'builtin.rotate',
     'transform.resize':'builtin.scale',
 }
+AUDIO_TAIL=.4
+
+
 class Teacher:
     def __init__(self):
         self.scene=None;self.original=None;self.object=None
@@ -65,14 +68,16 @@ class Teacher:
         if key==self.spoken:return
         # Never interrupt an unfinished sentence on an automatic transition.
         if self.voice_pending():raise RuntimeError('Narration transition attempted before audio ended')
-        self.stop_voice();self.spoken=key;self.audio_error=None
+        self.stop_voice();self.spoken=key;self.audio_error=None;self.audio_done_at=None
         text=text_override if text_override is not None else (engine.decision_narration(lesson,p) if lesson else '')
         if not text.strip():return
         try:
             self.audio_dir=tempfile.TemporaryDirectory(prefix='excam-voice-')
             self.audio_file=Path(self.audio_dir.name)/'sentence.aiff'
             script=Path(self.audio_dir.name)/'sentence.txt'
-            script.write_text(text,encoding='utf8')
+            # Trailing silence: macOS audio can drop the last few hundred ms of a
+            # file, which would cut the final words; this pads with silence.
+            script.write_text(text+' [[slnc 600]]',encoding='utf8')
             self.speech=subprocess.Popen(['/usr/bin/say','-r',str(int(165*max(.5,min(2,speed)))),
                                          '-f',str(script),'-o',str(self.audio_file)],
                                          stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
@@ -98,7 +103,10 @@ class Teacher:
                 return True
             except OSError as exc:
                 self.audio_error=str(exc);self.audio_phase='failed';return False
-        return False
+        # Let the audio device finish the tail before anything moves on.
+        now=time.monotonic()
+        if getattr(self,'audio_done_at',None) is None:self.audio_done_at=now
+        return now-self.audio_done_at<AUDIO_TAIL
     def focus_pending(self):
         return self.focus_to is not None
 

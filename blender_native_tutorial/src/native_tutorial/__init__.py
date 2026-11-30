@@ -1308,17 +1308,17 @@ def _draw_teaching_card(p,stage,step,anchor):
         title=beat.get('title') or step.get('title','')
         if offscreen:caption='Outside the view: orbit or pan to see it. '+caption
     text_w=cw-2*pad
-    lines=_wrap_px(caption,text_w,round(body),3 if compact else 6)
+    lines=_wrap_px(caption,text_w,round(body),99)
     hint=(S.get('follow_hint') or blender_look.learner_mode_hint(ctx.mode)) if tool_target else ''
     # Progressive disclosure: tip / how-to / menu location only on request.
     cue=(p['index'],stage)
     if S.get('card_more_cue')!=cue:S['card_more']=False;S['card_more_cue']=cue
     details=list(beat.get('details',[]))
     more=bool(details) and bool(S.get('card_more'))
-    detail_lines=[l for d in details for l in _wrap_px('• '+d,text_w,round(body*.85),8)] if more else []
+    detail_lines=[l for d in details for l in _wrap_px('• '+d,text_w,round(body*.85),99)] if more else []
     more_button=bool(details)
     # Same words as the narration; silent beats fall back to a short prompt.
-    turn=S.get('beat_turn','') or (attention.turn_text(beat,True) if waiting else '')
+    turn=S.get('beat_turn','')
     turn_lines=_wrap_px(turn,text_w-8*k,round(body),2) if turn else []
     hint_lines=_wrap_px(hint,text_w,round(body*.9),2) if hint else []
     header_h=max(icon,head*1.3)
