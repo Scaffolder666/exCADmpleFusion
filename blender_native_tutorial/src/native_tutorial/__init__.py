@@ -457,6 +457,77 @@ def _hud_icon(x,y,size,operator):
     _tool_icon(x,y,size,tool_id,size/64,letter)
 
 
+_THUMBS={}
+THUMB_EYE=(0.55,-0.85,0.62)   # fixed 3/4 view from front-right, above
+
+
+def _thumbnail_mesh(entry):
+    """Final model of a Library entry: compiled teacher result if available,
+    otherwise the uploaded STEP's normalized mesh. Read-only; cached."""
+    lesson=entry.get('lesson')
+    try:
+        if lesson:
+            compiled=_cache_path(lesson)
+            if compiled.exists():
+                frame=engine.read_compiled(compiled)['steps'][-1]['frames'][-1]
+                tris=frame.get('triangles') or [f[:3] for f in frame['faces']]
+                return frame['vertices'],tris
+            reference=Path(lesson).parent/'reference.json'
+            if reference.exists():
+                import json
+                data=json.loads(reference.read_text(encoding='utf8'))
+                return data['vertices'],data['faces']
+    except Exception:pass
+    return None
+
+
+def _thumbnail_triangles(vertices,triangles):
+    """Project to a unit square: flat grey shading, painter's order (far first)."""
+    import numpy as np
+    v=np.asarray(vertices,dtype=np.float32);t=np.asarray(triangles,dtype=np.int64)
+    if len(t)>20000:t=t[::int(np.ceil(len(t)/20000))]
+    eye=np.array(THUMB_EYE,dtype=np.float32);eye/=np.linalg.norm(eye)
+    right=np.cross(-eye,np.array((0,0,1),dtype=np.float32));right/=np.linalg.norm(right)
+    up=np.cross(right,-eye)
+    tri=v[t]
+    n=np.cross(tri[:,1]-tri[:,0],tri[:,2]-tri[:,0]);n/=np.maximum(np.linalg.norm(n,axis=1,keepdims=True),1e-12)
+    light=eye+np.array((-.3,.2,.6),dtype=np.float32);light/=np.linalg.norm(light)
+    shade=np.clip(.30+.55*np.abs(n@light)+.15*np.abs(n@eye),0,1)
+    order=np.argsort((tri@eye).mean(axis=1))   # far triangles first
+    tri=tri[order];shade=shade[order]
+    uv=np.stack([tri@right,tri@up],axis=-1).reshape(-1,2)
+    lo=uv.min(axis=0);span=float(max((uv.max(axis=0)-lo).max(),1e-6))
+    uv=(uv-lo)/span
+    uv+=(1-(uv.max(axis=0)))/2              # centre the shorter axis
+    rgb=np.repeat(shade[:,None]*np.array((.80,.80,.80),dtype=np.float32),3,axis=0)
+    colors=np.concatenate([rgb,np.ones((len(rgb),1),dtype=np.float32)],axis=1)
+    return uv,colors
+
+
+def _draw_thumbnail(x,y,w,h,entry):
+    """Library tile picture: the tutorial's finished model, Blender-grey."""
+    import numpy as np
+    key=entry.get('lesson') or entry.get('id')
+    cached=_THUMBS.get(key)
+    if cached is None or (cached[0] is None and time.monotonic()-cached[1]>5):
+        mesh=_thumbnail_mesh(entry)
+        cached=(_thumbnail_triangles(*mesh) if mesh else None,time.monotonic())
+        _THUMBS[key]=cached
+    geom=cached[0];pad=min(w,h)*.05
+    if geom is None:
+        # Placeholder: a simple isometric cube outline.
+        c=(.62,.66,.72,1);cx=x+w/2;cy=y+h/2;r=min(w,h)*.22
+        pts=[(cx,cy+r),(cx+r*.87,cy+r*.5),(cx+r*.87,cy-r*.5),(cx,cy-r),(cx-r*.87,cy-r*.5),(cx-r*.87,cy+r*.5)]
+        _segments(pts+[pts[0]],c);_segments([(cx,cy),pts[0]],c);_segments([(cx,cy),pts[2]],c);_segments([(cx,cy),pts[4]],c)
+        return
+    uv,colors=geom;size=min(w,h)-2*pad
+    ox=x+(w-size)/2;oy=y+(h-size)/2
+    pos=np.concatenate([uv*size+np.array((ox,oy),dtype=np.float32),np.zeros((len(uv),1),dtype=np.float32)],axis=1)
+    shader=gpu.shader.from_builtin('SMOOTH_COLOR')
+    batch=batch_for_shader(shader,'TRIS',{'pos':pos,'color':colors})
+    shader.bind();batch.draw(shader)
+
+
 def _hud_target(context):
     try:
         return bool(S['hud_open'] and context.area and context.window and
@@ -479,7 +550,7 @@ def _draw_hud():
     gpu.state.blend_set('ALPHA')
     try:
         hud.dpi=_dpi()
-        hud.draw(ctx.region.width,ctx.region.height,_hud_state(),_rect,_font,_measure,_rrect,_hud_icon)
+        hud.draw(ctx.region.width,ctx.region.height,_hud_state(),_rect,_font,_measure,_rrect,_hud_icon,_draw_thumbnail)
     finally:
         gpu.state.blend_set('NONE')
 

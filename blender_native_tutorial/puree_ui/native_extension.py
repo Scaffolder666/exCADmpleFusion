@@ -191,7 +191,7 @@ def _studio_state():
     return {'studio':True,'model':Path(wm.excam_model_path).name if wm.excam_model_path else '',
             'context':Path(wm.excam_context_path).name if wm.excam_context_path else '',
             'busy':bool(studio_jobs.jobs or _picker),
-            'entries':[{'id':e['id'],'title':e['title']} for e in studio_store.entries()
+            'entries':[{'id':e['id'],'title':e['title'],'lesson':e.get('lesson')} for e in studio_store.entries()
                        if e.get('status')=='ready' and e.get('lesson')],
             'status':status}
 

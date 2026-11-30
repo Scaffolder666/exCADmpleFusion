@@ -50,4 +50,17 @@ class PlayerTests(unittest.TestCase):
         hud.handle(Event(),x+w-.5,y+h/2,1600,1000,state,lambda a,v:calls.append((a,v)))
         self.assertEqual(calls[0][0],'SPEED_SET');self.assertGreater(calls[0][1],.99)
         self.assertTrue(any(i['action']=='PLAY' for i in items) and any(i['action']=='PAUSE' for i in items))
+    def test_library_is_a_grid_of_tiles(self):
+        hud=HUD()
+        state={'studio':True,'entries':[{'id':str(i),'title':f'Tutorial {i}','lesson':None} for i in range(7)]}
+        _,items,max_scroll=hud.layout(1600,1000,state)
+        tiles=[i for i in items if i.get('role')=='tile']
+        self.assertGreaterEqual(len(tiles),2)
+        self.assertEqual(len({round(t['rect'][1]) for t in tiles[:2]}),1)   # two per row
+        self.assertGreater(tiles[0]['rect'][2],120)                        # not tiny
+        self.assertTrue(all(t['action']=='STUDIO_PLAY' for t in tiles))
+        x,y,w,h=tiles[1]['rect'];calls=[]
+        hud.handle(Event(),x+w/2,y+h/2,1600,1000,state,lambda a,v:calls.append((a,v)))
+        self.assertEqual(calls,[('STUDIO_PLAY','1')])
+        self.assertGreater(max_scroll,0)
 if __name__=='__main__':unittest.main()

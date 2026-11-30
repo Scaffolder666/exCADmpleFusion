@@ -87,14 +87,20 @@ class PlayerHUD:
             add('Generating…' if busy else 'Upload',(x+10,top-194,w-20,37),'STUDIO_UPLOAD',selected=True,enabled=bool(state.get('model')) and not busy)
             add('Tutorial Library',(x+10,top-227,w-20,25))
             entries=state.get('entries',[])
-            list_top=top-230;list_bottom=y+32;row_h=38
-            capacity=max(0,int((list_top-list_bottom)/row_h))
-            max_scroll=max(0,len(entries)-capacity)
+            # Library as a grid of tiles: model thumbnail above, title below.
+            list_top=top-234;list_bottom=y+28;gap=10;cols=2
+            tile_w=(w-20-14-gap*(cols-1))/cols;tile_h=tile_w*.95
+            rows=max(1,int((list_top-list_bottom+gap)/(tile_h+gap)))
+            total_rows=(len(entries)+cols-1)//cols
+            max_scroll=max(0,total_rows-rows)
             self.scroll=int(clamp(self.scroll,0,max_scroll))
-            for k,entry in enumerate(entries[self.scroll:self.scroll+capacity]):
-                add('▶  '+entry['title'],(x+10,list_top-(k+1)*row_h+2,w-28,34),'STUDIO_PLAY',entry['id'],enabled=not busy)
+            capacity=rows*cols
+            for k,entry in enumerate(entries[self.scroll*cols:self.scroll*cols+capacity]):
+                r,c=divmod(k,cols)
+                add(entry['title'],(x+10+c*(tile_w+gap),list_top-(r+1)*(tile_h+gap)+gap,tile_w,tile_h),
+                    'STUDIO_PLAY',entry['id'],enabled=not busy,role='tile',entry=entry)
             if max_scroll:
-                track_h=max(1,list_top-list_bottom);thumb=max(14,track_h*capacity/max(1,len(entries)))
+                track_h=max(1,list_top-list_bottom);thumb=max(14,track_h*rows/max(1,total_rows))
                 thumb_y=list_top-thumb-(track_h-thumb)*self.scroll/max_scroll
                 add('',(x+w-13,list_bottom,4,track_h),'SCROLL_TRACK')
                 add('',(x+w-13,thumb_y,4,thumb),'SCROLL_THUMB')
@@ -220,7 +226,7 @@ class PlayerHUD:
         def scaled(r):return tuple(v*scale for v in r)
         return scaled(panel),[dict(item,rect=scaled(item['rect'])) for item in items],scroll
 
-    def draw(self, width, height, state, rect, font, measure, rrect=None, icon=None):
+    def draw(self, width, height, state, rect, font, measure, rrect=None, icon=None, thumbnail=None):
         scale=self._scale(width,height)
         orig_rect,orig_font,orig_measure=rect,font,measure
         rect=lambda x,y,w,h,c:orig_rect(x*scale,y*scale,w*scale,h*scale,c)
@@ -284,6 +290,25 @@ class PlayerHUD:
                 if badge:
                     card(a+c-20,b+d-14,24,24,12,(1,1,1,1),color,1.5)
                     centered(badge,a+c-20,b+d-14,24,24,10,color)
+                continue
+            if role=='tile':
+                # Thumbnail tile: light picture well, title below (two lines).
+                border=SLATE if hot else (.78,.81,.85,1)
+                round_rect(a+2,b-3,c,d,14,(0,0,0,.08))
+                card(a,b,c,d,14,(1,1,1,1),border,2 if hot else 1.5)
+                pic=(a+8,b+44,c-16,d-52)
+                round_rect(*pic,10,(.93,.95,.97,1))
+                if thumbnail:
+                    try:thumbnail(pic[0]*scale,pic[1]*scale,pic[2]*scale,pic[3]*scale,item.get('entry',{}))
+                    except Exception:pass
+                words=label.split();lines=['']
+                for word in words:
+                    cand=(lines[-1]+' '+word).strip()
+                    if lines[-1] and measure(cand,14)>c-20 and len(lines)<2:lines.append(word)
+                    else:lines[-1]=cand
+                lines=[fit(l,14,c-20) for l in lines]
+                for n,line in enumerate(lines):
+                    font(a+10,b+(24 if len(lines)>1 else 16)-n*17,line,14,INK if enabled else MUTED)
                 continue
             if role=='chip':
                 card(a,b,c,d,10,(1,1,1,1),tint(color,.45),1.5)
