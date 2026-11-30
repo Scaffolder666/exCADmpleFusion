@@ -101,6 +101,8 @@ def merge(lesson, reply):
         step.update(tool=tool, shortcut=key, how=how[:200], duration=6 if is_key else 3,
                     teaching={'emphasis': 'key' if is_key else 'routine', 'focus': 'detail'})
         step['title'] = _text(info.get('title'), 80) or step.get('title', tool) if is_key else step.get('title', tool)
+        if step['operator'] == 'mesh.bisect':
+            step['tool_why'] = 'Bisect gives the cutter the exact slanted face; modeling the angle by hand would only approximate it.'
         if is_key and info.get('tool_why'):
             step['tool_why'] = _text(info['tool_why'], 160)
         if is_key and info.get('tip'):

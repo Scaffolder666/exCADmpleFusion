@@ -69,7 +69,9 @@ def step():
         if S.get('lesson') and not S['playing'] and S['elapsed'] >= nt.engine.total_seconds(S['lesson'])-.01:
             if state['tips'] < TIPS_REQUIRED:return finish(False, 'tips offered %d/%d'%(state['tips'], TIPS_REQUIRED))
             return finish(True, 'stops %d, tips %d, cues %d, %.0fs'%(state['next'], state['tips'], len(state['seen']), t))
-        if t > 240:return finish(False, 'timeout at '+str(key))
+        # Longer computed lessons get proportionally more time (3x playback plus stops).
+        limit = 240 + (nt.engine.total_seconds(S['lesson'])/3*2 if S.get('lesson') else 0)
+        if t > limit:return finish(False, 'timeout at %s (%.0fs; lesson %.0fs at 3x)'%(key, t, S['elapsed']))
         return .25
     except Exception:
         log(traceback.format_exc());return finish(False, 'exception')

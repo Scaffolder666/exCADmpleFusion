@@ -66,7 +66,7 @@ def header_text(step,t):
         if t<BOOLEAN_CUTTER_SPLIT and 'cutter_size' in a:
             g=t/BOOLEAN_CUTTER_SPLIT;s=a['cutter_size']
             return 'Add Cube   Size: '+'  '.join(_f(float(n)*g) for n in s)
-        return 'Intersect (Boolean)   '+str(a.get('operation','DIFFERENCE')).title()+'   Solver: Exact'
+        return 'Intersect (Boolean)   '+str(a.get('operation','DIFFERENCE')).title()+'   Solver: '+('Fast' if a.get('solver')=='FLOAT' else 'Exact')
     if op=='mesh.bevel':
         return f"Width: {_f(float(a['offset'])*t)}   Segments: {a.get('segments',1)}   Profile: 0.5000"
     if op=='mesh.inset':
@@ -101,7 +101,7 @@ def redo_rows(step):
     if op=='mesh.subdivide':
         return [('Number of Cuts',str(a.get('number_cuts',1)))]
     if op=='mesh.intersect_boolean':
-        return [('Operation',str(a.get('operation','DIFFERENCE')).title()),('Solver','Exact')]
+        return [('Operation',str(a.get('operation','DIFFERENCE')).title()),('Solver','Fast' if a.get('solver')=='FLOAT' else 'Exact')]
     return []
 
 
@@ -112,6 +112,8 @@ TOOL_TIERS={
     'transform.translate':'basic','transform.rotate':'basic','transform.resize':'basic',
     'mesh.extrude_region_move':'core','mesh.subdivide':'core',
     'mesh.bevel':'advanced','mesh.inset':'advanced','mesh.intersect_boolean':'advanced',
+    # Adding a primitive shape (Shift+A) is general modeling knowledge too.
+    'mesh.primitive_cube_add':'basic','mesh.primitive_cylinder_add':'basic','mesh.primitive_cone_add':'basic',
 }
 TOOL_TIPS={
     'mesh.extrude_region_move':'Type a number right after E for an exact distance; Alt+E offers extrude along normals.',
