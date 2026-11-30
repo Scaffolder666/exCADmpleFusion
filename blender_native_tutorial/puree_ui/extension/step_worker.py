@@ -16,32 +16,14 @@ def vec(v):
     return [round(float(x),5) for x in v.toTuple()]
 
 def analyze(source,out):
-    import cadquery as cq
-    objects=cq.importers.importStep(str(source)).vals()
-    if not objects:raise ValueError('STEP contains no readable shapes')
-    shape=cq.Compound.makeCompound(objects) if len(objects)>1 else objects[0]
-    bounds=shape.BoundingBox()
-    faces=shape.Faces()
-    face_info=[]
-    for f in sorted(faces,key=lambda f:f.Area(),reverse=True)[:150]:
-        item={'type':f.geomType(),'area_mm2':round(f.Area(),5),'center_mm':vec(f.Center())}
-        try:item['normal']=vec(f.normalAt())
-        except Exception:pass
-        face_info.append(item)
-    summary={'units':'mm (OpenCASCADE import)','bounds_mm':{
-        'min':[bounds.xmin,bounds.ymin,bounds.zmin],
-        'max':[bounds.xmax,bounds.ymax,bounds.zmax],
-        'size':[bounds.xlen,bounds.ylen,bounds.zlen]},
-        'solids':len(shape.Solids()),'faces':len(faces),
-        'face_types':dict(Counter(f.geomType() for f in faces)),
-        'largest_faces':face_info,'volume_mm3':round(shape.Volume(),5)}
+    """Read any supported upload (STEP, IGES, FreeCAD, Blender) into one summary."""
+    import model_readers
+    summary,points,triangles=model_readers.read_model(source,os.environ.get('EXCAM_BLENDER'))
     out.mkdir(parents=True,exist_ok=True)
     (out/'geometry.json').write_text(json.dumps(summary,indent=2),encoding='utf8')
-    # SVG of the actual tessellated target model, not a generic CAD icon.
-    span=max(bounds.xlen,bounds.ylen,bounds.zlen,.001)
-    vertices,triangles=shape.tessellate(max(.01,span*.012))
-    points=[(float(v.x),float(v.y),float(v.z)) for v in vertices]
     if not points:raise ValueError('No tessellated geometry')
+    size=summary['bounds_mm']['size']
+    span=max(max(size),.001)
     # Optional target geometry for comparison. Normalize the longest axis
     # to four Blender units; preserve original millimetres in the summary.
     if len(points)<=60000 and len(triangles)<=60000:
@@ -93,6 +75,7 @@ TEACHER VOICE: write as an instructor designing the part live in Blender, speaki
 Overview: 1–2 short sentences, at most 30 words. Identify the artifact and purpose; state the fabrication context/assumption and the main fabrication-driven design goal(s). Do not list every operation.
 Chapter reasoning: open with the part's requirement in one clause, then the fabrication cause, geometric consequence and trade-off, labelled as an assumption where not supplied.
 The player itself demonstrates Blender's mechanics in Blender's own look: entering Edit Mode (Tab), switching select mode (1/2/3), clicking the toolbar tool or pressing its shortcut, the modal header value and the Adjust Last Operation panel, and it frames the view at chapter starts. Do not narrate these mechanics; speech carries the design reasoning. Each beat's speech is shown verbatim in the on-screen card while it is spoken, so write it as readable on-screen text: one idea, at most 20 words; caption is used only for silent beats.
+SOURCE: geometry.source_format says where the model came from. geometry.features lists recognised holes (diameter), cylindrical bosses and fillets/rounds (radius) in mm. When geometry.history is present it is the REAL modeling order from the source (FreeCAD feature tree, or Blender modifier stacks): follow that order and those parameters as closely as the native whitelist allows, and say so; do not invent a different construction story. Without history, infer a plausible order and label it as inferred.
 ILLUSTRATIONS: when a fabrication consequence is easier to see than to describe (e.g. an overhang that would need support, a too-thin wall, a tool radius left in a corner, build direction, part split vs one piece), you may add to ONE meaningful beat per decision "visual_prompt" (max 400 chars: a neutral technical illustration of that consequence, no text, no brand, no claim of measured results) and "image_caption" (max 160 chars, what to notice; mark assumptions). At most 4 per tutorial. They are rendered once now and only displayed during playback.
 Organize chapters by manufacturing-related decisions (e.g., assembly/part consolidation, material use, accessibility, tool radius, stock dimensions, build direction, support/overhang, thickness/clearance, achievable detail). Choose only concerns supported by geometry and context. No generic comfort/aesthetics/function narration unless it creates a specific fabrication trade-off.
 Separate routine implementation operations from meaningful teaching moments. Every operation must be executable and visibly demonstrated with tool, selected geometry and parameters. The player synthesizes selection and drag gestures from native operation results; do NOT invent recorded mouse coordinates or arbitrary code. Most routine operations should run silently without spotlight, callout, camera jump or Next. Use at most 1–2 spoken teaching beats and at most one first-visit confirmation per chapter, only when a fabrication constraint materially changes a decision. Explain the cause, geometric consequence and relevant trade-off in natural concise sentences (one idea, at most 20 words per beat; learners must follow it while watching). Show the relevant geometry before the operation, or the result after it. No repetition of tool names, shortcut instructions or the chapter rationale in speech unless necessary for understanding. Chapters without meaningful fabrication reasoning should not be invented; group their routine actions into adjacent real decisions.
@@ -188,7 +171,7 @@ def main():
     out=args.directory
     try:
         summary=analyze(args.source,out)
-        result={'status':'analyzed','message':'STEP geometry ready.'}
+        result={'status':'analyzed','message':'Model read ('+summary.get('source_format','')+').'}
         if args.generate:
             context=(out/'context.txt').read_text(encoding='utf8') if (out/'context.txt').exists() else ''
             result=ai_draft(summary,context,out)

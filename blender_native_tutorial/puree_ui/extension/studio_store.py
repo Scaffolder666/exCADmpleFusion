@@ -36,21 +36,23 @@ def get(ident):
 
 def add_file(path):
     p=Path(path).expanduser().resolve()
-    if not p.is_file() or p.suffix.lower() not in ('.stp','.step','.json'):
-        raise ValueError('Choose a STEP model or a validated lesson JSON.')
+    if not p.is_file():raise ValueError('File not found: '+p.name)
+    if p.suffix.lower()!='.json':
+        from .model_readers import check_upload
+        check_upload(p)
     if p.stat().st_size>100_000_000:raise ValueError('File exceeds 100 MB prototype limit.')
     is_lesson=p.suffix.lower()=='.json'
     if is_lesson:
         from .native_tutorial.engine import read_spec
         lesson=read_spec(p)
-    else:
+    elif p.suffix.lower() in ('.step','.stp'):
         with p.open('rb') as f:header=f.read(4096).upper()
         if b'ISO-10303-21' not in header:
             raise ValueError('Not a STEP Part 21 exchange file.')
     ident=uuid.uuid4().hex
     directory=root()/ident
     directory.mkdir()
-    destination=directory/('lesson.json' if is_lesson else 'source.step')
+    destination=directory/('lesson.json' if is_lesson else 'source'+p.suffix.lower())
     shutil.copy2(p,destination)
     e={'id':ident,'title':lesson.get('title',p.stem) if is_lesson else p.stem,
        'kind':'lesson' if is_lesson else 'step',

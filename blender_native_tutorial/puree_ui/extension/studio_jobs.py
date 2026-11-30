@@ -37,7 +37,7 @@ def start(entry,generate=True,on_ready=None):
     ident=entry['id']
     if ident in jobs:raise RuntimeError('This model is already being processed.')
     source=entry.get('source')
-    if not source:raise ValueError('Select a STEP model first.')
+    if not source:raise ValueError('Select a model first.')
     folder=Path(source).parent
     python=os.environ.get('EXCAM_STEP_PYTHON') or next((str(p) for p in (Path.home()/'.excam-step/bin/python',Path('/Library/Frameworks/Python.framework/Versions/3.13/bin/python3')) if p.is_file()),None) or shutil.which('python3')
     if not python:raise RuntimeError('No Python environment for STEP analysis.')
@@ -46,9 +46,10 @@ def start(entry,generate=True,on_ready=None):
         (folder/name).unlink(missing_ok=True)
     args=[python,str(ROOT/'step_worker.py'),'--source',source,'--directory',str(folder)]
     if generate:args.append('--generate')
-    store.update(ident,status='generating',message='Analyzing STEP and planning native modeling steps…',lesson=None)
+    store.update(ident,status='generating',message='Reading the model and planning native modeling steps…',lesson=None)
     env=dict(os.environ)
     env['GEMINI_API_KEY']=gemini_key()
+    env['EXCAM_BLENDER']=bpy.app.binary_path   # reads .blend uploads in a background Blender
     if not env.get('EXCAM_GEMINI_IMAGE_MODEL') and IMAGE_MODEL_PATH.is_file():
         env['EXCAM_GEMINI_IMAGE_MODEL']=IMAGE_MODEL_PATH.read_text(encoding='utf8').strip()
     if on_ready:callbacks[ident]=on_ready

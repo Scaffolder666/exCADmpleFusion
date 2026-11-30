@@ -4,7 +4,7 @@ import sys
 import subprocess
 import json
 from pathlib import Path
-from . import native_tutorial as backend, studio_store, studio_jobs
+from . import native_tutorial as backend, studio_store, studio_jobs, model_readers
 bl_info={'name':'exCAMple Native','version':(1,16,1),'blender':(4,2,0),'category':'3D View'}
 _picker=None
 _current_job=None
@@ -17,9 +17,12 @@ def _redraw():
 
 def _validate_path(path,kind):
     p=Path(path).expanduser().resolve()
-    allowed=('.step','.stp') if kind=='MODEL' else ('.txt','.json')
-    if not p.is_file() or p.suffix.lower() not in allowed:
-        raise ValueError('Choose '+('a STEP model (.step / .stp)' if kind=='MODEL' else 'a context file (.txt / .json)'))
+    if not p.is_file():raise ValueError('File not found: '+p.name)
+    if kind=='MODEL':
+        model_readers.check_upload(p)   # plain-language error, e.g. 'export STEP from Fusion'
+        return str(p)
+    if p.suffix.lower() not in ('.txt','.json'):
+        raise ValueError('Choose a context file (.txt / .json)')
     if kind=='CONTEXT' and p.stat().st_size>100_000:raise ValueError('Context file exceeds 100 KB')
     return str(p)
 
@@ -53,7 +56,7 @@ class EXCAM_OT_choose(bpy.types.Operator):
         if _picker:return {'CANCELLED'}
         if sys.platform=='darwin':
             # macOS chooser in a separate process, never Blender's crashing file browser.
-            prompt='Choose a STEP model' if self.kind=='MODEL' else 'Choose optional TXT or JSON context'
+            prompt='Choose a model: STEP, IGES, FreeCAD (.FCStd) or Blender (.blend)' if self.kind=='MODEL' else 'Choose optional TXT or JSON context'
             try:
                 proc=subprocess.Popen(['/usr/bin/osascript','-e','POSIX path of (choose file with prompt "'+prompt+'")'],
                                       stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
@@ -62,7 +65,7 @@ class EXCAM_OT_choose(bpy.types.Operator):
                 return {'FINISHED'}
             except Exception as exc:
                 self.report({'ERROR'},str(exc));return {'CANCELLED'}
-        self.filter_glob='*.step;*.stp' if self.kind=='MODEL' else '*.txt;*.json'
+        self.filter_glob='*.step;*.stp;*.igs;*.iges;*.FCStd;*.fcstd;*.blend' if self.kind=='MODEL' else '*.txt;*.json'
         context.window_manager.fileselect_add(self)
         return {'RUNNING_MODAL'}
     def execute(self,context):
@@ -80,7 +83,7 @@ class EXCAM_OT_drop(bpy.types.Operator):
         for item in self.files:
             p=Path(self.directory)/item.name
             try:
-                kind='MODEL' if p.suffix.lower() in ('.step','.stp') else 'CONTEXT'
+                kind='CONTEXT' if p.suffix.lower() in ('.txt','.json') else 'MODEL'
                 _set_path(context.window_manager,kind,str(p));added=True
             except Exception as exc:_notice=str(exc)
         if added:_notice=''
@@ -91,7 +94,7 @@ class EXCAM_FH_drop(bpy.types.FileHandler):
     bl_idname='EXCAM_FH_drop'
     bl_label='Load exCAMple model or context'
     bl_import_operator='view3d.excam_drop'
-    bl_file_extensions='.step;.stp;.txt;.json'
+    bl_file_extensions='.step;.stp;.igs;.iges;.FCStd;.fcstd;.txt;.json'
     @classmethod
     def poll_drop(cls,context):return bool(context.area and context.area.type=='VIEW_3D' and (not backend.S['hud_open'] or backend.S.get('studio_mode')))
 

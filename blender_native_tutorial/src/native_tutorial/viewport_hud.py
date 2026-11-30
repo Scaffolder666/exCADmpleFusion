@@ -81,7 +81,7 @@ class PlayerHUD:
         if studio:
             busy=state.get('busy',False)
             add('Upload Model',(x+10,top-73,w-20,25))
-            add(state.get('model') or 'Load STEP Model',(x+10,top-110,w-20,34),'STUDIO_MODEL',enabled=not busy)
+            add(state.get('model') or 'Load Model  (STEP · IGES · FreeCAD · Blender)',(x+10,top-110,w-20,34),'STUDIO_MODEL',enabled=not busy)
             add(state.get('context') or 'Load Context (Optional)',(x+10,top-150,w-58,34),'STUDIO_CONTEXT',enabled=not busy)
             add('x',(x+w-36,top-150,34,34),'STUDIO_CLEAR',enabled=bool(state.get('context')) and not busy)
             add('Generating…' if busy else 'Upload',(x+10,top-194,w-20,37),'STUDIO_UPLOAD',selected=True,enabled=bool(state.get('model')) and not busy)
