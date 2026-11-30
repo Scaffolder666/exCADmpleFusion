@@ -104,7 +104,7 @@ transform.translate {"value":[x,y,z]};
 transform.rotate {"angle":radians,"orient_axis":"X" or "Y" or "Z"};
 transform.resize {"value":[x,y,z]};
 mesh.subdivide {"number_cuts":integer 1–4};
-mesh.intersect_boolean {"cutter_center":[x,y,z],"cutter_size":[x,y,z],"operation":"DIFFERENCE" or "UNION" or "INTERSECT"} (closed cube operand).
+mesh.intersect_boolean {"cutter_center":[x,y,z],"cutter_size":[x,y,z],"operation":"DIFFERENCE" or "UNION" or "INTERSECT"} (closed cube operand; the player shows the cutter cube being added with Shift+A first, then the cut, so place and size it meaningfully).
 Selectors: top_face,bottom_face,front_face,back_face,left_face,right_face,all_faces,all_verts,all_edges,highest_edges. Cube and plane start at size 2. Use normalized target geometry with longest axis 4 Blender units; do not treat normalized dimensions as real manufacturing units. If plausible reconstruction is unsupported, return description explaining limitation and steps as an empty array. Never claim exact geometry correspondence or fabricate a manufacturing analysis."""
     payload={'systemInstruction':{'parts':[{'text':system}]},
              'contents':[{'role':'user','parts':[{'text':json.dumps({'geometry':summary,'optional_context':context})}]}],

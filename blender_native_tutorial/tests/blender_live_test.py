@@ -36,4 +36,9 @@ with tempfile.TemporaryDirectory() as temp:
     final=lesson['steps'][5]['frames'][-1];vs=final['vertices']
     assert not [f for f in final['faces'] if all(abs(vs[i][0])<.249 and vs[i][1]<-.6 for i in f)]
     assert any(abs(abs(v[0])-.25)<1e-3 and abs(v[2])<1e-6 and abs(v[1]+1.15)<1e-3 for v in vs)
+    # The Boolean is demonstrated in two native halves: the cutter cube is
+    # added first (selected), then Intersect (Boolean) removes it.
+    frames=lesson['steps'][5]['frames'];mid=frames[len(frames)//3]
+    assert len(mid['selected_faces'])==6 and len(mid['vertices'])==len(frames[0]['vertices'])+8
+    assert not frames[-1]['selected_faces'] and len(frames[-1]['vertices'])!=len(mid['vertices'])
     print('PASS: six ACTUAL native Blender operations, sampled and reusable independent of learner')

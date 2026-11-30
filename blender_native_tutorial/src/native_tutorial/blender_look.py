@@ -19,6 +19,7 @@ OPERATOR_TITLES={
     'mesh.intersect_boolean':'Intersect (Boolean)',
 }
 SELECT_MODES=('VERT','EDGE','FACE')
+BOOLEAN_CUTTER_SPLIT=.5  # same split as native_compiler
 SELECT_KEYS={'VERT':'1','EDGE':'2','FACE':'3'}
 SELECT_LABELS={'VERT':'Vertex','EDGE':'Edge','FACE':'Face'}
 # Blender default theme axis colours (approximate).
@@ -59,6 +60,12 @@ def header_text(step,t):
     if op=='mesh.extrude_region_move':
         d=float(a['distance'])*t
         return f'D: {_f(d)} ({_f(d)}) along global Z'
+    if op=='mesh.intersect_boolean':
+        # Mirrors the compiler: add the cutter cube, then cut with it.
+        if t<BOOLEAN_CUTTER_SPLIT:
+            g=t/BOOLEAN_CUTTER_SPLIT;s=a['cutter_size']
+            return 'Add Cube   Size: '+'  '.join(_f(float(n)*g) for n in s)
+        return 'Intersect (Boolean)   '+str(a.get('operation','DIFFERENCE')).title()+'   Solver: Exact'
     if op=='mesh.bevel':
         return f"Width: {_f(float(a['offset'])*t)}   Segments: {a.get('segments',1)}   Profile: 0.5000"
     if op=='mesh.inset':

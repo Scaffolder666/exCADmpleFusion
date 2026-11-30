@@ -522,7 +522,14 @@ def _draw_teacher_gesture():
         elif op.startswith('transform.'):
             if end is None or (end-start).length<3:pos=start+Vector((t*40,-t*25))
             label={'transform.translate':'Drag / move','transform.rotate':'Drag / rotate','transform.resize':'Drag / scale'}[op]
-        else:label='Execute '+step.get('tool','operation');click=True
+        elif op=='mesh.intersect_boolean':
+            # First the cutter cube is added at its place, then the cut.
+            cutter=project(engine.selected_centroid(TEACHER.frame)) if TEACHER.frame.get('selected_faces') else None
+            if t<blender_look.BOOLEAN_CUTTER_SPLIT:
+                pos=start.lerp(cutter or start,min(1.,t*3));key='Shift+A';label='Add Cube'
+            else:
+                pos=cutter or end or start;label='Face ▸ Intersect (Boolean)'
+        else:label='Execute '+step.get('tool','operation')
         click=True
     else:
         pos=end if end is not None else start;label='Confirm';click=True
@@ -645,7 +652,10 @@ def _draw_teacher_blender_ui():
         # 2. Modal header text while the operator runs (Blender shows it in the header).
         if p['stage']=='OPERATE' and mode=='EDIT':
             t=max(0.,min(1.,(p['fraction']-.32)/(.79-.32)))
-            text=blender_look.OPERATOR_TITLES.get(p['step']['operator'],'')+'     '+blender_look.header_text(p['step'],t)
+            header=blender_look.header_text(p['step'],t)
+            # Boolean headers already name their own phase (Add Cube / Intersect).
+            title='' if p['step']['operator']=='mesh.intersect_boolean' else blender_look.OPERATOR_TITLES.get(p['step']['operator'],'')+'     '
+            text=title+header
             left,_,right,top_y=_usable_window(ctx)
             fs=round(19*k);tag=_measure('Teacher',round(16*k))+20*k
             w=min(right-left,_measure(text,fs)+tag+44*k);h=44*k

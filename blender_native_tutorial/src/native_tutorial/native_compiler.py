@@ -105,11 +105,17 @@ def _select(obj, selector):
     return center
 
 
-def _prepare_boolean(args):
+# Boolean is demonstrated in two native halves: first the cutter cube is
+# added (Shift+A > Cube, growing to its size), then Intersect (Boolean) cuts.
+BOOLEAN_CUTTER_SPLIT=.5
+
+
+def _prepare_boolean(args,grow=1.):
     bpy.ops.mesh.select_all(action='DESELECT')
     bpy.context.tool_settings.mesh_select_mode=(False,False,True)
+    g=max(.05,min(1.,grow))
     result=bpy.ops.mesh.primitive_cube_add(size=2,location=tuple(args['cutter_center']),
-                                          scale=tuple(float(n)/2 for n in args['cutter_size']))
+                                          scale=tuple(float(n)/2*g for n in args['cutter_size']))
     if 'FINISHED' not in result:raise RuntimeError('Could not create Boolean operand')
 
 def _execute_boolean(args):
@@ -147,8 +153,13 @@ def _apply_builtin(op,args,fraction):
         result=bpy.ops.transform.resize(value=value,orient_type='GLOBAL')
     elif op=='mesh.intersect_boolean':
         # The selected closed cube is the operand, unselected mesh the target.
-        _prepare_boolean(args)
-        result=_execute_boolean(args)
+        if fraction<BOOLEAN_CUTTER_SPLIT:
+            # First half: the real cutter cube appears (selected) at its place.
+            _prepare_boolean(args,fraction/BOOLEAN_CUTTER_SPLIT)
+            result={'FINISHED'}
+        else:
+            _prepare_boolean(args)
+            result=_execute_boolean(args)
     elif op=='mesh.subdivide':
         result=bpy.ops.mesh.subdivide(number_cuts=int(args.get('number_cuts',1)))
     else:

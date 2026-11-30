@@ -40,6 +40,10 @@ class LookTests(unittest.TestCase):
         self.assertIn('D: 1.2000',look['header_text'](self.STEP,.5))
         self.assertIn('global Z',look['header_text'](self.STEP,1))
         self.assertEqual(look['constraint_axis'](self.STEP),'Z')
+    def test_boolean_header_adds_cutter_then_cuts(self):
+        step={'operator':'mesh.intersect_boolean','args':{'cutter_center':[0,0,0],'cutter_size':[.5,.7,1.2],'operation':'DIFFERENCE'}}
+        self.assertIn('Add Cube',look['header_text'](step,.25))
+        self.assertIn('Intersect (Boolean)',look['header_text'](step,.75))
     def test_redo_panel_rows(self):
         rows=dict(look['redo_rows']({'operator':'mesh.bevel','args':{'offset':.08,'segments':4}}))
         self.assertEqual(rows['Segments'],'4')
@@ -205,7 +209,7 @@ class GenerationPromptTests(unittest.TestCase):
         for rule in ('already know general 3D modeling','Never introduce or explain generic transforms',
                      'tool_why','compared with an alternative','do NOT write TOOL-phase beats',
                      'PROGRESSIVE DISCLOSURE','"tip"','"how"','shown verbatim','ILLUSTRATIONS',
-                     'Do not narrate these mechanics','fabrication'):
+                     'Do not narrate these mechanics','fabrication','Shift+A'):
             self.assertIn(rule,src,rule)
 
 class BubbleTests(unittest.TestCase):
