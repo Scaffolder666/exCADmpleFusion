@@ -105,6 +105,7 @@ Selectors: top_face,bottom_face,front_face,back_face,left_face,right_face,all_fa
     draft=json.loads(''.join(p.get('text','') for p in parts if not p.get('thought')))
     if not isinstance(draft,dict) or not isinstance(draft.get('steps'),list):
         raise ValueError('Model response did not contain a structured tutorial draft')
+    normalize_draft(draft)
     if len(draft['steps'])>80:raise ValueError('Draft exceeds prototype step limit')
     (out/'draft.json').write_text(json.dumps(draft,ensure_ascii=False,indent=2),encoding='utf8')
     if not draft['steps']:
@@ -115,6 +116,15 @@ Selectors: top_face,bottom_face,front_face,back_face,left_face,right_face,all_fa
     note=f' {made} illustration(s) prepared.' if made else ''
     if problems:note+=' Some illustrations were skipped.'
     return {'status':'draft','message':'AI draft saved. Geometry correspondence is not verified.'+note}
+
+def normalize_draft(draft):
+    """Fill fields that have exactly one legal value, so a draft is not lost
+    over an omission (validation still rejects anything substantive)."""
+    draft.setdefault('format','excadmple.native-ops.v1')
+    for step in draft.get('steps',[]):
+        if isinstance(step,dict):step.setdefault('mode','EDIT_MESH')
+    return draft
+
 
 def _png_or_jpeg(data):
     return data[:8]==b'\x89PNG\r\n\x1a\n' or data[:3]==b'\xff\xd8\xff' or (data[:4]==b'RIFF' and data[8:12]==b'WEBP')

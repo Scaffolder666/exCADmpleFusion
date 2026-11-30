@@ -12,11 +12,13 @@ first-visit stop, and fails on any Python error. It needs a display; headless:
 
 Prints 'GUI PLAYTHROUGH PASS' and exits 0, or exits 1. Not a Metal/macOS check.
 """
-import bpy, sys, time, traceback, importlib
+import bpy, os, sys, time, traceback, importlib
 
 T0 = time.monotonic()
 state = {'phase': 'boot', 'seen': set(), 'next': 0, 'tips': 0, 'tip_t': None, 'errors': []}
 NAME = 'bl_ext.user_default.excam_puree.native_tutorial'
+ENTRY = os.environ.get('EXCAM_TEST_ENTRY', 'demo-phone-stand')   # any ready Library entry
+TIPS_REQUIRED = 2 if ENTRY == 'demo-phone-stand' else 0
 
 
 def log(*a):print('[gui]', *a, flush=True)
@@ -46,7 +48,7 @@ def step():
         if state['phase'] == 'open':
             with bpy.context.temp_override(window=win, area=area, region=region):
                 bpy.ops.view3d.excam_open_studio()
-                bpy.ops.view3d.excam_play(entry_id='demo-phone-stand')
+                bpy.ops.view3d.excam_play(entry_id=ENTRY)
             bpy.context.window_manager.excadmple_speed = 3.
             state['phase'] = 'play';return 1.
         if S.get('error'):return finish(False, 'player error: '+str(S['error']))
@@ -65,7 +67,7 @@ def step():
         if nt.TOUR.waiting:
             nt._hud_action(bpy.context, area, region, 'GUIDE_NEXT', None);state['next'] += 1;return .4
         if S.get('lesson') and not S['playing'] and S['elapsed'] >= nt.engine.total_seconds(S['lesson'])-.01:
-            if state['tips'] < 2:return finish(False, 'tips offered %d/2'%state['tips'])
+            if state['tips'] < TIPS_REQUIRED:return finish(False, 'tips offered %d/%d'%(state['tips'], TIPS_REQUIRED))
             return finish(True, 'stops %d, tips %d, cues %d, %.0fs'%(state['next'], state['tips'], len(state['seen']), t))
         if t > 240:return finish(False, 'timeout at '+str(key))
         return .25
