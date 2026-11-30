@@ -63,7 +63,7 @@ def header_text(step,t):
         return f'D: {_f(d)} ({_f(d)}) along global Z'
     if op=='mesh.intersect_boolean':
         # Mirrors the compiler: add the cutter cube, then cut with it.
-        if t<BOOLEAN_CUTTER_SPLIT:
+        if t<BOOLEAN_CUTTER_SPLIT and 'cutter_size' in a:
             g=t/BOOLEAN_CUTTER_SPLIT;s=a['cutter_size']
             return 'Add Cube   Size: '+'  '.join(_f(float(n)*g) for n in s)
         return 'Intersect (Boolean)   '+str(a.get('operation','DIFFERENCE')).title()+'   Solver: Exact'

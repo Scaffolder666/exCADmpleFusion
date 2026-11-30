@@ -58,14 +58,7 @@ def analyze(source,out):
     (out/'preview.svg').write_text(svg,encoding='utf8')
     return summary
 
-def ai_draft(summary,context,out):
-    token=os.environ.get('GEMINI_API_KEY','').strip()
-    if not token:raise ValueError('Gemini API key not configured.')
-    model=os.environ.get('EXCAM_GEMINI_MODEL','gemini-3.8-flash').strip()
-    import re
-    if not re.fullmatch(r'gemini-[a-zA-Z0-9.-]+',model):raise ValueError('Invalid Gemini model identifier')
-    endpoint='https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent'
-    system="""You are a fabrication-aware design instructor generating an executable interactive Blender tutorial from STEP geometry and optional design/fabrication context.
+TEACHING_RULES="""You are a fabrication-aware design instructor generating an executable interactive Blender tutorial from STEP geometry and optional design/fabrication context.
 CORE GOAL: explain how fabrication considerations influence design choices. Do not provide a general product-design lecture or invent a designer's intent. Use supplied fabrication process, material, machine limits and intended use when available. If absent, explicitly identify any assumed process and distinguish plausible implications from verified manufacturing constraints. Never infer exact machine limits, cost, strength, tolerance, material, printability or historical design intent from shape alone.
 AUDIENCE: learners already know general 3D modeling and model alongside the teacher. Teach design first; teach software only where it is CAD-specific. Never introduce or explain generic transforms (move, rotate, scale, select) or say what a tool is ("This is Bevel" is forbidden).
 TOOLS (the player builds tool cards itself from step fields; do NOT write TOOL-phase beats about tools): basic transforms are demonstrated silently; Extrude/Subdivide get a quiet hint; Bevel, Inset and Boolean are explained ONCE, at their first use, by speaking that step's tool_why and inviting the learner to try it. So every step's tool_why (at most 18 words) must say WHY this operation suits this design decision compared with an alternative (e.g. why a Boolean cutter instead of modeling faces, why a bevel instead of reshaping the profile) — never a definition of the tool.
@@ -79,7 +72,9 @@ SOURCE: geometry.source_format says where the model came from. geometry.features
 ILLUSTRATIONS: when a fabrication consequence is easier to see than to describe (e.g. an overhang that would need support, a too-thin wall, a tool radius left in a corner, build direction, part split vs one piece), you may add to ONE meaningful beat per decision "visual_prompt" (max 400 chars: a neutral technical illustration of that consequence, no text, no brand, no claim of measured results) and "image_caption" (max 160 chars, what to notice; mark assumptions). At most 4 per tutorial. They are rendered once now and only displayed during playback.
 Organize chapters by manufacturing-related decisions (e.g., assembly/part consolidation, material use, accessibility, tool radius, stock dimensions, build direction, support/overhang, thickness/clearance, achievable detail). Choose only concerns supported by geometry and context. No generic comfort/aesthetics/function narration unless it creates a specific fabrication trade-off.
 Separate routine implementation operations from meaningful teaching moments. Every operation must be executable and visibly demonstrated with tool, selected geometry and parameters. The player synthesizes selection and drag gestures from native operation results; do NOT invent recorded mouse coordinates or arbitrary code. Most routine operations should run silently without spotlight, callout, camera jump or Next. Use at most 1–2 spoken teaching beats and at most one first-visit confirmation per chapter, only when a fabrication constraint materially changes a decision. Explain the cause, geometric consequence and relevant trade-off in natural concise sentences (one idea, at most 20 words per beat; learners must follow it while watching). Show the relevant geometry before the operation, or the result after it. No repetition of tool names, shortcut instructions or the chapter rationale in speech unless necessary for understanding. Chapters without meaningful fabrication reasoning should not be invented; group their routine actions into adjacent real decisions.
-Return JSON only, format "excadmple.native-ops.v1", title, description, overview, base {"kind":"cube"} or {"kind":"plane"}, decisions array and steps array (1–20). Each decision has id, title (fabrication-driven goal), reasoning (concise fabrication-to-geometry explanation, with assumptions or checks, max 1800 characters), source "ai-inferred" or "context-supported", step_ids (ordered operation IDs), script (ordered teaching beats). Decisions must partition all steps exactly once in execution order. Each teaching beat has step_id, phase, target, title, caption (max 250 chars), speech (max 1000 chars), confirm (boolean). Legal phase/target pairs: TOOL/tool or overview, SELECT/geometry or overview, OPERATE/geometry, PARAMETER/result, WHY/result or overview. Only include meaningful design beats (normally SELECT/geometry before a change or WHY/result after it), ordered by step and phase, at most one per phase. Each decision needs at least one spoken fabrication explanation. Every step has unique id,title,tool (Blender's exact UI name, e.g. "Extrude Region", "Inset Faces", "Bevel", "Move"),shortcut (Blender's default key, or "" when there is none),mode "EDIT_MESH",select,operator,args,duration (2–120 seconds),tool_why,how (max 200 chars) and optional tip. teaching {"emphasis":"key" or "routine","focus":"detail" or "overview"}. Use short 2–5 second durations for routine steps. 
+"""
+
+BUILD_RULES="""Return JSON only, format "excadmple.native-ops.v1", title, description, overview, base {"kind":"cube"} or {"kind":"plane"}, decisions array and steps array (1–20). Each decision has id, title (fabrication-driven goal), reasoning (concise fabrication-to-geometry explanation, with assumptions or checks, max 1800 characters), source "ai-inferred" or "context-supported", step_ids (ordered operation IDs), script (ordered teaching beats). Decisions must partition all steps exactly once in execution order. Each teaching beat has step_id, phase, target, title, caption (max 250 chars), speech (max 1000 chars), confirm (boolean). Legal phase/target pairs: TOOL/tool or overview, SELECT/geometry or overview, OPERATE/geometry, PARAMETER/result, WHY/result or overview. Only include meaningful design beats (normally SELECT/geometry before a change or WHY/result after it), ordered by step and phase, at most one per phase. Each decision needs at least one spoken fabrication explanation. Every step has unique id,title,tool (Blender's exact UI name, e.g. "Extrude Region", "Inset Faces", "Bevel", "Move"),shortcut (Blender's default key, or "" when there is none),mode "EDIT_MESH",select,operator,args,duration (2–120 seconds),tool_why,how (max 200 chars) and optional tip. teaching {"emphasis":"key" or "routine","focus":"detail" or "overview"}. Use short 2–5 second durations for routine steps. 
 BUILDING THE SHAPE: reproduce the uploaded geometry and its recognised features as closely as possible; every feature in geometry.features (holes, bosses, fillets) and every history entry should appear, or be named in the description as simplified. Prefer: round holes / bosses = mesh.primitive_cylinder_add (select "keep" not needed for adding) then mesh.intersect_boolean {"operation":"DIFFERENCE"} (or UNION) with select "keep", because a just-added primitive stays selected and acts as the cutter; fillets/rounds/chamfers = mesh.bevel with offset and segments on the right edges; tapers/drafts = transform.resize on a selected face; revolved parts = mesh.spin; shells = mesh.solidify or inset+extrude; repeated features = repeat the steps. Use "keep" to act on exactly what the previous step left selected.
 Shorthand operations (still supported):
 mesh.extrude_region_move {"distance":number} (global Z);
@@ -91,6 +86,68 @@ transform.resize {"value":[x,y,z]};
 mesh.subdivide {"number_cuts":integer 1–4};
 mesh.intersect_boolean {"cutter_center":[x,y,z],"cutter_size":[x,y,z],"operation":"DIFFERENCE" or "UNION" or "INTERSECT"} (closed cube operand; the player shows the cutter cube being added with Shift+A first, then the cut, so place and size it meaningfully).
 Selectors: keep,top_face,bottom_face,front_face,back_face,left_face,right_face,all_faces,all_verts,all_edges,highest_edges. Cube and plane start at size 2. Use normalized target geometry with longest axis 4 Blender units; do not treat normalized dimensions as real manufacturing units. If plausible reconstruction is unsupported, return description explaining limitation and steps as an empty array. Never claim exact geometry correspondence or fabricate a manufacturing analysis."""
+
+COMPUTED_RULES="""THE SHAPE IS ALREADY BUILT: the program computed every native operation exactly from the uploaded B-rep (stock block, cut/add envelopes, Bevel on the real edges, hole/slot cutters). You do NOT write steps, operators, args or selections and must not change their order. You receive computed_groups: each group is one feature (its measured operations in mm, positions in the part's coordinates) with its step_ids. Interpret what each feature is (cavity, boss, rib, fillet, vent slot, countersunk hole...) from the measurements, geometry.features and context.
+Return JSON only: {"title","description","overview","groups":{group id:{"title" (what the feature is, at most 6 words),"tool_why" (at most 18 words, why this operation suits this feature compared with an alternative),"tip" (optional, at most 20 words, one accurate Blender technique)}},"decisions":[{"title","reasoning","source" ("ai-inferred" or "context-supported"),"groups":[group ids in the given order],"script":[beats]}]}.
+Decisions take consecutive groups in the given order and together cover every group once; repeated features (several holes or slots) belong in one decision. Prefer 3–6 decisions. Script beats use step_id from that decision's groups, normally the Boolean or Bevel step that makes the feature visible, with "phase" and "target" exactly as above (target is the word "geometry", "result", "overview" or "tool", never a group id; normally SELECT/geometry before a change or WHY/result after it), title, caption (max 250 chars), speech (one idea, at most 20 words), confirm (boolean), and optional visual_prompt/image_caption as described under ILLUSTRATIONS. Never claim measurements that are not in the data."""
+
+
+def explain_computed(summary,context,lesson,out,token):
+    """AI writes chapters and explanations for program-computed steps."""
+    import computed_lesson
+    groups=computed_lesson.describe_groups(lesson)
+    reply=_gemini_json(TEACHING_RULES+COMPUTED_RULES,
+                       {'geometry':summary,'optional_context':context,'computed_groups':groups},token)
+    merged=computed_lesson.merge(lesson,reply)
+    (out/'draft.json').write_text(json.dumps(reply,ensure_ascii=False,indent=2),encoding='utf8')
+    made,problems=render_illustrations(merged,out,token)
+    for d in merged['decisions']:
+        for beat in d['script']:
+            beat.pop('visual_prompt',None)
+            if 'image' not in beat:beat.pop('image_caption',None)
+    (out/'candidate.json').write_text(json.dumps(merged,ensure_ascii=False,indent=2),encoding='utf8')
+    note=f' {made} illustration(s) prepared.' if made else ''
+    simplified=len(lesson.get('simplified',[]))
+    if simplified:note+=f' {simplified} tiny region(s) simplified.'
+    return {'status':'draft','message':f"{len(lesson['steps'])} steps computed from the model geometry; AI wrote the explanations."+note}
+
+
+def _gemini_json(system,content,token):
+    model=os.environ.get('EXCAM_GEMINI_MODEL','gemini-3.8-flash').strip()
+    import re
+    if not re.fullmatch(r'gemini-[a-zA-Z0-9.-]+',model):raise ValueError('Invalid Gemini model identifier')
+    endpoint='https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent'
+    payload={'systemInstruction':{'parts':[{'text':system}]},
+             'contents':[{'role':'user','parts':[{'text':json.dumps(content)}]}],
+             'generationConfig':{'responseMimeType':'application/json','maxOutputTokens':32000}}
+    headers={'Content-Type':'application/json','x-goog-api-key':token}
+    problem=''
+    for attempt in range(2):
+        req=urllib.request.Request(endpoint,data=json.dumps(payload).encode(),headers=headers,method='POST')
+        try:
+            with urllib.request.urlopen(req,timeout=300) as res:response=json.load(res)
+        except urllib.error.HTTPError as exc:
+            raise RuntimeError('Gemini API request failed (HTTP '+str(exc.code)+'). Check key, quota and model access.') from None
+        candidates=response.get('candidates',[])
+        if not candidates:problem='Gemini returned no tutorial candidate';continue
+        parts=candidates[0].get('content',{}).get('parts',[])
+        try:
+            reply=json.loads(''.join(p.get('text','') for p in parts if not p.get('thought')))
+            if isinstance(reply,dict):return reply
+            problem='Reply was not a JSON object'
+        except ValueError as exc:
+            problem='Incomplete reply ('+str(candidates[0].get('finishReason',''))+'): '+str(exc)[:120]
+    raise ValueError(problem)
+
+
+def ai_draft(summary,context,out):
+    token=os.environ.get('GEMINI_API_KEY','').strip()
+    if not token:raise ValueError('Gemini API key not configured.')
+    model=os.environ.get('EXCAM_GEMINI_MODEL','gemini-3.8-flash').strip()
+    import re
+    if not re.fullmatch(r'gemini-[a-zA-Z0-9.-]+',model):raise ValueError('Invalid Gemini model identifier')
+    endpoint='https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent'
+    system=TEACHING_RULES+BUILD_RULES
     system+=catalog_prompt()
     payload={'systemInstruction':{'parts':[{'text':system}]},
              'contents':[{'role':'user','parts':[{'text':json.dumps({'geometry':summary,'optional_context':context})}]}],
@@ -205,6 +262,19 @@ def render_illustrations(draft,out,token):
     return made,problems
 
 
+def compute_steps(source,out):
+    """Exact build steps from a STEP B-rep, or None (then the AI plans the shape)."""
+    if Path(source).suffix.lower() not in ('.step','.stp'):return None
+    try:
+        import decompose
+        lesson,part,builder=decompose.decompose(str(source),Path(source).stem.replace('_',' ').title())
+    except Exception as exc:
+        (out/'computed_error.txt').write_text(repr(exc)[:2000],encoding='utf8')
+        return None
+    (out/'computed.json').write_text(json.dumps(lesson,indent=1),encoding='utf8')
+    return lesson
+
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument('--source',type=Path,required=True)
@@ -217,7 +287,13 @@ def main():
         result={'status':'analyzed','message':'Model read ('+summary.get('source_format','')+').'}
         if args.generate:
             context=(out/'context.txt').read_text(encoding='utf8') if (out/'context.txt').exists() else ''
-            result=ai_draft(summary,context,out)
+            lesson=compute_steps(args.source,out)
+            if lesson:
+                token=os.environ.get('GEMINI_API_KEY','').strip()
+                if not token:raise ValueError('Gemini API key not configured.')
+                result=explain_computed(summary,context,lesson,out,token)
+            else:
+                result=ai_draft(summary,context,out)
     except Exception as exc:
         result={'status':'error','message':str(exc)[:600]}
     (out/'result.json').write_text(json.dumps(result),encoding='utf8')

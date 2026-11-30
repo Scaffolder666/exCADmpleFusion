@@ -64,13 +64,14 @@ def main():
     run(sys.executable,HERE/'test_teacher_presentation.py')
     run(sys.executable,HERE/'test_model_readers.py')
     run(sys.executable,HERE/'test_tool_catalog.py')
+    run(sys.executable,HERE/'test_computed_lesson.py')
     dist=HERE/'dist'
     dist.mkdir(exist_ok=True)
     dest=dist/f'excam_native_{VERSION}.zip'
     with tempfile.TemporaryDirectory(prefix='excam-native-') as tmp:
         stage=Path(tmp)
         shutil.copy2(HERE/'native_extension.py',stage/'__init__.py')
-        for filename in ('studio_store.py','studio_jobs.py','step_worker.py','model_readers.py','blend_reader.py'):
+        for filename in ('studio_store.py','studio_jobs.py','step_worker.py','model_readers.py','blend_reader.py','decompose.py','computed_lesson.py'):
             shutil.copy2(HERE/'extension'/filename,stage/filename)
         shutil.copytree(HERE.parent/'src'/'native_tutorial',stage/'native_tutorial',
                         ignore=shutil.ignore_patterns('__pycache__','*.pyc','*.log','*.rgba.z'))

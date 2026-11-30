@@ -1,0 +1,169 @@
+"""Join program-computed build steps with AI-written teaching. Pure Python.
+
+The geometry (operators, args, selections, order) comes only from
+decompose.py. The AI sees a compact list of feature groups and returns
+decision chapters and explanations; it cannot change any step. Anything it
+leaves out or puts out of order is repaired here, never trusted.
+"""
+import re
+
+PHASE_TARGETS = {'TOOL': ('tool', 'overview'), 'SELECT': ('geometry', 'overview'), 'OPERATE': ('geometry',),
+                 'PARAMETER': ('result',), 'WHY': ('result', 'overview')}
+KEY_OPERATORS = ('mesh.intersect_boolean', 'mesh.bevel')
+
+TOOLS = {
+    'mesh.primitive_cube_add': ('Add Cube', 'Shift+A'),
+    'mesh.primitive_cylinder_add': ('Add Cylinder', 'Shift+A'),
+    'mesh.primitive_cone_add': ('Add Cone', 'Shift+A'),
+    'transform.resize': ('Scale', 'S'),
+    'mesh.bisect': ('Bisect', ''),
+    'mesh.intersect_boolean': ('Intersect (Boolean)', ''),
+    'mesh.bevel': ('Bevel', 'Ctrl+B'),
+}
+
+
+def _mm(x, scale):
+    return f'{float(x) * scale:.3g}'
+
+
+def mechanics(step, scale):
+    """Tool, shortcut and exact 'how' text from the computed arguments (mm)."""
+    op, a = step['operator'], step['args']
+    tool, key = TOOLS.get(op, (step.get('title', 'Operation'), ''))
+    if op == 'mesh.primitive_cube_add':
+        how = 'Shift+A ▸ Mesh ▸ Cube, placed at the feature.'
+    elif op == 'mesh.primitive_cylinder_add':
+        how = f"Shift+A ▸ Mesh ▸ Cylinder: radius {_mm(a['radius'], scale)} mm, depth {_mm(a['depth'], scale)} mm."
+    elif op == 'mesh.primitive_cone_add':
+        how = (f"Shift+A ▸ Mesh ▸ Cone: radii {_mm(a['radius1'], scale)} / {_mm(a['radius2'], scale)} mm, "
+               f"depth {_mm(a['depth'], scale)} mm.")
+    elif op == 'transform.resize':
+        dims = ' × '.join(_mm(v * (2 if step.get('group') == 'stock' else 1), scale) for v in a['value'])
+        how = f'S, then type the size: {dims} mm.'
+    elif op == 'mesh.bisect':
+        how = 'Mesh ▸ Bisect along the slanted face; enable Clear Outer and Fill.'
+    elif op == 'mesh.intersect_boolean':
+        how = f"Ctrl+L to select the new shape, then Face ▸ Intersect (Boolean) ▸ {a.get('operation', 'DIFFERENCE').title()}."
+        if step.get('select') == 'keep':
+            how = f"With the new shape selected: Face ▸ Intersect (Boolean) ▸ {a.get('operation', 'DIFFERENCE').title()}."
+        if 'cutter_size' in a:
+            how = 'Shift+A ▸ Cube sized to the cutter, then Face ▸ Intersect (Boolean).'
+    elif op == 'mesh.bevel':
+        n = len(step['select']['edges_on']) if isinstance(step.get('select'), dict) else 1
+        how = f"Select the {n} edge(s), Ctrl+B: width {_mm(a['offset'], scale)} mm, {a.get('segments', 1)} segment(s)."
+    else:
+        how = ''
+    return tool, key, how
+
+
+def describe_groups(lesson):
+    """Compact, measured description of each computed feature group for the AI."""
+    scale = lesson['source_scale']['mm_per_unit']
+    center = lesson['source_scale']['center_mm']
+    groups = []
+    for step in lesson['steps']:
+        g = step['group']
+        if not groups or groups[-1]['group'] != g:
+            groups.append({'group': g, 'operations': []})
+        a = step['args'];op = step['operator'].split('.')[-1]
+        if 'location' in a:
+            where = [round(c * scale + o, 1) for c, o in zip(a['location'], center)]
+            if 'radius' in a:
+                op += f" r={_mm(a['radius'], scale)}mm depth={_mm(a['depth'], scale)}mm at {where}"
+            elif 'radius1' in a:
+                op += f" r={_mm(a['radius1'], scale)}->{_mm(a['radius2'], scale)}mm depth={_mm(a['depth'], scale)}mm at {where}"
+            else:
+                op += f' at {where}'
+        elif 'value' in a:
+            op += ' to ' + '×'.join(_mm(v * (2 if g == 'stock' else 1), scale) for v in a['value']) + ' mm'
+        elif 'operation' in a:
+            op += ' ' + a['operation']
+        elif 'offset' in a:
+            op += f" width={_mm(a['offset'], scale)}mm segments={a.get('segments', 1)} on {len(step['select']['edges_on'])} edge(s)"
+        groups[-1]['operations'].append(op)
+        groups[-1].setdefault('step_ids', []).append(step['id'])
+    return groups
+
+
+def _text(value, limit):
+    return re.sub(r'\s+', ' ', str(value or '')).strip()[:limit]
+
+
+def merge(lesson, reply):
+    """Apply the AI's chapters/explanations to the computed steps; repair order."""
+    steps = lesson['steps']
+    scale = lesson['source_scale']['mm_per_unit']
+    group_text = reply.get('groups') if isinstance(reply.get('groups'), dict) else {}
+    for step in steps:
+        tool, key, how = mechanics(step, scale)
+        info = group_text.get(step['group'], {}) if isinstance(group_text.get(step['group']), dict) else {}
+        is_key = step['operator'] in KEY_OPERATORS
+        step.update(tool=tool, shortcut=key, how=how[:200], duration=6 if is_key else 3,
+                    teaching={'emphasis': 'key' if is_key else 'routine', 'focus': 'detail'})
+        step['title'] = _text(info.get('title'), 80) or step.get('title', tool) if is_key else step.get('title', tool)
+        if is_key and info.get('tool_why'):
+            step['tool_why'] = _text(info['tool_why'], 160)
+        if is_key and info.get('tip'):
+            step['tip'] = _text(info['tip'], 160)
+    # Chapter of each group: the AI's choice, repaired to execution order.
+    order = []
+    for s in steps:
+        if s['group'] not in order:
+            order.append(s['group'])
+    decisions = [d for d in reply.get('decisions', []) if isinstance(d, dict)]
+    chosen = {}
+    for k, d in enumerate(decisions):
+        for g in d.get('groups', []) or []:
+            chosen.setdefault(g, k)
+    current, assign = 0, {}
+    for g in order:
+        k = chosen.get(g, current)
+        current = max(current, k)            # never jump back to an earlier chapter
+        assign[g] = current
+    out = []
+    for k, d in enumerate(decisions or [{'title': 'Build the part'}]):
+        ids = [s['id'] for s in steps if assign.get(s['group'], 0) == k]
+        if not ids:
+            continue
+        script = []
+        last = (-1, -1)
+        for beat in d.get('script', []) or []:
+            if not isinstance(beat, dict) or beat.get('step_id') not in ids:
+                continue
+            phase = beat.get('phase')
+            if phase not in PHASE_TARGETS:
+                continue
+            target = beat.get('target')
+            if target not in PHASE_TARGETS[phase]:
+                target = PHASE_TARGETS[phase][0]          # repair: the phase's usual target
+            key = (ids.index(beat['step_id']), list(PHASE_TARGETS).index(phase))
+            if key <= last:
+                continue
+            last = key
+            clean = {'step_id': beat['step_id'], 'phase': phase, 'target': target,
+                     'title': _text(beat.get('title'), 100), 'caption': _text(beat.get('caption'), 250),
+                     'speech': _text(beat.get('speech'), 1000), 'confirm': bool(beat.get('confirm')) and bool(beat.get('caption'))}
+            for extra in ('visual_prompt', 'image_caption'):
+                if beat.get(extra):
+                    clean[extra] = _text(beat[extra], 400)
+            script.append(clean)
+        while sum(b['confirm'] for b in script) > 2:
+            next(b for b in reversed(script) if b['confirm'])['confirm'] = False
+        decision = {'id': f'd{len(out) + 1}', 'title': _text(d.get('title'), 120) or 'Build the part',
+                    'reasoning': _text(d.get('reasoning'), 1800) or 'Steps computed from the uploaded geometry.',
+                    'source': 'context-supported' if d.get('source') == 'context-supported' else 'ai-inferred',
+                    'step_ids': ids}
+        if not any(b['speech'] for b in script):
+            key_step = next((i for i in ids if any(s['id'] == i and s['operator'] in KEY_OPERATORS for s in steps)), ids[-1])
+            script = [{'step_id': key_step, 'phase': 'WHY', 'target': 'result', 'title': decision['title'],
+                       'caption': '', 'speech': decision['title'] + '.', 'confirm': False}]
+        decision['script'] = script
+        out.append(decision)
+    result = dict(lesson)
+    result['decisions'] = out
+    for key, limit in (('title', 120), ('description', 1200), ('overview', 600)):
+        if reply.get(key):
+            result[key] = _text(reply[key], limit)
+    result.setdefault('overview', result.get('title', 'Part') + '.')
+    result['method'] = 'computed-from-brep'
+    return result

@@ -1,0 +1,89 @@
+"""Computed steps + AI teaching (pure). The AI can never change geometry, and
+its omissions or misorderings are repaired into a valid lesson."""
+import copy
+import sys
+import unittest
+from pathlib import Path
+HERE=Path(__file__).resolve().parent
+sys.path.insert(0,str(HERE/'extension'))
+import runpy
+import types
+import computed_lesson as cl
+engine=types.SimpleNamespace(**runpy.run_path(str(HERE.parent/'src'/'native_tutorial'/'engine.py')))
+
+
+def lesson():
+    def step(i,group,op,args,select='keep'):
+        return {'id':f's{i}','group':group,'operator':op,'args':args,'select':select,'mode':'EDIT_MESH','title':op}
+    steps=[step(1,'stock','transform.resize',{'value':[2.,1.,.5]},'all_faces'),
+           step(2,'body1','mesh.primitive_cube_add',{'size':1.,'location':[0.,0.,.2]}),
+           step(3,'body1','transform.resize',{'value':[3.5,1.8,.9]}),
+           step(4,'body1','mesh.intersect_boolean',{'operation':'DIFFERENCE','solver':'FLOAT'}),
+           step(5,'fillet 6','mesh.bevel',{'offset':.2,'segments':6},{'edges_on':[[[1,1,-1],[1,1,1]]]}),
+           step(6,'hole1','mesh.primitive_cylinder_add',{'radius':.1,'depth':.6,'location':[0.,0.,0.],'rotation':[0.,0.,0.],'vertices':32}),
+           step(7,'hole1','mesh.intersect_boolean',{'operation':'DIFFERENCE','solver':'FLOAT'})]
+    return {'format':engine.FORMAT,'title':'Part','base':{'kind':'cube'},'steps':steps,
+            'source_scale':{'center_mm':[0,0,0],'mm_per_unit':22.5},'simplified':[]}
+
+
+class MergeTests(unittest.TestCase):
+    def test_geometry_is_never_changed_by_the_ai(self):
+        src=lesson()
+        reply={'decisions':[{'title':'Shell','groups':['stock','body1','fillet 6','hole1'],'script':[]}],
+               'groups':{'body1':{'title':'Cavity','tool_why':'Cut once instead of modeling walls.'}},
+               'steps':[{'id':'s4','operator':'mesh.delete','args':{}}]}
+        out=cl.merge(copy.deepcopy(src),reply)
+        for a,b in zip(src['steps'],out['steps']):
+            self.assertEqual((a['operator'],a['args'],a['select']),(b['operator'],b['args'],b['select']))
+        engine.validate_spec(out)
+
+    def test_out_of_order_and_missing_groups_are_repaired(self):
+        reply={'decisions':[{'title':'Holes','groups':['hole1']},{'title':'Body','groups':['stock','body1']}]}
+        out=cl.merge(lesson(),reply)
+        engine.validate_spec(out)
+        self.assertEqual([s for d in out['decisions'] for s in d['step_ids']],[f's{i}' for i in range(1,8)])
+
+    def test_bad_beats_are_repaired_or_dropped(self):
+        reply={'decisions':[{'title':'Body','groups':['stock','body1','fillet 6','hole1'],'script':[
+            {'step_id':'s4','phase':'WHY','target':'body1','speech':'Uniform walls print reliably.'},
+            {'step_id':'s99','phase':'WHY','speech':'Not a step.'},
+            {'step_id':'s2','phase':'DANCE','speech':'Not a phase.'}]}]}
+        out=cl.merge(lesson(),reply)
+        engine.validate_spec(out)
+        script=out['decisions'][0]['script']
+        self.assertEqual([(b['step_id'],b['target']) for b in script],[('s4','result')])
+
+    def test_every_decision_speaks(self):
+        out=cl.merge(lesson(),{})
+        engine.validate_spec(out)
+        self.assertTrue(all(b['speech'] for d in out['decisions'] for b in d['script']))
+
+    def test_mechanics_are_exact_in_mm(self):
+        out=cl.merge(lesson(),{})
+        st={s['id']:s for s in out['steps']}
+        self.assertEqual((st['s5']['tool'],st['s5']['shortcut']),('Bevel','Ctrl+B'))
+        self.assertIn('4.5 mm',st['s5']['how'])
+        self.assertIn('radius 2.25 mm',st['s6']['how'])
+        self.assertEqual(st['s4']['teaching']['emphasis'],'key')
+        self.assertEqual(st['s2']['teaching']['emphasis'],'routine')
+
+
+class SelectorTests(unittest.TestCase):
+    def test_edges_on_selector(self):
+        self.assertTrue(engine.valid_selector({'edges_on':[[[0,0,0],[0,0,1]]]}))
+        for bad in ({'edges_on':[]},{'edges_on':[[[0,0,0]]]},{'edges_on':[[[0,0,'x'],[0,0,1]]]},{'faces':[]},'nowhere'):
+            self.assertFalse(engine.valid_selector(bad),bad)
+        self.assertTrue(engine.valid_selector('linked'))
+
+
+class ComputedPromptTests(unittest.TestCase):
+    """The explanation prompt shares the player's teaching rules and forbids geometry edits."""
+    def test_prompt(self):
+        src=(HERE/'extension'/'step_worker.py').read_text(encoding='utf8')
+        self.assertIn('TEACHING_RULES+COMPUTED_RULES',src)
+        self.assertIn('do NOT write steps, operators, args or selections',src)
+        self.assertIn('at most 20 words',src.split('COMPUTED_RULES=')[1])
+
+
+if __name__=='__main__':
+    unittest.main()
