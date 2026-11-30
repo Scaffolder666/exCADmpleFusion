@@ -18,7 +18,7 @@
       "duration": 5,
       "why": "A taller rear support carries the phone while a wider base resists tipping.",
       "why_source": "authored-example",
-      "tool_why": "Extruding the rear face grows the support from the base itself, so wall and base stay one watertight body instead of two parts to join.",
+      "tool_why": "Extrude grows the wall from the base, so wall and base stay one body.",
       "selection_why": "Select the rear top face to raise only the supporting wall, leaving the base unchanged.",
       "how": "Press E, move along Z, enter 2.4, and confirm.",
       "teaching": {
@@ -67,7 +67,7 @@
       "duration": 3,
       "why": "A softened upper edge is easier to handle and reduces sharp corners.",
       "why_source": "authored-example",
-      "tool_why": "Bevel rounds only the selected edges and leaves the flat wall faces untouched, so the edge size is one controllable value we can match to the printer.",
+      "tool_why": "Bevel rounds only the chosen edges, with one width matched to the printer.",
       "selection_why": "Select the upper edges that contact the phone and the hand.",
       "how": "Press Ctrl+B, set the offset to 0.08 and use four segments.",
       "teaching": {
@@ -90,7 +90,7 @@
       "duration": 5,
       "why": "The inset defines a smaller lip footprint, leaving room to place and remove the phone.",
       "why_source": "authored-example",
-      "tool_why": "Inset gives the lip an even border inside the top face, so its footprint is set by one thickness value instead of moving four edges by hand.",
+      "tool_why": "Inset gives an even border set by one value, instead of moving four edges by hand.",
       "selection_why": "Select the front top face, where the phone will rest.",
       "how": "Press I, enter 0.18, and confirm the inset.",
       "teaching": {
@@ -145,7 +145,7 @@
       "duration": 5,
       "why": "A notch open to the front and to the print bed lets the cable pass without a bridged roof that would need support or sag.",
       "why_source": "authored-example",
-      "tool_why": "A Boolean Difference cuts the notch from one simple box, so its width and depth stay a single editable cutter rather than faces modeled one by one.",
+      "tool_why": "One box cutter defines the notch, so its size stays a single editable shape.",
       "selection_why": "The cutter is placed through the front edge of the base and lip.",
       "how": "Add a box cutter through the front, then use Intersect (Boolean) with Difference.",
       "teaching": {
@@ -170,8 +170,8 @@
           "phase": "SELECT",
           "target": "geometry",
           "title": "Grow from the base",
-          "caption": "For a one-piece print, extend this rear face rather than fabricate and attach a separate wall.",
-          "speech": "Assuming we print this as a single piece, look at the rear face. Extending it directly from the base avoids a separate assembly step. The flat base can sit on the print bed.",
+          "caption": "We print this as one piece, so we grow the back wall straight from the base. No gluing needed.",
+          "speech": "We print this as one piece, so we grow the back wall straight from the base. No gluing needed.",
           "confirm": true
         },
         {
@@ -179,8 +179,8 @@
           "phase": "WHY",
           "target": "overview",
           "title": "Continuous body",
-          "caption": "The wall and base remain connected. Verify wall thickness and stability for the intended printer.",
-          "speech": "We now have a connected body. Its actual strength depends on wall thickness and print orientation, so those still need checking.",
+          "caption": "Base and wall are now one body. Wall thickness and print orientation still need checking.",
+          "speech": "Base and wall are now one body. Wall thickness and print orientation still need checking.",
           "confirm": false,
           "image": "visuals/one_piece_vs_assembly.png",
           "image_source": "author-supplied",
@@ -202,8 +202,8 @@
           "phase": "SELECT",
           "target": "geometry",
           "title": "Tilt from the top face",
-          "caption": "Move only the top face back; the base stays on the bed.",
-          "speech": "We tilt the support by moving only its top face backward. The base stays flat on the print bed, so the wall still grows layer by layer from it.",
+          "caption": "We tilt the wall by moving only its top face back. The base stays flat on the bed.",
+          "speech": "We tilt the wall by moving only its top face back. The base stays flat on the bed.",
           "confirm": true
         },
         {
@@ -211,8 +211,8 @@
           "phase": "WHY",
           "target": "result",
           "title": "Under the overhang limit",
-          "caption": "About 8° from vertical: each layer is mostly supported by the layer beneath.",
-          "speech": "The wall now leans about eight degrees. That stays well under the usual forty-five degree overhang guideline, so it should print without support, though your printer may differ.",
+          "caption": "About eight degrees of lean stays well under the usual 45-degree overhang limit. No support needed.",
+          "speech": "About eight degrees of lean stays well under the usual 45-degree overhang limit. No support needed.",
           "confirm": false,
           "image": "visuals/overhang_angle.png",
           "image_source": "author-supplied",
@@ -234,8 +234,8 @@
           "phase": "SELECT",
           "target": "geometry",
           "title": "Check the scale of the edge detail",
-          "caption": "A small bevel may be below the printer's practical resolution.",
-          "speech": "Look at the exposed upper edge. If we soften it for handling, the detail must be large enough for the chosen printing resolution. A tiny bevel might not reproduce as intended.",
+          "caption": "We soften the exposed top edge. A bevel smaller than your layer height will barely show.",
+          "speech": "We soften the exposed top edge. A bevel smaller than your layer height will barely show.",
           "confirm": false,
           "image": "visuals/bevel_layer_steps.png",
           "image_source": "author-supplied",
@@ -258,8 +258,8 @@
           "phase": "SELECT",
           "target": "geometry",
           "title": "Define a printable retaining feature",
-          "caption": "Reserve enough width for the lip and preserve clearance for inserting the phone.",
-          "speech": "At the front, the lip must retain the phone without making a thin, fragile feature. For printing, its width and the remaining clearance should be checked against the chosen process.",
+          "caption": "The front lip holds the phone. Keep it thick enough to print, with room to slide the phone in.",
+          "speech": "The front lip holds the phone. Keep it thick enough to print, with room to slide the phone in.",
           "confirm": true
         },
         {
@@ -267,8 +267,8 @@
           "phase": "WHY",
           "target": "overview",
           "title": "Check the completed form",
-          "caption": "The raised lip and support grow from the same base; check thickness and clearance before fabrication.",
-          "speech": "The lip now grows from the same base. Before printing, check the actual wall dimensions and phone clearance, then inspect the slicer's toolpaths.",
+          "caption": "The lip grows from the same base. Check its thickness and the phone clearance before printing.",
+          "speech": "The lip grows from the same base. Check its thickness and the phone clearance before printing.",
           "confirm": false
         }
       ]
@@ -287,8 +287,8 @@
           "phase": "SELECT",
           "target": "geometry",
           "title": "Open to the bed",
-          "caption": "Cut the notch all the way down so no roof has to be printed in mid-air.",
-          "speech": "For the cable, we cut a notch through the front, all the way down to the print bed. With no roof above the opening, nothing has to be printed in mid-air.",
+          "caption": "We cut the cable notch down to the bed, so nothing has to print in mid-air.",
+          "speech": "We cut the cable notch down to the bed, so nothing has to print in mid-air.",
           "confirm": true,
           "image": "visuals/notch_vs_bridge.png",
           "image_source": "author-supplied",
@@ -299,12 +299,12 @@
           "phase": "WHY",
           "target": "result",
           "title": "Check the plug width",
-          "caption": "The notch prints with the stand; confirm its width against the real cable plug.",
-          "speech": "The notch prints together with the stand in one piece. Before printing, check its width against your actual cable plug.",
+          "caption": "The notch prints with the stand. Check its width against your real cable plug.",
+          "speech": "The notch prints with the stand. Check its width against your real cable plug.",
           "confirm": false
         }
       ]
     }
   ],
-  "overview": "This phone stand holds a phone upright on a desk. Assuming one-piece FDM printing, we'll see how printing shapes its continuous body, lean, edge detail, retaining lip and cable notch."
+  "overview": "A phone stand, printed in one piece on an FDM printer. We'll see how printing shapes its body, lean, edges, lip and cable notch."
 }

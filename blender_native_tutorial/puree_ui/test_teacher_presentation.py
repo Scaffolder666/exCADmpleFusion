@@ -212,6 +212,42 @@ class GenerationPromptTests(unittest.TestCase):
                      'Do not narrate these mechanics','fabrication','Shift+A'):
             self.assertIn(rule,src,rule)
 
+class ChapterOpeningTests(unittest.TestCase):
+    """One thing at a time: chapter line (spoken = shown), then Tab, then the tool card."""
+    def setUp(self):
+        tree=ast.parse((ROOT/'__init__.py').read_text(encoding='utf8'))
+        self.fns={n.name:ast.unparse(n) for n in tree.body if isinstance(n,ast.FunctionDef)}
+    def test_intro_text_is_spoken_and_shown(self):
+        intro=self.fns['_chapter_intro']
+        self.assertIn("f'Decision {number}: {decision[\'title\'].rstrip(\'.\')}.'",intro.replace('"',"'"))
+        self.assertIn('text_override=text',intro)
+        banner=self.fns['_draw_chapter_intro']
+        self.assertIn("f'Decision {S.get(\'intro_number\', 1)}:'",banner.replace('"',"'"))
+    def test_card_and_cursor_wait_for_intro_and_tab(self):
+        self.assertIn("S.get('chapter_intro')",self.fns['_draw_teaching_card'])
+        self.assertIn("_gesture_phase(p)[0] == 'MODE'",self.fns['_draw_teaching_card'])
+        self.assertIn("S.get('chapter_intro')",self.fns['_draw_teacher_gesture'])
+        self.assertIn('_chapter_intro(pos, decision, chapters)',self.fns['_tick'])
+
+class TextBudgetTests(unittest.TestCase):
+    """Learners must follow speech while watching: short, one idea per step."""
+    def test_phone_stand_respects_the_budget(self):
+        import json
+        d=json.loads((ROOT/'lesson.json').read_text(encoding='utf8'))
+        self.assertLessEqual(len(d['overview'].split()),30)
+        for x in d['decisions']:
+            self.assertLessEqual(len(x['title'].split()),7,x['title'])
+            for b in x.get('script',[]):
+                self.assertLessEqual(len(b['speech'].split()),20,b['speech'])
+        for st in d['steps']:
+            self.assertLessEqual(len(st.get('tool_why','').split()),18,st['id'])
+            self.assertLessEqual(len(st.get('tip','').split()),20,st['id'])
+    def test_default_tips_are_short(self):
+        for tip in look['TOOL_TIPS'].values():self.assertLessEqual(len(tip.split()),20,tip)
+    def test_prompt_states_the_budget(self):
+        src=(ROOT.parent.parent/'puree_ui'/'extension'/'step_worker.py').read_text(encoding='utf8')
+        self.assertIn('TEXT BUDGET',src);self.assertIn('at most 20 words',src);self.assertNotIn('15–40 words',src)
+
 class BubbleTests(unittest.TestCase):
     def test_bubble_avoids_model_and_hud(self):
         model=(300,300,300,300);hud=(1100,0,500,1000)

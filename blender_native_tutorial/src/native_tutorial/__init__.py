@@ -152,6 +152,7 @@ def _time_set(t):
     TEACHER.step=None;TEACHER.focus_key=None;TEACHER.gesture_key=None
     TEACHER.focus_to=None;TEACHER.teacher_mode='OBJECT'
     S['followed']=None;S['follow_hint']='';S['tip_hold']=None
+    S['intro_done']=None;S['chapter_intro']=None;S['intro_since']=None;S['intro_quiet']=None
     S['teacher_seek']=True
     S['elapsed']=max(0.0,min(float(t),engine.total_seconds(S['lesson'])))
     S['playing']=False
@@ -204,6 +205,8 @@ def _tick():
             # Decide once per cue whether this is a first-visit stop, so the
             # spoken words and the card text stay identical.
             will_wait=bool(beat and beat.get('confirm') and TOUR.would_wait(teaching.cue_key(decision,beat),decision['id']))
+            # Next is offered as soon as a stopping card appears (with Tip if any).
+            S['beat_wait_key']=teaching.cue_key(decision,beat) if will_wait else None
             S['beat_turn']=attention.turn_text(beat,will_wait) if beat and beat.get('speech','').strip() else ''
             # The view arrives first; narration starts while the referent is shown.
             TEACHER.update(pos,S['window_id'],S['area_id'])
@@ -216,6 +219,9 @@ def _tick():
                 S['last_tick']=time.monotonic();_redraw();return .035
             if S['playing']:
                 _request_teacher_focus(pos,decision,beat)
+                if _chapter_intro(pos,decision,chapters):
+                    TEACHER.gesture_since=time.monotonic()  # nothing else moves meanwhile
+                    S['last_tick']=time.monotonic();_redraw();return .035
                 _follow_teacher_modes(pos)
                 # The demonstration gesture starts once the view has arrived.
                 if TEACHER.focus_pending():TEACHER.gesture_since=time.monotonic()
@@ -266,6 +272,32 @@ def _tick():
         if S['elapsed']>=engine.total_seconds(S['lesson']):S['playing']=False
         _redraw()
     return .035
+
+
+INTRO_MIN_SECONDS=2.5
+INTRO_AFTER_SPEECH=1.0
+
+
+def _chapter_intro(pos,decision,chapters):
+    """Open each chapter with one short line, spoken and shown: 'Decision N: title'.
+
+    Returns True while the intro holds the chapter (before Tab / tool card)."""
+    if pos['index']!=decision['start'] or pos['stage']!='TOOL' or S.get('intro_done')==decision['id']:
+        return False
+    if TEACHER.focus_pending():return True
+    now=time.monotonic()
+    number=next((i+1 for i,d in enumerate(chapters) if d['id']==decision['id']),1)
+    text=f"Decision {number}: {decision['title'].rstrip('.')}."
+    if S.get('chapter_intro')!=text:
+        S['chapter_intro']=text;S['intro_since']=now;S['intro_quiet']=None
+        S['intro_number']=number;S['intro_title']=decision['title'].rstrip('.')
+    TEACHER.narrate({'index':('intro',decision['id']),'stage':'INTRO'},
+                    float(bpy.context.window_manager.excadmple_speed),S['lesson'],text_override=text)
+    if TEACHER.voice_pending():S['intro_quiet']=None;return True
+    if S.get('intro_quiet') is None:S['intro_quiet']=now
+    if now-S['intro_since']<INTRO_MIN_SECONDS or now-S['intro_quiet']<INTRO_AFTER_SPEECH:return True
+    S['intro_done']=decision['id'];S['chapter_intro']=None
+    return False
 
 
 def _request_teacher_focus(pos,decision,beat):
@@ -458,7 +490,7 @@ def _draw_teacher_gesture():
     No OS cursor movement, clicks, or keyboard events are sent. The learner
     can work independently while the reference shows select/drag/confirm.
     """
-    if not S['playing'] or not S['lesson'] or S.get('overview_active') or not getattr(TEACHER,'frame',None):return
+    if not S['playing'] or not S['lesson'] or S.get('overview_active') or S.get('chapter_intro') or not getattr(TEACHER,'frame',None):return
     ctx=bpy.context;region=ctx.region
     p=engine.position(S['lesson'],S['elapsed']);step=p['step'];stage=p['stage']
     if stage not in ('TOOL','SELECT','OPERATE','PARAMETER'):return
@@ -683,12 +715,30 @@ def _draw_teacher_blender_ui():
         gpu.state.blend_set('NONE')
 
 
+def _draw_chapter_intro():
+    """'Decision N' + title at the top of the view: the same words as spoken."""
+    if not S.get('chapter_intro'):return
+    ctx=bpy.context;k=_k();left,_,right,top=_usable_window(ctx)
+    label=f"Decision {S.get('intro_number',1)}:";title=S.get('intro_title','')
+    ls=round(17*k);ts=round(28*k);pad=22*k
+    w=min(right-left,max(_measure(label,ls),_measure(title,ts))+2*pad);h=pad*2+ls+ts+10*k
+    x=left+(right-left-w)/2;y=top-h-30*k
+    gpu.state.blend_set('ALPHA')
+    try:
+        _card(x,y,w,h,k)
+        _rrect(x,y+h-7*k,w,7*k,3*k,ACCENT)
+        _font(x+pad,y+h-pad-ls,label,ls,ACCENT)
+        _font(x+pad,y+pad,title,ts,INK)
+    finally:gpu.state.blend_set('NONE')
+
+
 def _draw_viewport_pixels():
     if _hud_target(bpy.context):S['callout_button']=None;S['callout_more']=None;S['attention_overlay']=None
     _draw_2d()
     if _hud_target(bpy.context) and not S.get('studio_mode') and S.get('studio_player'):
         _draw_teacher_blender_ui()
         _draw_teacher_gesture()
+        _draw_chapter_intro()
     _draw_hud()
     if _hud_target(bpy.context) and bpy.context.region.type=='WINDOW':
         overlay=S.get('attention_overlay')
@@ -718,6 +768,7 @@ def _finish_tip():
 def _acknowledge_guide():
     S['callout_button']=None
     if S.get('tip_hold'):_finish_tip()
+    S['beat_wait_key']=None
     key=TOUR.acknowledge()
     if key and S.get('guide_save'):
         try:S['guide_save'](key)
@@ -807,6 +858,13 @@ def _hud_action(context,area,region,action,value):
             _acknowledge_guide()
         elif action=='GUIDE_NEXT' and S.get('tip_hold'):
             _finish_tip()
+        elif action=='GUIDE_NEXT' and S.get('beat_wait_key'):
+            # Next pressed before the stop begins: count this cue as seen.
+            key=S['beat_wait_key'];S['beat_wait_key']=None
+            TOUR.seen.add(key)
+            if S.get('guide_save'):
+                try:S['guide_save'](key)
+                except Exception as exc:S['status']='Guidance progress could not be saved: '+str(exc)
         elif action=='TIP':
             _toggle_tip()
         elif action=='LIBRARY' and S.get('studio_player'):
@@ -815,6 +873,7 @@ def _hud_action(context,area,region,action,value):
             TEACHER.leave()
             S['playing']=False;S['autoplay']=False;S['visible']=False
             S['studio_mode']=True;S['hud'].scroll=0;S['hud'].last_active=None
+            S['intro_done']=None;S['chapter_intro']=None
         elif S.get('studio_mode') and action!='CLOSE':
             if S.get('studio_action'):S['studio_action'](context,area,region,action,value)
         elif action=='CLOSE':
@@ -833,6 +892,7 @@ def _hud_action(context,area,region,action,value):
             speeds=viewport_hud.SPEEDS
             _transport('SPEED',speeds[round(float(value)*(len(speeds)-1))])
         elif action=='OVERVIEW':
+            S['intro_done']=None;S['chapter_intro']=None
             TOUR.clear();TEACHER.stop_voice();TEACHER.step=None;TEACHER.focus_key=None
             S['overview_active']=True;S['overview_hold']=None;S['teaching_beat']=None;S['callout_button']=None
             S['elapsed']=0.;S['hud'].reason_scroll=0;_play()
@@ -1258,6 +1318,8 @@ def _draw_teaching_card(p,stage,step,anchor):
     ctx=bpy.context
     beat=S.get('teaching_beat')
     if S.get('attention_key')!=(p['index'],stage):return
+    # One thing at a time: chapter line, then Tab, then the tool card.
+    if S.get('chapter_intro') or (stage=='TOOL' and _gesture_phase(p)[0]=='MODE'):return
     if not beat or TEACHER.scene is None:return
     if not (S['playing'] or TOUR.waiting or TEACHER.voice_active()):return
     target=beat.get('target','none')
@@ -1345,7 +1407,7 @@ def _draw_teaching_card(p,stage,step,anchor):
     ch+=len(hint_lines)*body*1.3+(8*k if hint_lines else 0)
     ch+=len(detail_lines)*body*1.2+(10*k if detail_lines else 0)
     holding=S.get('tip_hold')==cue
-    button=(150*k,56*k) if (waiting or holding) else None
+    button=(150*k,56*k) if (waiting or holding or S.get('beat_wait_key')) else None
     ch+=(max(button[1] if button else 0,40*k)+14*k) if (button or more_button) else 0
     ch+=pad
     panel=None
@@ -1459,6 +1521,7 @@ def load_lesson(path):
     S['overview_active']=False;S['overview_hold']=None
     if S['hud']:S['hud'].scroll=0;S['hud'].last_active=None
     S['spec']=Path(path).resolve()
+    S['intro_done']=None;S['chapter_intro']=None
     S['autoplay']=False;S['status']='';S['error']=None
     _redraw()
 
@@ -1565,7 +1628,7 @@ class EXCAD_OT_open_floating(bpy.types.Operator):
                 S['callout_capture']=True
                 _hud_action(context,area,region,'TIP',None)
                 return {'RUNNING_MODAL'}
-            if event.value=='PRESS' and (TOUR.waiting or S.get('tip_hold')) and button and viewport_hud.contains(button,x,y):
+            if event.value=='PRESS' and (TOUR.waiting or S.get('tip_hold') or S.get('beat_wait_key')) and button and viewport_hud.contains(button,x,y):
                 S['callout_capture']=True
                 _hud_action(context,area,region,'GUIDE_NEXT',None)
                 return {'RUNNING_MODAL'}
