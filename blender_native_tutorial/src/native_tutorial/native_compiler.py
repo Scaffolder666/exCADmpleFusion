@@ -40,11 +40,17 @@ def _exit_edit(obj):
 def _select(obj, selector):
     """Choose source CAD geometry for a Blender native Edit Mode operation."""
     _enter_edit(obj)
+    if selector=='linked':
+        # Select Linked (Ctrl+L): the whole piece the current selection touches.
+        bpy.ops.mesh.select_linked(delimit=set())
+        selector='keep'
     if selector=='keep':
         # Keep what the previous step left selected (e.g. a just-added cutter).
         bm=bmesh.from_edit_mesh(obj.data)
         points=[tuple(v.co) for v in bm.verts if v.select] or [tuple(v.co) for v in bm.verts]
         return [sum(p[i] for p in points)/len(points) for i in range(3)]
+    if isinstance(selector,dict):
+        return _select_edges_on(obj,selector['edges_on'])
     tool=bpy.context.tool_settings
     edge_mode=selector in ('highest_edges','all_edges')
     tool.mesh_select_mode=(False, True, False) if edge_mode else (False,False,True)
@@ -110,6 +116,32 @@ def _select(obj, selector):
     return center
 
 
+EDGE_TOLERANCE=2e-3
+
+
+def _on_segment(co,a,b):
+    ab=[b[i]-a[i] for i in range(3)];L2=sum(x*x for x in ab) or 1e-12
+    t=sum((co[i]-a[i])*ab[i] for i in range(3))/L2
+    if t<-1e-4 or t>1+1e-4:return False
+    return sum((co[i]-a[i]-t*ab[i])**2 for i in range(3))<=EDGE_TOLERANCE**2
+
+
+def _select_edges_on(obj,segments):
+    """Select mesh edges whose two vertices lie on the given exact segments."""
+    bpy.context.tool_settings.mesh_select_mode=(False,True,False)
+    bm=bmesh.from_edit_mesh(obj.data);bm.select_mode={'EDGE'}
+    for v in bm.verts:v.select_set(False)
+    for e in bm.edges:e.select_set(False)
+    for f in bm.faces:f.select_set(False)
+    chosen=[e for e in bm.edges if any(all(_on_segment(v.co,a,b) for v in e.verts) for a,b in segments)]
+    if not chosen:raise ValueError('No mesh edges on the requested segments')
+    for e in chosen:e.select_set(True)
+    bm.select_flush_mode()
+    bmesh.update_edit_mesh(obj.data,loop_triangles=False,destructive=False)
+    points=[tuple(v.co) for e in chosen for v in e.verts]
+    return [sum(p[i] for p in points)/len(points) for i in range(3)]
+
+
 # Boolean is demonstrated in two native halves: first the cutter cube is
 # added (Shift+A > Cube, growing to its size), then Intersect (Boolean) cuts.
 BOOLEAN_CUTTER_SPLIT=.5
@@ -128,7 +160,7 @@ def _execute_boolean(args):
     if 'FINISHED' not in result:raise RuntimeError('Boolean operation failed')
     return result
 
-FIXED_VECTORS={'location','center','axis','plane_co','plane_no','cutter_center'}
+FIXED_VECTORS={'location','rotation','center','axis','plane_co','plane_no','cutter_center'}
 
 
 def _interpolate(op,key,spec,value,fraction):

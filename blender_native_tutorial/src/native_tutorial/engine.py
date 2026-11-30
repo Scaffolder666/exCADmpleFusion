@@ -21,11 +21,23 @@ ALLOWED = {
     'mesh.subdivide': {'number_cuts'},
     'mesh.intersect_boolean': {'cutter_center','cutter_size','operation'},
 }
-SELECTORS = {'keep', 'rear_top_face', 'front_top_face', 'highest_edges', 'all_faces', 'all_verts', 'all_edges', 'top_face', 'bottom_face', 'front_face', 'back_face', 'left_face', 'right_face'}
+SELECTORS = {'keep', 'linked', 'rear_top_face', 'front_top_face', 'highest_edges', 'all_faces', 'all_verts', 'all_edges', 'top_face', 'bottom_face', 'front_face', 'back_face', 'left_face', 'right_face'}
 STAGES = (('TOOL',0.00,0.16),('SELECT',0.16,0.32),('OPERATE',0.32,0.79),
           ('PARAMETER',0.79,0.90),('WHY',0.90,1.00))
 MAX_STEPS=80
 MAX_FRAMES=28
+
+
+def valid_selector(select):
+    """A named selector, or {'edges_on': [[p0, p1], ...]}: the mesh edges lying
+    on these exact segments (computed from the source B-rep)."""
+    if isinstance(select,str):return select in SELECTORS
+    if not isinstance(select,dict) or set(select)!={'edges_on'}:return False
+    segs=select['edges_on']
+    return (isinstance(segs,list) and 1<=len(segs)<=200 and all(
+        isinstance(seg,list) and len(seg)==2 and all(
+            isinstance(p,list) and len(p)==3 and all(_finite(n) and abs(n)<=10000 for n in p) for p in seg)
+        for seg in segs))
 
 
 def _finite(x):
@@ -57,7 +69,7 @@ def validate_spec(data):
             raise ValueError('Nonempty unique step IDs required')
         identifiers.add(ident)
         operator=step.get('operator')
-        if step.get('select') not in SELECTORS:
+        if not valid_selector(step.get('select')):
             raise ValueError(f'Invalid geometric selection in step {ident}')
         if step.get('mode')!='EDIT_MESH':
             raise ValueError('MVP supports genuine native mesh-edit operators only')

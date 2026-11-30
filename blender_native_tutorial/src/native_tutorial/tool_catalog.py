@@ -37,7 +37,7 @@ SKIP_PARAMS = {'rna_type', 'release_confirm', 'use_accurate', 'mirror', 'orient_
                'center_override', 'use_automerge_and_split', 'alt_navigation', 'translate_origin',
                'use_proportional_edit', 'proportional_edit_falloff', 'proportional_size',
                'use_proportional_connected', 'use_proportional_projected', 'calc_uvs', 'align',
-               'enter_editmode', 'scale', 'rotation', 'mouse_dir_constraint', 'mouse_path',
+               'enter_editmode', 'mouse_dir_constraint', 'mouse_path',
                'use_snap_to_same_target', 'snap_face_nearest_steps', 'cursor_transform'}
 
 

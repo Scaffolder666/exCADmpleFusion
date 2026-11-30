@@ -875,6 +875,19 @@
      "type": "float",
      "unit": "length"
     },
+    "rotation": {
+     "default": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "description": "Rotation for the newly added object",
+     "length": 3,
+     "max": 1000000.0,
+     "min": -1000000.0,
+     "type": "float",
+     "unit": "rotation"
+    },
     "vertices": {
      "default": 32,
      "description": "",
@@ -937,6 +950,19 @@
      "type": "float",
      "unit": "length"
     },
+    "rotation": {
+     "default": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "description": "Rotation for the newly added object",
+     "length": 3,
+     "max": 1000000.0,
+     "min": -1000000.0,
+     "type": "float",
+     "unit": "rotation"
+    },
     "vertices": {
      "default": 32,
      "description": "",
@@ -964,6 +990,19 @@
      "min": -1000000.0,
      "type": "float",
      "unit": "length"
+    },
+    "rotation": {
+     "default": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "description": "Rotation for the newly added object",
+     "length": 3,
+     "max": 1000000.0,
+     "min": -1000000.0,
+     "type": "float",
+     "unit": "rotation"
     },
     "size": {
      "default": 2.0,
@@ -1020,6 +1059,19 @@
      "type": "float",
      "unit": "length"
     },
+    "rotation": {
+     "default": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "description": "Rotation for the newly added object",
+     "length": 3,
+     "max": 1000000.0,
+     "min": -1000000.0,
+     "type": "float",
+     "unit": "rotation"
+    },
     "vertices": {
      "default": 32,
      "description": "",
@@ -1047,6 +1099,19 @@
      "min": -1000000.0,
      "type": "float",
      "unit": "length"
+    },
+    "rotation": {
+     "default": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "description": "Rotation for the newly added object",
+     "length": 3,
+     "max": 1000000.0,
+     "min": -1000000.0,
+     "type": "float",
+     "unit": "rotation"
     },
     "size": {
      "default": 2.0,
@@ -1099,6 +1164,19 @@
      "type": "float",
      "unit": "length"
     },
+    "rotation": {
+     "default": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "description": "Rotation for the newly added object",
+     "length": 3,
+     "max": 1000000.0,
+     "min": -1000000.0,
+     "type": "float",
+     "unit": "rotation"
+    },
     "subdivisions": {
      "default": 2,
      "description": "",
@@ -1126,6 +1204,19 @@
      "min": -1000000.0,
      "type": "float",
      "unit": "length"
+    },
+    "rotation": {
+     "default": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "description": "Rotation for the newly added object",
+     "length": 3,
+     "max": 1000000.0,
+     "min": -1000000.0,
+     "type": "float",
+     "unit": "rotation"
     },
     "size": {
      "default": 2.0,
@@ -1172,6 +1263,19 @@
      "min": 0.0,
      "type": "float",
      "unit": "length"
+    },
+    "rotation": {
+     "default": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "description": "Rotation for the newly added object",
+     "length": 3,
+     "max": 1000000.0,
+     "min": -1000000.0,
+     "type": "float",
+     "unit": "rotation"
     },
     "segments": {
      "default": 4,
@@ -1260,6 +1364,19 @@
       "EXT_INT"
      ],
      "type": "enum"
+    },
+    "rotation": {
+     "default": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "description": "",
+     "length": 3,
+     "max": 1000000.0,
+     "min": -1000000.0,
+     "type": "float",
+     "unit": "rotation"
     }
    },
    "title": "Add Torus",

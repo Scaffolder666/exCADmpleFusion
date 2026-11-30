@@ -1,0 +1,501 @@
+"""Exact STEP B-rep -> native Blender build steps, computed (no AI guessing).
+
+Run with the CAD environment (cadquery/OCP):
+
+  python decompose.py PART.step OUT_lesson.json
+
+The part is rebuilt the way a CAD user thinks about it:
+  1. stock block (bounding box);
+  2. main body by alternating cut/add of envelopes (box, box trimmed by
+     planes, cylinder) until the residual is empty (Alternating Sum of
+     Volumes);
+  3. edge blends (fillets, chamfers) as Bevel on the exact sharp edges;
+  4. holes, countersinks and slots as cylinder/cone/box Boolean cuts.
+
+Every size and position comes from the B-rep. Features below the size limit
+are listed in 'simplified', never silently dropped. The AI only groups these
+steps into design decisions and explains them.
+"""
+import json
+import math
+import sys
+
+import numpy as np
+import cadquery as cq
+from OCP.BRepAdaptor import BRepAdaptor_Surface
+from OCP.BRepAlgoAPI import BRepAlgoAPI_Defeaturing, BRepAlgoAPI_Common
+from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace
+from OCP.BRepGProp import BRepGProp_Face
+from OCP.BRepPrimAPI import BRepPrimAPI_MakeHalfSpace
+from OCP.BRepTools import BRepTools
+from OCP.GeomAbs import GeomAbs_Plane, GeomAbs_Cylinder, GeomAbs_Cone, GeomAbs_Torus
+from OCP.gp import gp_Pnt, gp_Vec, gp_Pln, gp_Dir
+
+FORMAT = 'excadmple.native-ops.v1'
+TARGET_SPAN = 4.0          # Blender units for the largest part dimension
+CYL_VERTICES = 32
+FILLET_SEGMENTS = 6
+MAX_DEPTH = 4
+
+
+# --- face geometry -------------------------------------------------------------
+
+def _v(p):
+    return np.array([p.X(), p.Y(), p.Z()], float)
+
+
+def _mid_normal(face):
+    """Point and outward normal at the face's UV midpoint (orientation-aware)."""
+    u0, u1, v0, v1 = BRepTools.UVBounds_s(face.wrapped)
+    p, n = gp_Pnt(), gp_Vec()
+    BRepGProp_Face(face.wrapped).Normal((u0 + u1) / 2, (v0 + v1) / 2, p, n)
+    n = _v(n)
+    return _v(p), n / (np.linalg.norm(n) or 1.)
+
+
+def _points(face, tol=.05):
+    vs, _ = face.tessellate(tol)
+    return np.array([[v.x, v.y, v.z] for v in vs], float)
+
+
+def describe(face):
+    s = BRepAdaptor_Surface(face.wrapped)
+    t = s.GetType()
+    u0, u1, _, _ = BRepTools.UVBounds_s(face.wrapped)
+    p, n = _mid_normal(face)
+    d = {'face': face, 'point': p, 'normal': n}
+    if t == GeomAbs_Plane:
+        d['kind'] = 'plane'
+    elif t in (GeomAbs_Cylinder, GeomAbs_Cone):
+        g = s.Cylinder() if t == GeomAbs_Cylinder else s.Cone()
+        ax = g.Axis() if t == GeomAbs_Cylinder else g.Axis()
+        loc, dr = _v(ax.Location()), _v(ax.Direction())
+        radial = p - loc - np.dot(p - loc, dr) * dr
+        d.update(kind='cylinder' if t == GeomAbs_Cylinder else 'cone', loc=loc, dir=dr,
+                 span=u1 - u0, concave=float(np.dot(n, radial)) < 0,
+                 radius=g.Radius() if t == GeomAbs_Cylinder else None)
+    elif t == GeomAbs_Torus:
+        d.update(kind='torus', span=u1 - u0)
+    else:
+        d['kind'] = 'other'
+    return d
+
+
+def _edges(face):
+    return set(face.Edges())
+
+
+def _axis_aligned(n, tol=1e-6):
+    return max(abs(n)) > 1 - tol
+
+
+# --- feature recognition ---------------------------------------------------------
+
+def blend_faces(infos, span):
+    """Fillets (partial cylinders/tori) and chamfers (narrow planes between
+    two non-parallel faces). Returns {index: 'fillet'|'chamfer'}."""
+    out = {}
+    for i, d in enumerate(infos):
+        if d['kind'] == 'torus' or (d['kind'] == 'cylinder' and d['span'] < math.pi * .99
+                                    and d['radius'] < .2 * span):
+            out[i] = 'fillet'
+    for i, d in enumerate(infos):
+        if d['kind'] != 'plane' or _axis_aligned(d['normal']):
+            continue
+        edges = sorted(d['face'].Edges(), key=lambda e: -e.Length())
+        if len(edges) != 4:
+            continue
+        width = d['face'].Area() / edges[0].Length()
+        if width > .08 * span:
+            continue
+        nbr = []
+        for e in edges[:2]:
+            for j, o in enumerate(infos):
+                if j != i and e in _edges(o['face']):
+                    nbr.append(o)
+        if len(nbr) == 2 and all(o['kind'] == 'plane' for o in nbr) and abs(np.dot(nbr[0]['normal'], nbr[1]['normal'])) < .9:
+            out[i] = 'chamfer'
+    return out
+
+
+def hole_groups(infos, blends):
+    """Concave cylinders/cones (holes, countersinks, slot ends), joined through
+    shared edges and tangent planes (slot sides); closed bottoms included."""
+    cand = [i for i, d in enumerate(infos) if d['kind'] in ('cylinder', 'cone') and d['concave'] and i not in blends]
+    parent = {i: i for i in cand}
+
+    def find(i):
+        while parent[i] != i:
+            i = parent[i]
+        return i
+    edges = {i: _edges(infos[i]['face']) for i in range(len(infos))}
+    for a in cand:
+        for b in cand:
+            if a < b and edges[a] & edges[b]:
+                parent[find(a)] = find(b)
+    extra = {}
+    for i, d in enumerate(infos):
+        if d['kind'] != 'plane' or i in blends:
+            continue
+        touching = [c for c in cand if edges[i] & edges[c]]
+        if not touching:
+            continue
+        if edges[i] <= set().union(*(edges[c] for c in touching)):
+            extra.setdefault(find(touching[0]), []).append(i)      # closed bottom
+            continue
+        tangent = [c for c in touching if abs(np.dot(d['normal'], _normal_near(infos[c], edges[i] & edges[c]))) > .999]
+        if len(tangent) >= 2:                                        # slot side wall
+            for c in tangent[1:]:
+                parent[find(c)] = find(tangent[0])
+            extra.setdefault(tangent[0], []).append(i)
+    groups = {}
+    for c in cand:
+        groups.setdefault(find(c), set()).add(c)
+    for k, planes in extra.items():
+        groups[find(k)].update(planes)
+    for g in groups.values():   # planar floors bounded only by the feature's own faces
+        own = set().union(*(edges[i] for i in g))
+        for i, d in enumerate(infos):
+            if d['kind'] == 'plane' and i not in g and i not in blends and edges[i] <= own:
+                g.add(i)
+    return list(groups.values())
+
+
+def _normal_near(info, shared):
+    """Surface normal of a cylinder/cone face at the midpoint of a shared edge."""
+    e = next(iter(shared))
+    p = e.positionAt(.5)
+    p = np.array([p.x, p.y, p.z])
+    loc, dr = info['loc'], info['dir']
+    r = p - loc - np.dot(p - loc, dr) * dr
+    return r / (np.linalg.norm(r) or 1.)
+
+
+def defeature(shape, faces):
+    d = BRepAlgoAPI_Defeaturing()
+    d.SetShape(shape.wrapped)
+    for f in faces:
+        d.AddFaceToRemove(f.wrapped)
+    d.SetRunParallel(False)
+    d.Build()
+    if not d.IsDone():
+        return None
+    return cq.Shape.cast(d.Shape())
+
+
+# --- primitive fitting ----------------------------------------------------------
+
+def _axial(info, pts):
+    loc, dr = info['loc'], info['dir']
+    t = (pts - loc) @ dr
+    r = np.linalg.norm(pts - loc - np.outer(t, dr), axis=1)
+    return t, r
+
+
+def segments(infos, idx):
+    """Coaxial (axis point, dir, t0, t1, r0, r1) for each cylinder/cone face."""
+    segs = []
+    for i in idx:
+        d = infos[i]
+        if d['kind'] not in ('cylinder', 'cone'):
+            continue
+        t, r = _axial(d, _points(d['face']))
+        t0, t1 = float(t.min()), float(t.max())
+        if t1 - t0 < 1e-6:
+            continue
+        if d['kind'] == 'cylinder':
+            r0 = r1 = float(d['radius'])
+        else:
+            r0, r1 = float(r[np.argmin(t)]), float(r[np.argmax(t)])
+        merged = False
+        for s in segs:   # same surface split into several faces
+            if (s['kind'] == d['kind'] and abs(abs(np.dot(s['dir'], d['dir'])) - 1) < 1e-6
+                    and np.linalg.norm(np.cross(d['loc'] - s['loc'], s['dir'])) < 1e-4
+                    and abs(s['r0'] - r0) < 1e-4 and abs(s['r1'] - r1) < 1e-4):
+                merged = True
+        if not merged:
+            segs.append({'kind': d['kind'], 'loc': d['loc'], 'dir': d['dir'], 't0': t0, 't1': t1, 'r0': r0, 'r1': r1})
+    return segs
+
+
+def is_revolution(solid):
+    infos = [describe(f) for f in solid.Faces()]
+    curved = [d for d in infos if d['kind'] != 'plane']
+    if not curved or any(d['kind'] not in ('cylinder', 'cone') for d in curved):
+        return None
+    a = curved[0]
+    for d in curved:
+        if abs(abs(np.dot(d['dir'], a['dir'])) - 1) > 1e-6 or np.linalg.norm(np.cross(d['loc'] - a['loc'], a['dir'])) > 1e-4:
+            return None
+    for d in infos:
+        if d['kind'] == 'plane' and abs(abs(np.dot(d['normal'], a['dir'])) - 1) > 1e-6:
+            return None
+    return segments(infos, range(len(infos)))
+
+
+def supporting_planes(solid):
+    """Non-axis planar faces with the whole solid on their inner side."""
+    pts = np.vstack([_points(f) for f in solid.Faces()])
+    planes = []
+    for f in solid.Faces():
+        d = describe(f)
+        if d['kind'] != 'plane' or _axis_aligned(d['normal']):
+            continue
+        n, c = d['normal'], float(np.dot(d['normal'], d['point']))
+        if (pts @ n <= c + 1e-5).all() and not any(np.allclose(n, q[0], atol=1e-6) and abs(c - q[1]) < 1e-5 for q in planes):
+            planes.append((n, c))
+    return planes
+
+
+def _halfspace_cut(solid, n, c):
+    """Keep the part of solid with n.x <= c."""
+    p = n * c
+    face = BRepBuilderAPI_MakeFace(gp_Pln(gp_Pnt(*p), gp_Dir(*n))).Face()
+    inner = p - n
+    hs = BRepPrimAPI_MakeHalfSpace(face, gp_Pnt(*inner)).Solid()
+    return cq.Shape.cast(BRepAlgoAPI_Common(solid.wrapped, hs).Shape())
+
+
+def _bbox(shape):
+    b = shape.BoundingBox()
+    return np.array([b.xmin, b.ymin, b.zmin]), np.array([b.xmax, b.ymax, b.zmax])
+
+
+# --- the decomposition -----------------------------------------------------------
+
+class Builder:
+    def __init__(self, part, title):
+        self.part = part
+        self.lo, self.hi = _bbox(part)
+        self.span = float(max(self.hi - self.lo))
+        self.center = (self.lo + self.hi) / 2
+        self.f = TARGET_SPAN / self.span
+        self.eps = .015 * self.span
+        self.min_volume = 1e-5 * float(np.prod(self.hi - self.lo))
+        self.steps, self.simplified, self.groups = [], [], []
+        self.title = title
+
+    # normalized coordinates (Blender units)
+    def P(self, p):
+        return [round(float(x), 5) for x in (np.asarray(p) - self.center) * self.f]
+
+    def L(self, x):
+        return round(float(x) * self.f, 5)
+
+    def add(self, group, step):
+        step.setdefault('mode', 'EDIT_MESH')
+        step.setdefault('select', 'keep')
+        step.setdefault('duration', 6)
+        step['id'] = f's{len(self.steps) + 1}'
+        step['group'] = group
+        self.steps.append(step)
+
+    # -- primitives
+    def _extend(self, point, op):
+        """Reach past a face into empty space (cut) or into material (add), so
+        the Boolean never meets exactly coplanar faces."""
+        inside = self.part.isInside(cq.Vector(*point), 1e-6)
+        return inside if op == 'UNION' else not inside
+
+    def box(self, group, lo, hi, op, planes=()):
+        lo, hi = lo.copy(), hi.copy()
+        mid = (lo + hi) / 2
+        for axis in range(3):
+            for side, bound in ((-1, lo), (1, hi)):
+                probe = mid.copy();probe[axis] = bound[axis] + side * self.eps / 2
+                if self._extend(probe, op):
+                    bound[axis] += side * self.eps
+        size = [self.L(x) for x in hi - lo]
+        self.add(group, {'operator': 'mesh.primitive_cube_add', 'title': 'Add cube',
+                         'args': {'size': 1.0, 'location': self.P((lo + hi) / 2)}})
+        self.add(group, {'operator': 'transform.resize', 'title': 'Size the cube', 'args': {'value': size}})
+        for n, c in planes:
+            self.add(group, {'operator': 'mesh.bisect', 'title': 'Trim with a plane',
+                             'args': {'plane_co': self.P(n * c), 'plane_no': [round(float(x), 6) for x in n],
+                                      'clear_outer': True, 'use_fill': True}})
+        self.boolean(group, op, 'linked' if planes else 'keep')
+
+    def boolean(self, group, op, select='keep'):
+        # Fast solver: in Edit Mode, Exact leaves a cut-through cavity inside-out.
+        self.add(group, {'operator': 'mesh.intersect_boolean', 'title': op.title(), 'select': select,
+                         'args': {'operation': op, 'solver': 'FLOAT'}})
+
+    def revolve(self, group, s, op):
+        d = s['dir'];t0, t1, r0, r1 = s['t0'], s['t1'], s['r0'], s['r1']
+        slope = (r1 - r0) / (t1 - t0)
+        if self._extend(s['loc'] + (t0 - self.eps / 2) * d, op):
+            t0 -= self.eps;r0 -= slope * self.eps
+        if self._extend(s['loc'] + (t1 + self.eps / 2) * d, op):
+            t1 += self.eps;r1 += slope * self.eps
+        center = s['loc'] + d * (t0 + t1) / 2
+        rot = [math.acos(max(-1., min(1., d[2]))), math.atan2(d[1], d[0])]
+        rotation = [0.0, round(rot[0], 6), round(rot[1], 6)]
+        if s['kind'] == 'cylinder' or abs(r0 - r1) < 1e-6:
+            self.add(group, {'operator': 'mesh.primitive_cylinder_add', 'title': 'Add cylinder',
+                             'args': {'radius': self.L(r0), 'depth': self.L(t1 - t0), 'location': self.P(center),
+                                      'rotation': rotation, 'vertices': CYL_VERTICES}})
+        else:
+            self.add(group, {'operator': 'mesh.primitive_cone_add', 'title': 'Add cone',
+                             'args': {'radius1': self.L(max(r0, 0)), 'radius2': self.L(max(r1, 0)),
+                                      'depth': self.L(t1 - t0), 'location': self.P(center),
+                                      'rotation': rotation, 'vertices': CYL_VERTICES}})
+        self.boolean(group, op)
+
+    # -- volumes
+    def emit(self, solid, op, group, depth=0):
+        if solid.Volume() < self.min_volume:
+            self.simplified.append(f'{solid.Volume():.2f} mm³ sliver ({group})')
+            return
+        if depth > MAX_DEPTH:
+            self.simplified.append(f'unresolved region ({group})')
+            return
+        rev = is_revolution(solid)
+        if rev:
+            for s in rev:
+                self.revolve(group, s, op)
+            return
+        lo, hi = _bbox(solid)
+        planes = supporting_planes(solid)
+        env = cq.Solid.makeBox(*(hi - lo), pnt=cq.Vector(*lo))
+        for n, c in planes:
+            env = _halfspace_cut(env, n, c)
+        self.box(group, lo, hi, op, planes)
+        residual = env.intersect(self.part) if op == 'DIFFERENCE' else env.cut(self.part)
+        flip = 'UNION' if op == 'DIFFERENCE' else 'DIFFERENCE'
+        for k, piece in enumerate(residual.Solids()):
+            self.emit(piece, flip, f'{group}.{k + 1}', depth + 1)
+
+    def bevel(self, group, edges, offset, segments):
+        self.add(group, {'operator': 'mesh.bevel', 'title': 'Fillet' if segments > 1 else 'Chamfer',
+                         'select': {'edges_on': edges}, 'args': {'offset': self.L(offset), 'segments': segments}})
+
+
+def _sharp_edge(base, faces, info):
+    """The straight edge a blend face rounded off: where the planes of its two
+    neighbours meet. Returns (endpoints, offset along the faces) or (None, None)."""
+    face = info['face']
+    lines = sorted((e for e in face.Edges() if e.geomType() == 'LINE'), key=lambda e: -e.Length())
+    if len(lines) < 2:
+        return None, None
+    e1, e2 = lines[:2]
+    planes = []
+    for e in (e1, e2):
+        nb = [f for f in faces if not f.isSame(face) and e in set(f.Edges())]
+        if not nb:
+            return None, None
+        d = describe(nb[0])
+        if d['kind'] != 'plane':
+            return None, None
+        p = np.array(e.positionAt(.5).toTuple())
+        planes.append((d['normal'], p))
+    a, b = (np.array(v.toTuple()) for v in (e1.startPoint(), e1.endPoint()))
+    axis = (b - a) / np.linalg.norm(b - a)
+    (n1, p1), (n2, p2) = planes
+    # Solve n1.x=n1.p1, n2.x=n2.p2, axis.x=axis.p1
+    A = np.array([n1, n2, axis]);rhs = np.array([n1 @ p1, n2 @ p2, axis @ p1])
+    if abs(np.linalg.det(A)) < 1e-9:
+        return None, None
+    x = np.linalg.solve(A, rhs)
+    offset = float(np.linalg.norm(x - p1))
+    t = sorted(float((q - x) @ axis) for q in (a, b))
+    return (x + axis * t[0], x + axis * t[1]), offset
+
+
+def decompose(path, title=None):
+    part = cq.importers.importStep(path).val()
+    if len(part.Solids()) != 1:
+        part = part.Solids()[0] if part.Solids() else part
+    B = Builder(part, title or 'Part')
+    infos = [describe(f) for f in part.Faces()]
+    blends = blend_faces(infos, B.span)
+    holes = hole_groups(infos, blends)
+
+    # Remove holes first, then blends; anything OCC cannot remove stays in the body.
+    body, kept_holes = part, []
+    trial = defeature(part, [infos[i]['face'] for g in holes for i in g])
+    if trial is not None and trial.isValid():
+        body, kept_holes = trial, holes
+    else:       # one at a time on the original part, keep those that work alone
+        kept_holes = [g for g in holes if (lambda t: t is not None and t.isValid())(defeature(part, [infos[i]['face'] for i in g]))]
+        trial = defeature(part, [infos[i]['face'] for g in kept_holes for i in g])
+        body = trial if trial is not None and trial.isValid() else part
+        kept_holes = kept_holes if body is not part else []
+    # Blend faces are found again on the hole-free body (defeaturing makes new faces).
+    binfos = [describe(f) for f in body.Faces()]
+    bblends = blend_faces(binfos, B.span)
+    base, kept_blends = body, []
+    trial = defeature(body, [binfos[i]['face'] for i in sorted(bblends)])
+    if trial is not None and trial.isValid():
+        base, kept_blends = trial, sorted(bblends)
+
+    # 1. stock
+    B.add('stock', {'operator': 'transform.resize', 'title': 'Stock block', 'select': 'all_faces',
+                    'args': {'value': [round(float(x) * B.f / 2, 5) for x in B.hi - B.lo]}})
+    # 2. body: alternating cut/add from the stock
+    stock = cq.Solid.makeBox(*(B.hi - B.lo), pnt=cq.Vector(*B.lo))
+    B.part = base
+    removed = sorted(stock.cut(base).Solids(), key=lambda s: -s.Volume())
+    for k, piece in enumerate(removed):
+        B.emit(piece, 'DIFFERENCE', f'body{k + 1}')
+    # 3. edge blends, grouped by size
+    bevels = {}
+    for i in kept_blends:
+        ends, offset = _sharp_edge(base, body.Faces(), binfos[i])
+        if offset is None:
+            B.simplified.append(f'blend face {i}: no straight sharp edge');continue
+        kind = bblends[i]
+        key = (kind, round(offset, 3))
+        bevels.setdefault(key, []).append([B.P(ends[0]), B.P(ends[1])])
+    for (kind, offset), edges in sorted(bevels.items(), key=lambda kv: -kv[0][1]):
+        B.bevel(f'{kind} {offset:g}', edges, offset, FILLET_SEGMENTS if kind == 'fillet' else 1)
+    # 4. holes, countersinks, slots (measured against the finished part)
+    B.part = part
+    for k, g in enumerate(kept_holes):
+        segs = segments(infos, sorted(g))
+        name = f'hole{k + 1}'
+        cyl = [s for s in segs if s['kind'] == 'cylinder']
+        if len(cyl) == 2 and len(segs) == 2 and abs(cyl[0]['r0'] - cyl[1]['r0']) < 1e-4 \
+                and abs(abs(np.dot(cyl[0]['dir'], cyl[1]['dir'])) - 1) < 1e-6:
+            name = f'slot{k + 1}'
+            a, b = cyl
+            d = a['dir'];off = float(np.dot(b['loc'] - a['loc'], d))
+            bt = (b['t0'] + off, b['t1'] + off) if np.dot(a['dir'], b['dir']) > 0 else (off - b['t1'], off - b['t0'])
+            t0, t1 = min(a['t0'], bt[0]), max(a['t1'], bt[1])
+            pa = a['loc'] + d * (t0 + t1) / 2
+            pb = b['loc'] - off * d + d * (t0 + t1) / 2
+            across = pb - pa
+            unit = across / np.linalg.norm(across)
+            third = np.cross(d, unit)
+            c = (pa + pb) / 2
+            half = np.abs(d) * (t1 - t0) / 2 + np.abs(across) / 2 + np.abs(third) * a['r0']
+            if _axis_aligned(d) and _axis_aligned(unit):
+                B.box(name, c - half, c + half, 'DIFFERENCE')
+        for s in segs:
+            B.revolve(name, s, 'DIFFERENCE')
+    lesson = {'format': FORMAT, 'title': B.title, 'base': {'kind': 'cube'},
+              'unit': f'1 Blender unit = {1 / B.f:.3g} mm', 'steps': B.steps,
+              'source_scale': {'center_mm': B.center.round(5).tolist(), 'mm_per_unit': 1 / B.f},
+              'simplified': B.simplified,
+              'not_removed': {'holes': len(holes) - len(kept_holes), 'blends': len(bblends) - len(kept_blends)}}
+    return lesson, part, B
+
+
+def reference_mesh(part, B, tol=.05):
+    vs, ts = part.tessellate(tol)
+    return {'vertices': [B.P((v.x, v.y, v.z)) for v in vs], 'faces': [list(t) for t in ts]}
+
+
+if __name__ == '__main__':
+    src, out = sys.argv[1], sys.argv[2]
+    lesson, part, B = decompose(src)
+    with open(out, 'w', encoding='utf8') as fh:
+        json.dump(lesson, fh, indent=1)
+    if len(sys.argv) > 3:
+        with open(sys.argv[3], 'w', encoding='utf8') as fh:
+            json.dump(reference_mesh(part, B), fh)
+    groups = {}
+    for s in lesson['steps']:
+        groups.setdefault(s['group'], []).append(s['operator'].split('.')[1])
+    for g, ops in groups.items():
+        print(f'  {g:14s} {", ".join(ops)}')
+    print(f"[decompose] {len(lesson['steps'])} steps; simplified={lesson['simplified']}; not removed={lesson['not_removed']}")

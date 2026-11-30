@@ -35,6 +35,7 @@ THEME={
 
 
 def select_mode(selector):
+    if isinstance(selector,dict):return 'EDGE'
     if selector in ('highest_edges','all_edges'):return 'EDGE'
     if selector=='all_verts':return 'VERT'
     return 'FACE'
