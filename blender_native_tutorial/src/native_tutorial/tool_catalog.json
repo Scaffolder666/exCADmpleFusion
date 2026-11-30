@@ -1,0 +1,1851 @@
+{
+ "blender_version": "5.3.0",
+ "format": "excadmple.tool-catalog.v1",
+ "rejected": {
+  "mesh.beautify_fill": "no change",
+  "mesh.blend_from_shape": "RuntimeError: Error: Active mesh does not have shape keys\n",
+  "mesh.convex_hull": "no change",
+  "mesh.decimate": "no change",
+  "mesh.delete_loose": "no change",
+  "mesh.dissolve_degenerate": "no change",
+  "mesh.dissolve_faces": "no change",
+  "mesh.dissolve_limited": "no change",
+  "mesh.extrude_manifold": "no change",
+  "mesh.face_make_planar": "no change",
+  "mesh.fill_grid": "no change",
+  "mesh.fill_holes": "no change",
+  "mesh.flip_normals": "no change",
+  "mesh.knife_project": "RuntimeError: Operator bpy.ops.mesh.knife_project.poll() Expected a view3d region & editmesh",
+  "mesh.knife_tool": "RuntimeError: Operator bpy.ops.mesh.knife_tool.poll() failed, context is incorrect",
+  "mesh.loopcut": "{'CANCELLED'}",
+  "mesh.loopcut_slide": "{'CANCELLED'}",
+  "mesh.merge_normals": "no change",
+  "mesh.polybuild_delete_at_cursor": "RuntimeError: Operator bpy.ops.mesh.polybuild_delete_at_cursor.poll() failed, context is incorrect",
+  "mesh.polybuild_dissolve_at_cursor": "RuntimeError: Operator bpy.ops.mesh.polybuild_dissolve_at_cursor.poll() failed, context is incorrect",
+  "mesh.polybuild_extrude_at_cursor_move": "RuntimeError: Operator bpy.ops.mesh.polybuild_extrude_at_cursor_move.poll() failed, context is incorrect",
+  "mesh.polybuild_face_at_cursor": "RuntimeError: Operator bpy.ops.mesh.polybuild_face_at_cursor.poll() failed, context is incorrect",
+  "mesh.polybuild_face_at_cursor_move": "RuntimeError: Operator bpy.ops.mesh.polybuild_face_at_cursor_move.poll() failed, context is incorrect",
+  "mesh.polybuild_split_at_cursor": "RuntimeError: Operator bpy.ops.mesh.polybuild_split_at_cursor.poll() failed, context is incorrect",
+  "mesh.polybuild_split_at_cursor_move": "RuntimeError: Operator bpy.ops.mesh.polybuild_split_at_cursor_move.poll() failed, context is incorrect",
+  "mesh.polybuild_transform_at_cursor": "RuntimeError: Operator bpy.ops.mesh.polybuild_transform_at_cursor.poll() failed, context is incorrect",
+  "mesh.polybuild_transform_at_cursor_move": "RuntimeError: Operator bpy.ops.mesh.polybuild_transform_at_cursor_move.poll() failed, context is incorrect",
+  "mesh.primitive_cube_add_gizmo": "RuntimeError: Operator bpy.ops.mesh.primitive_cube_add_gizmo.poll() failed, context is incorrect",
+  "mesh.remove_doubles": "no change",
+  "mesh.rip": "RuntimeError: Operator bpy.ops.mesh.rip.poll() failed, context is incorrect",
+  "mesh.rip_edge": "RuntimeError: Operator bpy.ops.mesh.rip_edge.poll() failed, context is incorrect",
+  "mesh.rip_edge_move": "RuntimeError: Operator bpy.ops.mesh.rip_edge_move.poll() failed, context is incorrect",
+  "mesh.rip_move": "RuntimeError: Operator bpy.ops.mesh.rip_move.poll() failed, context is incorrect",
+  "mesh.split_normals": "no change",
+  "mesh.subdivide_edgering": "no change",
+  "transform.bend": "RuntimeError: Operator bpy.ops.transform.bend.poll() Expected a view3d region",
+  "transform.shear": "RuntimeError: Operator bpy.ops.transform.shear.poll() failed, context is incorrect",
+  "transform.tosphere": "no change"
+ },
+ "tools": {
+  "mesh.bevel": {
+   "description": "Cut into selected items at an angle to create bevel or chamfer",
+   "kind": "edit",
+   "params": {
+    "affect": {
+     "default": "EDGES",
+     "description": "Affect edges or vertices",
+     "items": [
+      "VERTICES",
+      "EDGES"
+     ],
+     "type": "enum"
+    },
+    "clamp_overlap": {
+     "default": false,
+     "description": "Do not allow beveled edges/vertices to overlap each other",
+     "type": "boolean"
+    },
+    "face_strength_mode": {
+     "default": "NONE",
+     "description": "Whether to set face strength, and which faces to set face strength on",
+     "items": [
+      "NONE",
+      "NEW",
+      "AFFECTED",
+      "ALL"
+     ],
+     "type": "enum"
+    },
+    "harden_normals": {
+     "default": false,
+     "description": "Match normals of new faces to adjacent faces",
+     "type": "boolean"
+    },
+    "loop_slide": {
+     "default": true,
+     "description": "Prefer sliding along edges to even widths",
+     "type": "boolean"
+    },
+    "mark_seam": {
+     "default": false,
+     "description": "Preserve seams along beveled edges",
+     "type": "boolean"
+    },
+    "mark_sharp": {
+     "default": false,
+     "description": "Preserve sharp edges along beveled edges",
+     "type": "boolean"
+    },
+    "material": {
+     "default": -1,
+     "description": "Material for bevel faces (-1 means use adjacent faces)",
+     "max": 1000000.0,
+     "min": -1,
+     "type": "int"
+    },
+    "miter_inner": {
+     "default": "SHARP",
+     "description": "Pattern to use for inside of miters",
+     "items": [
+      "SHARP",
+      "ARC"
+     ],
+     "type": "enum"
+    },
+    "miter_outer": {
+     "default": "SHARP",
+     "description": "Pattern to use for outside of miters",
+     "items": [
+      "SHARP",
+      "PATCH",
+      "ARC"
+     ],
+     "type": "enum"
+    },
+    "offset": {
+     "default": 0.0,
+     "description": "Bevel amount",
+     "max": 1000000.0,
+     "min": 0.0,
+     "type": "float",
+     "unit": "length"
+    },
+    "offset_pct": {
+     "default": 0.0,
+     "description": "Bevel amount for percentage method",
+     "max": 100.0,
+     "min": 0.0,
+     "type": "float",
+     "unit": "none"
+    },
+    "offset_type": {
+     "default": "OFFSET",
+     "description": "The method for determining the size of the bevel",
+     "items": [
+      "OFFSET",
+      "WIDTH",
+      "DEPTH",
+      "PERCENT",
+      "ABSOLUTE"
+     ],
+     "type": "enum"
+    },
+    "profile": {
+     "default": 0.5,
+     "description": "Controls profile shape (0.5 = round)",
+     "max": 1.0,
+     "min": 0.0,
+     "type": "float",
+     "unit": "none"
+    },
+    "profile_type": {
+     "default": "SUPERELLIPSE",
+     "description": "The type of shape used to rebuild a beveled section",
+     "items": [
+      "SUPERELLIPSE",
+      "CUSTOM"
+     ],
+     "type": "enum"
+    },
+    "segments": {
+     "default": 1,
+     "description": "Segments for curved edge",
+     "max": 1000,
+     "min": 1,
+     "type": "int"
+    },
+    "spread": {
+     "default": 0.10000000149011612,
+     "description": "Amount to spread arcs for arc inner miters",
+     "max": 1000000.0,
+     "min": 0.0,
+     "type": "float",
+     "unit": "none"
+    },
+    "vmesh_method": {
+     "default": "ADJ",
+     "description": "The method to use to create meshes at intersections",
+     "items": [
+      "ADJ",
+      "CUTOFF"
+     ],
+     "type": "enum"
+    }
+   },
+   "title": "Bevel",
+   "verified_with": "top_face"
+  },
+  "mesh.bisect": {
+   "description": "Cut geometry along a plane (click-drag to define plane)",
+   "kind": "edit",
+   "params": {
+    "clear_inner": {
+     "default": false,
+     "description": "Remove geometry behind the plane",
+     "type": "boolean"
+    },
+    "clear_outer": {
+     "default": false,
+     "description": "Remove geometry in front of the plane",
+     "type": "boolean"
+    },
+    "plane_co": {
+     "default": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "description": "A point on the plane",
+     "length": 3,
+     "max": 1000000.0,
+     "min": -1000000.0,
+     "type": "float",
+     "unit": "length"
+    },
+    "plane_no": {
+     "default": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "description": "The direction the plane points",
+     "length": 3,
+     "max": 1.0,
+     "min": -1.0,
+     "type": "float",
+     "unit": "none"
+    },
+    "threshold": {
+     "default": 9.999999747378752e-05,
+     "description": "Preserves the existing geometry along the cut plane",
+     "max": 10.0,
+     "min": 0.0,
+     "type": "float",
+     "unit": "none"
+    },
+    "use_fill": {
+     "default": false,
+     "description": "Fill in the cut",
+     "type": "boolean"
+    }
+   },
+   "title": "Bisect",
+   "verified_with": "all"
+  },
+  "mesh.bridge_edge_loops": {
+   "description": "Create a bridge of faces between two or more selected edge loops",
+   "kind": "edit",
+   "params": {
+    "interpolation": {
+     "default": "PATH",
+     "description": "Interpolation method",
+     "items": [
+      "LINEAR",
+      "PATH",
+      "SURFACE"
+     ],
+     "type": "enum"
+    },
+    "merge_factor": {
+     "default": 0.5,
+     "description": "",
+     "max": 1.0,
+     "min": 0.0,
+     "type": "float",
+     "unit": "none"
+    },
+    "number_cuts": {
+     "default": 0,
+     "description": "",
+     "max": 1000,
+     "min": 0,
+     "type": "int"
+    },
+    "profile_shape": {
+     "default": "SMOOTH",
+     "description": "Shape of the profile",
+     "items": [
+      "SMOOTH",
+      "SPHERE",
+      "ROOT",
+      "INVERSE_SQUARE",
+      "SHARP",
+      "LINEAR"
+     ],
+     "type": "enum"
+    },
+    "profile_shape_factor": {
+     "default": 0.0,
+     "description": "How much intermediary new edges are shrunk/expanded",
+     "max": 1000.0,
+     "min": -1000.0,
+     "type": "float",
+     "unit": "none"
+    },
+    "smoothness": {
+     "default": 1.0,
+     "description": "Smoothness factor",
+     "max": 1000.0,
+     "min": 0.0,
+     "type": "float",
+     "unit": "none"
+    },
+    "twist_offset": {
+     "default": 0,
+     "description": "Twist offset for closed loops",
+     "max": 1000,
+     "min": -1000,
+     "type": "int"
+    },
+    "type": {
+     "default": "SINGLE",
+     "description": "Method of bridging multiple loops",
+     "items": [
+      "SINGLE",
+      "CLOSED",
+      "PAIRS"
+     ],
+     "type": "enum"
+    },
+    "use_merge": {
+     "default": false,
+     "description": "Merge rather than creating faces",
+     "type": "boolean"
+    }
+   },
+   "title": "Bridge Edge Loops",
+   "verified_with": "top_face"
+  },
+  "mesh.delete": {
+   "description": "Delete selected vertices, edges or faces",
+   "kind": "edit",
+   "params": {},
+   "title": "Delete",
+   "verified_with": "top_face"
+  },
+  "mesh.delete_edgeloop": {
+   "description": "Delete an edge loop by merging the faces on each side",
+   "kind": "edit",
+   "params": {
+    "use_face_split": {
+     "default": true,
+     "description": "Split off face corners to maintain surrounding geometry",
+     "type": "boolean"
+    }
+   },
+   "title": "Delete Edge Loop",
+   "verified_with": "top_face"
+  },
+  "mesh.dissolve_edges": {
+   "description": "Dissolve edges, merging faces",
+   "kind": "edit",
+   "params": {
+    "angle_threshold": {
+     "default": 3.1415927410125732,
+     "description": "Remaining vertices which separate edge pairs are preserved if their edge angle exceeds this threshold.",
+     "max": 3.1415927410125732,
+     "min": 0.0,
+     "type": "float",
+     "unit": "rotation"
+    },
+    "use_face_split": {
+     "default": false,
+     "description": "Split off face corners to maintain surrounding geometry",
+     "type": "boolean"
+    },
+    "use_preserve_quads": {
+     "default": true,
+     "description": "When dissolving the edge between two triangles, don't dissolve vertices",
+     "type": "boolean"
+    },
+    "use_verts": {
+     "default": true,
+     "description": "Dissolve remaining vertices which connect to only two edges",
+     "type": "boolean"
+    }
+   },
+   "title": "Dissolve Edges",
+   "verified_with": "top_face"
+  },
+  "mesh.dissolve_mode": {
+   "description": "Dissolve geometry based on the selection mode",
+   "kind": "edit",
+   "params": {
+    "angle_threshold": {
+     "default": 3.1415927410125732,
+     "description": "Remaining vertices which separate edge pairs are preserved if their edge angle exceeds this threshold.",
+     "max": 3.1415927410125732,
+     "min": 0.0,
+     "type": "float",
+     "unit": "rotation"
+    },
+    "use_boundary_tear": {
+     "default": false,
+     "description": "Split off face corners instead of merging faces",
+     "type": "boolean"
+    },
+    "use_face_split": {
+     "default": false,
+     "description": "Split off face corners to maintain surrounding geometry",
+     "type": "boolean"
+    },
+    "use_preserve_quads": {
+     "default": true,
+     "description": "When dissolving the edge between two triangles, don't dissolve vertices",
+     "type": "boolean"
+    },
+    "use_verts": {
+     "default": false,
+     "description": "Dissolve remaining vertices which connect to only two edges",
+     "type": "boolean"
+    }
+   },
+   "title": "Dissolve Selection",
+   "verified_with": "top_edges"
+  },
+  "mesh.dissolve_verts": {
+   "description": "Dissolve vertices, merge edges and faces",
+   "kind": "edit",
+   "params": {
+    "use_boundary_tear": {
+     "default": false,
+     "description": "Split off face corners instead of merging faces",
+     "type": "boolean"
+    },
+    "use_face_split": {
+     "default": false,
+     "description": "Split off face corners to maintain surrounding geometry",
+     "type": "boolean"
+    }
+   },
+   "title": "Dissolve Vertices",
+   "verified_with": "top_face"
+  },
+  "mesh.duplicate": {
+   "description": "Duplicate selected vertices, edges or faces",
+   "kind": "edit",
+   "params": {},
+   "title": "Duplicate",
+   "verified_with": "top_face"
+  },
+  "mesh.duplicate_move": {
+   "description": "Duplicate mesh and move",
+   "kind": "edit",
+   "params": {},
+   "title": "Add Duplicate",
+   "verified_with": "top_face"
+  },
+  "mesh.edge_face_add": {
+   "description": "Add an edge or face to selected",
+   "kind": "edit",
+   "params": {},
+   "title": "Make Edge/Face",
+   "verified_with": "all"
+  },
+  "mesh.extrude_context": {
+   "description": "Extrude selection",
+   "kind": "edit",
+   "params": {
+    "use_dissolve_ortho_edges": {
+     "default": false,
+     "description": "",
+     "type": "boolean"
+    },
+    "use_normal_flip": {
+     "default": false,
+     "description": "",
+     "type": "boolean"
+    }
+   },
+   "title": "Extrude Context",
+   "verified_with": "top_face"
+  },
+  "mesh.extrude_context_move": {
+   "description": "Extrude region together along the average normal",
+   "kind": "edit",
+   "params": {},
+   "title": "Extrude Region and Move",
+   "verified_with": "top_face"
+  },
+  "mesh.extrude_edges_indiv": {
+   "description": "Extrude individual edges only",
+   "kind": "edit",
+   "params": {
+    "use_normal_flip": {
+     "default": false,
+     "description": "",
+     "type": "boolean"
+    }
+   },
+   "title": "Extrude Only Edges",
+   "verified_with": "top_face"
+  },
+  "mesh.extrude_edges_move": {
+   "description": "Extrude edges and move result",
+   "kind": "edit",
+   "params": {},
+   "title": "Extrude Only Edges and Move",
+   "verified_with": "top_face"
+  },
+  "mesh.extrude_faces_indiv": {
+   "description": "Extrude individual faces only",
+   "kind": "edit",
+   "params": {},
+   "title": "Extrude Individual Faces",
+   "verified_with": "top_face"
+  },
+  "mesh.extrude_faces_move": {
+   "description": "Extrude each individual face separately along local normals",
+   "kind": "edit",
+   "params": {},
+   "title": "Extrude Individual Faces and Move",
+   "verified_with": "top_face"
+  },
+  "mesh.extrude_region": {
+   "description": "Extrude region of faces",
+   "kind": "edit",
+   "params": {
+    "use_dissolve_ortho_edges": {
+     "default": false,
+     "description": "",
+     "type": "boolean"
+    },
+    "use_normal_flip": {
+     "default": false,
+     "description": "",
+     "type": "boolean"
+    }
+   },
+   "title": "Extrude Region",
+   "verified_with": "top_face"
+  },
+  "mesh.extrude_region_move": {
+   "description": "Extrude region and move result",
+   "kind": "edit",
+   "params": {},
+   "title": "Extrude Region and Move",
+   "verified_with": "top_face"
+  },
+  "mesh.extrude_region_shrink_fatten": {
+   "description": "Extrude region together along local normals",
+   "kind": "edit",
+   "params": {},
+   "title": "Extrude Region and Shrink/Fatten",
+   "verified_with": "top_face"
+  },
+  "mesh.extrude_repeat": {
+   "description": "Extrude selected vertices, edges or faces repeatedly",
+   "kind": "edit",
+   "params": {
+    "offset": {
+     "default": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "description": "Offset vector",
+     "length": 3,
+     "max": 100000.0,
+     "min": -100000.0,
+     "type": "float",
+     "unit": "length"
+    },
+    "scale_offset": {
+     "default": 1.0,
+     "description": "",
+     "max": 1000000.0,
+     "min": 0.0,
+     "type": "float",
+     "unit": "none"
+    },
+    "steps": {
+     "default": 10,
+     "description": "",
+     "max": 1000000,
+     "min": 0,
+     "type": "int"
+    }
+   },
+   "title": "Extrude Repeat",
+   "verified_with": "top_face"
+  },
+  "mesh.extrude_vertices_move": {
+   "description": "Extrude vertices and move result",
+   "kind": "edit",
+   "params": {},
+   "title": "Extrude Only Vertices and Move",
+   "verified_with": "top_face"
+  },
+  "mesh.extrude_verts_indiv": {
+   "description": "Extrude individual vertices only",
+   "kind": "edit",
+   "params": {},
+   "title": "Extrude Only Vertices",
+   "verified_with": "top_face"
+  },
+  "mesh.fill": {
+   "description": "Fill a selected edge loop with faces",
+   "kind": "edit",
+   "params": {
+    "use_beauty": {
+     "default": true,
+     "description": "Use best triangulation division",
+     "type": "boolean"
+    }
+   },
+   "title": "Fill",
+   "verified_with": "top_face"
+  },
+  "mesh.inset": {
+   "description": "Inset new faces into selected faces",
+   "kind": "edit",
+   "params": {
+    "depth": {
+     "default": 0.0,
+     "description": "",
+     "max": 1000000.0,
+     "min": -1000000.0,
+     "type": "float",
+     "unit": "length"
+    },
+    "thickness": {
+     "default": 0.0,
+     "description": "",
+     "max": 1000000.0,
+     "min": 0.0,
+     "type": "float",
+     "unit": "length"
+    },
+    "use_boundary": {
+     "default": true,
+     "description": "Inset face boundaries",
+     "type": "boolean"
+    },
+    "use_edge_rail": {
+     "default": false,
+     "description": "Inset the region along existing edges",
+     "type": "boolean"
+    },
+    "use_even_offset": {
+     "default": true,
+     "description": "Scale the offset to give more even thickness",
+     "type": "boolean"
+    },
+    "use_individual": {
+     "default": false,
+     "description": "Individual face inset",
+     "type": "boolean"
+    },
+    "use_interpolate": {
+     "default": true,
+     "description": "Blend face data across the inset",
+     "type": "boolean"
+    },
+    "use_outset": {
+     "default": false,
+     "description": "Outset rather than inset",
+     "type": "boolean"
+    },
+    "use_relative_offset": {
+     "default": false,
+     "description": "Scale the offset by surrounding geometry",
+     "type": "boolean"
+    },
+    "use_select_inset": {
+     "default": false,
+     "description": "Select the new inset faces",
+     "type": "boolean"
+    }
+   },
+   "title": "Inset Faces",
+   "verified_with": "top_face"
+  },
+  "mesh.intersect": {
+   "description": "Cut an intersection into faces",
+   "kind": "edit",
+   "params": {
+    "mode": {
+     "default": "SELECT_UNSELECT",
+     "description": "",
+     "items": [
+      "SELECT",
+      "SELECT_UNSELECT"
+     ],
+     "type": "enum"
+    },
+    "separate_mode": {
+     "default": "CUT",
+     "description": "",
+     "items": [
+      "ALL",
+      "CUT",
+      "NONE"
+     ],
+     "type": "enum"
+    },
+    "solver": {
+     "default": "EXACT",
+     "description": "Which Intersect solver to use",
+     "items": [
+      "FLOAT",
+      "EXACT"
+     ],
+     "type": "enum"
+    },
+    "threshold": {
+     "default": 9.999999974752427e-07,
+     "description": "",
+     "max": 0.009999999776482582,
+     "min": 0.0,
+     "type": "float",
+     "unit": "length"
+    }
+   },
+   "title": "Intersect (Knife)",
+   "verified_with": "top_face"
+  },
+  "mesh.intersect_boolean": {
+   "description": "Cut solid geometry from selected to unselected",
+   "kind": "edit",
+   "params": {
+    "operation": {
+     "default": "DIFFERENCE",
+     "description": "Which boolean operation to apply",
+     "items": [
+      "INTERSECT",
+      "UNION",
+      "DIFFERENCE"
+     ],
+     "type": "enum"
+    },
+    "solver": {
+     "default": "EXACT",
+     "description": "Which Boolean solver to use",
+     "items": [
+      "FLOAT",
+      "EXACT"
+     ],
+     "type": "enum"
+    },
+    "threshold": {
+     "default": 9.999999974752427e-07,
+     "description": "",
+     "max": 0.009999999776482582,
+     "min": 0.0,
+     "type": "float",
+     "unit": "length"
+    },
+    "use_self": {
+     "default": false,
+     "description": "Do self-union or self-intersection",
+     "type": "boolean"
+    },
+    "use_swap": {
+     "default": false,
+     "description": "Use with difference intersection to swap which side is kept",
+     "type": "boolean"
+    }
+   },
+   "title": "Intersect (Boolean)",
+   "verified_with": "all"
+  },
+  "mesh.merge": {
+   "description": "Merge selected vertices",
+   "kind": "edit",
+   "params": {
+    "type": {
+     "default": "CENTER",
+     "description": "Merge method to use",
+     "items": [
+      "CENTER",
+      "CURSOR",
+      "COLLAPSE",
+      "FIRST",
+      "LAST"
+     ],
+     "type": "enum"
+    },
+    "uvs": {
+     "default": false,
+     "description": "Move UVs according to merge",
+     "type": "boolean"
+    }
+   },
+   "title": "Merge",
+   "verified_with": "top_face"
+  },
+  "mesh.offset_edge_loops": {
+   "description": "Create offset edge loop from the current selection",
+   "kind": "edit",
+   "params": {
+    "use_cap_endpoint": {
+     "default": false,
+     "description": "Extend loop around end-points",
+     "type": "boolean"
+    }
+   },
+   "title": "Offset Edge Loop",
+   "verified_with": "top_face"
+  },
+  "mesh.offset_edge_loops_slide": {
+   "description": "Offset edge loop slide",
+   "kind": "edit",
+   "params": {},
+   "title": "Offset Edge Slide",
+   "verified_with": "top_face"
+  },
+  "mesh.poke": {
+   "description": "Split a face into a fan",
+   "kind": "edit",
+   "params": {
+    "center_mode": {
+     "default": "MEDIAN_WEIGHTED",
+     "description": "Poke face center calculation",
+     "items": [
+      "MEDIAN_WEIGHTED",
+      "MEDIAN",
+      "BOUNDS"
+     ],
+     "type": "enum"
+    },
+    "offset": {
+     "default": 0.0,
+     "description": "Poke Offset",
+     "max": 1000.0,
+     "min": -1000.0,
+     "type": "float",
+     "unit": "length"
+    },
+    "use_relative_offset": {
+     "default": false,
+     "description": "Scale the offset by surrounding geometry",
+     "type": "boolean"
+    }
+   },
+   "title": "Poke Faces",
+   "verified_with": "top_face"
+  },
+  "mesh.primitive_circle_add": {
+   "description": "Construct a circle mesh",
+   "kind": "primitive",
+   "params": {
+    "fill_type": {
+     "default": "NOTHING",
+     "description": "",
+     "items": [
+      "NOTHING",
+      "NGON",
+      "TRIFAN"
+     ],
+     "type": "enum"
+    },
+    "location": {
+     "default": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "description": "Location for the newly added object",
+     "length": 3,
+     "max": 1000000.0,
+     "min": -1000000.0,
+     "type": "float",
+     "unit": "length"
+    },
+    "radius": {
+     "default": 1.0,
+     "description": "",
+     "max": 1000000.0,
+     "min": 0.0,
+     "type": "float",
+     "unit": "length"
+    },
+    "vertices": {
+     "default": 32,
+     "description": "",
+     "max": 1000000.0,
+     "min": 3,
+     "type": "int"
+    }
+   },
+   "title": "Add Circle",
+   "verified_with": "top_face"
+  },
+  "mesh.primitive_cone_add": {
+   "description": "Construct a conic mesh",
+   "kind": "primitive",
+   "params": {
+    "depth": {
+     "default": 2.0,
+     "description": "",
+     "max": 1000000.0,
+     "min": 0.0,
+     "type": "float",
+     "unit": "length"
+    },
+    "end_fill_type": {
+     "default": "NGON",
+     "description": "",
+     "items": [
+      "NOTHING",
+      "NGON",
+      "TRIFAN"
+     ],
+     "type": "enum"
+    },
+    "location": {
+     "default": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "description": "Location for the newly added object",
+     "length": 3,
+     "max": 1000000.0,
+     "min": -1000000.0,
+     "type": "float",
+     "unit": "length"
+    },
+    "radius1": {
+     "default": 1.0,
+     "description": "",
+     "max": 1000000.0,
+     "min": 0.0,
+     "type": "float",
+     "unit": "length"
+    },
+    "radius2": {
+     "default": 0.0,
+     "description": "",
+     "max": 1000000.0,
+     "min": 0.0,
+     "type": "float",
+     "unit": "length"
+    },
+    "vertices": {
+     "default": 32,
+     "description": "",
+     "max": 1000000.0,
+     "min": 3,
+     "type": "int"
+    }
+   },
+   "title": "Add Cone",
+   "verified_with": "top_face"
+  },
+  "mesh.primitive_cube_add": {
+   "description": "Construct a cube mesh that consists of six square faces",
+   "kind": "primitive",
+   "params": {
+    "location": {
+     "default": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "description": "Location for the newly added object",
+     "length": 3,
+     "max": 1000000.0,
+     "min": -1000000.0,
+     "type": "float",
+     "unit": "length"
+    },
+    "size": {
+     "default": 2.0,
+     "description": "",
+     "max": 1000000.0,
+     "min": 0.0,
+     "type": "float",
+     "unit": "length"
+    }
+   },
+   "title": "Add Cube",
+   "verified_with": "top_face"
+  },
+  "mesh.primitive_cylinder_add": {
+   "description": "Construct a cylinder mesh",
+   "kind": "primitive",
+   "params": {
+    "depth": {
+     "default": 2.0,
+     "description": "",
+     "max": 1000000.0,
+     "min": 0.0,
+     "type": "float",
+     "unit": "length"
+    },
+    "end_fill_type": {
+     "default": "NGON",
+     "description": "",
+     "items": [
+      "NOTHING",
+      "NGON",
+      "TRIFAN"
+     ],
+     "type": "enum"
+    },
+    "location": {
+     "default": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "description": "Location for the newly added object",
+     "length": 3,
+     "max": 1000000.0,
+     "min": -1000000.0,
+     "type": "float",
+     "unit": "length"
+    },
+    "radius": {
+     "default": 1.0,
+     "description": "",
+     "max": 1000000.0,
+     "min": 0.0,
+     "type": "float",
+     "unit": "length"
+    },
+    "vertices": {
+     "default": 32,
+     "description": "",
+     "max": 1000000.0,
+     "min": 3,
+     "type": "int"
+    }
+   },
+   "title": "Add Cylinder",
+   "verified_with": "top_face"
+  },
+  "mesh.primitive_grid_add": {
+   "description": "Construct a subdivided plane mesh",
+   "kind": "primitive",
+   "params": {
+    "location": {
+     "default": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "description": "Location for the newly added object",
+     "length": 3,
+     "max": 1000000.0,
+     "min": -1000000.0,
+     "type": "float",
+     "unit": "length"
+    },
+    "size": {
+     "default": 2.0,
+     "description": "",
+     "max": 1000000.0,
+     "min": 0.0,
+     "type": "float",
+     "unit": "length"
+    },
+    "x_subdivisions": {
+     "default": 10,
+     "description": "",
+     "max": 1000000.0,
+     "min": 1,
+     "type": "int"
+    },
+    "y_subdivisions": {
+     "default": 10,
+     "description": "",
+     "max": 1000000.0,
+     "min": 1,
+     "type": "int"
+    }
+   },
+   "title": "Add Grid",
+   "verified_with": "top_face"
+  },
+  "mesh.primitive_ico_sphere_add": {
+   "description": "Construct a spherical mesh that consists of equally sized triangles",
+   "kind": "primitive",
+   "params": {
+    "location": {
+     "default": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "description": "Location for the newly added object",
+     "length": 3,
+     "max": 1000000.0,
+     "min": -1000000.0,
+     "type": "float",
+     "unit": "length"
+    },
+    "radius": {
+     "default": 1.0,
+     "description": "",
+     "max": 1000000.0,
+     "min": 0.0,
+     "type": "float",
+     "unit": "length"
+    },
+    "subdivisions": {
+     "default": 2,
+     "description": "",
+     "max": 10,
+     "min": 1,
+     "type": "int"
+    }
+   },
+   "title": "Add Ico Sphere",
+   "verified_with": "top_face"
+  },
+  "mesh.primitive_plane_add": {
+   "description": "Construct a filled planar mesh with 4 vertices",
+   "kind": "primitive",
+   "params": {
+    "location": {
+     "default": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "description": "Location for the newly added object",
+     "length": 3,
+     "max": 1000000.0,
+     "min": -1000000.0,
+     "type": "float",
+     "unit": "length"
+    },
+    "size": {
+     "default": 2.0,
+     "description": "",
+     "max": 1000000.0,
+     "min": 0.0,
+     "type": "float",
+     "unit": "length"
+    }
+   },
+   "title": "Add Plane",
+   "verified_with": "top_face"
+  },
+  "mesh.primitive_quad_sphere_add": {
+   "description": "Construct a spherical mesh from a subdivided cube, consisting entirely of four-sided faces",
+   "kind": "primitive",
+   "params": {
+    "location": {
+     "default": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "description": "Location for the newly added object",
+     "length": 3,
+     "max": 1000000.0,
+     "min": -1000000.0,
+     "type": "float",
+     "unit": "length"
+    },
+    "method": {
+     "default": "EVEN_AREA",
+     "description": "Mapping from the cube onto the sphere",
+     "items": [
+      "EVEN_AREA",
+      "EVEN_ANGLE"
+     ],
+     "type": "enum"
+    },
+    "radius": {
+     "default": 1.0,
+     "description": "",
+     "max": 1000000.0,
+     "min": 0.0,
+     "type": "float",
+     "unit": "length"
+    },
+    "segments": {
+     "default": 4,
+     "description": "",
+     "max": 500,
+     "min": 1,
+     "type": "int"
+    }
+   },
+   "title": "Add Quad Sphere",
+   "verified_with": "top_face"
+  },
+  "mesh.primitive_torus_add": {
+   "description": "Construct a torus mesh",
+   "kind": "primitive",
+   "params": {
+    "abso_major_rad": {
+     "default": 1.25,
+     "description": "Total Exterior Radius of the torus",
+     "max": 10000.0,
+     "min": 0.0,
+     "type": "float",
+     "unit": "length"
+    },
+    "abso_minor_rad": {
+     "default": 0.75,
+     "description": "Total Interior Radius of the torus",
+     "max": 10000.0,
+     "min": 0.0,
+     "type": "float",
+     "unit": "length"
+    },
+    "generate_uvs": {
+     "default": true,
+     "description": "Generate a default UV map",
+     "type": "boolean"
+    },
+    "location": {
+     "default": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "description": "",
+     "length": 3,
+     "max": 1000000.0,
+     "min": -1000000.0,
+     "type": "float",
+     "unit": "length"
+    },
+    "major_radius": {
+     "default": 1.0,
+     "description": "Radius from the origin to the center of the cross sections",
+     "max": 10000.0,
+     "min": 0.0,
+     "type": "float",
+     "unit": "length"
+    },
+    "major_segments": {
+     "default": 48,
+     "description": "Number of segments for the main ring of the torus",
+     "max": 256,
+     "min": 3,
+     "type": "int"
+    },
+    "minor_radius": {
+     "default": 0.25,
+     "description": "Radius of the torus's cross section",
+     "max": 10000.0,
+     "min": 0.0,
+     "type": "float",
+     "unit": "length"
+    },
+    "minor_segments": {
+     "default": 12,
+     "description": "Number of segments for the minor ring of the torus",
+     "max": 256,
+     "min": 3,
+     "type": "int"
+    },
+    "mode": {
+     "default": "MAJOR_MINOR",
+     "description": "",
+     "items": [
+      "MAJOR_MINOR",
+      "EXT_INT"
+     ],
+     "type": "enum"
+    }
+   },
+   "title": "Add Torus",
+   "verified_with": "top_face"
+  },
+  "mesh.screw": {
+   "description": "Extrude selected vertices in screw-shaped rotation around the cursor in indicated viewport",
+   "kind": "edit",
+   "params": {
+    "axis": {
+     "default": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "description": "Axis in global view space",
+     "length": 3,
+     "max": 1.0,
+     "min": -1.0,
+     "type": "float",
+     "unit": "none"
+    },
+    "center": {
+     "default": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "description": "Center in global view space",
+     "length": 3,
+     "max": 1000000.0,
+     "min": -1000000.0,
+     "type": "float",
+     "unit": "length"
+    },
+    "steps": {
+     "default": 9,
+     "description": "Steps",
+     "max": 100000,
+     "min": 1,
+     "type": "int"
+    },
+    "turns": {
+     "default": 1,
+     "description": "Turns",
+     "max": 100000,
+     "min": 1,
+     "type": "int"
+    }
+   },
+   "title": "Screw",
+   "verified_with": "one_edge"
+  },
+  "mesh.solidify": {
+   "description": "Create a solid skin by extruding, compensating for sharp angles",
+   "kind": "edit",
+   "params": {
+    "thickness": {
+     "default": 0.009999999776482582,
+     "description": "",
+     "max": 10000.0,
+     "min": -10000.0,
+     "type": "float",
+     "unit": "length"
+    }
+   },
+   "title": "Solidify",
+   "verified_with": "top_face"
+  },
+  "mesh.spin": {
+   "description": "Extrude selected vertices in a circle around the cursor in indicated viewport",
+   "kind": "edit",
+   "params": {
+    "angle": {
+     "default": 1.5707963705062866,
+     "description": "Rotation for each step",
+     "max": 1000000.0,
+     "min": -1000000.0,
+     "type": "float",
+     "unit": "rotation"
+    },
+    "axis": {
+     "default": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "description": "Axis in global view space",
+     "length": 3,
+     "max": 1.0,
+     "min": -1.0,
+     "type": "float",
+     "unit": "none"
+    },
+    "center": {
+     "default": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "description": "Center in global view space",
+     "length": 3,
+     "max": 1000000.0,
+     "min": -1000000.0,
+     "type": "float",
+     "unit": "length"
+    },
+    "dupli": {
+     "default": false,
+     "description": "",
+     "type": "boolean"
+    },
+    "steps": {
+     "default": 12,
+     "description": "Steps",
+     "max": 1000000,
+     "min": 0,
+     "type": "int"
+    },
+    "use_auto_merge": {
+     "default": true,
+     "description": "Merge first/last when the angle is a full revolution",
+     "type": "boolean"
+    },
+    "use_normal_flip": {
+     "default": false,
+     "description": "",
+     "type": "boolean"
+    }
+   },
+   "title": "Spin",
+   "verified_with": "top_face"
+  },
+  "mesh.split": {
+   "description": "Split off selected geometry from connected unselected geometry",
+   "kind": "edit",
+   "params": {},
+   "title": "Split",
+   "verified_with": "top_face"
+  },
+  "mesh.subdivide": {
+   "description": "Subdivide selected edges",
+   "kind": "edit",
+   "params": {
+    "fractal": {
+     "default": 0.0,
+     "description": "Fractal randomness factor",
+     "max": 1000000.0,
+     "min": 0.0,
+     "type": "float",
+     "unit": "none"
+    },
+    "fractal_along_normal": {
+     "default": 0.0,
+     "description": "Apply fractal displacement along normal only",
+     "max": 1.0,
+     "min": 0.0,
+     "type": "float",
+     "unit": "none"
+    },
+    "ngon": {
+     "default": true,
+     "description": "When disabled, newly created faces are limited to 3 and 4 sided faces",
+     "type": "boolean"
+    },
+    "number_cuts": {
+     "default": 1,
+     "description": "",
+     "max": 100,
+     "min": 1,
+     "type": "int"
+    },
+    "quadcorner": {
+     "default": "STRAIGHT_CUT",
+     "description": "How to subdivide quad corners (anything other than Straight Cut will prevent n-gons)",
+     "items": [
+      "INNERVERT",
+      "PATH",
+      "STRAIGHT_CUT",
+      "FAN"
+     ],
+     "type": "enum"
+    },
+    "seed": {
+     "default": 0,
+     "description": "Seed for the random number generator",
+     "max": 1000000.0,
+     "min": 0,
+     "type": "int"
+    },
+    "smoothness": {
+     "default": 0.0,
+     "description": "Smoothness factor",
+     "max": 1000.0,
+     "min": 0.0,
+     "type": "float",
+     "unit": "none"
+    }
+   },
+   "title": "Subdivide",
+   "verified_with": "top_face"
+  },
+  "mesh.symmetrize": {
+   "description": "Enforce symmetry (both form and topological) across an axis",
+   "kind": "edit",
+   "params": {
+    "direction": {
+     "default": "NEGATIVE_X",
+     "description": "Which sides to copy from and to",
+     "items": [
+      "NEGATIVE_X",
+      "POSITIVE_X",
+      "NEGATIVE_Y",
+      "POSITIVE_Y",
+      "NEGATIVE_Z",
+      "POSITIVE_Z"
+     ],
+     "type": "enum"
+    },
+    "threshold": {
+     "default": 9.999999747378752e-05,
+     "description": "Limit for snap middle vertices to the axis center",
+     "max": 10.0,
+     "min": 0.0,
+     "type": "float",
+     "unit": "length"
+    }
+   },
+   "title": "Symmetrize",
+   "verified_with": "top_face"
+  },
+  "mesh.unsubdivide": {
+   "description": "Un-subdivide selected edges and faces",
+   "kind": "edit",
+   "params": {
+    "iterations": {
+     "default": 2,
+     "description": "Number of times to un-subdivide",
+     "max": 1000,
+     "min": 1,
+     "type": "int"
+    }
+   },
+   "title": "Un-Subdivide",
+   "verified_with": "top_face"
+  },
+  "mesh.vertices_smooth": {
+   "description": "Flatten angles of selected vertices",
+   "kind": "edit",
+   "params": {
+    "factor": {
+     "default": 0.0,
+     "description": "Smoothing factor",
+     "max": 10.0,
+     "min": -10.0,
+     "type": "float",
+     "unit": "none"
+    },
+    "repeat": {
+     "default": 1,
+     "description": "Number of times to smooth the mesh",
+     "max": 1000,
+     "min": 1,
+     "type": "int"
+    },
+    "xaxis": {
+     "default": true,
+     "description": "Smooth along the X axis",
+     "type": "boolean"
+    },
+    "yaxis": {
+     "default": true,
+     "description": "Smooth along the Y axis",
+     "type": "boolean"
+    },
+    "zaxis": {
+     "default": true,
+     "description": "Smooth along the Z axis",
+     "type": "boolean"
+    }
+   },
+   "title": "Smooth Vertices",
+   "verified_with": "top_face"
+  },
+  "mesh.vertices_smooth_laplacian": {
+   "description": "Laplacian smooth of selected vertices",
+   "kind": "edit",
+   "params": {
+    "lambda_border": {
+     "default": 4.999999873689376e-05,
+     "description": "",
+     "max": 1000.0,
+     "min": 1.0000000116860974e-07,
+     "type": "float",
+     "unit": "none"
+    },
+    "lambda_factor": {
+     "default": 1.0,
+     "description": "",
+     "max": 1000.0,
+     "min": 1.0000000116860974e-07,
+     "type": "float",
+     "unit": "none"
+    },
+    "preserve_volume": {
+     "default": true,
+     "description": "Apply volume preservation after smooth",
+     "type": "boolean"
+    },
+    "repeat": {
+     "default": 1,
+     "description": "",
+     "max": 1000,
+     "min": 1,
+     "type": "int"
+    },
+    "use_x": {
+     "default": true,
+     "description": "Smooth object along X axis",
+     "type": "boolean"
+    },
+    "use_y": {
+     "default": true,
+     "description": "Smooth object along Y axis",
+     "type": "boolean"
+    },
+    "use_z": {
+     "default": true,
+     "description": "Smooth object along Z axis",
+     "type": "boolean"
+    }
+   },
+   "title": "Laplacian Smooth Vertices",
+   "verified_with": "cutter"
+  },
+  "mesh.wireframe": {
+   "description": "Create a solid wireframe from faces",
+   "kind": "edit",
+   "params": {
+    "crease_weight": {
+     "default": 0.009999999776482582,
+     "description": "",
+     "max": 1000.0,
+     "min": 0.0,
+     "type": "float",
+     "unit": "none"
+    },
+    "offset": {
+     "default": 0.009999999776482582,
+     "description": "",
+     "max": 10000.0,
+     "min": 0.0,
+     "type": "float",
+     "unit": "length"
+    },
+    "thickness": {
+     "default": 0.009999999776482582,
+     "description": "",
+     "max": 10000.0,
+     "min": 0.0,
+     "type": "float",
+     "unit": "length"
+    },
+    "use_boundary": {
+     "default": true,
+     "description": "Inset face boundaries",
+     "type": "boolean"
+    },
+    "use_crease": {
+     "default": false,
+     "description": "Crease hub edges for an improved subdivision surface",
+     "type": "boolean"
+    },
+    "use_even_offset": {
+     "default": true,
+     "description": "Scale the offset to give more even thickness",
+     "type": "boolean"
+    },
+    "use_relative_offset": {
+     "default": false,
+     "description": "Scale the offset by surrounding geometry",
+     "type": "boolean"
+    },
+    "use_replace": {
+     "default": true,
+     "description": "Remove original faces",
+     "type": "boolean"
+    }
+   },
+   "title": "Wireframe",
+   "verified_with": "top_face"
+  },
+  "transform.edge_slide": {
+   "description": "Slide an edge loop along a mesh",
+   "kind": "transform",
+   "params": {
+    "correct_uv": {
+     "default": true,
+     "description": "Correct UV coordinates when transforming",
+     "type": "boolean"
+    },
+    "flipped": {
+     "default": false,
+     "description": "When Even mode is active, flips between the two adjacent edge loops",
+     "type": "boolean"
+    },
+    "use_clamp": {
+     "default": true,
+     "description": "Clamp within the edge extents",
+     "type": "boolean"
+    },
+    "use_even": {
+     "default": false,
+     "description": "Make the edge loop match the shape of the adjacent edge loop",
+     "type": "boolean"
+    },
+    "value": {
+     "default": 0.0,
+     "description": "",
+     "max": 10.0,
+     "min": -10.0,
+     "type": "float",
+     "unit": "none"
+    }
+   },
+   "title": "Edge Slide",
+   "verified_with": "top_face"
+  },
+  "transform.push_pull": {
+   "description": "Push/Pull selected items",
+   "kind": "transform",
+   "params": {
+    "value": {
+     "default": 0.0,
+     "description": "",
+     "max": 1000000.0,
+     "min": -1000000.0,
+     "type": "float",
+     "unit": "none"
+    }
+   },
+   "title": "Push/Pull",
+   "verified_with": "top_face"
+  },
+  "transform.resize": {
+   "description": "Scale (resize) selected items",
+   "kind": "transform",
+   "params": {
+    "orient_type": {
+     "default": "GLOBAL",
+     "description": "Transformation orientation",
+     "items": [],
+     "type": "enum"
+    },
+    "value": {
+     "default": [
+      1.0,
+      1.0,
+      1.0
+     ],
+     "description": "",
+     "length": 3,
+     "max": 1000000.0,
+     "min": -1000000.0,
+     "type": "float",
+     "unit": "none"
+    }
+   },
+   "title": "Resize",
+   "verified_with": "top_face"
+  },
+  "transform.rotate": {
+   "description": "Rotate selected items",
+   "kind": "transform",
+   "params": {
+    "orient_axis": {
+     "default": "Z",
+     "description": "",
+     "items": [
+      "X",
+      "Y",
+      "Z"
+     ],
+     "type": "enum"
+    },
+    "orient_type": {
+     "default": "GLOBAL",
+     "description": "Transformation orientation",
+     "items": [],
+     "type": "enum"
+    },
+    "value": {
+     "default": 0.0,
+     "description": "",
+     "max": 1000000.0,
+     "min": -1000000.0,
+     "type": "float",
+     "unit": "rotation"
+    }
+   },
+   "title": "Rotate",
+   "verified_with": "top_face"
+  },
+  "transform.shrink_fatten": {
+   "description": "Shrink/fatten selected vertices along normals",
+   "kind": "transform",
+   "params": {
+    "use_even_offset": {
+     "default": false,
+     "description": "Scale the offset to give more even thickness",
+     "type": "boolean"
+    },
+    "value": {
+     "default": 0.0,
+     "description": "",
+     "max": 1000000.0,
+     "min": -1000000.0,
+     "type": "float",
+     "unit": "length"
+    }
+   },
+   "title": "Shrink/Fatten",
+   "verified_with": "top_face"
+  },
+  "transform.translate": {
+   "description": "Move selected items",
+   "kind": "transform",
+   "params": {
+    "orient_type": {
+     "default": "GLOBAL",
+     "description": "Transformation orientation",
+     "items": [],
+     "type": "enum"
+    },
+    "value": {
+     "default": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "description": "",
+     "length": 3,
+     "max": 1000000.0,
+     "min": -1000000.0,
+     "type": "float",
+     "unit": "length"
+    }
+   },
+   "title": "Move",
+   "verified_with": "top_face"
+  },
+  "transform.vert_slide": {
+   "description": "Slide a vertex along a mesh",
+   "kind": "transform",
+   "params": {
+    "correct_uv": {
+     "default": true,
+     "description": "Correct UV coordinates when transforming",
+     "type": "boolean"
+    },
+    "flipped": {
+     "default": false,
+     "description": "When Even mode is active, flips between the two adjacent edge loops",
+     "type": "boolean"
+    },
+    "use_clamp": {
+     "default": true,
+     "description": "Clamp within the edge extents",
+     "type": "boolean"
+    },
+    "use_even": {
+     "default": false,
+     "description": "Make the edge loop match the shape of the adjacent edge loop",
+     "type": "boolean"
+    },
+    "value": {
+     "default": 0.0,
+     "description": "",
+     "max": 10.0,
+     "min": -10.0,
+     "type": "float",
+     "unit": "none"
+    }
+   },
+   "title": "Vertex Slide",
+   "verified_with": "top_face"
+  }
+ }
+}

@@ -63,6 +63,7 @@ def main():
     run(sys.executable,HERE/'test_learner_isolation.py')
     run(sys.executable,HERE/'test_teacher_presentation.py')
     run(sys.executable,HERE/'test_model_readers.py')
+    run(sys.executable,HERE/'test_tool_catalog.py')
     dist=HERE/'dist'
     dist.mkdir(exist_ok=True)
     dest=dist/f'excam_native_{VERSION}.zip'

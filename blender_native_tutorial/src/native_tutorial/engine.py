@@ -21,7 +21,7 @@ ALLOWED = {
     'mesh.subdivide': {'number_cuts'},
     'mesh.intersect_boolean': {'cutter_center','cutter_size','operation'},
 }
-SELECTORS = {'rear_top_face', 'front_top_face', 'highest_edges', 'all_faces', 'all_verts', 'all_edges', 'top_face', 'bottom_face', 'front_face', 'back_face', 'left_face', 'right_face'}
+SELECTORS = {'keep', 'rear_top_face', 'front_top_face', 'highest_edges', 'all_faces', 'all_verts', 'all_edges', 'top_face', 'bottom_face', 'front_face', 'back_face', 'left_face', 'right_face'}
 STAGES = (('TOOL',0.00,0.16),('SELECT',0.16,0.32),('OPERATE',0.32,0.79),
           ('PARAMETER',0.79,0.90),('WHY',0.90,1.00))
 MAX_STEPS=80
@@ -57,40 +57,14 @@ def validate_spec(data):
             raise ValueError('Nonempty unique step IDs required')
         identifiers.add(ident)
         operator=step.get('operator')
-        if operator not in ALLOWED: raise ValueError(f'Native operator not permitted: {operator}')
         if step.get('select') not in SELECTORS:
             raise ValueError(f'Invalid geometric selection in step {ident}')
         if step.get('mode')!='EDIT_MESH':
             raise ValueError('MVP supports genuine native mesh-edit operators only')
         args=step.get('args')
-        if not isinstance(args,dict) or set(args)-ALLOWED[operator]:
-            raise ValueError('Unsupported native Blender operator arguments')
-        for key,v in args.items():
-            if isinstance(v,(list,tuple)):
-                if len(v)!=3 or any(not _finite(n) or abs(n)>10000 for n in v):
-                    raise ValueError(f'Invalid vector for {key}')
-            elif isinstance(v,str):
-                if not ((key=='orient_axis' and v in ('X','Y','Z')) or (key=='operation' and v in ('DIFFERENCE','UNION','INTERSECT'))):
-                    raise ValueError(f'Invalid string parameter {key}')
-            elif not _finite(v) or abs(v)>10000:
-                raise ValueError(f'Nonfinite or unsupported parameter {key}')
-        required={'mesh.extrude_region_move':{'distance'},'mesh.bevel':{'offset'},'mesh.inset':{'thickness'},
-                  'transform.translate':{'value'},'transform.rotate':{'angle'},'transform.resize':{'value'},
-                  'mesh.subdivide':set(),'mesh.intersect_boolean':{'cutter_center','cutter_size','operation'}}[operator]
-        if not required.issubset(args):raise ValueError('Missing required parameters in '+ident)
-        for key,v in args.items():
-            if key in ('value','cutter_center','cutter_size') and (not isinstance(v,(list,tuple)) or len(v)!=3):
-                raise ValueError('Expected a 3D vector')
-            if key not in ('value','cutter_center','cutter_size','orient_axis','operation') and not _finite(v):
-                raise ValueError('Expected a numeric parameter: '+key)
-        if operator=='mesh.intersect_boolean' and (any(n<=0 or n>100 for n in args['cutter_size']) or any(abs(n)>100 for n in args['cutter_center'])):
-            raise ValueError('Boolean cutter must have positive bounded dimensions')
-        if 'segments' in args and (type(args['segments']) is not int or not 1<=args['segments']<=16):
-            raise ValueError('Bevel segments must be 1–16')
-        if 'number_cuts' in args and (type(args['number_cuts']) is not int or not 1<=args['number_cuts']<=4):
-            raise ValueError('Subdivide cuts must be 1–4')
-        if operator in ('mesh.bevel','mesh.inset') and args[next(iter(required))]<=0:
-            raise ValueError('Bevel/inset size must be positive')
+        if not isinstance(args,dict):raise ValueError('Unsupported native Blender operator arguments')
+        if is_legacy_step(step):_validate_legacy_args(operator,args,ident)
+        else:validate_catalog_args(operator,args,ident)
         teaching=step.get('teaching',{})
         if not isinstance(teaching,dict) or set(teaching)-{'emphasis','focus'} or teaching.get('emphasis','key') not in ('key','routine') or teaching.get('focus','detail') not in ('detail','overview'):
             raise ValueError('Invalid teaching emphasis or focus')
@@ -106,6 +80,82 @@ def validate_spec(data):
     if 'decisions' in data:
         validate_decisions(data)
     return data
+
+
+LEGACY_REQUIRED={'mesh.extrude_region_move':{'distance'},'mesh.bevel':{'offset'},'mesh.inset':{'thickness'},
+                 'transform.translate':{'value'},'transform.rotate':{'angle'},'transform.resize':{'value'},
+                 'mesh.subdivide':set(),'mesh.intersect_boolean':{'cutter_center','cutter_size','operation'}}
+
+
+def is_legacy_step(step):
+    """The original eight hand-wired operations (older lessons, Phone Stand)."""
+    op=step.get('operator');args=step.get('args')
+    return (op in ALLOWED and isinstance(args,dict) and not set(args)-ALLOWED[op]
+            and LEGACY_REQUIRED[op].issubset(args))
+
+
+def _validate_legacy_args(operator,args,ident):
+    for key,v in args.items():
+        if isinstance(v,(list,tuple)):
+            if len(v)!=3 or any(not _finite(n) or abs(n)>10000 for n in v):
+                raise ValueError(f'Invalid vector for {key}')
+        elif isinstance(v,str):
+            if not ((key=='orient_axis' and v in ('X','Y','Z')) or (key=='operation' and v in ('DIFFERENCE','UNION','INTERSECT'))):
+                raise ValueError(f'Invalid string parameter {key}')
+        elif not _finite(v) or abs(v)>10000:
+            raise ValueError(f'Nonfinite or unsupported parameter {key}')
+    required={'mesh.extrude_region_move':{'distance'},'mesh.bevel':{'offset'},'mesh.inset':{'thickness'},
+              'transform.translate':{'value'},'transform.rotate':{'angle'},'transform.resize':{'value'},
+              'mesh.subdivide':set(),'mesh.intersect_boolean':{'cutter_center','cutter_size','operation'}}[operator]
+    if not required.issubset(args):raise ValueError('Missing required parameters in '+ident)
+    for key,v in args.items():
+        if key in ('value','cutter_center','cutter_size') and (not isinstance(v,(list,tuple)) or len(v)!=3):
+            raise ValueError('Expected a 3D vector')
+        if key not in ('value','cutter_center','cutter_size','orient_axis','operation') and not _finite(v):
+            raise ValueError('Expected a numeric parameter: '+key)
+    if operator=='mesh.intersect_boolean' and (any(n<=0 or n>100 for n in args['cutter_size']) or any(abs(n)>100 for n in args['cutter_center'])):
+        raise ValueError('Boolean cutter must have positive bounded dimensions')
+    if 'segments' in args and (type(args['segments']) is not int or not 1<=args['segments']<=16):
+        raise ValueError('Bevel segments must be 1–16')
+    if 'number_cuts' in args and (type(args['number_cuts']) is not int or not 1<=args['number_cuts']<=4):
+        raise ValueError('Subdivide cuts must be 1–4')
+    if operator in ('mesh.bevel','mesh.inset') and args[next(iter(required))]<=0:
+        raise ValueError('Bevel/inset size must be positive')
+
+_CATALOG=None
+
+
+def catalog_tools():
+    """Blender's own, headless-verified modeling tools (tool_catalog.json)."""
+    global _CATALOG
+    if _CATALOG is None:
+        try:_CATALOG=json.loads(Path(__file__).with_name('tool_catalog.json').read_text(encoding='utf8'))['tools']
+        except (OSError,ValueError,KeyError):_CATALOG={}
+    return _CATALOG
+
+
+def validate_catalog_args(operator,args,ident):
+    """Check arguments against Blender's own parameter types and ranges."""
+    tool=catalog_tools().get(operator)
+    if tool is None:raise ValueError(f'Native operator not permitted: {operator}')
+    params=tool['params']
+    unknown=set(args)-set(params)
+    if unknown:raise ValueError(f'Unknown parameter(s) for {operator}: '+', '.join(sorted(unknown)))
+    for key,v in args.items():
+        spec=params[key];kind=spec['type'];n=spec.get('length')
+        values=v if n else [v]
+        if n and (not isinstance(v,(list,tuple)) or len(v)!=n):raise ValueError(f'{key} needs {n} values')
+        for x in values:
+            if kind=='float' and not _finite(x):raise ValueError(f'{key} must be a number')
+            if kind=='int' and type(x) is not int:raise ValueError(f'{key} must be an integer')
+            if kind=='boolean' and type(x) is not bool:raise ValueError(f'{key} must be true/false')
+            if kind in ('float','int') and not spec.get('min',-1e6)-1e-9<=x<=spec.get('max',1e6)+1e-9:
+                raise ValueError(f'{key} out of range in {ident}')
+            if kind in ('float','int') and abs(x)>10000:raise ValueError(f'{key} too large in {ident}')
+        if kind=='enum':
+            items=set(spec.get('items',[]))
+            chosen=set(v) if spec.get('flag') and isinstance(v,(list,tuple)) else {v}
+            if not chosen<=items:raise ValueError(f'{key} must be one of {sorted(items)}')
 
 
 def validate_decisions(data):

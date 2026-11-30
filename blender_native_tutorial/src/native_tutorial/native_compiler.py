@@ -16,7 +16,7 @@ from pathlib import Path
 
 import bpy
 import bmesh
-from .engine import read_spec, COMPILED_FORMAT
+from .engine import read_spec, COMPILED_FORMAT, is_legacy_step, catalog_tools
 from .starter import practice_mesh, REAR_Y, THICKNESS
 
 SAMPLES=15
@@ -40,6 +40,11 @@ def _exit_edit(obj):
 def _select(obj, selector):
     """Choose source CAD geometry for a Blender native Edit Mode operation."""
     _enter_edit(obj)
+    if selector=='keep':
+        # Keep what the previous step left selected (e.g. a just-added cutter).
+        bm=bmesh.from_edit_mesh(obj.data)
+        points=[tuple(v.co) for v in bm.verts if v.select] or [tuple(v.co) for v in bm.verts]
+        return [sum(p[i] for p in points)/len(points) for i in range(3)]
     tool=bpy.context.tool_settings
     edge_mode=selector in ('highest_edges','all_edges')
     tool.mesh_select_mode=(False, True, False) if edge_mode else (False,False,True)
@@ -123,9 +128,37 @@ def _execute_boolean(args):
     if 'FINISHED' not in result:raise RuntimeError('Boolean operation failed')
     return result
 
+FIXED_VECTORS={'location','center','axis','plane_co','plane_no','cutter_center'}
+
+
+def _interpolate(op,key,spec,value,fraction):
+    """Sample size-like values gradually (0 -> value); positions stay put."""
+    if spec['type']!='float' or key in FIXED_VECTORS:return value,False
+    if spec.get('length'):
+        if op=='transform.resize':return [1+(v-1)*fraction for v in value],True
+        return [v*fraction for v in value],True
+    lo=spec.get('min',-1e6)
+    return max(lo,value*fraction),True
+
+
+def _apply_catalog(op,args,fraction):
+    """Any headless-verified Blender tool from the catalog, with its own params."""
+    tool=catalog_tools()[op]
+    kwargs={};gradual=False
+    for key,value in args.items():
+        kwargs[key],scaled=_interpolate(op,key,tool['params'][key],value,fraction)
+        gradual=gradual or scaled
+    if not gradual and fraction<.5:return   # instantaneous tools: before, then after
+    module,name=op.split('.')
+    result=getattr(getattr(bpy.ops,module),name)(**kwargs)
+    if 'FINISHED' not in result:raise RuntimeError(op+' returned '+str(result))
+
+
 def _apply_builtin(op,args,fraction):
     """The calls below ARE Blender's real modeling operators, not replicas."""
     if fraction<=0:return
+    if not is_legacy_step({'operator':op,'args':args}):
+        return _apply_catalog(op,args,fraction)
     if op=='mesh.extrude_region_move':
         distance=float(args['distance'])*fraction
         result=bpy.ops.mesh.extrude_region_move(

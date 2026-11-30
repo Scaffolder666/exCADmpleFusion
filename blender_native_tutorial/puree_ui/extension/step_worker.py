@@ -80,7 +80,8 @@ ILLUSTRATIONS: when a fabrication consequence is easier to see than to describe 
 Organize chapters by manufacturing-related decisions (e.g., assembly/part consolidation, material use, accessibility, tool radius, stock dimensions, build direction, support/overhang, thickness/clearance, achievable detail). Choose only concerns supported by geometry and context. No generic comfort/aesthetics/function narration unless it creates a specific fabrication trade-off.
 Separate routine implementation operations from meaningful teaching moments. Every operation must be executable and visibly demonstrated with tool, selected geometry and parameters. The player synthesizes selection and drag gestures from native operation results; do NOT invent recorded mouse coordinates or arbitrary code. Most routine operations should run silently without spotlight, callout, camera jump or Next. Use at most 1–2 spoken teaching beats and at most one first-visit confirmation per chapter, only when a fabrication constraint materially changes a decision. Explain the cause, geometric consequence and relevant trade-off in natural concise sentences (one idea, at most 20 words per beat; learners must follow it while watching). Show the relevant geometry before the operation, or the result after it. No repetition of tool names, shortcut instructions or the chapter rationale in speech unless necessary for understanding. Chapters without meaningful fabrication reasoning should not be invented; group their routine actions into adjacent real decisions.
 Return JSON only, format "excadmple.native-ops.v1", title, description, overview, base {"kind":"cube"} or {"kind":"plane"}, decisions array and steps array (1–20). Each decision has id, title (fabrication-driven goal), reasoning (concise fabrication-to-geometry explanation, with assumptions or checks, max 1800 characters), source "ai-inferred" or "context-supported", step_ids (ordered operation IDs), script (ordered teaching beats). Decisions must partition all steps exactly once in execution order. Each teaching beat has step_id, phase, target, title, caption (max 250 chars), speech (max 1000 chars), confirm (boolean). Legal phase/target pairs: TOOL/tool or overview, SELECT/geometry or overview, OPERATE/geometry, PARAMETER/result, WHY/result or overview. Only include meaningful design beats (normally SELECT/geometry before a change or WHY/result after it), ordered by step and phase, at most one per phase. Each decision needs at least one spoken fabrication explanation. Every step has unique id,title,tool (Blender's exact UI name, e.g. "Extrude Region", "Inset Faces", "Bevel", "Move"),shortcut (Blender's default key, or "" when there is none),mode "EDIT_MESH",select,operator,args,duration (2–120 seconds),tool_why,how (max 200 chars) and optional tip. teaching {"emphasis":"key" or "routine","focus":"detail" or "overview"}. Use short 2–5 second durations for routine steps. 
-Native operation whitelist:
+BUILDING THE SHAPE: reproduce the uploaded geometry and its recognised features as closely as possible; every feature in geometry.features (holes, bosses, fillets) and every history entry should appear, or be named in the description as simplified. Prefer: round holes / bosses = mesh.primitive_cylinder_add (select "keep" not needed for adding) then mesh.intersect_boolean {"operation":"DIFFERENCE"} (or UNION) with select "keep", because a just-added primitive stays selected and acts as the cutter; fillets/rounds/chamfers = mesh.bevel with offset and segments on the right edges; tapers/drafts = transform.resize on a selected face; revolved parts = mesh.spin; shells = mesh.solidify or inset+extrude; repeated features = repeat the steps. Use "keep" to act on exactly what the previous step left selected.
+Shorthand operations (still supported):
 mesh.extrude_region_move {"distance":number} (global Z);
 mesh.bevel {"offset":positive number,"segments":integer 1–16};
 mesh.inset {"thickness":positive number,"depth":number};
@@ -89,20 +90,28 @@ transform.rotate {"angle":radians,"orient_axis":"X" or "Y" or "Z"};
 transform.resize {"value":[x,y,z]};
 mesh.subdivide {"number_cuts":integer 1–4};
 mesh.intersect_boolean {"cutter_center":[x,y,z],"cutter_size":[x,y,z],"operation":"DIFFERENCE" or "UNION" or "INTERSECT"} (closed cube operand; the player shows the cutter cube being added with Shift+A first, then the cut, so place and size it meaningfully).
-Selectors: top_face,bottom_face,front_face,back_face,left_face,right_face,all_faces,all_verts,all_edges,highest_edges. Cube and plane start at size 2. Use normalized target geometry with longest axis 4 Blender units; do not treat normalized dimensions as real manufacturing units. If plausible reconstruction is unsupported, return description explaining limitation and steps as an empty array. Never claim exact geometry correspondence or fabricate a manufacturing analysis."""
+Selectors: keep,top_face,bottom_face,front_face,back_face,left_face,right_face,all_faces,all_verts,all_edges,highest_edges. Cube and plane start at size 2. Use normalized target geometry with longest axis 4 Blender units; do not treat normalized dimensions as real manufacturing units. If plausible reconstruction is unsupported, return description explaining limitation and steps as an empty array. Never claim exact geometry correspondence or fabricate a manufacturing analysis."""
+    system+=catalog_prompt()
     payload={'systemInstruction':{'parts':[{'text':system}]},
              'contents':[{'role':'user','parts':[{'text':json.dumps({'geometry':summary,'optional_context':context})}]}],
-             'generationConfig':{'responseMimeType':'application/json','maxOutputTokens':12000}}
+             'generationConfig':{'responseMimeType':'application/json','maxOutputTokens':32000}}
     headers={'Content-Type':'application/json','x-goog-api-key':token}
-    req=urllib.request.Request(endpoint,data=json.dumps(payload).encode(),headers=headers,method='POST')
-    try:
-        with urllib.request.urlopen(req,timeout=180) as res:response=json.load(res)
-    except urllib.error.HTTPError as exc:
-        raise RuntimeError('Gemini API request failed (HTTP '+str(exc.code)+'). Check key, quota and model access.') from None
-    candidates=response.get('candidates',[])
-    if not candidates:raise ValueError('Gemini returned no tutorial candidate')
-    parts=candidates[0].get('content',{}).get('parts',[])
-    draft=json.loads(''.join(p.get('text','') for p in parts if not p.get('thought')))
+    draft=None;problem=''
+    for attempt in range(2):
+        # A reply cut off mid-JSON (length limit) is retried once, not fatal.
+        req=urllib.request.Request(endpoint,data=json.dumps(payload).encode(),headers=headers,method='POST')
+        try:
+            with urllib.request.urlopen(req,timeout=300) as res:response=json.load(res)
+        except urllib.error.HTTPError as exc:
+            raise RuntimeError('Gemini API request failed (HTTP '+str(exc.code)+'). Check key, quota and model access.') from None
+        candidates=response.get('candidates',[])
+        if not candidates:problem='Gemini returned no tutorial candidate';continue
+        parts=candidates[0].get('content',{}).get('parts',[])
+        try:
+            draft=json.loads(''.join(p.get('text','') for p in parts if not p.get('thought')));break
+        except ValueError as exc:
+            problem='Incomplete reply ('+str(candidates[0].get('finishReason',''))+'): '+str(exc)[:120]
+    if draft is None:raise ValueError(problem)
     if not isinstance(draft,dict) or not isinstance(draft.get('steps'),list):
         raise ValueError('Model response did not contain a structured tutorial draft')
     normalize_draft(draft)
@@ -116,6 +125,30 @@ Selectors: top_face,bottom_face,front_face,back_face,left_face,right_face,all_fa
     note=f' {made} illustration(s) prepared.' if made else ''
     if problems:note+=' Some illustrations were skipped.'
     return {'status':'draft','message':'AI draft saved. Geometry correspondence is not verified.'+note}
+
+def catalog_prompt():
+    """Blender's own verified tool catalog, as compact text for the planner."""
+    here=Path(__file__).resolve().parent
+    for path in (here/'native_tutorial'/'tool_catalog.json',here.parent.parent/'src'/'native_tutorial'/'tool_catalog.json'):
+        if path.is_file():
+            catalog=json.loads(path.read_text(encoding='utf8'));break
+    else:
+        return ''
+    lines=['','VERIFIED BLENDER TOOL CATALOG (Blender '+catalog.get('blender_version','')+'): any of these may be used as "operator" with "args" using ONLY the listed parameter names (omit a parameter to keep Blender\'s default). All run in Edit Mode on the current selection.']
+    for name,tool in sorted(catalog['tools'].items()):
+        params=[]
+        # Sizes and choices first; true/false flags last (they rarely shape a part).
+        for key,spec in sorted(tool['params'].items(),key=lambda kv:kv[1]['type']=='boolean'):
+            kind=spec['type']
+            if kind=='enum':desc='|'.join(spec.get('items',[])[:6])
+            elif kind in ('float','int'):
+                desc=kind+(f"[{spec['length']}]" if spec.get('length') else '')
+                if spec.get('min',-1e6)>-1e6:desc+=f">={spec['min']:g}"
+            else:desc=kind
+            params.append(f'{key}:{desc}')
+        lines.append(f"{name} ({tool['title']}): {tool['description'][:90]} | "+', '.join(params[:14]))
+    return '\n'.join(lines)
+
 
 def normalize_draft(draft):
     """Fill fields that have exactly one legal value, so a draft is not lost
