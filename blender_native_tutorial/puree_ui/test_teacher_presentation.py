@@ -279,10 +279,22 @@ class FollowAlongTests(unittest.TestCase):
         self.assertEqual(self.owners('_follow_mode('),{'_follow_teacher_modes'})
         self.assertEqual(self.owners('_follow_teacher_modes('),{'_tick'})
     def test_follow_never_touches_geometry_or_tool(self):
-        for name in ('_follow_mode','_follow_select_mode','_follow_teacher_modes'):
+        for name in ('_follow_mode','_follow_select_mode','_follow_teacher_modes','_follow_tool'):
             src=ast.unparse(self.funcs[name])
-            for banned in ('select_set','tool_set_by_id','bmesh','.data.','objects.active =','delete'):
-                self.assertNotIn(banned,src,name)
+            banned=('select_set','bmesh','.data.','objects.active =','delete','mode_set')
+            if name!='_follow_tool':banned+=('tool_set_by_id',)
+            for b in banned:
+                if name=='_follow_mode' and b=='mode_set':continue
+                self.assertNotIn(b,src,name)
+    def test_tool_follow_is_confined(self):
+        """User-approved: only toolbar tools, only in Edit Mode, never while busy."""
+        self.assertEqual(self.owners('tool_set_by_id('),{'_follow_tool'})
+        self.assertEqual(self.owners('_follow_tool('),{'_follow_teacher_modes'})
+        src=ast.unparse(self.funcs['_follow_tool'])
+        for need in ("obj.mode != 'EDIT'",'_learner_busy(win)',"space_type='VIEW_3D'"):
+            self.assertIn(need,src)
+    def test_our_own_switch_does_not_skip_the_stop(self):
+        self.assertIn("S.get('tool_switched') != old['index']",ast.unparse(self.funcs['_tick']))
     def test_follow_respects_busy_learner(self):
         self.assertIn('_learner_busy(win)',ast.unparse(self.funcs['_follow_mode']))
         self.assertIn('_learner_busy(win)',ast.unparse(self.funcs['_follow_select_mode']))

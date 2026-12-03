@@ -222,7 +222,8 @@ class Teacher:
                 self.prev_select_mode=self.select_mode
                 self.select_mode=wanted;self.select_switch_key=key
         self.tool_id=TOOL_IDS.get(step['operator'])
-        # The learner owns the real active tool. Never switch it or inject input.
+        # The learner owns the real active tool; only the user-approved follow-along
+        # (__init__._follow_tool) may set it, never from here. Never inject input.
         sample=p['sample']
         frame=step['frames'][sample]
         if not hasattr(self,'lesson_bounds'):

@@ -5,8 +5,8 @@ an isolated background Blender process (native_compiler). This module plays
 it back in the learner's own 3D viewport with POST_VIEW / POST_PIXEL drawing,
 a floating HUD, spoken teaching beats and local first-visit stops. It never
 edits the learner's geometry, selection, objects, active tool or Undo; the
-only user-approved exception is the follow-along Edit Mode / select-mode
-switch (see _follow_mode).
+only user-approved exceptions are the follow-along Edit Mode / select-mode
+switch (see _follow_mode) and the follow-along toolbar tool (see _follow_tool).
 
 Layout of this module: compile & load · playback clock (_tick) · camera and
 gesture helpers · follow-along · HUD actions · 3D teacher drawing · 2D
@@ -261,7 +261,8 @@ def _tick():
                 _redraw();return .035
             key=teaching.cue_key(decision,beat) if beat and beat.get('confirm') else None
             gate=TOUR.check_key(key,decision['id'])
-            if gate and beat.get('target')=='tool' and TEACHER.tool_id and _learner_tool_id()==TEACHER.tool_id:
+            if (gate and beat.get('target')=='tool' and TEACHER.tool_id and _learner_tool_id()==TEACHER.tool_id
+                    and S.get('tool_switched')!=old['index']):
                 # The learner followed: they picked the same tool themselves.
                 _acknowledge_guide();gate=None
             if gate:
@@ -590,14 +591,9 @@ def _draw_teacher_gesture():
         # Blender's own first move: Object Mode -> Tab -> Edit Mode.
         pos=rest;click=pt>.45;key='Tab';label='Edit Mode'
     elif phase=='TOOL':
-        tool_anchor,native,_,slot=_teacher_tool_anchor(ctx,step)
-        shortcut=step.get('shortcut','')
-        if slot:
-            # Move to the tool button and click it, as a teacher would.
-            pos=rest.lerp(tool_anchor+Vector((-slot[2]*.45,0)),camera.ease(pt*1.35))
-            click=pt>.78;label=step.get('tool','Tool')
-        else:
-            pos=rest;click=pt>.45;key=shortcut or 'F3';label=step.get('tool','Tool')
+        # No cursor trip to the toolbar (user-approved): Blender highlights the
+        # learner's own toolbar icon (_follow_tool); the key cap names the tool.
+        pos=rest;click=pt>.45;key=step.get('shortcut','') or 'F3';label=step.get('tool','Tool')
     elif phase=='SELECTMODE':
         mode=TEACHER.select_mode
         pos=rest;click=pt>.45;key=blender_look.SELECT_KEYS[mode];label=blender_look.SELECT_LABELS[mode]+' select'
@@ -906,9 +902,33 @@ def _follow_select_mode(select_mode,win=None):
     win.scene.tool_settings.mesh_select_mode=tuple(m==select_mode for m in blender_look.SELECT_MODES)
 
 
+def _follow_tool(tool_id):
+    """User-approved follow-along (F17 exception): when the teacher picks a
+    toolbar tool, make it the learner's OWN active Edit Mode tool, so Blender
+    itself highlights the icon wherever their toolbar is. Only toolbar tools,
+    only in Edit Mode on their own mesh, never while they are busy. Never
+    touches geometry, selection, objects, mode or the scene; not an Undo step."""
+    win,area,region=_learner_window()
+    if not win or not tool_id:return False
+    obj=win.view_layer.objects.active
+    if obj is None or obj.type!='MESH' or obj.mode!='EDIT' or _learner_busy(win):return False
+    if _learner_tool_id()==tool_id:return False
+    with bpy.context.temp_override(window=win,area=area,region=region):
+        bpy.ops.wm.tool_set_by_id(name=tool_id,space_type='VIEW_3D')
+    return _learner_tool_id()==tool_id
+
+
 def _follow_teacher_modes(pos):
-    """Mirror the teacher's demonstrated Tab / 1-2-3 key press once, at the click."""
+    """Mirror the teacher's demonstrated Tab / 1-2-3 key press / toolbar tool once."""
     phase,t=_gesture_phase(pos)
+    if phase=='TOOL' and t>=.45 and TEACHER.tool_id:
+        key=('TOOL',TEACHER.gesture_key)
+        if S.get('followed_tool')!=key:
+            S['followed_tool']=key
+            try:
+                if _follow_tool(TEACHER.tool_id):S['tool_switched']=pos['index']
+            except Exception as exc:
+                S['status']='Follow-along: '+str(exc)
     if t<.45 or phase not in ('MODE','SELECTMODE'):
         if phase=='TOOL' and S.get('follow_hint') and _learner_tool_id() is not None:S['follow_hint']=''
         return
@@ -1503,9 +1523,11 @@ def _draw_teaching_card(p,stage,step,anchor):
     def overlay():
         gpu.state.blend_set('ALPHA')
         try:
-            if slot:
-                # Pulsing frame on the toolbar button (estimated slot); the native
-                # button itself is drawn by the toolbar region on top.
+            highlighted=tool_target and TEACHER.tool_id and _learner_tool_id()==TEACHER.tool_id
+            if highlighted:
+                pass   # Blender itself highlights the learner's own tool button.
+            elif slot:
+                # Pulsing frame on the toolbar button (estimated slot).
                 sx,sy,sw,sh=slot;b=(3+3*pulse)*k
                 for xx,yy,ww,hh in [(sx-b,sy-b,sw+2*b,b),(sx-b,sy+sh,sw+2*b,b),(sx-b,sy,b,sh),(sx+sw,sy,b,sh)]:
                     _rect(xx,yy,ww,hh,ACCENT)
