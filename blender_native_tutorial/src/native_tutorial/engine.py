@@ -256,6 +256,18 @@ def validate_compiled(data):
     return data
 
 
+def turn_unit(lesson,index):
+    """(first, last) step indices of the learner's current turn: one computed
+    feature group (e.g. a boss: add cylinder + Boolean), else the single step."""
+    steps=lesson['steps']
+    group=steps[index].get('group')
+    if group is None:return index,index
+    first=last=index
+    while first>0 and steps[first-1].get('group')==group:first-=1
+    while last+1<len(steps) and steps[last+1].get('group')==group:last+=1
+    return first,last
+
+
 def total_seconds(lesson):
     return sum(float(s.get('duration',10)) for s in lesson['steps'])
 

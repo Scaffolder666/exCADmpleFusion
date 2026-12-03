@@ -239,6 +239,22 @@ class ComputedStepPresentationTests(unittest.TestCase):
         self.assertIn(('Solver','Fast'),look['redo_rows'](step))
         self.assertIn('Solver: Fast',look['header_text'](step,.8))
 
+class GhostTargetTests(unittest.TestCase):
+    """Semi-transparent target on the learner's own mesh: draw-only, one turn = one feature."""
+    def test_turn_unit_is_the_feature_group(self):
+        eng=runpy.run_path(str(ROOT/'engine.py'))
+        lesson={'steps':[{'group':'stock'},{'group':'boss1'},{'group':'boss1'},{'group':'hole1'},{}]}
+        self.assertEqual(eng['turn_unit'](lesson,2),(1,2))
+        self.assertEqual(eng['turn_unit'](lesson,0),(0,0))
+        self.assertEqual(eng['turn_unit'](lesson,4),(4,4))
+    def test_ghost_only_reads_the_learner(self):
+        tree=ast.parse((ROOT/'__init__.py').read_text(encoding='utf8'))
+        fns={n.name:ast.unparse(n) for n in tree.body if isinstance(n,ast.FunctionDef)}
+        for name in ('_draw_ghost','_ghost'):
+            for banned in ('bpy.ops','select_set','.data.','mode_set','tool_set_by_id','from_pydata','objects.active ='):
+                self.assertNotIn(banned,fns[name],name)
+        self.assertIn("obj.mode != 'EDIT'",fns['_draw_ghost'])
+
 class TextBudgetTests(unittest.TestCase):
     """Learners must follow speech while watching: short, one idea per step."""
     def test_phone_stand_respects_the_budget(self):

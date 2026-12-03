@@ -34,7 +34,7 @@ from bpy.app.handlers import persistent
 from bpy.props import FloatProperty
 from gpu_extras.batch import batch_for_shader
 from bpy_extras.view3d_utils import location_3d_to_region_2d
-from mathutils import Vector
+from mathutils import Matrix, Vector
 from . import engine, viewport_hud, teacher, guidance, teaching, attention, camera, blender_look
 TOUR=guidance.Tour()
 TEACHER=teacher.Teacher()
@@ -624,7 +624,8 @@ def _draw_teacher_gesture():
         elif op=='mesh.intersect_boolean':
             # First the cutter cube is added at its place, then the cut.
             cutter=project(engine.selected_centroid(TEACHER.frame)) if TEACHER.frame.get('selected_faces') else None
-            if t<blender_look.BOOLEAN_CUTTER_SPLIT:
+            if t<blender_look.BOOLEAN_CUTTER_SPLIT and 'cutter_size' in args:
+                # Only the shorthand Boolean adds its own cutter cube here.
                 pos=start.lerp(cutter or start,min(1.,t*3));key='Shift+A';label='Add Cube'
             else:
                 pos=cutter or end or start;label='Face ▸ Intersect (Boolean)'
@@ -1077,8 +1078,80 @@ def _draw_3d():
                     _batch('LINES',[[c[i]-d[i] for i in range(3)],[c[i]+d[i] for i in range(3)]],blender_look.AXIS_COLORS[axis])
         finally:
             gpu.state.depth_mask_set(True);gpu.state.depth_test_set('NONE');gpu.state.blend_set('NONE')
+        try:_draw_ghost(p)
+        except (AttributeError,ReferenceError,RuntimeError,IndexError,KeyError) as exc:S['status']='Target overlay: '+str(exc)
         return
 _MESH_CACHE={}
+_GHOST_CACHE={}
+GHOST_FAINT=(.92,.94,.97,.07)          # whole target shape: faint white
+GHOST_CHANGE=(.10,.52,1.,.42)           # the region this turn changes: strong blue
+GHOST_EDGE=(.35,.70,1.,.95)
+
+
+def _ghost(lesson,index):
+    """Target of the current turn as triangles, split into unchanged and
+    changed (surfaces that differ from the turn's starting shape). Cached."""
+    first,last=engine.turn_unit(lesson,index)
+    key=(id(lesson),first,last)
+    if _GHOST_CACHE.get('key')!=key:
+        from mathutils.bvhtree import BVHTree
+        before=lesson['steps'][first]['frames'][0]
+        after=lesson['steps'][last]['frames'][-1]
+        vs=after['vertices']
+        tris=after.get('triangles') or [f[:3] for f in after['faces']]
+        bounds=[max(v[i] for v in vs)-min(v[i] for v in vs) for i in range(3)]
+        tol=max(1e-4,.004*max(bounds))
+        tree=BVHTree.FromPolygons([Vector(v) for v in before['vertices']],[list(f) for f in before['faces']])
+        same,changed=[],[]
+        for t in tris:
+            a,b,c=(Vector(vs[i]) for i in t)
+            probes=((a+b+c)/3,a.lerp(b,.5),b.lerp(c,.5))
+            moved=any((tree.find_nearest(q)[3] or 0)>tol for q in probes)
+            (changed if moved else same).extend((a,b,c))
+        # Outline of the changed region: triangle edges not shared by two changed triangles.
+        count={}
+        for i in range(0,len(changed),3):
+            for a,b in ((0,1),(1,2),(2,0)):
+                e=tuple(sorted((tuple(round(x,5) for x in changed[i+a]),tuple(round(x,5) for x in changed[i+b]))))
+                count[e]=count.get(e,0)+1
+        outline=[Vector(v) for e,n in count.items() if n==1 for v in e]
+        _GHOST_CACHE.clear();_GHOST_CACHE.update(key=key,same=same,changed=changed,outline=outline)
+    return _GHOST_CACHE
+
+
+def _draw_ghost(p):
+    """Draw-only target on the learner's OWN mesh while they follow along in
+    Edit Mode: the finished shape of this turn, faint, with the part to build
+    or cut highlighted. Reads the object's transform; writes nothing (F17)."""
+    win,_,_=_learner_window()
+    obj=win.view_layer.objects.active if win else None
+    if obj is None or obj.type!='MESH' or obj.mode!='EDIT' or S.get('overview_active'):return
+    ghost=_ghost(S['lesson'],p['index'])
+    # Position and rotation only: the target is already at its real size, so
+    # an object-level scale must not enlarge it a second time.
+    loc,rot,_=obj.matrix_world.decompose()
+    m=Matrix.Translation(loc)@rot.to_matrix().to_4x4()
+    shader=_shader()
+    place=tuple(tuple(r) for r in m)
+    if ghost.get('place')!=place:   # rebuild only when the object moves
+        ghost['place']=place
+        ghost['batches']={k:batch_for_shader(shader,kind,{'pos':[m@v for v in ghost[k]]}) if ghost[k] else None
+                          for k,kind in (('same','TRIS'),('changed','TRIS'),('outline','LINES'))}
+    def draw(kind,color):
+        batch=ghost['batches'][kind]
+        if batch is None:return
+        shader.bind();shader.uniform_float('color',color);batch.draw(shader)
+    gpu.state.blend_set('ALPHA');gpu.state.depth_mask_set(False)
+    try:
+        gpu.state.depth_test_set('LESS_EQUAL')
+        draw('same',GHOST_FAINT)
+        gpu.state.depth_test_set('NONE')      # visible even inside the learner's solid
+        draw('changed',GHOST_CHANGE)
+        gpu.state.line_width_set(2*_dpi())
+        draw('outline',GHOST_EDGE)
+        gpu.state.line_width_set(1)
+    finally:
+        gpu.state.depth_mask_set(True);gpu.state.depth_test_set('NONE');gpu.state.blend_set('NONE')
 
 
 def _teacher_mesh(frame):
