@@ -44,6 +44,8 @@ def _select(obj, selector):
         # Select Linked (Ctrl+L): the whole piece the current selection touches.
         bpy.ops.mesh.select_linked(delimit=set())
         selector='keep'
+    if selector=='loose_parts':
+        return _select_loose_parts(obj)
     if selector=='keep':
         # Keep what the previous step left selected (e.g. a just-added cutter).
         bm=bmesh.from_edit_mesh(obj.data)
@@ -117,6 +119,35 @@ def _select(obj, selector):
 
 
 EDGE_TOLERANCE=2e-3
+
+
+def _select_loose_parts(obj):
+    """Select every loose piece except the part itself (the piece with the
+    biggest bounding box): the learner's cutters, picked with L / Shift+L."""
+    bpy.context.tool_settings.mesh_select_mode=(False,False,True)
+    bm=bmesh.from_edit_mesh(obj.data);bm.select_mode={'FACE'}
+    seen=set();parts=[]
+    for v in bm.verts:
+        if v in seen:continue
+        seen.add(v);stack=[v];piece=[]
+        while stack:
+            x=stack.pop();piece.append(x)
+            for e in x.link_edges:
+                y=e.other_vert(x)
+                if y not in seen:seen.add(y);stack.append(y)
+        parts.append(piece)
+    if len(parts)<2:raise ValueError('No loose cutter pieces to select')
+    def box(piece):
+        return math.prod(max(v.co[i] for v in piece)-min(v.co[i] for v in piece)+1e-9 for i in range(3))
+    parts.sort(key=box)
+    for v in bm.verts:v.select_set(False)
+    for e in bm.edges:e.select_set(False)
+    for f in bm.faces:f.select_set(False)
+    chosen=[v for piece in parts[:-1] for v in piece]
+    for v in chosen:v.select_set(True)
+    bm.select_flush(True)
+    bmesh.update_edit_mesh(obj.data,loop_triangles=False,destructive=False)
+    return [sum(v.co[i] for v in chosen)/len(chosen) for i in range(3)]
 
 
 def _on_segment(co,a,b):
@@ -209,6 +240,10 @@ def _apply_builtin(op,args,fraction):
     elif op=='transform.translate':
         value=tuple(float(n)*fraction for n in args['value'])
         result=bpy.ops.transform.translate(value=value,orient_type='GLOBAL')
+    elif op=='mesh.duplicate_move':
+        # Shift+D: the copy appears on top of the selection, then slides over.
+        value=tuple(float(n)*fraction for n in args['value'])
+        result=bpy.ops.mesh.duplicate_move(TRANSFORM_OT_translate={'value':value,'orient_type':'GLOBAL'})
     elif op=='transform.rotate':
         result=bpy.ops.transform.rotate(value=float(args['angle'])*fraction,
                                         orient_axis=str(args.get('orient_axis','Z')),

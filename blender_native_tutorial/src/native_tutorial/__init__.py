@@ -618,9 +618,10 @@ def _draw_teacher_gesture():
         elif op=='mesh.inset':
             pos=targets[0].lerp(start,t) if (targets[0]-start).length>3 else start+Vector((t*26,t*17))
             label='Drag / inset  '+str(args.get('thickness',''))
-        elif op.startswith('transform.'):
+        elif op.startswith('transform.') or op=='mesh.duplicate_move':
             if end is None or (end-start).length<3:pos=start+Vector((t*40,-t*25))
-            label={'transform.translate':'Drag / move','transform.rotate':'Drag / rotate','transform.resize':'Drag / scale'}[op]
+            label={'transform.translate':'Drag / move','transform.rotate':'Drag / rotate','transform.resize':'Drag / scale',
+                   'mesh.duplicate_move':'Shift+D / move copy'}[op]
         elif op=='mesh.intersect_boolean':
             # First the cutter cube is added at its place, then the cut.
             cutter=project(engine.selected_centroid(TEACHER.frame)) if TEACHER.frame.get('selected_faces') else None

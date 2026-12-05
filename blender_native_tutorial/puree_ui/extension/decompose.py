@@ -297,7 +297,7 @@ class Builder:
         inside = self.part.isInside(cq.Vector(*point), 1e-6)
         return inside if op == 'UNION' else not inside
 
-    def box(self, group, lo, hi, op, planes=()):
+    def _extended(self, lo, hi, op):
         lo, hi = lo.copy(), hi.copy()
         mid = (lo + hi) / 2
         for axis in range(3):
@@ -305,10 +305,17 @@ class Builder:
                 probe = mid.copy();probe[axis] = bound[axis] + side * self.eps / 2
                 if self._extend(probe, op):
                     bound[axis] += side * self.eps
+        return lo, hi
+
+    def cube(self, group, lo, hi, title='Add cube'):
         size = [self.L(x) for x in hi - lo]
-        self.add(group, {'operator': 'mesh.primitive_cube_add', 'title': 'Add cube',
+        self.add(group, {'operator': 'mesh.primitive_cube_add', 'title': title,
                          'args': {'size': 1.0, 'location': self.P((lo + hi) / 2)}})
         self.add(group, {'operator': 'transform.resize', 'title': 'Size the cube', 'args': {'value': size}})
+
+    def box(self, group, lo, hi, op, planes=()):
+        lo, hi = self._extended(lo, hi, op)
+        self.cube(group, lo, hi)
         for n, c in planes:
             self.add(group, {'operator': 'mesh.bisect', 'title': 'Trim with a plane',
                              'args': {'plane_co': self.P(n * c), 'plane_no': [round(float(x), 6) for x in n],
@@ -320,7 +327,8 @@ class Builder:
         self.add(group, {'operator': 'mesh.intersect_boolean', 'title': op.title(), 'select': select,
                          'args': {'operation': op, 'solver': 'FLOAT'}})
 
-    def revolve(self, group, s, op):
+    def primitive(self, s, op):
+        """Exact cylinder/cone add step for a coaxial segment (not yet emitted)."""
         d = s['dir'];t0, t1, r0, r1 = s['t0'], s['t1'], s['r0'], s['r1']
         slope = (r1 - r0) / (t1 - t0)
         if self._extend(s['loc'] + (t0 - self.eps / 2) * d, op):
@@ -331,15 +339,32 @@ class Builder:
         rot = [math.acos(max(-1., min(1., d[2]))), math.atan2(d[1], d[0])]
         rotation = [0.0, round(rot[0], 6), round(rot[1], 6)]
         if s['kind'] == 'cylinder' or abs(r0 - r1) < 1e-6:
-            self.add(group, {'operator': 'mesh.primitive_cylinder_add', 'title': 'Add cylinder',
-                             'args': {'radius': self.L(r0), 'depth': self.L(t1 - t0), 'location': self.P(center),
-                                      'rotation': rotation, 'vertices': CYL_VERTICES}})
-        else:
-            self.add(group, {'operator': 'mesh.primitive_cone_add', 'title': 'Add cone',
-                             'args': {'radius1': self.L(max(r0, 0)), 'radius2': self.L(max(r1, 0)),
-                                      'depth': self.L(t1 - t0), 'location': self.P(center),
-                                      'rotation': rotation, 'vertices': CYL_VERTICES}})
+            return {'operator': 'mesh.primitive_cylinder_add', 'title': 'Add cylinder',
+                    'args': {'radius': self.L(r0), 'depth': self.L(t1 - t0), 'location': self.P(center),
+                             'rotation': rotation, 'vertices': CYL_VERTICES}}
+        return {'operator': 'mesh.primitive_cone_add', 'title': 'Add cone',
+                'args': {'radius1': self.L(max(r0, 0)), 'radius2': self.L(max(r1, 0)),
+                         'depth': self.L(t1 - t0), 'location': self.P(center),
+                         'rotation': rotation, 'vertices': CYL_VERTICES}}
+
+    def revolve(self, group, s, op):
+        self.add(group, self.primitive(s, op))
         self.boolean(group, op)
+
+    def array(self, group, firsts, locations, op, select='keep'):
+        """Blender habit for repeated features: build ONE cutter (steps in
+        `firsts`), Shift+D copies to the other places, then select all the
+        loose cutters and run a single Boolean."""
+        for step in firsts:
+            self.add(group, dict(step))
+        prev = locations[0]
+        for k, loc in enumerate(locations[1:]):
+            self.add(group, {'operator': 'mesh.duplicate_move', 'title': 'Duplicate and move',
+                             'select': select if k == 0 else 'keep',
+                             'args': {'value': [round(b - a, 5) for a, b in zip(prev, loc)]}})
+            prev = loc
+        self.add(group, {'operator': 'mesh.intersect_boolean', 'title': op.title(), 'select': 'loose_parts',
+                         'args': {'operation': op, 'solver': 'FLOAT'}})
 
     # -- volumes
     def emit(self, solid, op, group, depth=0):
@@ -401,6 +426,169 @@ def _sharp_edge(base, faces, info):
     return (x + axis * t[0], x + axis * t[1]), offset
 
 
+# --- Blender modeling habits (recipes) --------------------------------------------
+# The same exact features, built the way a Blender user models them: a floor
+# plan extruded up, a wall made by Inset + Extrude down, one cutter copied with
+# Shift+D and a single Boolean. Anything that does not fit falls back to the
+# general alternating box/cylinder Booleans above.
+
+SLOT_SEGMENTS = 8
+FULL_ROUND = .995      # a bevel of exactly half the width leaves doubled vertices
+
+
+def _tray(B, removed, blend_edges):
+    """An open box: one pocket from the top with equal wall thickness."""
+    if len(removed) != 1:
+        return None
+    lo, hi = B.lo, B.hi
+    plo, phi = _bbox(removed[0])
+    tol = 1e-3 * B.span
+    if abs(phi[2] - hi[2]) > tol or plo[2] < lo[2] + tol:
+        return None
+    margins = [plo[0] - lo[0], hi[0] - phi[0], plo[1] - lo[1], hi[1] - phi[1]]
+    w = margins[0]
+    if w < tol or max(abs(m - w) for m in margins) > tol:
+        return None
+
+    def vertical_at(edge, a, b):
+        p, q = edge[2]
+        if np.linalg.norm((q - p)[:2]) > tol:
+            return False
+        return (min(abs(p[0] - a[0]), abs(p[0] - b[0])) < tol and min(abs(p[1] - a[1]), abs(p[1] - b[1])) < tol)
+    outer = [e for e in blend_edges if vertical_at(e, lo, hi)]
+    inner = [e for e in blend_edges if vertical_at(e, plo, phi)]
+    if len({(e[0], e[1]) for e in outer}) > 1 or len({(e[0], e[1]) for e in inner}) > 1:
+        return None
+    natural = bool(outer and inner and outer[0][0] == inner[0][0] == 'fillet'
+                   and abs(inner[0][1] - (outer[0][1] - w)) < tol)
+    if outer and inner and not natural:
+        return None      # Inset would round the inner corners to a different radius
+    return {'plo': plo, 'phi': phi, 'wall': w, 'outer': outer, 'inner': inner, 'natural': natural}
+
+
+def _build_tray(B, base, t, blend_edges):
+    B.center = np.array([B.center[0], B.center[1], B.lo[2]])    # the plane sits on the floor
+    dx, dy, dz = B.hi - B.lo
+    B.add('floor plan', {'operator': 'transform.resize', 'title': 'Size the floor plan', 'select': 'all_faces',
+                         'args': {'value': [round(float(dx) * B.f / 2, 5), round(float(dy) * B.f / 2, 5), 1.0]}})
+    B.add('floor plan', {'operator': 'mesh.extrude_region_move', 'title': 'Extrude to full height',
+                         'args': {'distance': B.L(dz)}})
+    used = t['outer'] + t['inner']
+    if t['outer']:
+        kind, offset = t['outer'][0][:2]
+        B.bevel(f'{kind} {offset:g}', [[B.P(a), B.P(b)] for _, _, (a, b) in t['outer']], offset,
+                FILLET_SEGMENTS if kind == 'fillet' else 1)
+    B.add('wall', {'operator': 'mesh.inset', 'title': 'Inset the wall thickness', 'select': 'top_face',
+                   'args': {'thickness': B.L(t['wall'])}})
+    B.add('wall', {'operator': 'mesh.extrude_region_move', 'title': 'Extrude down to the floor',
+                   'args': {'distance': -B.L(t['phi'][2] - t['plo'][2])}})
+    if t['inner'] and not t['natural']:
+        kind, offset = t['inner'][0][:2]
+        B.bevel(f'{kind} {offset:g}', [[B.P(a), B.P(b)] for _, _, (a, b) in t['inner']], offset,
+                FILLET_SEGMENTS if kind == 'fillet' else 1)
+    blend_edges[:] = [e for e in blend_edges if not any(e is u for u in used)]
+    env = cq.Solid.makeBox(*(t['phi'] - t['plo']), pnt=cq.Vector(*t['plo']))
+    _repeated(B, env.intersect(base).Solids(), 'UNION', 'boss')
+
+
+def _signature(step):
+    return (step['operator'], tuple(sorted((k, str(v)) for k, v in step['args'].items() if k != 'location')))
+
+
+def _emit_patterns(B, steps, op, name, place=None):
+    """Group identical primitives; one cutter + Shift+D copies per group."""
+    groups = {}
+    for st in steps:
+        groups.setdefault(_signature(st), []).append(st)
+    for k, same in enumerate(groups.values()):
+        group = name if len(groups) == 1 else f'{name} {k + 1}'
+        same.sort(key=lambda st: [round(c, 3) for c in st['args']['location']])
+        if len(same) == 1:
+            B.add(group, dict(same[0]));B.boolean(group, op)
+        else:
+            B.array(group, [same[0]], [st['args']['location'] for st in same], op)
+
+
+def _repeated(B, solids, op, name):
+    prims, rest = [], []
+    for solid in solids:
+        if solid.Volume() < B.min_volume:
+            B.simplified.append(f'{solid.Volume():.2f} mm³ sliver ({name})');continue
+        rev = is_revolution(solid)
+        if rev and len(rev) == 1:
+            prims.append(B.primitive(rev[0], op))
+        else:
+            rest.append(solid)
+    _emit_patterns(B, prims, op, name)
+    for k, solid in enumerate(rest):
+        B.emit(solid, op, f'{name} {len(prims) + k + 1}')
+
+
+def _slot_cutter(B, a, b):
+    """Rounded-end cutter (cube + full-round bevel) for two parallel equal
+    cylinders. Returns (cube steps + bevel step, location) or None."""
+    d = a['dir'];off = float(np.dot(b['loc'] - a['loc'], d))
+    bt = (b['t0'] + off, b['t1'] + off) if np.dot(a['dir'], b['dir']) > 0 else (off - b['t1'], off - b['t0'])
+    t0, t1 = min(a['t0'], bt[0]), max(a['t1'], bt[1])
+    pa = a['loc'] + d * (t0 + t1) / 2
+    pb = b['loc'] - off * d + d * (t0 + t1) / 2
+    across = pb - pa
+    unit = across / np.linalg.norm(across)
+    if not (_axis_aligned(d) and _axis_aligned(unit)):
+        return None
+    third = np.cross(d, unit);r = a['r0']
+    c = (pa + pb) / 2
+    half = np.abs(d) * (t1 - t0) / 2 + np.abs(unit) * (np.linalg.norm(across) / 2 + r) + np.abs(third) * r
+    lo, hi = B._extended(c - half, c + half, 'DIFFERENCE')
+    mid, ext = (lo + hi) / 2, (hi - lo) / 2
+    ue, te, de = abs(ext @ unit), abs(ext @ third), abs(ext @ d)
+    edges = []
+    for s1 in (-1, 1):
+        for s2 in (-1, 1):
+            p = mid + s1 * unit * ue + s2 * third * te
+            edges.append([B.P(p - d * de), B.P(p + d * de)])
+    size = [B.L(x) for x in hi - lo]
+    steps = [{'operator': 'mesh.primitive_cube_add', 'title': 'Add slot cutter', 'args': {'size': 1.0, 'location': B.P(mid)}},
+             {'operator': 'transform.resize', 'title': 'Size the cutter', 'args': {'value': size}},
+             {'operator': 'mesh.bevel', 'title': 'Round the ends', 'select': {'edges_on': edges},
+              'args': {'offset': B.L(r * FULL_ROUND), 'segments': SLOT_SEGMENTS}}]
+    return steps, B.P(mid)
+
+
+def _holes(B, infos, kept_holes):
+    singles, slots, other = [], {}, []
+    for k, g in enumerate(kept_holes):
+        segs = segments(infos, sorted(g))
+        cyl = [s for s in segs if s['kind'] == 'cylinder']
+        if len(cyl) == 2 and len(segs) == 2 and abs(cyl[0]['r0'] - cyl[1]['r0']) < 1e-4 \
+                and abs(abs(np.dot(cyl[0]['dir'], cyl[1]['dir'])) - 1) < 1e-6:
+            made = _slot_cutter(B, *cyl)
+            if made:
+                steps, loc = made
+                rel = sorted(sorted([round(x - l, 3) + 0. for x, l in zip(p, loc)] for p in e)
+                             for e in steps[2]['select']['edges_on'])
+                key = (str(steps[1]['args']), str(steps[2]['args']), str(rel))
+                slots.setdefault(key, []).append(made)
+                continue
+        if len(segs) == 1:
+            singles.append(B.primitive(segs[0], 'DIFFERENCE'))
+        else:
+            other.append(segs)
+    for k, same in enumerate(slots.values()):
+        group = 'slots' if len(slots) == 1 else f'slots {k + 1}'
+        same.sort(key=lambda m: [round(c, 3) for c in m[1]])
+        if len(same) == 1:
+            for st in same[0][0]:
+                B.add(group, dict(st))
+            B.boolean(group, 'DIFFERENCE', 'linked')
+        else:
+            B.array(group, same[0][0], [m[1] for m in same], 'DIFFERENCE', select='linked')
+    _emit_patterns(B, singles, 'DIFFERENCE', 'holes')
+    for k, segs in enumerate(other):
+        for s in segs:
+            B.revolve(f'hole{k + 1}', s, 'DIFFERENCE')
+
+
 def decompose(path, title=None):
     part = cq.importers.importStep(path).val()
     if len(part.Solids()) != 1:
@@ -428,51 +616,38 @@ def decompose(path, title=None):
     if trial is not None and trial.isValid():
         base, kept_blends = trial, sorted(bblends)
 
-    # 1. stock
-    B.add('stock', {'operator': 'transform.resize', 'title': 'Stock block', 'select': 'all_faces',
-                    'args': {'value': [round(float(x) * B.f / 2, 5) for x in B.hi - B.lo]}})
-    # 2. body: alternating cut/add from the stock
-    stock = cq.Solid.makeBox(*(B.hi - B.lo), pnt=cq.Vector(*B.lo))
-    B.part = base
-    removed = sorted(stock.cut(base).Solids(), key=lambda s: -s.Volume())
-    for k, piece in enumerate(removed):
-        B.emit(piece, 'DIFFERENCE', f'body{k + 1}')
-    # 3. edge blends, grouped by size
-    bevels = {}
+    # Sharp edges of the blends, in mm (normalized later: the origin may move).
+    blend_edges = []
     for i in kept_blends:
         ends, offset = _sharp_edge(base, body.Faces(), binfos[i])
         if offset is None:
             B.simplified.append(f'blend face {i}: no straight sharp edge');continue
-        kind = bblends[i]
-        key = (kind, round(offset, 3))
-        bevels.setdefault(key, []).append([B.P(ends[0]), B.P(ends[1])])
+        blend_edges.append((bblends[i], round(offset, 3), ends))
+    stock = cq.Solid.makeBox(*(B.hi - B.lo), pnt=cq.Vector(*B.lo))
+    removed = sorted(stock.cut(base).Solids(), key=lambda s: -s.Volume())
+    B.part = base
+    tray = _tray(B, removed, blend_edges)
+    if tray:
+        base_kind = 'plane'
+        _build_tray(B, base, tray, blend_edges)
+    else:
+        base_kind = 'cube'
+        # 1. stock
+        B.add('stock', {'operator': 'transform.resize', 'title': 'Stock block', 'select': 'all_faces',
+                        'args': {'value': [round(float(x) * B.f / 2, 5) for x in B.hi - B.lo]}})
+        # 2. body: alternating cut/add from the stock
+        for k, piece in enumerate(removed):
+            B.emit(piece, 'DIFFERENCE', f'body{k + 1}')
+    # 3. edge blends, grouped by size
+    bevels = {}
+    for kind, offset, ends in blend_edges:
+        bevels.setdefault((kind, offset), []).append([B.P(ends[0]), B.P(ends[1])])
     for (kind, offset), edges in sorted(bevels.items(), key=lambda kv: -kv[0][1]):
         B.bevel(f'{kind} {offset:g}', edges, offset, FILLET_SEGMENTS if kind == 'fillet' else 1)
     # 4. holes, countersinks, slots (measured against the finished part)
     B.part = part
-    for k, g in enumerate(kept_holes):
-        segs = segments(infos, sorted(g))
-        name = f'hole{k + 1}'
-        cyl = [s for s in segs if s['kind'] == 'cylinder']
-        if len(cyl) == 2 and len(segs) == 2 and abs(cyl[0]['r0'] - cyl[1]['r0']) < 1e-4 \
-                and abs(abs(np.dot(cyl[0]['dir'], cyl[1]['dir'])) - 1) < 1e-6:
-            name = f'slot{k + 1}'
-            a, b = cyl
-            d = a['dir'];off = float(np.dot(b['loc'] - a['loc'], d))
-            bt = (b['t0'] + off, b['t1'] + off) if np.dot(a['dir'], b['dir']) > 0 else (off - b['t1'], off - b['t0'])
-            t0, t1 = min(a['t0'], bt[0]), max(a['t1'], bt[1])
-            pa = a['loc'] + d * (t0 + t1) / 2
-            pb = b['loc'] - off * d + d * (t0 + t1) / 2
-            across = pb - pa
-            unit = across / np.linalg.norm(across)
-            third = np.cross(d, unit)
-            c = (pa + pb) / 2
-            half = np.abs(d) * (t1 - t0) / 2 + np.abs(across) / 2 + np.abs(third) * a['r0']
-            if _axis_aligned(d) and _axis_aligned(unit):
-                B.box(name, c - half, c + half, 'DIFFERENCE')
-        for s in segs:
-            B.revolve(name, s, 'DIFFERENCE')
-    lesson = {'format': FORMAT, 'title': B.title, 'base': {'kind': 'cube'},
+    _holes(B, infos, kept_holes)
+    lesson = {'format': FORMAT, 'title': B.title, 'base': {'kind': base_kind},
               'unit': f'1 Blender unit = {1 / B.f:.3g} mm', 'steps': B.steps,
               'source_scale': {'center_mm': B.center.round(5).tolist(), 'mm_per_unit': 1 / B.f},
               'simplified': B.simplified,

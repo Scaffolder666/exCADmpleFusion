@@ -17,6 +17,7 @@ OPERATOR_TITLES={
     'transform.resize':'Resize',
     'mesh.subdivide':'Subdivide',
     'mesh.intersect_boolean':'Intersect (Boolean)',
+    'mesh.duplicate_move':'Duplicate',
 }
 SELECT_MODES=('VERT','EDGE','FACE')
 BOOLEAN_CUTTER_SPLIT=.5  # same split as native_compiler
@@ -48,7 +49,7 @@ def constraint_axis(step):
     op=step.get('operator');args=step.get('args',{})
     if op=='mesh.extrude_region_move':return 'Z'
     if op=='transform.rotate':return args.get('orient_axis','Z')
-    if op=='transform.translate':
+    if op in ('transform.translate','mesh.duplicate_move'):
         v=args.get('value',[0,0,0])
         nonzero=[a for a,x in zip('XYZ',v) if abs(float(x))>1e-9]
         return nonzero[0] if len(nonzero)==1 else None
@@ -71,7 +72,7 @@ def header_text(step,t):
         return f"Width: {_f(float(a['offset'])*t)}   Segments: {a.get('segments',1)}   Profile: 0.5000"
     if op=='mesh.inset':
         return f"Thickness: {_f(float(a['thickness'])*t)}   Depth: {_f(float(a.get('depth',0))*t)}"
-    if op=='transform.translate':
+    if op in ('transform.translate','mesh.duplicate_move'):
         v=[float(x)*t for x in a['value']];axis=constraint_axis(step)
         if axis:return f"D: {_f(v['XYZ'.index(axis)])} along global {axis}"
         return 'Dx: '+_f(v[0])+'  Dy: '+_f(v[1])+'  Dz: '+_f(v[2])
@@ -92,7 +93,7 @@ def redo_rows(step):
         return [('Affect','Edges'),('Width Type','Offset'),('Width',format(float(a['offset']),'g')+' m'),('Segments',str(a.get('segments',1)))]
     if op=='mesh.inset':
         return [('Thickness',format(float(a['thickness']),'g')+' m'),('Depth',format(float(a.get('depth',0)),'g')+' m')]
-    if op=='transform.translate':
+    if op in ('transform.translate','mesh.duplicate_move'):
         return [(k,format(float(v),'g')+' m') for k,v in zip(('Move X','Y','Z'),a['value'])]
     if op=='transform.rotate':
         return [('Angle',format(math.degrees(float(a['angle'])),'.1f')+'°'),('Axis',a.get('orient_axis','Z'))]
@@ -114,6 +115,7 @@ TOOL_TIERS={
     'mesh.bevel':'advanced','mesh.inset':'advanced','mesh.intersect_boolean':'advanced',
     # Adding a primitive shape (Shift+A) is general modeling knowledge too.
     'mesh.primitive_cube_add':'basic','mesh.primitive_cylinder_add':'basic','mesh.primitive_cone_add':'basic',
+    'mesh.duplicate_move':'basic',
 }
 TOOL_TIPS={
     'mesh.extrude_region_move':'Type a number right after E for an exact distance; Alt+E offers extrude along normals.',

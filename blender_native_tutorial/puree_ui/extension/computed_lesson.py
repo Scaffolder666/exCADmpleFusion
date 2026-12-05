@@ -9,7 +9,7 @@ import re
 
 PHASE_TARGETS = {'TOOL': ('tool', 'overview'), 'SELECT': ('geometry', 'overview'), 'OPERATE': ('geometry',),
                  'PARAMETER': ('result',), 'WHY': ('result', 'overview')}
-KEY_OPERATORS = ('mesh.intersect_boolean', 'mesh.bevel')
+KEY_OPERATORS = ('mesh.intersect_boolean', 'mesh.bevel', 'mesh.inset')
 
 TOOLS = {
     'mesh.primitive_cube_add': ('Add Cube', 'Shift+A'),
@@ -19,6 +19,9 @@ TOOLS = {
     'mesh.bisect': ('Bisect', ''),
     'mesh.intersect_boolean': ('Intersect (Boolean)', ''),
     'mesh.bevel': ('Bevel', 'Ctrl+B'),
+    'mesh.extrude_region_move': ('Extrude', 'E'),
+    'mesh.inset': ('Inset Faces', 'I'),
+    'mesh.duplicate_move': ('Duplicate', 'Shift+D'),
 }
 
 
@@ -37,15 +40,28 @@ def mechanics(step, scale):
     elif op == 'mesh.primitive_cone_add':
         how = (f"Shift+A ▸ Mesh ▸ Cone: radii {_mm(a['radius1'], scale)} / {_mm(a['radius2'], scale)} mm, "
                f"depth {_mm(a['depth'], scale)} mm.")
+    elif op == 'transform.resize' and step.get('group') == 'floor plan':
+        dims = ' × '.join(_mm(v * 2, scale) for v in a['value'][:2])
+        how = f'S, then type the floor plan: {dims} mm.'
     elif op == 'transform.resize':
         dims = ' × '.join(_mm(v * (2 if step.get('group') == 'stock' else 1), scale) for v in a['value'])
         how = f'S, then type the size: {dims} mm.'
+    elif op == 'mesh.extrude_region_move':
+        d = float(a['distance'])
+        how = f"E, then type {_mm(abs(d), scale)} mm {'up' if d > 0 else 'down'}."
+    elif op == 'mesh.inset':
+        how = f"Select the top face, I, then type {_mm(a['thickness'], scale)} mm."
+    elif op == 'mesh.duplicate_move':
+        moved = ', '.join(f'{axis} {_mm(v, scale)}' for axis, v in zip('XYZ', a['value']) if abs(v) > 1e-9)
+        how = f'Shift+D, then move the copy {moved} mm.'
     elif op == 'mesh.bisect':
         how = 'Mesh ▸ Bisect along the slanted face; enable Clear Outer and Fill.'
     elif op == 'mesh.intersect_boolean':
         how = f"Ctrl+L to select the new shape, then Face ▸ Intersect (Boolean) ▸ {a.get('operation', 'DIFFERENCE').title()}."
         if step.get('select') == 'keep':
             how = f"With the new shape selected: Face ▸ Intersect (Boolean) ▸ {a.get('operation', 'DIFFERENCE').title()}."
+        if step.get('select') == 'loose_parts':
+            how = f"Select every cutter (L over each), then Face ▸ Intersect (Boolean) ▸ {a.get('operation', 'DIFFERENCE').title()}."
         if 'cutter_size' in a:
             how = 'Shift+A ▸ Cube sized to the cutter, then Face ▸ Intersect (Boolean).'
     elif op == 'mesh.bevel':
@@ -74,8 +90,16 @@ def describe_groups(lesson):
                 op += f" r={_mm(a['radius1'], scale)}->{_mm(a['radius2'], scale)}mm depth={_mm(a['depth'], scale)}mm at {where}"
             else:
                 op += f' at {where}'
+        elif step['operator'] == 'mesh.duplicate_move':
+            op += ' by ' + '×'.join(_mm(v, scale) for v in a['value']) + ' mm'
+        elif 'value' in a and g == 'floor plan':
+            op += ' floor plan to ' + '×'.join(_mm(v * 2, scale) for v in a['value'][:2]) + ' mm'
         elif 'value' in a:
             op += ' to ' + '×'.join(_mm(v * (2 if g == 'stock' else 1), scale) for v in a['value']) + ' mm'
+        elif 'distance' in a:
+            op += f" {_mm(a['distance'], scale)}mm along Z"
+        elif 'thickness' in a:
+            op += f" {_mm(a['thickness'], scale)}mm (wall thickness)"
         elif 'operation' in a:
             op += ' ' + a['operation']
         elif 'offset' in a:

@@ -232,12 +232,16 @@ class ChapterOpeningTests(unittest.TestCase):
 class ComputedStepPresentationTests(unittest.TestCase):
     """Steps computed from the B-rep: adding a shape is basic; the redo panel tells the real solver."""
     def test_primitive_add_gets_no_card(self):
-        for op in ('mesh.primitive_cube_add','mesh.primitive_cylinder_add','mesh.primitive_cone_add'):
+        for op in ('mesh.primitive_cube_add','mesh.primitive_cylinder_add','mesh.primitive_cone_add','mesh.duplicate_move'):
             self.assertIsNone(attention['presented_beat']({'id':'s','operator':op,'tool':'Add'},'TOOL',None))
     def test_solver_shown_truthfully(self):
         step={'operator':'mesh.intersect_boolean','args':{'operation':'UNION','solver':'FLOAT'}}
         self.assertIn(('Solver','Fast'),look['redo_rows'](step))
         self.assertIn('Solver: Fast',look['header_text'](step,.8))
+    def test_duplicate_reads_like_shift_d(self):
+        step={'operator':'mesh.duplicate_move','args':{'value':[0.,.8,0.]}}
+        self.assertEqual(look['header_text'](step,.5),'D: 0.4000 along global Y')
+        self.assertEqual(look['redo_rows'](step)[1],('Y','0.8 m'))
 
 class GhostTargetTests(unittest.TestCase):
     """Semi-transparent target on the learner's own mesh: draw-only, one turn = one feature."""

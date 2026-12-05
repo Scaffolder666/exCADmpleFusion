@@ -76,6 +76,47 @@ class SelectorTests(unittest.TestCase):
         self.assertTrue(engine.valid_selector('linked'))
 
 
+def recipe_lesson():
+    """Blender-habit steps (decompose recipes): floor plan, Inset wall, one
+    cutter + Shift+D copies, Boolean on all loose cutters."""
+    def step(i,group,op,args,select='keep'):
+        return {'id':f's{i}','group':group,'operator':op,'args':args,'select':select,'mode':'EDIT_MESH','title':op}
+    steps=[step(1,'floor plan','transform.resize',{'value':[2.,1.333,1.]},'all_faces'),
+           step(2,'floor plan','mesh.extrude_region_move',{'distance':1.333}),
+           step(3,'wall','mesh.inset',{'thickness':.1067},'top_face'),
+           step(4,'wall','mesh.extrude_region_move',{'distance':-1.2267}),
+           step(5,'holes','mesh.primitive_cylinder_add',{'radius':.05,'depth':.6,'location':[-1.,-.5,.9],'rotation':[0.,0.,0.],'vertices':32}),
+           step(6,'holes','mesh.duplicate_move',{'value':[0.,1.,0.]}),
+           step(7,'holes','mesh.intersect_boolean',{'operation':'DIFFERENCE','solver':'FLOAT'},'loose_parts')]
+    return {'format':engine.FORMAT,'title':'Tray','base':{'kind':'plane'},'steps':steps,
+            'source_scale':{'center_mm':[0,0,0],'mm_per_unit':22.5},'simplified':[]}
+
+
+class RecipeTests(unittest.TestCase):
+    def test_recipe_lesson_is_valid_and_kept(self):
+        src=recipe_lesson()
+        out=cl.merge(copy.deepcopy(src),{'decisions':[{'title':'Tray','groups':['floor plan','wall','holes']}]})
+        engine.validate_spec(out)
+        self.assertEqual([s['operator'] for s in src['steps']],[s['operator'] for s in out['steps']])
+        self.assertEqual(out['base'],{'kind':'plane'})
+
+    def test_recipe_mechanics_read_like_blender(self):
+        steps=recipe_lesson()['steps']
+        how=[cl.mechanics(s,22.5) for s in steps]
+        self.assertEqual(how[0][2],'S, then type the floor plan: 90 × 60 mm.')
+        self.assertEqual(how[1][:2],('Extrude','E'));self.assertIn('30 mm up',how[1][2])
+        self.assertEqual(how[2][:2],('Inset Faces','I'));self.assertIn('2.4 mm',how[2][2])
+        self.assertIn('27.6 mm down',how[3][2])
+        self.assertEqual(how[5][:2],('Duplicate','Shift+D'));self.assertIn('Y 22.5 mm',how[5][2])
+        self.assertIn('every cutter',how[6][2])
+
+    def test_duplicate_and_loose_parts_are_accepted(self):
+        self.assertTrue(engine.valid_selector('loose_parts'))
+        self.assertTrue(engine.is_legacy_step({'operator':'mesh.duplicate_move','args':{'value':[0.,1.,0.]}}))
+        bad=recipe_lesson();bad['steps'][5]['args']={'value':[0.,1.]}
+        with self.assertRaises(ValueError):engine.validate_spec(bad)
+
+
 class ComputedPromptTests(unittest.TestCase):
     """The explanation prompt shares the player's teaching rules and forbids geometry edits."""
     def test_prompt(self):
@@ -83,6 +124,9 @@ class ComputedPromptTests(unittest.TestCase):
         self.assertIn('TEACHING_RULES+COMPUTED_RULES',src)
         self.assertIn('do NOT write steps, operators, args or selections',src)
         self.assertIn('at most 20 words',src.split('COMPUTED_RULES=')[1])
+        rules=src.split('COMPUTED_RULES=')[1].split('def explain_computed')[0]
+        for habit in ('Inset then Extrude down','Shift+D','single Boolean','Boolean, Bevel or Inset step'):
+            self.assertIn(habit,rules)
 
 
 if __name__=='__main__':

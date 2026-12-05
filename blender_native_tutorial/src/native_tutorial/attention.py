@@ -20,6 +20,7 @@ TOOL_COPY={
     'transform.resize':'Resize the selected geometry to the intended proportions.',
     'mesh.subdivide':'Divide the selected geometry into smaller elements.',
     'mesh.intersect_boolean':'Combine or cut geometry using the specified Boolean operation.',
+    'mesh.duplicate_move':'Copy the selection and move the copy into place.',
 }
 
 def presented_beat(step,stage,scripted,first_use=True):

@@ -18,10 +18,11 @@ ALLOWED = {
     'transform.translate': {'value'},
     'transform.rotate': {'angle', 'orient_axis'},
     'transform.resize': {'value'},
+    'mesh.duplicate_move': {'value'},
     'mesh.subdivide': {'number_cuts'},
     'mesh.intersect_boolean': {'cutter_center','cutter_size','operation'},
 }
-SELECTORS = {'keep', 'linked', 'rear_top_face', 'front_top_face', 'highest_edges', 'all_faces', 'all_verts', 'all_edges', 'top_face', 'bottom_face', 'front_face', 'back_face', 'left_face', 'right_face'}
+SELECTORS = {'keep', 'linked', 'loose_parts', 'rear_top_face', 'front_top_face', 'highest_edges', 'all_faces', 'all_verts', 'all_edges', 'top_face', 'bottom_face', 'front_face', 'back_face', 'left_face', 'right_face'}
 STAGES = (('TOOL',0.00,0.16),('SELECT',0.16,0.32),('OPERATE',0.32,0.79),
           ('PARAMETER',0.79,0.90),('WHY',0.90,1.00))
 MAX_STEPS=80
@@ -95,7 +96,7 @@ def validate_spec(data):
 
 
 LEGACY_REQUIRED={'mesh.extrude_region_move':{'distance'},'mesh.bevel':{'offset'},'mesh.inset':{'thickness'},
-                 'transform.translate':{'value'},'transform.rotate':{'angle'},'transform.resize':{'value'},
+                 'transform.translate':{'value'},'transform.rotate':{'angle'},'transform.resize':{'value'},'mesh.duplicate_move':{'value'},
                  'mesh.subdivide':set(),'mesh.intersect_boolean':{'cutter_center','cutter_size','operation'}}
 
 
@@ -117,7 +118,7 @@ def _validate_legacy_args(operator,args,ident):
         elif not _finite(v) or abs(v)>10000:
             raise ValueError(f'Nonfinite or unsupported parameter {key}')
     required={'mesh.extrude_region_move':{'distance'},'mesh.bevel':{'offset'},'mesh.inset':{'thickness'},
-              'transform.translate':{'value'},'transform.rotate':{'angle'},'transform.resize':{'value'},
+              'transform.translate':{'value'},'transform.rotate':{'angle'},'transform.resize':{'value'},'mesh.duplicate_move':{'value'},
               'mesh.subdivide':set(),'mesh.intersect_boolean':{'cutter_center','cutter_size','operation'}}[operator]
     if not required.issubset(args):raise ValueError('Missing required parameters in '+ident)
     for key,v in args.items():
