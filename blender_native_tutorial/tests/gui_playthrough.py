@@ -62,13 +62,43 @@ def step():
                 nt._hud_action(bpy.context, area, region, 'GUIDE_NEXT', None);state['tip_t'] = None
                 if S.get('tip_hold'):return finish(False, 'Next did not end the tip')
             return .3
+        turn = S.get('turn')
+        if turn:
+            # The learner's turn: the clock must hold; the first turn is built
+            # by this simulated learner (auto-check must pass), the second is
+            # replayed once, the rest are skipped.
+            mark = state.setdefault('turn_mark', {})
+            if mark.get('last') != turn['last']:
+                mark.clear();mark.update(last=turn['last'], at=(time.monotonic(), S['elapsed']));state['turns'] = state.get('turns', 0)+1
+                return .3
+            if time.monotonic()-mark['at'][0] < 1.:return .2
+            if abs(S['elapsed']-mark['at'][1]) > 1e-6:return finish(False, 'turn did not hold playback')
+            if state['turns'] == 1 and not mark.get('built'):
+                frame = S['lesson']['steps'][turn['last']]['frames'][-1]
+                obj = win.view_layer.objects.active
+                if obj.mode != 'OBJECT':
+                    with bpy.context.temp_override(window=win, area=area, region=region):bpy.ops.object.mode_set(mode='OBJECT')
+                mesh = bpy.data.meshes.new('learner built turn');mesh.from_pydata(frame['vertices'], [], frame['faces']);mesh.update()
+                obj.data = mesh;mark['built'] = time.monotonic();return .3
+            if mark.get('built'):
+                if time.monotonic()-mark['built'] > 6.:return finish(False, 'auto-check did not accept the built turn: '+str(turn['state']))
+                return .3
+            if state['turns'] == 2 and not state.get('replayed'):
+                state['replayed'] = True
+                nt._hud_action(bpy.context, area, region, 'TURN_REPLAY', None)
+                if S.get('turn') or S['elapsed'] > nt.engine.step_start(S['lesson'], turn['first'])+.5:return finish(False, 'Replay did not rewind the turn')
+                mark.clear();return .3
+            nt._hud_action(bpy.context, area, region, 'TURN_SKIP', None);return .3
+        if state.get('turns', 0) and state.get('turn_mark', {}).get('built') and not state.get('checked'):
+            state['checked'] = True;log('auto-check accepted the learner\'s turn')
         if nt.TOUR.waiting and S.get('callout_more') and state['tips'] < 2 and not S.get('card_more'):
             nt._hud_action(bpy.context, area, region, 'TIP', None);state['tips'] += 1;return .3
         if nt.TOUR.waiting:
             nt._hud_action(bpy.context, area, region, 'GUIDE_NEXT', None);state['next'] += 1;return .4
         if S.get('lesson') and not S['playing'] and S['elapsed'] >= nt.engine.total_seconds(S['lesson'])-.01:
             if state['tips'] < TIPS_REQUIRED:return finish(False, 'tips offered %d/%d'%(state['tips'], TIPS_REQUIRED))
-            return finish(True, 'stops %d, tips %d, cues %d, %.0fs'%(state['next'], state['tips'], len(state['seen']), t))
+            if not state.get('checked'):return finish(False, 'no learner turn was auto-checked')
+            return finish(True, 'stops %d, tips %d, turns %d, cues %d, %.0fs'%(state['next'], state['tips'], state.get('turns', 0), len(state['seen']), t))
         # Longer computed lessons get proportionally more time (3x playback plus stops).
         limit = 240 + (nt.engine.total_seconds(S['lesson'])/3*2 if S.get('lesson') else 0)
         if t > limit:return finish(False, 'timeout at %s (%.0fs; lesson %.0fs at 3x)'%(key, t, S['elapsed']))

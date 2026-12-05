@@ -243,6 +243,33 @@ class ComputedStepPresentationTests(unittest.TestCase):
         self.assertEqual(look['header_text'](step,.5),'D: 0.4000 along global Y')
         self.assertEqual(look['redo_rows'](step)[1],('Y','0.8 m'))
 
+class TurnTakingTests(unittest.TestCase):
+    """Teacher demonstrates a turn, then waits; the learner's mesh is only read."""
+    def setUp(self):
+        self.eng=runpy.run_path(str(ROOT/'engine.py'))
+        tree=ast.parse((ROOT/'__init__.py').read_text(encoding='utf8'))
+        self.fns={n.name:ast.unparse(n) for n in tree.body if isinstance(n,ast.FunctionDef)}
+    def test_three_turn_sizes(self):
+        steps=[{'group':'a','operator':'x'},{'group':'b','operator':'mesh.primitive_cube_add'}]+\
+              [{'group':'b','operator':'mesh.duplicate_move'}]*3+[{'group':'b','operator':'mesh.intersect_boolean'}]
+        lesson={'steps':steps,'decisions':[{'id':'d1','title':'All','step_ids':[]}]}
+        tb=self.eng['turn_bounds']
+        self.assertEqual([tb(lesson,i,'STEP') for i in range(6)],[(0,0),(1,1),(2,2),(3,4),(3,4),(5,5)])
+        self.assertEqual(tb(lesson,3,'FEATURE'),(1,5))
+        self.assertEqual(self.eng['FOLLOW_LEVELS'],('STEP','FEATURE','CHAPTER'))
+    def test_check_only_reads_the_learner(self):
+        for name in ('_check_turn','_learner_points','_turn_target','_turn_tick','_draw_turn_card'):
+            for banned in ('bpy.ops','select_set','mode_set','tool_set_by_id','update_edit_mesh','from_pydata',
+                           'index_update','ensure_lookup_table','.co =','objects.active ='):
+                self.assertNotIn(banned,self.fns[name],(name,banned))
+    def test_ghost_appears_only_on_the_learners_turn(self):
+        self.assertIn("turn = S.get('turn')",self.fns['_draw_ghost'])
+        self.assertIn("turn is None",self.fns['_draw_ghost'])
+    def test_turn_starts_only_after_the_demonstration_advanced(self):
+        self.assertIn('_maybe_start_turn(old',self.fns['_tick'])
+        self.assertLess(self.fns['_tick'].index('advance_with_voice'),self.fns['_tick'].index('_maybe_start_turn'))
+        self.assertIn("S.get('turn_passed') == last",self.fns['_maybe_start_turn'])
+
 class GhostTargetTests(unittest.TestCase):
     """Semi-transparent target on the learner's own mesh: draw-only, one turn = one feature."""
     def test_turn_unit_is_the_feature_group(self):

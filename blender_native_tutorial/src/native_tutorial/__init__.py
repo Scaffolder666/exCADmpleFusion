@@ -46,6 +46,7 @@ S={
     'log_path':None,'compiled_path':None,'spec':None,'autoplay':False,
     'status':'','error':None,
     'hud':None,'hud_token':0,'hud_open':False,
+    'follow_level':'FEATURE','turn':None,'turn_passed':None,
 }
 SHADER=None
 
@@ -152,6 +153,7 @@ def _time_set(t):
     TEACHER.step=None;TEACHER.focus_key=None;TEACHER.gesture_key=None
     TEACHER.focus_to=None;TEACHER.teacher_mode='OBJECT'
     S['followed']=None;S['follow_hint']='';S['tip_hold']=None
+    S['turn']=None;S['turn_passed']=None
     S['intro_done']=None;S['chapter_intro']=None;S['intro_since']=None;S['intro_quiet']=None
     S['teacher_seek']=True
     S['elapsed']=max(0.0,min(float(t),engine.total_seconds(S['lesson'])))
@@ -250,6 +252,9 @@ def _tick():
         S['last_tick']=now
         try:speed=float(bpy.context.window_manager.excadmple_speed)
         except Exception:speed=1
+        if S['hud_open'] and S.get('turn'):
+            _turn_tick(now)       # the learner's turn: the teacher waits
+            _redraw();return .035
         old=engine.position(S['lesson'],S['elapsed'])
         if S['hud_open']:
             chapters=engine.design_decisions(S['lesson'])
@@ -269,6 +274,7 @@ def _tick():
                 _redraw();return .035
             waiting=teaching.hold_for_beat(TEACHER.focus_pending(),TEACHER.voice_pending(),bool(TOUR.waiting))
             S['elapsed']=engine.advance_with_voice(S['lesson'],S['elapsed'],delta*speed,waiting)
+            _maybe_start_turn(old['index'],now)
         else:S['elapsed']=min(engine.total_seconds(S['lesson']),S['elapsed']+delta*speed)
         if S['elapsed']>=engine.total_seconds(S['lesson']):S['playing']=False
         _redraw()
@@ -446,6 +452,7 @@ def _hud_state():
             'overview':overview,'overview_text':engine.overview_text(spec) if spec['steps'] else '',
             'stage':p['stage'] if p else 'TOOL',
             'speed':float(bpy.context.window_manager.excadmple_speed),
+            'follow_level':S.get('follow_level','FEATURE'),'follow_labels':FOLLOW_LABELS,
             'title':str(spec.get('title','Design steps')),'steps':chapters,
             'status':S['status'],'error':S['error']}
 
@@ -808,10 +815,12 @@ def _draw_viewport_pixels():
         _draw_teacher_blender_ui()
         _draw_teacher_gesture()
         _draw_chapter_intro()
+        _draw_turn_card()
     _draw_hud()
     if _hud_target(bpy.context) and bpy.context.region.type=='WINDOW':
         overlay=S.get('attention_overlay')
-        if overlay:overlay()
+        # During the learner's turn the turn card replaces the teacher's card.
+        if overlay and not S.get('turn'):overlay()
 
 
 def _toggle_tip():
@@ -843,6 +852,155 @@ def _acknowledge_guide():
         try:S['guide_save'](key)
         except Exception as exc:S['status']='Guidance progress could not be saved: '+str(exc)
     S['playing']=True;S['last_tick']=time.monotonic()
+
+
+# --- Turn-taking (Sketch-Sketch Revolution flow, user-approved 2026-12-05) ------
+# The teacher demonstrates one turn (an operation, a feature or a decision,
+# chosen by the learner), then waits. The target appears on the learner's own
+# mesh and their mesh is compared, read-only, with the turn's result.
+TURN_TOLERANCE=.012        # fraction of the part size
+TURN_CHECK_INTERVAL=.7
+TURN_OK_SECONDS=1.4
+FOLLOW_LABELS={'STEP':'Step','FEATURE':'Feature','CHAPTER':'Decision'}
+_TARGET_CACHE={}
+
+
+def _maybe_start_turn(index,now):
+    """Called after the clock advanced from step `index`: stop at the end of
+    the demonstrated turn unless the learner already finished or skipped it."""
+    first,last=engine.turn_bounds(S['lesson'],index,S.get('follow_level','FEATURE'))
+    end=engine.turn_end(S['lesson'],last)
+    if index!=last or S['elapsed']<end-1e-6 or S.get('turn_passed')==last:return
+    S['elapsed']=end-1e-4
+    S['turn']={'first':first,'last':last,'since':now,'ok_at':None,'next_check':now+TURN_CHECK_INTERVAL,'state':'waiting'}
+
+
+def _turn_tick(now):
+    turn=S['turn'];S['last_tick']=now
+    if turn['ok_at']:
+        if now-turn['ok_at']>=TURN_OK_SECONDS:
+            S['turn_passed']=turn['last'];S['turn']=None
+        return
+    if now<turn['next_check']:return
+    turn['next_check']=now+TURN_CHECK_INTERVAL
+    try:turn['state']=_check_turn(turn['last'])
+    except Exception as exc:
+        turn['state']='error';S['status']='Turn check: '+str(exc)
+    if turn['state']=='match':turn['ok_at']=now
+
+
+def _turn_action(action):
+    turn=S.get('turn')
+    if not turn:return
+    if action=='TURN_REPLAY':
+        _time_set(engine.step_start(S['lesson'],turn['first']));_play()
+    elif action=='TURN_SKIP':
+        S['turn_passed']=turn['last'];S['turn']=None
+        S['playing']=True;S['last_tick']=time.monotonic()
+
+
+def _turn_target(last):
+    key=(id(S['lesson']),last)
+    if _TARGET_CACHE.get('key')!=key:
+        from mathutils.bvhtree import BVHTree
+        frame=S['lesson']['steps'][last]['frames'][-1]
+        vs=[Vector(v) for v in frame['vertices']]
+        tris=frame.get('triangles') or [f[:3] for f in frame['faces']]
+        span=max(max(v[i] for v in vs)-min(v[i] for v in vs) for i in range(3))
+        stride=max(1,len(tris)//1500)
+        _TARGET_CACHE.clear()
+        _TARGET_CACHE.update(key=key,tree=BVHTree.FromPolygons(vs,[list(f) for f in frame['faces']]),
+                             samples=[(vs[a]+vs[b]+vs[c])/3 for a,b,c in tris[::stride]],
+                             tol=max(1e-4,TURN_TOLERANCE*span))
+    return _TARGET_CACHE
+
+
+def _learner_points(obj):
+    """Read-only copy of the learner's mesh in object space times object scale
+    (the same placement as the target overlay). Writes nothing."""
+    _,_,scale=obj.matrix_world.decompose()
+    if obj.mode=='EDIT':
+        import bmesh
+        bm=bmesh.from_edit_mesh(obj.data)
+        order={v:i for i,v in enumerate(bm.verts)}
+        cos=[v.co for v in bm.verts];faces=[[order[v] for v in f.verts] for f in bm.faces]
+    else:
+        mesh=obj.data
+        cos=[v.co for v in mesh.vertices];faces=[list(f.vertices) for f in mesh.polygons]
+    return [Vector((c.x*scale.x,c.y*scale.y,c.z*scale.z)) for c in cos],faces
+
+
+def _check_turn(last):
+    """'match' when the learner's active mesh has the turn's result shape
+    (both surfaces within tolerance of each other), else why not."""
+    win,_,_=_learner_window()
+    obj=win.view_layer.objects.active if win else None
+    if obj is None or obj.type!='MESH':return 'no_mesh'
+    verts,faces=_learner_points(obj)
+    if not faces or len(faces)>40000:return 'differs'
+    from mathutils.bvhtree import BVHTree
+    target=_turn_target(last);mine=BVHTree.FromPolygons(verts,faces);tol=target['tol']
+    for q in target['samples']:
+        hit=mine.find_nearest(q)
+        if hit[0] is None or hit[3]>tol:return 'differs'
+    for v in verts[::max(1,len(verts)//1500)]:
+        hit=target['tree'].find_nearest(v)
+        if hit[0] is None or hit[3]>tol:return 'differs'
+    return 'match'
+
+
+def _turn_text(turn):
+    """Title of the turn the learner now builds: the step, feature or decision."""
+    lesson=S['lesson'];steps=lesson['steps'];level=S.get('follow_level','FEATURE')
+    if level=='CHAPTER':
+        d=engine.design_decisions(lesson)[engine.decision_index(lesson,turn['first'])]
+        return str(d.get('title','This decision'))
+    if level=='STEP':
+        st=steps[turn['first']]
+        name=st.get('tool') or blender_look.OPERATOR_TITLES.get(st.get('operator'),'Operation')
+        n=turn['last']-turn['first']+1
+        return name+(f' ×{n}' if n>1 else '')+(('  ·  '+st['shortcut']) if st.get('shortcut') else '')
+    key=next((st for st in steps[turn['first']:turn['last']+1] if st.get('teaching',{}).get('emphasis')=='key'),steps[turn['last']])
+    return str(key.get('title') or steps[turn['first']].get('group') or 'This feature')
+
+
+TURN_STATUS={'waiting':'Build it on your own mesh.','differs':'Not matching yet; keep going.',
+             'no_mesh':'Select your own mesh to compare.','error':'Could not compare; use Skip.',
+             'match':'✓  Matches. Next demonstration…'}
+
+
+def _draw_turn_card():
+    """'Your turn' card with Replay and Skip, bottom centre of the view."""
+    S['turn_buttons']={}
+    turn=S.get('turn')
+    if not turn or not S['lesson']:return
+    ctx=bpy.context;k=_k();left,bottom,right,top=_usable_window(ctx)
+    title='Your turn';what=_turn_text(turn)
+    status=TURN_STATUS['match'] if turn['ok_at'] else TURN_STATUS.get(turn['state'],TURN_STATUS['waiting'])
+    ts=round(24*k);bs=round(17*k);pad=20*k;bh=40*k;gap=12*k
+    labels=(('TURN_REPLAY','↺  Replay'),('TURN_SKIP','Skip  ›'))
+    bws=[_measure(l,bs)+36*k for _,l in labels]
+    w=min(right-left-20*k,max(_measure(what,bs),_measure(status,bs),_measure(title,ts)+sum(bws)+gap*2+40*k)+2*pad)
+    h=pad*2+ts+bs*2+18*k
+    x=left+(right-left-w)/2;y=bottom+24*k
+    ok=bool(turn['ok_at'])
+    gpu.state.blend_set('ALPHA')
+    try:
+        _card(x,y,w,h,k)
+        _rrect(x,y+h-7*k,w,7*k,3*k,(.16,.62,.32,1) if ok else ACCENT)
+        _font(x+pad,y+h-pad-ts,title,ts,INK)
+        _font(x+pad,y+pad+bs+8*k,what,bs,(.30,.34,.40,1))
+        _font(x+pad,y+pad,status,bs,(.16,.55,.28,1) if ok else ACCENT)
+        bx=x+w-pad
+        for (action,label),bw in reversed(list(zip(labels,bws))):
+            bx-=bw;rect=(bx,y+h-pad-bh+4*k,bw,bh)
+            primary=action=='TURN_SKIP'
+            if not primary:_rrect(rect[0]-1.5*k,rect[1]-1.5*k,bw+3*k,bh+3*k,bh/2+1.5*k,(.30,.39,.47,1))
+            _rrect(*rect,bh/2,ACCENT if primary else (1,1,1,1))
+            _font(rect[0]+18*k,rect[1]+(bh-bs)/2+3*k,label,bs,(1,1,1,1) if primary else (.30,.39,.47,1))
+            S['turn_buttons'][action]=rect
+            bx-=gap
+    finally:gpu.state.blend_set('NONE')
 
 
 def _learner_window():
@@ -979,6 +1137,12 @@ def _hud_action(context,area,region,action,value):
             if S.get('studio_player'):
                 area.spaces.active.show_region_ui=True
                 S['studio_player']=False
+        elif action in ('TURN_REPLAY','TURN_SKIP'):
+            _turn_action(action)
+        elif action=='FOLLOW' and value in engine.FOLLOW_LEVELS:
+            S['follow_level']=value
+            if S.get('turn'):    # re-cut the current turn at the new size
+                S['turn']=None;S['turn_passed']=None
         elif action=='TEACHER_VIEW':
             _teacher_view(area)
         elif action=='SPEED_SET':
@@ -1089,10 +1253,9 @@ GHOST_CHANGE=(.10,.52,1.,.42)           # the region this turn changes: strong b
 GHOST_EDGE=(.35,.70,1.,.95)
 
 
-def _ghost(lesson,index):
+def _ghost(lesson,first,last):
     """Target of the current turn as triangles, split into unchanged and
     changed (surfaces that differ from the turn's starting shape). Cached."""
-    first,last=engine.turn_unit(lesson,index)
     key=(id(lesson),first,last)
     if _GHOST_CACHE.get('key')!=key:
         from mathutils.bvhtree import BVHTree
@@ -1121,13 +1284,14 @@ def _ghost(lesson,index):
 
 
 def _draw_ghost(p):
-    """Draw-only target on the learner's OWN mesh while they follow along in
-    Edit Mode: the finished shape of this turn, faint, with the part to build
-    or cut highlighted. Reads the object's transform; writes nothing (F17)."""
+    """Draw-only target on the learner's OWN mesh during their turn (after the
+    teacher's demonstration), in Edit Mode: the finished shape of this turn,
+    faint, with the part to build or cut highlighted. Reads the object's transform; writes nothing (F17)."""
     win,_,_=_learner_window()
     obj=win.view_layer.objects.active if win else None
-    if obj is None or obj.type!='MESH' or obj.mode!='EDIT' or S.get('overview_active'):return
-    ghost=_ghost(S['lesson'],p['index'])
+    turn=S.get('turn')
+    if turn is None or obj is None or obj.type!='MESH' or obj.mode!='EDIT' or S.get('overview_active'):return
+    ghost=_ghost(S['lesson'],turn['first'],turn['last'])
     # Position and rotation only: the target is already at its real size, so
     # an object-level scale must not enlarge it a second time.
     loc,rot,_=obj.matrix_world.decompose()
@@ -1788,6 +1952,12 @@ class EXCAD_OT_open_floating(bpy.types.Operator):
                 _note_learner_event(event)
                 return {'PASS_THROUGH'}
         # The contextual Next is owned by its local callout, not the player HUD.
+        if event.type=='LEFTMOUSE' and event.value=='PRESS' and S.get('turn'):
+            for action,rect in (S.get('turn_buttons') or {}).items():
+                if viewport_hud.contains(rect,x,y):
+                    S['callout_capture']=True
+                    _hud_action(context,area,region,action,None)
+                    return {'RUNNING_MODAL'}
         if event.type=='LEFTMOUSE':
             button=S.get('callout_button')
             more=S.get('callout_more')

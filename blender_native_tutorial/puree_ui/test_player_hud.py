@@ -7,6 +7,15 @@ class Event:
     type='LEFTMOUSE'
     value='PRESS'
 class PlayerTests(unittest.TestCase):
+    def test_follow_switch_has_three_levels(self):
+        hud=HUD();state=self.state();state['follow_level']='STEP'
+        _,items,_=hud.layout(2300,1500,state)
+        follow=[i for i in items if i['action']=='FOLLOW']
+        self.assertEqual([i['value'] for i in follow],['STEP','FEATURE','CHAPTER'])
+        self.assertEqual([i['selected'] for i in follow],[True,False,False])
+        x,y,w,h=follow[2]['rect'];calls=[]
+        self.assertTrue(hud.handle(Event(),x+w/2,y+h/2,2300,1500,state,lambda a,v:calls.append((a,v))))
+        self.assertEqual(calls,[('FOLLOW','CHAPTER')])
     def state(self):
         return {'ready':True,'index':0,'overview_text':'A stand holds a phone.',
                 'steps':[{'title':'Support','reasoning':'Stability'},

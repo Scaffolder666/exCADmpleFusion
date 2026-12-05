@@ -269,6 +269,33 @@ def turn_unit(lesson,index):
     return first,last
 
 
+FOLLOW_LEVELS=('STEP','FEATURE','CHAPTER')
+
+
+def turn_bounds(lesson,index,level='FEATURE'):
+    """(first, last) steps the teacher demonstrates before the learner's turn.
+    STEP: one operation (a run of Shift+D copies: the first alone, the rest
+    together). FEATURE: one feature group. CHAPTER: one design decision."""
+    steps=lesson['steps']
+    if level=='CHAPTER':
+        for d in design_decisions(lesson):
+            if d['start']<=index<=d['end']:return d['start'],d['end']
+    if level=='STEP':
+        dup=lambda i:0<=i<len(steps) and steps[i].get('operator')=='mesh.duplicate_move'
+        if dup(index) and dup(index-1):
+            first=last=index
+            while dup(first-1) and dup(first-2):first-=1
+            while dup(last+1):last+=1
+            return first,last
+        return index,index
+    return turn_unit(lesson,index)
+
+
+def turn_end(lesson,last):
+    """Timeline time at which the turn ending with step `last` is demonstrated."""
+    return step_start(lesson,last)+float(lesson['steps'][last].get('duration',10))
+
+
 def total_seconds(lesson):
     return sum(float(s.get('duration',10)) for s in lesson['steps'])
 

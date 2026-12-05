@@ -122,7 +122,7 @@ class PlayerHUD:
         active=state.get('index',0)+1
         # Vertical history timeline of design decisions.
         list_top=row-12
-        bottom_area=118+(22 if state.get('error') else 0)
+        bottom_area=152+(22 if state.get('error') else 0)
         reason_min=126
         pitch=86
         room=list_top-(y+bottom_area+reason_min)
@@ -201,6 +201,13 @@ class PlayerHUD:
         elapsed=state.get('elapsed',0.)
         total=max(.001,state.get('total',0.))
         time_label='Introduction' if state.get('overview') else f'{elapsed:.1f} / {total:.1f} s'
+        # How much the teacher shows before the learner's turn (user-approved).
+        labels=state.get('follow_labels') or {'STEP':'Step','FEATURE':'Feature','CHAPTER':'Decision'}
+        level=state.get('follow_level','FEATURE')
+        add('Your turn after each',(x+14,y+138,w-28,16),role='small')
+        pw=(w-28-12)/3
+        for k,key in enumerate(('STEP','FEATURE','CHAPTER')):
+            add(labels.get(key,key.title()),(x+14+k*(pw+6),y+108,pw,28),'FOLLOW',key,selected=key==level,enabled=ready,role='pill')
         add(time_label,(x+14,y+88,w-28,18),role='small')
         add('',(x+14,y+72,w-28,13),'SEEK',clamp(elapsed/total,0,1))
         add('↓',(x+12,y+12,d,d),'NEXT',enabled=ready,role='round_dark')
@@ -359,7 +366,7 @@ class PlayerHUD:
             if action=='RESIZE':
                 font(a+2,b+2,label,11,(.60,.64,.70,1));continue
             # Generic buttons (pills, studio controls and library entries).
-            primary=action in ('STUDIO_UPLOAD','GUIDE_NEXT')
+            primary=action in ('STUDIO_UPLOAD','GUIDE_NEXT') or (action=='FOLLOW' and selected)
             if action:
                 fill=SLATE if primary else (1,1,1,1)
                 if hot:fill=tint(SLATE,.85) if primary else (.93,.95,.97,1)
