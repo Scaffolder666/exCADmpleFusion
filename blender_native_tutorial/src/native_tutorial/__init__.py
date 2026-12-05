@@ -960,7 +960,6 @@ def _check_turn(first,last):
     if span<=1e-9:return 'shape',None,[]
     mm=(S['lesson'].get('source_scale') or {}).get('mm_per_unit')
     size=turn_check.size_verdict(span,_turn_target(first,last)['span'],_turn_target(first,last)['span']*mm/1000 if mm else None)
-    if size!='ok':return size,None,[]
     center=Vector([(h+l)/2 for h,l in zip(hi,lo)]);k=t['span']/span
     if S.get('turn'):S['turn']['fit']=(tuple(center),1/k,tuple(t['center']))   # overlay follows the learner's size
     mapped=[(v-center)*k+t['center'] for v in verts]
@@ -972,6 +971,8 @@ def _check_turn(first,last):
     vanished=[(d(mine,q),d(t['after'],q)) for q in t['vanished']]
     both=[d(mine,q) for q in t['samples']]+[d(t['after'],v) for v in mapped[::max(1,len(mapped)//TURN_SAMPLES)]]
     result=turn_check.judge(appeared,vanished,both,t['span'])
+    shown=turn_check.state(result,size)
+    if shown!=result['reason']:return shown,None,[]
     steps=S['lesson']['steps']
     key=next((st for st in steps[first:last+1] if st.get('teaching',{}).get('emphasis')=='key'),steps[last])
     return result['reason'],turn_check.score(result),turn_check.feedback(result,key,mm)

@@ -298,6 +298,12 @@ class TurnCheckTests(unittest.TestCase):
         self.assertEqual(sv(.09,4.,.09),'ok')                  # real size: 90 mm typed in metres
         self.assertEqual(sv(1.,4.,.09),'smaller')
         self.assertEqual(sv(90.,4.,.09),'bigger')              # "90" typed without a unit
+    def test_untouched_model_reads_not_there_yet_before_size(self):
+        missing=self.tc['judge']([(.5,.5)]*30,[],[.01]*50,4.)
+        match=self.tc['judge']([(0.,.1)]*10,[],[0.]*20,4.)
+        self.assertEqual(self.tc['state'](missing,'smaller'),'missing')
+        self.assertEqual(self.tc['state'](match,'smaller'),'smaller')
+        self.assertEqual(self.tc['state'](match,'ok'),'match')
     def test_score_and_details_only_on_request(self):
         r=self.tc['judge']([(.027,.107)]*20,[],[.0116]*50,4.)
         self.assertEqual(self.tc['score'](r),90)

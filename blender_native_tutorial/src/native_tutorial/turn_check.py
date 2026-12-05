@@ -51,6 +51,14 @@ def size_verdict(learner_span, teacher_span, real_span=None):
     return 'bigger' if nearest > 1 else 'smaller'
 
 
+def state(result, size):
+    """What the card says first: a missing design move before a size remark,
+    so an untouched model reads "not there yet", not "much smaller"."""
+    if result.get('reason') == 'missing' or size == 'ok':
+        return result.get('reason', 'shape')
+    return size
+
+
 def score(result):
     """Match percentage, as in Sketch-Sketch Revolution's stroke score."""
     return max(0, min(100, round(100 * (1 - result.get('mean', 0.) / MEAN_MAX))))
