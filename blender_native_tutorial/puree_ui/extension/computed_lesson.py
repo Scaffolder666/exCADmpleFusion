@@ -22,6 +22,7 @@ TOOLS = {
     'mesh.extrude_region_move': ('Extrude', 'E'),
     'mesh.inset': ('Inset Faces', 'I'),
     'mesh.duplicate_move': ('Duplicate', 'Shift+D'),
+    'transform.translate': ('Move', 'G'),
 }
 
 
@@ -34,7 +35,7 @@ def mechanics(step, scale):
     op, a = step['operator'], step['args']
     tool, key = TOOLS.get(op, (step.get('title', 'Operation'), ''))
     if op == 'mesh.primitive_cube_add':
-        how = 'Shift+A ▸ Mesh ▸ Cube, placed at the feature.'
+        how = 'Shift+A ▸ Mesh ▸ Cube (it appears at the 3D cursor).'
     elif op == 'mesh.primitive_cylinder_add':
         how = f"Shift+A ▸ Mesh ▸ Cylinder: radius {_mm(a['radius'], scale)} mm, depth {_mm(a['depth'], scale)} mm."
     elif op == 'mesh.primitive_cone_add':
@@ -51,6 +52,9 @@ def mechanics(step, scale):
         how = f"E, then type {_mm(abs(d), scale)} mm {'up' if d > 0 else 'down'}."
     elif op == 'mesh.inset':
         how = f"Select the top face, I, then type {_mm(a['thickness'], scale)} mm."
+    elif op == 'transform.translate':
+        moved = ', '.join(f'{axis} {_mm(v, scale)}' for axis, v in zip('XYZ', a['value']) if abs(v) > 1e-9)
+        how = f'G, then move it {moved} mm into place.'
     elif op == 'mesh.duplicate_move':
         moved = ', '.join(f'{axis} {_mm(v, scale)}' for axis, v in zip('XYZ', a['value']) if abs(v) > 1e-9)
         how = f'Shift+D, then move the copy {moved} mm.'
@@ -83,13 +87,16 @@ def describe_groups(lesson):
             groups.append({'group': g, 'operations': []})
         a = step['args'];op = step['operator'].split('.')[-1]
         if 'location' in a:
-            where = [round(c * scale + o, 1) for c, o in zip(a['location'], center)]
+            placed_later = not any(a['location'])        # added at the 3D cursor, moved by the next step
+            where = 'the 3D cursor' if placed_later else [round(c * scale + o, 1) for c, o in zip(a['location'], center)]
             if 'radius' in a:
                 op += f" r={_mm(a['radius'], scale)}mm depth={_mm(a['depth'], scale)}mm at {where}"
             elif 'radius1' in a:
                 op += f" r={_mm(a['radius1'], scale)}->{_mm(a['radius2'], scale)}mm depth={_mm(a['depth'], scale)}mm at {where}"
             else:
                 op += f' at {where}'
+        elif step['operator'] == 'transform.translate':
+            op += ' into place at ' + str([round(c * scale + o, 1) for c, o in zip(a['value'], center)])
         elif step['operator'] == 'mesh.duplicate_move':
             op += ' by ' + '×'.join(_mm(v, scale) for v in a['value']) + ' mm'
         elif 'value' in a and g == 'floor plan':

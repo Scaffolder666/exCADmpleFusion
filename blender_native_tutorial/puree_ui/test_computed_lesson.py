@@ -110,6 +110,13 @@ class RecipeTests(unittest.TestCase):
         self.assertEqual(how[5][:2],('Duplicate','Shift+D'));self.assertIn('Y 22.5 mm',how[5][2])
         self.assertIn('every cutter',how[6][2])
 
+    def test_shapes_are_added_at_the_cursor_then_moved(self):
+        add={'id':'s1','group':'holes','operator':'mesh.primitive_cylinder_add','select':'keep',
+             'args':{'radius':.05,'depth':.6,'location':[0.,0.,0.],'rotation':[0.,0.,0.],'vertices':32}}
+        move={'id':'s2','group':'holes','operator':'transform.translate','select':'keep','args':{'value':[-1.,0.,.5]}}
+        self.assertIn('3D cursor',cl.describe_groups({'steps':[add,move],'source_scale':{'center_mm':[0,0,0],'mm_per_unit':22.5}})[0]['operations'][0])
+        self.assertEqual(cl.mechanics(move,22.5),('Move','G','G, then move it X -22.5, Z 11.2 mm into place.'))
+
     def test_duplicate_and_loose_parts_are_accepted(self):
         self.assertTrue(engine.valid_selector('loose_parts'))
         self.assertTrue(engine.is_legacy_step({'operator':'mesh.duplicate_move','args':{'value':[0.,1.,0.]}}))

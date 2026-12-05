@@ -291,6 +291,15 @@ class Builder:
         self.steps.append(step)
 
     # -- primitives
+    def placed(self, step):
+        """Blender adds a shape at the 3D cursor (origin); G then moves it into
+        place. Returns [add at origin, move] (no move if already there)."""
+        loc = step['args']['location']
+        add = dict(step, args=dict(step['args'], location=[0.0, 0.0, 0.0]))
+        if max(abs(c) for c in loc) < 1e-6:
+            return [add]
+        return [add, {'operator': 'transform.translate', 'title': 'Move into place', 'args': {'value': list(loc)}}]
+
     def _extend(self, point, op):
         """Reach past a face into empty space (cut) or into material (add), so
         the Boolean never meets exactly coplanar faces."""
@@ -309,9 +318,12 @@ class Builder:
 
     def cube(self, group, lo, hi, title='Add cube'):
         size = [self.L(x) for x in hi - lo]
-        self.add(group, {'operator': 'mesh.primitive_cube_add', 'title': title,
-                         'args': {'size': 1.0, 'location': self.P((lo + hi) / 2)}})
+        add, *move = self.placed({'operator': 'mesh.primitive_cube_add', 'title': title,
+                                  'args': {'size': 1.0, 'location': self.P((lo + hi) / 2)}})
+        self.add(group, add)
         self.add(group, {'operator': 'transform.resize', 'title': 'Size the cube', 'args': {'value': size}})
+        for st in move:
+            self.add(group, st)
 
     def box(self, group, lo, hi, op, planes=()):
         lo, hi = self._extended(lo, hi, op)
@@ -348,7 +360,8 @@ class Builder:
                          'rotation': rotation, 'vertices': CYL_VERTICES}}
 
     def revolve(self, group, s, op):
-        self.add(group, self.primitive(s, op))
+        for st in self.placed(self.primitive(s, op)):
+            self.add(group, st)
         self.boolean(group, op)
 
     def array(self, group, firsts, locations, op, select='keep'):
@@ -504,9 +517,11 @@ def _emit_patterns(B, steps, op, name, place=None):
         group = name if len(groups) == 1 else f'{name} {k + 1}'
         same.sort(key=lambda st: [round(c, 3) for c in st['args']['location']])
         if len(same) == 1:
-            B.add(group, dict(same[0]));B.boolean(group, op)
+            for st in B.placed(same[0]):
+                B.add(group, st)
+            B.boolean(group, op)
         else:
-            B.array(group, [same[0]], [st['args']['location'] for st in same], op)
+            B.array(group, B.placed(same[0]), [st['args']['location'] for st in same], op)
 
 
 def _repeated(B, solids, op, name):
@@ -548,8 +563,9 @@ def _slot_cutter(B, a, b):
             p = mid + s1 * unit * ue + s2 * third * te
             edges.append([B.P(p - d * de), B.P(p + d * de)])
     size = [B.L(x) for x in hi - lo]
-    steps = [{'operator': 'mesh.primitive_cube_add', 'title': 'Add slot cutter', 'args': {'size': 1.0, 'location': B.P(mid)}},
-             {'operator': 'transform.resize', 'title': 'Size the cutter', 'args': {'value': size}},
+    add, *move = B.placed({'operator': 'mesh.primitive_cube_add', 'title': 'Add slot cutter',
+                           'args': {'size': 1.0, 'location': B.P(mid)}})
+    steps = [add, {'operator': 'transform.resize', 'title': 'Size the cutter', 'args': {'value': size}}] + move + [
              {'operator': 'mesh.bevel', 'title': 'Round the ends', 'select': {'edges_on': edges},
               'args': {'offset': B.L(r * FULL_ROUND), 'segments': SLOT_SEGMENTS}}]
     return steps, B.P(mid)
@@ -566,8 +582,8 @@ def _holes(B, infos, kept_holes):
             if made:
                 steps, loc = made
                 rel = sorted(sorted([round(x - l, 3) + 0. for x, l in zip(p, loc)] for p in e)
-                             for e in steps[2]['select']['edges_on'])
-                key = (str(steps[1]['args']), str(steps[2]['args']), str(rel))
+                             for e in steps[-1]['select']['edges_on'])
+                key = (str(steps[1]['args']), str(steps[-1]['args']), str(rel))
                 slots.setdefault(key, []).append(made)
                 continue
         if len(segs) == 1:
