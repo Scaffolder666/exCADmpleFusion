@@ -311,6 +311,23 @@ class TurnCheckTests(unittest.TestCase):
         self.assertEqual(sv(.09,4.,.09),'ok')                  # real size: 90 mm typed in metres
         self.assertEqual(sv(1.,4.,.09),'smaller')
         self.assertEqual(sv(90.,4.,.09),'bigger')              # "90" typed without a unit
+    def test_start_turn_one_thing_at_a_time(self):
+        st=self.tc['start_state']
+        cube=(2.,2.,2.);plane=(2.,2.,0.)
+        self.assertEqual(st('plane',[cube],'EDIT'),'start_mode')        # leave Edit Mode first
+        self.assertEqual(st('plane',[cube]),'start_delete')             # then delete the default cube
+        self.assertEqual(st('plane',[]),'start_add')                    # then Shift+A > Plane
+        self.assertEqual(st('plane',[plane]),'match')
+        self.assertEqual(st('plane',[plane,cube]),'start_delete')
+        self.assertEqual(st('cube',[cube]),'match')                     # a cube lesson starts as Blender does
+    def test_start_turn_reads_only(self):
+        src=(ROOT/'__init__.py').read_text(encoding='utf8')
+        body=src[src.index('def _check_start():'):src.index('def _turn_tick(now):')]
+        for write in ('bpy.ops','.select_set','mode_set','.data=','objects.link','.remove('):self.assertNotIn(write,body)
+        self.assertIn('_start_turn(time.monotonic())',src)              # right after the overview
+        for fn in ('def _follow_teacher_modes','def _draw_teacher_gesture','def _draw_teacher_blender_ui'):
+            body=src[src.index(fn):src.index('\ndef ',src.index(fn)+5)]
+            self.assertIn('_starting()',body,fn)                          # the teacher waits while the learner sets up
     def test_untouched_model_reads_not_there_yet_before_size(self):
         missing=self.tc['judge']([(.5,.5)]*30,[],[.01]*50,4.)
         match=self.tc['judge']([(0.,.1)]*10,[],[0.]*20,4.)

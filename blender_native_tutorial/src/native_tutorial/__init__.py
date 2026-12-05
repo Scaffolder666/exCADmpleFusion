@@ -185,6 +185,7 @@ def _tick():
                         S['overview_active']=False;S['overview_hold']=None
                         TEACHER.stop_voice();TEACHER.step=None;TEACHER.focus_key=None
                         S['elapsed']=0.;S['last_tick']=time.monotonic()
+                        _start_turn(time.monotonic())
             elif not S['playing']:TEACHER.voice_pending()
             _redraw();return .035
         except Exception as exc:
@@ -584,6 +585,7 @@ def _draw_teacher_gesture():
     can work independently while the reference shows select/drag/confirm.
     """
     _lesson_mm()
+    if _starting():return
     if not S['playing'] or not S['lesson'] or S.get('overview_active') or S.get('chapter_intro') or not getattr(TEACHER,'frame',None):return
     ctx=bpy.context;region=ctx.region
     p=engine.position(S['lesson'],S['elapsed']);step=p['step'];stage=p['stage']
@@ -743,7 +745,7 @@ def _draw_teacher_blender_ui():
     """Blender-looking teacher headers: mode, select mode, modal header text
     and 'Adjust Last Operation'. Drawn only; the learner's own Blender UI is
     untouched (the user-approved follow-along mode switch is separate)."""
-    if not S['lesson'] or not getattr(TEACHER,'frame',None) or TEACHER.scene is None:return
+    if not S['lesson'] or not getattr(TEACHER,'frame',None) or TEACHER.scene is None or _starting():return
     ctx=bpy.context;region=ctx.region;theme=blender_look.THEME;k=_k()
     p=None if S.get('overview_active') else engine.position(S['lesson'],S['elapsed'])
     mode,sel_mode=_shown_modes(p)
@@ -910,6 +912,33 @@ def _maybe_start_turn(index,now):
     S['turn']={'first':first,'last':last,'since':now,'ok_at':None,'next_check':now+TURN_CHECK_INTERVAL,'state':'waiting'}
 
 
+START=-1        # the start turn (before step 1): begin from the teacher's base object
+
+
+def _start_turn(now):
+    """After the overview: the learner first sets up the same starting object
+    as the teacher (normal Blender operations, one at a time), with the
+    teacher's base traced on top. Nothing in the learner's scene is changed."""
+    if S.get('turn_passed')==START or not S['lesson']:return
+    S['turn']={'first':START,'last':START,'since':now,'ok_at':None,'next_check':now,'state':'waiting'}
+
+
+def _base_kind():
+    return str((S['lesson'].get('base') or {}).get('kind','cube'))
+
+
+def _check_start():
+    """Read-only: the learner's mesh objects in the tutorial's view layer."""
+    win,_,_=_learner_window()
+    layer=win.view_layer if win else bpy.context.view_layer
+    active=layer.objects.active
+    objs=[o for o in layer.objects if o.type=='MESH' and o.visible_get(view_layer=layer)]
+    objs.sort(key=lambda o:o!=active)
+    mode=active.mode if active else 'OBJECT'
+    state=turn_check.start_state(_base_kind(),[tuple(o.dimensions) for o in objs],'OBJECT' if mode=='OBJECT' else 'EDIT')
+    return state,None,[]
+
+
 def _turn_tick(now):
     turn=S['turn'];S['last_tick']=now
     if turn['ok_at']:
@@ -918,7 +947,7 @@ def _turn_tick(now):
         return
     if now<turn['next_check']:return
     turn['next_check']=now+TURN_CHECK_INTERVAL
-    try:turn['state'],turn['score'],turn['feedback']=_check_turn(turn['first'],turn['last'])
+    try:turn['state'],turn['score'],turn['feedback']=_check_start() if turn['first']==START else _check_turn(turn['first'],turn['last'])
     except Exception as exc:
         turn['state'],turn['score'],turn['feedback']='error',None,[];S['status']='Turn check: '+str(exc)
     if turn['state']=='match':turn['ok_at']=now
@@ -928,6 +957,7 @@ def _turn_action(action):
     turn=S.get('turn')
     if not turn:return
     if action=='TURN_REPLAY':
+        if turn['first']==START:return
         _time_set(engine.step_start(S['lesson'],turn['first']));_play()
     elif action=='TURN_WHY':
         turn['why']=not turn.get('why')
@@ -1016,6 +1046,7 @@ def _check_turn(first,last):
 def _turn_text(turn):
     """Title of the turn the learner now builds: the step, feature or decision."""
     lesson=S['lesson'];steps=lesson['steps'];level=S.get('follow_level','FEATURE')
+    if turn['first']==START:return 'Start from a '+_base_kind().title()
     if level=='CHAPTER':
         d=engine.design_decisions(lesson)[engine.decision_index(lesson,turn['first'])]
         return str(d.get('title','This decision'))
@@ -1030,7 +1061,9 @@ def _turn_text(turn):
 
 TURN_STATUS={'waiting':'','missing':'Blue part not there yet','shape':'Shape differs',
              'bigger':'Much bigger than the teacher’s','smaller':'Much smaller than the teacher’s',
-             'no_mesh':'Select your mesh','error':'Could not compare'}
+             'no_mesh':'Select your mesh','error':'Could not compare',
+             'start_mode':'Tab back to Object Mode','start_delete':'Delete the other shape:  X  ▸  Delete',
+             'start_add':'Add it:  Shift+A  ▸  Mesh  ▸  {base}'}
 
 
 _STEP_THUMBS={}
@@ -1088,7 +1121,8 @@ def _draw_turn_card():
     title='Your turn';what=_turn_text(turn)
     status='✓  Done' if ok else TURN_STATUS.get(turn['state'],'')     # no score (user decision 2026-12-05)
     ts=round(22*k);bs=round(17*k);fs=round(15*k);pad=18*k;bh=38*k;gap=10*k
-    labels=[('TURN_REPLAY','↺')]+([('TURN_WHY','Why?')] if ok and turn.get('feedback') else [])+[('TURN_SKIP','Next  ›' if ok else 'Skip  ›')]
+    status=status.replace('{base}',_base_kind().title())
+    labels=([] if turn['first']==START else [('TURN_REPLAY','↺')])+([('TURN_WHY','Why?')] if ok and turn.get('feedback') else [])+[('TURN_SKIP','Next  ›' if ok else 'Skip  ›')]
     bws=[max(bh,_measure(l,bs)+30*k) for _,l in labels]
     head=_measure(title,ts)+14*k+_measure(what,bs)
     w=min(right-left-20*k,head+sum(bws)+gap*len(bws)+2*pad+20*k)
@@ -1197,8 +1231,15 @@ def _follow_tool(tool_id):
     return _learner_tool_id()==tool_id
 
 
+def _starting():
+    """The start turn is on: the learner sets up; the teacher only shows its base."""
+    turn=S.get('turn')
+    return bool(turn) and turn['first']==START
+
+
 def _follow_teacher_modes(pos):
     """Mirror the teacher's demonstrated Tab / 1-2-3 key press / toolbar tool once."""
+    if _starting():return      # never pull the learner into Edit Mode while they set up
     phase,t=_gesture_phase(pos)
     if phase=='TOOL' and t>=.45 and TEACHER.tool_id:
         key=('TOOL',TEACHER.gesture_key)
@@ -1333,6 +1374,7 @@ def _draw_3d():
         # or Undo entries are inserted in the learner scene. Only the look
         # imitates Blender's own Object/Edit Mode display.
         mode,sel_mode=_shown_modes(p)
+        if _starting():mode='OBJECT'        # just the base object, as the learner adds it
         edit=mode=='EDIT'
         phase,t=_gesture_phase(p)
         selecting=edit and p['stage']!='TOOL' and (p['stage']!='SELECT' or (phase=='SELECT' and t>.55))
@@ -1422,7 +1464,7 @@ def _draw_ghost(p):
     win,_,_=_learner_window()
     obj=win.view_layer.objects.active if win else None
     turn=S.get('turn')
-    if turn is None or obj is None or obj.type!='MESH' or obj.mode!='EDIT' or S.get('overview_active'):return
+    if turn is None or turn['first']==START or obj is None or obj.type!='MESH' or obj.mode!='EDIT' or S.get('overview_active'):return
     ghost=_ghost(S['lesson'],turn['first'],turn['last'])
     # On the traced teacher (same place and size), which already shows the
     # whole target; only the part this turn builds or cuts is highlighted.

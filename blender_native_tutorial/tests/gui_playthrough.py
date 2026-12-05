@@ -63,6 +63,22 @@ def step():
                 if S.get('tip_hold'):return finish(False, 'Next did not end the tip')
             return .3
         turn = S.get('turn')
+        if turn and turn['first'] == nt.START:
+            # Start turn: this simulated learner sets up the teacher's base with
+            # normal operations, one at a time, following the card's prompt.
+            st = state.setdefault('start', {'seen': [], 't': time.monotonic()})
+            if not st['seen'] or st['seen'][-1] != turn['state']:st['seen'].append(turn['state'])
+            if turn['ok_at']:
+                log('start turn prompts:', st['seen'])
+                if nt._base_kind() == 'plane' and 'start_add' not in st['seen']:return finish(False, 'start turn never asked for the plane')
+                nt._hud_action(bpy.context, area, region, 'TURN_SKIP', None);state['started'] = True;return .3
+            with bpy.context.temp_override(window=win, area=area, region=region):
+                if turn['state'] == 'start_mode':bpy.ops.object.mode_set(mode='OBJECT')
+                elif turn['state'] == 'start_delete':bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete()
+                elif turn['state'] == 'start_add':
+                    (bpy.ops.mesh.primitive_plane_add if nt._base_kind() == 'plane' else bpy.ops.mesh.primitive_cube_add)()
+            if time.monotonic()-st['t'] > 15.:return finish(False, 'start turn not accepted: '+str(st['seen']))
+            return 1.
         if turn:
             # The learner's turn: the clock must hold; the first turn is built
             # by this simulated learner (auto-check must pass), the second is
@@ -99,6 +115,7 @@ def step():
         if S.get('lesson') and not S['playing'] and S['elapsed'] >= nt.engine.total_seconds(S['lesson'])-.01:
             if state['tips'] < TIPS_REQUIRED:return finish(False, 'tips offered %d/%d'%(state['tips'], TIPS_REQUIRED))
             if not state.get('checked'):return finish(False, 'no learner turn was auto-checked')
+            if not state.get('started'):return finish(False, 'no start turn')
             return finish(True, 'stops %d, tips %d, turns %d, cues %d, %.0fs'%(state['next'], state['tips'], state.get('turns', 0), len(state['seen']), t))
         # Longer computed lessons get proportionally more time (3x playback plus stops).
         limit = 240 + (nt.engine.total_seconds(S['lesson'])/3*2 if S.get('lesson') else 0)

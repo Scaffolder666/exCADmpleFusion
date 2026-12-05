@@ -59,6 +59,25 @@ def state(result, size):
     return size
 
 
+def start_state(base_kind, meshes, mode='OBJECT'):
+    """The start turn: the learner begins from the teacher's base object.
+    meshes: (x, y, z) dimensions of the learner's mesh objects, active first.
+    Returns 'match', or the one next thing to do: 'start_mode' (leave Edit
+    Mode), 'start_delete' (remove the other shape), 'start_add' (add the base)."""
+    def flat(d):
+        return max(d) > 0 and min(d) <= .02 * max(d)
+    def cube(d):
+        return max(d) > 0 and min(d) >= .8 * max(d)
+    want = flat if base_kind == 'plane' else cube
+    if meshes and want(meshes[0]) and len(meshes) == 1:
+        return 'match'
+    if any(not want(d) for d in meshes):
+        return 'start_mode' if mode != 'OBJECT' else 'start_delete'
+    if not meshes:
+        return 'start_add'
+    return 'start_delete'       # extra copies of the base: keep one
+
+
 def score(result):
     """Match percentage, as in Sketch-Sketch Revolution's stroke score."""
     return max(0, min(100, round(100 * (1 - result.get('mean', 0.) / MEAN_MAX))))
