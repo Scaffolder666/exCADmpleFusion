@@ -20,18 +20,19 @@ class PlayerTests(unittest.TestCase):
         return {'ready':True,'index':0,'overview_text':'A stand holds a phone.',
                 'steps':[{'title':'Support','reasoning':'Stability'},
                          {'title':'Retention','reasoning':'Prevent sliding'}]}
-    def test_step_and_final_thumbnails_in_the_navigation_panel(self):
-        # Sketch-Sketch Revolution: the navigation dialog always shows the
-        # step-complete image and the final image, above the controls.
-        hud=HUD();state=self.state();state['thumbs']=[('This step',3),('Final',9)]
-        _,items,_=hud.layout(1600,1000,state)
-        thumbs=[i for i in items if i['role']=='step_thumb']
-        self.assertEqual([(i['label'],i['entry']['step_index']) for i in thumbs],[('This step',3),('Final',9)])
-        reason=next(i for i in items if i['role']=='reason_card');pills=[i for i in items if i['action']=='FOLLOW']
-        for t in thumbs:
-            self.assertGreaterEqual(t['rect'][1],pills[0]['rect'][1]+pills[0]['rect'][3])     # above the controls
-            self.assertLessEqual(t['rect'][1]+t['rect'][3],reason['rect'][1]+1)                 # below the reasoning
-        self.assertFalse([i for i in hud.layout(1600,1000,self.state())[1] if i['role']=='step_thumb'])
+    def test_every_row_has_a_picture(self):
+        # User decision: each row (Overview and every decision) shows the
+        # teacher's model at its end; Overview shows the finished model.
+        hud=HUD();state=self.state();state['final_index']=9
+        state['steps'][0]['end']=4;state['steps'][1]['end']=9
+        _,items,_=hud.layout(2300,1500,state)
+        cards=[i for i in items if i['role']=='card']
+        self.assertEqual([c['entry']['step_index'] for c in cards],[9,4,9])
+        self.assertFalse([i for i in items if i['role']=='step_thumb'])          # no separate picture row
+        drawn=[]
+        hud.draw(2300,1500,state,lambda *a:None,lambda *a:None,lambda t,s:len(str(t))*s*.5,
+                 lambda *a:None,None,lambda x,y,w,h,e:drawn.append(e['step_index']))
+        self.assertEqual(drawn,[9,4,9])
     def test_direct_chapter_click_and_no_repeat(self):
         hud=HUD();state=self.state()
         _,items,_=hud.layout(2300,1500,state)

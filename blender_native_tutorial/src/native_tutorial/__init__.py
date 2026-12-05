@@ -453,7 +453,7 @@ def _hud_state():
             'stage':p['stage'] if p else 'TOOL',
             'speed':float(bpy.context.window_manager.excadmple_speed),
             'follow_level':S.get('follow_level','FEATURE'),'follow_labels':FOLLOW_LABELS,
-            'thumbs':_thumb_steps(op_index) if spec['steps'] and not overview else [],
+            'final_index':len(spec['steps'])-1 if spec['steps'] else None,
             'title':str(spec.get('title','Design steps')),'steps':chapters,
             'status':S['status'],'error':S['error']}
 
@@ -565,7 +565,10 @@ def _draw_hud():
     hud=S['hud']
     if hud is None:return
     state=_hud_state()
-    for _,index in state.get('thumbs') or []:_step_thumb(index)   # offscreen first: it resets the blend state
+    if S.get('lesson') and not S.get('studio_mode'):           # offscreen first: it resets the blend state
+        for d in state.get('steps') or []:
+            if d.get('end') is not None:_step_thumb(d['end'])
+        if state.get('final_index') is not None:_step_thumb(state['final_index'])
     gpu.state.blend_set('ALPHA')
     try:
         hud.dpi=_dpi()
@@ -1071,14 +1074,6 @@ def _step_thumb(index):
         S['status']='Thumbnail: '+str(exc)[:80];off=None
     _STEP_THUMBS[key]=off
     return off
-
-
-def _thumb_steps(index):
-    """SSR's two reference images in the navigation panel: the teacher's model
-    when the current turn is complete, and the finished model."""
-    steps=S['lesson']['steps']
-    last=engine.turn_bounds(S['lesson'],min(index,len(steps)-1),S.get('follow_level','FEATURE'))[1]
-    return [('This step',last),('Final',len(steps)-1)]
 
 
 def _draw_turn_card():

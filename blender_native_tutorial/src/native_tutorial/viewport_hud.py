@@ -122,9 +122,7 @@ class PlayerHUD:
         active=state.get('index',0)+1
         # Vertical history timeline of design decisions.
         list_top=row-12
-        thumbs=state.get('thumbs') or []
-        thumb_h=118 if thumbs else 0      # SSR navigation dialog: step-complete and final images
-        bottom_area=146+thumb_h+(22 if state.get('error') else 0)
+        bottom_area=146+(22 if state.get('error') else 0)
         reason_min=126
         pitch=86
         room=list_top-(y+bottom_area+reason_min)
@@ -148,9 +146,13 @@ class PlayerHUD:
             else:
                 n=len(step.get('step_ids',[])) or len(tools)
                 subtitle=f'Decision {i} · {n} operation'+('s' if n!=1 else '')
+            # Each row carries a picture (user-approved 2026-12-05): the teacher's
+            # model at the end of that decision; Overview shows the finished model.
+            pic=state.get('final_index') if i==0 else step.get('end')
             add(str(step.get('title','Design decision')).upper(),card,'OVERVIEW' if i==0 else 'STEP',
                 None if i==0 else i-1,i==active,role='card',color=chapter_color(i),subtitle=subtitle,
-                badge='' if i==0 else f'{i:02d}',operator=step.get('operator',''))
+                badge='' if i==0 else f'{i:02d}',operator=step.get('operator',''),
+                entry={'step_index':pic} if pic is not None else None)
             add('',(line_x-6,card[1]+card[3]/2-6,12,12),role='tl_dot',selected=i==active,color=chapter_color(i))
             cx=card[0]+card[2]-14
             shown=tools[:3]+([f'+{len(tools)-3}'] if len(tools)>3 else [])
@@ -199,10 +201,6 @@ class PlayerHUD:
                 add('',(x+w-22,rb+4,4,track_h),role='reason_track')
                 add('',(x+w-22,thumb_y,4,thumb),role='reason_thumb')
         if state.get('error'):add(state['error'],(x+14,y+bottom_area-22,w-28,18),role='status')
-        if thumbs:
-            tw=(w-28-10)/2
-            for k,(label,index) in enumerate(thumbs):
-                add(label,(x+14+k*(tw+10),y+146,tw,thumb_h-6),role='step_thumb',entry={'step_index':index})
         # Timeline seek and bottom row: Next, Teacher view, animation speed.
         elapsed=state.get('elapsed',0.)
         total=max(.001,state.get('total',0.))
@@ -282,7 +280,13 @@ class PlayerHUD:
                 round_rect(a+2,b-3,c,d,22,(0,0,0,.08))
                 card(a,b,c,d,22,fill,color,3 if selected else 2)
                 ix=a+12
-                if icon:
+                if item.get('entry') and thumbnail:
+                    size=d-8;ix=a+6
+                    round_rect(ix,b+4,size,size,10,(.93,.95,.97,1))
+                    try:thumbnail(ix*scale,(b+4)*scale,size*scale,size*scale,item['entry'])
+                    except Exception:pass
+                    ix+=size-30      # text starts after the picture
+                elif icon:
                     icon_size=30
                     try:icon(ix*scale,(b+(d-icon_size)/2)*scale,icon_size*scale,item.get('operator',''))
                     except Exception:pass
@@ -303,13 +307,6 @@ class PlayerHUD:
                     card(a+c-20,b+d-14,24,24,12,(1,1,1,1),color,1.5)
                     centered(badge,a+c-20,b+d-14,24,24,10,color)
                 continue
-            if role=='step_thumb':
-                pic=(a,b+18,c,d-18)
-                round_rect(*pic,8,(.93,.95,.97,1))
-                if thumbnail:
-                    try:thumbnail(pic[0]*scale,pic[1]*scale,pic[2]*scale,pic[3]*scale,item.get('entry',{}))
-                    except Exception:pass
-                centered(label,a,b,c,16,11,MUTED);continue
             if role=='tile':
                 # Thumbnail tile: light picture well, title below (two lines).
                 border=SLATE if hot else (.78,.81,.85,1)
