@@ -453,6 +453,7 @@ def _hud_state():
             'stage':p['stage'] if p else 'TOOL',
             'speed':float(bpy.context.window_manager.excadmple_speed),
             'follow_level':S.get('follow_level','FEATURE'),'follow_labels':FOLLOW_LABELS,
+            'thumbs':_thumb_steps(op_index) if spec['steps'] and not overview else [],
             'title':str(spec.get('title','Design steps')),'steps':chapters,
             'status':S['status'],'error':S['error']}
 
@@ -513,7 +514,15 @@ def _thumbnail_triangles(vertices,triangles):
 
 
 def _draw_thumbnail(x,y,w,h,entry):
-    """Library tile picture: the tutorial's finished model, Blender-grey."""
+    """Library tile picture: the tutorial's finished model, Blender-grey.
+    Navigation panel: a step's offscreen render (prepared before the HUD pass)."""
+    if 'step_index' in entry:
+        off=_STEP_THUMBS.get((id(S['lesson']),entry['step_index']))
+        size=min(w,h)
+        if off is not None:
+            gpu.state.blend_set('ALPHA')       # transparent background over the light picture well
+            _draw_texture(off.texture_color,x+(w-size)/2,y+(h-size)/2,size,size)
+        return
     import numpy as np
     key=entry.get('lesson') or entry.get('id')
     cached=_THUMBS.get(key)
@@ -555,10 +564,12 @@ def _draw_hud():
     if not _hud_target(ctx) or not ctx.region or ctx.region.type!='WINDOW':return
     hud=S['hud']
     if hud is None:return
+    state=_hud_state()
+    for _,index in state.get('thumbs') or []:_step_thumb(index)   # offscreen first: it resets the blend state
     gpu.state.blend_set('ALPHA')
     try:
         hud.dpi=_dpi()
-        hud.draw(ctx.region.width,ctx.region.height,_hud_state(),_rect,_font,_measure,_rrect,_hud_icon,_draw_thumbnail)
+        hud.draw(ctx.region.width,ctx.region.height,state,_rect,_font,_measure,_rrect,_hud_icon,_draw_thumbnail)
     finally:
         gpu.state.blend_set('NONE')
 
@@ -1062,9 +1073,12 @@ def _step_thumb(index):
     return off
 
 
-def _thumb_steps(turn):
-    """SSR's two reference images: this step's result and the final model."""
-    return [('This step',turn['last']),('Final',len(S['lesson']['steps'])-1)]
+def _thumb_steps(index):
+    """SSR's two reference images in the navigation panel: the teacher's model
+    when the current turn is complete, and the finished model."""
+    steps=S['lesson']['steps']
+    last=engine.turn_bounds(S['lesson'],min(index,len(steps)-1),S.get('follow_level','FEATURE'))[1]
+    return [('This step',last),('Final',len(steps)-1)]
 
 
 def _draw_turn_card():
@@ -1086,23 +1100,14 @@ def _draw_turn_card():
     notes=[]
     if ok and turn.get('why'):
         w=max(w,min(right-left-20*k,520*k))
-        for line in turn.get('feedback') or []:notes+=_wrap_px(line,w-2*pad-len(_thumb_steps(turn))*94*k,fs,3)
-    tw=84*k;thumbs=_thumb_steps(turn);cap=round(12*k);tblock=len(thumbs)*(tw+gap)
-    w=min(right-left-20*k,w+tblock)
-    h=max(pad*2+bh+((bs+8*k) if status else 0)+(len(notes)*fs*1.35+8*k if notes else 0),pad*2+tw+cap+6*k)
+        for line in turn.get('feedback') or []:notes+=_wrap_px(line,w-2*pad,fs,3)
+    h=pad*2+bh+((bs+8*k) if status else 0)+(len(notes)*fs*1.35+8*k if notes else 0)
     x=left+(right-left-w)/2;y=bottom+24*k
-    for _,index in thumbs:_step_thumb(index)     # render first: an offscreen pass resets the blend state
     gpu.state.blend_set('ALPHA')
     try:
         _card(x,y,w,h,k)
         _rrect(x,y+h-6*k,w,6*k,3*k,(.16,.62,.32,1) if ok else ACCENT)
-        for j,(label,index) in enumerate(thumbs):
-            tx=x+pad+j*(tw+gap);ty=y+h-pad-tw
-            _rrect(tx,ty,tw,tw,6*k,(.93,.94,.96,1))
-            off=_step_thumb(index)
-            if off is not None:_draw_texture(off.texture_color,tx,ty,tw,tw)
-            _font(tx+(tw-_measure(label,cap))/2,ty-cap-4*k,label,cap,(.40,.44,.50,1))
-        lx=x+pad+tblock
+        lx=x+pad
         row=y+h-pad-bh
         _font(lx,row+(bh-ts)/2+3*k,title,ts,INK)
         _font(lx+_measure(title,ts)+14*k,row+(bh-bs)/2+3*k,what,bs,(.30,.34,.40,1))

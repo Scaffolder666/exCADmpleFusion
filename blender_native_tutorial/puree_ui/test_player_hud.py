@@ -20,6 +20,18 @@ class PlayerTests(unittest.TestCase):
         return {'ready':True,'index':0,'overview_text':'A stand holds a phone.',
                 'steps':[{'title':'Support','reasoning':'Stability'},
                          {'title':'Retention','reasoning':'Prevent sliding'}]}
+    def test_step_and_final_thumbnails_in_the_navigation_panel(self):
+        # Sketch-Sketch Revolution: the navigation dialog always shows the
+        # step-complete image and the final image, above the controls.
+        hud=HUD();state=self.state();state['thumbs']=[('This step',3),('Final',9)]
+        _,items,_=hud.layout(1600,1000,state)
+        thumbs=[i for i in items if i['role']=='step_thumb']
+        self.assertEqual([(i['label'],i['entry']['step_index']) for i in thumbs],[('This step',3),('Final',9)])
+        reason=next(i for i in items if i['role']=='reason_card');pills=[i for i in items if i['action']=='FOLLOW']
+        for t in thumbs:
+            self.assertGreaterEqual(t['rect'][1],pills[0]['rect'][1]+pills[0]['rect'][3])     # above the controls
+            self.assertLessEqual(t['rect'][1]+t['rect'][3],reason['rect'][1]+1)                 # below the reasoning
+        self.assertFalse([i for i in hud.layout(1600,1000,self.state())[1] if i['role']=='step_thumb'])
     def test_direct_chapter_click_and_no_repeat(self):
         hud=HUD();state=self.state()
         _,items,_=hud.layout(2300,1500,state)
