@@ -97,7 +97,7 @@ def blend_faces(infos, span):
     out = {}
     for i, d in enumerate(infos):
         if d['kind'] == 'torus' or (d['kind'] == 'cylinder' and d['span'] < math.pi * .99
-                                    and d['radius'] < .2 * span):
+                                    and d['radius'] < .3 * span):   # designers use big soft radii
             out[i] = 'fillet'
     for i, d in enumerate(infos):
         if d['kind'] != 'plane' or _axis_aligned(d['normal']):
@@ -169,6 +169,35 @@ def _normal_near(info, shared):
     loc, dr = info['loc'], info['dir']
     r = p - loc - np.dot(p - loc, dr) * dr
     return r / (np.linalg.norm(r) or 1.)
+
+
+def _blend_volume(info):
+    """Material this blend face adds or removes (quarter-round fillet or chamfer)."""
+    r = info.get('radius') or 0.
+    if not r:       # 45 degree chamfer: face width s along length L removes s^2 L / 4
+        length = max(e.Length() for e in info['face'].Edges())
+        return (info['face'].Area() / length) ** 2 * length / 4
+    length = info['face'].Area() / (r * math.pi / 2)
+    return (1 - math.pi / 4) * r * r * length
+
+
+def remove_blends(body, binfos, idx):
+    """Defeature blend faces, all at once if OCC keeps the volume sensible,
+    else one by one. OCC sometimes fills a whole pocket when asked to remove its
+    corner fillets; such a removal is rejected (the fillet stays in the body)."""
+    def sane(result, faces):
+        if result is None or not result.isValid():
+            return False
+        expected = sum(_blend_volume(binfos[i]) for i in faces)
+        return abs(result.Volume() - body.Volume()) <= 2 * expected + 1e-6 * body.Volume()
+    trial = defeature(body, [binfos[i]['face'] for i in idx])
+    if sane(trial, idx):
+        return trial, list(idx)
+    kept = [i for i in idx if sane(defeature(body, [binfos[i]['face']]), [i])]
+    trial = defeature(body, [binfos[i]['face'] for i in kept]) if kept else None
+    if kept and sane(trial, kept):
+        return trial, kept
+    return body, []
 
 
 def defeature(shape, faces):
@@ -501,6 +530,10 @@ def _build_tray(B, base, t, blend_edges):
                 FILLET_SEGMENTS if kind == 'fillet' else 1)
     blend_edges[:] = [e for e in blend_edges if not any(e is u for u in used)]
     env = cq.Solid.makeBox(*(t['phi'] - t['plo']), pnt=cq.Vector(*t['plo']))
+    if t['outer'] and t['outer'][0][0] == 'fillet' and t['outer'][0][1] > t['wall'] and not t['inner']:
+        # Inset rounds the pocket corners to r_out - wall by itself
+        t['implicit_inner'] = True
+        env = env.fillet(t['outer'][0][1] - t['wall'], [e for e in env.Edges() if abs(e.tangentAt(0).z) > .99])
     _repeated(B, env.intersect(base).Solids(), 'UNION', 'boss')
 
 
@@ -627,10 +660,7 @@ def decompose(path, title=None):
     # Blend faces are found again on the hole-free body (defeaturing makes new faces).
     binfos = [describe(f) for f in body.Faces()]
     bblends = blend_faces(binfos, B.span)
-    base, kept_blends = body, []
-    trial = defeature(body, [binfos[i]['face'] for i in sorted(bblends)])
-    if trial is not None and trial.isValid():
-        base, kept_blends = trial, sorted(bblends)
+    base, kept_blends = remove_blends(body, binfos, sorted(bblends))
 
     # Sharp edges of the blends, in mm (normalized later: the origin may move).
     blend_edges = []
@@ -667,7 +697,7 @@ def decompose(path, title=None):
               'unit': f'1 Blender unit = {1 / B.f:.3g} mm', 'steps': B.steps,
               'source_scale': {'center_mm': B.center.round(5).tolist(), 'mm_per_unit': 1 / B.f},
               'simplified': B.simplified,
-              'not_removed': {'holes': len(holes) - len(kept_holes), 'blends': len(bblends) - len(kept_blends)}}
+              'not_removed': {'holes': len(holes) - len(kept_holes), 'blends': len(bblends) - len(kept_blends) - (4 if tray and tray.get('implicit_inner') else 0)}}
     return lesson, part, B
 
 

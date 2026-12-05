@@ -124,6 +124,31 @@ class RecipeTests(unittest.TestCase):
         with self.assertRaises(ValueError):engine.validate_spec(bad)
 
 
+try:
+    import cadquery as cq
+except ImportError:
+    cq=None
+
+
+@unittest.skipUnless(cq,'needs CadQuery (stepenv)')
+class DesignerPartTests(unittest.TestCase):
+    """Designer parts with big soft radii decompose into Blender habits."""
+    def test_soap_dish_is_a_tray_with_natural_inner_corners(self):
+        import tempfile,decompose
+        L,W,H,wall,floor,r=110.,76.,20.,3.,4.,26.
+        dish=cq.Workplane('XY').box(L,W,H,centered=(True,True,False)).edges('|Z').fillet(r)
+        pocket=cq.Workplane('XY').workplane(offset=floor).box(L-2*wall,W-2*wall,H,centered=(True,True,False)).edges('|Z').fillet(r-wall)
+        with tempfile.TemporaryDirectory() as d:
+            path=d+'/dish.step';cq.exporters.export(dish.cut(pocket),path)
+            lesson=decompose.decompose(path)[0]
+        ops=[(s['group'],s['operator']) for s in lesson['steps']]
+        self.assertEqual(lesson['base'],{'kind':'plane'})
+        self.assertEqual([o for _,o in ops],['transform.resize','mesh.extrude_region_move','mesh.bevel',
+                                            'mesh.inset','mesh.extrude_region_move'])
+        self.assertEqual(lesson['not_removed'],{'holes':0,'blends':0})
+        self.assertFalse(lesson['simplified'])
+
+
 class ComputedPromptTests(unittest.TestCase):
     """The explanation prompt shares the player's teaching rules and forbids geometry edits."""
     def test_prompt(self):
