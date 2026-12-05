@@ -19,6 +19,18 @@ TOOL_IDS={
 AUDIO_TAIL=.4
 
 
+def learner_origin(scene,fallback=None):
+    """Where the teacher is traced: the learner's active mesh object's origin
+    (else the first mesh, else the world origin). Reads only."""
+    try:
+        obj=bpy.context.view_layer.objects.active
+        if obj is None or obj.type!='MESH':
+            obj=next((o for o in scene.objects if o.type=='MESH'),None)
+        if obj is not None:return obj.matrix_world.translation.copy()
+    except (AttributeError,ReferenceError):pass
+    return fallback.copy() if fallback is not None else Vector((0,0,0))
+
+
 class Teacher:
     def __init__(self):
         self.scene=None;self.original=None;self.object=None
@@ -172,21 +184,15 @@ class Teacher:
         self.__init__()
 
     def _place(self,lesson_bounds,area):
+        """Tracing paper (user-approved 2026-12-05): the teacher is drawn on the
+        learner's own model, at its origin, semi-transparent. Reads only."""
         lo,hi=lesson_bounds
         span=max(1.,max(hi[i]-lo[i] for i in range(3)))
-        right=0.;left=0.
-        for obj in self.scene.objects:
-            if obj.type!='MESH':continue
-            try:
-                xs=[(obj.matrix_world @ Vector(v)).x for v in obj.bound_box]
-                right=max(right,max(xs));left=min(left,min(xs))
-            except (ReferenceError,ValueError):pass
-        self.offset=Vector((right-lo[0]+span*.65,0,0))
+        self.offset=learner_origin(self.scene,self.offset)
         if not self.did_frame and bpy.context.mode=='OBJECT':
             view=area.spaces.active.region_3d
-            end=hi[0]+self.offset.x
-            view.view_location=((left+end)/2,(lo[1]+hi[1])/2,(lo[2]+hi[2])/2)
-            view.view_distance=max(view.view_distance,(end-left)*1.65,span*2.8)
+            view.view_location=tuple((lo[i]+hi[i])/2+self.offset[i] for i in range(3))
+            view.view_distance=max(view.view_distance,span*2.2)
         self.did_frame=True
 
     def _display(self,frame,key,bounds,area):

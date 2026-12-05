@@ -327,6 +327,22 @@ class TurnCheckTests(unittest.TestCase):
 
 class GhostTargetTests(unittest.TestCase):
     """Semi-transparent target on the learner's own mesh: draw-only, one turn = one feature."""
+    def test_teacher_is_tracing_paper_on_the_learner_model(self):
+        # User decision 2026-12-05: the teacher's model is always there, semi-transparent,
+        # on the learner's own model (not beside it); drawing only.
+        tree=ast.parse((ROOT/'__init__.py').read_text(encoding='utf8'))
+        fns={n.name:ast.unparse(n) for n in tree.body if isinstance(n,ast.FunctionDef)}
+        draw=fns['_draw_3d']
+        self.assertIn('TRACE_ALPHA',draw)
+        self.assertIn('color_mask_set(False, False, False, False)',draw)       # depth pre-pass: front surface only
+        self.assertIn('teacher.learner_origin',draw)
+        self.assertIn('Matrix.Translation(TEACHER.offset)',fns['_draw_ghost'])
+        self.assertNotIn("turn.get('fit')",fns['_draw_ghost'])
+        src=(ROOT/'teacher.py').read_text(encoding='utf8')
+        place=src[src.index('def _place'):src.index('def _display')]
+        self.assertIn('learner_origin(self.scene',place)
+        origin=src[src.index('def learner_origin'):src.index('class ')]
+        for write in ('.location=','.select_set','mode_set','matrix_world='):self.assertNotIn(write,origin)
     def test_turn_unit_is_the_feature_group(self):
         eng=runpy.run_path(str(ROOT/'engine.py'))
         lesson={'steps':[{'group':'stock'},{'group':'boss1'},{'group':'boss1'},{'group':'hole1'},{}]}

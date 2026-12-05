@@ -1304,7 +1304,7 @@ def _shader():
 
 
 def _reference_point(p):
-    """Teacher geometry is shown beside the learner's objects (Teacher.offset)."""
+    """Teacher geometry is traced on the learner's model (Teacher.offset = its origin)."""
     if TEACHER.scene is not None:return tuple(Vector(p)+TEACHER.offset)
     return tuple(p)
 
@@ -1338,10 +1338,20 @@ def _draw_3d():
         selecting=edit and p['stage']!='TOOL' and (p['stage']!='SELECT' or (phase=='SELECT' and t>.55))
         mesh=_teacher_mesh(frame)
         theme=_blender_theme()
+        if TEACHER.scene is not None:TEACHER.offset=teacher.learner_origin(TEACHER.scene,TEACHER.offset)   # follows the learner's model
         gpu.state.blend_set('ALPHA');gpu.state.depth_test_set('LESS_EQUAL');gpu.state.depth_mask_set(True)
         try:
+            # Tracing paper on top of the learner's model: the teacher's front
+            # surface wins the depth test everywhere (ALWAYS), then one
+            # see-through colour pass shows only that surface.
+            gpu.state.color_mask_set(False,False,False,False)
+            gpu.state.depth_test_set('ALWAYS')
             _draw_shaded(mesh,theme['solid'],theme['light'])
+            gpu.state.depth_test_set('LESS_EQUAL')
+            _draw_shaded(mesh,theme['solid'],theme['light'])     # keep the nearest teacher surface only
+            gpu.state.color_mask_set(True,True,True,True)
             gpu.state.depth_mask_set(False)
+            _draw_shaded(mesh,theme['solid'],theme['light'],TRACE_ALPHA)
             if edit:_batch('TRIS',mesh['all'],theme['face'])
             if selecting:_batch('TRIS',mesh['selected'],theme['face_select'])
             if edit:
@@ -1363,6 +1373,7 @@ def _draw_3d():
                     d=[0.,0.,0.];d['XYZ'.index(axis)]=span*3
                     _batch('LINES',[[c[i]-d[i] for i in range(3)],[c[i]+d[i] for i in range(3)]],blender_look.AXIS_COLORS[axis])
         finally:
+            gpu.state.color_mask_set(True,True,True,True)
             gpu.state.depth_mask_set(True);gpu.state.depth_test_set('NONE');gpu.state.blend_set('NONE')
         try:_draw_ghost(p)
         except (AttributeError,ReferenceError,RuntimeError,IndexError,KeyError) as exc:S['status']='Target overlay: '+str(exc)
@@ -1413,14 +1424,9 @@ def _draw_ghost(p):
     turn=S.get('turn')
     if turn is None or obj is None or obj.type!='MESH' or obj.mode!='EDIT' or S.get('overview_active'):return
     ghost=_ghost(S['lesson'],turn['first'],turn['last'])
-    # Position and rotation only: the target is already at its real size, so
-    # an object-level scale must not enlarge it a second time.
-    loc,rot,_=obj.matrix_world.decompose()
-    m=Matrix.Translation(loc)@rot.to_matrix().to_4x4()
-    fit=turn.get('fit')
-    if fit:   # drawn at the learner's own size and place (as the check compares)
-        center,scale,target=fit
-        m=m@Matrix.Translation(Vector(center))@Matrix.Scale(scale,4)@Matrix.Translation(-Vector(target))
+    # On the traced teacher (same place and size), which already shows the
+    # whole target; only the part this turn builds or cuts is highlighted.
+    m=Matrix.Translation(TEACHER.offset)
     shader=_shader()
     place=tuple(tuple(r) for r in m)
     if ghost.get('place')!=place:   # rebuild only when the object moves
@@ -1433,8 +1439,6 @@ def _draw_ghost(p):
         shader.bind();shader.uniform_float('color',color);batch.draw(shader)
     gpu.state.blend_set('ALPHA');gpu.state.depth_mask_set(False)
     try:
-        gpu.state.depth_test_set('LESS_EQUAL')
-        draw('same',GHOST_FAINT)
         gpu.state.depth_test_set('NONE')      # visible even inside the learner's solid
         draw('changed',GHOST_CHANGE)
         gpu.state.line_width_set(2*_dpi())
@@ -1481,7 +1485,10 @@ def _blender_theme():
     return t
 
 
-def _draw_shaded(mesh,base,light_mode='STUDIO'):
+TRACE_ALPHA=.38      # the teacher's model is always there, semi-transparent (user-approved 2026-12-05)
+
+
+def _draw_shaded(mesh,base,light_mode='STUDIO',alpha=1.):
     """Solid-mode shading approximating Blender's studio light (key light from
     the upper left of the view plus a camera fill); FLAT is unlit."""
     import numpy as np
@@ -1495,7 +1502,7 @@ def _draw_shaded(mesh,base,light_mode='STUDIO'):
         shade=.28+.52*np.abs(n@key)+.22*np.abs(n@eye)
         shade=np.minimum(shade,1.)
     rgb=np.repeat(shade[:,None]*np.array(base,dtype=np.float32),3,axis=0)
-    colors=np.concatenate([rgb,np.ones((len(rgb),1),dtype=np.float32)],axis=1)
+    colors=np.concatenate([rgb,np.full((len(rgb),1),alpha,dtype=np.float32)],axis=1)
     pos=mesh['tris']+np.array(tuple(TEACHER.offset),dtype=np.float32)
     shader=gpu.shader.from_builtin('SMOOTH_COLOR')
     batch=batch_for_shader(shader,'TRIS',{'pos':pos,'color':colors})
