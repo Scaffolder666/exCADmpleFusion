@@ -122,7 +122,7 @@ class PlayerHUD:
         active=state.get('index',0)+1
         # Vertical history timeline of design decisions.
         list_top=row-12
-        bottom_area=152+(22 if state.get('error') else 0)
+        bottom_area=146+(22 if state.get('error') else 0)
         reason_min=126
         pitch=86
         room=list_top-(y+bottom_area+reason_min)
@@ -204,7 +204,6 @@ class PlayerHUD:
         # How much the teacher shows before the learner's turn (user-approved).
         labels=state.get('follow_labels') or {'STEP':'Step','FEATURE':'Feature','CHAPTER':'Decision'}
         level=state.get('follow_level','FEATURE')
-        add('Your turn after each',(x+14,y+138,w-28,16),role='small')
         pw=(w-28-12)/3
         for k,key in enumerate(('STEP','FEATURE','CHAPTER')):
             add(labels.get(key,key.title()),(x+14+k*(pw+6),y+108,pw,28),'FOLLOW',key,selected=key==level,enabled=ready,role='pill')

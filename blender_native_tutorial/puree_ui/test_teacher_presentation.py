@@ -279,7 +279,7 @@ class TurnCheckTests(unittest.TestCase):
         appeared=[(.6/22.5,2.4/22.5)]*20+[(.01,1.2)]*10
         r=self.tc['judge'](appeared,[],[.01]*50,4.)
         self.assertTrue(r['ok'])
-        lines=self.tc['feedback'](r,{'operator':'mesh.inset','args':{'thickness':2.4/22.5},'tool_why':'Even walls print solid.'},22.5,1.)
+        lines=self.tc['feedback'](r,{'operator':'mesh.inset','args':{'thickness':2.4/22.5},'tool_why':'Even walls print solid.'},22.5)
         self.assertIn('0.6 mm',lines[0]);self.assertIn('Inset 2.4 mm',lines[0]);self.assertIn('Even walls',lines[-1])
     def test_exact_copy_reads_as_same(self):
         r=self.tc['judge']([(0.,.1)]*10,[],[0.]*20,4.)
@@ -292,10 +292,17 @@ class TurnCheckTests(unittest.TestCase):
         self.assertEqual(self.tc['judge']([],vanished,[.01]*50,4.)['reason'],'missing')
     def test_wrong_proportions_do_not_pass(self):
         self.assertEqual(self.tc['judge']([],[],[.5]*50,4.)['reason'],'shape')
-    def test_size_difference_is_only_a_note(self):
-        r=self.tc['judge']([],[],[.01]*50,4.)
-        self.assertTrue(r['ok'])
-        self.assertTrue(any('0.5× the teacher' in l for l in self.tc['feedback'](r,{'operator':'mesh.bevel','args':{'offset':.2}},22.5,.5)))
+    def test_size_roughly_the_same_but_not_much_bigger_or_smaller(self):
+        sv=self.tc['size_verdict']
+        self.assertEqual(sv(3.,4.),'ok')                       # 0.75x the teacher as shown
+        self.assertEqual(sv(.09,4.,.09),'ok')                  # real size: 90 mm typed in metres
+        self.assertEqual(sv(1.,4.,.09),'smaller')
+        self.assertEqual(sv(90.,4.,.09),'bigger')              # "90" typed without a unit
+    def test_score_and_details_only_on_request(self):
+        r=self.tc['judge']([(.027,.107)]*20,[],[.0116]*50,4.)
+        self.assertEqual(self.tc['score'](r),90)
+        lines=self.tc['feedback'](r,{'operator':'mesh.inset','args':{'thickness':2.4/22.5}},22.5)
+        self.assertEqual(len(lines),1)                         # no reason given -> no reason line
 
 class GhostTargetTests(unittest.TestCase):
     """Semi-transparent target on the learner's own mesh: draw-only, one turn = one feature."""

@@ -859,10 +859,9 @@ def _acknowledge_guide():
 # chosen by the learner), then waits. The target appears on the learner's own
 # mesh and their mesh is compared, read-only, with the turn's result.
 TURN_CHECK_INTERVAL=.7
-TURN_OK_SECONDS=1.4        # check mark alone
-TURN_FEEDBACK_SECONDS=6.   # check mark with the comparison to the teacher's choice
+TURN_OK_SECONDS=2.5        # check mark and score; held while "Why?" is open
 TURN_SAMPLES=600
-FOLLOW_LABELS={'STEP':'Step','FEATURE':'Feature','CHAPTER':'Decision'}
+FOLLOW_LABELS={'STEP':'Each step','FEATURE':'Each feature','CHAPTER':'Each decision'}
 _TARGET_CACHE={}
 
 
@@ -879,14 +878,14 @@ def _maybe_start_turn(index,now):
 def _turn_tick(now):
     turn=S['turn'];S['last_tick']=now
     if turn['ok_at']:
-        if now-turn['ok_at']>=(TURN_FEEDBACK_SECONDS if turn.get('feedback') else TURN_OK_SECONDS):
+        if not turn.get('why') and now-turn['ok_at']>=TURN_OK_SECONDS:
             S['turn_passed']=turn['last'];S['turn']=None
         return
     if now<turn['next_check']:return
     turn['next_check']=now+TURN_CHECK_INTERVAL
-    try:turn['state'],turn['feedback']=_check_turn(turn['first'],turn['last'])
+    try:turn['state'],turn['score'],turn['feedback']=_check_turn(turn['first'],turn['last'])
     except Exception as exc:
-        turn['state'],turn['feedback']='error',[];S['status']='Turn check: '+str(exc)
+        turn['state'],turn['score'],turn['feedback']='error',None,[];S['status']='Turn check: '+str(exc)
     if turn['state']=='match':turn['ok_at']=now
 
 
@@ -895,6 +894,8 @@ def _turn_action(action):
     if not turn:return
     if action=='TURN_REPLAY':
         _time_set(engine.step_start(S['lesson'],turn['first']));_play()
+    elif action=='TURN_WHY':
+        turn['why']=not turn.get('why')
     elif action=='TURN_SKIP':
         S['turn_passed']=turn['last'];S['turn']=None
         S['playing']=True;S['last_tick']=time.monotonic()
@@ -949,14 +950,17 @@ def _check_turn(first,last):
     numbers (turn_check). Reads only."""
     win,_,_=_learner_window()
     obj=win.view_layer.objects.active if win else None
-    if obj is None or obj.type!='MESH':return 'no_mesh',[]
+    if obj is None or obj.type!='MESH':return 'no_mesh',None,[]
     verts,faces=_learner_points(obj)
-    if not faces or len(faces)>40000:return 'shape',[]
+    if not faces or len(faces)>40000:return 'shape',None,[]
     from mathutils.bvhtree import BVHTree
     t=_turn_target(first,last)
     lo=[min(v[i] for v in verts) for i in range(3)];hi=[max(v[i] for v in verts) for i in range(3)]
     span=max(h-l for h,l in zip(hi,lo))
-    if span<=1e-9:return 'shape',[]
+    if span<=1e-9:return 'shape',None,[]
+    mm=(S['lesson'].get('source_scale') or {}).get('mm_per_unit')
+    size=turn_check.size_verdict(span,_turn_target(first,last)['span'],_turn_target(first,last)['span']*mm/1000 if mm else None)
+    if size!='ok':return size,None,[]
     center=Vector([(h+l)/2 for h,l in zip(hi,lo)]);k=t['span']/span
     if S.get('turn'):S['turn']['fit']=(tuple(center),1/k,tuple(t['center']))   # overlay follows the learner's size
     mapped=[(v-center)*k+t['center'] for v in verts]
@@ -970,8 +974,7 @@ def _check_turn(first,last):
     result=turn_check.judge(appeared,vanished,both,t['span'])
     steps=S['lesson']['steps']
     key=next((st for st in steps[first:last+1] if st.get('teaching',{}).get('emphasis')=='key'),steps[last])
-    mm=(S['lesson'].get('source_scale') or {}).get('mm_per_unit')
-    return result['reason'],turn_check.feedback(result,key,mm,1/k)
+    return result['reason'],turn_check.score(result),turn_check.feedback(result,key,mm)
 
 
 def _turn_text(turn):
@@ -989,53 +992,55 @@ def _turn_text(turn):
     return str(key.get('title') or steps[turn['first']].get('group') or 'This feature')
 
 
-TURN_STATUS={'waiting':'Try it on your own mesh; exact numbers are up to you.',
-             'missing':'The blue part is not there yet.',
-             'shape':'Overall proportions differ; compare with the faint outline.',
-             'no_mesh':'Select your own mesh to compare.','error':'Could not compare; use Skip.',
-             'match':'✓  You made the design move.'}
+TURN_STATUS={'waiting':'','missing':'Blue part not there yet','shape':'Shape differs',
+             'bigger':'Much bigger than the teacher’s','smaller':'Much smaller than the teacher’s',
+             'no_mesh':'Select your mesh','error':'Could not compare'}
 
 
 def _draw_turn_card():
-    """'Your turn' card with Replay and Skip, bottom centre of the view."""
+    """'Your turn · step' with Replay and Skip; after a match only a check mark
+    and score. How close to the teacher and why sit behind "Why?" (progressive
+    disclosure, as in Sketch-Sketch Revolution)."""
     S['turn_buttons']={}
     turn=S.get('turn')
     if not turn or not S['lesson']:return
     ctx=bpy.context;k=_k();left,bottom,right,top=_usable_window(ctx)
-    title='Your turn';what=_turn_text(turn)
-    status=TURN_STATUS['match'] if turn['ok_at'] else TURN_STATUS.get(turn['state'],TURN_STATUS['waiting'])
-    ts=round(24*k);bs=round(17*k);fs=round(15*k);pad=20*k;bh=40*k;gap=12*k
     ok=bool(turn['ok_at'])
-    labels=(('TURN_REPLAY','↺  Replay'),('TURN_SKIP','Next  ›' if ok else 'Skip  ›'))
-    bws=[_measure(l,bs)+36*k for _,l in labels]
-    w=min(right-left-20*k,max(560*k,_measure(what,bs),_measure(status,bs),_measure(title,ts)+sum(bws)+gap*2+40*k)+2*pad)
+    title='Your turn';what=_turn_text(turn)
+    status=(f"✓  {turn['score']}% match" if turn.get('score') is not None else '✓') if ok else TURN_STATUS.get(turn['state'],'')
+    ts=round(22*k);bs=round(17*k);fs=round(15*k);pad=18*k;bh=38*k;gap=10*k
+    labels=[('TURN_REPLAY','↺')]+([('TURN_WHY','Why?')] if ok and turn.get('feedback') else [])+[('TURN_SKIP','Next  ›' if ok else 'Skip  ›')]
+    bws=[max(bh,_measure(l,bs)+30*k) for _,l in labels]
+    head=_measure(title,ts)+14*k+_measure(what,bs)
+    w=min(right-left-20*k,head+sum(bws)+gap*len(bws)+2*pad+20*k)
     notes=[]
-    for line in turn.get('feedback') or []:
-        notes+=_wrap_px(line,w-2*pad,fs,3)
-    h=pad*2+ts+bs*2+18*k+(len(notes)*fs*1.35+8*k if notes else 0)
+    if ok and turn.get('why'):
+        w=max(w,min(right-left-20*k,520*k))
+        for line in turn.get('feedback') or []:notes+=_wrap_px(line,w-2*pad,fs,3)
+    h=pad*2+bh+((bs+8*k) if status else 0)+(len(notes)*fs*1.35+8*k if notes else 0)
     x=left+(right-left-w)/2;y=bottom+24*k
     gpu.state.blend_set('ALPHA')
     try:
         _card(x,y,w,h,k)
-        _rrect(x,y+h-7*k,w,7*k,3*k,(.16,.62,.32,1) if ok else ACCENT)
-        _font(x+pad,y+h-pad-ts,title,ts,INK)
+        _rrect(x,y+h-6*k,w,6*k,3*k,(.16,.62,.32,1) if ok else ACCENT)
+        row=y+h-pad-bh
+        _font(x+pad,row+(bh-ts)/2+3*k,title,ts,INK)
+        _font(x+pad+_measure(title,ts)+14*k,row+(bh-bs)/2+3*k,what,bs,(.30,.34,.40,1))
         base=y+pad
         for line in reversed(notes):
             _font(x+pad,base,line,fs,(.30,.34,.40,1));base+=fs*1.35
         if notes:base+=8*k
-        _font(x+pad,base+bs+8*k,what,bs,(.30,.34,.40,1))
-        _font(x+pad,base,status,bs,(.16,.55,.28,1) if ok else ACCENT)
+        if status:_font(x+pad,base,status,bs,(.16,.55,.28,1) if ok else ACCENT)
         bx=x+w-pad
         for (action,label),bw in reversed(list(zip(labels,bws))):
-            bx-=bw;rect=(bx,y+h-pad-bh+4*k,bw,bh)
+            bx-=bw;rect=(bx,row,bw,bh)
             primary=action=='TURN_SKIP'
             if not primary:_rrect(rect[0]-1.5*k,rect[1]-1.5*k,bw+3*k,bh+3*k,bh/2+1.5*k,(.30,.39,.47,1))
             _rrect(*rect,bh/2,ACCENT if primary else (1,1,1,1))
-            _font(rect[0]+18*k,rect[1]+(bh-bs)/2+3*k,label,bs,(1,1,1,1) if primary else (.30,.39,.47,1))
+            _font(rect[0]+(bw-_measure(label,bs))/2,rect[1]+(bh-bs)/2+3*k,label,bs,(1,1,1,1) if primary else (.30,.39,.47,1))
             S['turn_buttons'][action]=rect
             bx-=gap
     finally:gpu.state.blend_set('NONE')
-
 
 def _learner_window():
     found=TEACHER.target(S['window_id'],S['area_id']) if S['window_id'] else None
@@ -1171,7 +1176,7 @@ def _hud_action(context,area,region,action,value):
             if S.get('studio_player'):
                 area.spaces.active.show_region_ui=True
                 S['studio_player']=False
-        elif action in ('TURN_REPLAY','TURN_SKIP'):
+        elif action in ('TURN_REPLAY','TURN_SKIP','TURN_WHY'):
             _turn_action(action)
         elif action=='FOLLOW' and value in engine.FOLLOW_LEVELS:
             S['follow_level']=value

@@ -9,12 +9,13 @@ then two questions decide:
 Differences from the teacher's values are returned as feedback, never as a
 reason to stop the learner.
 """
+import math
 
 NEAR = .004          # fraction of the part size: below this a surface did not change
 LOCAL_SHARE = .7     # share of samples that must show the design move
 MEAN_MAX = .03       # mean surface distance, fraction of size
 P90_MAX = .08        # 90th percentile surface distance, fraction of size
-SCALE_NOTE = .05     # mention a size difference above 5 %
+SIZE_RANGE = 1.5     # "about the same size": within 1/1.5 .. 1.5 x
 
 
 def judge(appeared, vanished, global_d, span):
@@ -35,6 +36,24 @@ def judge(appeared, vanished, global_d, span):
         return dict(result, ok=False, reason='shape')
     result['deviation'] = max((dl for dl, db in appeared if db > tiny), default=0.)
     return dict(result, ok=True, reason='match')
+
+
+def size_verdict(learner_span, teacher_span, real_span=None):
+    """'ok' when the learner's model is roughly the teacher's size, either as
+    shown (Blender units) or real (metres); else 'bigger' / 'smaller'."""
+    refs = [r for r in (teacher_span, real_span) if r]
+    if not learner_span or not refs:
+        return 'ok'
+    ratios = [learner_span / r for r in refs]
+    if any(1 / SIZE_RANGE <= q <= SIZE_RANGE for q in ratios):
+        return 'ok'
+    nearest = min(ratios, key=lambda q: abs(math.log(q)))
+    return 'bigger' if nearest > 1 else 'smaller'
+
+
+def score(result):
+    """Match percentage, as in Sketch-Sketch Revolution's stroke score."""
+    return max(0, min(100, round(100 * (1 - result.get('mean', 0.) / MEAN_MAX))))
 
 
 def _fmt(x, mm):
@@ -61,8 +80,9 @@ def teacher_value(step, mm=None):
     return str(step.get('tool') or step.get('title') or 'this step')
 
 
-def feedback(result, step, mm=None, scale_ratio=1.):
-    """Lines comparing the learner's attempt with the teacher's choice."""
+def feedback(result, step, mm=None):
+    """Details behind "Why?": how close to the teacher, the teacher's value
+    and reason. Shown only when the learner asks."""
     lines = []
     if result.get('ok'):
         dev = result.get('deviation', 0.)
@@ -73,8 +93,6 @@ def feedback(result, step, mm=None, scale_ratio=1.):
             lines.append(f"Within about {dev * mm:.2g} mm of the teacher's result ({value}).")
         else:
             lines.append(f"Close to the teacher's result ({value}).")
-    if abs(scale_ratio - 1) > SCALE_NOTE:
-        lines.append(f"Your model is {scale_ratio:.3g}× the teacher's size; the shape is what counts.")
-    if result.get('ok') and step.get('tool_why'):
-        lines.append("Teacher's reason: " + str(step['tool_why']))
+        if step.get('tool_why'):
+            lines.append("Teacher's reason: " + str(step['tool_why']))
     return lines
