@@ -35,7 +35,7 @@ from bpy.props import FloatProperty
 from gpu_extras.batch import batch_for_shader
 from bpy_extras.view3d_utils import location_3d_to_region_2d
 from mathutils import Matrix, Vector
-from . import engine, viewport_hud, teacher, guidance, teaching, attention, camera, blender_look
+from . import engine, viewport_hud, teacher, guidance, teaching, attention, camera, blender_look, turn_check
 TOUR=guidance.Tour()
 TEACHER=teacher.Teacher()
 
@@ -858,9 +858,10 @@ def _acknowledge_guide():
 # The teacher demonstrates one turn (an operation, a feature or a decision,
 # chosen by the learner), then waits. The target appears on the learner's own
 # mesh and their mesh is compared, read-only, with the turn's result.
-TURN_TOLERANCE=.012        # fraction of the part size
 TURN_CHECK_INTERVAL=.7
-TURN_OK_SECONDS=1.4
+TURN_OK_SECONDS=1.4        # check mark alone
+TURN_FEEDBACK_SECONDS=6.   # check mark with the comparison to the teacher's choice
+TURN_SAMPLES=600
 FOLLOW_LABELS={'STEP':'Step','FEATURE':'Feature','CHAPTER':'Decision'}
 _TARGET_CACHE={}
 
@@ -878,14 +879,14 @@ def _maybe_start_turn(index,now):
 def _turn_tick(now):
     turn=S['turn'];S['last_tick']=now
     if turn['ok_at']:
-        if now-turn['ok_at']>=TURN_OK_SECONDS:
+        if now-turn['ok_at']>=(TURN_FEEDBACK_SECONDS if turn.get('feedback') else TURN_OK_SECONDS):
             S['turn_passed']=turn['last'];S['turn']=None
         return
     if now<turn['next_check']:return
     turn['next_check']=now+TURN_CHECK_INTERVAL
-    try:turn['state']=_check_turn(turn['last'])
+    try:turn['state'],turn['feedback']=_check_turn(turn['first'],turn['last'])
     except Exception as exc:
-        turn['state']='error';S['status']='Turn check: '+str(exc)
+        turn['state'],turn['feedback']='error',[];S['status']='Turn check: '+str(exc)
     if turn['state']=='match':turn['ok_at']=now
 
 
@@ -899,19 +900,31 @@ def _turn_action(action):
         S['playing']=True;S['last_tick']=time.monotonic()
 
 
-def _turn_target(last):
-    key=(id(S['lesson']),last)
+def _tri_samples(frame,limit=TURN_SAMPLES):
+    vs=[Vector(v) for v in frame['vertices']]
+    tris=frame.get('triangles') or [f[:3] for f in frame['faces']]
+    return vs,[(vs[a]+vs[b]+vs[c])/3 for a,b,c in tris[::max(1,len(tris)//limit)]]
+
+
+def _turn_target(first,last):
+    """Result and starting shape of a turn, with samples of the surfaces the
+    turn creates (appeared) and removes (vanished). Cached."""
+    key=(id(S['lesson']),first,last)
     if _TARGET_CACHE.get('key')!=key:
         from mathutils.bvhtree import BVHTree
-        frame=S['lesson']['steps'][last]['frames'][-1]
-        vs=[Vector(v) for v in frame['vertices']]
-        tris=frame.get('triangles') or [f[:3] for f in frame['faces']]
-        span=max(max(v[i] for v in vs)-min(v[i] for v in vs) for i in range(3))
-        stride=max(1,len(tris)//1500)
+        after=S['lesson']['steps'][last]['frames'][-1];before=S['lesson']['steps'][first]['frames'][0]
+        avs,asamples=_tri_samples(after,4000);bvs,bsamples=_tri_samples(before,4000)
+        atree=BVHTree.FromPolygons(avs,[list(f) for f in after['faces']])
+        btree=BVHTree.FromPolygons(bvs,[list(f) for f in before['faces']])
+        lo=[min(v[i] for v in avs) for i in range(3)];hi=[max(v[i] for v in avs) for i in range(3)]
+        span=max(h-l for h,l in zip(hi,lo));tiny=turn_check.NEAR*span
+        appeared=[q for q in asamples if (btree.find_nearest(q)[3] or 0)>tiny]
+        vanished=[q for q in bsamples if (atree.find_nearest(q)[3] or 0)>tiny]
+        thin=lambda pts:pts[::max(1,len(pts)//TURN_SAMPLES)]
         _TARGET_CACHE.clear()
-        _TARGET_CACHE.update(key=key,tree=BVHTree.FromPolygons(vs,[list(f) for f in frame['faces']]),
-                             samples=[(vs[a]+vs[b]+vs[c])/3 for a,b,c in tris[::stride]],
-                             tol=max(1e-4,TURN_TOLERANCE*span))
+        _TARGET_CACHE.update(key=key,after=atree,before=btree,span=span,
+                             center=Vector([(h+l)/2 for h,l in zip(hi,lo)]),
+                             samples=thin(asamples),appeared=thin(appeared),vanished=thin(vanished))
     return _TARGET_CACHE
 
 
@@ -930,23 +943,35 @@ def _learner_points(obj):
     return [Vector((c.x*scale.x,c.y*scale.y,c.z*scale.z)) for c in cos],faces
 
 
-def _check_turn(last):
-    """'match' when the learner's active mesh has the turn's result shape
-    (both surfaces within tolerance of each other), else why not."""
+def _check_turn(first,last):
+    """(state, feedback lines). The learner's active mesh is brought to the
+    teacher's size and position, then judged on the design move, not on exact
+    numbers (turn_check). Reads only."""
     win,_,_=_learner_window()
     obj=win.view_layer.objects.active if win else None
-    if obj is None or obj.type!='MESH':return 'no_mesh'
+    if obj is None or obj.type!='MESH':return 'no_mesh',[]
     verts,faces=_learner_points(obj)
-    if not faces or len(faces)>40000:return 'differs'
+    if not faces or len(faces)>40000:return 'shape',[]
     from mathutils.bvhtree import BVHTree
-    target=_turn_target(last);mine=BVHTree.FromPolygons(verts,faces);tol=target['tol']
-    for q in target['samples']:
-        hit=mine.find_nearest(q)
-        if hit[0] is None or hit[3]>tol:return 'differs'
-    for v in verts[::max(1,len(verts)//1500)]:
-        hit=target['tree'].find_nearest(v)
-        if hit[0] is None or hit[3]>tol:return 'differs'
-    return 'match'
+    t=_turn_target(first,last)
+    lo=[min(v[i] for v in verts) for i in range(3)];hi=[max(v[i] for v in verts) for i in range(3)]
+    span=max(h-l for h,l in zip(hi,lo))
+    if span<=1e-9:return 'shape',[]
+    center=Vector([(h+l)/2 for h,l in zip(hi,lo)]);k=t['span']/span
+    if S.get('turn'):S['turn']['fit']=(tuple(center),1/k,tuple(t['center']))   # overlay follows the learner's size
+    mapped=[(v-center)*k+t['center'] for v in verts]
+    mine=BVHTree.FromPolygons(mapped,faces)
+    def d(tree,q):
+        hit=tree.find_nearest(q)
+        return hit[3] if hit[0] is not None else float('inf')
+    appeared=[(d(mine,q),d(t['before'],q)) for q in t['appeared']]
+    vanished=[(d(mine,q),d(t['after'],q)) for q in t['vanished']]
+    both=[d(mine,q) for q in t['samples']]+[d(t['after'],v) for v in mapped[::max(1,len(mapped)//TURN_SAMPLES)]]
+    result=turn_check.judge(appeared,vanished,both,t['span'])
+    steps=S['lesson']['steps']
+    key=next((st for st in steps[first:last+1] if st.get('teaching',{}).get('emphasis')=='key'),steps[last])
+    mm=(S['lesson'].get('source_scale') or {}).get('mm_per_unit')
+    return result['reason'],turn_check.feedback(result,key,mm,1/k)
 
 
 def _turn_text(turn):
@@ -964,9 +989,11 @@ def _turn_text(turn):
     return str(key.get('title') or steps[turn['first']].get('group') or 'This feature')
 
 
-TURN_STATUS={'waiting':'Build it on your own mesh.','differs':'Not matching yet; keep going.',
+TURN_STATUS={'waiting':'Try it on your own mesh; exact numbers are up to you.',
+             'missing':'The blue part is not there yet.',
+             'shape':'Overall proportions differ; compare with the faint outline.',
              'no_mesh':'Select your own mesh to compare.','error':'Could not compare; use Skip.',
-             'match':'✓  Matches. Next demonstration…'}
+             'match':'✓  You made the design move.'}
 
 
 def _draw_turn_card():
@@ -977,20 +1004,27 @@ def _draw_turn_card():
     ctx=bpy.context;k=_k();left,bottom,right,top=_usable_window(ctx)
     title='Your turn';what=_turn_text(turn)
     status=TURN_STATUS['match'] if turn['ok_at'] else TURN_STATUS.get(turn['state'],TURN_STATUS['waiting'])
-    ts=round(24*k);bs=round(17*k);pad=20*k;bh=40*k;gap=12*k
-    labels=(('TURN_REPLAY','↺  Replay'),('TURN_SKIP','Skip  ›'))
-    bws=[_measure(l,bs)+36*k for _,l in labels]
-    w=min(right-left-20*k,max(_measure(what,bs),_measure(status,bs),_measure(title,ts)+sum(bws)+gap*2+40*k)+2*pad)
-    h=pad*2+ts+bs*2+18*k
-    x=left+(right-left-w)/2;y=bottom+24*k
+    ts=round(24*k);bs=round(17*k);fs=round(15*k);pad=20*k;bh=40*k;gap=12*k
     ok=bool(turn['ok_at'])
+    labels=(('TURN_REPLAY','↺  Replay'),('TURN_SKIP','Next  ›' if ok else 'Skip  ›'))
+    bws=[_measure(l,bs)+36*k for _,l in labels]
+    w=min(right-left-20*k,max(560*k,_measure(what,bs),_measure(status,bs),_measure(title,ts)+sum(bws)+gap*2+40*k)+2*pad)
+    notes=[]
+    for line in turn.get('feedback') or []:
+        notes+=_wrap_px(line,w-2*pad,fs,3)
+    h=pad*2+ts+bs*2+18*k+(len(notes)*fs*1.35+8*k if notes else 0)
+    x=left+(right-left-w)/2;y=bottom+24*k
     gpu.state.blend_set('ALPHA')
     try:
         _card(x,y,w,h,k)
         _rrect(x,y+h-7*k,w,7*k,3*k,(.16,.62,.32,1) if ok else ACCENT)
         _font(x+pad,y+h-pad-ts,title,ts,INK)
-        _font(x+pad,y+pad+bs+8*k,what,bs,(.30,.34,.40,1))
-        _font(x+pad,y+pad,status,bs,(.16,.55,.28,1) if ok else ACCENT)
+        base=y+pad
+        for line in reversed(notes):
+            _font(x+pad,base,line,fs,(.30,.34,.40,1));base+=fs*1.35
+        if notes:base+=8*k
+        _font(x+pad,base+bs+8*k,what,bs,(.30,.34,.40,1))
+        _font(x+pad,base,status,bs,(.16,.55,.28,1) if ok else ACCENT)
         bx=x+w-pad
         for (action,label),bw in reversed(list(zip(labels,bws))):
             bx-=bw;rect=(bx,y+h-pad-bh+4*k,bw,bh)
@@ -1296,6 +1330,10 @@ def _draw_ghost(p):
     # an object-level scale must not enlarge it a second time.
     loc,rot,_=obj.matrix_world.decompose()
     m=Matrix.Translation(loc)@rot.to_matrix().to_4x4()
+    fit=turn.get('fit')
+    if fit:   # drawn at the learner's own size and place (as the check compares)
+        center,scale,target=fit
+        m=m@Matrix.Translation(Vector(center))@Matrix.Scale(scale,4)@Matrix.Translation(-Vector(target))
     shader=_shader()
     place=tuple(tuple(r) for r in m)
     if ghost.get('place')!=place:   # rebuild only when the object moves

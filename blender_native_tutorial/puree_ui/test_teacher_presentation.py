@@ -270,6 +270,33 @@ class TurnTakingTests(unittest.TestCase):
         self.assertLess(self.fns['_tick'].index('advance_with_voice'),self.fns['_tick'].index('_maybe_start_turn'))
         self.assertIn("S.get('turn_passed') == last",self.fns['_maybe_start_turn'])
 
+class TurnCheckTests(unittest.TestCase):
+    """The learner's attempt at the design move passes; exact numbers only give feedback."""
+    def setUp(self):
+        self.tc=runpy.run_path(str(ROOT/'turn_check.py'))
+    def test_other_wall_thickness_still_passes(self):
+        # inner wall 0.6 mm away from the teacher's (2.4 mm wall, 4-unit part, 22.5 mm/unit)
+        appeared=[(.6/22.5,2.4/22.5)]*20+[(.01,1.2)]*10
+        r=self.tc['judge'](appeared,[],[.01]*50,4.)
+        self.assertTrue(r['ok'])
+        lines=self.tc['feedback'](r,{'operator':'mesh.inset','args':{'thickness':2.4/22.5},'tool_why':'Even walls print solid.'},22.5,1.)
+        self.assertIn('0.6 mm',lines[0]);self.assertIn('Inset 2.4 mm',lines[0]);self.assertIn('Even walls',lines[-1])
+    def test_exact_copy_reads_as_same(self):
+        r=self.tc['judge']([(0.,.1)]*10,[],[0.]*20,4.)
+        self.assertEqual(self.tc['feedback'](r,{'operator':'mesh.extrude_region_move','args':{'distance':1.333}},22.5)[0],"Same as the teacher's result (Extrude 30 mm).")
+    def test_missing_design_move_does_not_pass(self):
+        appeared=[(.5,.5)]*30          # learner surface where the start shape was
+        self.assertEqual(self.tc['judge'](appeared,[],[.01]*50,4.)['reason'],'missing')
+    def test_boolean_not_run_does_not_pass(self):
+        vanished=[(0.,.2)]*30          # the cutter is still there
+        self.assertEqual(self.tc['judge']([],vanished,[.01]*50,4.)['reason'],'missing')
+    def test_wrong_proportions_do_not_pass(self):
+        self.assertEqual(self.tc['judge']([],[],[.5]*50,4.)['reason'],'shape')
+    def test_size_difference_is_only_a_note(self):
+        r=self.tc['judge']([],[],[.01]*50,4.)
+        self.assertTrue(r['ok'])
+        self.assertTrue(any('0.5× the teacher' in l for l in self.tc['feedback'](r,{'operator':'mesh.bevel','args':{'offset':.2}},22.5,.5)))
+
 class GhostTargetTests(unittest.TestCase):
     """Semi-transparent target on the learner's own mesh: draw-only, one turn = one feature."""
     def test_turn_unit_is_the_feature_group(self):

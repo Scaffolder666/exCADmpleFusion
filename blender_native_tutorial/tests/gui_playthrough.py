@@ -80,7 +80,10 @@ def step():
                     with bpy.context.temp_override(window=win, area=area, region=region):bpy.ops.object.mode_set(mode='OBJECT')
                 mesh = bpy.data.meshes.new('learner built turn');mesh.from_pydata(frame['vertices'], [], frame['faces']);mesh.update()
                 obj.data = mesh;mark['built'] = time.monotonic();return .3
-            if mark.get('built'):
+            if mark.get('built') and not state.get('checked'):
+                if turn['ok_at']:
+                    state['checked'] = True;log('auto-check accepted the learner\'s turn:', turn.get('feedback'))
+                    nt._hud_action(bpy.context, area, region, 'TURN_SKIP', None);return .3    # Next
                 if time.monotonic()-mark['built'] > 6.:return finish(False, 'auto-check did not accept the built turn: '+str(turn['state']))
                 return .3
             if state['turns'] == 2 and not state.get('replayed'):
@@ -89,8 +92,6 @@ def step():
                 if S.get('turn') or S['elapsed'] > nt.engine.step_start(S['lesson'], turn['first'])+.5:return finish(False, 'Replay did not rewind the turn')
                 mark.clear();return .3
             nt._hud_action(bpy.context, area, region, 'TURN_SKIP', None);return .3
-        if state.get('turns', 0) and state.get('turn_mark', {}).get('built') and not state.get('checked'):
-            state['checked'] = True;log('auto-check accepted the learner\'s turn')
         if nt.TOUR.waiting and S.get('callout_more') and state['tips'] < 2 and not S.get('card_more'):
             nt._hud_action(bpy.context, area, region, 'TIP', None);state['tips'] += 1;return .3
         if nt.TOUR.waiting:

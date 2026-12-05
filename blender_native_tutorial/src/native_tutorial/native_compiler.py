@@ -391,6 +391,10 @@ def compile_lesson(spec_path,output_path):
         _prepare_illustrations(spec,spec_path)
         result['decisions']=spec['decisions']
     if 'overview' in spec:result['overview']=spec['overview']
+    scale=spec.get('source_scale')
+    if isinstance(scale,dict) and isinstance(scale.get('mm_per_unit'),(int,float)) and scale['mm_per_unit']>0:
+        # Real millimetres for the learner's turn feedback.
+        result['source_scale']={'mm_per_unit':float(scale['mm_per_unit'])}
     destination=Path(output_path).resolve()
     destination.parent.mkdir(parents=True,exist_ok=True)
     part=destination.with_name(destination.name+'.pending')
