@@ -49,6 +49,14 @@ class LookTests(unittest.TestCase):
         self.assertEqual(rows['Segments'],'4')
         rot=dict(look['redo_rows']({'operator':'transform.rotate','args':{'angle':math.pi/2,'orient_axis':'X'}}))
         self.assertEqual(rot['Angle'],'90.0°')
+    def test_lengths_shown_in_mm_when_the_scale_is_known(self):
+        look['MM'][0]=25.
+        try:
+            self.assertIn('D: 30.00 mm',look['header_text'](self.STEP,.5))
+            self.assertEqual(dict(look['redo_rows'](self.STEP))['Z'],'60 mm')
+            self.assertIn('Scale X: 2.0000',look['header_text']({'operator':'transform.resize','args':{'value':[2.,1.,1.]}},1))  # a factor, no unit
+        finally:
+            look['MM'][0]=None
     def test_select_modes(self):
         self.assertEqual(look['select_mode']('highest_edges'),'EDGE')
         self.assertEqual(look['select_mode']('top_face'),'FACE')
@@ -209,8 +217,13 @@ class GenerationPromptTests(unittest.TestCase):
         for rule in ('already know general 3D modeling','Never introduce or explain generic transforms',
                      'tool_why','compared with an alternative','do NOT write TOOL-phase beats',
                      'PROGRESSIVE DISCLOSURE','"tip"','"how"','shown verbatim','ILLUSTRATIONS',
-                     'Do not narrate these mechanics','fabrication','Shift+A'):
+                     'Do not narrate these mechanics','fabrication','Shift+A','Concept button'):
             self.assertIn(rule,src,rule)
+    def test_concept_picture_only_on_request(self):
+        src=(ROOT/'__init__.py').read_text(encoding='utf8')
+        self.assertIn("concept_button=bool(beat.get('image'))",src)        # button only when there is one
+        self.assertIn("if beat.get('image') and S.get('card_concept') else None",src)   # picture on request
+        self.assertIn("S['card_concept']=False;S['card_more_cue']=cue",src)              # closed again on the next cue
 
 class ChapterOpeningTests(unittest.TestCase):
     """One thing at a time: chapter line (spoken = shown), then Tab, then the tool card."""
@@ -304,9 +317,11 @@ class TurnCheckTests(unittest.TestCase):
         self.assertEqual(self.tc['state'](missing,'smaller'),'missing')
         self.assertEqual(self.tc['state'](match,'smaller'),'smaller')
         self.assertEqual(self.tc['state'](match,'ok'),'match')
-    def test_score_and_details_only_on_request(self):
+    def test_no_score_on_the_card_details_only_on_request(self):
+        src=(ROOT/'__init__.py').read_text(encoding='utf8')
+        self.assertNotIn('% match',src)                        # user decision: no score
+        self.assertIn("'✓  Done' if ok",src)
         r=self.tc['judge']([(.027,.107)]*20,[],[.0116]*50,4.)
-        self.assertEqual(self.tc['score'](r),90)
         lines=self.tc['feedback'](r,{'operator':'mesh.inset','args':{'thickness':2.4/22.5}},22.5)
         self.assertEqual(len(lines),1)                         # no reason given -> no reason line
 

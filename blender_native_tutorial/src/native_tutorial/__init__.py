@@ -569,6 +569,7 @@ def _draw_teacher_gesture():
     No OS cursor movement, clicks, or keyboard events are sent. The learner
     can work independently while the reference shows select/drag/confirm.
     """
+    _lesson_mm()
     if not S['playing'] or not S['lesson'] or S.get('overview_active') or S.get('chapter_intro') or not getattr(TEACHER,'frame',None):return
     ctx=bpy.context;region=ctx.region
     p=engine.position(S['lesson'],S['elapsed']);step=p['step'];stage=p['stage']
@@ -619,12 +620,12 @@ def _draw_teacher_gesture():
         if op=='mesh.extrude_region_move':
             z=project([engine.selected_centroid(first)[0],engine.selected_centroid(first)[1],engine.selected_centroid(first)[2]+float(args['distance'])])
             if z is not None:pos=start.lerp(z,t)
-            label='Drag / extrude  '+format(float(args['distance']),'.3g')
+            label='Drag / extrude  '+blender_look._len(args['distance'],'g')
         elif op=='mesh.bevel':
-            pos=targets[0]+Vector((t*35,-t*25));label='Drag / bevel  '+str(args.get('offset',''))
+            pos=targets[0]+Vector((t*35,-t*25));label='Drag / bevel  '+blender_look._len(args.get('offset',0),'g')
         elif op=='mesh.inset':
             pos=targets[0].lerp(start,t) if (targets[0]-start).length>3 else start+Vector((t*26,t*17))
-            label='Drag / inset  '+str(args.get('thickness',''))
+            label='Drag / inset  '+blender_look._len(args.get('thickness',0),'g')
         elif op.startswith('transform.') or op=='mesh.duplicate_move':
             if end is None or (end-start).length<3:pos=start+Vector((t*40,-t*25))
             label={'transform.translate':'Drag / move','transform.rotate':'Drag / rotate','transform.resize':'Drag / scale',
@@ -706,8 +707,14 @@ def _teacher_screen_rect(ctx):
     return (x0,y0,max(q.x for q in pts)+20*k-x0,max(q.y for q in pts)+90*k-y0)
 
 
+def _lesson_mm():
+    """Lengths in the teacher's header and Adjust panel are shown in mm."""
+    blender_look.MM[0]=((S.get('lesson') or {}).get('source_scale') or {}).get('mm_per_unit')
+
+
 def _redo_rows(p):
     if S.get('overview_active') or p['stage'] not in ('PARAMETER','WHY'):return []
+    _lesson_mm()
     return blender_look.redo_rows(p['step'])
 
 
@@ -760,7 +767,7 @@ def _draw_teacher_blender_ui():
         # 2. Modal header text while the operator runs (Blender shows it in the header).
         if p['stage']=='OPERATE' and mode=='EDIT':
             t=max(0.,min(1.,(p['fraction']-.32)/(.79-.32)))
-            header=blender_look.header_text(p['step'],t)
+            _lesson_mm();header=blender_look.header_text(p['step'],t)
             # Boolean headers already name their own phase (Add Cube / Intersect).
             title='' if p['step']['operator']=='mesh.intersect_boolean' else blender_look.OPERATOR_TITLES.get(p['step']['operator'],'')+'     '
             text=title+header
@@ -809,7 +816,7 @@ def _draw_chapter_intro():
 
 
 def _draw_viewport_pixels():
-    if _hud_target(bpy.context):S['callout_button']=None;S['callout_more']=None;S['attention_overlay']=None
+    if _hud_target(bpy.context):S['callout_button']=None;S['callout_more']=None;S['callout_concept']=None;S['attention_overlay']=None
     _draw_2d()
     if _hud_target(bpy.context) and not S.get('studio_mode') and S.get('studio_player'):
         _draw_teacher_blender_ui()
@@ -823,6 +830,19 @@ def _draw_viewport_pixels():
         if overlay and not S.get('turn'):overlay()
 
 
+def _toggle_concept():
+    """Foundational concept picture (Sketch-Sketch Revolution): a button shows
+    only when the beat has one; the picture appears on request and holds playback."""
+    cue=S.get('card_more_cue')
+    if not S.get('card_concept'):
+        S['card_concept']=True;S['tip_hold']=cue
+        TEACHER.stop_voice()
+        S['playing']=True;S['last_tick']=time.monotonic()
+    else:
+        S['card_concept']=False
+        if not S.get('card_more'):_finish_tip()
+
+
 def _toggle_tip():
     """Learner asked for (or dismissed) the optional tip on the current card."""
     cue=S.get('card_more_cue')
@@ -831,7 +851,8 @@ def _toggle_tip():
         TEACHER.stop_voice()
         S['playing']=True;S['last_tick']=time.monotonic()
     else:
-        _finish_tip();S['card_more']=False
+        S['card_more']=False
+        if not S.get('card_concept'):_finish_tip()
 
 
 def _finish_tip():
@@ -859,7 +880,7 @@ def _acknowledge_guide():
 # chosen by the learner), then waits. The target appears on the learner's own
 # mesh and their mesh is compared, read-only, with the turn's result.
 TURN_CHECK_INTERVAL=.7
-TURN_OK_SECONDS=2.5        # check mark and score; held while "Why?" is open
+TURN_OK_SECONDS=2.5        # check mark; held while "Why?" is open
 TURN_SAMPLES=600
 FOLLOW_LABELS={'STEP':'Each step','FEATURE':'Each feature','CHAPTER':'Each decision'}
 _TARGET_CACHE={}
@@ -998,9 +1019,57 @@ TURN_STATUS={'waiting':'','missing':'Blue part not there yet','shape':'Shape dif
              'no_mesh':'Select your mesh','error':'Could not compare'}
 
 
+_STEP_THUMBS={}
+THUMB_PX=168     # offscreen size; drawn smaller on HiDPI-independent cards
+
+
+def _step_thumb(index):
+    """The teacher's model at the end of step `index`, rendered once into an
+    offscreen texture (depth-tested, Blender-grey, fixed 3/4 view)."""
+    import numpy as np
+    key=(id(S['lesson']),index)
+    if key in _STEP_THUMBS:return _STEP_THUMBS[key]
+    off=None
+    try:
+        frame=S['lesson']['steps'][index]['frames'][-1]
+        v=np.asarray(frame['vertices'],dtype=np.float32)
+        t=np.asarray(frame.get('triangles') or [f[:3] for f in frame['faces']],dtype=np.int64)
+        tri=v[t]
+        n=np.cross(tri[:,1]-tri[:,0],tri[:,2]-tri[:,0]);n/=np.maximum(np.linalg.norm(n,axis=1,keepdims=True),1e-12)
+        eye=np.array(THUMB_EYE,dtype=np.float32);eye/=np.linalg.norm(eye)
+        light=eye+np.array((-.3,.2,.6),dtype=np.float32);light/=np.linalg.norm(light)
+        shade=np.clip(.30+.55*np.abs(n@light)+.15*np.abs(n@eye),0,1)
+        rgb=np.repeat(shade[:,None]*np.array((.80,.80,.80),dtype=np.float32),3,axis=0)
+        colors=np.concatenate([rgb,np.ones((len(rgb),1),dtype=np.float32)],axis=1)
+        pos=tri.reshape(-1,3)
+        lo,hi=v.min(axis=0),v.max(axis=0);c=(lo+hi)/2;r=float(np.linalg.norm(hi-lo))/2 or 1.
+        view=(Matrix.Translation((0,0,-3*r))@Vector(tuple(eye)).to_track_quat('Z','Y').to_matrix().to_4x4().inverted()
+              @Matrix.Translation(Vector(tuple(-c))))
+        proj=Matrix(((1/r,0,0,0),(0,1/r,0,0),(0,0,-1/(3*r),-1),(0,0,0,1)))
+        off=gpu.types.GPUOffScreen(THUMB_PX,THUMB_PX)
+        shader=gpu.shader.from_builtin('SMOOTH_COLOR')
+        batch=batch_for_shader(shader,'TRIS',{'pos':pos,'color':colors})
+        with off.bind():
+            fb=gpu.state.active_framebuffer_get();fb.clear(color=(0.,0.,0.,0.),depth=1.)
+            gpu.state.depth_test_set('LESS_EQUAL');gpu.state.depth_mask_set(True)
+            with gpu.matrix.push_pop(),gpu.matrix.push_pop_projection():
+                gpu.matrix.load_matrix(view);gpu.matrix.load_projection_matrix(proj)
+                shader.bind();batch.draw(shader)
+            gpu.state.depth_test_set('NONE');gpu.state.depth_mask_set(False)
+    except Exception as exc:
+        S['status']='Thumbnail: '+str(exc)[:80];off=None
+    _STEP_THUMBS[key]=off
+    return off
+
+
+def _thumb_steps(turn):
+    """SSR's two reference images: this step's result and the final model."""
+    return [('This step',turn['last']),('Final',len(S['lesson']['steps'])-1)]
+
+
 def _draw_turn_card():
     """'Your turn · step' with Replay and Skip; after a match only a check mark
-    and score. How close to the teacher and why sit behind "Why?" (progressive
+    (no score). How close to the teacher and why sit behind "Why?" (progressive
     disclosure, as in Sketch-Sketch Revolution)."""
     S['turn_buttons']={}
     turn=S.get('turn')
@@ -1008,7 +1077,7 @@ def _draw_turn_card():
     ctx=bpy.context;k=_k();left,bottom,right,top=_usable_window(ctx)
     ok=bool(turn['ok_at'])
     title='Your turn';what=_turn_text(turn)
-    status=(f"✓  {turn['score']}% match" if turn.get('score') is not None else '✓') if ok else TURN_STATUS.get(turn['state'],'')
+    status='✓  Done' if ok else TURN_STATUS.get(turn['state'],'')     # no score (user decision 2026-12-05)
     ts=round(22*k);bs=round(17*k);fs=round(15*k);pad=18*k;bh=38*k;gap=10*k
     labels=[('TURN_REPLAY','↺')]+([('TURN_WHY','Why?')] if ok and turn.get('feedback') else [])+[('TURN_SKIP','Next  ›' if ok else 'Skip  ›')]
     bws=[max(bh,_measure(l,bs)+30*k) for _,l in labels]
@@ -1017,21 +1086,31 @@ def _draw_turn_card():
     notes=[]
     if ok and turn.get('why'):
         w=max(w,min(right-left-20*k,520*k))
-        for line in turn.get('feedback') or []:notes+=_wrap_px(line,w-2*pad,fs,3)
-    h=pad*2+bh+((bs+8*k) if status else 0)+(len(notes)*fs*1.35+8*k if notes else 0)
+        for line in turn.get('feedback') or []:notes+=_wrap_px(line,w-2*pad-len(_thumb_steps(turn))*94*k,fs,3)
+    tw=84*k;thumbs=_thumb_steps(turn);cap=round(12*k);tblock=len(thumbs)*(tw+gap)
+    w=min(right-left-20*k,w+tblock)
+    h=max(pad*2+bh+((bs+8*k) if status else 0)+(len(notes)*fs*1.35+8*k if notes else 0),pad*2+tw+cap+6*k)
     x=left+(right-left-w)/2;y=bottom+24*k
+    for _,index in thumbs:_step_thumb(index)     # render first: an offscreen pass resets the blend state
     gpu.state.blend_set('ALPHA')
     try:
         _card(x,y,w,h,k)
         _rrect(x,y+h-6*k,w,6*k,3*k,(.16,.62,.32,1) if ok else ACCENT)
+        for j,(label,index) in enumerate(thumbs):
+            tx=x+pad+j*(tw+gap);ty=y+h-pad-tw
+            _rrect(tx,ty,tw,tw,6*k,(.93,.94,.96,1))
+            off=_step_thumb(index)
+            if off is not None:_draw_texture(off.texture_color,tx,ty,tw,tw)
+            _font(tx+(tw-_measure(label,cap))/2,ty-cap-4*k,label,cap,(.40,.44,.50,1))
+        lx=x+pad+tblock
         row=y+h-pad-bh
-        _font(x+pad,row+(bh-ts)/2+3*k,title,ts,INK)
-        _font(x+pad+_measure(title,ts)+14*k,row+(bh-bs)/2+3*k,what,bs,(.30,.34,.40,1))
+        _font(lx,row+(bh-ts)/2+3*k,title,ts,INK)
+        _font(lx+_measure(title,ts)+14*k,row+(bh-bs)/2+3*k,what,bs,(.30,.34,.40,1))
         base=y+pad
         for line in reversed(notes):
-            _font(x+pad,base,line,fs,(.30,.34,.40,1));base+=fs*1.35
+            _font(lx,base,line,fs,(.30,.34,.40,1));base+=fs*1.35
         if notes:base+=8*k
-        if status:_font(x+pad,base,status,bs,(.16,.55,.28,1) if ok else ACCENT)
+        if status:_font(lx,base,status,bs,(.16,.55,.28,1) if ok else ACCENT)
         bx=x+w-pad
         for (action,label),bw in reversed(list(zip(labels,bws))):
             bx-=bw;rect=(bx,row,bw,bh)
@@ -1158,6 +1237,8 @@ def _hud_action(context,area,region,action,value):
                 except Exception as exc:S['status']='Guidance progress could not be saved: '+str(exc)
         elif action=='TIP':
             _toggle_tip()
+        elif action=='CONCEPT':
+            _toggle_concept()
         elif action=='LIBRARY' and S.get('studio_player'):
             S['overview_active']=False;S['overview_hold']=None
             TOUR.clear()
@@ -1757,7 +1838,7 @@ def _draw_teaching_card(p,stage,step,anchor):
     hint=(S.get('follow_hint') or blender_look.learner_mode_hint(ctx.mode)) if tool_target else ''
     # Progressive disclosure: tip / how-to / menu location only on request.
     cue=(p['index'],stage)
-    if S.get('card_more_cue')!=cue:S['card_more']=False;S['card_more_cue']=cue
+    if S.get('card_more_cue')!=cue:S['card_more']=False;S['card_concept']=False;S['card_more_cue']=cue
     details=list(beat.get('details',[]))
     more=bool(details) and bool(S.get('card_more'))
     detail_lines=[l for d in details for l in _wrap_px('• '+d,text_w,round(body*.85),99)] if more else []
@@ -1767,7 +1848,8 @@ def _draw_teaching_card(p,stage,step,anchor):
     turn_lines=_wrap_px(turn,text_w-8*k,round(body),2) if turn else []
     hint_lines=_wrap_px(hint,text_w,round(body*.9),2) if hint else []
     header_h=max(icon,head*1.3)
-    picture=_illustration(beat.get('image')) if beat.get('image') else None
+    concept_button=bool(beat.get('image'))
+    picture=_illustration(beat.get('image')) if beat.get('image') and S.get('card_concept') else None
     pic_h=0;pic_lines=[]
     if picture:
         _,pw,ph=picture[:3]
@@ -1781,7 +1863,7 @@ def _draw_teaching_card(p,stage,step,anchor):
     ch+=len(detail_lines)*body*1.2+(10*k if detail_lines else 0)
     holding=S.get('tip_hold')==cue
     button=(150*k,56*k) if (waiting or holding or S.get('beat_wait_key')) else None
-    ch+=(max(button[1] if button else 0,40*k)+14*k) if (button or more_button) else 0
+    ch+=(max(button[1] if button else 0,40*k)+14*k) if (button or more_button or concept_button) else 0
     ch+=pad
     panel=None
     if _hud_target(ctx) and S['hud']:panel,_,_=S['hud'].layout(W,H,_hud_state())
@@ -1858,7 +1940,7 @@ def _draw_teaching_card(p,stage,step,anchor):
                 y-=10*k
                 for line in detail_lines:
                     y-=body*1.2;_font(cx+pad,y+body*.3,line,round(body*.85),(.30,.34,.40,1))
-            S['callout_more']=None
+            S['callout_more']=None;S['callout_concept']=None;bx0=cx+pad
             if more_button:
                 label=('Hide tip' if more else 'Tip  ›');size=round(17*k)
                 mw=_measure(label,size)+28*k;mh=40*k
@@ -1866,7 +1948,15 @@ def _draw_teaching_card(p,stage,step,anchor):
                 _rrect(rect[0]-1.5*k,rect[1]-1.5*k,mw+3*k,mh+3*k,mh/2+1.5*k,(.30,.39,.47,1))
                 _rrect(*rect,mh/2,(1,1,1,1))
                 _font(rect[0]+14*k,rect[1]+(mh-size)/2+3*k,label,size,(.30,.39,.47,1))
-                S['callout_more']=rect
+                S['callout_more']=rect;bx0=rect[0]+mw+12*k
+            if concept_button:
+                label=('Hide concept' if S.get('card_concept') else 'Concept  ›');size=round(17*k)
+                mw=_measure(label,size)+28*k;mh=40*k
+                rect=(bx0,cy+pad+((56*k-mh)/2 if button else 0),mw,mh)
+                _rrect(rect[0]-1.5*k,rect[1]-1.5*k,mw+3*k,mh+3*k,mh/2+1.5*k,(.30,.39,.47,1))
+                _rrect(*rect,mh/2,(1,1,1,1))
+                _font(rect[0]+14*k,rect[1]+(mh-size)/2+3*k,label,size,(.30,.39,.47,1))
+                S['callout_concept']=rect
             if button:
                 bw,bh=button;rect=(cx+cw-pad-bw,cy+pad,bw,bh)
                 _rrect(*rect,10*k,ACCENT)
@@ -2004,7 +2094,11 @@ class EXCAD_OT_open_floating(bpy.types.Operator):
                     return {'RUNNING_MODAL'}
         if event.type=='LEFTMOUSE':
             button=S.get('callout_button')
-            more=S.get('callout_more')
+            more=S.get('callout_more');concept=S.get('callout_concept')
+            if event.value=='PRESS' and concept and viewport_hud.contains(concept,x,y):
+                S['callout_capture']=True
+                _hud_action(context,area,region,'CONCEPT',None)
+                return {'RUNNING_MODAL'}
             if event.value=='PRESS' and more and viewport_hud.contains(more,x,y):
                 S['callout_capture']=True
                 _hud_action(context,area,region,'TIP',None)

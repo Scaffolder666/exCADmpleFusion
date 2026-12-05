@@ -81,13 +81,14 @@ def recipe_lesson():
     cutter + Shift+D copies, Boolean on all loose cutters."""
     def step(i,group,op,args,select='keep'):
         return {'id':f's{i}','group':group,'operator':op,'args':args,'select':select,'mode':'EDIT_MESH','title':op}
-    steps=[step(1,'floor plan','transform.resize',{'value':[2.,1.333,1.]},'all_faces'),
-           step(2,'floor plan','mesh.extrude_region_move',{'distance':1.333}),
-           step(3,'wall','mesh.inset',{'thickness':.1067},'top_face'),
-           step(4,'wall','mesh.extrude_region_move',{'distance':-1.2267}),
-           step(5,'holes','mesh.primitive_cylinder_add',{'radius':.05,'depth':.6,'location':[-1.,-.5,.9],'rotation':[0.,0.,0.],'vertices':32}),
-           step(6,'holes','mesh.duplicate_move',{'value':[0.,1.,0.]}),
-           step(7,'holes','mesh.intersect_boolean',{'operation':'DIFFERENCE','solver':'FLOAT'},'loose_parts')]
+    steps=[step(1,'floor plan','transform.resize',{'value':[2.,1.,1.]},'all_faces'),
+           step(2,'floor plan','transform.resize',{'value':[1.,1.333,1.]}),
+           step(3,'floor plan','mesh.extrude_region_move',{'distance':1.333}),
+           step(4,'wall','mesh.inset',{'thickness':.1067},'top_face'),
+           step(5,'wall','mesh.extrude_region_move',{'distance':-1.2267}),
+           step(6,'holes','mesh.primitive_cylinder_add',{'radius':.05,'depth':.6,'location':[-1.,-.5,.9],'rotation':[0.,0.,0.],'vertices':32}),
+           step(7,'holes','mesh.duplicate_move',{'value':[0.,1.,0.]}),
+           step(8,'holes','mesh.intersect_boolean',{'operation':'DIFFERENCE','solver':'FLOAT'},'loose_parts')]
     return {'format':engine.FORMAT,'title':'Tray','base':{'kind':'plane'},'steps':steps,
             'source_scale':{'center_mm':[0,0,0],'mm_per_unit':22.5},'simplified':[]}
 
@@ -103,12 +104,13 @@ class RecipeTests(unittest.TestCase):
     def test_recipe_mechanics_read_like_blender(self):
         steps=recipe_lesson()['steps']
         how=[cl.mechanics(s,22.5) for s in steps]
-        self.assertEqual(how[0][2],'S, then type the floor plan: 90 × 60 mm.')
-        self.assertEqual(how[1][:2],('Extrude','E'));self.assertIn('30 mm up',how[1][2])
-        self.assertEqual(how[2][:2],('Inset Faces','I'));self.assertIn('2.4 mm',how[2][2])
-        self.assertIn('27.6 mm down',how[3][2])
-        self.assertEqual(how[5][:2],('Duplicate','Shift+D'));self.assertIn('Y 22.5 mm',how[5][2])
-        self.assertIn('every cutter',how[6][2])
+        self.assertEqual(how[0][2],'S, X, then type 2: 90 mm along X.')     # one axis at a time, as in Blender
+        self.assertEqual(how[1][2],'S, Y, then type 1.333: 60 mm along Y.')
+        self.assertEqual(how[2][:2],('Extrude','E'));self.assertIn('30 mm up',how[2][2])
+        self.assertEqual(how[3][:2],('Inset Faces','I'));self.assertIn('2.4 mm',how[3][2])
+        self.assertIn('27.6 mm down',how[4][2])
+        self.assertEqual(how[6][:2],('Duplicate','Shift+D'));self.assertIn('Y 22.5 mm',how[6][2])
+        self.assertIn('every cutter',how[7][2])
 
     def test_shapes_are_added_at_the_cursor_then_moved(self):
         add={'id':'s1','group':'holes','operator':'mesh.primitive_cylinder_add','select':'keep',
@@ -120,7 +122,7 @@ class RecipeTests(unittest.TestCase):
     def test_duplicate_and_loose_parts_are_accepted(self):
         self.assertTrue(engine.valid_selector('loose_parts'))
         self.assertTrue(engine.is_legacy_step({'operator':'mesh.duplicate_move','args':{'value':[0.,1.,0.]}}))
-        bad=recipe_lesson();bad['steps'][5]['args']={'value':[0.,1.]}
+        bad=recipe_lesson();bad['steps'][6]['args']={'value':[0.,1.]}
         with self.assertRaises(ValueError):engine.validate_spec(bad)
 
 
@@ -143,8 +145,10 @@ class DesignerPartTests(unittest.TestCase):
             lesson=decompose.decompose(path)[0]
         ops=[(s['group'],s['operator']) for s in lesson['steps']]
         self.assertEqual(lesson['base'],{'kind':'plane'})
-        self.assertEqual([o for _,o in ops],['transform.resize','mesh.extrude_region_move','mesh.bevel',
+        self.assertEqual([o for _,o in ops],['transform.resize','transform.resize','mesh.extrude_region_move','mesh.bevel',
                                             'mesh.inset','mesh.extrude_region_move'])
+
+        self.assertEqual([[v!=1. for v in s['args']['value']] for s in lesson['steps'][:2]],[[True,False,False],[False,True,False]])   # S X, then S Y
         self.assertEqual(lesson['not_removed'],{'holes':0,'blends':0})
         self.assertFalse(lesson['simplified'])
 

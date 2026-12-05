@@ -41,12 +41,15 @@ def mechanics(step, scale):
     elif op == 'mesh.primitive_cone_add':
         how = (f"Shift+A ▸ Mesh ▸ Cone: radii {_mm(a['radius1'], scale)} / {_mm(a['radius2'], scale)} mm, "
                f"depth {_mm(a['depth'], scale)} mm.")
-    elif op == 'transform.resize' and step.get('group') == 'floor plan':
-        dims = ' × '.join(_mm(v * 2, scale) for v in a['value'][:2])
-        how = f'S, then type the floor plan: {dims} mm.'
     elif op == 'transform.resize':
-        dims = ' × '.join(_mm(v * (2 if step.get('group') == 'stock' else 1), scale) for v in a['value'])
-        how = f'S, then type the size: {dims} mm.'
+        base = 2 if step.get('group') in ('floor plan', 'stock') else 1     # default plane/cube is 2 m, cutters are added at 1
+        axes = [(axis, float(v)) for axis, v in zip('XYZ', a['value']) if abs(float(v) - 1) > 1e-6]
+        if len(axes) == 1:
+            axis, f = axes[0]
+            how = f'S, {axis}, then type {f:.4g}: {_mm(f * base, scale)} mm along {axis}.'
+        else:
+            dims = ' × '.join(_mm(float(v) * base, scale) for v in a['value'])
+            how = f'S, then scale to {dims} mm.'
     elif op == 'mesh.extrude_region_move':
         d = float(a['distance'])
         how = f"E, then type {_mm(abs(d), scale)} mm {'up' if d > 0 else 'down'}."

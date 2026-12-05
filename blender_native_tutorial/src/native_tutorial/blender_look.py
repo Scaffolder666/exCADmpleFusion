@@ -45,6 +45,15 @@ def select_mode(selector):
 def _f(v):return format(float(v),'.4f')
 
 
+MM=[None]      # mm per Blender unit of the playing lesson; lengths are shown in mm when known
+
+
+def _len(v,digits='.4f'):
+    """A length as Blender shows it: in mm when the lesson's scale is known."""
+    if MM[0]:return format(float(v)*MM[0],'.4g' if digits=='g' else '.2f')+' mm'
+    return format(float(v),digits)+(' m' if digits=='g' else '')
+
+
 def constraint_axis(step):
     op=step.get('operator');args=step.get('args',{})
     if op=='mesh.extrude_region_move':return 'Z'
@@ -61,7 +70,7 @@ def header_text(step,t):
     op=step.get('operator');a=step.get('args',{});t=max(0.,min(1.,t))
     if op=='mesh.extrude_region_move':
         d=float(a['distance'])*t
-        return f'D: {_f(d)} ({_f(d)}) along global Z'
+        return f'D: {_len(d)} ({_len(d)}) along global Z'
     if op=='mesh.intersect_boolean':
         # Mirrors the compiler: add the cutter cube, then cut with it.
         if t<BOOLEAN_CUTTER_SPLIT and 'cutter_size' in a:
@@ -69,13 +78,13 @@ def header_text(step,t):
             return 'Add Cube   Size: '+'  '.join(_f(float(n)*g) for n in s)
         return 'Intersect (Boolean)   '+str(a.get('operation','DIFFERENCE')).title()+'   Solver: '+('Fast' if a.get('solver')=='FLOAT' else 'Exact')
     if op=='mesh.bevel':
-        return f"Width: {_f(float(a['offset'])*t)}   Segments: {a.get('segments',1)}   Profile: 0.5000"
+        return f"Width: {_len(float(a['offset'])*t)}   Segments: {a.get('segments',1)}   Profile: 0.5000"
     if op=='mesh.inset':
-        return f"Thickness: {_f(float(a['thickness'])*t)}   Depth: {_f(float(a.get('depth',0))*t)}"
+        return f"Thickness: {_len(float(a['thickness'])*t)}   Depth: {_len(float(a.get('depth',0))*t)}"
     if op in ('transform.translate','mesh.duplicate_move'):
         v=[float(x)*t for x in a['value']];axis=constraint_axis(step)
-        if axis:return f"D: {_f(v['XYZ'.index(axis)])} along global {axis}"
-        return 'Dx: '+_f(v[0])+'  Dy: '+_f(v[1])+'  Dz: '+_f(v[2])
+        if axis:return f"D: {_len(v['XYZ'.index(axis)])} along global {axis}"
+        return 'Dx: '+_len(v[0])+'  Dy: '+_len(v[1])+'  Dz: '+_len(v[2])
     if op=='transform.rotate':
         return f"Rot: {math.degrees(float(a['angle'])*t):.2f}°  along global {a.get('orient_axis','Z')}"
     if op=='transform.resize':
@@ -88,13 +97,13 @@ def redo_rows(step):
     """Rows of Blender's 'Adjust Last Operation' panel for this operator."""
     op=step.get('operator');a=step.get('args',{})
     if op=='mesh.extrude_region_move':
-        return [('Move X','0 m'),('Y','0 m'),('Z',format(float(a['distance']),'g')+' m'),('Orientation','Global')]
+        return [('Move X',_len(0,'g')),('Y',_len(0,'g')),('Z',_len(a['distance'],'g')),('Orientation','Global')]
     if op=='mesh.bevel':
-        return [('Affect','Edges'),('Width Type','Offset'),('Width',format(float(a['offset']),'g')+' m'),('Segments',str(a.get('segments',1)))]
+        return [('Affect','Edges'),('Width Type','Offset'),('Width',_len(a['offset'],'g')),('Segments',str(a.get('segments',1)))]
     if op=='mesh.inset':
-        return [('Thickness',format(float(a['thickness']),'g')+' m'),('Depth',format(float(a.get('depth',0)),'g')+' m')]
+        return [('Thickness',_len(a['thickness'],'g')),('Depth',_len(a.get('depth',0),'g'))]
     if op in ('transform.translate','mesh.duplicate_move'):
-        return [(k,format(float(v),'g')+' m') for k,v in zip(('Move X','Y','Z'),a['value'])]
+        return [(k,_len(v,'g')) for k,v in zip(('Move X','Y','Z'),a['value'])]
     if op=='transform.rotate':
         return [('Angle',format(math.degrees(float(a['angle'])),'.1f')+'°'),('Axis',a.get('orient_axis','Z'))]
     if op=='transform.resize':

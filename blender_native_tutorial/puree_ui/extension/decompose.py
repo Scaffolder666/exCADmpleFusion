@@ -350,7 +350,8 @@ class Builder:
         add, *move = self.placed({'operator': 'mesh.primitive_cube_add', 'title': title,
                                   'args': {'size': 1.0, 'location': self.P((lo + hi) / 2)}})
         self.add(group, add)
-        self.add(group, {'operator': 'transform.resize', 'title': 'Size the cube', 'args': {'value': size}})
+        for st in axis_scales(size, 'Size the cube'):
+            self.add(group, st)
         for st in move:
             self.add(group, st)
 
@@ -508,11 +509,27 @@ def _tray(B, removed, blend_edges):
     return {'plo': plo, 'phi': phi, 'wall': w, 'outer': outer, 'inner': inner, 'natural': natural}
 
 
+AXIS_TITLES = 'XYZ'
+
+
+def axis_scales(value, title, select='keep'):
+    """Blender scales one axis at a time (S, X, factor): one step per axis
+    whose factor is not 1. The first keeps the given selection."""
+    steps = []
+    for i, f in enumerate(value):
+        if abs(float(f) - 1) < 1e-6:
+            continue
+        v = [1.0, 1.0, 1.0];v[i] = f
+        steps.append({'operator': 'transform.resize', 'title': f'{title} along {AXIS_TITLES[i]}',
+                      'select': select if not steps else 'keep', 'args': {'value': v}})
+    return steps
+
+
 def _build_tray(B, base, t, blend_edges):
     B.center = np.array([B.center[0], B.center[1], B.lo[2]])    # the plane sits on the floor
     dx, dy, dz = B.hi - B.lo
-    B.add('floor plan', {'operator': 'transform.resize', 'title': 'Size the floor plan', 'select': 'all_faces',
-                         'args': {'value': [round(float(dx) * B.f / 2, 5), round(float(dy) * B.f / 2, 5), 1.0]}})
+    for st in axis_scales([round(float(dx) * B.f / 2, 5), round(float(dy) * B.f / 2, 5), 1.0], 'Size the floor plan', 'all_faces'):
+        B.add('floor plan', st)
     B.add('floor plan', {'operator': 'mesh.extrude_region_move', 'title': 'Extrude to full height',
                          'args': {'distance': B.L(dz)}})
     used = t['outer'] + t['inner']
@@ -598,7 +615,7 @@ def _slot_cutter(B, a, b):
     size = [B.L(x) for x in hi - lo]
     add, *move = B.placed({'operator': 'mesh.primitive_cube_add', 'title': 'Add slot cutter',
                            'args': {'size': 1.0, 'location': B.P(mid)}})
-    steps = [add, {'operator': 'transform.resize', 'title': 'Size the cutter', 'args': {'value': size}}] + move + [
+    steps = [add] + axis_scales(size, 'Size the cutter') + move + [
              {'operator': 'mesh.bevel', 'title': 'Round the ends', 'select': {'edges_on': edges},
               'args': {'offset': B.L(r * FULL_ROUND), 'segments': SLOT_SEGMENTS}}]
     return steps, B.P(mid)
@@ -679,8 +696,8 @@ def decompose(path, title=None):
     else:
         base_kind = 'cube'
         # 1. stock
-        B.add('stock', {'operator': 'transform.resize', 'title': 'Stock block', 'select': 'all_faces',
-                        'args': {'value': [round(float(x) * B.f / 2, 5) for x in B.hi - B.lo]}})
+        for st in axis_scales([round(float(x) * B.f / 2, 5) for x in B.hi - B.lo], 'Stock block', 'all_faces'):
+            B.add('stock', st)
         # 2. body: alternating cut/add from the stock
         for k, piece in enumerate(removed):
             B.emit(piece, 'DIFFERENCE', f'body{k + 1}')
