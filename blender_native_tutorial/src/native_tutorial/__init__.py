@@ -95,7 +95,7 @@ def _begin_compile():
     S['worker']=child
     S['log_handle']=log
     S['log_path']=log_path
-    S['status']='Compiling actual Blender operations in an isolated Blender process…'
+    S['status']='Building with real Blender operations…'
     S['error']=None
 
 
@@ -222,9 +222,6 @@ def _tick():
                 S['last_tick']=time.monotonic();_redraw();return .035
             if S['playing']:
                 _request_teacher_focus(pos,decision,beat)
-                if _chapter_intro(pos,decision,chapters):
-                    TEACHER.gesture_since=time.monotonic()  # nothing else moves meanwhile
-                    S['last_tick']=time.monotonic();_redraw();return .035
                 # The demonstration gesture starts once the view has arrived.
                 if TEACHER.focus_pending():TEACHER.gesture_since=time.monotonic()
                 if (beat and S.get('attention_visible_since') is None) or TEACHER.focus_pending() or (pos['stage'] in ('TOOL','SELECT') and TEACHER.gesture_progress()<1.):
@@ -278,32 +275,6 @@ def _tick():
         if S['elapsed']>=engine.total_seconds(S['lesson']):S['playing']=False
         _redraw()
     return .035
-
-
-INTRO_MIN_SECONDS=2.5
-INTRO_AFTER_SPEECH=1.0
-
-
-def _chapter_intro(pos,decision,chapters):
-    """Open each chapter with one short line, spoken and shown: 'Decision N: title'.
-
-    Returns True while the intro holds the chapter (before Tab / tool card)."""
-    if pos['index']!=decision['start'] or pos['stage']!='TOOL' or S.get('intro_done')==decision['id']:
-        return False
-    if TEACHER.focus_pending():return True
-    now=time.monotonic()
-    number=next((i+1 for i,d in enumerate(chapters) if d['id']==decision['id']),1)
-    text=f"Decision {number}: {decision['title'].rstrip('.')}."
-    if S.get('chapter_intro')!=text:
-        S['chapter_intro']=text;S['intro_since']=now;S['intro_quiet']=None
-        S['intro_number']=number;S['intro_title']=decision['title'].rstrip('.')
-    TEACHER.narrate({'index':('intro',decision['id']),'stage':'INTRO'},
-                    float(bpy.context.window_manager.excadmple_speed),S['lesson'],text_override=text)
-    if TEACHER.voice_pending():S['intro_quiet']=None;return True
-    if S.get('intro_quiet') is None:S['intro_quiet']=now
-    if now-S['intro_since']<INTRO_MIN_SECONDS or now-S['intro_quiet']<INTRO_AFTER_SPEECH:return True
-    S['intro_done']=decision['id'];S['chapter_intro']=None
-    return False
 
 
 def _request_teacher_focus(pos,decision,beat):
@@ -812,30 +783,12 @@ def _draw_teacher_blender_ui():
         gpu.state.blend_set('NONE')
 
 
-def _draw_chapter_intro():
-    """'Decision N' + title at the top of the view: the same words as spoken."""
-    if not S.get('chapter_intro'):return
-    ctx=bpy.context;k=_k();left,_,right,top=_usable_window(ctx)
-    label=f"Decision {S.get('intro_number',1)}:";title=S.get('intro_title','')
-    ls=round(17*k);ts=round(28*k);pad=22*k
-    w=min(right-left,max(_measure(label,ls),_measure(title,ts))+2*pad);h=pad*2+ls+ts+10*k
-    x=left+(right-left-w)/2;y=top-h-30*k
-    gpu.state.blend_set('ALPHA')
-    try:
-        _card(x,y,w,h,k)
-        _rrect(x,y+h-7*k,w,7*k,3*k,ACCENT)
-        _font(x+pad,y+h-pad-ls,label,ls,ACCENT)
-        _font(x+pad,y+pad,title,ts,INK)
-    finally:gpu.state.blend_set('NONE')
-
-
 def _draw_viewport_pixels():
     if _hud_target(bpy.context):S['callout_button']=None;S['callout_more']=None;S['callout_concept']=None;S['attention_overlay']=None
     _draw_2d()
     if _hud_target(bpy.context) and not S.get('studio_mode') and S.get('studio_player'):
         _draw_teacher_blender_ui()
         _draw_teacher_gesture()
-        _draw_chapter_intro()
         _draw_turn_card()
         _draw_turn_callouts()
     _draw_hud()
@@ -897,7 +850,7 @@ def _acknowledge_guide():
 TURN_CHECK_INTERVAL=.7
 TURN_OK_SECONDS=2.5        # check mark; held while "Why?" is open
 TURN_SAMPLES=600
-FOLLOW_LABELS={'STEP':'Each step','FEATURE':'Each feature','CHAPTER':'Each decision','FREE':'No stops'}
+FOLLOW_LABELS=viewport_hud.FOLLOW_LABELS
 _TARGET_CACHE={}
 
 
@@ -1965,7 +1918,6 @@ def _draw_teaching_card(p,stage,step,anchor):
         if offscreen:caption='Outside the view: orbit or pan to see it. '+caption
     text_w=cw-2*pad
     lines=_wrap_px(caption,text_w,round(body),99)
-    hint=blender_look.learner_mode_hint(ctx.mode) if tool_target else ''
     # Progressive disclosure: tip / how-to / menu location only on request.
     cue=(p['index'],stage)
     if S.get('card_more_cue')!=cue:S['card_more']=False;S['card_concept']=False;S['card_more_cue']=cue
@@ -1976,7 +1928,6 @@ def _draw_teaching_card(p,stage,step,anchor):
     # Same words as the narration; silent beats fall back to a short prompt.
     turn=S.get('beat_turn','')
     turn_lines=_wrap_px(turn,text_w-8*k,round(body),2) if turn else []
-    hint_lines=_wrap_px(hint,text_w,round(body*.9),2) if hint else []
     header_h=max(icon,head*1.3)
     concept_button=bool(beat.get('image'))
     picture=_illustration(beat.get('image')) if beat.get('image') and S.get('card_concept') else None
@@ -1989,7 +1940,6 @@ def _draw_teaching_card(p,stage,step,anchor):
         pic_lines=_wrap_px(' · '.join(t for t in (beat.get('image_caption',''),label) if t),text_w,round(body*.75),2)
     ch=pad+header_h+(14*k)+len(lines)*line_h+(len(turn_lines)*line_h+18*k if turn_lines else 0)
     ch+=(pic_h+14*k+len(pic_lines)*body*.95) if picture else 0
-    ch+=len(hint_lines)*body*1.3+(8*k if hint_lines else 0)
     ch+=len(detail_lines)*body*1.2+(10*k if detail_lines else 0)
     holding=S.get('tip_hold')==cue
     button=(150*k,56*k) if (waiting or holding or S.get('beat_wait_key')) else None
@@ -2064,15 +2014,13 @@ def _draw_teaching_card(p,stage,step,anchor):
                 for line in turn_lines:
                     y-=line_h;_font(cx+pad,y+line_h*.25,line,round(body),ACCENT)
                 y-=8*k
-            for line in hint_lines:
-                y-=body*1.3;_font(cx+pad,y+body*.3,line,round(body*.9),(.55,.25,.05,1))
             if detail_lines:
                 y-=10*k
                 for line in detail_lines:
                     y-=body*1.2;_font(cx+pad,y+body*.3,line,round(body*.85),(.30,.34,.40,1))
             S['callout_more']=None;S['callout_concept']=None;bx0=cx+pad
             if more_button:
-                label=('Hide tip' if more else 'Tip  ›');size=round(17*k)
+                label=('Hide how' if more else 'How  ›');size=round(17*k)
                 mw=_measure(label,size)+28*k;mh=40*k
                 rect=(cx+pad,cy+pad+((56*k-mh)/2 if button else 0),mw,mh)
                 _rrect(rect[0]-1.5*k,rect[1]-1.5*k,mw+3*k,mh+3*k,mh/2+1.5*k,(.30,.39,.47,1))
@@ -2080,7 +2028,7 @@ def _draw_teaching_card(p,stage,step,anchor):
                 _font(rect[0]+14*k,rect[1]+(mh-size)/2+3*k,label,size,(.30,.39,.47,1))
                 S['callout_more']=rect;bx0=rect[0]+mw+12*k
             if concept_button:
-                label=('Hide concept' if S.get('card_concept') else 'Concept  ›');size=round(17*k)
+                label=('Hide why' if S.get('card_concept') else 'Why  ›');size=round(17*k)
                 mw=_measure(label,size)+28*k;mh=40*k
                 rect=(bx0,cy+pad+((56*k-mh)/2 if button else 0),mw,mh)
                 _rrect(rect[0]-1.5*k,rect[1]-1.5*k,mw+3*k,mh+3*k,mh/2+1.5*k,(.30,.39,.47,1))

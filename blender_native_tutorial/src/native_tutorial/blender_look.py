@@ -147,13 +147,6 @@ def tool_location(operator,has_toolbar_tool,toolbar_visible):
     return 'Left toolbar' if toolbar_visible else 'Toolbar in Edit Mode'
 
 
-def learner_mode_hint(mode):
-    """Follow-along prompt; the learner switches mode themselves (F17)."""
-    if mode=='EDIT_MESH':return ''
-    if mode=='OBJECT':return 'To follow along: select your mesh and press Tab for Edit Mode.'
-    return 'To follow along, return to a mesh in Edit Mode (Tab).'
-
-
 # --- Toolbar slot estimate ---------------------------------------------------
 # Blender draws the single-column toolbar with ToolSelectPanelHelper: each tool
 # (or tool group) is one button of scale_y 1.75 UI units; separators start a new

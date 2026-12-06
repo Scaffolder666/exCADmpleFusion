@@ -44,7 +44,6 @@ def presented_beat(step,stage,scripted,first_use=True):
     # Next, so a card with a tip always waits (first visit only).
     beat={'step_id':step.get('id',''),'phase':'TOOL','target':'tool','title':name,'caption':why,
           'speech':why if teach else '','details':details,
-          'turn':'Your turn: try '+name+' on your own model.' if teach else '',
           'confirm':teach or bool(details),'compact':not teach,'generated_tool_cue':True}
     return beat
 

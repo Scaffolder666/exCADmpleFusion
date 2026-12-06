@@ -64,9 +64,9 @@ class LookTests(unittest.TestCase):
     def test_tool_location_for_menu_only_operators(self):
         self.assertIn('Face ▸ Intersect (Boolean)',look['tool_location']('mesh.intersect_boolean',False,True))
         self.assertEqual(look['tool_location']('mesh.inset',True,True),'Left toolbar')
-    def test_learner_mode_hint_only_suggests(self):
-        self.assertEqual(look['learner_mode_hint']('EDIT_MESH'),'')
-        self.assertIn('Tab',look['learner_mode_hint']('OBJECT'))
+    def test_no_follow_along_hint(self):
+        # Follow-along was removed; the turn checklist covers Tab / select mode.
+        self.assertNotIn('learner_mode_hint',look)
     def test_toolbar_slot(self):
         entries=[('builtin.select_box','builtin.select_circle'),('builtin.cursor',),None,
                  ('builtin.move',),('builtin.rotate',),None,('builtin.extrude_region','builtin.extrude_manifold'),('builtin.inset_faces',)]
@@ -137,7 +137,7 @@ class OptionalTipTests(unittest.TestCase):
     def test_tip_always_comes_with_next_and_only_at_first_use(self):
         first=attention['presented_beat']({'id':'e','tool':'Extrude Region','operator':'mesh.extrude_region_move'},'TOOL',None,True)
         self.assertTrue(first['details']);self.assertTrue(first['confirm'])  # Tip + Next: the card waits
-        self.assertEqual(first['speech'],'');self.assertEqual(first['turn'],'')  # silent: nothing unspoken shown
+        self.assertEqual(first['speech'],'');self.assertEqual(first.get('turn',''),'')  # silent: nothing unspoken shown
         later=attention['presented_beat']({'id':'f','tool':'Bevel','operator':'mesh.bevel'},'TOOL',None,False)
         self.assertEqual(later['details'],[]);self.assertFalse(later['confirm'])
     def test_pauses_leave_time_to_react_and_click(self):
@@ -159,7 +159,7 @@ class SpokenEqualsShownTests(unittest.TestCase):
         spoken=attention['narration'](beat,True)
         shown=' '.join([attention['display_text'](beat),attention['turn_text'](beat,True)])
         self.assertEqual(spoken,shown)
-        self.assertIn('Your turn',spoken)
+        self.assertNotIn('Your turn',spoken)   # the turn card owns that invitation (2026-12-06)
         self.assertNotIn('Your turn',attention['narration'](beat,False))
     def test_scripted_beat_shows_speech_not_caption(self):
         beat={'speech':'Look at the rear face.','caption':'Different words','confirm':True}
@@ -217,7 +217,7 @@ class GenerationPromptTests(unittest.TestCase):
         for rule in ('already know general 3D modeling','Never introduce or explain generic transforms',
                      'tool_why','compared with an alternative','do NOT write TOOL-phase beats',
                      'PROGRESSIVE DISCLOSURE','"tip"','"how"','shown verbatim','ILLUSTRATIONS',
-                     'Do not narrate these mechanics','fabrication','Shift+A','Concept button',
+                     'Do not narrate these mechanics','fabrication','Shift+A','Why button',
                      'DESIGNER VOICE','Never invent intent','plain words'):
             self.assertIn(rule,src,rule)
     def test_concept_picture_only_on_request(self):
@@ -227,21 +227,35 @@ class GenerationPromptTests(unittest.TestCase):
         self.assertIn("S['card_concept']=False;S['card_more_cue']=cue",src)              # closed again on the next cue
 
 class ChapterOpeningTests(unittest.TestCase):
-    """One thing at a time: chapter line (spoken = shown), then Tab, then the tool card."""
+    """No chapter-intro banner (wording audit 2026-12-06): the decision title lives in the timeline list."""
     def setUp(self):
         tree=ast.parse((ROOT/'__init__.py').read_text(encoding='utf8'))
         self.fns={n.name:ast.unparse(n) for n in tree.body if isinstance(n,ast.FunctionDef)}
-    def test_intro_text_is_spoken_and_shown(self):
-        intro=self.fns['_chapter_intro']
-        self.assertIn("f'Decision {number}: {decision[\'title\'].rstrip(\'.\')}.'",intro.replace('"',"'"))
-        self.assertIn('text_override=text',intro)
-        banner=self.fns['_draw_chapter_intro']
-        self.assertIn("f'Decision {S.get(\'intro_number\', 1)}:'",banner.replace('"',"'"))
-    def test_card_and_cursor_wait_for_intro_and_tab(self):
-        self.assertIn("S.get('chapter_intro')",self.fns['_draw_teaching_card'])
+    def test_no_intro_banner(self):
+        self.assertNotIn('_chapter_intro',self.fns)
+        self.assertNotIn('_draw_chapter_intro',self.fns)
+        self.assertNotIn('_chapter_intro',self.fns['_tick'])
+    def test_card_waits_for_tab(self):
         self.assertIn("_gesture_phase(p)[0] == 'MODE'",self.fns['_draw_teaching_card'])
-        self.assertIn("S.get('chapter_intro')",self.fns['_draw_teacher_gesture'])
-        self.assertIn('_chapter_intro(pos, decision, chapters)',self.fns['_tick'])
+
+class ThesisWordingTests(unittest.TestCase):
+    """Every visible word serves the research thesis (user decision 2026-12-06)."""
+    def setUp(self):
+        self.src=(ROOT/'__init__.py').read_text(encoding='utf8')
+        self.hud=(ROOT/'viewport_hud.py').read_text(encoding='utf8')
+    def test_card_buttons_are_how_and_why(self):
+        self.assertIn("'How  ›'",self.src);self.assertIn("'Why  ›'",self.src)
+        self.assertNotIn("'Tip  ›'",self.src);self.assertNotIn("'Concept  ›'",self.src)
+    def test_no_duplicate_turn_invitation(self):
+        beat=attention['presented_beat']({'id':'s','operator':'mesh.bevel','tool':'Bevel','tool_why':'Why.'},'TOOL',None,True)
+        self.assertNotIn('try Bevel on your own model',attention['narration'](beat,True))
+    def test_studio_and_status_words(self):
+        for w in ('New tutorial from a design','Design file','Design intent & fabrication notes (optional)','Build tutorial',
+                  'How it’s used · how it’s made','WHY: FABRICATION','Inferred by AI from the shape','From your design notes'):
+            self.assertIn(w,self.hud,w)
+        for gone in ('Upload Model','Load Context','Artifact, use and fabrication context','WHY · BACKGROUND','AI-inferred design rationale','Animation speed'):
+            self.assertNotIn(gone,self.hud,gone)
+        self.assertIn('Building with real Blender operations',self.src)
 
 class ComputedStepPresentationTests(unittest.TestCase):
     """Steps computed from the B-rep: adding a shape is basic; the redo panel tells the real solver."""

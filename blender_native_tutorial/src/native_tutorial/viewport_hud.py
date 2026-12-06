@@ -7,6 +7,10 @@ import textwrap
 
 STAGES = ('TOOL', 'SELECT', 'OPERATE', 'PARAMETER', 'WHY')
 SPEEDS = (.25, .5, .75, 1., 1.25, 1.5, 2., 3.)
+# Every visible word serves the research thesis (wording audit 2026-12-06).
+FOLLOW_LABELS = {'STEP': 'Step', 'FEATURE': 'Feature', 'CHAPTER': 'Decision', 'FREE': 'Watch only'}
+REASON_SOURCES = {'ai-inferred': 'Inferred by AI from the shape', 'context-supported': 'From your design notes',
+                  'author-written': 'Written by the tutorial author', 'authored-example': 'Written by the tutorial author'}
 # Timeline-card palette in the spirit of History in Motion: one outline colour
 # per design decision; the overview is slate.
 SLATE = (.30, .39, .47, 1.)
@@ -80,11 +84,11 @@ class PlayerHUD:
             return panel, items, 0
         if studio:
             busy=state.get('busy',False)
-            add('Upload Model',(x+10,top-73,w-20,25))
-            add(state.get('model') or 'Load Model  (STEP · IGES · FreeCAD · Blender)',(x+10,top-110,w-20,34),'STUDIO_MODEL',enabled=not busy)
-            add(state.get('context') or 'Load Context (Optional)',(x+10,top-150,w-58,34),'STUDIO_CONTEXT',enabled=not busy)
+            add('New tutorial from a design',(x+10,top-73,w-20,25))
+            add(state.get('model') or 'Design file  (STEP · IGES · FreeCAD · Blender)',(x+10,top-110,w-20,34),'STUDIO_MODEL',enabled=not busy)
+            add(state.get('context') or 'Design intent & fabrication notes (optional)',(x+10,top-150,w-58,34),'STUDIO_CONTEXT',enabled=not busy)
             add('x',(x+w-36,top-150,34,34),'STUDIO_CLEAR',enabled=bool(state.get('context')) and not busy)
-            add('Generating…' if busy else 'Upload',(x+10,top-194,w-20,37),'STUDIO_UPLOAD',selected=True,enabled=bool(state.get('model')) and not busy)
+            add('Building…' if busy else 'Build tutorial',(x+10,top-194,w-20,37),'STUDIO_UPLOAD',selected=True,enabled=bool(state.get('model')) and not busy)
             add('Tutorial Library',(x+10,top-227,w-20,25))
             entries=state.get('entries',[])
             # Library as a grid of tiles: model thumbnail above, title below.
@@ -118,7 +122,7 @@ class PlayerHUD:
         add('▶',(x+w-12-d,row+3,d,d),'PLAY',enabled=not running,role='round_primary')
         chapters=state.get('steps',[])
         steps=[{'title':'Overview','reasoning':state.get('overview_text',''),'source':'',
-                'subtitle':'Artifact, use and fabrication context','tools':[]}]+chapters
+                'subtitle':'How it’s used · how it’s made','tools':[]}]+chapters
         active=state.get('index',0)+1
         # Vertical history timeline of design decisions.
         list_top=row-12
@@ -144,8 +148,8 @@ class PlayerHUD:
             tools=[str(t).upper() for t in step.get('tools',[])]
             if i==0:subtitle=step['subtitle']
             else:
-                n=len(step.get('step_ids',[])) or len(tools)
-                subtitle=f'Decision {i} · {n} operation'+('s' if n!=1 else '')
+                # Chapters are design decisions, not operator counts (wording audit 2026-12-06).
+                subtitle=f'Decision {i} of {len(steps)-1}'
             # Each row carries a picture (user-approved 2026-12-05): the teacher's
             # model at the end of that decision; Overview shows the finished model.
             pic=state.get('final_index') if i==0 else step.get('end')
@@ -172,7 +176,7 @@ class PlayerHUD:
         if steps and 0<=active<len(steps) and rt-rb>=60:
             step=steps[active];color=chapter_color(active)
             add('',(x+12,rb,w-24,rt-rb),role='reason_card',color=color)
-            heading='WHY · BACKGROUND'
+            heading='WHY: FABRICATION'
             add(heading,(x+26,rt-30,w-52,20),role='reason_heading',color=color)
             body_top=rt-34
             self.reason_rect=(x+12,rb,w-24,max(0,body_top-rb))
@@ -180,9 +184,10 @@ class PlayerHUD:
             phase=state.get('stage','TOOL')
             chars=max(15,int((w-60)/7.4))
             lines.extend((line,'WHY','body') for line in textwrap.wrap(step.get('reasoning',''),width=chars,break_long_words=True,break_on_hyphens=False))
-            if step.get('source')=='ai-inferred':
+            source=REASON_SOURCES.get(step.get('source'))
+            if source:
                 lines.append(('', 'WHY','spacer'))
-                lines.append(('AI-inferred design rationale','WHY','section'))
+                lines.append((source,'WHY','section'))
             line_h=19
             visible=max(1,int((body_top-rb-8)/line_h))
             self.reason_max_scroll=max(0,len(lines)-visible)
@@ -201,29 +206,21 @@ class PlayerHUD:
                 add('',(x+w-22,rb+4,4,track_h),role='reason_track')
                 add('',(x+w-22,thumb_y,4,thumb),role='reason_thumb')
         if state.get('error'):add(state['error'],(x+14,y+bottom_area-22,w-28,18),role='status')
-        # Timeline seek and bottom row: Next, Teacher view, animation speed.
+        # Timeline seek and bottom row: Next, Teacher view. No seconds readout or
+        # speed slider: generic media controls serve no research claim (2026-12-06).
         elapsed=state.get('elapsed',0.)
         total=max(.001,state.get('total',0.))
-        time_label='Introduction' if state.get('overview') else f'{elapsed:.1f} / {total:.1f} s'
-        # How much the teacher shows before the learner's turn (user-approved).
-        labels=state.get('follow_labels') or {'STEP':'Step','FEATURE':'Feature','CHAPTER':'Decision','FREE':'No stops'}
+        # When the learner's turn comes (user-approved).
+        labels=state.get('follow_labels') or FOLLOW_LABELS
         level=state.get('follow_level','FEATURE')
-        # 'No stops' is freeform: the teacher plays through (user decision 2026-12-06).
+        # 'Watch only' is freeform: the teacher plays through (user decision 2026-12-06).
         pw=(w-28-18)/4
         for k,key in enumerate(('STEP','FEATURE','CHAPTER','FREE')):
-            add(labels.get(key,key.title()),(x+14+k*(pw+6),y+108,pw,28),'FOLLOW',key,selected=key==level,enabled=ready,role='pill')
-        add(time_label,(x+14,y+88,w-28,18),role='small')
+            add(labels.get(key,key.title()),(x+14+k*(pw+6),y+92,pw,28),'FOLLOW',key,selected=key==level,enabled=ready,role='pill')
+        add('Your turn after',(x+14,y+123,w-28,18),role='small')
         add('',(x+14,y+72,w-28,13),'SEEK',clamp(elapsed/total,0,1))
         add('↓',(x+12,y+12,d,d),'NEXT',enabled=ready,role='round_dark')
         add('◎  Teacher view',(x+12+d+10,y+19,128,30),'TEACHER_VIEW',enabled=ready,role='pill')
-        speed=state.get('speed',1.)
-        index=min(range(len(SPEEDS)),key=lambda i:abs(SPEEDS[i]-speed))
-        sw=max(80,w-(12+d+10+128+12)-24)
-        sx=x+w-12-sw
-        add('Animation speed',(sx,y+40,sw,18),role='small_center')
-        add('',(sx,y+24,sw,12),'SPEED_SET',index/(len(SPEEDS)-1),role='speed')
-        add('slower',(sx,y+6,sw/2,14),role='tiny')
-        add('faster',(sx+sw/2,y+6,sw/2,14),role='tiny_right')
         add('//',(x+w-16,y,16,16),'RESIZE')
         return panel,items,max_scroll
 

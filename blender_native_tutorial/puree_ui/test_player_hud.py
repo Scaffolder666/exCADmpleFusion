@@ -63,19 +63,23 @@ class PlayerTests(unittest.TestCase):
         x,y,w,h=item['rect'];calls=[]
         self.assertTrue(hud.handle(Event(),x+w/2,y+h/2,1600,1000,state,lambda a,v:calls.append(a)))
         self.assertEqual(calls,['TEACHER_VIEW'])
-    def test_timeline_cards_chips_and_speed_slider(self):
+    def test_timeline_cards_chips_and_no_media_controls(self):
         hud=HUD();state=self.state()
         state['steps'][0].update(tools=['Extrude Region','Bevel Edges'],step_ids=['a','b'])
         _,items,_=hud.layout(1600,1000,state)
         cards=[i for i in items if i.get('role')=='card']
         self.assertEqual([c['action'] for c in cards],['OVERVIEW','STEP','STEP'])
-        self.assertEqual(cards[1]['subtitle'],'Decision 1 · 2 operations')
+        self.assertEqual(cards[1]['subtitle'],'Decision 1 of 2')   # decisions, not operator counts
         self.assertEqual({i['label'] for i in items if i.get('role')=='chip'},{'EXTRUDE REGION','BEVEL EDGES'})
         self.assertTrue(any(i.get('role')=='reason_card' for i in items))
-        slider=next(i for i in items if i['action']=='SPEED_SET')
-        x,y,w,h=slider['rect'];calls=[]
-        hud.handle(Event(),x+w-.5,y+h/2,1600,1000,state,lambda a,v:calls.append((a,v)))
-        self.assertEqual(calls[0][0],'SPEED_SET');self.assertGreater(calls[0][1],.99)
+        # Wording audit 2026-12-06: no speed slider, no seconds readout.
+        self.assertFalse(any(i['action']=='SPEED_SET' for i in items))
+        labels=[i['label'] for i in items]
+        self.assertNotIn('Animation speed',labels)
+        self.assertFalse(any(str(l).endswith(' s') and '/' in str(l) for l in labels))
+        self.assertIn('Your turn after',labels)
+        self.assertEqual([i['label'] for i in items if i['action']=='FOLLOW'],['Step','Feature','Decision','Watch only'])
+        self.assertIn('WHY: FABRICATION',labels)
         self.assertTrue(any(i['action']=='PLAY' for i in items) and any(i['action']=='PAUSE' for i in items))
     def test_library_is_a_grid_of_tiles(self):
         hud=HUD()
