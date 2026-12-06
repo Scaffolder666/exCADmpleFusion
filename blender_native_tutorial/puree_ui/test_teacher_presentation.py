@@ -217,7 +217,8 @@ class GenerationPromptTests(unittest.TestCase):
         for rule in ('already know general 3D modeling','Never introduce or explain generic transforms',
                      'tool_why','compared with an alternative','do NOT write TOOL-phase beats',
                      'PROGRESSIVE DISCLOSURE','"tip"','"how"','shown verbatim','ILLUSTRATIONS',
-                     'Do not narrate these mechanics','fabrication','Shift+A','Concept button'):
+                     'Do not narrate these mechanics','fabrication','Shift+A','Concept button',
+                     'DESIGNER VOICE','Never invent intent','plain words'):
             self.assertIn(rule,src,rule)
     def test_concept_picture_only_on_request(self):
         src=(ROOT/'__init__.py').read_text(encoding='utf8')
