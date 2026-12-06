@@ -147,6 +147,47 @@ def selection_text(progress, kind, shortcut=''):
     return f'Select the {n} yellow {noun}:  {m}/{n}'
 
 
+SELECT_KEYS = {'edges': ('2', 'EDGE', 'Edge'), 'faces': ('3', 'FACE', 'Face')}
+
+
+def checklist(steps, learner, target_kind=None):
+    """The learner's UI actions for this turn, in order, each with a check mark
+    (user decision 2026-12-06: callouts next to the controls replace the
+    automatic follow-along). learner: {'mode', 'select_mode', 'sel', 'ok'}.
+    Returns [{'key', 'text', 'anchor', 'done'}]; anchor names the control the
+    callout points at ('mode', 'selectmode', 'tool:<operator>', 'model')."""
+    items = []
+    if any(st.get('mode', 'EDIT_MESH') == 'EDIT_MESH' for st in steps):
+        items.append({'key': 'mode', 'text': 'Tab  ·  Edit Mode', 'anchor': 'mode',
+                      'done': learner.get('mode') == 'EDIT'})
+    if target_kind in SELECT_KEYS:
+        key, mode, label = SELECT_KEYS[target_kind]
+        items.append({'key': 'selectmode', 'text': f'{key}  ·  {label} select', 'anchor': 'selectmode',
+                      'done': learner.get('mode') == 'EDIT' and learner.get('select_mode') == mode})
+        sel = learner.get('sel')
+        m, n, extra = sel if sel else (0, 0, 0)
+        items.append({'key': 'select', 'text': f'Select the yellow {target_kind}' + (f'  {m}/{n}' if n else ''),
+                      'anchor': 'model', 'done': bool(sel) and n > 0 and m == n and not extra})
+    seen = set()
+    for st in steps:
+        name = st.get('tool') or st.get('title') or 'Tool'
+        if name in seen:
+            continue
+        seen.add(name)
+        short = st.get('shortcut') or ''
+        items.append({'key': 'op:' + name, 'text': (short + '  ·  ' if short else '') + name,
+                      'anchor': 'tool:' + str(st.get('operator', '')), 'done': bool(learner.get('ok'))})
+    if learner.get('ok'):
+        for it in items:
+            it['done'] = True       # the result is there: every action counts as done
+    return items
+
+
+def current_item(items):
+    """Index of the first action not yet done, else None."""
+    return next((i for i, it in enumerate(items) if not it['done']), None)
+
+
 def size_verdict(learner_span, teacher_span, real_span=None):
     """'ok' when the learner's model is roughly the teacher's size, either as
     shown (Blender units) or real (metres); else 'bigger' / 'smaller'."""

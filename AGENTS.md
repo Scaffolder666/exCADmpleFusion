@@ -15,11 +15,10 @@ regression checks and known limitations.
   and relevant regression tests. Avoid unrelated UI changes and refactors.
 - Learner autonomy is a hard invariant: automatic tutorial playback,
   generation, seeking and navigation must never modify learner model data,
-  selection, scene, active tool or Undo history. The only user-approved
-  exceptions are the F17 follow-along switch of the learner's own active mesh
-  into Edit Mode / select mode when the teacher demonstrates Tab or 1/2/3,
-  and the F17 follow-along of the learner's active Edit Mode toolbar tool
-  when the teacher picks that tool (see the contract); do not widen them.
+  selection, scene, mode, select mode, active tool or Undo history. The
+  former F17 follow-along exceptions were removed by user decision
+  (2026-12-06) in favour of turn callouts with check marks; do not
+  reintroduce them without explicit approval.
 - Preserve the STEP + optional context workflow, consistent Studio/Player HUD,
   fabrication-oriented chapters, actual native operation results, teaching
   gestures, contextual visual/audio guidance and local first-visit Next.

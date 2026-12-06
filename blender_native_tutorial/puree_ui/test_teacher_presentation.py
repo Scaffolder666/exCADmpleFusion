@@ -349,7 +349,7 @@ class TurnCheckTests(unittest.TestCase):
         body=src[src.index('def _check_start():'):src.index('def _turn_tick(now):')]
         for write in ('bpy.ops','.select_set','mode_set','.data=','objects.link','.remove('):self.assertNotIn(write,body)
         self.assertIn('_start_turn(time.monotonic())',src)              # right after the overview
-        for fn in ('def _follow_teacher_modes','def _draw_teacher_gesture','def _draw_teacher_blender_ui'):
+        for fn in ('def _draw_teacher_gesture','def _draw_teacher_blender_ui'):
             body=src[src.index(fn):src.index('\ndef ',src.index(fn)+5)]
             self.assertIn('_starting()',body,fn)                          # the teacher waits while the learner sets up
     def test_untouched_model_reads_not_there_yet_before_size(self):
@@ -470,39 +470,40 @@ class BubbleTests(unittest.TestCase):
         overlap=lambda r:max(0,min(x+w,r[0]+r[2])-max(x,r[0]))*max(0,min(y+h,r[1]+r[3])-max(y,r[1]))
         self.assertEqual(overlap(model),0);self.assertEqual(overlap(hud),0)
 
-class FollowAlongTests(unittest.TestCase):
-    """The only learner-state change is the user-approved Tab/select-mode follow."""
+class NoFollowAlongTests(unittest.TestCase):
+    """User decision 2026-12-06: the automatic follow-along is gone; the player
+    never changes the learner's mode, select mode or active tool. Callouts with
+    check marks next to the controls guide the learner instead."""
     def setUp(self):
         self.tree=ast.parse((ROOT/'__init__.py').read_text(encoding='utf8'))
         self.funcs={n.name:n for n in self.tree.body if isinstance(n,ast.FunctionDef)}
     def owners(self,needle):
-        # Body only, so a function's own definition line is not a call site.
         return {name for name,fn in self.funcs.items() if any(needle in ast.unparse(b) for b in fn.body)}
-    def test_mode_changes_are_confined(self):
-        self.assertEqual(self.owners('mode_set('),{'_follow_mode'})
-        self.assertEqual(self.owners('mesh_select_mode ='),{'_follow_select_mode'})
-        self.assertEqual(self.owners('_follow_mode('),{'_follow_teacher_modes'})
-        self.assertEqual(self.owners('_follow_teacher_modes('),{'_tick'})
-    def test_follow_never_touches_geometry_or_tool(self):
-        for name in ('_follow_mode','_follow_select_mode','_follow_teacher_modes','_follow_tool'):
-            src=ast.unparse(self.funcs[name])
-            banned=('select_set','bmesh','.data.','objects.active =','delete','mode_set')
-            if name!='_follow_tool':banned+=('tool_set_by_id',)
-            for b in banned:
-                if name=='_follow_mode' and b=='mode_set':continue
-                self.assertNotIn(b,src,name)
-    def test_tool_follow_is_confined(self):
-        """User-approved: only toolbar tools, only in Edit Mode, never while busy."""
-        self.assertEqual(self.owners('tool_set_by_id('),{'_follow_tool'})
-        self.assertEqual(self.owners('_follow_tool('),{'_follow_teacher_modes'})
-        src=ast.unparse(self.funcs['_follow_tool'])
-        for need in ("obj.mode != 'EDIT'",'_learner_busy(win)',"space_type='VIEW_3D'"):
-            self.assertIn(need,src)
-    def test_our_own_switch_does_not_skip_the_stop(self):
-        self.assertIn("S.get('tool_switched') != old['index']",ast.unparse(self.funcs['_tick']))
-    def test_follow_respects_busy_learner(self):
-        self.assertIn('_learner_busy(win)',ast.unparse(self.funcs['_follow_mode']))
-        self.assertIn('_learner_busy(win)',ast.unparse(self.funcs['_follow_select_mode']))
+    def test_no_learner_mode_or_tool_writes(self):
+        for needle in ('mode_set(','mesh_select_mode =','tool_set_by_id('):
+            self.assertEqual(self.owners(needle),set(),needle)
+        for gone in ('_follow_mode','_follow_select_mode','_follow_tool','_follow_teacher_modes'):
+            self.assertNotIn(gone,self.funcs)
+    def test_checklist_marks_each_ui_action(self):
+        tc=runpy.run_path(str(ROOT/'turn_check.py'))
+        steps=[{'operator':'mesh.bevel','tool':'Bevel','shortcut':'Ctrl+B','mode':'EDIT_MESH'}]
+        items=tc['checklist'](steps,{'mode':'OBJECT','select_mode':'VERT','sel':(0,4,0),'ok':False},'edges')
+        self.assertEqual([i['text'] for i in items],['Tab  ·  Edit Mode','2  ·  Edge select','Select the yellow edges  0/4','Ctrl+B  ·  Bevel'])
+        self.assertEqual([i['anchor'] for i in items],['mode','selectmode','model','tool:mesh.bevel'])
+        self.assertEqual(tc['current_item'](items),0)
+        items=tc['checklist'](steps,{'mode':'EDIT','select_mode':'EDGE','sel':(4,4,0),'ok':False},'edges')
+        self.assertEqual([i['done'] for i in items],[True,True,True,False]);self.assertEqual(tc['current_item'](items),3)
+        items=tc['checklist'](steps,{'mode':'EDIT','select_mode':'VERT','sel':None,'ok':True},'edges')
+        self.assertTrue(all(i['done'] for i in items));self.assertIsNone(tc['current_item'](items))
+        # Object Mode: nothing can be selected yet, so the selection row is not done
+        items=tc['checklist'](steps,{'mode':'OBJECT','select_mode':'VERT','sel':None,'ok':False},'edges')
+        self.assertFalse(items[2]['done'])
+        # resize x3 in one turn: one action row
+        rs=[{'operator':'transform.resize','tool':'Scale','shortcut':'S'}]*3
+        self.assertEqual(len(tc['checklist'](rs,{'mode':'EDIT'})),2)
+    def test_callouts_are_draw_only(self):
+        src=ast.unparse(self.funcs['_draw_turn_callouts'])+ast.unparse(self.funcs['_turn_checklist'])
+        for b in ('bpy.ops','select_set','mode_set','tool_set_by_id','objects.active ='):self.assertNotIn(b,src)
 
 class IsolationTests(unittest.TestCase):
     def test_pure_modules_have_no_blender(self):

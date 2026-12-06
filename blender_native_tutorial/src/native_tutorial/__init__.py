@@ -4,12 +4,12 @@ The teacher's geometry comes from ACTUAL built-in Blender bpy.ops executed in
 an isolated background Blender process (native_compiler). This module plays
 it back in the learner's own 3D viewport with POST_VIEW / POST_PIXEL drawing,
 a floating HUD, spoken teaching beats and local first-visit stops. It never
-edits the learner's geometry, selection, objects, active tool or Undo; the
-only user-approved exceptions are the follow-along Edit Mode / select-mode
-switch (see _follow_mode) and the follow-along toolbar tool (see _follow_tool).
+edits the learner's geometry, selection, objects, mode, active tool or Undo
+(the follow-along switches were replaced by turn callouts with check marks,
+user decision 2026-12-06; see _turn_checklist).
 
 Layout of this module: compile & load · playback clock (_tick) · camera and
-gesture helpers · follow-along · HUD actions · 3D teacher drawing · 2D
+gesture helpers · HUD actions · 3D teacher drawing · 2D
 drawing primitives · teacher UI / gesture / teaching card · operators.
 """
 bl_info={
@@ -152,7 +152,7 @@ def _time_set(t):
     TEACHER.stop_voice()
     TEACHER.step=None;TEACHER.focus_key=None;TEACHER.gesture_key=None
     TEACHER.focus_to=None;TEACHER.teacher_mode='OBJECT'
-    S['followed']=None;S['follow_hint']='';S['tip_hold']=None
+    S['tip_hold']=None
     S['turn']=None;S['turn_passed']=None
     S['intro_done']=None;S['chapter_intro']=None;S['intro_since']=None;S['intro_quiet']=None
     S['teacher_seek']=True
@@ -225,7 +225,6 @@ def _tick():
                 if _chapter_intro(pos,decision,chapters):
                     TEACHER.gesture_since=time.monotonic()  # nothing else moves meanwhile
                     S['last_tick']=time.monotonic();_redraw();return .035
-                _follow_teacher_modes(pos)
                 # The demonstration gesture starts once the view has arrived.
                 if TEACHER.focus_pending():TEACHER.gesture_since=time.monotonic()
                 if (beat and S.get('attention_visible_since') is None) or TEACHER.focus_pending() or (pos['stage'] in ('TOOL','SELECT') and TEACHER.gesture_progress()<1.):
@@ -267,8 +266,7 @@ def _tick():
                 _redraw();return .035
             key=teaching.cue_key(decision,beat) if beat and beat.get('confirm') else None
             gate=TOUR.check_key(key,decision['id'])
-            if (gate and beat.get('target')=='tool' and TEACHER.tool_id and _learner_tool_id()==TEACHER.tool_id
-                    and S.get('tool_switched')!=old['index']):
+            if gate and beat.get('target')=='tool' and TEACHER.tool_id and _learner_tool_id()==TEACHER.tool_id:
                 # The learner followed: they picked the same tool themselves.
                 _acknowledge_guide();gate=None
             if gate:
@@ -615,8 +613,8 @@ def _draw_teacher_gesture():
         # Blender's own first move: Object Mode -> Tab -> Edit Mode.
         pos=rest;click=pt>.45;key='Tab';label='Edit Mode'
     elif phase=='TOOL':
-        # No cursor trip to the toolbar (user-approved): Blender highlights the
-        # learner's own toolbar icon (_follow_tool); the key cap names the tool.
+        # No cursor trip to the toolbar (user-approved): the key cap names the
+        # tool; on the learner's turn a callout points at their toolbar icon.
         pos=rest;click=pt>.45;key=step.get('shortcut','') or 'F3';label=step.get('tool','Tool')
     elif phase=='SELECTMODE':
         mode=TEACHER.select_mode
@@ -839,6 +837,7 @@ def _draw_viewport_pixels():
         _draw_teacher_gesture()
         _draw_chapter_intro()
         _draw_turn_card()
+        _draw_turn_callouts()
     _draw_hud()
     if _hud_target(bpy.context) and bpy.context.region.type=='WINDOW':
         overlay=S.get('attention_overlay')
@@ -951,9 +950,24 @@ def _turn_tick(now):
     except Exception as exc:
         turn['state'],turn['score'],turn['feedback']='error',None,[];S['status']='Turn check: '+str(exc)
     if turn['state']=='match':turn['ok_at']=now
-    elif turn['first']!=START:
-        try:turn['sel']=_selection_progress(turn['first'],turn['last'])
+    if turn['first']!=START:
+        try:turn['sel']=None if turn['ok_at'] else _selection_progress(turn['first'],turn['last'])
         except Exception:turn['sel']=None
+        try:turn['checklist']=_turn_checklist(turn)
+        except Exception:turn['checklist']=[]
+
+
+def _turn_checklist(turn):
+    """Read-only: the learner's UI actions for this turn with check marks."""
+    win,_,_=_learner_window()
+    obj=win.view_layer.objects.active if win else None
+    mode=obj.mode if obj is not None else None
+    sm=tuple(win.scene.tool_settings.mesh_select_mode) if win else (False,False,False)
+    select_mode=next((m for m,on in zip(blender_look.SELECT_MODES,sm) if on),None)
+    _,target=_selection_guide(turn['first'],turn['last'])
+    steps=S['lesson']['steps'][turn['first']:turn['last']+1]
+    return turn_check.checklist(steps,{'mode':mode,'select_mode':select_mode,'sel':turn['sel'][:3] if target and turn.get('sel') else None,
+                                       'ok':bool(turn['ok_at'])},target['kind'] if target else None)
 
 
 def _selection_guide(first,last):
@@ -1201,6 +1215,76 @@ def _draw_turn_card():
             bx-=gap
     finally:gpu.state.blend_set('NONE')
 
+def _header_control_x(ctx,anchor):
+    """ESTIMATED x of the 3D View header's mode menu / select-mode buttons in
+    window-region pixels (Blender's default header layout at this UI scale)."""
+    ui=ctx.preferences.system.ui_scale
+    header=next((r for r in ctx.area.regions if r.type=='HEADER' and r.height>1),None)
+    x0=(header.x-ctx.region.x) if header else 0
+    return x0+(MODE_MENU_X if anchor=='mode' else SELECT_BUTTONS_X)*ui
+
+
+MODE_MENU_X=88          # centre of "Edit Mode ▾" after the editor-type button (estimated)
+SELECT_BUTTONS_X=196    # centre of the vertex/edge/face buttons (estimated)
+
+
+def _draw_turn_callouts():
+    """Checklist of the learner's UI actions under the header (✓ when done)
+    with one callout arrow from the current action to its control: the mode
+    menu, the select-mode buttons, the toolbar icon or the model. Draw-only;
+    replaces the automatic follow-along (user decision 2026-12-06)."""
+    turn=S.get('turn')
+    if not turn or turn['first']==START or not S['lesson'] or S.get('overview_active'):return
+    items=turn.get('checklist') or []
+    if not items:return
+    ctx=bpy.context;region=ctx.region;k=_k();left,bottom,right,top=_usable_window(ctx)
+    cur=turn_check.current_item(items)
+    fs=round(15*k);rh=30*k;pad=12*k
+    w=max(_measure('✓  '+it['text'],fs) for it in items)+2*pad+8*k
+    h=len(items)*rh+2*pad-6*k
+    x=left+6*k;y=top-h-56*k
+    gpu.state.blend_set('ALPHA')
+    try:
+        _card(x,y,w,h,k,radius=10)
+        for i,it in enumerate(items):
+            ry=y+h-pad-(i+1)*rh+6*k
+            if i==cur:_rrect(x+4*k,ry-6*k,w-8*k,rh,8*k,(1.,.95,.70,1))
+            mark='✓' if it['done'] else ('›' if i==cur else '·')
+            color=(.16,.55,.28,1) if it['done'] else (INK if i==cur else (.55,.58,.62,1))
+            _font(x+pad,ry+2*k,mark,fs,color)
+            _font(x+pad+22*k,ry+2*k,it['text'],fs,color)
+        if cur is None:return
+        it=items[cur];ry=y+h-pad-(cur+1)*rh+6*k+rh/2-4*k
+        start=Vector((x+w,ry));end=None
+        if it['anchor'] in ('mode','selectmode'):
+            end=Vector((_header_control_x(ctx,it['anchor']),region.height-4*k));start=Vector((min(x+w-20*k,end.x+40*k),y+h))
+            if it['anchor']=='selectmode':start=Vector((x+w*.7,y+h))
+        elif it['anchor'].startswith('tool:'):
+            tool=teacher.TOOL_IDS.get(it['anchor'][5:])
+            tools=next((r for r in ctx.area.regions if r.type=='TOOLS' and r.width>1),None)
+            if tool and tools and ctx.mode=='EDIT_MESH':
+                found=blender_look.toolbar_slot(_toolbar_entries(ctx),tool,ctx.preferences.system.ui_scale,tools.width)
+                if found:
+                    off,hh=found
+                    try:ty=tools.view2d.view_to_region(0,-off-hh/2,clip=False)[1]+tools.y-region.y
+                    except Exception:ty=tools.y-region.y+tools.height-off-hh/2
+                    end=Vector((tools.x-region.x+tools.width+2*k,ty));start=Vector((x+4*k,ry))
+        elif it['anchor']=='model' and hasattr(TEACHER,'lesson_bounds'):
+            lo,hi=TEACHER.lesson_bounds
+            q=location_3d_to_region_2d(region,ctx.space_data.region_3d,Vector(_reference_point([(lo[0]+hi[0])/2,(lo[1]+hi[1])/2,hi[2]])))
+            if q is not None:end=Vector((q.x,q.y))
+        if end is not None:
+            col=(.95,.70,.05,1)
+            gpu.state.line_width_set(3*_dpi())
+            _segments([(start.x,start.y),(end.x,end.y)],col)
+            d=(end-start);d=d.normalized() if d.length>1e-6 else Vector((0,1))
+            n=Vector((-d.y,d.x));a=12*k
+            _segments([(end.x,end.y),(end.x-d.x*a+n.x*a*.6,end.y-d.y*a+n.y*a*.6)],col)
+            _segments([(end.x,end.y),(end.x-d.x*a-n.x*a*.6,end.y-d.y*a-n.y*a*.6)],col)
+            gpu.state.line_width_set(1)
+    finally:gpu.state.blend_set('NONE')
+
+
 def _learner_window():
     found=TEACHER.target(S['window_id'],S['area_id']) if S['window_id'] else None
     return found or (None,None,None)
@@ -1226,85 +1310,10 @@ def _learner_busy(win):
     return any(not any(t in getattr(op,'bl_idname','').upper() for t in ours) for op in ops)
 
 
-def _follow_mode(select_mode):
-    """User-approved follow-along (F17 exception): when the teacher presses Tab,
-    put the learner's OWN active mesh into Edit Mode with the teacher's select
-    mode, exactly as if they pressed Tab and 1/2/3. Never touches geometry,
-    selection, other objects, the scene or the active tool; skipped while the
-    learner is busy. Blender records its usual 'Toggle Edit Mode' undo step."""
-    win,area,region=_learner_window()
-    if not win:return
-    obj=win.view_layer.objects.active
-    if obj is None or obj.type!='MESH' or obj.library is not None:
-        S['follow_hint']='To follow along, select your own mesh object.';return
-    if obj.mode not in ('OBJECT','EDIT'):
-        S['follow_hint']='To follow along, switch your mesh to Edit Mode (Tab).';return
-    if _learner_busy(win):
-        if obj.mode!='EDIT':S['follow_hint']='Press Tab to enter Edit Mode and follow along.'
-        return
-    try:
-        if obj.mode=='OBJECT':
-            with bpy.context.temp_override(window=win,area=area,region=region):
-                bpy.ops.object.mode_set(mode='EDIT')
-        _follow_select_mode(select_mode,win)
-        S['follow_hint']=''
-    except Exception:
-        S['follow_hint']='Press Tab to enter Edit Mode and follow along.'
-
-
-def _follow_select_mode(select_mode,win=None):
-    win=win or _learner_window()[0]
-    if not win:return
-    obj=win.view_layer.objects.active
-    if not obj or obj.type!='MESH' or obj.mode!='EDIT' or _learner_busy(win):return
-    win.scene.tool_settings.mesh_select_mode=tuple(m==select_mode for m in blender_look.SELECT_MODES)
-
-
-def _follow_tool(tool_id):
-    """User-approved follow-along (F17 exception): when the teacher picks a
-    toolbar tool, make it the learner's OWN active Edit Mode tool, so Blender
-    itself highlights the icon wherever their toolbar is. Only toolbar tools,
-    only in Edit Mode on their own mesh, never while they are busy. Never
-    touches geometry, selection, objects, mode or the scene; not an Undo step."""
-    win,area,region=_learner_window()
-    if not win or not tool_id:return False
-    obj=win.view_layer.objects.active
-    if obj is None or obj.type!='MESH' or obj.mode!='EDIT' or _learner_busy(win):return False
-    if _learner_tool_id()==tool_id:return False
-    with bpy.context.temp_override(window=win,area=area,region=region):
-        bpy.ops.wm.tool_set_by_id(name=tool_id,space_type='VIEW_3D')
-    return _learner_tool_id()==tool_id
-
-
 def _starting():
     """The start turn is on: the learner sets up; the teacher only shows its base."""
     turn=S.get('turn')
     return bool(turn) and turn['first']==START
-
-
-def _follow_teacher_modes(pos):
-    """Mirror the teacher's demonstrated Tab / 1-2-3 key press / toolbar tool once."""
-    if _starting():return      # never pull the learner into Edit Mode while they set up
-    phase,t=_gesture_phase(pos)
-    if phase=='TOOL' and t>=.45 and TEACHER.tool_id:
-        key=('TOOL',TEACHER.gesture_key)
-        if S.get('followed_tool')!=key:
-            S['followed_tool']=key
-            try:
-                if _follow_tool(TEACHER.tool_id):S['tool_switched']=pos['index']
-            except Exception as exc:
-                S['status']='Follow-along: '+str(exc)
-    if t<.45 or phase not in ('MODE','SELECTMODE'):
-        if phase=='TOOL' and S.get('follow_hint') and _learner_tool_id() is not None:S['follow_hint']=''
-        return
-    key=(phase,TEACHER.gesture_key)
-    if S.get('followed')==key:return
-    S['followed']=key
-    try:
-        if phase=='MODE':_follow_mode(TEACHER.select_mode)
-        else:_follow_select_mode(TEACHER.select_mode)
-    except Exception as exc:
-        S['follow_hint']='';S['status']='Follow-along: '+str(exc)
 
 
 def _hud_action(context,area,region,action,value):
@@ -1945,7 +1954,7 @@ def _draw_teaching_card(p,stage,step,anchor):
         if offscreen:caption='Outside the view: orbit or pan to see it. '+caption
     text_w=cw-2*pad
     lines=_wrap_px(caption,text_w,round(body),99)
-    hint=(S.get('follow_hint') or blender_look.learner_mode_hint(ctx.mode)) if tool_target else ''
+    hint=blender_look.learner_mode_hint(ctx.mode) if tool_target else ''
     # Progressive disclosure: tip / how-to / menu location only on request.
     cue=(p['index'],stage)
     if S.get('card_more_cue')!=cue:S['card_more']=False;S['card_concept']=False;S['card_more_cue']=cue
