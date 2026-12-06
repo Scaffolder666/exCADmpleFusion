@@ -53,20 +53,28 @@ def turn_text(beat,will_wait):
     return beat.get('turn') or 'Take a look, then press Next.'
 
 
-def narration(beat,will_wait):
+def speech_text(beat,concise=False):
+    """The beat's spoken explanation in one of two lengths (user-approved
+    2026-12-06): "speech" is the detailed version, "speech_short" the concise
+    one. Tutorials made before then have only "speech", used for both."""
+    if not beat:return ''
+    return ((beat.get('speech_short') or '') if concise else '').strip() or beat.get('speech','').strip()
+
+
+def narration(beat,will_wait,concise=False):
     """Exactly what is spoken; the card shows the same words (F15).
 
     Silent beats (no speech) show their caption and say nothing."""
     if not beat:return ''
-    speech=beat.get('speech','').strip()
+    speech=speech_text(beat,concise)
     if not speech:return ''
     return ' '.join(t for t in (speech,turn_text(beat,will_wait)) if t)
 
 
-def display_text(beat):
+def display_text(beat,concise=False):
     """Card body: the spoken sentence when there is one, otherwise the caption."""
     if not beat:return ''
-    return beat.get('speech','').strip() or beat.get('caption','')
+    return speech_text(beat,concise) or beat.get('caption','')
 
 
 def tip_text(beat):

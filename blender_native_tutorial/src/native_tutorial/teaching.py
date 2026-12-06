@@ -21,7 +21,7 @@ def validate_script(decision):
         key=(decision['step_ids'].index(op),PHASES.index(phase))
         if key<=last or key in seen:raise ValueError('Teaching beats must be unique and ordered')
         last=key;seen.add(key)
-        for field,limit in [('title',100),('caption',250),('speech',1000)]:
+        for field,limit in [('title',100),('caption',250),('speech',1000),('speech_short',300)]:
             if not isinstance(beat.get(field,''),str) or len(beat.get(field,''))>limit:
                 raise ValueError('Invalid teaching '+field)
         if type(beat.get('confirm',False)) is not bool:raise ValueError('Invalid teaching confirmation')

@@ -218,7 +218,8 @@ class GenerationPromptTests(unittest.TestCase):
                      'tool_why','compared with an alternative','do NOT write TOOL-phase beats',
                      'PROGRESSIVE DISCLOSURE','"tip"','"how"','shown verbatim','ILLUSTRATIONS',
                      'Do not narrate these mechanics','fabrication','Shift+A','Why button',
-                     'DESIGNER VOICE','Never invent intent','plain words'):
+                     'DESIGNER VOICE','Never invent intent','plain words',
+                     'TWO LENGTHS','speech_short','replays a turn'):
             self.assertIn(rule,src,rule)
     def test_concept_picture_only_on_request(self):
         src=(ROOT/'__init__.py').read_text(encoding='utf8')
@@ -488,7 +489,8 @@ class TextBudgetTests(unittest.TestCase):
         for tip in look['TOOL_TIPS'].values():self.assertLessEqual(len(tip.split()),20,tip)
     def test_prompt_states_the_budget(self):
         src=(ROOT.parent.parent/'puree_ui'/'extension'/'step_worker.py').read_text(encoding='utf8')
-        self.assertIn('TEXT BUDGET',src);self.assertIn('at most 20 words',src);self.assertNotIn('15–40 words',src)
+        self.assertIn('TEXT BUDGET',src);self.assertIn('at most 30 words',src);self.assertNotIn('15–40 words',src)
+        self.assertNotIn('"Decision N: <title>"',src)      # no chapter-intro banner since 2026-12-06
 
 class BubbleTests(unittest.TestCase):
     def test_bubble_avoids_model_and_hud(self):

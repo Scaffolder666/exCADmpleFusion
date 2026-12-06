@@ -179,6 +179,8 @@ def merge(lesson, reply):
             clean = {'step_id': beat['step_id'], 'phase': phase, 'target': target,
                      'title': _text(beat.get('title'), 100), 'caption': _text(beat.get('caption'), 250),
                      'speech': _text(beat.get('speech'), 1000), 'confirm': bool(beat.get('confirm')) and bool(beat.get('caption'))}
+            if beat.get('speech_short'):
+                clean['speech_short'] = _text(beat['speech_short'], 300)   # concise version (2026-12-06)
             for extra in ('visual_prompt', 'image_caption'):
                 if beat.get(extra):
                     clean[extra] = _text(beat[extra], 400)

@@ -107,4 +107,34 @@ class FadingHelpTests(unittest.TestCase):
         self.assertEqual(lines[1],"Teacher's reason: Round edges print cleanly.")
 
 
+
+class TwoLengthTests(unittest.TestCase):
+    """Detailed and concise explanations chosen adaptively (user-approved 2026-12-06)."""
+    def setUp(self):
+        self.att=runpy.run_path(str(ROOT/'attention.py'))
+        src=(ROOT/'__init__.py').read_text(encoding='utf8')
+        self.fns={n.name:ast.unparse(n) for n in ast.parse(src).body if isinstance(n,ast.FunctionDef)}
+    def test_concise_only_for_whole_decisions_without_replay(self):
+        c=self.fns['_concise']
+        self.assertIn("_practice_level() == 'CHAPTER'",c)
+        self.assertIn('not _free()',c);self.assertIn("not S.get('replay_detail')",c)
+    def test_replay_forces_detail_until_the_turn_ends(self):
+        rep=self.fns['_turn_action'].split("'TURN_REPLAY'")[1].split('elif')[0]
+        self.assertLess(rep.index('_time_set'),rep.index("S['replay_detail'] = True"))   # seeking clears it first
+        self.assertIn("S['replay_detail'] = False",self.fns['_end_turn'])
+        self.assertIn("S['replay_detail'] = False",self.fns['_time_set'])
+    def test_spoken_equals_shown_in_both_lengths(self):
+        beat={'speech':'Rounded corners stop the print lifting off the bed, at the cost of a softer look.','speech_short':'Round corners print flat.'}
+        for concise in (False,True):
+            self.assertEqual(self.att['narration'](beat,False,concise),self.att['display_text'](beat,concise))
+        self.assertEqual(self.att['narration'](beat,False,True),'Round corners print flat.')
+        self.assertTrue(self.att['narration'](beat,False,False).startswith('Rounded corners stop'))
+    def test_older_tutorials_fall_back_to_speech(self):
+        self.assertEqual(self.att['narration']({'speech':'Old line.'},False,True),'Old line.')
+    def test_player_uses_the_choice(self):
+        src=(ROOT/'__init__.py').read_text(encoding='utf8')
+        self.assertIn("attention.narration(beat,bool(S.get('beat_turn')),_concise())",src)
+        self.assertIn('attention.display_text(beat,_concise())',src)
+
+
 if __name__=='__main__':unittest.main()

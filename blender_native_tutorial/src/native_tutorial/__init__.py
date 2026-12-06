@@ -154,7 +154,7 @@ def _time_set(t):
     TEACHER.step=None;TEACHER.focus_key=None;TEACHER.gesture_key=None
     TEACHER.focus_to=None;TEACHER.teacher_mode='OBJECT'
     S['tip_hold']=None
-    S['turn']=None;S['turn_passed']=None
+    S['turn']=None;S['turn_passed']=None;S['replay_detail']=False
     pr=S.get('practice')
     if pr and pr.get('done') is not None and S['lesson'] and float(t)<engine.turn_end(S['lesson'],pr['done'])-1e-6:pr['done']=None
     S['intro_done']=None;S['chapter_intro']=None;S['intro_since']=None;S['intro_quiet']=None
@@ -233,7 +233,7 @@ def _tick():
                     S['last_tick']=time.monotonic()
                     _redraw();return .035
                 TEACHER.narrate(pos,float(bpy.context.window_manager.excadmple_speed),
-                                S['lesson'],text_override=attention.narration(beat,bool(S.get('beat_turn'))))
+                                S['lesson'],text_override=attention.narration(beat,bool(S.get('beat_turn')),_concise()))
                 if TEACHER.audio_error:S['status']=TEACHER.audio_error
                 if TEACHER.voice_pending():
                     S['attention_quiet_since']=None;S['last_tick']=time.monotonic()
@@ -890,9 +890,16 @@ def _practice_level():
     return _practice()['level']
 
 
+def _concise():
+    """Two lengths of explanation (user-approved 2026-12-06): concise only
+    once the learner builds whole decisions per turn; detailed in one-step and
+    one-feature turns, in Watch, and whenever the learner replays a turn."""
+    return not _free() and _practice_level()=='CHAPTER' and not S.get('replay_detail')
+
+
 def _end_turn(result,now):
     """Close the current turn ('pass' or 'skip') and adapt the next turn's size."""
-    turn=S['turn'];S['turn_passed']=turn['last'];S['turn']=None
+    turn=S['turn'];S['turn_passed']=turn['last'];S['turn']=None;S['replay_detail']=False
     if turn['first']==START:return
     pr=_practice();stats=pr['stats'] or {'replays':0,'seconds':0.,'wrong_seconds':0.}
     stats['seconds']=stats.get('seconds',0.)+max(0.,(turn.get('ok_at') or now)-turn['since'])
@@ -1035,7 +1042,9 @@ def _turn_action(action):
         if turn['first']==START:return
         stats=_practice()['stats']
         if stats:stats['replays']+=1;stats['seconds']+=max(0.,time.monotonic()-turn['since'])
-        _time_set(engine.step_start(S['lesson'],turn['first']));_play()
+        _time_set(engine.step_start(S['lesson'],turn['first']))
+        S['replay_detail']=True       # a replayed turn is always explained in full
+        _play()
     elif action=='TURN_WHY':
         turn['why']=not turn.get('why')
     elif action=='TURN_SKIP':
@@ -1991,7 +2000,7 @@ def _draw_teaching_card(p,stage,step,anchor):
     # ---- content, measured in tutorial units
     pad=20*k;head=(22 if compact else 28)*k;body=(18 if compact else 21)*k;line_h=body*1.4
     cw=min((430 if compact else 600)*k,right-left)
-    caption=attention.display_text(beat)
+    caption=attention.display_text(beat,_concise())
     shortcut=step.get('shortcut','')
     icon=(52 if compact else 64)*k if tool_target else 0
     if tool_target:

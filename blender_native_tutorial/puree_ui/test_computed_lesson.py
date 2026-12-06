@@ -53,6 +53,14 @@ class MergeTests(unittest.TestCase):
         script=out['decisions'][0]['script']
         self.assertEqual([(b['step_id'],b['target']) for b in script],[('s4','result')])
 
+    def test_both_lengths_are_kept(self):
+        reply={'decisions':[{'title':'Body','groups':['stock','body1','fillet 6','hole1'],'script':[
+            {'step_id':'s4','phase':'WHY','target':'result','speech':'Uniform walls cool evenly, so the box does not warp.',
+             'speech_short':'Even walls stop warping.'}]}]}
+        out=cl.merge(lesson(),reply)
+        engine.validate_spec(out)
+        self.assertEqual(out['decisions'][0]['script'][0]['speech_short'],'Even walls stop warping.')
+
     def test_every_decision_speaks(self):
         out=cl.merge(lesson(),{})
         engine.validate_spec(out)
@@ -159,7 +167,7 @@ class ComputedPromptTests(unittest.TestCase):
         src=(HERE/'extension'/'step_worker.py').read_text(encoding='utf8')
         self.assertIn('TEACHING_RULES+COMPUTED_RULES',src)
         self.assertIn('do NOT write steps, operators, args or selections',src)
-        self.assertIn('at most 20 words',src.split('COMPUTED_RULES=')[1])
+        self.assertIn('speech_short (concise: the same idea, at most 10 words)',src.split('COMPUTED_RULES=')[1])
         rules=src.split('COMPUTED_RULES=')[1].split('def explain_computed')[0]
         for habit in ('Inset then Extrude down','Shift+D','single Boolean','Boolean, Bevel or Inset step'):
             self.assertIn(habit,rules)
