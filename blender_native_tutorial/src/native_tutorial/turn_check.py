@@ -150,12 +150,14 @@ def selection_text(progress, kind, shortcut=''):
 SELECT_KEYS = {'edges': ('2', 'EDGE', 'Edge'), 'faces': ('3', 'FACE', 'Face')}
 
 
-def checklist(steps, learner, target_kind=None):
+def checklist(steps, learner, target_kind=None, guided=True):
     """The learner's UI actions for this turn, in order, each with a check mark
     (user decision 2026-12-06: callouts next to the controls replace the
     automatic follow-along). learner: {'mode', 'select_mode', 'sel', 'ok'}.
     Returns [{'key', 'text', 'anchor', 'done'}]; anchor names the control the
-    callout points at ('mode', 'selectmode', 'tool:<operator>', 'model')."""
+    callout points at ('mode', 'selectmode', 'tool:<operator>', 'model').
+    guided=False: the yellow guide is not shown yet, so the select item names
+    no colour and no count (help fades with turn size, adapt.help_shown)."""
     items = []
     if any(st.get('mode', 'EDIT_MESH') == 'EDIT_MESH' for st in steps):
         items.append({'key': 'mode', 'text': 'Tab  ·  Edit Mode', 'anchor': 'mode',
@@ -166,7 +168,8 @@ def checklist(steps, learner, target_kind=None):
                       'done': learner.get('mode') == 'EDIT' and learner.get('select_mode') == mode})
         sel = learner.get('sel')
         m, n, extra = sel if sel else (0, 0, 0)
-        items.append({'key': 'select', 'text': f'Select the yellow {target_kind}' + (f'  {m}/{n}' if n else ''),
+        text = (f'Select the yellow {target_kind}' + (f'  {m}/{n}' if n else '')) if guided else f'Select the {target_kind}'
+        items.append({'key': 'select', 'text': text,
                       'anchor': 'model', 'done': bool(sel) and n > 0 and m == n and not extra})
     seen = set()
     for st in steps:
@@ -255,6 +258,15 @@ def teacher_value(step, mm=None):
     if op == 'mesh.duplicate_move':
         return 'Shift+D copies'
     return str(step.get('tool') or step.get('title') or 'this step')
+
+
+def differs_feedback(step, mm=None):
+    """Behind "Why?" while the shape is not yet the teacher's: what the teacher
+    chose and why, so the learner can compare (no verdict on their own value)."""
+    lines = [f"The teacher used {teacher_value(step, mm)}."]
+    if step.get('tool_why'):
+        lines.append("Teacher's reason: " + str(step['tool_why']))
+    return lines
 
 
 def feedback(result, step, mm=None):

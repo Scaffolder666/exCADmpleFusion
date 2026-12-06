@@ -42,3 +42,30 @@ def next_level(level,streak,outcome):
 
 def demoted(old,new):
     return LEVELS.index(new)<LEVELS.index(old)
+
+
+# --- Help that fades and comes back (user-approved 2026-12-06) ----------------
+# Guidance thins out as turns grow (scaffold, then release), and the one help
+# that fits where the learner is stuck comes back on its own:
+#   can't find where   -> the yellow selection guide (after a level's delay)
+#   don't know how     -> the Replay button is highlighted ("watch again")
+#   shape not like the teacher's -> "Why?" (the teacher's value and reason)
+# Draw-only: nothing in the learner's scene changes.
+
+SELECT_GUIDE_DELAY={'STEP':0.,'FEATURE':15.,'CHAPTER':30.}  # yellow edges/faces
+CHECKLIST_DELAY={'STEP':0.,'FEATURE':0.,'CHAPTER':30.}       # UI-action checklist
+REPLAY_HINT_SECONDS=40.     # blue part still missing this long -> suggest Replay
+WHY_HINT_SECONDS=10.        # wrong shape this long -> offer Why?
+
+
+def help_shown(level, seconds, state, wrong_seconds):
+    """Which helps the learner sees now. seconds: time on this turn so far
+    (replays included); state: the turn check's verdict; wrong_seconds: time
+    spent with a shape unlike the teacher's. Returns
+    {'select': bool, 'checklist': bool, 'replay': bool, 'why': bool}."""
+    lv=level if level in LEVELS else START_LEVEL
+    wrong=wrong_seconds>=WHY_HINT_SECONDS
+    return {'select':seconds>=SELECT_GUIDE_DELAY[lv] or wrong,
+            'checklist':seconds>=CHECKLIST_DELAY[lv] or wrong,
+            'replay':state=='missing' and seconds>=REPLAY_HINT_SECONDS,
+            'why':wrong}

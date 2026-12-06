@@ -873,6 +873,7 @@ def _maybe_start_turn(index,now):
     S['turn']={'first':first,'last':last,'since':now,'ok_at':None,'next_check':now+TURN_CHECK_INTERVAL,'state':'waiting','level':level}
     pr=_practice()
     if (pr['stats'] or {}).get('last')!=last:pr['stats']={'last':last,'replays':0,'seconds':0.,'wrong_seconds':0.}
+    S['turn']['help']=adapt.help_shown(level,pr['stats']['seconds'],'waiting',pr['stats']['wrong_seconds'])
 
 
 # --- Adaptive turn size (user-approved 2026-12-06) ---------------------------
@@ -953,14 +954,30 @@ def _turn_tick(now):
     try:turn['state'],turn['score'],turn['feedback']=_check_start() if turn['first']==START else _check_turn(turn['first'],turn['last'])
     except Exception as exc:
         turn['state'],turn['score'],turn['feedback']='error',None,[];S['status']='Turn check: '+str(exc)
-    if turn['state']=='match':turn['ok_at']=now
+    if turn['state']=='match':turn['ok_at']=now;turn['why']=False   # a match starts the usual ✓ flow
     if turn['first']!=START and turn['state'] in adapt.WRONG_SHAPES and _practice()['stats']:
         _practice()['stats']['wrong_seconds']+=TURN_CHECK_INTERVAL
     if turn['first']!=START:
+        _update_help(turn,now)
         try:turn['sel']=None if turn['ok_at'] else _selection_progress(turn['first'],turn['last'])
         except Exception:turn['sel']=None
         try:turn['checklist']=_turn_checklist(turn)
         except Exception:turn['checklist']=[]
+
+
+def _update_help(turn,now):
+    """Which helps this turn shows (adapt.help_shown): guides fade with turn
+    size and come back where the learner is stuck. Once shown, a guide stays
+    for the turn; the Replay hint follows the current state."""
+    st=_practice()['stats'] or {}
+    shown=adapt.help_shown(turn.get('level'),st.get('seconds',0.)+max(0.,now-turn['since']),
+                           turn['state'],st.get('wrong_seconds',0.))
+    old=turn.get('help') or {}
+    turn['help']={k:v or (k!='replay' and old.get(k,False)) for k,v in shown.items()}
+
+
+def _helped(turn,key):
+    return bool((turn.get('help') or {}).get(key))
 
 
 def _turn_checklist(turn):
@@ -973,7 +990,7 @@ def _turn_checklist(turn):
     _,target=_selection_guide(turn['first'],turn['last'])
     steps=S['lesson']['steps'][turn['first']:turn['last']+1]
     return turn_check.checklist(steps,{'mode':mode,'select_mode':select_mode,'sel':turn['sel'][:3] if target and turn.get('sel') else None,
-                                       'ok':bool(turn['ok_at'])},target['kind'] if target else None)
+                                       'ok':bool(turn['ok_at'])},target['kind'] if target else None,guided=_helped(turn,'select'))
 
 
 def _selection_guide(first,last):
@@ -1124,7 +1141,7 @@ def _turn_text(turn):
 
 
 _SELECT_CACHE={}
-TURN_STATUS={'waiting':'','missing':'Blue part not there yet','shape':'Shape differs',
+TURN_STATUS={'waiting':'','missing':'Blue part not there yet','shape':'Differs from the teacher’s  ·  keep going or Ctrl+Z',
              'bigger':'Much bigger than the teacher’s','smaller':'Much smaller than the teacher’s',
              'no_mesh':'Select your mesh','error':'Could not compare',
              'start_mode':'Tab back to Object Mode','start_delete':'Delete the other shape:  X  ▸  Delete',
@@ -1188,15 +1205,20 @@ def _draw_turn_card():
     ts=round(22*k);bs=round(17*k);fs=round(15*k);pad=18*k;bh=38*k;gap=10*k
     status=status.replace('{base}',_base_kind().title())
     sel=turn.get('sel')
-    if sel and not ok:status=turn_check.selection_text(sel[:3],sel[3],sel[4])   # live selection guide
-    labels=([] if turn['first']==START else [('TURN_REPLAY','↺')])+([('TURN_WHY','Why?')] if ok and turn.get('feedback') else [])+[('TURN_SKIP','Next  ›' if ok else 'Skip  ›')]
+    if sel and not ok and (_helped(turn,'select') or (sel[0]==sel[1] and not sel[2])):
+        status=turn_check.selection_text(sel[:3],sel[3],sel[4])   # live selection guide (or its ✓ once done)
+    replay_hint=not ok and _helped(turn,'replay')
+    if replay_hint:status=TURN_STATUS['missing']+'  ·  ↺ watch it again'
+    why_lines=turn.get('feedback') if ok else (_differs_feedback(turn) if _helped(turn,'why') else None)
+    labels=([] if turn['first']==START else [('TURN_REPLAY','↺')])+([('TURN_WHY','Why?')] if why_lines else [])+[('TURN_SKIP','Next  ›' if ok else 'Skip  ›')]
+    nudge={'TURN_REPLAY'} if replay_hint else ({'TURN_WHY'} if why_lines and not ok and not turn.get('why') else set())
     bws=[max(bh,_measure(l,bs)+30*k) for _,l in labels]
     head=_measure(title,ts)+14*k+_measure(what,bs)
     w=min(right-left-20*k,head+sum(bws)+gap*len(bws)+2*pad+20*k)
     notes=[]
-    if ok and turn.get('why'):
+    if why_lines and turn.get('why'):
         w=max(w,min(right-left-20*k,520*k))
-        for line in turn.get('feedback') or []:notes+=_wrap_px(line,w-2*pad,fs,3)
+        for line in why_lines:notes+=_wrap_px(line,w-2*pad,fs,3)
     h=pad*2+bh+((bs+8*k) if status else 0)+(len(notes)*fs*1.35+8*k if notes else 0)
     x=left+(right-left-w)/2;y=bottom+24*k
     gpu.state.blend_set('ALPHA')
@@ -1216,12 +1238,20 @@ def _draw_turn_card():
         for (action,label),bw in reversed(list(zip(labels,bws))):
             bx-=bw;rect=(bx,row,bw,bh)
             primary=action=='TURN_SKIP'
+            if action in nudge:_rrect(rect[0]-5*k,rect[1]-5*k,bw+10*k,bh+10*k,bh/2+5*k,SELECT_GUIDE)   # the help that fits now
             if not primary:_rrect(rect[0]-1.5*k,rect[1]-1.5*k,bw+3*k,bh+3*k,bh/2+1.5*k,(.30,.39,.47,1))
             _rrect(*rect,bh/2,ACCENT if primary else (1,1,1,1))
             _font(rect[0]+(bw-_measure(label,bs))/2,rect[1]+(bh-bs)/2+3*k,label,bs,(1,1,1,1) if primary else (.30,.39,.47,1))
             S['turn_buttons'][action]=rect
             bx-=gap
     finally:gpu.state.blend_set('NONE')
+
+def _differs_feedback(turn):
+    """Why? before a match: the teacher's value and reason for this turn."""
+    steps=S['lesson']['steps'];first,last=turn['first'],turn['last']
+    key=next((st for st in steps[first:last+1] if st.get('teaching',{}).get('emphasis')=='key'),steps[last])
+    return turn_check.differs_feedback(key,(S['lesson'].get('source_scale') or {}).get('mm_per_unit'))
+
 
 def _header_control_x(ctx,anchor):
     """ESTIMATED x of the 3D View header's mode menu / select-mode buttons in
@@ -1243,6 +1273,7 @@ def _draw_turn_callouts():
     replaces the automatic follow-along (user decision 2026-12-06)."""
     turn=S.get('turn')
     if not turn or turn['first']==START or not S['lesson'] or S.get('overview_active') or S.get('callouts_hidden'):return
+    if not _helped(turn,'checklist'):return       # larger turns: the checklist waits until needed
     items=turn.get('checklist') or []
     if not items:return
     ctx=bpy.context;region=ctx.region;k=_k();left,bottom,right,top=_usable_window(ctx)
@@ -1556,7 +1587,7 @@ def _draw_ghost(p):
         gpu.state.line_width_set(2*_dpi())
         draw('outline',GHOST_EDGE)
         _,target=_selection_guide(turn['first'],turn['last'])
-        if target and not turn['ok_at']:      # what to select: yellow on the traced teacher
+        if target and not turn['ok_at'] and _helped(turn,'select'):      # what to select: yellow on the traced teacher
             gpu.state.line_width_set(4*_dpi())
             shader.bind();shader.uniform_float('color',SELECT_GUIDE)
             batch_for_shader(shader,'LINES',{'pos':[m@Vector(v) for line in target['lines'] for v in line]}).draw(shader)

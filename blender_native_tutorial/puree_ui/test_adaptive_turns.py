@@ -62,4 +62,46 @@ class PlayerWiringTests(unittest.TestCase):
         self.assertNotIn('Next: the whole decision',src)
 
 
+
+class FadingHelpTests(unittest.TestCase):
+    """Help fades with turn size and comes back where the learner is stuck
+    (user-approved 2026-12-06)."""
+    h=staticmethod(A['help_shown'])
+    def test_one_step_turns_show_every_guide_at_once(self):
+        self.assertEqual(self.h('STEP',0.,'waiting',0.),{'select':True,'checklist':True,'replay':False,'why':False})
+    def test_feature_turns_hold_the_yellow_guide_back(self):
+        self.assertFalse(self.h('FEATURE',5.,'missing',0.)['select'])
+        self.assertTrue(self.h('FEATURE',5.,'missing',0.)['checklist'])
+        self.assertTrue(self.h('FEATURE',15.,'missing',0.)['select'])
+    def test_decision_turns_hold_the_checklist_back(self):
+        self.assertFalse(self.h('CHAPTER',20.,'missing',0.)['checklist'])
+        self.assertTrue(self.h('CHAPTER',30.,'missing',0.)['checklist'])
+    def test_stuck_how_suggests_replay(self):
+        self.assertFalse(self.h('FEATURE',39.,'missing',0.)['replay'])
+        self.assertTrue(self.h('FEATURE',40.,'missing',0.)['replay'])
+        self.assertFalse(self.h('FEATURE',90.,'shape',0.)['replay'])
+    def test_wrong_shape_offers_why_and_guides(self):
+        got=self.h('CHAPTER',12.,'shape',10.)
+        self.assertTrue(got['why'] and got['select'] and got['checklist'])
+    def test_rule_is_wired_and_draw_only(self):
+        src=(ROOT/'__init__.py').read_text(encoding='utf8')
+        fns={n.name:ast.unparse(n) for n in ast.parse(src).body if isinstance(n,ast.FunctionDef)}
+        self.assertIn('adapt.help_shown',fns['_update_help'])
+        self.assertIn("_helped(turn, 'checklist')",fns['_draw_turn_callouts'])
+        self.assertIn("_helped(turn, 'select')",fns['_turn_checklist'])
+        for name in ('_update_help','_helped','_differs_feedback'):
+            for bad in ('bpy.ops','mode_set','tool_set_by_id','.select =','undo'):
+                self.assertNotIn(bad,fns[name],(name,bad))
+    def test_unguided_checklist_names_no_colour(self):
+        T=runpy.run_path(str(ROOT/'turn_check.py'))
+        steps=[{'tool':'Bevel','shortcut':'Ctrl+B','operator':'mesh.bevel','mode':'EDIT_MESH'}]
+        items=T['checklist'](steps,{'mode':'EDIT','select_mode':'EDGE','sel':(0,4,0)},'edges',guided=False)
+        self.assertIn('Select the edges',[i['text'] for i in items])
+    def test_why_before_a_match_shows_the_teacher_not_a_verdict(self):
+        T=runpy.run_path(str(ROOT/'turn_check.py'))
+        lines=T['differs_feedback']({'operator':'mesh.bevel','args':{'offset':.2},'tool_why':'Round edges print cleanly.'})
+        self.assertTrue(lines[0].startswith('The teacher used Bevel'))
+        self.assertEqual(lines[1],"Teacher's reason: Round edges print cleanly.")
+
+
 if __name__=='__main__':unittest.main()
