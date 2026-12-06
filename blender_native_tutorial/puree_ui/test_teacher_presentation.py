@@ -405,12 +405,11 @@ class AssistSettingsTests(unittest.TestCase):
         tree=ast.parse((ROOT/'__init__.py').read_text(encoding='utf8'))
         self.fns={n.name:ast.unparse(n) for n in tree.body if isinstance(n,ast.FunctionDef)}
     def test_settings_are_wired(self):
-        self.assertIn("_assist()['trace']",self.fns['_trace_alpha'])
-        self.assertIn("_assist()['target']",self.fns['_draw_ghost'])
         self.assertIn("_assist()['callouts']",self.fns['_draw_turn_callouts'])
         self.assertIn("_assist()['freeform']",self.fns['_maybe_start_turn'])
         self.assertIn("_assist()['freeform']",self.fns['_start_turn'])
-        self.assertIn("_assist()['final']",self.fns['_draw_3d'])
+        for fn in ('_trace_alpha','_draw_ghost','_draw_3d'):      # sliders removed (user decision)
+            for key in ("'trace'","'target'","'final'"):self.assertNotIn('_assist()['+key,self.fns[fn])
 
 class TraceOpacityTests(unittest.TestCase):
     """User decision 2026-12-06: nearly solid while the teacher models, see-through on the learner's turn."""

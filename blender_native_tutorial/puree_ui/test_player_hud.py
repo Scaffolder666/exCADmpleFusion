@@ -20,24 +20,18 @@ class PlayerTests(unittest.TestCase):
         return {'ready':True,'index':0,'overview_text':'A stand holds a phone.',
                 'steps':[{'title':'Support','reasoning':'Stability'},
                          {'title':'Retention','reasoning':'Prevent sliding'}]}
-    def test_assist_settings_as_in_ssr(self):
-        # User decision 2026-12-06: Sketch-Sketch Revolution's assistance settings
-        # (three opacity sliders, callouts, freeform), no total-time setting.
+    def test_assist_has_toggles_only(self):
+        # User decisions 2026-12-06: Callouts and Freeform; the opacity sliders
+        # were removed as meaningless for learners; no total-time setting.
         hud=HUD();state=self.state()
         _,items,_=hud.layout(2300,1500,state)
-        pill=next(i for i in items if i['action']=='ASSIST_TOGGLE')
-        self.assertFalse([i for i in items if i['action']=='ASSIST_SET'])      # closed by default
-        state.update(assist_open=True,assist={'trace':.38,'target':1.,'final':0.,'callouts':True,'freeform':False})
+        self.assertTrue([i for i in items if i['action']=='ASSIST_TOGGLE'])
+        self.assertFalse([i for i in items if i['action']=='ASSIST_FLAG'])      # closed by default
+        state.update(assist_open=True,assist={'callouts':True,'freeform':False})
         _,items,_=hud.layout(2300,1500,state)
-        sliders=[i for i in items if i['action']=='ASSIST_SET']
-        self.assertEqual([i['value'][0] for i in sliders],['trace','target','final'])
         flags=[i for i in items if i['action']=='ASSIST_FLAG']
         self.assertEqual([(i['value'],i['selected']) for i in flags],[('callouts',True),('freeform',False)])
-        self.assertFalse([i for i in items if 'time' in str(i.get('label','')).lower() and i['action']])
-        x,y,w,h=sliders[2]['rect'];calls=[]
-        hud.handle(Event(),x+w*.75,y+h/2,2300,1500,state,lambda a,v:calls.append((a,v)))
-        self.assertEqual(calls[0][0],'ASSIST_SET');self.assertEqual(calls[0][1][0],'final')
-        self.assertAlmostEqual(calls[0][1][1],.75,delta=.05)
+        self.assertFalse([i for i in items if i['action'] in ('ASSIST_SET',) or i['role']=='assist_slider'])
     def test_every_row_has_a_picture(self):
         # User decision: each row (Overview and every decision) shows the
         # teacher's model at its end; Overview shows the finished model.

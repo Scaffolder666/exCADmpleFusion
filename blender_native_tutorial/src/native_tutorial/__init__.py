@@ -1359,9 +1359,6 @@ def _hud_action(context,area,region,action,value):
             _turn_action(action)
         elif action=='ASSIST_TOGGLE':
             S['assist_open']=not S.get('assist_open')
-        elif action=='ASSIST_SET':
-            key,v=value
-            if key in ASSIST_DEFAULTS and not isinstance(ASSIST_DEFAULTS[key],bool):_assist()[key]=max(0.,min(1.,float(v)))
         elif action=='ASSIST_FLAG' and value in ('callouts','freeform'):
             a=_assist();a[value]=not a[value]
             if value=='freeform' and a[value]:S['turn']=None   # free modelling: no holds
@@ -1478,10 +1475,6 @@ def _draw_3d():
                     span=max(1.,max(TEACHER.lesson_bounds[1][i]-TEACHER.lesson_bounds[0][i] for i in range(3))) if hasattr(TEACHER,'lesson_bounds') else 4.
                     d=[0.,0.,0.];d['XYZ'.index(axis)]=span*3
                     _batch('LINES',[[c[i]-d[i] for i in range(3)],[c[i]+d[i] for i in range(3)]],blender_look.AXIS_COLORS[axis])
-            final=_assist()['final']
-            if final>0:      # 'Finished model' setting: the end result as a faint outline
-                gpu.state.depth_test_set('NONE')
-                _batch('LINES',_final_edges(),(1.,1.,1.,.85*final))
         finally:
             gpu.state.color_mask_set(True,True,True,True)
             gpu.state.depth_mask_set(True);gpu.state.depth_test_set('NONE');gpu.state.blend_set('NONE')
@@ -1489,17 +1482,6 @@ def _draw_3d():
         except (AttributeError,ReferenceError,RuntimeError,IndexError,KeyError) as exc:S['status']='Target overlay: '+str(exc)
         return
 _MESH_CACHE={}
-_FINAL_CACHE={}
-
-
-def _final_edges():
-    """Edges of the finished model (last step's result) as line points. Cached."""
-    key=id(S['lesson'])
-    if _FINAL_CACHE.get('key')!=key:
-        f=S['lesson']['steps'][-1]['frames'][-1];vs=f['vertices']
-        edges={tuple(sorted(e)) for poly in f['faces'] for e in zip(poly,poly[1:]+poly[:1])}
-        _FINAL_CACHE.clear();_FINAL_CACHE.update(key=key,points=[vs[i] for e in edges for i in e])
-    return _FINAL_CACHE['points']
 _GHOST_CACHE={}
 GHOST_FAINT=(.92,.94,.97,.07)          # whole target shape: faint white
 GHOST_CHANGE=(.10,.52,1.,.42)           # the region this turn changes: strong blue
@@ -1555,12 +1537,10 @@ def _draw_ghost(p):
         ghost['place']=place
         ghost['batches']={k:batch_for_shader(shader,kind,{'pos':[m@v for v in ghost[k]]}) if ghost[k] else None
                           for k,kind in (('same','TRIS'),('changed','TRIS'),('outline','LINES'))}
-    fade=_assist()['target']
-    if fade<=0:return
     def draw(kind,color):
         batch=ghost['batches'][kind]
         if batch is None:return
-        shader.bind();shader.uniform_float('color',color[:3]+(color[3]*fade,));batch.draw(shader)
+        shader.bind();shader.uniform_float('color',color);batch.draw(shader)
     gpu.state.blend_set('ALPHA');gpu.state.depth_mask_set(False)
     try:
         gpu.state.depth_test_set('NONE')      # visible even inside the learner's solid
@@ -1572,7 +1552,7 @@ def _draw_ghost(p):
         _,target=_selection_guide(turn['first'],turn['last'])
         if target and not turn['ok_at']:      # what to select: yellow on the traced teacher
             gpu.state.line_width_set(4*_dpi())
-            shader.bind();shader.uniform_float('color',SELECT_GUIDE[:3]+(SELECT_GUIDE[3]*fade,))
+            shader.bind();shader.uniform_float('color',SELECT_GUIDE)
             batch_for_shader(shader,'LINES',{'pos':[m@Vector(v) for line in target['lines'] for v in line]}).draw(shader)
         gpu.state.line_width_set(1)
     finally:
@@ -1621,12 +1601,12 @@ DEMO_ALPHA=.85       # while the teacher models it is nearly solid; on the learn
                      # see-through and stays as tracing paper (user-approved 2026-12-06)
 
 
-ASSIST_DEFAULTS={'trace':TRACE_ALPHA,'target':1.,'final':0.,'callouts':True,'freeform':False}
+ASSIST_DEFAULTS={'callouts':True,'freeform':False}
 
 
 def _assist():
-    """The learner's assistance settings for this session (Sketch-Sketch
-    Revolution's set: opacities, callouts, freeform)."""
+    """The learner's assistance settings for this session: callouts and
+    freeform (opacity sliders removed by user decision 2026-12-06)."""
     a=S.get('assist')
     if not isinstance(a,dict):a=S['assist']=dict(ASSIST_DEFAULTS)
     return a
@@ -1634,8 +1614,8 @@ def _assist():
 
 def _trace_alpha():
     """Opacity of the traced teacher: nearly solid while demonstrating, see-through
-    during the learner's turn (the learner's 'Teacher on your turn' setting)."""
-    return _assist()['trace'] if S.get('turn') else DEMO_ALPHA
+    during the learner's turn."""
+    return TRACE_ALPHA if S.get('turn') else DEMO_ALPHA
 
 
 def _draw_shaded(mesh,base,light_mode='STUDIO',alpha=1.):

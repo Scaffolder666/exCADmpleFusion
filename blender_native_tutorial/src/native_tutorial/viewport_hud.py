@@ -7,8 +7,7 @@ import textwrap
 
 STAGES = ('TOOL', 'SELECT', 'OPERATE', 'PARAMETER', 'WHY')
 SPEEDS = (.25, .5, .75, 1., 1.25, 1.5, 2., 3.)
-# Assistance settings (Sketch-Sketch Revolution's set; no total-time setting).
-ASSIST_SLIDERS = (('trace', 'Teacher on your turn'), ('target', 'Target highlight'), ('final', 'Finished model'))
+# Assistance settings: callouts and freeform (opacity sliders removed by user decision 2026-12-06).
 ASSIST_TOGGLES = (('callouts', 'Callouts'), ('freeform', 'Freeform'))
 # Timeline-card palette in the spirit of History in Motion: one outline colour
 # per design decision; the overview is slate.
@@ -174,14 +173,10 @@ class PlayerHUD:
         rb=max(y+bottom_area,rt-150)
         assist=state.get('assist') if state.get('assist_open') else None
         if assist is not None and rt-rb>=60:
-            rb=min(rb,rt-190)
+            rb=max(rb,rt-84)
             add('',(x+12,rb,w-24,rt-rb),role='reason_card',color=SLATE)
             add('ASSIST',(x+26,rt-30,w-52,20),role='reason_heading',color=SLATE)
-            row=rt-56
-            for key,label in ASSIST_SLIDERS:
-                add(label,(x+26,row,w-52,16),role='small')
-                add('',(x+26,row-16,w-52,12),'ASSIST_SET',(key,float(assist.get(key,0.))),role='assist_slider')
-                row-=38
+            row=rt-52
             hw=(w-58)/2
             for j,(key,label) in enumerate(ASSIST_TOGGLES):
                 add(label,(x+26+j*(hw+6),row-14,hw,26),'ASSIST_FLAG',key,selected=bool(assist.get(key)),role='pill')
@@ -362,12 +357,6 @@ class PlayerHUD:
                 knob=clamp(c*item['value']-8,0,c-16)
                 card(a+knob,b-2,16,16,8,(1,1,1,1),SLATE,2)
                 continue
-            if role=='assist_slider':
-                v=clamp(item['value'][1],0,1)
-                round_rect(a,b+3,c,6,3,(.84,.86,.89,1))
-                round_rect(a,b+3,max(6,c*v),6,3,(.55,.62,.70,1))
-                round_rect(a+clamp(c*v-4,0,c-8),b-1,8,14,2,(.25,.30,.36,1))
-                continue
             if role=='speed':
                 round_rect(a,b+3,c,6,3,(.84,.86,.89,1))
                 round_rect(a,b+3,max(6,c*item['value']),6,3,(.55,.62,.70,1))
@@ -399,7 +388,7 @@ class PlayerHUD:
             if action=='RESIZE':
                 font(a+2,b+2,label,11,(.60,.64,.70,1));continue
             # Generic buttons (pills, studio controls and library entries).
-            primary=action in ('STUDIO_UPLOAD','GUIDE_NEXT') or (action=='FOLLOW' and selected)
+            primary=action in ('STUDIO_UPLOAD','GUIDE_NEXT') or (action in ('FOLLOW','ASSIST_TOGGLE','ASSIST_FLAG') and selected)
             if action:
                 fill=SLATE if primary else (1,1,1,1)
                 if hot:fill=tint(SLATE,.85) if primary else (.93,.95,.97,1)
@@ -438,9 +427,6 @@ class PlayerHUD:
                     self.h=clamp(original[3]-y+start_y,440,self.top-8)
                 elif action in ('SEEK','SPEED_SET'):
                     send(action,clamp((x-original[0])/max(1,original[2]),0,1))
-                elif action=='ASSIST_SET':
-                    r,key=original
-                    send(action,(key,clamp((x-r[0])/max(1,r[2]),0,1)))
                 elif action=='SCROLL':
                     self.scroll=int(clamp(original[0]+round((start_y-y)*max_scroll/max(1,original[1])),0,max_scroll))
                 return True
@@ -472,10 +458,6 @@ class PlayerHUD:
                 self.x,self.top=a,b+h
                 self.collapsed=not self.collapsed
                 self.capture=('CLICK',x,y,None)
-            elif action=='ASSIST_SET':
-                key=item['value'][0]
-                self.capture=(action,x,y,(item['rect'],key))
-                send(action,(key,clamp((x-item['rect'][0])/max(1,item['rect'][2]),0,1)))
             elif action in ('SEEK','SPEED_SET'):
                 self.capture=(action,x,y,item['rect'])
                 send(action,clamp((x-item['rect'][0])/max(1,item['rect'][2]),0,1))
