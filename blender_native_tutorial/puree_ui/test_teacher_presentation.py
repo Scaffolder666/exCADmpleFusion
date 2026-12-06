@@ -355,6 +355,20 @@ class TurnCheckTests(unittest.TestCase):
         lines=self.tc['feedback'](r,{'operator':'mesh.inset','args':{'thickness':2.4/22.5}},22.5)
         self.assertEqual(len(lines),1)                         # no reason given -> no reason line
 
+class TraceOpacityTests(unittest.TestCase):
+    """User decision 2026-12-06: nearly solid while the teacher models, see-through on the learner's turn."""
+    def test_opacity_follows_turn(self):
+        tree=ast.parse((ROOT/'__init__.py').read_text(encoding='utf8'))
+        env={'S':{}}
+        for n in tree.body:
+            if isinstance(n,ast.Assign) and any(getattr(t,'id','') in ('TRACE_ALPHA','DEMO_ALPHA') for t in n.targets):
+                exec(ast.unparse(n),env)
+            if isinstance(n,ast.FunctionDef) and n.name=='_trace_alpha':exec(ast.unparse(n),env)
+        self.assertGreater(env['DEMO_ALPHA'],.7);self.assertLess(env['TRACE_ALPHA'],.5)
+        self.assertEqual(env['_trace_alpha'](),env['DEMO_ALPHA'])
+        env['S']['turn']={'first':0}
+        self.assertEqual(env['_trace_alpha'](),env['TRACE_ALPHA'])
+
 class GhostTargetTests(unittest.TestCase):
     """Semi-transparent target on the learner's own mesh: draw-only, one turn = one feature."""
     def test_teacher_is_tracing_paper_on_the_learner_model(self):
@@ -363,7 +377,7 @@ class GhostTargetTests(unittest.TestCase):
         tree=ast.parse((ROOT/'__init__.py').read_text(encoding='utf8'))
         fns={n.name:ast.unparse(n) for n in tree.body if isinstance(n,ast.FunctionDef)}
         draw=fns['_draw_3d']
-        self.assertIn('TRACE_ALPHA',draw)
+        self.assertIn('_trace_alpha()',draw)
         self.assertIn('color_mask_set(False, False, False, False)',draw)       # depth pre-pass: front surface only
         self.assertIn('teacher.learner_origin',draw)
         self.assertIn('Matrix.Translation(TEACHER.offset)',fns['_draw_ghost'])

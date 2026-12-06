@@ -1393,7 +1393,7 @@ def _draw_3d():
             _draw_shaded(mesh,theme['solid'],theme['light'])     # keep the nearest teacher surface only
             gpu.state.color_mask_set(True,True,True,True)
             gpu.state.depth_mask_set(False)
-            _draw_shaded(mesh,theme['solid'],theme['light'],TRACE_ALPHA)
+            _draw_shaded(mesh,theme['solid'],theme['light'],_trace_alpha())
             if edit:_batch('TRIS',mesh['all'],theme['face'])
             if selecting:_batch('TRIS',mesh['selected'],theme['face_select'])
             if edit:
@@ -1528,6 +1528,14 @@ def _blender_theme():
 
 
 TRACE_ALPHA=.38      # the teacher's model is always there, semi-transparent (user-approved 2026-12-05)
+DEMO_ALPHA=.85       # while the teacher models it is nearly solid; on the learner's turn it turns
+                     # see-through and stays as tracing paper (user-approved 2026-12-06)
+
+
+def _trace_alpha():
+    """Opacity of the traced teacher: nearly solid while demonstrating, see-through
+    during the learner's turn (including the start turn)."""
+    return TRACE_ALPHA if S.get('turn') else DEMO_ALPHA
 
 
 def _draw_shaded(mesh,base,light_mode='STUDIO',alpha=1.):
