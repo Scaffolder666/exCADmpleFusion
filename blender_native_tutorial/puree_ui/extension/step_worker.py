@@ -91,16 +91,34 @@ Selectors: keep,top_face,bottom_face,front_face,back_face,left_face,right_face,a
 
 COMPUTED_RULES="""THE SHAPE IS ALREADY BUILT: the program computed every native operation exactly from the uploaded B-rep, in the order a Blender modeler works where it can (a floor plan scaled and extruded up, Bevel on the real edges, the wall made by Inset then Extrude down, ONE cutter copied with Shift+D and a single Boolean for repeated holes or slots); other shapes use stock block and cut/add envelopes. You do NOT write steps, operators, args or selections and must not change their order. You receive computed_groups: each group is one feature (its measured operations in mm, positions in the part's coordinates) with its step_ids. Interpret what each feature is (cavity, boss, rib, fillet, vent slot, countersunk hole...) from the measurements, geometry.features and context.
 Return JSON only: {"title","description","overview","groups":{group id:{"title" (what the feature is, at most 6 words),"tool_why" (at most 18 words, why this operation suits this feature compared with an alternative),"tip" (optional, at most 20 words, one accurate Blender technique)}},"decisions":[{"title","reasoning","source" ("ai-inferred" or "context-supported"),"groups":[group ids in the given order],"script":[beats]}]}.
-Decisions take consecutive groups in the given order and together cover every group once; repeated features (several holes or slots) belong in one decision; explain why one cutter plus copies beats modeling each one. Prefer 3–6 decisions. Script beats use step_id from that decision's groups, normally the Boolean, Bevel or Inset step that makes the feature visible, with "phase" and "target" exactly as above (target is the word "geometry", "result", "overview" or "tool", never a group id; normally SELECT/geometry before a change or WHY/result after it), title, caption (max 250 chars), speech (detailed: one idea, at most 30 words), speech_short (concise: the same idea, at most 10 words), confirm (boolean), and optional visual_prompt/image_caption as described under ILLUSTRATIONS. Never claim measurements that are not in the data."""
+Decisions take consecutive groups in the given order and together cover every group once; repeated features (several holes or slots) belong in one decision; explain why one cutter plus copies beats modeling each one. Prefer 3–6 decisions. Script beats use step_id from that decision's groups, normally the Boolean, Bevel or Inset step that makes the feature visible, with "phase" and "target" exactly as above (target is the word "geometry", "result", "overview" or "tool", never a group id; normally SELECT/geometry before a change or WHY/result after it), title, caption (max 250 chars), speech (detailed: one idea, at most 30 words), speech_short (concise: the same idea, at most 10 words), confirm (boolean), and optional visual_prompt/image_caption as described under ILLUSTRATIONS. Never claim measurements that are not in the data.
+KEY GEOMETRY: key_geometry lists what the program measured on the part for its fabrication process (process_source "context" = named in the context, "assumed" = not named, 3D printing assumed). Each finding names its group and step_id. For every finding with flagged true, the decision holding that group must have a WHY/result beat on that step_id that states the measured value and its consequence in the learner's terms; if process_source is "assumed", say once that this assumes 3D printing. Findings with flagged false are context: mention one only where it explains a design choice. Use only the numbers given in key_geometry; never estimate other thicknesses, angles, weights or forces."""
+
+
+def key_geometry_for(out,lesson,context,summary):
+    """Measured fabrication-critical geometry, tied to build steps (2026-12-06). None when unavailable."""
+    try:
+        import key_geometry
+        ref=json.loads((out/'reference.json').read_text(encoding='utf8'))
+    except (ImportError,OSError,ValueError):
+        return None
+    b=summary['bounds_mm'];s=ref['scale_mm_per_unit']
+    center=[(lo+hi)/2 for lo,hi in zip(b['min'],b['max'])]
+    points=[[v[i]*s+center[i] for i in range(3)] for v in ref['vertices']]
+    return key_geometry.analyze(points,ref['faces'],lesson,context,summary.get('volume_mm3'))
 
 
 def explain_computed(summary,context,lesson,out,token):
     """AI writes chapters and explanations for program-computed steps."""
     import computed_lesson
     groups=computed_lesson.describe_groups(lesson)
-    reply=_gemini_json(TEACHING_RULES+COMPUTED_RULES,
-                       {'geometry':summary,'optional_context':context,'computed_groups':groups},token)
-    merged=computed_lesson.merge(lesson,reply)
+    key=key_geometry_for(out,lesson,context,summary)
+    content={'geometry':summary,'optional_context':context,'computed_groups':groups}
+    if key:
+        import key_geometry
+        content['key_geometry']=key_geometry.prompt_findings(key)
+    reply=_gemini_json(TEACHING_RULES+COMPUTED_RULES,content,token)
+    merged=computed_lesson.merge(lesson,reply,key)
     (out/'draft.json').write_text(json.dumps(reply,ensure_ascii=False,indent=2),encoding='utf8')
     made,problems=render_illustrations(merged,out,token)
     for d in merged['decisions']:

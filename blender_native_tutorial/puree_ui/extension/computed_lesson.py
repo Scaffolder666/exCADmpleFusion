@@ -123,7 +123,34 @@ def _text(value, limit):
     return re.sub(r'\s+', ' ', str(value or '')).strip()[:limit]
 
 
-def merge(lesson, reply):
+def _enforce_finding(finding, ids, steps, script):
+    """A flagged measured finding makes its step a key step with a spoken beat (2026-12-06)."""
+    sid = finding.get('step_id')
+    if not finding.get('flagged') or sid not in ids:
+        return
+    step = next(s for s in steps if s['id'] == sid)
+    step['teaching'] = dict(step.get('teaching') or {}, emphasis='key')
+    step['duration'] = max(step.get('duration', 3), 6)
+    beat = next((b for b in script if b['step_id'] == sid and b['speech']), None)
+    silent = next((b for b in script if b['step_id'] == sid and b['phase'] == 'WHY'), None)
+    if beat is None and silent is not None:
+        beat = silent
+        beat.update(speech=_text(finding['speech'], 1000), speech_short=_text(finding['speech_short'], 300))
+        beat['caption'] = beat['caption'] or _text(finding['measured'] + ': ' + finding['consequence'], 250)
+    if beat is None:
+        beat = {'step_id': sid, 'phase': 'WHY', 'target': 'result', 'title': _text(finding['measured'], 100).capitalize(),
+                'caption': _text(finding['measured'] + ': ' + finding['consequence'], 250),
+                'speech': _text(finding['speech'], 1000), 'speech_short': _text(finding['speech_short'], 300),
+                'confirm': False}
+        rank = (ids.index(sid), list(PHASE_TARGETS).index('WHY'))
+        at = next((k for k, b in enumerate(script)
+                   if (ids.index(b['step_id']), list(PHASE_TARGETS).index(b['phase'])) > rank), len(script))
+        script.insert(at, beat)
+    if not beat['confirm'] and beat['caption'] and sum(b['confirm'] for b in script) < 2:
+        beat['confirm'] = True
+
+
+def merge(lesson, reply, key_geometry=None):
     """Apply the AI's chapters/explanations to the computed steps; repair order."""
     steps = lesson['steps']
     scale = lesson['source_scale']['mm_per_unit']
@@ -195,10 +222,14 @@ def merge(lesson, reply):
             key_step = next((i for i in ids if any(s['id'] == i and s['operator'] in KEY_OPERATORS for s in steps)), ids[-1])
             script = [{'step_id': key_step, 'phase': 'WHY', 'target': 'result', 'title': decision['title'],
                        'caption': '', 'speech': decision['title'] + '.', 'confirm': False}]
+        for finding in (key_geometry or {}).get('findings', []):
+            _enforce_finding(finding, ids, steps, script)
         decision['script'] = script
         out.append(decision)
     result = dict(lesson)
     result['decisions'] = out
+    if key_geometry:
+        result['key_geometry'] = key_geometry
     for key, limit in (('title', 120), ('description', 1200), ('overview', 600)):
         if reply.get(key):
             result[key] = _text(reply[key], limit)
