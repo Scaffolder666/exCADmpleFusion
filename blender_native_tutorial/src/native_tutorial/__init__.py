@@ -969,7 +969,7 @@ def _turn_action(action):
 def _tri_samples(frame,limit=TURN_SAMPLES):
     vs=[Vector(v) for v in frame['vertices']]
     tris=frame.get('triangles') or [f[:3] for f in frame['faces']]
-    return vs,[(vs[a]+vs[b]+vs[c])/3 for a,b,c in tris[::max(1,len(tris)//limit)]]
+    return vs,[Vector(p) for p in turn_check.surface_samples(frame['vertices'],tris,limit)]
 
 
 def _turn_target(first,last):

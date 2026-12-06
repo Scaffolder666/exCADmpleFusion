@@ -294,6 +294,19 @@ class TurnCheckTests(unittest.TestCase):
         self.assertTrue(r['ok'])
         lines=self.tc['feedback'](r,{'operator':'mesh.inset','args':{'thickness':2.4/22.5},'tool_why':'Even walls print solid.'},22.5)
         self.assertIn('0.6 mm',lines[0]);self.assertIn('Inset 2.4 mm',lines[0]);self.assertIn('Even walls',lines[-1])
+    def test_unscaled_axis_is_missing(self):
+        # Learner did S X 2 but not S Y 1.382: a 2-triangle plane whose growth
+        # only shows away from the triangle centroids must still read "missing".
+        rect=lambda h:([(-1,-h,0),(1,-h,0),(1,h,0),(-1,h,0)],[(0,1,2),(0,2,3)])
+        av,at=rect(.691);pts=self.tc['surface_samples'](av,at,600)
+        out=lambda h:lambda q:max(0.,abs(q[1])-h)      # distance to a rectangle of half-height h (in plane)
+        before,learner=out(.5),out(.5)
+        appeared=[(learner(q),before(q)) for q in pts if before(q)>self.tc['NEAR']*2]
+        self.assertTrue(appeared)
+        r=self.tc['judge'](appeared,[],[learner(q) for q in pts],2.)
+        self.assertEqual(r['reason'],'missing')
+        done=out(.691);r=self.tc['judge']([(done(q),before(q)) for q in pts if before(q)>self.tc['NEAR']*2],[],[done(q) for q in pts],2.)
+        self.assertTrue(r['ok'])
     def test_exact_copy_reads_as_same(self):
         r=self.tc['judge']([(0.,.1)]*10,[],[0.]*20,4.)
         self.assertEqual(self.tc['feedback'](r,{'operator':'mesh.extrude_region_move','args':{'distance':1.333}},22.5)[0],"Same as the teacher's result (Extrude 30 mm).")

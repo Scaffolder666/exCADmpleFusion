@@ -38,6 +38,25 @@ def judge(appeared, vanished, global_d, span):
     return dict(result, ok=True, reason='match')
 
 
+# Barycentric weights spread over a triangle: centre, near each corner and
+# near each edge. Centroids alone miss growth of low-poly faces: both
+# centroids of a stretched rectangle stay inside the original rectangle.
+SURFACE_WEIGHTS = ((1/3, 1/3, 1/3),
+                   (.8, .1, .1), (.1, .8, .1), (.1, .1, .8),
+                   (.45, .45, .1), (.1, .45, .45), (.45, .1, .45))
+
+
+def surface_samples(vertices, triangles, limit):
+    """About `limit` points spread over the triangles' surface (tuples)."""
+    per = len(SURFACE_WEIGHTS)
+    pts = []
+    for a, b, c in triangles[::max(1, len(triangles) * per // max(1, limit))]:
+        va, vb, vc = vertices[a], vertices[b], vertices[c]
+        pts += [tuple(wa * va[i] + wb * vb[i] + wc * vc[i] for i in range(3))
+                for wa, wb, wc in SURFACE_WEIGHTS]
+    return pts
+
+
 def size_verdict(learner_span, teacher_span, real_span=None):
     """'ok' when the learner's model is roughly the teacher's size, either as
     shown (Blender units) or real (metres); else 'bigger' / 'smaller'."""
