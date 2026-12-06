@@ -148,8 +148,8 @@ class PlayerHUD:
             tools=[str(t).upper() for t in step.get('tools',[])]
             if i==0:subtitle=step['subtitle']
             else:
-                # Chapters are design decisions, not operator counts (wording audit 2026-12-06).
-                subtitle=f'Decision {i} of {len(steps)-1}'
+                # No subtitle: the title names the decision (user decision 2026-12-06).
+                subtitle=''
             # Each row carries a picture (user-approved 2026-12-05): the teacher's
             # model at the end of that decision; Overview shows the finished model.
             pic=state.get('final_index') if i==0 else step.get('end')
@@ -298,6 +298,7 @@ class PlayerHUD:
                     else:lines[-1]=cand
                 lines=[fit(l,13,room) for l in lines]
                 ty=b+d-21 if len(lines)>1 else b+d-26
+                if not item.get('subtitle'):ty=b+d/2+(3 if len(lines)>1 else -5)   # title alone: centred
                 for n,line in enumerate(lines):font(tx,ty-n*16,line,13,color)
                 font(tx,b+8,fit(item.get('subtitle',''),11,c-(tx-a)-12),11,MUTED)
                 badge=item.get('badge')

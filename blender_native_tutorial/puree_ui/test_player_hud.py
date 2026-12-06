@@ -69,7 +69,7 @@ class PlayerTests(unittest.TestCase):
         _,items,_=hud.layout(1600,1000,state)
         cards=[i for i in items if i.get('role')=='card']
         self.assertEqual([c['action'] for c in cards],['OVERVIEW','STEP','STEP'])
-        self.assertEqual(cards[1]['subtitle'],'Decision 1 of 2')   # decisions, not operator counts
+        self.assertEqual(cards[1]['subtitle'],'')   # the title names the decision; no counter
         self.assertEqual({i['label'] for i in items if i.get('role')=='chip'},{'EXTRUDE REGION','BEVEL EDGES'})
         self.assertTrue(any(i.get('role')=='reason_card' for i in items))
         # Wording audit 2026-12-06: no speed slider, no seconds readout.
