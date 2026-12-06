@@ -82,6 +82,71 @@ def fill_target(changed, same, share=.6):
     return bool(total) and changed / total <= share
 
 
+# Selection guide (2026-12-06): which edges/faces this turn's tool needs, and
+# how many of them the learner has selected. Read-only, pure.
+SELECT_KIND = {'mesh.bevel': 'edges', 'mesh.inset': 'faces', 'mesh.extrude_region_move': 'faces'}
+
+
+def selection_target(step):
+    """{'kind', 'mids', 'lines'} for a step whose tool needs a partial selection
+    of edges or faces (from the teacher's first frame), else None."""
+    kind = SELECT_KIND.get(step.get('operator'))
+    frames = step.get('frames') or []
+    if not kind or not frames:
+        return None
+    f = frames[0]
+    vs = f['vertices']
+    mid = lambda ids: tuple(sum(vs[i][k] for i in ids) / len(ids) for k in range(3))
+    if kind == 'edges':
+        chosen = [list(e) for e in f.get('selected_edges') or []]
+        total = len({tuple(sorted(e)) for poly in f['faces'] for e in zip(poly, poly[1:] + poly[:1])})
+        lines = [(tuple(vs[a]), tuple(vs[b])) for a, b in chosen]
+    else:
+        ids = f.get('selected_faces') or []
+        chosen = [f['faces'][i] for i in ids]
+        total = len(f['faces'])
+        count = {}
+        for poly in chosen:
+            for a, b in zip(poly, poly[1:] + poly[:1]):
+                e = tuple(sorted((a, b)))
+                count[e] = count.get(e, 0) + 1
+        lines = [(tuple(vs[a]), tuple(vs[b])) for (a, b), n in count.items() if n == 1]
+    if not chosen or len(chosen) >= total:
+        return None         # nothing or everything selected: no guide needed
+    return {'kind': kind, 'mids': [mid(c) for c in chosen], 'lines': lines,
+            'bounds': [[min(v[k] for v in vs) for k in range(3)], [max(v[k] for v in vs) for k in range(3)]]}
+
+
+def fit(points, lo, hi, tlo, thi):
+    """Map points from the learner's box (lo, hi) onto the teacher's (tlo, thi)."""
+    span = max(h - l for h, l in zip(hi, lo)) or 1.
+    tspan = max(h - l for h, l in zip(thi, tlo)) or 1.
+    k = tspan / span
+    c = [(h + l) / 2 for h, l in zip(hi, lo)]
+    tc = [(h + l) / 2 for h, l in zip(thi, tlo)]
+    return [tuple((p[i] - c[i]) * k + tc[i] for i in range(3)) for p in points], tspan
+
+
+def selection_progress(target_mids, learner_mids, tol):
+    """(matched, total, extra): target items with a selected learner item
+    within tol, and selected learner items that match no target."""
+    near = lambda a, b: sum((x - y) ** 2 for x, y in zip(a, b)) <= tol * tol
+    matched = sum(any(near(t, m) for m in learner_mids) for t in target_mids)
+    extra = sum(not any(near(t, m) for t in target_mids) for m in learner_mids)
+    return matched, len(target_mids), extra
+
+
+def selection_text(progress, kind, shortcut=''):
+    """One line for the turn card: what to select and how far the learner is."""
+    m, n, extra = progress
+    noun = kind if n != 1 else kind[:-1]
+    if m == n and not extra:
+        return f'✓ {n} {noun} selected' + (f'  ·  now {shortcut}' if shortcut else '')
+    if m == n:
+        return f'Deselect {extra} other {kind if extra != 1 else kind[:-1]}'
+    return f'Select the {n} yellow {noun}:  {m}/{n}'
+
+
 def size_verdict(learner_span, teacher_span, real_span=None):
     """'ok' when the learner's model is roughly the teacher's size, either as
     shown (Blender units) or real (metres); else 'bigger' / 'smaller'."""

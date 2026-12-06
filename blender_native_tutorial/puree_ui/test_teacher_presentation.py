@@ -366,6 +366,38 @@ class TurnCheckTests(unittest.TestCase):
         lines=self.tc['feedback'](r,{'operator':'mesh.inset','args':{'thickness':2.4/22.5}},22.5)
         self.assertEqual(len(lines),1)                         # no reason given -> no reason line
 
+class SelectionGuideTests(unittest.TestCase):
+    """2026-12-06: yellow edges/faces to select, with live read-only progress on the turn card."""
+    def setUp(self):
+        self.tc=runpy.run_path(str(ROOT/'turn_check.py'))
+        # unit cube; teacher selects the 4 vertical edges before Bevel
+        v=[(-1,-1,-1),(1,-1,-1),(1,1,-1),(-1,1,-1),(-1,-1,1),(1,-1,1),(1,1,1),(-1,1,1)]
+        f=[[0,1,2,3],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]]
+        self.step={'operator':'mesh.bevel','frames':[{'vertices':v,'faces':f,'selected_edges':[[0,4],[1,5],[2,6],[3,7]]}]}
+    def test_target_and_progress(self):
+        t=self.tc['selection_target'](self.step)
+        self.assertEqual(t['kind'],'edges');self.assertEqual(len(t['lines']),4)
+        two=[(-1,-1,0),(1,-1,0)];self.assertEqual(self.tc['selection_progress'](t['mids'],two,.05),(2,4,0))
+        top=[(0,-1,1)];self.assertEqual(self.tc['selection_progress'](t['mids'],top,.05),(0,4,1))
+        self.assertEqual(self.tc['selection_text']((3,4,0),'edges'),'Select the 4 yellow edges:  3/4')
+        self.assertEqual(self.tc['selection_text']((4,4,0),'edges','Ctrl+B'),'✓ 4 edges selected  ·  now Ctrl+B')
+        self.assertEqual(self.tc['selection_text']((4,4,1),'edges'),'Deselect 1 other edge')
+    def test_no_guide_when_everything_or_nothing_selected(self):
+        st=dict(self.step);st['operator']='mesh.extrude_region_move'
+        st['frames']=[dict(self.step['frames'][0],selected_faces=list(range(6)))]
+        self.assertIsNone(self.tc['selection_target'](st))
+        self.assertIsNone(self.tc['selection_target']({'operator':'transform.resize','frames':self.step['frames']}))
+    def test_fit_maps_learner_box_onto_teacher(self):
+        pts,span=self.tc['fit']([(2,2,2)],(0,0,0),(2,2,2),(-1,-1,-1),(1,1,1))
+        self.assertEqual(pts,[(1.,1.,1.)]);self.assertEqual(span,2)
+    def test_player_reads_selection_only(self):
+        src=(ROOT/'__init__.py').read_text(encoding='utf8')
+        tree=ast.parse(src);fns={n.name:ast.unparse(n) for n in tree.body if isinstance(n,ast.FunctionDef)}
+        body=fns['_selection_progress']
+        for w in ('select_set','.select =','.select=','bpy.ops'):self.assertNotIn(w,body)
+        self.assertIn('selection_text',fns['_draw_turn_card'])
+        self.assertIn('SELECT_GUIDE',fns['_draw_ghost'])
+
 class TraceOpacityTests(unittest.TestCase):
     """User decision 2026-12-06: nearly solid while the teacher models, see-through on the learner's turn."""
     def test_opacity_follows_turn(self):

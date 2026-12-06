@@ -951,6 +951,44 @@ def _turn_tick(now):
     except Exception as exc:
         turn['state'],turn['score'],turn['feedback']='error',None,[];S['status']='Turn check: '+str(exc)
     if turn['state']=='match':turn['ok_at']=now
+    elif turn['first']!=START:
+        try:turn['sel']=_selection_progress(turn['first'],turn['last'])
+        except Exception:turn['sel']=None
+
+
+def _selection_guide(first,last):
+    """(step, target) for the first step in this turn whose tool needs a
+    partial edge/face selection, else (None, None). Cached per turn."""
+    key=(id(S['lesson']),first,last)
+    if _SELECT_CACHE.get('key')!=key:
+        found=(None,None)
+        for st in S['lesson']['steps'][first:last+1]:
+            t=turn_check.selection_target(st)
+            if t:found=(st,t);break
+        _SELECT_CACHE.clear();_SELECT_CACHE.update(key=key,found=found)
+    return _SELECT_CACHE['found']
+
+
+def _selection_progress(first,last):
+    """Read-only: how many of the yellow edges/faces the learner has selected
+    on their own mesh (Edit Mode), as (matched, total, extra, kind, shortcut)."""
+    st,t=_selection_guide(first,last)
+    if not t:return None
+    win,_,_=_learner_window()
+    obj=win.view_layer.objects.active if win else None
+    if obj is None or obj.type!='MESH' or obj.mode!='EDIT':return None
+    import bmesh
+    bm=bmesh.from_edit_mesh(obj.data)
+    _,_,scale=obj.matrix_world.decompose()
+    sc=lambda c:(c.x*scale.x,c.y*scale.y,c.z*scale.z)
+    pts=[sc(v.co) for v in bm.verts]
+    if not pts:return None
+    lo=[min(p[i] for p in pts) for i in range(3)];hi=[max(p[i] for p in pts) for i in range(3)]
+    if t['kind']=='edges':mids=[sc((e.verts[0].co+e.verts[1].co)/2) for e in bm.edges if e.select]
+    else:mids=[sc(f.calc_center_median()) for f in bm.faces if f.select]
+    mapped,tspan=turn_check.fit(mids,lo,hi,*t['bounds'])
+    m,n,extra=turn_check.selection_progress(t['mids'],mapped,.02*tspan)
+    return m,n,extra,t['kind'],st.get('shortcut') or ''
 
 
 def _turn_action(action):
@@ -1063,6 +1101,7 @@ def _turn_text(turn):
     return str(key.get('title') or steps[turn['first']].get('group') or 'This feature')
 
 
+_SELECT_CACHE={}
 TURN_STATUS={'waiting':'','missing':'Blue part not there yet','shape':'Shape differs',
              'bigger':'Much bigger than the teacher’s','smaller':'Much smaller than the teacher’s',
              'no_mesh':'Select your mesh','error':'Could not compare',
@@ -1126,6 +1165,8 @@ def _draw_turn_card():
     status='✓  Done' if ok else TURN_STATUS.get(turn['state'],'')     # no score (user decision 2026-12-05)
     ts=round(22*k);bs=round(17*k);fs=round(15*k);pad=18*k;bh=38*k;gap=10*k
     status=status.replace('{base}',_base_kind().title())
+    sel=turn.get('sel')
+    if sel and not ok:status=turn_check.selection_text(sel[:3],sel[3],sel[4])   # live selection guide
     labels=([] if turn['first']==START else [('TURN_REPLAY','↺')])+([('TURN_WHY','Why?')] if ok and turn.get('feedback') else [])+[('TURN_SKIP','Next  ›' if ok else 'Skip  ›')]
     bws=[max(bh,_measure(l,bs)+30*k) for _,l in labels]
     head=_measure(title,ts)+14*k+_measure(what,bs)
@@ -1429,6 +1470,7 @@ _GHOST_CACHE={}
 GHOST_FAINT=(.92,.94,.97,.07)          # whole target shape: faint white
 GHOST_CHANGE=(.10,.52,1.,.42)           # the region this turn changes: strong blue
 GHOST_EDGE=(.35,.70,1.,.95)
+SELECT_GUIDE=(1.,.84,.10,1.)           # edges/faces the learner should select (2026-12-06)
 
 
 def _ghost(lesson,first,last):
@@ -1491,6 +1533,11 @@ def _draw_ghost(p):
         if turn_check.fill_target(len(ghost['changed']),len(ghost['same'])):draw('changed',GHOST_CHANGE)
         gpu.state.line_width_set(2*_dpi())
         draw('outline',GHOST_EDGE)
+        _,target=_selection_guide(turn['first'],turn['last'])
+        if target and not turn['ok_at']:      # what to select: yellow on the traced teacher
+            gpu.state.line_width_set(4*_dpi())
+            shader.bind();shader.uniform_float('color',SELECT_GUIDE)
+            batch_for_shader(shader,'LINES',{'pos':[m@Vector(v) for line in target['lines'] for v in line]}).draw(shader)
         gpu.state.line_width_set(1)
     finally:
         gpu.state.depth_mask_set(True);gpu.state.depth_test_set('NONE');gpu.state.blend_set('NONE')
