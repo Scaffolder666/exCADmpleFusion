@@ -217,13 +217,15 @@ def _tick():
             # The view arrives first; narration starts while the referent is shown.
             TEACHER.update(pos,S['window_id'],S['area_id'])
             S['teacher_seek']=False
-            if S['playing'] and S.get('tip_hold')==cue and beat:
+            if S['playing'] and S.get('tip_hold')==cue and beat and not S.get('turn'):
                 # The learner chose the optional tip: speak it, show it, wait for Next.
                 TEACHER.narrate({'index':('tip',pos['index']),'stage':pos['stage']},
                                 float(bpy.context.window_manager.excadmple_speed),S['lesson'],
                                 text_override=attention.tip_text(beat))
                 S['last_tick']=time.monotonic();_redraw();return .035
-            if S['playing']:
+            # During the learner's turn the teacher's card is hidden, so playback
+            # must not wait for it to appear; the turn check below runs instead.
+            if S['playing'] and not S.get('turn'):
                 _request_teacher_focus(pos,decision,beat)
                 # The demonstration gesture starts once the view has arrived.
                 if TEACHER.focus_pending():TEACHER.gesture_since=time.monotonic()

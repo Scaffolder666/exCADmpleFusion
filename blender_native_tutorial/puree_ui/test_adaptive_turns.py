@@ -51,6 +51,12 @@ class PlayerWiringTests(unittest.TestCase):
             src=self.fns[name]
             for bad in ('bpy.ops','mode_set','tool_set_by_id','.select','undo','mesh_select_mode ='):
                 self.assertNotIn(bad,src,(name,bad))
+    def test_hidden_card_never_blocks_a_turn(self):
+        # Regression (Phone Stand start turn stuck 'waiting'): the card is hidden
+        # during a turn, so its wait gates must not stop the turn check.
+        tick=self.fns['_tick']
+        self.assertIn("if S['playing'] and (not S.get('turn')):",tick)
+        self.assertIn("and (not S.get('turn'))",tick.split("tip_hold')")[1].split('\n')[0])
     def test_silent(self):
         src=(ROOT/'__init__.py').read_text(encoding='utf8')
         self.assertNotIn('Next: the whole decision',src)
