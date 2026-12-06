@@ -987,10 +987,12 @@ def _turn_target(first,last):
         appeared=[q for q in asamples if (btree.find_nearest(q)[3] or 0)>tiny]
         vanished=[q for q in bsamples if (atree.find_nearest(q)[3] or 0)>tiny]
         thin=lambda pts:pts[::max(1,len(pts)//TURN_SAMPLES)]
+        dims=lambda vs:[max(v[i] for v in vs)-min(v[i] for v in vs) for i in range(3)]
         _TARGET_CACHE.clear()
         _TARGET_CACHE.update(key=key,after=atree,before=btree,span=span,
                              center=Vector([(h+l)/2 for h,l in zip(hi,lo)]),
-                             samples=thin(asamples),appeared=thin(appeared),vanished=thin(vanished))
+                             samples=thin(asamples),appeared=thin(appeared),vanished=thin(vanished),
+                             before_dims=dims(bvs),after_dims=dims(avs))
     return _TARGET_CACHE
 
 
@@ -1023,6 +1025,8 @@ def _check_turn(first,last):
     lo=[min(v[i] for v in verts) for i in range(3)];hi=[max(v[i] for v in verts) for i in range(3)]
     span=max(h-l for h,l in zip(hi,lo))
     if span<=1e-9:return 'shape',None,[]
+    if turn_check.still_before([h-l for h,l in zip(hi,lo)],t['before_dims'],t['after_dims']):
+        return 'missing',None,[]      # proportions still the starting shape's: "not there yet", never "smaller"
     mm=(S['lesson'].get('source_scale') or {}).get('mm_per_unit')
     size=turn_check.size_verdict(span,_turn_target(first,last)['span'],_turn_target(first,last)['span']*mm/1000 if mm else None)
     center=Vector([(h+l)/2 for h,l in zip(hi,lo)]);k=t['span']/span
@@ -1482,7 +1486,9 @@ def _draw_ghost(p):
     gpu.state.blend_set('ALPHA');gpu.state.depth_mask_set(False)
     try:
         gpu.state.depth_test_set('NONE')      # visible even inside the learner's solid
-        draw('changed',GHOST_CHANGE)
+        # When the turn builds most of the shape (Each feature/decision), a blue
+        # fill would hide the see-through teacher: outline only (2026-12-06).
+        if turn_check.fill_target(len(ghost['changed']),len(ghost['same'])):draw('changed',GHOST_CHANGE)
         gpu.state.line_width_set(2*_dpi())
         draw('outline',GHOST_EDGE)
         gpu.state.line_width_set(1)

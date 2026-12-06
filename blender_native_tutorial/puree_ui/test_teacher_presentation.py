@@ -307,6 +307,17 @@ class TurnCheckTests(unittest.TestCase):
         self.assertEqual(r['reason'],'missing')
         done=out(.691);r=self.tc['judge']([(done(q),before(q)) for q in pts if before(q)>self.tc['NEAR']*2],[],[done(q) for q in pts],2.)
         self.assertTrue(r['ok'])
+    def test_untouched_plane_is_not_there_yet_not_smaller(self):
+        # Turn "S X 2": teacher plane 2x2 -> 4x2. Untouched learner plane stays 2x2.
+        self.assertTrue(self.tc['still_before']((2,2,0),(2,2,0),(4,2,0)))
+        self.assertFalse(self.tc['still_before']((4,2,0),(2,2,0),(4,2,0)))          # done
+        self.assertFalse(self.tc['still_before']((3,3,3),(2,2,2),(4,4,4)))          # turn keeps proportions
+        # Each feature: S X, S Y, E; after S X only it is no longer "untouched"
+        self.assertFalse(self.tc['still_before']((4,2,0),(2,2,0),(4,2.76,.73)))
+    def test_blue_fill_only_for_part_of_the_shape(self):
+        self.assertTrue(self.tc['fill_target'](20,80))
+        self.assertFalse(self.tc['fill_target'](90,10))
+        self.assertFalse(self.tc['fill_target'](0,0))
     def test_exact_copy_reads_as_same(self):
         r=self.tc['judge']([(0.,.1)]*10,[],[0.]*20,4.)
         self.assertEqual(self.tc['feedback'](r,{'operator':'mesh.extrude_region_move','args':{'distance':1.333}},22.5)[0],"Same as the teacher's result (Extrude 30 mm).")

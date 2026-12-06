@@ -57,6 +57,31 @@ def surface_samples(vertices, triangles, limit):
     return pts
 
 
+def _proportions(dims):
+    top = max(dims) or 1.
+    return [d / top for d in dims]
+
+
+def still_before(learner_dims, before_dims, after_dims, margin=.1):
+    """True when the learner's bounding-box proportions are still clearly the
+    turn's starting shape's, not its result's (e.g. an untouched plane before
+    "S X 2"). Fitting to the teacher's size alone hides a missed axis scale
+    and would report "smaller" instead of "not there yet"."""
+    l, b, a = (_proportions(d) for d in (learner_dims, before_dims, after_dims))
+    if sum(abs(x - y) for x, y in zip(b, a)) < margin:
+        return False        # the turn does not change proportions
+    to_b = sum(abs(x - y) for x, y in zip(l, b))
+    to_a = sum(abs(x - y) for x, y in zip(l, a))
+    return to_b + margin / 2 < to_a
+
+
+def fill_target(changed, same, share=.6):
+    """Fill the blue target only when it is a part of the shape; when the turn
+    builds most of it, the outline alone keeps the see-through teacher visible."""
+    total = changed + same
+    return bool(total) and changed / total <= share
+
+
 def size_verdict(learner_span, teacher_span, real_span=None):
     """'ok' when the learner's model is roughly the teacher's size, either as
     shown (Blender units) or real (metres); else 'bigger' / 'smaller'."""
