@@ -452,6 +452,7 @@ def _hud_state():
             'stage':p['stage'] if p else 'TOOL',
             'speed':float(bpy.context.window_manager.excadmple_speed),
             'follow_level':S.get('follow_level','FEATURE'),'follow_labels':FOLLOW_LABELS,
+            'assist_open':bool(S.get('assist_open')),'assist':_assist(),
             'final_index':len(spec['steps'])-1 if spec['steps'] else None,
             'title':str(spec.get('title','Design steps')),'steps':chapters,
             'status':S['status'],'error':S['error']}
@@ -904,6 +905,7 @@ _TARGET_CACHE={}
 def _maybe_start_turn(index,now):
     """Called after the clock advanced from step `index`: stop at the end of
     the demonstrated turn unless the learner already finished or skipped it."""
+    if _assist()['freeform']:return     # Freeform: the teacher never holds for a turn
     first,last=engine.turn_bounds(S['lesson'],index,S.get('follow_level','FEATURE'))
     end=engine.turn_end(S['lesson'],last)
     if index!=last or S['elapsed']<end-1e-6 or S.get('turn_passed')==last:return
@@ -918,7 +920,7 @@ def _start_turn(now):
     """After the overview: the learner first sets up the same starting object
     as the teacher (normal Blender operations, one at a time), with the
     teacher's base traced on top. Nothing in the learner's scene is changed."""
-    if S.get('turn_passed')==START or not S['lesson']:return
+    if S.get('turn_passed')==START or not S['lesson'] or _assist()['freeform']:return
     S['turn']={'first':START,'last':START,'since':now,'ok_at':None,'next_check':now,'state':'waiting'}
 
 
@@ -1234,7 +1236,7 @@ def _draw_turn_callouts():
     menu, the select-mode buttons, the toolbar icon or the model. Draw-only;
     replaces the automatic follow-along (user decision 2026-12-06)."""
     turn=S.get('turn')
-    if not turn or turn['first']==START or not S['lesson'] or S.get('overview_active'):return
+    if not turn or turn['first']==START or not S['lesson'] or S.get('overview_active') or not _assist()['callouts']:return
     items=turn.get('checklist') or []
     if not items:return
     ctx=bpy.context;region=ctx.region;k=_k();left,bottom,right,top=_usable_window(ctx)
@@ -1355,6 +1357,14 @@ def _hud_action(context,area,region,action,value):
                 S['studio_player']=False
         elif action in ('TURN_REPLAY','TURN_SKIP','TURN_WHY'):
             _turn_action(action)
+        elif action=='ASSIST_TOGGLE':
+            S['assist_open']=not S.get('assist_open')
+        elif action=='ASSIST_SET':
+            key,v=value
+            if key in ASSIST_DEFAULTS and not isinstance(ASSIST_DEFAULTS[key],bool):_assist()[key]=max(0.,min(1.,float(v)))
+        elif action=='ASSIST_FLAG' and value in ('callouts','freeform'):
+            a=_assist();a[value]=not a[value]
+            if value=='freeform' and a[value]:S['turn']=None   # free modelling: no holds
         elif action=='FOLLOW' and value in engine.FOLLOW_LEVELS:
             S['follow_level']=value
             if S.get('turn'):    # re-cut the current turn at the new size
@@ -1468,6 +1478,10 @@ def _draw_3d():
                     span=max(1.,max(TEACHER.lesson_bounds[1][i]-TEACHER.lesson_bounds[0][i] for i in range(3))) if hasattr(TEACHER,'lesson_bounds') else 4.
                     d=[0.,0.,0.];d['XYZ'.index(axis)]=span*3
                     _batch('LINES',[[c[i]-d[i] for i in range(3)],[c[i]+d[i] for i in range(3)]],blender_look.AXIS_COLORS[axis])
+            final=_assist()['final']
+            if final>0:      # 'Finished model' setting: the end result as a faint outline
+                gpu.state.depth_test_set('NONE')
+                _batch('LINES',_final_edges(),(1.,1.,1.,.85*final))
         finally:
             gpu.state.color_mask_set(True,True,True,True)
             gpu.state.depth_mask_set(True);gpu.state.depth_test_set('NONE');gpu.state.blend_set('NONE')
@@ -1475,6 +1489,17 @@ def _draw_3d():
         except (AttributeError,ReferenceError,RuntimeError,IndexError,KeyError) as exc:S['status']='Target overlay: '+str(exc)
         return
 _MESH_CACHE={}
+_FINAL_CACHE={}
+
+
+def _final_edges():
+    """Edges of the finished model (last step's result) as line points. Cached."""
+    key=id(S['lesson'])
+    if _FINAL_CACHE.get('key')!=key:
+        f=S['lesson']['steps'][-1]['frames'][-1];vs=f['vertices']
+        edges={tuple(sorted(e)) for poly in f['faces'] for e in zip(poly,poly[1:]+poly[:1])}
+        _FINAL_CACHE.clear();_FINAL_CACHE.update(key=key,points=[vs[i] for e in edges for i in e])
+    return _FINAL_CACHE['points']
 _GHOST_CACHE={}
 GHOST_FAINT=(.92,.94,.97,.07)          # whole target shape: faint white
 GHOST_CHANGE=(.10,.52,1.,.42)           # the region this turn changes: strong blue
@@ -1530,10 +1555,12 @@ def _draw_ghost(p):
         ghost['place']=place
         ghost['batches']={k:batch_for_shader(shader,kind,{'pos':[m@v for v in ghost[k]]}) if ghost[k] else None
                           for k,kind in (('same','TRIS'),('changed','TRIS'),('outline','LINES'))}
+    fade=_assist()['target']
+    if fade<=0:return
     def draw(kind,color):
         batch=ghost['batches'][kind]
         if batch is None:return
-        shader.bind();shader.uniform_float('color',color);batch.draw(shader)
+        shader.bind();shader.uniform_float('color',color[:3]+(color[3]*fade,));batch.draw(shader)
     gpu.state.blend_set('ALPHA');gpu.state.depth_mask_set(False)
     try:
         gpu.state.depth_test_set('NONE')      # visible even inside the learner's solid
@@ -1545,7 +1572,7 @@ def _draw_ghost(p):
         _,target=_selection_guide(turn['first'],turn['last'])
         if target and not turn['ok_at']:      # what to select: yellow on the traced teacher
             gpu.state.line_width_set(4*_dpi())
-            shader.bind();shader.uniform_float('color',SELECT_GUIDE)
+            shader.bind();shader.uniform_float('color',SELECT_GUIDE[:3]+(SELECT_GUIDE[3]*fade,))
             batch_for_shader(shader,'LINES',{'pos':[m@Vector(v) for line in target['lines'] for v in line]}).draw(shader)
         gpu.state.line_width_set(1)
     finally:
@@ -1594,10 +1621,21 @@ DEMO_ALPHA=.85       # while the teacher models it is nearly solid; on the learn
                      # see-through and stays as tracing paper (user-approved 2026-12-06)
 
 
+ASSIST_DEFAULTS={'trace':TRACE_ALPHA,'target':1.,'final':0.,'callouts':True,'freeform':False}
+
+
+def _assist():
+    """The learner's assistance settings for this session (Sketch-Sketch
+    Revolution's set: opacities, callouts, freeform)."""
+    a=S.get('assist')
+    if not isinstance(a,dict):a=S['assist']=dict(ASSIST_DEFAULTS)
+    return a
+
+
 def _trace_alpha():
     """Opacity of the traced teacher: nearly solid while demonstrating, see-through
-    during the learner's turn (including the start turn)."""
-    return TRACE_ALPHA if S.get('turn') else DEMO_ALPHA
+    during the learner's turn (the learner's 'Teacher on your turn' setting)."""
+    return _assist()['trace'] if S.get('turn') else DEMO_ALPHA
 
 
 def _draw_shaded(mesh,base,light_mode='STUDIO',alpha=1.):

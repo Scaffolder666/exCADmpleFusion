@@ -398,15 +398,28 @@ class SelectionGuideTests(unittest.TestCase):
         self.assertIn('selection_text',fns['_draw_turn_card'])
         self.assertIn('SELECT_GUIDE',fns['_draw_ghost'])
 
+class AssistSettingsTests(unittest.TestCase):
+    """The learner's assistance settings drive the drawing and turn holds."""
+    def setUp(self):
+        tree=ast.parse((ROOT/'__init__.py').read_text(encoding='utf8'))
+        self.fns={n.name:ast.unparse(n) for n in tree.body if isinstance(n,ast.FunctionDef)}
+    def test_settings_are_wired(self):
+        self.assertIn("_assist()['trace']",self.fns['_trace_alpha'])
+        self.assertIn("_assist()['target']",self.fns['_draw_ghost'])
+        self.assertIn("_assist()['callouts']",self.fns['_draw_turn_callouts'])
+        self.assertIn("_assist()['freeform']",self.fns['_maybe_start_turn'])
+        self.assertIn("_assist()['freeform']",self.fns['_start_turn'])
+        self.assertIn("_assist()['final']",self.fns['_draw_3d'])
+
 class TraceOpacityTests(unittest.TestCase):
     """User decision 2026-12-06: nearly solid while the teacher models, see-through on the learner's turn."""
     def test_opacity_follows_turn(self):
         tree=ast.parse((ROOT/'__init__.py').read_text(encoding='utf8'))
         env={'S':{}}
         for n in tree.body:
-            if isinstance(n,ast.Assign) and any(getattr(t,'id','') in ('TRACE_ALPHA','DEMO_ALPHA') for t in n.targets):
+            if isinstance(n,ast.Assign) and any(getattr(t,'id','') in ('TRACE_ALPHA','DEMO_ALPHA','ASSIST_DEFAULTS') for t in n.targets):
                 exec(ast.unparse(n),env)
-            if isinstance(n,ast.FunctionDef) and n.name=='_trace_alpha':exec(ast.unparse(n),env)
+            if isinstance(n,ast.FunctionDef) and n.name in ('_trace_alpha','_assist'):exec(ast.unparse(n),env)
         self.assertGreater(env['DEMO_ALPHA'],.7);self.assertLess(env['TRACE_ALPHA'],.5)
         self.assertEqual(env['_trace_alpha'](),env['DEMO_ALPHA'])
         env['S']['turn']={'first':0}
