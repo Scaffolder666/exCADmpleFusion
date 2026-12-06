@@ -414,7 +414,7 @@ class SelectionGuideTests(unittest.TestCase):
         self.assertIn('SELECT_GUIDE',fns['_draw_ghost'])
 
 class NoStopsAndHideTests(unittest.TestCase):
-    """'No stops' turn size skips every turn; the checklist's × hides it."""
+    """Watch mode skips every turn; the checklist's × hides it."""
     def setUp(self):
         tree=ast.parse((ROOT/'__init__.py').read_text(encoding='utf8'))
         self.fns={n.name:ast.unparse(n) for n in tree.body if isinstance(n,ast.FunctionDef)}

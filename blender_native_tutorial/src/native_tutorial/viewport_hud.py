@@ -8,7 +8,9 @@ import textwrap
 STAGES = ('TOOL', 'SELECT', 'OPERATE', 'PARAMETER', 'WHY')
 SPEEDS = (.25, .5, .75, 1., 1.25, 1.5, 2., 3.)
 # Every visible word serves the research thesis (wording audit 2026-12-06).
-FOLLOW_LABELS = {'STEP': 'Step', 'FEATURE': 'Feature', 'CHAPTER': 'Decision', 'FREE': 'Watch only'}
+# Two modes (user decision 2026-12-06): Watch (teacher plays through) and
+# Practice (take turns; the granularity is fixed by design at one feature).
+FOLLOW_LABELS = {'FREE': 'Watch', 'FEATURE': 'Practice'}
 REASON_SOURCES = {'ai-inferred': 'Inferred by AI from the shape', 'context-supported': 'From your design notes',
                   'author-written': 'Written by the tutorial author', 'authored-example': 'Written by the tutorial author'}
 # Timeline-card palette in the spirit of History in Motion: one outline colour
@@ -210,14 +212,12 @@ class PlayerHUD:
         # speed slider: generic media controls serve no research claim (2026-12-06).
         elapsed=state.get('elapsed',0.)
         total=max(.001,state.get('total',0.))
-        # When the learner's turn comes (user-approved).
+        # Mode switch: Watch | Practice (user decision 2026-12-06).
         labels=state.get('follow_labels') or FOLLOW_LABELS
         level=state.get('follow_level','FEATURE')
-        # 'Watch only' is freeform: the teacher plays through (user decision 2026-12-06).
-        pw=(w-28-18)/4
-        for k,key in enumerate(('STEP','FEATURE','CHAPTER','FREE')):
-            add(labels.get(key,key.title()),(x+14+k*(pw+6),y+92,pw,28),'FOLLOW',key,selected=key==level,enabled=ready,role='pill')
-        add('Your turn after',(x+14,y+123,w-28,18),role='small')
+        pw=(w-28-6)/2
+        for k,key in enumerate(FOLLOW_LABELS):
+            add(labels.get(key,key.title()),(x+14+k*(pw+6),y+100,pw,30),'FOLLOW',key,selected=key==level,enabled=ready,role='pill')
         add('',(x+14,y+72,w-28,13),'SEEK',clamp(elapsed/total,0,1))
         add('↓',(x+12,y+12,d,d),'NEXT',enabled=ready,role='round_dark')
         add('◎  Teacher view',(x+12+d+10,y+19,128,30),'TEACHER_VIEW',enabled=ready,role='pill')

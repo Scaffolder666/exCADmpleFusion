@@ -7,22 +7,23 @@ class Event:
     type='LEFTMOUSE'
     value='PRESS'
 class PlayerTests(unittest.TestCase):
-    def test_follow_switch_has_three_levels(self):
-        hud=HUD();state=self.state();state['follow_level']='STEP'
+    def test_mode_switch_is_watch_or_practice(self):
+        # User decision 2026-12-06: two modes; Practice turns are one feature each.
+        hud=HUD();state=self.state()
         _,items,_=hud.layout(2300,1500,state)
         follow=[i for i in items if i['action']=='FOLLOW']
-        self.assertEqual([i['value'] for i in follow],['STEP','FEATURE','CHAPTER','FREE'])   # FREE = 'No stops'
-        self.assertEqual([i['selected'] for i in follow],[True,False,False,False])
-        x,y,w,h=follow[2]['rect'];calls=[]
+        self.assertEqual([(i['value'],i['label']) for i in follow],[('FREE','Watch'),('FEATURE','Practice')])
+        self.assertEqual([i['selected'] for i in follow],[False,True])   # Practice by default
+        x,y,w,h=follow[0]['rect'];calls=[]
         self.assertTrue(hud.handle(Event(),x+w/2,y+h/2,2300,1500,state,lambda a,v:calls.append((a,v))))
-        self.assertEqual(calls,[('FOLLOW','CHAPTER')])
+        self.assertEqual(calls,[('FOLLOW','FREE')])
     def state(self):
         return {'ready':True,'index':0,'overview_text':'A stand holds a phone.',
                 'steps':[{'title':'Support','reasoning':'Stability'},
                          {'title':'Retention','reasoning':'Prevent sliding'}]}
     def test_no_assist_button(self):
         # User decision 2026-12-06: no separate settings button; freeform is the
-        # 'No stops' turn size and the checklist closes with its own ×.
+        # Watch mode and the checklist closes with its own ×.
         hud=HUD();_,items,_=hud.layout(2300,1500,self.state())
         self.assertFalse([i for i in items if str(i['action']).startswith('ASSIST')])
     def test_every_row_has_a_picture(self):
@@ -77,8 +78,7 @@ class PlayerTests(unittest.TestCase):
         labels=[i['label'] for i in items]
         self.assertNotIn('Animation speed',labels)
         self.assertFalse(any(str(l).endswith(' s') and '/' in str(l) for l in labels))
-        self.assertIn('Your turn after',labels)
-        self.assertEqual([i['label'] for i in items if i['action']=='FOLLOW'],['Step','Feature','Decision','Watch only'])
+        self.assertEqual([i['label'] for i in items if i['action']=='FOLLOW'],['Watch','Practice'])
         self.assertIn('WHY: FABRICATION',labels)
         self.assertTrue(any(i['action']=='PLAY' for i in items) and any(i['action']=='PAUSE' for i in items))
     def test_library_is_a_grid_of_tiles(self):
