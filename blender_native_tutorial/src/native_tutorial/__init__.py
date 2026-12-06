@@ -35,7 +35,7 @@ from bpy.props import FloatProperty
 from gpu_extras.batch import batch_for_shader
 from bpy_extras.view3d_utils import location_3d_to_region_2d
 from mathutils import Matrix, Vector
-from . import engine, viewport_hud, teacher, guidance, teaching, attention, camera, blender_look, turn_check
+from . import engine, viewport_hud, teacher, guidance, teaching, attention, camera, blender_look, turn_check, adapt
 TOUR=guidance.Tour()
 TEACHER=teacher.Teacher()
 
@@ -47,6 +47,7 @@ S={
     'status':'','error':None,
     'hud':None,'hud_token':0,'hud_open':False,
     'follow_level':'FEATURE','turn':None,'turn_passed':None,
+    'practice':None,
 }
 SHADER=None
 
@@ -154,6 +155,8 @@ def _time_set(t):
     TEACHER.focus_to=None;TEACHER.teacher_mode='OBJECT'
     S['tip_hold']=None
     S['turn']=None;S['turn_passed']=None
+    pr=S.get('practice')
+    if pr and pr.get('done') is not None and S['lesson'] and float(t)<engine.turn_end(S['lesson'],pr['done'])-1e-6:pr['done']=None
     S['intro_done']=None;S['chapter_intro']=None;S['intro_since']=None;S['intro_quiet']=None
     S['teacher_seek']=True
     S['elapsed']=max(0.0,min(float(t),engine.total_seconds(S['lesson'])))
@@ -858,11 +861,57 @@ def _maybe_start_turn(index,now):
     """Called after the clock advanced from step `index`: stop at the end of
     the demonstrated turn unless the learner already finished or skipped it."""
     if _free():return     # Watch mode: the teacher never holds for a turn
-    first,last=engine.turn_bounds(S['lesson'],index,S.get('follow_level','FEATURE'))
+    level=_practice_level()
+    first,last=engine.turn_bounds(S['lesson'],index,level)
     end=engine.turn_end(S['lesson'],last)
     if index!=last or S['elapsed']<end-1e-6 or S.get('turn_passed')==last:return
+    done=_practice()['done']
+    if done is not None and first<=done<last:first=done+1   # grown mid-decision: only what is new
     S['elapsed']=end-1e-4
-    S['turn']={'first':first,'last':last,'since':now,'ok_at':None,'next_check':now+TURN_CHECK_INTERVAL,'state':'waiting'}
+    S['turn']={'first':first,'last':last,'since':now,'ok_at':None,'next_check':now+TURN_CHECK_INTERVAL,'state':'waiting','level':level}
+    pr=_practice()
+    if (pr['stats'] or {}).get('last')!=last:pr['stats']={'last':last,'replays':0,'seconds':0.,'wrong_seconds':0.}
+
+
+# --- Adaptive turn size (user-approved 2026-12-06) ---------------------------
+# Practice turns grow and shrink silently with the learner's results (adapt.py).
+# Only playback state is touched; nothing in the learner's scene.
+
+def _practice():
+    if not S.get('practice'):
+        S['practice']={'level':adapt.START_LEVEL,'streak':0,'done':None,'stats':None}
+    return S['practice']
+
+
+def _practice_level():
+    return _practice()['level']
+
+
+def _end_turn(result,now):
+    """Close the current turn ('pass' or 'skip') and adapt the next turn's size."""
+    turn=S['turn'];S['turn_passed']=turn['last'];S['turn']=None
+    if turn['first']==START:return
+    pr=_practice();stats=pr['stats'] or {'replays':0,'seconds':0.,'wrong_seconds':0.}
+    stats['seconds']=stats.get('seconds',0.)+max(0.,(turn.get('ok_at') or now)-turn['since'])
+    outcome={'result':result,'replays':stats.get('replays',0),'seconds':round(stats['seconds'],1),
+             'wrong_seconds':round(stats.get('wrong_seconds',0.),1)}
+    old=pr['level']
+    pr['level'],pr['streak']=adapt.next_level(old,pr['streak'],outcome)
+    pr['done']=turn['last'];pr['stats']=None
+    if adapt.demoted(old,pr['level']):S['callouts_hidden']=False   # guides come back when it gets hard
+    _log_turn(dict(outcome,first=turn['first'],last=turn['last'],level=turn.get('level',old),next_level=pr['level']))
+
+
+def _log_turn(record):
+    """Append one line per turn to a local study log (never committed, never uploaded)."""
+    try:
+        import json
+        path=Path(bpy.utils.user_resource('CONFIG'))/'excadmple'/'practice_log.jsonl'
+        path.parent.mkdir(parents=True,exist_ok=True)
+        record=dict(record,time=time.strftime('%Y-%m-%dT%H:%M:%S'),
+                    lesson=str((S['lesson'] or {}).get('title','')),spec=Path(str(S.get('spec') or '')).name)
+        with path.open('a',encoding='utf8') as f:f.write(json.dumps(record)+'\n')
+    except Exception as exc:print('[exCADmple] practice log:',exc)
 
 
 START=-1        # the start turn (before step 1): begin from the teacher's base object
@@ -895,8 +944,7 @@ def _check_start():
 def _turn_tick(now):
     turn=S['turn'];S['last_tick']=now
     if turn['ok_at']:
-        if not turn.get('why') and now-turn['ok_at']>=TURN_OK_SECONDS:
-            S['turn_passed']=turn['last'];S['turn']=None
+        if not turn.get('why') and now-turn['ok_at']>=TURN_OK_SECONDS:_end_turn('pass',now)
         return
     if now<turn['next_check']:return
     turn['next_check']=now+TURN_CHECK_INTERVAL
@@ -904,6 +952,8 @@ def _turn_tick(now):
     except Exception as exc:
         turn['state'],turn['score'],turn['feedback']='error',None,[];S['status']='Turn check: '+str(exc)
     if turn['state']=='match':turn['ok_at']=now
+    if turn['first']!=START and turn['state'] in adapt.WRONG_SHAPES and _practice()['stats']:
+        _practice()['stats']['wrong_seconds']+=TURN_CHECK_INTERVAL
     if turn['first']!=START:
         try:turn['sel']=None if turn['ok_at'] else _selection_progress(turn['first'],turn['last'])
         except Exception:turn['sel']=None
@@ -964,11 +1014,13 @@ def _turn_action(action):
     if not turn:return
     if action=='TURN_REPLAY':
         if turn['first']==START:return
+        stats=_practice()['stats']
+        if stats:stats['replays']+=1;stats['seconds']+=max(0.,time.monotonic()-turn['since'])
         _time_set(engine.step_start(S['lesson'],turn['first']));_play()
     elif action=='TURN_WHY':
         turn['why']=not turn.get('why')
     elif action=='TURN_SKIP':
-        S['turn_passed']=turn['last'];S['turn']=None
+        _end_turn('pass' if turn['ok_at'] else 'skip',time.monotonic())   # 'Next ›' after a match is a pass
         S['playing']=True;S['last_tick']=time.monotonic()
 
 
@@ -1055,7 +1107,7 @@ def _check_turn(first,last):
 
 def _turn_text(turn):
     """Title of the turn the learner now builds: the step, feature or decision."""
-    lesson=S['lesson'];steps=lesson['steps'];level=S.get('follow_level','FEATURE')
+    lesson=S['lesson'];steps=lesson['steps'];level=turn.get('level','FEATURE')
     if turn['first']==START:return 'Start from a '+_base_kind().title()
     if level=='CHAPTER':
         d=engine.design_decisions(lesson)[engine.decision_index(lesson,turn['first'])]
@@ -2065,6 +2117,7 @@ def load_lesson(path):
     if S['hud']:S['hud'].scroll=0;S['hud'].last_active=None
     S['spec']=Path(path).resolve()
     S['intro_done']=None;S['chapter_intro']=None
+    S['practice']=None      # adaptive turn size restarts with each lesson
     S['autoplay']=False;S['status']='';S['error']=None
     _redraw()
 
