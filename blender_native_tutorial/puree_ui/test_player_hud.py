@@ -11,8 +11,8 @@ class PlayerTests(unittest.TestCase):
         hud=HUD();state=self.state();state['follow_level']='STEP'
         _,items,_=hud.layout(2300,1500,state)
         follow=[i for i in items if i['action']=='FOLLOW']
-        self.assertEqual([i['value'] for i in follow],['STEP','FEATURE','CHAPTER'])
-        self.assertEqual([i['selected'] for i in follow],[True,False,False])
+        self.assertEqual([i['value'] for i in follow],['STEP','FEATURE','CHAPTER','FREE'])   # FREE = 'No stops'
+        self.assertEqual([i['selected'] for i in follow],[True,False,False,False])
         x,y,w,h=follow[2]['rect'];calls=[]
         self.assertTrue(hud.handle(Event(),x+w/2,y+h/2,2300,1500,state,lambda a,v:calls.append((a,v))))
         self.assertEqual(calls,[('FOLLOW','CHAPTER')])
@@ -20,18 +20,11 @@ class PlayerTests(unittest.TestCase):
         return {'ready':True,'index':0,'overview_text':'A stand holds a phone.',
                 'steps':[{'title':'Support','reasoning':'Stability'},
                          {'title':'Retention','reasoning':'Prevent sliding'}]}
-    def test_assist_has_toggles_only(self):
-        # User decisions 2026-12-06: Callouts and Freeform; the opacity sliders
-        # were removed as meaningless for learners; no total-time setting.
-        hud=HUD();state=self.state()
-        _,items,_=hud.layout(2300,1500,state)
-        self.assertTrue([i for i in items if i['action']=='ASSIST_TOGGLE'])
-        self.assertFalse([i for i in items if i['action']=='ASSIST_FLAG'])      # closed by default
-        state.update(assist_open=True,assist={'callouts':True,'freeform':False})
-        _,items,_=hud.layout(2300,1500,state)
-        flags=[i for i in items if i['action']=='ASSIST_FLAG']
-        self.assertEqual([(i['value'],i['selected']) for i in flags],[('callouts',True),('freeform',False)])
-        self.assertFalse([i for i in items if i['action'] in ('ASSIST_SET',) or i['role']=='assist_slider'])
+    def test_no_assist_button(self):
+        # User decision 2026-12-06: no separate settings button; freeform is the
+        # 'No stops' turn size and the checklist closes with its own ×.
+        hud=HUD();_,items,_=hud.layout(2300,1500,self.state())
+        self.assertFalse([i for i in items if str(i['action']).startswith('ASSIST')])
     def test_every_row_has_a_picture(self):
         # User decision: each row (Overview and every decision) shows the
         # teacher's model at its end; Overview shows the finished model.

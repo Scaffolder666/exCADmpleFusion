@@ -7,8 +7,6 @@ import textwrap
 
 STAGES = ('TOOL', 'SELECT', 'OPERATE', 'PARAMETER', 'WHY')
 SPEEDS = (.25, .5, .75, 1., 1.25, 1.5, 2., 3.)
-# Assistance settings: callouts and freeform (opacity sliders removed by user decision 2026-12-06).
-ASSIST_TOGGLES = (('callouts', 'Callouts'), ('freeform', 'Freeform'))
 # Timeline-card palette in the spirit of History in Motion: one outline colour
 # per design decision; the overview is slate.
 SLATE = (.30, .39, .47, 1.)
@@ -171,16 +169,7 @@ class PlayerHUD:
         # Reasoning never disappears when playback is paused (F08).
         rt=list_bottom-14
         rb=max(y+bottom_area,rt-150)
-        assist=state.get('assist') if state.get('assist_open') else None
-        if assist is not None and rt-rb>=60:
-            rb=max(rb,rt-84)
-            add('',(x+12,rb,w-24,rt-rb),role='reason_card',color=SLATE)
-            add('ASSIST',(x+26,rt-30,w-52,20),role='reason_heading',color=SLATE)
-            row=rt-52
-            hw=(w-58)/2
-            for j,(key,label) in enumerate(ASSIST_TOGGLES):
-                add(label,(x+26+j*(hw+6),row-14,hw,26),'ASSIST_FLAG',key,selected=bool(assist.get(key)),role='pill')
-        elif steps and 0<=active<len(steps) and rt-rb>=60:
+        if steps and 0<=active<len(steps) and rt-rb>=60:
             step=steps[active];color=chapter_color(active)
             add('',(x+12,rb,w-24,rt-rb),role='reason_card',color=color)
             heading='WHY · BACKGROUND'
@@ -217,13 +206,12 @@ class PlayerHUD:
         total=max(.001,state.get('total',0.))
         time_label='Introduction' if state.get('overview') else f'{elapsed:.1f} / {total:.1f} s'
         # How much the teacher shows before the learner's turn (user-approved).
-        labels=state.get('follow_labels') or {'STEP':'Step','FEATURE':'Feature','CHAPTER':'Decision'}
+        labels=state.get('follow_labels') or {'STEP':'Step','FEATURE':'Feature','CHAPTER':'Decision','FREE':'No stops'}
         level=state.get('follow_level','FEATURE')
-        aw=74;pw=(w-28-18-aw)/3
-        for k,key in enumerate(('STEP','FEATURE','CHAPTER')):
+        # 'No stops' is freeform: the teacher plays through (user decision 2026-12-06).
+        pw=(w-28-18)/4
+        for k,key in enumerate(('STEP','FEATURE','CHAPTER','FREE')):
             add(labels.get(key,key.title()),(x+14+k*(pw+6),y+108,pw,28),'FOLLOW',key,selected=key==level,enabled=ready,role='pill')
-        # Assistance settings, as in Sketch-Sketch Revolution (user-approved 2026-12-06).
-        add('Assist',(x+w-14-aw,y+108,aw,28),'ASSIST_TOGGLE',selected=bool(state.get('assist_open')),enabled=ready,role='pill')
         add(time_label,(x+14,y+88,w-28,18),role='small')
         add('',(x+14,y+72,w-28,13),'SEEK',clamp(elapsed/total,0,1))
         add('↓',(x+12,y+12,d,d),'NEXT',enabled=ready,role='round_dark')
@@ -388,7 +376,7 @@ class PlayerHUD:
             if action=='RESIZE':
                 font(a+2,b+2,label,11,(.60,.64,.70,1));continue
             # Generic buttons (pills, studio controls and library entries).
-            primary=action in ('STUDIO_UPLOAD','GUIDE_NEXT') or (action in ('FOLLOW','ASSIST_TOGGLE','ASSIST_FLAG') and selected)
+            primary=action in ('STUDIO_UPLOAD','GUIDE_NEXT') or (action=='FOLLOW' and selected)
             if action:
                 fill=SLATE if primary else (1,1,1,1)
                 if hot:fill=tint(SLATE,.85) if primary else (.93,.95,.97,1)

@@ -452,7 +452,6 @@ def _hud_state():
             'stage':p['stage'] if p else 'TOOL',
             'speed':float(bpy.context.window_manager.excadmple_speed),
             'follow_level':S.get('follow_level','FEATURE'),'follow_labels':FOLLOW_LABELS,
-            'assist_open':bool(S.get('assist_open')),'assist':_assist(),
             'final_index':len(spec['steps'])-1 if spec['steps'] else None,
             'title':str(spec.get('title','Design steps')),'steps':chapters,
             'status':S['status'],'error':S['error']}
@@ -898,14 +897,14 @@ def _acknowledge_guide():
 TURN_CHECK_INTERVAL=.7
 TURN_OK_SECONDS=2.5        # check mark; held while "Why?" is open
 TURN_SAMPLES=600
-FOLLOW_LABELS={'STEP':'Each step','FEATURE':'Each feature','CHAPTER':'Each decision'}
+FOLLOW_LABELS={'STEP':'Each step','FEATURE':'Each feature','CHAPTER':'Each decision','FREE':'No stops'}
 _TARGET_CACHE={}
 
 
 def _maybe_start_turn(index,now):
     """Called after the clock advanced from step `index`: stop at the end of
     the demonstrated turn unless the learner already finished or skipped it."""
-    if _assist()['freeform']:return     # Freeform: the teacher never holds for a turn
+    if _free():return     # 'No stops': the teacher never holds for a turn
     first,last=engine.turn_bounds(S['lesson'],index,S.get('follow_level','FEATURE'))
     end=engine.turn_end(S['lesson'],last)
     if index!=last or S['elapsed']<end-1e-6 or S.get('turn_passed')==last:return
@@ -920,7 +919,7 @@ def _start_turn(now):
     """After the overview: the learner first sets up the same starting object
     as the teacher (normal Blender operations, one at a time), with the
     teacher's base traced on top. Nothing in the learner's scene is changed."""
-    if S.get('turn_passed')==START or not S['lesson'] or _assist()['freeform']:return
+    if S.get('turn_passed')==START or not S['lesson'] or _free():return
     S['turn']={'first':START,'last':START,'since':now,'ok_at':None,'next_check':now,'state':'waiting'}
 
 
@@ -1236,13 +1235,13 @@ def _draw_turn_callouts():
     menu, the select-mode buttons, the toolbar icon or the model. Draw-only;
     replaces the automatic follow-along (user decision 2026-12-06)."""
     turn=S.get('turn')
-    if not turn or turn['first']==START or not S['lesson'] or S.get('overview_active') or not _assist()['callouts']:return
+    if not turn or turn['first']==START or not S['lesson'] or S.get('overview_active') or S.get('callouts_hidden'):return
     items=turn.get('checklist') or []
     if not items:return
     ctx=bpy.context;region=ctx.region;k=_k();left,bottom,right,top=_usable_window(ctx)
     cur=turn_check.current_item(items)
     fs=round(15*k);rh=30*k;pad=12*k
-    w=max(_measure('✓  '+it['text'],fs) for it in items)+2*pad+8*k
+    w=max(_measure('✓  '+it['text'],fs) for it in items)+2*pad+30*k
     h=len(items)*rh+2*pad-6*k
     x=left+6*k;y=top-h-56*k
     gpu.state.blend_set('ALPHA')
@@ -1255,6 +1254,9 @@ def _draw_turn_callouts():
             color=(.16,.55,.28,1) if it['done'] else (INK if i==cur else (.55,.58,.62,1))
             _font(x+pad,ry+2*k,mark,fs,color)
             _font(x+pad+22*k,ry+2*k,it['text'],fs,color)
+        cs=24*k;cx=x+w-cs-6*k;cy=y+h-pad-rh+6*k-3*k      # × closes the checklist, on the first row
+        _font(cx+6*k,cy+6*k,'×',round(18*k),(.40,.43,.47,1))
+        S.setdefault('turn_buttons',{})['CALLOUTS_HIDE']=(cx,cy,cs,cs)
         if cur is None:return
         it=items[cur];ry=y+h-pad-(cur+1)*rh+6*k+rh/2-4*k
         start=Vector((x+w,ry));end=None
@@ -1357,12 +1359,9 @@ def _hud_action(context,area,region,action,value):
                 S['studio_player']=False
         elif action in ('TURN_REPLAY','TURN_SKIP','TURN_WHY'):
             _turn_action(action)
-        elif action=='ASSIST_TOGGLE':
-            S['assist_open']=not S.get('assist_open')
-        elif action=='ASSIST_FLAG' and value in ('callouts','freeform'):
-            a=_assist();a[value]=not a[value]
-            if value=='freeform' and a[value]:S['turn']=None   # free modelling: no holds
-        elif action=='FOLLOW' and value in engine.FOLLOW_LEVELS:
+        elif action=='CALLOUTS_HIDE':
+            S['callouts_hidden']=True       # the learner closed the checklist (×) for this session
+        elif action=='FOLLOW' and (value in engine.FOLLOW_LEVELS or value=='FREE'):
             S['follow_level']=value
             if S.get('turn'):    # re-cut the current turn at the new size
                 S['turn']=None;S['turn_passed']=None
@@ -1601,15 +1600,9 @@ DEMO_ALPHA=.85       # while the teacher models it is nearly solid; on the learn
                      # see-through and stays as tracing paper (user-approved 2026-12-06)
 
 
-ASSIST_DEFAULTS={'callouts':True,'freeform':False}
-
-
-def _assist():
-    """The learner's assistance settings for this session: callouts and
-    freeform (opacity sliders removed by user decision 2026-12-06)."""
-    a=S.get('assist')
-    if not isinstance(a,dict):a=S['assist']=dict(ASSIST_DEFAULTS)
-    return a
+def _free():
+    """'No stops' (freeform): the teacher plays through without turns."""
+    return S.get('follow_level')=='FREE'
 
 
 def _trace_alpha():
