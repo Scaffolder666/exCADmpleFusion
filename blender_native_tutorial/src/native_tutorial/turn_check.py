@@ -261,7 +261,7 @@ def teacher_value(step, mm=None):
 
 
 def differs_feedback(step, mm=None):
-    """Behind "Why?" while the shape is not yet the teacher's: what the teacher
+    """Shown directly on the turn card while the shape is not yet the teacher's: what the teacher
     chose and why, so the learner can compare (no verdict on their own value)."""
     lines = [f"The teacher used {teacher_value(step, mm)}."]
     if step.get('tool_why'):

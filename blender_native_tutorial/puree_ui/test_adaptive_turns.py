@@ -80,7 +80,7 @@ class FadingHelpTests(unittest.TestCase):
         self.assertFalse(self.h('FEATURE',39.,'missing',0.)['replay'])
         self.assertTrue(self.h('FEATURE',40.,'missing',0.)['replay'])
         self.assertFalse(self.h('FEATURE',90.,'shape',0.)['replay'])
-    def test_wrong_shape_offers_why_and_guides(self):
+    def test_wrong_shape_shows_reason_and_guides(self):
         got=self.h('CHAPTER',12.,'shape',10.)
         self.assertTrue(got['why'] and got['select'] and got['checklist'])
     def test_rule_is_wired_and_draw_only(self):
@@ -89,6 +89,9 @@ class FadingHelpTests(unittest.TestCase):
         self.assertIn('adapt.help_shown',fns['_update_help'])
         self.assertIn("_helped(turn, 'checklist')",fns['_draw_turn_callouts'])
         self.assertIn("_helped(turn, 'select')",fns['_turn_checklist'])
+        card=fns['_draw_turn_card']
+        self.assertIn("('TURN_WHY', 'Why?')] if ok and why_lines",card)   # no Why? button before a match
+        self.assertIn("turn.get('why') or not ok",card)                   # the reason shows directly
         for name in ('_update_help','_helped','_differs_feedback'):
             for bad in ('bpy.ops','mode_set','tool_set_by_id','.select =','undo'):
                 self.assertNotIn(bad,fns[name],(name,bad))

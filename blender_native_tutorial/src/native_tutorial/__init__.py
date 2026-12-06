@@ -1210,13 +1210,13 @@ def _draw_turn_card():
     replay_hint=not ok and _helped(turn,'replay')
     if replay_hint:status=TURN_STATUS['missing']+'  ·  ↺ watch it again'
     why_lines=turn.get('feedback') if ok else (_differs_feedback(turn) if _helped(turn,'why') else None)
-    labels=([] if turn['first']==START else [('TURN_REPLAY','↺')])+([('TURN_WHY','Why?')] if why_lines else [])+[('TURN_SKIP','Next  ›' if ok else 'Skip  ›')]
-    nudge={'TURN_REPLAY'} if replay_hint else ({'TURN_WHY'} if why_lines and not ok and not turn.get('why') else set())
+    labels=([] if turn['first']==START else [('TURN_REPLAY','↺')])+([('TURN_WHY','Why?')] if ok and why_lines else [])+[('TURN_SKIP','Next  ›' if ok else 'Skip  ›')]
+    nudge={'TURN_REPLAY'} if replay_hint else set()
     bws=[max(bh,_measure(l,bs)+30*k) for _,l in labels]
     head=_measure(title,ts)+14*k+_measure(what,bs)
     w=min(right-left-20*k,head+sum(bws)+gap*len(bws)+2*pad+20*k)
     notes=[]
-    if why_lines and turn.get('why'):
+    if why_lines and (turn.get('why') or not ok):     # before a match the teacher's reason shows directly
         w=max(w,min(right-left-20*k,520*k))
         for line in why_lines:notes+=_wrap_px(line,w-2*pad,fs,3)
     h=pad*2+bh+((bs+8*k) if status else 0)+(len(notes)*fs*1.35+8*k if notes else 0)
