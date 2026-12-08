@@ -6,7 +6,7 @@
   "steps": [
     {
       "id": "base-scale",
-      "title": "Flatten the cube into the base",
+      "title": "Make a wide, low base",
       "operator": "transform.resize",
       "tool": "Scale",
       "shortcut": "S",
@@ -19,19 +19,22 @@
           0.12
         ]
       },
-      "duration": 4,
-      "why": "A wide, low base keeps the stand from tipping and gives the print a large flat contact with the bed.",
+      "duration": 8,
+      "why": "A wide, low footprint spreads the phone's load across the build plate and helps resist tipping. Stability still depends on the phone, dimensions, material and print setup.",
       "why_source": "authored-example",
-      "how": "Select all with A, press S, then S X / S Y / S Z with the factors shown.",
+      "how": "Press A. Scale X to 1.65, Y to 1.15, and Z to 0.12: press S, then the axis key, type the value, and press Enter for each axis.",
       "teaching": {
-        "emphasis": "routine",
-        "focus": "overview"
+        "emphasis": "key",
+        "focus": "detail"
       },
-      "group": "base"
+      "group": "base",
+      "tool_why": "Scale sets the base footprint and thickness independently along Blender's X, Y and Z axes.",
+      "selection_why": "Select the cube's faces so the whole starting shape becomes the base.",
+      "tip": "Change X or Y to fit your phone; check stability with the actual device."
     },
     {
       "id": "back-cut",
-      "title": "Split the top for the back support",
+      "title": "Separate the rear support face",
       "operator": "mesh.loopcut_slide",
       "tool": "Loop Cut",
       "shortcut": "Ctrl+R",
@@ -93,21 +96,22 @@
         "axis": "Y",
         "factor": 0.652
       },
-      "duration": 7,
-      "why": "The top of a cube is one face. Cutting it in two lets the back strip rise into the support while the rest stays flat.",
+      "duration": 10,
+      "why": "The starting cube's top is one face. This cut makes a rear face that can rise while the front remains a flat base.",
       "why_source": "authored-example",
-      "tool_why": "Loop Cut splits the whole base in one move, so the back strip becomes its own face.",
-      "selection_why": "Hover over a side edge that runs front to back; the cut goes across it.",
-      "how": "Press Ctrl+R, hover over a side edge running front to back, click, slide the new loop toward the back and click again.",
+      "tool_why": "Loop Cut divides the base across its full width, creating a rear strip to raise.",
+      "selection_why": "Hover over a side edge running front to back; the loop crosses the top and separates the rear strip.",
+      "how": "Press Ctrl+R. Hover over a side edge that runs front to back, click to start the cut, slide it toward the rear while leaving room for the phone, then click again.",
       "teaching": {
         "emphasis": "key",
         "focus": "detail"
       },
-      "group": "back"
+      "group": "back",
+      "tip": "If the preview runs the wrong way, move to a different side edge before clicking."
     },
     {
       "id": "back-extrude",
-      "title": "Raise the back support",
+      "title": "Grow the rear support",
       "operator": "mesh.extrude_region_move",
       "tool": "Extrude Region",
       "shortcut": "E",
@@ -116,21 +120,22 @@
       "args": {
         "distance": 2.4
       },
-      "duration": 5,
-      "why": "A taller rear support carries the phone while a wider base resists tipping.",
+      "duration": 8,
+      "why": "A rear wall supports the phone while the broad base rests on the bed. One continuous shape avoids a separate joint, but the final thickness and strength still need checking.",
       "why_source": "authored-example",
-      "tool_why": "Extrude grows the wall from the base, so wall and base stay one body.",
-      "selection_why": "Select the rear top face to raise only the supporting wall, leaving the base unchanged.",
-      "how": "Press E, move along Z, enter 2.4, and confirm.",
+      "tool_why": "Extrude grows a wall from the base, keeping both regions in one continuous mesh.",
+      "selection_why": "Select only the rear top face; the front face stays down as the phone's base.",
+      "how": "Select the rear top face. Press E, then Z, type 2.4 and press Enter to raise the support.",
       "teaching": {
         "emphasis": "key",
-        "focus": "overview"
+        "focus": "detail"
       },
-      "group": "back"
+      "group": "back",
+      "tip": "Check the wall thickness in the slicer before printing."
     },
     {
       "id": "back-lean",
-      "title": "Lean the back support",
+      "title": "Lean the support back",
       "operator": "transform.translate",
       "tool": "Move",
       "shortcut": "G",
@@ -138,26 +143,27 @@
       "select": "top_face",
       "args": {
         "value": [
-          0.0,
+          0,
           0.32,
-          0.0
+          0
         ]
       },
-      "duration": 5,
-      "why": "Leaning the support back gives a comfortable viewing angle while keeping the overhang well under the common 45° self-supporting guideline for FDM.",
+      "duration": 8,
+      "why": "A modest lean sets the viewing angle. In this model it is about 8 degrees; actual FDM overhang limits depend on the printer, material, cooling and slicer.",
       "why_source": "authored-example",
-      "tool_why": "Moving only the top face tilts the wall without rebuilding it.",
-      "selection_why": "Select the top face of the back support so the base stays fixed.",
-      "how": "Select the top face, press G, then Y, type 0.32 and confirm.",
+      "tool_why": "Move changes the selected top face while the connected wall remains attached to the base.",
+      "selection_why": "Select the support's top face so its foot and the base stay fixed.",
+      "how": "Select the top face. Press G, then Y, type 0.32 and press Enter to move it toward the back.",
       "teaching": {
         "emphasis": "key",
         "focus": "detail"
       },
-      "group": "lean"
+      "group": "lean",
+      "tip": "Rotate the view and inspect where each layer will rest."
     },
     {
       "id": "back-bevel",
-      "title": "Round the back support",
+      "title": "Soften the exposed upper edge",
       "operator": "mesh.bevel",
       "tool": "Bevel Edges",
       "shortcut": "Ctrl+B",
@@ -167,22 +173,22 @@
         "offset": 0.08,
         "segments": 4
       },
-      "duration": 3,
-      "why": "A softened upper edge is easier to handle and reduces sharp corners.",
+      "duration": 8,
+      "why": "The bevel changes how the edge feels and prints. Compare its 0.08-unit width with your nozzle and layer height; details below the printer's resolution may disappear.",
       "why_source": "authored-example",
-      "tool_why": "Bevel rounds only the chosen edges, with one width matched to the printer.",
-      "selection_why": "Select the upper edges that contact the phone and the hand.",
-      "how": "Press Ctrl+B, set the offset to 0.08 and use four segments.",
+      "tool_why": "Bevel replaces a sharp edge with a small transition surface.",
+      "selection_why": "Select the upper edges that touch the phone or hand; leave the base edges square.",
+      "how": "Press Ctrl+B, type 0.08, use the wheel or Adjust Last Operation panel to set 4 segments, then confirm.",
       "teaching": {
-        "emphasis": "routine",
+        "emphasis": "key",
         "focus": "detail"
       },
-      "tip": "Scroll the mouse wheel during Ctrl+B to change segments, then set the exact width in Adjust Last Operation.",
+      "tip": "A smaller bevel may be hard to see in the printed part.",
       "group": "edge"
     },
     {
       "id": "lip-inset",
-      "title": "Outline the retaining lip",
+      "title": "Define the retaining lip footprint",
       "operator": "mesh.inset",
       "tool": "Inset Faces",
       "shortcut": "I",
@@ -191,22 +197,22 @@
       "args": {
         "thickness": 0.18
       },
-      "duration": 5,
-      "why": "The inset defines a smaller lip footprint, leaving room to place and remove the phone.",
+      "duration": 8,
+      "why": "The inset leaves a smaller face to raise into a lip. Its width needs to retain the phone without blocking placement or removal.",
       "why_source": "authored-example",
-      "tool_why": "Inset gives an even border set by one value, instead of moving four edges by hand.",
-      "selection_why": "Select the front top face, where the phone will rest.",
-      "how": "Press I, enter 0.18, and confirm the inset.",
+      "tool_why": "Inset makes an even border inside the selected face.",
+      "selection_why": "Select the front top face where the phone rests; the inset sets the lip's footprint.",
+      "how": "With the front top face selected, press I, type 0.18 and press Enter.",
       "teaching": {
         "emphasis": "key",
         "focus": "detail"
       },
-      "tip": "Press I twice to inset faces individually; hold Ctrl while dragging to add depth.",
+      "tip": "Check the opening against the thickness and case of the phone.",
       "group": "lip"
     },
     {
       "id": "lip-extrude",
-      "title": "Extrude the front lip",
+      "title": "Raise the front lip",
       "operator": "mesh.extrude_region_move",
       "tool": "Extrude Region",
       "shortcut": "E",
@@ -215,21 +221,22 @@
       "args": {
         "distance": 0.38
       },
-      "duration": 3,
-      "why": "The front lip helps prevent sliding without covering much of the screen.",
+      "duration": 7,
+      "why": "A low front lip helps keep the phone from sliding while leaving most of the screen open. Verify its height and clearance with the phone.",
       "why_source": "authored-example",
-      "tool_why": "Extrude raises the inset face into a small continuous retaining lip.",
-      "selection_why": "Select the inset front face, not the taller rear wall.",
-      "how": "Press E, move along Z by 0.38 and confirm.",
+      "tool_why": "Extrude grows the inset face into a continuous retaining wall.",
+      "selection_why": "Select the inset front face, not the larger base or rear support.",
+      "how": "Press E, then Z, type 0.38 and press Enter to raise the lip.",
       "teaching": {
-        "emphasis": "routine",
+        "emphasis": "key",
         "focus": "detail"
       },
-      "group": "lip"
+      "group": "lip",
+      "tip": "Lower the lip if it covers a button or blocks the charging plug."
     },
     {
       "id": "cable-notch",
-      "title": "Cut the cable notch",
+      "title": "Cut an open cable route",
       "operator": "mesh.intersect_boolean",
       "tool": "Intersect (Boolean)",
       "shortcut": "",
@@ -237,7 +244,7 @@
       "select": "all_faces",
       "args": {
         "cutter_center": [
-          0.0,
+          0,
           -0.95,
           0.3
         ],
@@ -248,25 +255,25 @@
         ],
         "operation": "DIFFERENCE"
       },
-      "duration": 5,
-      "why": "A notch open to the front and to the print bed lets the cable pass without a bridged roof that would need support or sag.",
+      "duration": 12,
+      "why": "The cutter opens the route through the front and down to the bed. This avoids a closed roof that may sag or need support; check width and clearance against the real cable plug.",
       "why_source": "authored-example",
-      "tool_why": "One box cutter defines the notch, so its size stays a single editable shape.",
-      "selection_why": "The cutter is placed through the front edge of the base and lip.",
-      "how": "Add a box cutter through the front, then use Intersect (Boolean) with Difference.",
+      "tool_why": "Difference subtracts a separate box-shaped cutter from the stand.",
+      "selection_why": "Add the cutter as a separate mesh part, scale and place it through the front of the base and lip, then select Face > Intersect (Boolean).",
+      "how": "In Edit Mode add a cube with Shift+A > Mesh > Cube. Scale X to 0.25, Y to 0.35 and Z to 0.6. Move it to Y -0.95 and Z 0.3. With the cutter selected, choose Face > Intersect (Boolean) and use Difference.",
       "teaching": {
         "emphasis": "key",
         "focus": "detail"
       },
-      "tip": "In Edit Mode the selected faces act as the cutter; the Exact solver is the most reliable on overlapping faces.",
+      "tip": "The notch crosses the bed-facing surface; inspect that contact and the final toolpath.",
       "group": "notch"
     }
   ],
   "decisions": [
     {
       "id": "support",
-      "title": "Plan a continuous printable body",
-      "reasoning": "For an assumed single-piece FDM print, a continuous base and rear wall avoid a separate joining operation. The base offers a bed-contact surface; the upright wall grows from it. Actual stability, printability, and minimum thickness still depend on dimensions, material and print settings.",
+      "title": "Build a printable one-piece base",
+      "reasoning": "Assuming an upright FDM print, we shape a broad base and raise the rear support from it so the stand is one continuous body. The footprint helps resist tipping; the wall and bed contact still need checking with the actual phone and slicer.",
       "source": "authored-example",
       "step_ids": [
         "base-scale",
@@ -275,42 +282,101 @@
       ],
       "script": [
         {
+          "step_id": "base-scale",
+          "phase": "SELECT",
+          "target": "geometry",
+          "title": "Spread the footprint",
+          "caption": "This base spreads the phone's load across a flat bed contact area.",
+          "speech": "This base spreads the phone's load across a flat bed contact area.",
+          "speech_short": "Spread weight across the bed.",
+          "confirm": false
+        },
+        {
+          "step_id": "base-scale",
+          "phase": "OPERATE",
+          "target": "geometry",
+          "title": "Scale each axis",
+          "caption": "Scale X, Y and Z separately to set the base width, depth and thickness.",
+          "speech": "Scale X, Y and Z separately to set the base width, depth and thickness.",
+          "speech_short": "Set width, depth and thickness.",
+          "confirm": false
+        },
+        {
+          "step_id": "base-scale",
+          "phase": "WHY",
+          "target": "result",
+          "title": "Check the base",
+          "caption": "A wide, low base helps resist tipping. Test it with the actual phone.",
+          "speech": "A wide, low base helps resist tipping. Test it with the actual phone.",
+          "speech_short": "Check stability with your phone.",
+          "confirm": false
+        },
+        {
+          "step_id": "back-cut",
+          "phase": "SELECT",
+          "target": "geometry",
+          "title": "Find the side edge",
+          "caption": "Hover over a side edge running front to back so the loop crosses the top.",
+          "speech": "Hover over a side edge running front to back so the loop crosses the top.",
+          "speech_short": "Find an edge running front to back.",
+          "confirm": false
+        },
+        {
+          "step_id": "back-cut",
+          "phase": "OPERATE",
+          "target": "geometry",
+          "title": "Place one loop cut",
+          "caption": "Ctrl+R starts the loop. Click, slide toward the rear, then click again.",
+          "speech": "Ctrl+R starts the loop. Click, slide toward the rear, then click again.",
+          "speech_short": "Cut a rear strip.",
+          "confirm": false
+        },
+        {
           "step_id": "back-cut",
           "phase": "WHY",
           "target": "result",
-          "title": "Two faces on top",
-          "caption": "Now the top is two faces. The back strip can rise into the wall; the front stays flat.",
-          "speech": "Now the top is two faces. The back strip can rise into the wall; the front stays flat.",
-          "speech_short": "Two faces: only the back will rise.",
+          "title": "Leave a rear strip",
+          "caption": "The rear face can rise into a support while the front stays flat.",
+          "speech": "The rear face can rise into a support while the front stays flat.",
+          "speech_short": "Raise only the rear strip.",
           "confirm": true
         },
         {
           "step_id": "back-extrude",
           "phase": "SELECT",
           "target": "geometry",
-          "title": "Grow from the base",
-          "caption": "We print this as one piece, so we grow the back wall straight from the base. No gluing needed.",
-          "speech": "We print this as one piece, so we grow the back wall straight from the base. No gluing needed.",
+          "title": "Select the rear face",
+          "caption": "Select only the rear top face; the base remains in place.",
+          "speech": "Select only the rear top face; the base remains in place.",
+          "speech_short": "Select only the rear face.",
           "confirm": true
         },
         {
           "step_id": "back-extrude",
+          "phase": "OPERATE",
+          "target": "geometry",
+          "title": "Raise the support",
+          "caption": "Press E, then Z, type 2.4 and press Enter.",
+          "speech": "Press E, then Z, type 2.4 and press Enter.",
+          "speech_short": "E, Z, 2.4, Enter.",
+          "confirm": false
+        },
+        {
+          "step_id": "back-extrude",
           "phase": "WHY",
-          "target": "overview",
-          "title": "Continuous body",
-          "caption": "Base and wall are now one body. Wall thickness and print orientation still need checking.",
-          "speech": "Base and wall are now one body. Wall thickness and print orientation still need checking.",
-          "confirm": false,
-          "image": "visuals/one_piece_vs_assembly.png",
-          "image_source": "author-supplied",
-          "image_caption": "Schematic: one continuous print vs. two printed parts that must be joined."
+          "target": "result",
+          "title": "Keep one continuous body",
+          "caption": "The wall grows from the base. Check wall thickness before printing.",
+          "speech": "The wall grows from the base. Check wall thickness before printing.",
+          "speech_short": "Check the wall thickness.",
+          "confirm": false
         }
       ]
     },
     {
       "id": "lean",
-      "title": "Lean within the self-supporting angle",
-      "reasoning": "Assuming the stand prints upright on its base, a back support that leans slightly creates a viewing angle while each layer still rests mostly on the one below. Common FDM guidance treats overhangs below about 45° as printable without support; this lean is about 8°. The real limit depends on material, cooling and printer, and the leaning top also shifts weight backward, so stability should be checked.",
+      "title": "Set the viewing lean",
+      "reasoning": "The top face moves back to set the phone's viewing angle while the base stays flat. This model leans about 8 degrees; that geometry alone does not guarantee a support-free print, so inspect the layers in the slicer.",
       "source": "authored-example",
       "step_ids": [
         "back-lean"
@@ -320,29 +386,41 @@
           "step_id": "back-lean",
           "phase": "SELECT",
           "target": "geometry",
-          "title": "Tilt from the top face",
-          "caption": "We tilt the wall by moving only its top face back. The base stays flat on the bed.",
-          "speech": "We tilt the wall by moving only its top face back. The base stays flat on the bed.",
+          "title": "Move only the top",
+          "caption": "Moving the top face leans the wall while its foot and base stay fixed.",
+          "speech": "Moving the top face leans the wall while its foot and base stay fixed.",
+          "speech_short": "Move only the top face.",
           "confirm": true
+        },
+        {
+          "step_id": "back-lean",
+          "phase": "OPERATE",
+          "target": "geometry",
+          "title": "Set the viewing lean",
+          "caption": "Press G, Y, type 0.32 and press Enter to move the top toward the back.",
+          "speech": "Press G, Y, type 0.32 and press Enter to move the top toward the back.",
+          "speech_short": "G, Y, 0.32, Enter.",
+          "confirm": false
         },
         {
           "step_id": "back-lean",
           "phase": "WHY",
           "target": "result",
-          "title": "Under the overhang limit",
-          "caption": "About eight degrees of lean stays well under the usual 45-degree overhang limit. No support needed.",
-          "speech": "About eight degrees of lean stays well under the usual 45-degree overhang limit. No support needed.",
+          "title": "Inspect the layer support",
+          "caption": "This lean is about 8 degrees. Check the overhang in your slicer; printer limits vary.",
+          "speech": "This lean is about 8 degrees. Check the overhang in your slicer; printer limits vary.",
+          "speech_short": "Check this overhang in your slicer.",
           "confirm": false,
           "image": "visuals/overhang_angle.png",
           "image_source": "author-supplied",
-          "image_caption": "Schematic: a small lean prints on its own; beyond roughly 45° the overhang needs support (assumed FDM guideline)."
+          "image_caption": "Schematic comparing a modest lean with a steeper overhang; the printable limit depends on the printer and material."
         }
       ]
     },
     {
       "id": "handling",
-      "title": "Control the printed edge detail",
-      "reasoning": "A bevel removes a sharp edge locally. For FDM, a very small bevel may not be resolved reliably by the chosen nozzle and layer height. The edge treatment should be sized for the fabrication process rather than assumed to reproduce exactly.",
+      "title": "Size the edge detail for printing",
+      "reasoning": "A bevel softens the phone-contact edge, but the printer may not reproduce a detail below its nozzle and layer scale. Compare the chosen width with the actual print setup.",
       "source": "authored-example",
       "step_ids": [
         "back-bevel"
@@ -352,20 +430,41 @@
           "step_id": "back-bevel",
           "phase": "SELECT",
           "target": "geometry",
-          "title": "Check the scale of the edge detail",
-          "caption": "We soften the exposed top edge. A bevel smaller than your layer height will barely show.",
-          "speech": "We soften the exposed top edge. A bevel smaller than your layer height will barely show.",
+          "title": "Choose the exposed edge",
+          "caption": "Soften the edge that meets the phone and hand; compare the detail with layer height.",
+          "speech": "Soften the edge that meets the phone and hand; compare the detail with layer height.",
+          "speech_short": "Soften the contact edge.",
           "confirm": false,
           "image": "visuals/bevel_layer_steps.png",
           "image_source": "author-supplied",
-          "image_caption": "Schematic: layer steps approximate a bevel; a bevel near one layer height barely appears."
+          "image_caption": "Schematic showing how layer steps approximate a bevel and can hide details smaller than a layer."
+        },
+        {
+          "step_id": "back-bevel",
+          "phase": "OPERATE",
+          "target": "geometry",
+          "title": "Set bevel width and segments",
+          "caption": "Ctrl+B starts the bevel. Type 0.08, set 4 segments with the wheel or panel, then confirm.",
+          "speech": "Ctrl+B starts the bevel. Type 0.08, set 4 segments with the wheel or panel, then confirm.",
+          "speech_short": "Set width 0.08 and 4 segments.",
+          "confirm": false
+        },
+        {
+          "step_id": "back-bevel",
+          "phase": "WHY",
+          "target": "result",
+          "title": "Match detail to the printer",
+          "caption": "A bevel below the nozzle or layer scale may not show in the print.",
+          "speech": "A bevel below the nozzle or layer scale may not show in the print.",
+          "speech_short": "Check detail against printer resolution.",
+          "confirm": false
         }
       ]
     },
     {
       "id": "retention",
-      "title": "Balance lip geometry and printability",
-      "reasoning": "A low lip rising from the base can be printed in the same build without a separately attached piece. The inset controls the lip footprint and the extrusion controls its height. The remaining wall thickness, clearances and toolpath need verification for the selected process.",
+      "title": "Balance the retaining lip",
+      "reasoning": "The inset sets the lip's footprint and extrusion sets its height. Together they should hold the phone while leaving enough clearance for the case, controls and cable; verify the fit with the actual device.",
       "source": "authored-example",
       "step_ids": [
         "lip-inset",
@@ -376,26 +475,68 @@
           "step_id": "lip-inset",
           "phase": "SELECT",
           "target": "geometry",
-          "title": "Define a printable retaining feature",
-          "caption": "The front lip holds the phone. Keep it thick enough to print, with room to slide the phone in.",
-          "speech": "The front lip holds the phone. Keep it thick enough to print, with room to slide the phone in.",
+          "title": "Define the lip footprint",
+          "caption": "Select the front face where the phone rests; keep clearance for placing and removing it.",
+          "speech": "Select the front face where the phone rests; keep clearance for placing and removing it.",
+          "speech_short": "Select the phone's resting face.",
           "confirm": true
+        },
+        {
+          "step_id": "lip-inset",
+          "phase": "OPERATE",
+          "target": "geometry",
+          "title": "Inset the front face",
+          "caption": "Press I, type 0.18 and press Enter to make an even inner border.",
+          "speech": "Press I, type 0.18 and press Enter to make an even inner border.",
+          "speech_short": "I, 0.18, Enter.",
+          "confirm": false
+        },
+        {
+          "step_id": "lip-inset",
+          "phase": "WHY",
+          "target": "result",
+          "title": "Leave a usable opening",
+          "caption": "The inset sets the lip's footprint. Check it against the phone and case.",
+          "speech": "The inset sets the lip's footprint. Check it against the phone and case.",
+          "speech_short": "Check the phone and case.",
+          "confirm": false
+        },
+        {
+          "step_id": "lip-extrude",
+          "phase": "SELECT",
+          "target": "geometry",
+          "title": "Select the inset face",
+          "caption": "Raise the small inset face rather than the base or back support.",
+          "speech": "Raise the small inset face rather than the base or back support.",
+          "speech_short": "Select the inset face.",
+          "confirm": false
+        },
+        {
+          "step_id": "lip-extrude",
+          "phase": "OPERATE",
+          "target": "geometry",
+          "title": "Raise the retaining lip",
+          "caption": "Press E, then Z, type 0.38 and press Enter.",
+          "speech": "Press E, then Z, type 0.38 and press Enter.",
+          "speech_short": "E, Z, 0.38, Enter.",
+          "confirm": false
         },
         {
           "step_id": "lip-extrude",
           "phase": "WHY",
-          "target": "overview",
-          "title": "Check the completed form",
-          "caption": "The lip grows from the same base. Check its thickness and the phone clearance before printing.",
-          "speech": "The lip grows from the same base. Check its thickness and the phone clearance before printing.",
+          "target": "result",
+          "title": "Check the phone clearance",
+          "caption": "The lip should retain the phone without blocking buttons or the charging plug.",
+          "speech": "The lip should retain the phone without blocking buttons or the charging plug.",
+          "speech_short": "Check buttons and plug clearance.",
           "confirm": false
         }
       ]
     },
     {
       "id": "cable",
-      "title": "Route the cable without supports",
-      "reasoning": "A charging cable needs a path under the phone. A closed hole through the lip would leave a roof that the printer has to bridge in mid-air, which may sag or need support. A notch that stays open to the front and down to the bed only has vertical walls, so it prints cleanly in the same upright orientation. Its width should be checked against the actual cable plug.",
+      "title": "Route the charging cable",
+      "reasoning": "An open route through the front and down to the bed avoids the roof of a closed hole, which may sag or need support. Check the notch against the plug, and inspect how it changes the stand's bed contact.",
       "source": "authored-example",
       "step_ids": [
         "cable-notch"
@@ -405,27 +546,39 @@
           "step_id": "cable-notch",
           "phase": "SELECT",
           "target": "geometry",
-          "title": "Open to the bed",
-          "caption": "We cut the cable notch down to the bed, so nothing has to print in mid-air.",
-          "speech": "We cut the cable notch down to the bed, so nothing has to print in mid-air.",
-          "confirm": true,
-          "image": "visuals/notch_vs_bridge.png",
-          "image_source": "author-supplied",
-          "image_caption": "Schematic: a closed hole needs a bridged roof that can sag; an open notch has only vertical walls."
+          "title": "Open the cable route",
+          "caption": "An open notch reaches the front and bed, avoiding a closed roof over the cable.",
+          "speech": "An open notch reaches the front and bed, avoiding a closed roof over the cable.",
+          "speech_short": "Keep the notch open to the bed.",
+          "confirm": true
+        },
+        {
+          "step_id": "cable-notch",
+          "phase": "OPERATE",
+          "target": "geometry",
+          "title": "Build and subtract the cutter",
+          "caption": "Add a cube, size and position it, then choose Difference to cut the route.",
+          "speech": "Add a cube, size and position it, then choose Difference to cut the route.",
+          "speech_short": "Shape a box, then subtract it.",
+          "confirm": false
         },
         {
           "step_id": "cable-notch",
           "phase": "WHY",
           "target": "result",
-          "title": "Check the plug width",
-          "caption": "The notch prints with the stand. Check its width against your real cable plug.",
-          "speech": "The notch prints with the stand. Check its width against your real cable plug.",
-          "confirm": false
+          "title": "Check the real plug",
+          "caption": "Measure the cable plug and inspect the remaining bed contact before printing.",
+          "speech": "Measure the cable plug and inspect the remaining bed contact before printing.",
+          "speech_short": "Check the plug and bed contact.",
+          "confirm": false,
+          "image": "visuals/notch_vs_bridge.png",
+          "image_source": "author-supplied",
+          "image_caption": "Schematic comparing a closed cable hole with a front- and bed-open notch."
         }
       ]
     }
   ],
-  "overview": "A phone stand, printed in one piece on an FDM printer and built from Blender's default cube. We'll see how printing shapes its body, lean, edges, lip and cable notch.",
+  "overview": "Build a one-piece FDM phone stand from Blender's default cube. Learn how each cut and extrusion creates the base, viewing angle, retaining lip, and open cable route.",
   "base": {
     "kind": "cube"
   }
