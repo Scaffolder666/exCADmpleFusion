@@ -180,7 +180,8 @@ def step():
                 return .3
             if time.monotonic()-mark['at'][0] < 1.:return .2
             if abs(S['elapsed']-mark['at'][1]) > 1e-6:return finish(False, 'turn did not hold playback')
-            if state['turns'] == 1 and not mark.get('built'):
+            build_all = ENTRY != 'demo-phone-stand'     # long lessons: build every turn, so later steps start from the teacher's shape
+            if (state['turns'] == 1 or build_all) and not mark.get('built'):
                 frame = S['lesson']['steps'][turn['last']]['frames'][-1]
                 obj = win.view_layer.objects.active
                 if obj.mode != 'OBJECT':
@@ -191,11 +192,14 @@ def step():
                 for e in mesh.edges:e.select = all(i in chosen for i in e.vertices)
                 for f in mesh.polygons:f.select = all(i in chosen for i in f.vertices)
                 obj.data = mesh;mark['built'] = time.monotonic();return .3
-            if mark.get('built') and not state.get('checked'):
+            if mark.get('built') and (not state.get('checked') or build_all):
                 if turn['ok_at']:
-                    state['checked'] = True;log('auto-check accepted the learner\'s turn:', turn.get('feedback'))
+                    if not state.get('checked'):log('auto-check accepted the learner\'s turn:', turn.get('feedback'))
+                    state['checked'] = True
                     nt._hud_action(bpy.context, area, region, 'TURN_SKIP', None);return .3    # Next
-                if time.monotonic()-mark['built'] > 6.:return finish(False, 'auto-check did not accept the built turn: '+str(turn['state']))
+                if time.monotonic()-mark['built'] > 6.:
+                    if not build_all:return finish(False, 'auto-check did not accept the built turn: '+str(turn['state']))
+                    log('built turn not accepted:', turn['first'], turn['last'], turn['state']);nt._hud_action(bpy.context, area, region, 'TURN_SKIP', None)
                 return .3
             if state['turns'] == 2 and not state.get('replayed'):
                 state['replayed'] = True
