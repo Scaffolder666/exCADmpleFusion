@@ -298,8 +298,15 @@ class SpotlightTests(unittest.TestCase):
         self.assertLess(body.index('_draw_spotlight()'),body.index('_draw_turn_card()'))
         self.assertIn('_dim_except(region.width,region.height,box)',self.fn['_draw_real_ui'])
         self.assertIn('_model_hole(region)',self.fn['_draw_spotlight'])
+    def test_darkening_lifts_once_the_learner_operates(self):
+        # User feedback 2026-12-08: dim to show where to look, bright while operating.
+        self.assertIn('not _learner_operating()',self.fn['_dim_on'])
+        self.assertIn("turn.get('you_since') or turn.get('since')",self.fn['_learner_operating'])
+        self.assertIn('TEACHER.learner_input_at',self.fn['_learner_operating'])
+        self.assertIn('if _dim_on():_dim_except',self.fn['_draw_spotlight'])
+        self.assertIn('spot=_dim_on()',self.fn['_draw_real_ui'])
     def test_spotlight_is_draw_only(self):
-        for name in ('_draw_spotlight','_model_hole','_dim_except','_focus_ui','_draw_real_ui'):
+        for name in ('_draw_spotlight','_model_hole','_dim_except','_focus_ui','_draw_real_ui','_learner_operating','_dim_on'):
             for bad in ('bpy.ops','select_set(','mode_set','.active=','undo_push'):
                 self.assertNotIn(bad,self.fn[name],(name,bad))
     def test_no_repeated_checklist_in_a_one_action_hold(self):

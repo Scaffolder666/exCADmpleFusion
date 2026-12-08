@@ -1884,12 +1884,26 @@ def _ring(x,y,w,h,k):
 # While the teacher waits for the learner, everything is darkened except the one
 # place to look: the real toolbar button or header control, or the part of the
 # model to click or build. The "Now you" card stays bright. Draw-only.
+# The darkening lifts as soon as the learner starts operating in this turn
+# (user feedback 2026-12-08: "while I operate, light it up"); the yellow frame
+# and the arrow stay.
 DIM=(0.,0.,0.,.68)
 
 
 def _spotlight_on():
     if (S.get('turn') or {}).get('phase')=='show':return False     # look at the teacher while it shows the action
     return bool(S.get('turn')) and not S.get('overview_active') and bool(S.get('studio_player')) and not S.get('studio_mode')
+
+
+def _learner_operating():
+    """Has the learner pressed a key or clicked since this turn asked them?"""
+    turn=S.get('turn') or {};start=turn.get('you_since') or turn.get('since');t=TEACHER.learner_input_at
+    return start is not None and t is not None and t>=start
+
+
+def _dim_on():
+    """Darken around the place to look: only until the learner starts operating."""
+    return _spotlight_on() and not _learner_operating()
 
 
 def _dim_except(w,h,hole):
@@ -1939,7 +1953,8 @@ def _draw_spotlight():
     if not _spotlight_on() or bpy.context.region.type!='WINDOW':return
     region=bpy.context.region
     hole=None if _focus_ui() else _model_hole(region)
-    _dim_except(region.width,region.height,hole)
+    if _dim_on():_dim_except(region.width,region.height,hole)
+    elif hole:_ring(*hole,_dpi())        # operating: no darkening, the part to work on stays framed
 
 
 def _ui_place(ctx,region,target,area=None,edit=None):
@@ -1996,7 +2011,7 @@ def _draw_real_ui():
     appear only in Edit Mode), or the Add menu in the start turn. Read-only."""
     ctx=bpy.context
     if not _hud_target(ctx) or S.get('studio_mode') or not S.get('studio_player'):return
-    target=_focus_ui();region=ctx.region;spot=_spotlight_on()
+    target=_focus_ui();region=ctx.region;spot=_dim_on()
     if target is None:
         if spot:_dim_except(region.width,region.height,None)    # look at the model, not here
         return
