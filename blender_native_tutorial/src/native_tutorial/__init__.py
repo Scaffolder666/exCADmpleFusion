@@ -1605,11 +1605,14 @@ def _differs_feedback(turn):
 
 
 def _header_control_x(ctx,anchor):
-    """ESTIMATED x of the 3D View header's mode menu / select-mode buttons in
-    window-region pixels (Blender's default header layout at this UI scale)."""
+    """x of the 3D View header's mode menu / select-mode buttons in window-region
+    pixels, from the computed header layout (_header_boxes)."""
     ui=ctx.preferences.system.ui_scale
     header=next((r for r in ctx.area.regions if r.type=='HEADER' and r.height>1),None)
     x0=(header.x-ctx.region.x) if header else 0
+    boxes=_header_boxes(ctx)
+    box=boxes.get('selectmode' if anchor!='mode' else 'mode')
+    if box:return x0+box[0]+box[1]/2
     return x0+(MODE_MENU_X if anchor=='mode' else SELECT_BUTTONS_X)*ui
 
 
@@ -1617,9 +1620,15 @@ MODE_MENU_X=88          # centre of "Edit Mode ▾" after the editor-type button
 SELECT_BUTTONS_X=196    # centre of the vertex/edge/face buttons (estimated)
 
 
-# Real Blender controls in the 3D View header, ESTIMATED from Blender's default
-# header at UI scale 1 (x from the header's left edge, measured on 5.3).
-HEADER_BOXES={'mode':(50,114),'add':(266,34),'selectmode':(154,64)}
+# Real Blender controls in the 3D View header: computed from Blender's own text
+# widths and UI scale (replacing fixed positions that missed on a Mac, 2026-12-08).
+def _header_boxes(ctx):
+    """Header control boxes from Blender's own text widths and UI scale (blender_look.header_boxes)."""
+    ui=ctx.preferences.system.ui_scale
+    try:points=ctx.preferences.ui_styles[0].widget.points
+    except Exception:points=11.
+    blf.size(0,points*ui)
+    return blender_look.header_boxes(ctx.mode=='EDIT_MESH',lambda t:blf.dimensions(0,t)[0],ui)
 
 
 def _real_ui_target():
@@ -1724,9 +1733,10 @@ def _ui_box(ctx,region,target):
         try:top=region.view2d.view_to_region(0,-off,clip=False)[1];bottom=region.view2d.view_to_region(0,-off-hh,clip=False)[1]
         except Exception:top=region.height-off;bottom=top-hh
         return (2*k,bottom+1*k,region.width-4*k,top-bottom-2*k)
-    if region.type=='HEADER' and target in HEADER_BOXES:
-        x,w=HEADER_BOXES[target]
-        return (x*ui,3*k,w*ui,region.height-6*k)
+    boxes=_header_boxes(ctx) if region.type=='HEADER' else {}
+    if target in boxes:
+        x,w=boxes[target]
+        return (x,3*k,w,region.height-6*k)       # already in pixels at this UI scale
     return None
 
 

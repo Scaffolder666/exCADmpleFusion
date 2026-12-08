@@ -200,3 +200,41 @@ def toolbar_slot(entries,tool_id,ui_scale,region_width):
         if tool_id in entry:return y,h
         y+=h
     return None
+
+
+# 3D Viewport header layout, from Blender's own text widths (user report
+# 2026-12-08: fixed positions measured on Linux missed "Add" on a Mac). Units
+# are pixels at UI scale 1 (measured on Blender 5.3, matched within 2 px);
+# every value is multiplied by the real UI scale and the text widths are
+# measured with Blender's UI font at runtime, so fonts and Retina follow.
+HEADER_MODE_TEXT_X=72.0     # left edge of the mode menu's text ("Object Mode")
+HEADER_MODE_ICON_X=48.0     # left edge of the mode menu
+HEADER_ARROW_AFTER=14.4     # mode text end -> end of its dropdown arrow
+HEADER_GAP_TEXT=16.3        # mode dropdown arrow -> start of "View" (Object Mode)
+HEADER_GAP_MENU=15.6        # one menu's text end -> the next menu's text start
+HEADER_SELECT_GAP=11.5      # dropdown arrow -> select-mode buttons (Edit Mode)
+HEADER_SELECT_W=54.7        # the three select-mode buttons
+HEADER_SELECT_AFTER=15.4    # select-mode buttons -> "View"
+HEADER_MENU_PAD=8.0         # a menu button's padding either side of its text
+OBJECT_MENUS=('View','Select','Add','Object')
+EDIT_MENUS=('View','Select','Add','Mesh','Vertex','Edge','Face','UV')
+
+
+def header_boxes(edit,width,ui):
+    """{'mode', 'selectmode' (Edit Mode), 'View', 'Select', 'Add', ...: (x, w)} in
+    header-region pixels. `width(text)` is the text width in pixels at this UI
+    scale (Blender's UI font); `ui` the UI scale."""
+    mode_text='Edit Mode' if edit else 'Object Mode'
+    x=HEADER_MODE_TEXT_X*ui+width(mode_text)+HEADER_ARROW_AFTER*ui
+    boxes={'mode':(HEADER_MODE_ICON_X*ui,x+3*ui-HEADER_MODE_ICON_X*ui)}
+    if edit:
+        sx=x+HEADER_SELECT_GAP*ui
+        boxes['selectmode']=(sx-3*ui,HEADER_SELECT_W*ui+6*ui)
+        x=sx+HEADER_SELECT_W*ui+HEADER_SELECT_AFTER*ui
+    else:x+=HEADER_GAP_TEXT*ui
+    for name in (EDIT_MENUS if edit else OBJECT_MENUS):
+        w=width(name)
+        boxes[name]=(x-HEADER_MENU_PAD*ui,w+2*HEADER_MENU_PAD*ui)
+        x+=w+HEADER_GAP_MENU*ui
+    boxes['add']=boxes['Add']
+    return boxes

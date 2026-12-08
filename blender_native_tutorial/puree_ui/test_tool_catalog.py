@@ -33,3 +33,23 @@ class CatalogTests(unittest.TestCase):
         self.assertTrue(all(legacy(s) for s in lesson['steps']))
 
 if __name__=='__main__':unittest.main()
+
+
+class HeaderLayoutTests(unittest.TestCase):
+    """Header controls from Blender's own text widths (Mac report 2026-12-08)."""
+    def test_matches_blender_5_3_pixels_at_linux_scale(self):
+        import runpy
+        from pathlib import Path
+        look=runpy.run_path(str(Path(__file__).resolve().parent.parent/'src'/'native_tutorial'/'blender_look.py'))
+        # Blender's UI font widths at UI scale 1.0417 (measured) and the text
+        # runs read from a real Blender 5.3 header screenshot at that scale.
+        W={'Object Mode':71,'Edit Mode':55,'View':27,'Select':35,'Add':22,'Object':37,'Mesh':30,'Vertex':36,'Edge':28,'Face':27,'UV':17}
+        b=look['header_boxes'](False,W.get,1.0417)
+        for name,(lo,hi) in {'View':(178,205),'Select':(222,255),'Add':(272,293),'Object':(311,346)}.items():
+            x,w=b[name];self.assertLessEqual(x,lo+1,name);self.assertGreaterEqual(x+w,hi-1,name)
+            self.assertLess(abs((x+w/2)-(lo+hi)/2),5,name)
+        e=look['header_boxes'](True,W.get,1.0417)
+        x,w=e['selectmode'];self.assertLess(abs(x-154),4);self.assertLess(abs(x+w-217),4)
+        for name,(lo,hi) in {'View':(230,257),'Add':(324,345),'Face':(505,530),'UV':(548,563)}.items():
+            x,w=e[name];self.assertLess(abs((x+w/2)-(lo+hi)/2),5,name)
+        x,w=b['mode'];self.assertLessEqual(x,52);self.assertGreaterEqual(x+w,161)
