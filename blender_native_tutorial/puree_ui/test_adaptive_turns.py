@@ -304,3 +304,22 @@ class SpotlightTests(unittest.TestCase):
                 self.assertNotIn(bad,self.fn[name],(name,bad))
     def test_no_repeated_checklist_in_a_one_action_hold(self):
         self.assertIn("if turn.get('action'):return",self.fn['_draw_turn_callouts'])
+
+
+class LayoutFallbackSourceTests(unittest.TestCase):
+    """Unsure where a control is: frame the whole strip, no arrow, and say where
+    to look plus a shortcut (user request 2026-12-08)."""
+    @classmethod
+    def setUpClass(cls):
+        cls.src=(ROOT/'__init__.py').read_text(encoding='utf8')
+
+    def test_place_reports_exactness(self):
+        self.assertIn('def _ui_place(ctx,region,target,area=None,edit=None):',self.src)
+        self.assertIn('return whole,False',self.src)
+        self.assertIn('if box and not exact:return None',self.src)
+
+    def test_words_follow_exactness(self):
+        self.assertIn("if not _ui_exact('selectmode'):",self.src)
+        self.assertIn("press '+key+' on the number row",self.src)
+        self.assertIn("if tid and not _ui_exact(('tool',tid)):",self.src)
+        self.assertIn("press Shift+A, then Mesh",self.src)

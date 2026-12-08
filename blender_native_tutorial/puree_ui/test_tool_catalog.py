@@ -53,3 +53,32 @@ class HeaderLayoutTests(unittest.TestCase):
         for name,(lo,hi) in {'View':(230,257),'Add':(324,345),'Face':(505,530),'UV':(548,563)}.items():
             x,w=e[name];self.assertLess(abs((x+w/2)-(lo+hi)/2),5,name)
         x,w=b['mode'];self.assertLessEqual(x,52);self.assertGreaterEqual(x+w,161)
+
+
+class LayoutDoubtTests(unittest.TestCase):
+    """Fall back to framing the whole header/toolbar when the computed spot cannot
+    be trusted on this person's Blender (user request 2026-12-08)."""
+    @classmethod
+    def setUpClass(cls):
+        import runpy
+        from pathlib import Path
+        cls.look=runpy.run_path(str(Path(__file__).resolve().parent.parent/'src'/'native_tutorial'/'blender_look.py'))
+        W={'Object Mode':71,'Edit Mode':55,'View':27,'Select':35,'Add':22,'Object':37,'Mesh':30,'Vertex':36,'Edge':28,'Face':27,'UV':17}
+        cls.boxes=cls.look['header_boxes'](False,W.get,1.0417)
+
+    def test_default_header_is_trusted(self):
+        self.assertIsNone(self.look['header_doubt'](self.boxes,1311,0.,False,True,False))
+
+    def test_each_doubt(self):
+        d=self.look['header_doubt'];b=self.boxes
+        self.assertEqual(d(b,1311,0.,True,True,False),'language')
+        self.assertEqual(d(b,1311,0.,False,False,False),'collapsed')
+        self.assertEqual(d(b,1311,0.,False,True,True),'addon')
+        self.assertEqual(d(b,1311,40.,False,True,False),'scrolled')
+        self.assertEqual(d(b,300,0.,False,True,False),'narrow')
+
+    def test_toolbar_doubt(self):
+        d=self.look['toolbar_doubt']
+        self.assertIsNone(d((10,40),800,760,824))
+        self.assertEqual(d(None,0,0,824),'unknown')
+        self.assertEqual(d((900,40),-80,-120,824),'scrolled')

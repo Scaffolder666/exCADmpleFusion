@@ -238,3 +238,24 @@ def header_boxes(edit,width,ui):
         x+=w+HEADER_GAP_MENU*ui
     boxes['add']=boxes['Add']
     return boxes
+
+
+# When the computed layout cannot be trusted (user request 2026-12-08: "another
+# person's Blender looks different"), the player frames the whole header or
+# toolbar and names the control in words (plus a shortcut) instead of drawing a
+# precise frame that might sit on empty space.
+def header_doubt(boxes,region_width,scroll_x,translated,show_menus,prepended):
+    """Why the computed header boxes may be wrong here, or None if they hold."""
+    if translated:return 'language'          # menu names are not the English ones measured
+    if not show_menus:return 'collapsed'     # menus folded into one button
+    if prepended:return 'addon'              # an add-on draws before Blender's own header items
+    if abs(scroll_x)>2:return 'scrolled'     # header scrolled sideways
+    if not boxes or max(x+w for x,w in boxes.values())>region_width:return 'narrow'
+    return None
+
+
+def toolbar_doubt(slot,top,bottom,region_height):
+    """Why a toolbar slot may be wrong or hidden, or None if it is on screen."""
+    if slot is None:return 'unknown'         # wide toolbar with labels / columns, or tool not found
+    if bottom<0 or top>region_height:return 'scrolled'
+    return None

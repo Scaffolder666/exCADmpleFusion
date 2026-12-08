@@ -998,11 +998,19 @@ def _action_explain(step,action,first):
                 if first else 'Tab into Edit Mode again.')
     if action=='tool':
         name=step.get('tool') or blender_look.OPERATOR_TITLES.get(step.get('operator'),'the tool')
+        tid=teacher.TOOL_IDS.get(step.get('operator'))
+        if tid and not _ui_exact(('tool',tid)):
+            return ('Now pick '+name+' yourself in the toolbar on the left (framed in yellow): hold the pointer over a button to see its name.'
+                    if first else 'Pick '+name+' in the toolbar on the left.')
         return ('Now pick '+name+' yourself: the yellow-framed button in the toolbar on the left.'
                 if first else 'Pick '+name+' in the toolbar.')
     if action=='selectmode':
         m=blender_look.select_mode(step.get('select'));label=blender_look.SELECT_LABELS[m]
         kind={'VERT':'vertices','EDGE':'edges','FACE':'faces'}[m]
+        if not _ui_exact('selectmode'):
+            key={'VERT':'1','EDGE':'2','FACE':'3'}[m]
+            return (label+' select lets you pick whole '+kind+': press '+key+' on the number row, or use the three small buttons in the header next to Edit Mode. This step works on '+kind+'.'
+                    if first else label+' select: press '+key+'.')
         return (label+' select, in the yellow-framed header buttons, lets you pick whole '+kind+'; this step works on '+kind+'.'
                 if first else label+' select: this step works on '+kind+'.')
     if step.get('select') in ('all_faces','all_edges','all_verts'):
@@ -1231,7 +1239,8 @@ def _start_explain(existing):
     """Say what we are about to do before asking for it (user feedback 2026-12-08)."""
     name=str(S['lesson'].get('title') or 'model').lower();base=_base_kind()
     return (f'Let’s build the {name}. First we need a {base}: delete the shape that is already there, then add a new {base}.'
-            if existing else f'Let’s build the {name}. First, add a {base}.')
+            if existing else f'Let’s build the {name}. First, add a {base}.')+(
+            '' if _ui_exact('add') else f' With the pointer over the view, press Shift+A, then Mesh, then {base.title()}.')
 
 
 def _base_kind():
@@ -1610,25 +1619,59 @@ def _header_control_x(ctx,anchor):
     ui=ctx.preferences.system.ui_scale
     header=next((r for r in ctx.area.regions if r.type=='HEADER' and r.height>1),None)
     x0=(header.x-ctx.region.x) if header else 0
-    boxes=_header_boxes(ctx)
-    box=boxes.get('selectmode' if anchor!='mode' else 'mode')
-    if box:return x0+box[0]+box[1]/2
-    return x0+(MODE_MENU_X if anchor=='mode' else SELECT_BUTTONS_X)*ui
-
-
-MODE_MENU_X=88          # centre of "Edit Mode ▾" after the editor-type button (estimated)
-SELECT_BUTTONS_X=196    # centre of the vertex/edge/face buttons (estimated)
+    if header is None:return None
+    box,exact=_ui_place(ctx,header,'selectmode' if anchor!='mode' else 'mode')
+    if not exact:return None             # not sure where it is: no arrow (the whole header is framed)
+    return x0+box[0]+box[1]/2
 
 
 # Real Blender controls in the 3D View header: computed from Blender's own text
 # widths and UI scale (replacing fixed positions that missed on a Mac, 2026-12-08).
-def _header_boxes(ctx):
+def _header_boxes(ctx,edit=None):
     """Header control boxes from Blender's own text widths and UI scale (blender_look.header_boxes)."""
-    ui=ctx.preferences.system.ui_scale
-    try:points=ctx.preferences.ui_styles[0].widget.points
+    prefs=bpy.context.preferences;ui=prefs.system.ui_scale
+    try:points=prefs.ui_styles[0].widget.points
     except Exception:points=11.
     blf.size(0,points*ui)
-    return blender_look.header_boxes(ctx.mode=='EDIT_MESH',lambda t:blf.dimensions(0,t)[0],ui)
+    if edit is None:edit=ctx.mode=='EDIT_MESH'
+    return blender_look.header_boxes(edit,lambda t:blf.dimensions(0,t)[0],ui)
+
+
+def _header_translated():
+    try:
+        tr=bpy.app.translations.pgettext_iface
+        return any(tr(t)!=t for t in ('Object Mode','Edit Mode')+blender_look.OBJECT_MENUS+blender_look.EDIT_MENUS)
+    except Exception:return False
+
+
+def _header_prepended():
+    """True if an add-on draws before Blender's own header items (shifts every control)."""
+    for name in ('VIEW3D_HT_header','VIEW3D_MT_editor_menus'):
+        funcs=getattr(getattr(getattr(bpy.types,name,None),'draw',None),'_draw_funcs',None)
+        if funcs and getattr(funcs[0],'__module__','')!='bl_ui.space_view3d':return True
+    return False
+
+
+def _header_doubt(ctx,area,header,edit=None):
+    boxes=_header_boxes(ctx,edit)
+    try:scroll=header.view2d.region_to_view(0,0)[0]
+    except Exception:scroll=0.
+    return boxes,blender_look.header_doubt(boxes,header.width,scroll,_header_translated(),
+                                           getattr(area,'show_menus',True),_header_prepended())
+
+
+def _ui_exact(target):
+    """Read-only: can the precise frame for `target` be trusted in the learner's
+    viewport? Decides whether the words name a "yellow-framed button" or say
+    where to look (plus a shortcut). True when unknown."""
+    try:
+        _,area,_=_learner_window()
+        if area is None:return True
+        kind='TOOLS' if isinstance(target,tuple) else 'HEADER'
+        region=next((r for r in area.regions if r.type==kind and r.width>1),None)
+        if region is None:return False
+        return _ui_place(bpy.context,region,target,area=area,edit=True if target=='selectmode' else None)[1]
+    except Exception:return True
 
 
 def _real_ui_target():
@@ -1722,22 +1765,34 @@ def _draw_spotlight():
     _dim_except(region.width,region.height,hole)
 
 
+def _ui_place(ctx,region,target,area=None,edit=None):
+    """((x, y, w, h), exact) for the real control `target` inside `region`.
+    exact=False: the computed spot cannot be trusted here (other language,
+    folded menus, add-on items, scrolled or narrow header, wide or scrolled
+    toolbar), so the box is the whole header/toolbar (user request 2026-12-08).
+    (None, False) when `region` does not hold the control."""
+    k=_dpi();ui=bpy.context.preferences.system.ui_scale
+    whole=(2*k,2*k,region.width-4*k,region.height-4*k)
+    if isinstance(target,tuple):
+        if region.type!='TOOLS':return None,False
+        found=blender_look.toolbar_slot(_toolbar_entries(ctx),target[1],ui,region.width)
+        top=bottom=0.
+        if found:
+            off,hh=found
+            try:top=region.view2d.view_to_region(0,-off,clip=False)[1];bottom=region.view2d.view_to_region(0,-off-hh,clip=False)[1]
+            except Exception:top=region.height-off;bottom=top-hh
+        if blender_look.toolbar_doubt(found,top,bottom,region.height):return whole,False
+        return (2*k,bottom+1*k,region.width-4*k,top-bottom-2*k),True
+    if region.type!='HEADER' or target not in ('mode','selectmode','add'):return None,False
+    boxes,doubt=_header_doubt(ctx,area or ctx.area,region,edit)
+    if doubt or target not in boxes:return whole,False
+    x,w=boxes[target]
+    return (x,3*k,w,region.height-6*k),True      # already in pixels at this UI scale
+
+
 def _ui_box(ctx,region,target):
     """(x, y, w, h) of the real control `target` inside `region`, or None."""
-    k=_dpi();ui=ctx.preferences.system.ui_scale
-    if isinstance(target,tuple):
-        if region.type!='TOOLS':return None
-        found=blender_look.toolbar_slot(_toolbar_entries(ctx),target[1],ui,region.width)
-        if not found:return None
-        off,hh=found
-        try:top=region.view2d.view_to_region(0,-off,clip=False)[1];bottom=region.view2d.view_to_region(0,-off-hh,clip=False)[1]
-        except Exception:top=region.height-off;bottom=top-hh
-        return (2*k,bottom+1*k,region.width-4*k,top-bottom-2*k)
-    boxes=_header_boxes(ctx) if region.type=='HEADER' else {}
-    if target in boxes:
-        x,w=boxes[target]
-        return (x,3*k,w,region.height-6*k)       # already in pixels at this UI scale
-    return None
+    return _ui_place(ctx,region,target)[0]
 
 
 def _focus_point_in_view(ctx):
@@ -1746,8 +1801,9 @@ def _focus_point_in_view(ctx):
     if target is None or ctx.area is None:return None
     for region in ctx.area.regions:
         if region.type not in ('TOOLS','HEADER'):continue
-        try:box=_ui_box(ctx,region,target)
-        except Exception:box=None
+        try:box,exact=_ui_place(ctx,region,target)
+        except Exception:box,exact=None,False
+        if box and not exact:return None       # whole strip framed: no arrow to a guessed spot
         if box:
             x,y,w,h=box
             return (region.x-view.x+x+w/2+(w/2 if region.type=='TOOLS' else 0),
@@ -1805,13 +1861,16 @@ def _draw_turn_callouts():
         it=items[cur];ry=y+h-pad-(cur+1)*rh+6*k+rh/2-4*k
         start=Vector((x+w,ry));end=None
         if it['anchor'] in ('mode','selectmode'):
-            end=Vector((_header_control_x(ctx,it['anchor']),region.height-4*k));start=Vector((min(x+w-20*k,end.x+40*k),y+h))
-            if it['anchor']=='selectmode':start=Vector((x+w*.7,y+h))
+            hx=_header_control_x(ctx,it['anchor'])
+            if hx is not None:
+                end=Vector((hx,region.height-4*k));start=Vector((min(x+w-20*k,end.x+40*k),y+h))
+                if it['anchor']=='selectmode':start=Vector((x+w*.7,y+h))
         elif it['anchor'].startswith('tool:'):
             tool=teacher.TOOL_IDS.get(it['anchor'][5:])
             tools=next((r for r in ctx.area.regions if r.type=='TOOLS' and r.width>1),None)
             if tool and tools and ctx.mode=='EDIT_MESH':
                 found=blender_look.toolbar_slot(_toolbar_entries(ctx),tool,ctx.preferences.system.ui_scale,tools.width)
+                if found and not _ui_place(ctx,tools,('tool',tool))[1]:found=None
                 if found:
                     off,hh=found
                     try:ty=tools.view2d.view_to_region(0,-off-hh/2,clip=False)[1]+tools.y-region.y
