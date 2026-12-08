@@ -101,6 +101,8 @@ def selection_target(step):
         chosen = [list(e) for e in f.get('selected_edges') or []]
         total = len({tuple(sorted(e)) for poly in f['faces'] for e in zip(poly, poly[1:] + poly[:1])})
         lines = [(tuple(vs[a]), tuple(vs[b])) for a, b in chosen]
+        items = [[(tuple(vs[a]), tuple(vs[b]))] for a, b in chosen]
+        polys = [[] for _ in chosen]
     else:
         ids = f.get('selected_faces') or []
         chosen = [f['faces'][i] for i in ids]
@@ -111,9 +113,11 @@ def selection_target(step):
                 e = tuple(sorted((a, b)))
                 count[e] = count.get(e, 0) + 1
         lines = [(tuple(vs[a]), tuple(vs[b])) for (a, b), n in count.items() if n == 1]
+        items = [[(tuple(vs[a]), tuple(vs[b])) for a, b in zip(poly, poly[1:] + poly[:1])] for poly in chosen]
+        polys = [[tuple(vs[i]) for i in poly] for poly in chosen]
     if not chosen or len(chosen) >= total:
         return None         # nothing or everything selected: no guide needed
-    return {'kind': kind, 'mids': [mid(c) for c in chosen], 'lines': lines,
+    return {'kind': kind, 'mids': [mid(c) for c in chosen], 'lines': lines, 'items': items, 'polys': polys,
             'bounds': [[min(v[k] for v in vs) for k in range(3)], [max(v[k] for v in vs) for k in range(3)]]}
 
 
@@ -125,6 +129,29 @@ def fit(points, lo, hi, tlo, thi):
     c = [(h + l) / 2 for h, l in zip(hi, lo)]
     tc = [(h + l) / 2 for h, l in zip(thi, tlo)]
     return [tuple((p[i] - c[i]) * k + tc[i] for i in range(3)) for p in points], tspan
+
+
+def selection_matches(target_mids, learner_mids, tol):
+    """Per target item: has the learner selected it? (one at a time, 2026-12-08)"""
+    near = lambda a, b: sum((x - y) ** 2 for x, y in zip(a, b)) <= tol * tol
+    return [any(near(t, m) for m in learner_mids) for t in target_mids]
+
+
+def next_pick(matches):
+    """Index of the next item to click, or None when all are selected."""
+    return next((i for i, ok in enumerate(matches) if not ok), None)
+
+
+def pick_text(matches, kind, extra=0):
+    """Card line for selecting one item at a time."""
+    n = len(matches); m = sum(matches); noun = kind[:-1]
+    if extra and m == n:
+        return f'Deselect {extra} other {kind if extra != 1 else noun}  (click it with Shift)'
+    if m == n:
+        return f'✓ {n} {noun if n == 1 else kind} selected'
+    if m == 0:
+        return f'Click the flashing {noun}' + (f'  ·  1/{n}' if n > 1 else '')
+    return f'Shift-click the next flashing {noun}  ·  {m + 1}/{n}'
 
 
 def selection_progress(target_mids, learner_mids, tol):
@@ -276,6 +303,10 @@ def teacher_value(step, mm=None):
         return 'Loop Cut, factor ' + format(float(a['factor']), '.2f')
     if op == 'mesh.duplicate_move':
         return 'Shift+D copies'
+    if op == 'transform.resize' and a.get('value'):
+        return 'Scale ' + '  '.join(f'{k} ×{float(v):g}' for k, v in zip('XYZ', a['value']) if abs(float(v) - 1) > 1e-6)
+    if op == 'transform.translate' and a.get('value'):
+        return 'Move ' + '  '.join(f'{k} {_fmt(float(v), mm)}' for k, v in zip('XYZ', a['value']) if abs(float(v)) > 1e-6)
     return str(step.get('tool') or step.get('title') or 'this step')
 
 

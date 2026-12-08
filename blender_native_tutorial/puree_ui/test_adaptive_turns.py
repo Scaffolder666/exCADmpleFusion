@@ -179,7 +179,9 @@ class ActionHoldSourceTests(unittest.TestCase):
         self.assertIn('adapt.FINE_LEVELS',self.fn['_maybe_action_hold'])
     def test_action_turn_never_marks_the_step_built(self):
         body=self.fn['_end_turn']
-        self.assertIn("if not turn.get('action'):pr['done']",body)
+        head=body.split("stats=pr['stats']")[0]
+        self.assertIn("if turn.get('action'):",head);self.assertIn('return',head)   # returns before done/next_level
+        self.assertNotIn('next_level',head);self.assertNotIn("pr['done']",head)
         self.assertIn("else:S['turn_passed']=turn['last']",body)
     def test_operation_turn_is_one_step_at_fine_levels(self):
         self.assertIn('adapt.turn_level(level)',self.fn['_maybe_start_turn'])
@@ -189,3 +191,59 @@ class ActionHoldSourceTests(unittest.TestCase):
         self.assertIn("S['held_points']=set()",self.fn['_time_set'])
     def test_loop_cut_turn_looks_for_the_new_loop(self):
         self.assertIn('turn_check.has_cut(',self.fn['_check_turn'])
+
+
+class ActionExplanationTests(unittest.TestCase):
+    """Every held action is explained, and the teacher's reading is never cut (user feedback 2026-12-08)."""
+    @classmethod
+    def setUpClass(cls):
+        src=(ROOT/'__init__.py').read_text();tree=ast.parse(src)
+        cls.fn={n.name:ast.get_source_segment(src,n) for n in tree.body if isinstance(n,ast.FunctionDef)}
+    def test_hold_never_cuts_the_voice(self):
+        body=self.fn['_maybe_action_hold']
+        self.assertNotIn('stop_voice',body)
+        self.assertIn('if TEACHER.voice_pending():held.discard(key);return True',body)
+        self.assertIn('not TEACHER.voice_pending()',self.fn['_action_tick'])
+    def test_every_hold_is_explained_spoken_and_shown(self):
+        body=self.fn['_maybe_action_hold']
+        self.assertIn('_action_explain(',body);self.assertIn('text_override=explain',body)
+        self.assertIn("(turn.get('goal'),turn['explain'])",self.fn['_draw_turn_card'])
+        for a in ('mode','tool','selectmode'):
+            self.assertIn("action=='%s'"%a,self.fn['_action_explain'])
+    def test_tool_and_selection_wait_for_the_stage_explanation(self):
+        self.assertIn('_maybe_action_hold(pos,time.monotonic(),late=True)',self.fn['_tick'])
+        t=self.fn['_tick']
+        self.assertLess(t.index('TEACHER.narrate(pos'),t.index('late=True'))
+    def test_turn_size_changes_per_step(self):
+        self.assertIn("pr['action_skips']",self.fn['_end_turn'])
+
+
+class TargetFirstTests(unittest.TestCase):
+    """User feedback 2026-12-08: the goal before the drag; doing a step in one go is fine."""
+    @classmethod
+    def setUpClass(cls):
+        src=(ROOT/'__init__.py').read_text();tree=ast.parse(src)
+        cls.fn={n.name:ast.get_source_segment(src,n) for n in tree.body if isinstance(n,ast.FunctionDef)}
+        cls.tc=runpy.run_path(str(ROOT/'turn_check.py'))
+    def test_every_hold_shows_the_goal_first(self):
+        self.assertIn("'goal':_step_goal(pos['index'])",self.fn['_maybe_action_hold'])
+        self.assertIn('teacher_value',self.fn['_step_goal'])
+        self.assertEqual(self.tc['teacher_value']({'operator':'transform.resize','args':{'value':[1.65,1.15,.12]}}),
+                         'Scale X ×1.65  Y ×1.15  Z ×0.12')
+    def test_learner_ahead_skips_to_the_reason(self):
+        body=self.fn['_learner_ahead']
+        self.assertIn("_check_turn(index,index)",body);self.assertIn("S['turn_passed']=index",body)
+        self.assertIn('TEACHER.voice_pending()',body)
+        self.assertIn("_learner_signature()==base",self.fn['_check_turn'])     # untouched model never passes
+        self.assertIn("sigs[pos['index']]=_learner_signature()",self.fn['_tick'])
+        for bad in ('bpy.ops','select_set(','mode_set','undo_push'):self.assertNotIn(bad,body)
+        self.assertIn('_learner_ahead(pos',self.fn['_tick']);self.assertIn('_learner_ahead(turn',self.fn['_action_tick'])
+    def test_one_item_at_a_time(self):
+        m=self.tc['selection_matches']([(0,0,0),(1,0,0),(2,0,0)],[(1,0,0)],.1)
+        self.assertEqual(m,[False,True,False]);self.assertEqual(self.tc['next_pick'](m),0)
+        self.assertEqual(self.tc['pick_text']([False],'faces'),'Click the flashing face')
+        self.assertEqual(self.tc['pick_text']([True,False,False,False],'edges'),'Shift-click the next flashing edge  ·  2/4')
+        self.assertEqual(self.tc['pick_text']([True],'faces'),'✓ 1 face selected')
+        self.assertIn('_draw_next_pick(',self.fn['_draw_ghost'])
+    def test_drag_explained_on_the_operation_turn(self):
+        self.assertIn('blender_look.DRAG_HOW',self.fn['_maybe_start_turn'])

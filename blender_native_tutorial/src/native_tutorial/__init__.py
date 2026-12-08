@@ -154,7 +154,7 @@ def _time_set(t):
     TEACHER.step=None;TEACHER.focus_key=None;TEACHER.gesture_key=None
     TEACHER.focus_to=None;TEACHER.teacher_mode='OBJECT'
     S['tip_hold']=None
-    S['turn']=None;S['turn_passed']=None;S['replay_detail']=False;S['held_points']=set();TEACHER.gesture_frozen=None
+    S['turn']=None;S['turn_passed']=None;S['replay_detail']=False;S['held_points']=set();TEACHER.gesture_frozen=None;S['step_sigs']={}
     pr=S.get('practice')
     if pr and pr.get('done') is not None and S['lesson'] and float(t)<engine.turn_end(S['lesson'],pr['done'])-1e-6:pr['done']=None
     S['intro_done']=None;S['chapter_intro']=None;S['intro_since']=None;S['intro_quiet']=None
@@ -208,6 +208,8 @@ def _tick():
                 S['attention_key']=cue;S['attention_visible_since']=None;S['attention_quiet_since']=None
                 S['callout_button']=None
             S['teaching_beat']=beat
+            sigs=S.setdefault('step_sigs',{})
+            if pos['index'] not in sigs:sigs[pos['index']]=_learner_signature()   # the learner's model as the step begins
             # Decide once per cue whether this is a first-visit stop, so the
             # spoken words and the card text stay identical.
             will_wait=bool(beat and beat.get('confirm') and TOUR.would_wait(teaching.cue_key(decision,beat),decision['id']))
@@ -229,6 +231,9 @@ def _tick():
                 _request_teacher_focus(pos,decision,beat)
                 # The demonstration gesture starts once the view has arrived.
                 if TEACHER.focus_pending():TEACHER.gesture_since=time.monotonic()
+                if (not _free() and _practice_level() in adapt.FINE_LEVELS and pos['stage']!='WHY'
+                        and _learner_ahead(pos['index'],time.monotonic())):
+                    _redraw();return .035
                 if _maybe_action_hold(pos,time.monotonic()):
                     _redraw();return .035
                 if (beat and S.get('attention_visible_since') is None) or TEACHER.focus_pending() or (pos['stage'] in ('TOOL','SELECT') and TEACHER.gesture_progress()<1.):
@@ -241,6 +246,8 @@ def _tick():
                     S['attention_quiet_since']=None;S['last_tick']=time.monotonic()
                     _redraw();return .035
                 if S.get('attention_quiet_since') is None:S['attention_quiet_since']=time.monotonic()
+                if _maybe_action_hold(pos,time.monotonic(),late=True):
+                    _redraw();return .035
         except Exception as exc:
             TEACHER.stop_voice()
             S['teacher_seek']=False
@@ -884,6 +891,12 @@ def _maybe_start_turn(index,now):
     pr=_practice()
     if (pr['stats'] or {}).get('last')!=last:pr['stats']={'last':last,'replays':0,'seconds':0.,'wrong_seconds':0.}
     S['turn']['help']=adapt.help_shown(level,pr['stats']['seconds'],'waiting',pr['stats']['wrong_seconds'])
+    how=blender_look.DRAG_HOW.get(S['lesson']['steps'][last].get('operator'))
+    if level in adapt.FINE_LEVELS and first==last and how:
+        S['turn']['explain']=how            # the drag and the finish, spoken and shown (2026-12-08)
+        if not TEACHER.voice_pending():
+            TEACHER.narrate({'index':('operate',last),'stage':'OPERATE'},float(bpy.context.window_manager.excadmple_speed),
+                            S['lesson'],text_override=how)
 
 
 # --- One UI action at a time (user decision 2026-12-08) -----------------------
@@ -967,7 +980,35 @@ def _action_text(step,action):
         return blender_look.SELECT_KEYS[m]+'  ·  '+blender_look.SELECT_LABELS[m]+' select'
     if step.get('select') in ('all_faces','all_edges','all_verts'):return 'A  ·  Select all'
     t=turn_check.selection_target(step)
-    return 'Select the yellow '+(t['kind'] if t else 'part')
+    return 'Click the flashing '+((t['kind'][:-1]) if t else 'part')
+
+
+def _plural(kind):
+    return {'vert':'vertices','vertex':'vertices'}.get(kind,kind+'s')
+
+
+def _action_explain(step,action,first):
+    """Why this one UI action, spoken and shown on the card (spoken = shown).
+    Full the first time each action is held; one short line afterwards."""
+    if action=='mode':
+        return ('Press Tab for Edit Mode: there you can change faces and edges, not only move the whole object.'
+                if first else 'Tab into Edit Mode again.')
+    if action=='tool':
+        name=step.get('tool') or blender_look.OPERATOR_TITLES.get(step.get('operator'),'the tool')
+        return ('Now pick '+name+' yourself: the yellow-framed button in the toolbar on the left.'
+                if first else 'Pick '+name+' in the toolbar.')
+    if action=='selectmode':
+        m=blender_look.select_mode(step.get('select'));label=blender_look.SELECT_LABELS[m]
+        kind={'VERT':'vertices','EDGE':'edges','FACE':'faces'}[m]
+        return (label+' select, in the yellow-framed header buttons, lets you pick whole '+kind+'; this step works on '+kind+'.'
+                if first else label+' select: this step works on '+kind+'.')
+    if step.get('select') in ('all_faces','all_edges','all_verts'):
+        return 'Press A to select everything: this step changes the whole shape.'
+    t=turn_check.selection_target(step)
+    kind=t['kind'] if t else 'parts';one=kind[:-1];n=len(t['mids']) if t else 1
+    more=' Then hold Shift and click the next one, until all '+str(n)+' are selected.' if n>1 else ''
+    return ('With the tool active, a click selects. Click the flashing '+one+' on your model: only it changes in this step.'+more
+            if first else 'Click the flashing '+one+('; Shift-click the others.' if n>1 else '.'))
 
 
 def _action_items(turn):
@@ -976,35 +1017,92 @@ def _action_items(turn):
              'done':_action_done(turn['first'],a,turn)} for a in turn['needs']]
 
 
-def _maybe_action_hold(pos,now):
-    """Stop the demonstration after a UI action the learner has not done yet."""
+def _step_goal(index):
+    """What this step must achieve, shown before the learner acts (user
+    feedback 2026-12-08: the target first, not after the drag)."""
+    step=S['lesson']['steps'][index]
+    mm=(S['lesson'].get('source_scale') or {}).get('mm_per_unit')
+    return 'Goal:  '+turn_check.teacher_value(step,mm)+'  ·  to the blue outline'
+
+
+AHEAD_CHECK_INTERVAL=.7
+
+
+def _learner_signature():
+    """Cheap read-only fingerprint of the learner's active mesh."""
+    try:
+        win,_,_=_learner_window()
+        obj=win.view_layer.objects.active if win else None
+        if obj is None or obj.type!='MESH':return None
+        verts,faces=_learner_points(obj)
+        return (len(verts),len(faces),round(sum(v.x+2*v.y+3*v.z for v in verts),4),
+                round(sum(v.x*v.x+2*v.y*v.y+3*v.z*v.z for v in verts),4))   # sums alone miss a scale about the centre
+    except Exception:return None
+
+
+def _learner_ahead(index,now):
+    """The learner did the whole step in one go (tool, selection, drag) before
+    the teacher finished showing it: count it as done and skip the teacher's
+    demonstration to its reason (WHY). Reads the learner's mesh only."""
+    if now<S.get('ahead_check',0.) or TEACHER.voice_pending():return False   # never cut a sentence
+    S['ahead_check']=now+AHEAD_CHECK_INTERVAL
+    try:state=_check_turn(index,index)[0]
+    except Exception:return False
+    if state!='match':return False
+    if S.get('turn') and S['turn'].get('action'):S['turn']=None
+    TEACHER.gesture_frozen=None
+    pr=_practice();old=pr['level']
+    pr['level'],pr['streak']=adapt.next_level(old,pr['streak'],{'result':'pass','replays':0,'seconds':0.,'wrong_seconds':0.})
+    pr['done']=index;pr['stats']=None;pr.pop('action_skips',None);S['turn_passed']=index
+    _log_turn({'result':'ahead','first':index,'last':index,'level':old,'next_level':pr['level']})
+    lesson=S['lesson']
+    why=engine.step_start(lesson,index)+float(lesson['steps'][index].get('duration',10))*engine.STAGES[-1][1]
+    if S['elapsed']<why:S['elapsed']=why
+    S['last_tick']=now
+    return True
+
+
+LATE_POINTS=('tool','select')    # held only once the teacher has finished explaining that stage
+
+
+def _maybe_action_hold(pos,now,late=False):
+    """Stop the demonstration after a UI action the learner has not done yet.
+    Tab and the select mode are held mid-gesture; the tool and the selection
+    only after the stage's explanation has been spoken and shown in full."""
     if _free() or S.get('overview_active') or S.get('turn'):return False
     level=_practice_level()
     if level not in adapt.FINE_LEVELS:return False
     held=S.setdefault('held_points',set())
     for point in _action_points(pos):
+        if (point in LATE_POINTS)!=late:continue
         key=(pos['index'],point)
         if key in held:continue
         held.add(key)
         needs=[a for a in adapt.holds_at(level,point) if _action_applies(pos['step'],a)]
         if not needs or all(_action_done(pos['index'],a) for a in needs):continue
-        S['turn']={'first':pos['index'],'last':pos['index'],'action':point,'needs':needs,'since':now,'ok_at':None,
+        if TEACHER.voice_pending():held.discard(key);return True    # never cut a sentence: hold once it ends
+        said=S.setdefault('explained',set())
+        explain=' '.join(_action_explain(pos['step'],a,a not in said) for a in needs);said.update(needs)
+        S['turn']={'explain':explain,'goal':_step_goal(pos['index']),'first':pos['index'],'last':pos['index'],'action':point,'needs':needs,'since':now,'ok_at':None,
                    'next_check':now,'state':'waiting','level':level,'gesture_key':TEACHER.gesture_key,
                    'frozen':TEACHER.gesture_progress()*TEACHER.gesture_duration(),'verts':_learner_vert_count()}
         _practice()['stats']={'last':key,'replays':0,'seconds':0.,'wrong_seconds':0.}
         S['turn']['help']=adapt.help_shown(level,0.,'waiting',0.)
-        TEACHER.stop_voice();TEACHER.gesture_frozen=S['turn']['frozen']    # the teacher's hand waits
+        TEACHER.gesture_frozen=S['turn']['frozen']    # the teacher's hand waits
+        TEACHER.narrate({'index':('action',)+key,'stage':point},float(bpy.context.window_manager.excadmple_speed),
+                        S['lesson'],text_override=explain)
         return True
     return False
 
 
 def _action_tick(turn,now):
     if turn['ok_at']:
-        if now-turn['ok_at']>=ACTION_OK_SECONDS:
+        if now-turn['ok_at']>=ACTION_OK_SECONDS and not TEACHER.voice_pending():   # the explanation is read to the end
             _end_turn('pass',now);S['last_tick']=now
         return
     if now<turn['next_check']:return
     turn['next_check']=now+ACTION_CHECK_INTERVAL
+    if _learner_ahead(turn['first'],now):return
     try:
         if 'select' in turn['needs']:turn['sel']=_selection_progress(turn['first'],turn['first'])
         turn['checklist']=_action_items(turn)
@@ -1044,17 +1142,25 @@ def _end_turn(result,now):
         if TEACHER.gesture_key==turn['gesture_key']:TEACHER.gesture_since=now-turn['frozen']   # the hand goes on from where it waited
     else:S['turn_passed']=turn['last']
     if turn['first']==START:return
-    pr=_practice();stats=pr['stats'] or {'replays':0,'seconds':0.,'wrong_seconds':0.}
+    pr=_practice()
+    if turn.get('action'):
+        # Turn size changes per STEP, not per UI action (2026-12-08): a skipped
+        # action counts against the step's operation turn.
+        if result=='skip':pr['action_skips']=pr.get('action_skips',0)+1
+        pr['stats']=None
+        _log_turn({'result':result,'first':turn['first'],'last':turn['last'],'level':turn.get('level'),
+                   'action':'+'.join(turn.get('needs') or ())})
+        return
+    stats=pr['stats'] or {'replays':0,'seconds':0.,'wrong_seconds':0.}
     stats['seconds']=stats.get('seconds',0.)+max(0.,(turn.get('ok_at') or now)-turn['since'])
+    if pr.pop('action_skips',0) and result=='pass':result='partial'   # skipped some of its UI actions
     outcome={'result':result,'replays':stats.get('replays',0),'seconds':round(stats['seconds'],1),
              'wrong_seconds':round(stats.get('wrong_seconds',0.),1)}
     old=pr['level']
     pr['level'],pr['streak']=adapt.next_level(old,pr['streak'],outcome)
-    if not turn.get('action'):pr['done']=turn['last']
-    pr['stats']=None
+    pr['done']=turn['last'];pr['stats']=None
     if adapt.demoted(old,pr['level']):S['callouts_hidden']=False   # guides come back when it gets hard
-    _log_turn(dict(outcome,first=turn['first'],last=turn['last'],level=turn.get('level',old),next_level=pr['level'],
-                   action='+'.join(turn.get('needs') or ())))
+    _log_turn(dict(outcome,first=turn['first'],last=turn['last'],level=turn.get('level',old),next_level=pr['level']))
 
 
 def _log_turn(record):
@@ -1184,7 +1290,7 @@ def _selection_progress(first,last):
     else:mids=[sc(f.calc_center_median()) for f in bm.faces if f.select]
     mapped,tspan=turn_check.fit(mids,lo,hi,*t['bounds'])
     m,n,extra=turn_check.selection_progress(t['mids'],mapped,.02*tspan)
-    return m,n,extra,t['kind'],st.get('shortcut') or ''
+    return m,n,extra,t['kind'],st.get('shortcut') or '',turn_check.selection_matches(t['mids'],mapped,.02*tspan)
 
 
 def _turn_action(action):
@@ -1258,6 +1364,9 @@ def _check_turn(first,last):
     win,_,_=_learner_window()
     obj=win.view_layer.objects.active if win else None
     if obj is None or obj.type!='MESH':return 'no_mesh',None,[]
+    base=(S.get('step_sigs') or {}).get(first)
+    if base is not None and _learner_signature()==base:
+        return 'missing',None,[]      # untouched since the teacher began: small changes must not pass by themselves
     verts,faces=_learner_points(obj)
     if not faces or len(faces)>40000:return 'shape',None,[]
     from mathutils.bvhtree import BVHTree
@@ -1377,16 +1486,18 @@ def _draw_turn_card():
     sel=turn.get('sel')
     if sel and not ok and (_helped(turn,'select') or (sel[0]==sel[1] and not sel[2])):
         status=turn_check.selection_text(sel[:3],sel[3],sel[4])   # live selection guide (or its ✓ once done)
+        if turn.get('action') and len(sel)>5:status=turn_check.pick_text(sel[5],sel[3],sel[2])   # one at a time
+        if status==what:status=''
     replay_hint=not ok and _helped(turn,'replay')
     if replay_hint:status=TURN_STATUS['missing']+'  ·  ↺ watch it again'
-    why_lines=None if turn.get('action') else turn.get('feedback') if ok else (_differs_feedback(turn) if _helped(turn,'why') else None)
-    labels=([] if turn['first']==START else [('TURN_REPLAY','↺')])+([('TURN_WHY','Why?')] if ok and why_lines else [])+[('TURN_SKIP','Next  ›' if ok else 'Skip  ›')]
+    why_lines=[l for l in (turn.get('goal'),turn['explain']) if l] if turn.get('action') else [turn['explain']] if turn.get('explain') and not ok else turn.get('feedback') if ok else (_differs_feedback(turn) if _helped(turn,'why') else None)
+    labels=([] if turn['first']==START else [('TURN_REPLAY','↺')])+([('TURN_WHY','Why?')] if ok and why_lines and not turn.get('action') else [])+[('TURN_SKIP','Next  ›' if ok else 'Skip  ›')]
     nudge={'TURN_REPLAY'} if replay_hint else set()
     bws=[max(bh,_measure(l,bs)+30*k) for _,l in labels]
     head=_measure(title,ts)+14*k+_measure(what,bs)
     w=min(right-left-20*k,head+sum(bws)+gap*len(bws)+2*pad+20*k)
     notes=[]
-    if why_lines and (turn.get('why') or not ok):     # before a match the teacher's reason shows directly
+    if why_lines and (turn.get('why') or not ok or turn.get('action')):     # before a match the teacher's reason shows directly
         w=max(w,min(right-left-20*k,520*k))
         for line in why_lines:notes+=_wrap_px(line,w-2*pad,fs,3)
     h=pad*2+bh+((bs+8*k) if status else 0)+(len(notes)*fs*1.35+8*k if notes else 0)
@@ -1812,17 +1923,48 @@ def _draw_ghost(p):
         gpu.state.depth_test_set('NONE')      # visible even inside the learner's solid
         # When the turn builds most of the shape (Each feature/decision), a blue
         # fill would hide the see-through teacher: outline only (2026-12-06).
-        if turn_check.fill_target(len(ghost['changed']),len(ghost['same'])):draw('changed',GHOST_CHANGE)
+        action=turn.get('action')
+        # The result to build: during a UI-action hold its outline only, so the
+        # goal is visible before the learner acts and the face to click stays clear.
+        if not action and turn_check.fill_target(len(ghost['changed']),len(ghost['same'])):draw('changed',GHOST_CHANGE)
         gpu.state.line_width_set(2*_dpi())
         draw('outline',GHOST_EDGE)
         _,target=_selection_guide(turn['first'],turn['last'])
-        if target and not turn['ok_at'] and _helped(turn,'select'):      # what to select: yellow on the traced teacher
+        sel=turn.get('sel')
+        if action and 'select' in (turn.get('needs') or ()) and target and not turn['ok_at'] and sel and len(sel)>5:
+            _draw_next_pick(shader,m,target,sel[5])
+        elif action:pass
+        elif target and not turn['ok_at'] and _helped(turn,'select'):      # what to select: yellow on the traced teacher
             gpu.state.line_width_set(4*_dpi())
             shader.bind();shader.uniform_float('color',SELECT_GUIDE)
             batch_for_shader(shader,'LINES',{'pos':[m@Vector(v) for line in target['lines'] for v in line]}).draw(shader)
         gpu.state.line_width_set(1)
     finally:
         gpu.state.depth_mask_set(True);gpu.state.depth_test_set('NONE');gpu.state.blend_set('NONE')
+
+
+PICK_DONE=(.35,.85,.45,1.)      # an item the learner has already selected
+
+
+def _draw_next_pick(shader,m,target,matches):
+    """One item at a time: the next face/edge to click flashes (filled for a
+    face), selected ones turn green, the rest stay thin yellow. Draw-only."""
+    nxt=turn_check.next_pick(matches)
+    pulse=.5+.5*math.sin(time.monotonic()*6.)
+    for i,lines in enumerate(target['items']):
+        if i==nxt:continue
+        gpu.state.line_width_set((4 if matches[i] else 2)*_dpi())
+        shader.bind();shader.uniform_float('color',PICK_DONE if matches[i] else (*SELECT_GUIDE[:3],.55))
+        batch_for_shader(shader,'LINES',{'pos':[m@Vector(v) for line in lines for v in line]}).draw(shader)
+    if nxt is None:return
+    poly=target['polys'][nxt]
+    if len(poly)>=3:
+        tris=[m@Vector(v) for j in range(1,len(poly)-1) for v in (poly[0],poly[j],poly[j+1])]
+        shader.bind();shader.uniform_float('color',(*SELECT_GUIDE[:3],.25+.45*pulse))
+        batch_for_shader(shader,'TRIS',{'pos':tris}).draw(shader)
+    gpu.state.line_width_set((5+4*pulse)*_dpi())
+    shader.bind();shader.uniform_float('color',SELECT_GUIDE)
+    batch_for_shader(shader,'LINES',{'pos':[m@Vector(v) for line in target['items'][nxt] for v in line]}).draw(shader)
 
 
 def _teacher_mesh(frame):

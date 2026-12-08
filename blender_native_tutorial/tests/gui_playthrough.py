@@ -91,6 +91,16 @@ def step():
                 acts.update(key=key, at=(time.monotonic(), S['elapsed']), did=False, frozen=nt.TEACHER.gesture_progress());return .3
             if abs(S['elapsed']-acts['at'][1]) > 1e-6:return finish(False, 'action hold did not hold playback')
             if abs(nt.TEACHER.gesture_progress()-acts['frozen']) > .02:return finish(False, 'teacher hand did not wait at the action')
+            if turn['first'] == 2 and not state.get('ahead'):
+                # This learner does step 2 in one go (tool, face, drag): the
+                # teacher must count it and skip its own demonstration.
+                state['ahead'] = turn['first']
+                frame = S['lesson']['steps'][turn['first']]['frames'][-1]
+                obj = win.view_layer.objects.active
+                with bpy.context.temp_override(window=win, area=area, region=region):bpy.ops.object.mode_set(mode='OBJECT')
+                mesh = bpy.data.meshes.new('learner ahead');mesh.from_pydata(frame['vertices'], [], frame['faces']);mesh.update()
+                obj.data = mesh;return .3
+            if state.get('ahead') == turn['first']:return .3
             step = S['lesson']['steps'][turn['first']]
             need = next((it['key'] for it in turn.get('checklist') or () if not it['done']), turn['needs'][0])
             if turn['ok_at']:
@@ -109,6 +119,8 @@ def step():
             if acts['did'] and time.monotonic()-acts['did'] > 6.:return finish(False, 'action hold did not tick %s: %s / %s / mode %s'%(need, turn.get('checklist'), S.get('status'), win.view_layer.objects.active.mode))
             if not acts['did']:nt._hud_action(bpy.context, area, region, 'TURN_SKIP', None)
             return .3
+        if turn and state.get('ahead') is not None and turn['last'] == state['ahead'] and not turn.get('action'):
+            return finish(False, 'learner was ahead on step %d but still got its turn'%turn['last'])
         if turn:
             # The learner's turn: the clock must hold; the first turn is built
             # by this simulated learner (auto-check must pass), the second is
@@ -146,6 +158,7 @@ def step():
             if state['tips'] < TIPS_REQUIRED:return finish(False, 'tips offered %d/%d'%(state['tips'], TIPS_REQUIRED))
             if not state.get('checked'):return finish(False, 'no learner turn was auto-checked')
             if not state.get('started'):return finish(False, 'no start turn')
+            if state.get('ahead') is None:return finish(False, 'the learner-ahead case never ran')
             got = state.get('actions', {}).get('done', set())
             if not {'mode', 'tool', 'selectmode'} <= got:return finish(False, 'action holds ticked only %s'%sorted(got))
             log('action holds ticked:', sorted(got))

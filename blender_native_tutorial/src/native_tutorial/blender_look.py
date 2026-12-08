@@ -146,6 +146,21 @@ TOOL_TIPS={
 
 
 # Operators that have no toolbar tool: where Blender's own menu puts them.
+# How to do the operation itself once the tool is active and the selection
+# made: the drag and the finish (user request 2026-12-08: Fusion-fine steps).
+DRAG_HOW={
+    'transform.resize':'Drag the red, green and blue square handles one at a time until your block matches the see-through teacher, then let go.',
+    'transform.translate':'Drag the arrow that points the way the teacher moved it, until yours matches the see-through teacher, then let go.',
+    'transform.rotate':'Drag the coloured ring around the axis the teacher turned, until yours matches, then let go.',
+    'mesh.extrude_region_move':'Drag the yellow plus handle until your face reaches the see-through teacher, then let go.',
+    'mesh.bevel':'Drag the yellow handle to round the edge until it matches the see-through teacher, then let go.',
+    'mesh.inset':'Drag the yellow circle inward until your inner face matches the teacher, then let go.',
+    'mesh.loopcut_slide':'Point at a side edge: a yellow line appears across. Click, slide it toward the back to the teacher\'s line, click again.',
+    'mesh.subdivide':'Open the Edge menu in the header and choose Subdivide.',
+    'mesh.intersect_boolean':'Open the Face menu in the header and choose Intersect (Boolean).',
+}
+
+
 MENU_PATHS={
     'mesh.intersect_boolean':'Edit Mode menu: Face ▸ Intersect (Boolean)',
     'mesh.subdivide':'Edit Mode menu: Edge ▸ Subdivide',
