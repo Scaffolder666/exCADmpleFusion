@@ -23,7 +23,10 @@ class TeachingTests(unittest.TestCase):
         self.assertIsNone(tool)  # Tool cue is drawn without forcing a teaching beat.
         self.assertEqual(geo['target'],'geometry')
         self.assertTrue(geo['speech'])
-        self.assertIsNone(core['beat_at'](self.decision,{'step':self.step,'stage':'OPERATE','index':0}))
+        # The novice Phone Stand pass (2026-12-08) names the operation's keys and the
+        # typed value in an OPERATE beat; it must match the step's own value.
+        op=core['beat_at'](self.decision,{'step':self.step,'stage':'OPERATE','index':0})
+        self.assertIn('0.32',op['speech']);self.assertEqual(self.step['args']['value'][1],.32)
     def test_wait_until_all_tracks_finish(self):
         hold=core['hold_for_beat']
         self.assertTrue(hold(True,False,False))

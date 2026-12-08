@@ -362,8 +362,19 @@ class OperationActionTests(unittest.TestCase):
         self.assertEqual([s['key'] for s in OPS['sub_actions'](st)],['boolean','operation'])
         st['args']['operation']='DIFFERENCE'
         self.assertEqual([s['key'] for s in OPS['sub_actions'](st)],['boolean'])
-        st['args']['cutter_size']=[1,1,1]          # the shorthand Boolean keeps its own demonstration
-        self.assertEqual(OPS['sub_actions'](st),[])
+        # The shorthand Boolean (cutter_size) is taught as its single actions:
+        # add the cube, size it axis by axis, move it, then Boolean (user's Phone Stand pass, 2026-12-08).
+        st['args'].update(cutter_size=[1,1,1],cutter_center=[0,-.5,0])
+        keys=[s['key'] for s in OPS['sub_actions'](st)]
+        self.assertEqual(keys,['add','scale_x','scale_y','scale_z','move_y','boolean'])
+        self.assertEqual(OPS['pair_groups'](OPS['sub_actions'](st))[-1],('boolean',))
+        self.assertEqual(OPS['sub_actions'](st)[-1]['check'],{'type':'joined'})
+    def test_cutter_boolean_ticks_when_the_cube_is_consumed(self):
+        self.assertEqual(OPS['islands'](4,[(0,1),(2,3)]),2)
+        ref={'sig':'a','islands':1};chk=lambda now:OPS['check']({'type':'joined'},ref,now,1.)
+        self.assertFalse(chk({'sig':'a','islands':1}))       # nothing done yet
+        self.assertFalse(chk({'sig':'b','islands':2}))       # cube added, not yet cut
+        self.assertTrue(chk({'sig':'c','islands':1}))        # Boolean took the cube into the stand
     def test_typed_scale_and_move_one_axis_at_a_time(self):
         f=[{'vertices':[(0,0,0),(1,1,1)],'faces':[]}]
         sc=OPS['sub_actions']({'operator':'transform.resize','args':{'value':[2,1,.5]},'frames':f})

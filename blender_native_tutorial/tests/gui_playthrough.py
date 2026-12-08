@@ -48,7 +48,9 @@ def do_sub(nt, step, need, obj):
         bm = bmesh.from_edit_mesh(obj.data);ps = [v.co for v in bm.verts if v.select]
         return [min(p[i] for p in ps) for i in range(3)], [max(p[i] for p in ps) for i in range(3)]
     sub = nt._sub(step, need)
-    if need == 'add':
+    if need == 'add' and op == 'mesh.intersect_boolean':
+        bpy.ops.mesh.primitive_cube_add()          # Shift+A > Mesh > Cube: the cutter
+    elif need == 'add':
         getattr(bpy.ops.mesh, op.split('.')[1])(**({'vertices': int(a['vertices'])} if 'vertices' in a else {}))
     elif need == 'size':
         lo, hi = sel_box();base = nt.op_actions._default_dims(op, a)
@@ -63,10 +65,15 @@ def do_sub(nt, step, need, obj):
         bpy.ops.mesh.duplicate()
     elif need.startswith('scale'):
         v = [1., 1., 1.];c = sub['check'];v[c['axis']] = c['value']
+        if c['type'] == 'sel_axis_dim':           # typed factor from the default 2-unit cube
+            lo, hi = sel_box();v[c['axis']] = c['value']/max(hi[c['axis']]-lo[c['axis']], 1e-9)
         if need == 'scale':v = [c['value']]*3
         bpy.ops.transform.resize(value=v)
     elif need.startswith('move_'):
-        v = [0., 0., 0.];c = sub['check'];v[c['axis']] = c['value'];bpy.ops.transform.translate(value=v)
+        v = [0., 0., 0.];c = sub['check'];v[c['axis']] = c['value']
+        if c['type'] == 'sel_axis_centre':
+            lo, hi = sel_box();v[c['axis']] = c['value']-(lo[c['axis']]+hi[c['axis']])/2
+        bpy.ops.transform.translate(value=v)
 
 
 def step():

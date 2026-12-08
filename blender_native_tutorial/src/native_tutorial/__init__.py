@@ -1007,13 +1007,16 @@ def _learner_parts():
         _,_,scale=obj.matrix_world.decompose()
         if obj.mode=='EDIT':
             import bmesh
-            bm=bmesh.from_edit_mesh(obj.data);items=[(v.co,v.select) for v in bm.verts]
-        else:items=[(v.co,v.select) for v in obj.data.vertices]
+            bm=bmesh.from_edit_mesh(obj.data);bm.verts.index_update();items=[(v.co,v.select) for v in bm.verts]
+            edges=[(e.verts[0].index,e.verts[1].index) for e in bm.edges]
+        else:
+            items=[(v.co,v.select) for v in obj.data.vertices];edges=[tuple(e.vertices) for e in obj.data.edges]
         pts=[((c.x*scale.x,c.y*scale.y,c.z*scale.z),sel) for c,sel in items]
         if not pts:return None
         box=lambda ps:([min(p[i] for p in ps) for i in range(3)],[max(p[i] for p in ps) for i in range(3)]) if ps else (None,None)
         lo,hi=box([p for p,_ in pts]);slo,shi=box([p for p,sel in pts if sel])
-        return {'count':len(pts),'sig':_learner_signature(),'lo':lo,'hi':hi,'sel_lo':slo,'sel_hi':shi}
+        return {'count':len(pts),'sig':_learner_signature(),'lo':lo,'hi':hi,'sel_lo':slo,'sel_hi':shi,
+                'islands':op_actions.islands(len(pts),edges)}
     except Exception:return None
 
 

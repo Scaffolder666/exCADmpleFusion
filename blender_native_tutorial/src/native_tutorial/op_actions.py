@@ -136,7 +136,7 @@ def sub_actions(step,mm=None):
     if op=='mesh.intersect_boolean' and 'cutter_size' in a:
         # The authored Phone Stand keeps the same native Boolean compiler path,
         # while novice practice exposes each action hidden inside that shorthand.
-        center=[float(v) for v in a['cutter_center']]
+        center=[float(v) for v in a.get('cutter_center',(0,0,0))]
         size=[float(v) for v in a['cutter_size']]
         out.append({'key':'add','keycap':'Shift+A','label':'Shift+A  ▸  Mesh  ▸  Cube','anchor':'add',
                     'say':'In Edit Mode I add a cube with Shift+A, Mesh, Cube. It becomes a separate part of this mesh and can cut the cable path.',
@@ -170,7 +170,10 @@ def sub_actions(step,mm=None):
                     'say':'With only the cutter selected, I choose Face, then Intersect (Boolean). Difference removes the cutter from the stand.',
                     'again':'Face menu, Intersect (Boolean).',
                     'you':'Your turn: Face menu, Intersect (Boolean).',
-                    'check':{'type':'match'}})
+                    # The cutter's size and place are checked axis by axis above; here the
+                    # cube must be gone into the stand (as many loose parts as at the start, but changed).
+                    # A whole-model match would never tick once an earlier step was only close.
+                    'check':{'type':'joined'}})
         return out
     if op=='mesh.intersect_boolean' and 'cutter_size' not in a:
         operation=str(a.get('operation','DIFFERENCE')).title()
@@ -231,6 +234,18 @@ def _axis_moves(value,mm,what):
     return out
 
 
+def islands(n_verts,edges):
+    """Number of loose parts of a mesh: vertices joined by edges (union-find)."""
+    up=list(range(n_verts))
+    def root(i):
+        while up[i]!=i:up[i]=up[up[i]];i=up[i]
+        return i
+    for a,b in edges:
+        ra,rb=root(a),root(b)
+        if ra!=rb:up[ra]=rb
+    return sum(1 for i in range(n_verts) if root(i)==i)
+
+
 def pair_groups(subs):
     """Sub-actions merged at the PAIR level: the menu action alone, the panel
     or typed values together."""
@@ -255,6 +270,7 @@ def check(spec,ref,now,teacher_span):
     t=spec['type']
     if t=='count_up':return now['count']>ref['count']
     if t=='changed':return now['sig']!=ref['sig']
+    if t=='joined':return now['sig']!=ref['sig'] and now.get('islands') is not None and now.get('islands')==ref.get('islands')
     k=1.     # the learner types the teacher's numbers: compared as typed, in Blender units
     if now.get('sel_lo') is None:return False
     dims=[(h-l)*k for l,h in zip(now['sel_lo'],now['sel_hi'])]

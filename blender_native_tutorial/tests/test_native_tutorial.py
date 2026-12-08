@@ -122,7 +122,7 @@ class AuthoredNativeTutorialTests(unittest.TestCase):
         at=engine.position(compiled,.01)
         self.assertEqual(at['stage'],'TOOL')
         self.assertEqual(at['sample'],0)
-        at=engine.position(compiled,3.0)
+        at=engine.position(compiled,.6*float(self.spec['steps'][0].get('duration',10)))
         self.assertEqual(at['stage'],'OPERATE')
         self.assertGreater(at['sample'],0)
         at=engine.position(compiled,engine.total_seconds(compiled))
