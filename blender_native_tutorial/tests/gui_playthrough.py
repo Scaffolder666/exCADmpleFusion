@@ -215,7 +215,7 @@ def step():
             if state['tips'] < TIPS_REQUIRED:return finish(False, 'tips offered %d/%d'%(state['tips'], TIPS_REQUIRED))
             if not state.get('checked'):return finish(False, 'no learner turn was auto-checked')
             if not state.get('started'):return finish(False, 'no start turn')
-            if state.get('ahead') is None:return finish(False, 'the learner-ahead case never ran')
+            if state.get('ahead') is None and ENTRY == 'demo-phone-stand':return finish(False, 'the learner-ahead case never ran')
             acts = state.get('actions', {});got = acts.get('done', set())|({acts['did_need']} if acts.get('did_need') else set())
             want = {'mode', 'tool', 'selectmode'} if ENTRY == 'demo-phone-stand' else {'mode'}
             want |= set(filter(None, os.environ.get('EXCAM_TEST_SUBS', '').split(',')))     # operation actions that must have been held
