@@ -184,6 +184,8 @@ def step():
                 if obj.mode != 'OBJECT':
                     with bpy.context.temp_override(window=win, area=area, region=region):bpy.ops.object.mode_set(mode='OBJECT')
                 mesh = bpy.data.meshes.new('learner built turn');mesh.from_pydata(frame['vertices'], [], frame['faces']);mesh.update()
+                chosen = {i for f in frame.get('selected_faces') or [] for i in frame['faces'][f]}   # the teacher's selection after it (e.g. a new cutter)
+                for v in mesh.vertices:v.select = v.index in chosen
                 obj.data = mesh;mark['built'] = time.monotonic();return .3
             if mark.get('built') and not state.get('checked'):
                 if turn['ok_at']:
