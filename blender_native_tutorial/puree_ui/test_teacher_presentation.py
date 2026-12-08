@@ -224,7 +224,8 @@ class GenerationPromptTests(unittest.TestCase):
                      'Do not narrate these mechanics','fabrication','Shift+A','Why button',
                      'DESIGNER VOICE','Never invent intent','plain words',
                      'TWO LENGTHS','speech_short','replays a turn',
-                     'KEY GEOMETRY','flagged true','assumes 3D printing','Use only the numbers given in key_geometry'):
+                     'KEY GEOMETRY','flagged true','assumes 3D printing','Use only the numbers given in key_geometry',
+                     'shows WHERE each control is','cannot be sure of the learner','never describe screen positions'):
             self.assertIn(rule,src,rule)
     def test_concept_picture_only_on_request(self):
         src=(ROOT/'__init__.py').read_text(encoding='utf8')
