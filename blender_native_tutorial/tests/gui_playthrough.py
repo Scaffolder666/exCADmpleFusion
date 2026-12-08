@@ -71,6 +71,8 @@ def step():
             if turn['ok_at']:
                 log('start turn prompts:', st['seen'])
                 if nt._base_kind() == 'plane' and 'start_add' not in st['seen']:return finish(False, 'start turn never asked for the plane')
+                # 2026-12-08: Blender's default cube is deleted and the learner adds their own.
+                if not {'start_delete', 'start_add'} <= set(st['seen']):return finish(False, 'start turn did not ask to delete the default cube and add one')
                 nt._hud_action(bpy.context, area, region, 'TURN_SKIP', None);state['started'] = True;return .3
             with bpy.context.temp_override(window=win, area=area, region=region):
                 if turn['state'] == 'start_mode':bpy.ops.object.mode_set(mode='OBJECT')

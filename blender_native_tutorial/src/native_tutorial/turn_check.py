@@ -212,7 +212,7 @@ def state(result, size):
     return size
 
 
-def start_state(base_kind, meshes, mode='OBJECT'):
+def start_state(base_kind, meshes, mode='OBJECT', fresh=None):
     """The start turn: the learner begins from the teacher's base object.
     meshes: (x, y, z) dimensions of the learner's mesh objects, active first.
     Returns 'match', or the one next thing to do: 'start_mode' (leave Edit
@@ -222,8 +222,15 @@ def start_state(base_kind, meshes, mode='OBJECT'):
     def cube(d):
         return max(d) > 0 and min(d) >= .8 * max(d)
     want = flat if base_kind == 'plane' else cube
-    if meshes and want(meshes[0]) and len(meshes) == 1:
+    # fresh[i]: mesh i was added after the tutorial opened. The learner builds
+    # their own base: Blender's default cube is deleted first (2026-12-08).
+    fresh = list(fresh) if fresh is not None else [True] * len(meshes)
+    if meshes and want(meshes[0]) and len(meshes) == 1 and fresh[0]:
         return 'match'
+    if mode != 'OBJECT' and meshes:
+        return 'start_mode'
+    if any(not f for f in fresh):
+        return 'start_delete'
     if any(not want(d) for d in meshes):
         return 'start_mode' if mode != 'OBJECT' else 'start_delete'
     if not meshes:

@@ -939,6 +939,10 @@ def _start_turn(now):
     teacher's base traced on top. Nothing in the learner's scene is changed."""
     if S.get('turn_passed')==START or not S['lesson'] or _free():return
     S['turn']={'first':START,'last':START,'since':now,'ok_at':None,'next_check':now,'state':'waiting'}
+    try:    # the objects already there (e.g. Blender's default cube): the learner deletes them and adds their own
+        win,_,_=_learner_window();layer=win.view_layer if win else bpy.context.view_layer
+        S['start_uids']={o.session_uid for o in layer.objects if o.type=='MESH'}
+    except Exception:S['start_uids']=set()
 
 
 def _base_kind():
@@ -953,7 +957,9 @@ def _check_start():
     objs=[o for o in layer.objects if o.type=='MESH' and o.visible_get(view_layer=layer)]
     objs.sort(key=lambda o:o!=active)
     mode=active.mode if active else 'OBJECT'
-    state=turn_check.start_state(_base_kind(),[tuple(o.dimensions) for o in objs],'OBJECT' if mode=='OBJECT' else 'EDIT')
+    old=S.get('start_uids') or set()
+    state=turn_check.start_state(_base_kind(),[tuple(o.dimensions) for o in objs],'OBJECT' if mode=='OBJECT' else 'EDIT',
+                                 [o.session_uid not in old for o in objs])
     return state,None,[]
 
 
@@ -1159,7 +1165,7 @@ _SELECT_CACHE={}
 TURN_STATUS={'waiting':'','missing':'Blue part not there yet','shape':'Differs from the teacher’s  ·  keep going or Ctrl+Z',
              'bigger':'Much bigger than the teacher’s','smaller':'Much smaller than the teacher’s',
              'no_mesh':'Select your mesh','error':'Could not compare',
-             'start_mode':'Tab back to Object Mode','start_delete':'Delete the other shape:  X  ▸  Delete',
+             'start_mode':'Tab back to Object Mode','start_delete':'Delete the existing shape:  X  ▸  Delete',
              'start_add':'Add it:  Shift+A  ▸  Mesh  ▸  {base}'}
 
 
@@ -1279,6 +1285,65 @@ def _header_control_x(ctx,anchor):
 
 MODE_MENU_X=88          # centre of "Edit Mode ▾" after the editor-type button (estimated)
 SELECT_BUTTONS_X=196    # centre of the vertex/edge/face buttons (estimated)
+
+
+# Real Blender controls in the 3D View header, ESTIMATED from Blender's default
+# header at UI scale 1 (x from the header's left edge, measured on 5.3).
+HEADER_BOXES={'mode':(50,114),'add':(266,34)}
+
+
+def _real_ui_target():
+    """The real Blender control the learner needs now (2026-12-08): ('tool', id),
+    'mode', 'add', or None. The teacher's tool while it picks it; on the learner's
+    turn, the current checklist action; in the start turn, the next setup action."""
+    turn=S.get('turn')
+    if not S['lesson'] or S.get('overview_active') and not turn:return None
+    if turn:
+        if turn['first']==START:
+            return {'start_mode':'mode','start_add':'add'}.get(turn.get('state'))
+        if S.get('callouts_hidden') or not _helped(turn,'checklist'):return None
+        items=turn.get('checklist') or [];cur=turn_check.current_item(items)
+        if cur is None:return None
+        a=items[cur]['anchor']
+        if a=='mode':return 'mode'
+        if a.startswith('tool:') and teacher.TOOL_IDS.get(a[5:]):return ('tool',teacher.TOOL_IDS[a[5:]])
+        return None
+    p=engine.position(S['lesson'],S['elapsed'])
+    if p['stage']!='TOOL' or not teacher.TOOL_IDS.get(p['step']['operator']):return None
+    return ('tool',teacher.TOOL_IDS[p['step']['operator']])
+
+
+def _ring(x,y,w,h,k):
+    """Pulsing yellow frame around a real Blender control. Draw-only."""
+    a=.55+.45*math.sin(time.monotonic()*5)
+    gpu.state.blend_set('ALPHA');gpu.state.line_width_set(3*_dpi())
+    try:
+        _segments([(x,y),(x+w,y),(x+w,y+h),(x,y+h),(x,y)],(1.,.78,.05,a))
+    finally:gpu.state.line_width_set(1);gpu.state.blend_set('NONE')
+
+
+def _draw_real_ui():
+    """Light up the real control in Blender's own header or toolbar (not a drawn
+    copy): the tool's toolbar button in Edit Mode, else the mode menu (mesh tools
+    appear only in Edit Mode), or the Add menu in the start turn. Read-only."""
+    ctx=bpy.context
+    if not _hud_target(ctx) or S.get('studio_mode') or not S.get('studio_player'):return
+    target=_real_ui_target()
+    if target is None:return
+    region=ctx.region;k=_dpi();ui=ctx.preferences.system.ui_scale
+    if isinstance(target,tuple) and ctx.mode!='EDIT_MESH':target='mode'
+    if isinstance(target,tuple):
+        if region.type!='TOOLS':return
+        found=blender_look.toolbar_slot(_toolbar_entries(ctx),target[1],ui,region.width)
+        if not found:return
+        off,hh=found
+        try:top=region.view2d.view_to_region(0,-off,clip=False)[1];bottom=region.view2d.view_to_region(0,-off-hh,clip=False)[1]
+        except Exception:top=region.height-off;bottom=top-hh
+        _ring(2*k,bottom+1*k,region.width-4*k,top-bottom-2*k,k)
+    elif region.type=='HEADER':
+        x,w=HEADER_BOXES[target]
+        _ring(x*ui,3*k,w*ui,region.height-6*k,k)
+    S['real_ui_redraw']=True
 
 
 def _draw_turn_callouts():
@@ -2340,6 +2405,8 @@ def register(include_panel=False):
     if not bpy.app.background:
         S['draw3d']=bpy.types.SpaceView3D.draw_handler_add(_draw_3d,(),'WINDOW','POST_VIEW')
         S['draw2d']=bpy.types.SpaceView3D.draw_handler_add(_draw_viewport_pixels,(),'WINDOW','POST_PIXEL')
+        S['draw_header']=bpy.types.SpaceView3D.draw_handler_add(_draw_real_ui,(),'HEADER','POST_PIXEL')
+        S['draw_tools']=bpy.types.SpaceView3D.draw_handler_add(_draw_real_ui,(),'TOOLS','POST_PIXEL')
     if not bpy.app.timers.is_registered(_tick):
         bpy.app.timers.register(_tick,first_interval=.05,persistent=True)
     if _file_loaded not in bpy.app.handlers.load_post:
@@ -2358,9 +2425,9 @@ def unregister():
     S['worker']=None
     if S['log_handle']:
         S['log_handle'].close();S['log_handle']=None
-    for name in ('draw3d','draw2d'):
-        if S[name] is not None:
-            bpy.types.SpaceView3D.draw_handler_remove(S[name],'WINDOW');S[name]=None
+    for name,kind in (('draw3d','WINDOW'),('draw2d','WINDOW'),('draw_header','HEADER'),('draw_tools','TOOLS')):
+        if S.get(name) is not None:
+            bpy.types.SpaceView3D.draw_handler_remove(S[name],kind);S[name]=None
     if bpy.app.timers.is_registered(_tick):bpy.app.timers.unregister(_tick)
     if _file_loaded in bpy.app.handlers.load_post:bpy.app.handlers.load_post.remove(_file_loaded)
     for prop in ('excadmple_speed',):

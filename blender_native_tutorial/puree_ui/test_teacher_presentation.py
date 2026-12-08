@@ -360,7 +360,22 @@ class TurnCheckTests(unittest.TestCase):
         self.assertEqual(st('plane',[]),'start_add')                    # then Shift+A > Plane
         self.assertEqual(st('plane',[plane]),'match')
         self.assertEqual(st('plane',[plane,cube]),'start_delete')
-        self.assertEqual(st('cube',[cube]),'match')                     # a cube lesson starts as Blender does
+        self.assertEqual(st('cube',[cube]),'match')                     # a cube the learner added
+        # 2026-12-08: the learner deletes Blender's default cube and adds their own.
+        self.assertEqual(st('cube',[cube],'OBJECT',[False]),'start_delete')
+        self.assertEqual(st('cube',[cube],'EDIT',[False]),'start_mode')
+        self.assertEqual(st('cube',[],'OBJECT',[]),'start_add')
+        self.assertEqual(st('cube',[cube],'OBJECT',[True]),'match')
+        self.assertEqual(st('cube',[cube,cube],'OBJECT',[True,False]),'start_delete')
+    def test_real_ui_is_lit_not_drawn_copies(self):
+        src=(ROOT/'__init__.py').read_text(encoding='utf8')
+        self.assertIn("draw_handler_add(_draw_real_ui,(),'HEADER','POST_PIXEL')",src)
+        self.assertIn("draw_handler_add(_draw_real_ui,(),'TOOLS','POST_PIXEL')",src)
+        body=src[src.index('def _draw_real_ui():'):src.index('def _draw_turn_callouts():')]
+        for write in ('bpy.ops','.select_set','mode_set','tool_set','.data='):self.assertNotIn(write,body)
+        self.assertIn("ctx.mode!='EDIT_MESH':target='mode'",body)     # mesh tools exist only in Edit Mode
+        start=src[src.index('def _start_turn(now):'):src.index('def _base_kind():')]
+        self.assertIn('session_uid',start)                              # remembers, never deletes, the default cube
     def test_start_turn_reads_only(self):
         src=(ROOT/'__init__.py').read_text(encoding='utf8')
         body=src[src.index('def _check_start():'):src.index('def _turn_tick(now):')]
