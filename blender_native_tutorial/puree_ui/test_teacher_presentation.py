@@ -257,9 +257,9 @@ class ThesisWordingTests(unittest.TestCase):
         self.assertNotIn('try Bevel on your own model',attention['narration'](beat,True))
     def test_studio_and_status_words(self):
         for w in ('New tutorial from a design','Design file','Design intent & fabrication notes (optional)','Build tutorial',
-                  'How it’s used · how it’s made','WHY: FABRICATION','Inferred by AI from the shape','From your design notes'):
+                  'How it’s used · how it’s made'):
             self.assertIn(w,self.hud,w)
-        for gone in ('Upload Model','Load Context','Artifact, use and fabrication context','WHY · BACKGROUND','AI-inferred design rationale','Animation speed'):
+        for gone in ('Upload Model','Load Context','Artifact, use and fabrication context','WHY · BACKGROUND','AI-inferred design rationale','Animation speed','WHY: FABRICATION'):
             self.assertNotIn(gone,self.hud,gone)
         self.assertIn('Building with real Blender operations',self.src)
 

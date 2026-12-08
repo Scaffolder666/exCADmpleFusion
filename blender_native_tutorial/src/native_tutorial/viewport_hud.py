@@ -129,7 +129,7 @@ class PlayerHUD:
         # Vertical history timeline of design decisions.
         list_top=row-12
         bottom_area=106+(22 if state.get('error') else 0)   # no mode row (Practice only, 2026-12-08)
-        reason_min=126
+        reason_min=0      # the reasoning box was removed (2026-12-08)
         pitch=86
         room=list_top-(y+bottom_area+reason_min)
         list_height=max(pitch,min(len(steps)*pitch,int(room/pitch)*pitch if room>=pitch else pitch))
@@ -172,41 +172,14 @@ class PlayerHUD:
             thumb_y=list_top-thumb-(track_h-thumb)*self.scroll/max_scroll
             add('',(x+w-13,list_bottom,5,track_h),'SCROLL_TRACK')
             add('',(x+w-13,thumb_y,5,thumb),'SCROLL_THUMB')
-        # Reasoning never disappears when playback is paused (F08).
-        rt=list_bottom-14
-        rb=max(y+bottom_area,rt-150)
-        if steps and 0<=active<len(steps) and rt-rb>=60:
-            step=steps[active];color=chapter_color(active)
-            add('',(x+12,rb,w-24,rt-rb),role='reason_card',color=color)
-            heading='WHY: FABRICATION'
-            add(heading,(x+26,rt-30,w-52,20),role='reason_heading',color=color)
-            body_top=rt-34
-            self.reason_rect=(x+12,rb,w-24,max(0,body_top-rb))
-            lines=[]
-            phase=state.get('stage','TOOL')
-            chars=max(15,int((w-60)/7.4))
-            lines.extend((line,'WHY','body') for line in textwrap.wrap(step.get('reasoning',''),width=chars,break_long_words=True,break_on_hyphens=False))
-            source=REASON_SOURCES.get(step.get('source'))
-            if source:
-                lines.append(('', 'WHY','spacer'))
-                lines.append((source,'WHY','section'))
-            line_h=19
-            visible=max(1,int((body_top-rb-8)/line_h))
-            self.reason_max_scroll=max(0,len(lines)-visible)
-            if active!=self.reason_step:
-                self.reason_scroll=0;self.reason_step=active;self.reason_stage=None
-            if phase!=self.reason_stage:
-                self.reason_stage=phase
-            self.reason_scroll=int(clamp(self.reason_scroll,0,self.reason_max_scroll))
-            for j,(line,key,kind) in enumerate(lines[self.reason_scroll:self.reason_scroll+visible]):
-                if kind=='spacer':continue
-                add(line,(x+26,body_top-(j+1)*line_h,w-56,line_h),role='reason_'+kind,color=color)
-            if self.reason_max_scroll:
-                track_h=max(1,body_top-rb-8)
-                thumb=max(14,track_h*visible/len(lines))
-                thumb_y=body_top-thumb-(track_h-thumb)*self.reason_scroll/self.reason_max_scroll
-                add('',(x+w-22,rb+4,4,track_h),role='reason_track')
-                add('',(x+w-22,thumb_y,4,thumb),role='reason_thumb')
+        # No "Why: fabrication" text box (user decision 2026-12-08): the design
+        # reasoning is spoken and shown on the teacher's cards; the list gets the room.
+        # Only the spoken overview is shown here while it plays (spoken = shown).
+        if state.get('overview') and state.get('overview_text'):
+            chars=max(15,int((w-60)/7.4));top=list_bottom-12
+            for j,line in enumerate(textwrap.wrap(state['overview_text'],width=chars)):
+                if top-(j+1)*19<y+bottom_area:break
+                add(line,(x+26,top-(j+1)*19,w-56,19),role='reason_body',color=chapter_color(0))
         if state.get('error'):add(state['error'],(x+14,y+bottom_area-22,w-28,18),role='status')
         # Timeline seek and bottom row: Next, Teacher view. No seconds readout or
         # speed slider: generic media controls serve no research claim (2026-12-06).

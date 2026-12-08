@@ -177,6 +177,7 @@ class ActionHoldSourceTests(unittest.TestCase):
         self.assertIn("TEACHER.gesture_frozen=None",self.fn['_time_set'])
         self.assertIn("adapt.holds_at(level,point)",self.fn['_maybe_action_hold'])
         self.assertIn('adapt.FINE_LEVELS',self.fn['_maybe_action_hold'])
+        self.assertIn("needs.insert(0,'mode')",self.fn['_maybe_action_hold'])   # out of Edit Mode: Tab first
     def test_action_turn_never_marks_the_step_built(self):
         body=self.fn['_end_turn']
         head=body.split("stats=pr['stats']")[0]

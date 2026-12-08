@@ -67,13 +67,13 @@ class PlayerTests(unittest.TestCase):
         self.assertEqual([c['action'] for c in cards],['OVERVIEW','STEP','STEP'])
         self.assertEqual(cards[1]['subtitle'],'')   # the title names the decision; no counter
         self.assertEqual({i['label'] for i in items if i.get('role')=='chip'},{'EXTRUDE REGION','BEVEL EDGES'})
-        self.assertTrue(any(i.get('role')=='reason_card' for i in items))
+        self.assertFalse(any(i.get('role')=='reason_card' for i in items))   # removed by user decision 2026-12-08
         # Wording audit 2026-12-06: no speed slider, no seconds readout.
         self.assertFalse(any(i['action']=='SPEED_SET' for i in items))
         labels=[i['label'] for i in items]
         self.assertNotIn('Animation speed',labels)
         self.assertFalse(any(str(l).endswith(' s') and '/' in str(l) for l in labels))
-        self.assertIn('WHY: FABRICATION',labels)
+        self.assertNotIn('WHY: FABRICATION',labels)
         self.assertTrue(any(i['action']=='PLAY' for i in items) and any(i['action']=='PAUSE' for i in items))
     def test_library_is_a_grid_of_tiles(self):
         hud=HUD()

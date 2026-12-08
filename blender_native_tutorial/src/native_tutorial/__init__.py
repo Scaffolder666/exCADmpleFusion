@@ -1076,6 +1076,8 @@ def _maybe_action_hold(pos,now,late=False):
         if key in held:continue
         held.add(key)
         needs=[a for a in adapt.holds_at(level,point) if _action_applies(pos['step'],a)]
+        if needs and 'mode' not in needs and _action_applies(pos['step'],'mode') and not _action_done(pos['index'],'mode'):
+            needs.insert(0,'mode')    # the learner left Edit Mode: Tab first, said on the card too
         if not needs or all(_action_done(pos['index'],a) for a in needs):continue
         if TEACHER.voice_pending():held.discard(key);return True    # never cut a sentence: hold once it ends
         said=S.setdefault('explained',set())
