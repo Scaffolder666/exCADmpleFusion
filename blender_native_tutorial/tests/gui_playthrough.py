@@ -120,6 +120,7 @@ def step():
             acts = state.setdefault('actions', {'done': set(), 'key': None})
             key = (turn['first'], turn['action'])
             if acts['key'] != key:
+                if acts.get('did_need'):acts['done'].add(acts['did_need'])   # done by this learner (it may have ended as 'ahead')
                 log('action hold', key, turn['needs'], nt._practice_level())
                 acts.update(key=key, at=(time.monotonic(), S['elapsed']), did=False, frozen=nt.TEACHER.gesture_progress());return .3
             if abs(S['elapsed']-acts['at'][1]) > 1e-6:return finish(False, 'action hold did not hold playback')
@@ -205,7 +206,7 @@ def step():
             if not state.get('checked'):return finish(False, 'no learner turn was auto-checked')
             if not state.get('started'):return finish(False, 'no start turn')
             if state.get('ahead') is None:return finish(False, 'the learner-ahead case never ran')
-            got = state.get('actions', {}).get('done', set())
+            acts = state.get('actions', {});got = acts.get('done', set())|({acts['did_need']} if acts.get('did_need') else set())
             want = {'mode', 'tool', 'selectmode'} if ENTRY == 'demo-phone-stand' else {'mode'}
             want |= set(filter(None, os.environ.get('EXCAM_TEST_SUBS', '').split(',')))     # operation actions that must have been held
             if not want <= got:return finish(False, 'action holds ticked only %s'%sorted(got))
@@ -214,6 +215,7 @@ def step():
             return finish(True, 'stops %d, tips %d, turns %d, cues %d, %.0fs'%(state['next'], state['tips'], state.get('turns', 0), len(state['seen']), t))
         # Longer computed lessons get proportionally more time (3x playback plus stops).
         limit = 240 + (nt.engine.total_seconds(S['lesson'])/3*2 if S.get('lesson') else 0)
+        if S.get('lesson'):limit += 8*sum(len(nt._subs(st)) for st in S['lesson']['steps'])   # each operation action: shown, then done
         if t > limit:return finish(False, 'timeout at %s (%.0fs; lesson %.0fs at 3x)'%(key, t, S['elapsed']))
         return .25
     except Exception:
