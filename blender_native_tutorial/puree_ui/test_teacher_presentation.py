@@ -377,7 +377,8 @@ class TurnCheckTests(unittest.TestCase):
         self.assertIn("draw_handler_add(_draw_real_ui,(),'TOOLS','POST_PIXEL')",src)
         body=src[src.index('def _draw_real_ui():'):src.index('def _draw_turn_callouts():')]
         for write in ('bpy.ops','.select_set','mode_set','tool_set','.data='):self.assertNotIn(write,body)
-        self.assertIn("ctx.mode!='EDIT_MESH':target='mode'",body)     # mesh tools exist only in Edit Mode
+        self.assertIn('_focus_ui()',body)
+        self.assertIn("bpy.context.mode!='EDIT_MESH':target='mode'",src)     # mesh tools exist only in Edit Mode
         start=src[src.index('def _start_turn(now):'):src.index('def _base_kind():')]
         self.assertIn('session_uid',start)                              # remembers, never deletes, the default cube
     def test_start_turn_reads_only(self):

@@ -284,3 +284,23 @@ class SayWhatFirstTests(unittest.TestCase):
         body=self.fn['_draw_turn_card']
         self.assertIn('_turn_label(turn)',body);self.assertNotIn("title='Your turn'",body)
         self.assertIn('Step {index+1} of {len(steps)}',self.fn['_step_label'])
+
+
+class SpotlightTests(unittest.TestCase):
+    """User feedback 2026-12-08: one place to look while the teacher waits."""
+    @classmethod
+    def setUpClass(cls):
+        src=(ROOT/'__init__.py').read_text();tree=ast.parse(src)
+        cls.fn={n.name:ast.get_source_segment(src,n) for n in tree.body if isinstance(n,ast.FunctionDef)}
+    def test_everything_but_the_target_is_dimmed_and_the_card_stays_bright(self):
+        body=self.fn['_draw_viewport_pixels']
+        self.assertLess(body.index('_draw_hud()'),body.index('_draw_spotlight()'))
+        self.assertLess(body.index('_draw_spotlight()'),body.index('_draw_turn_card()'))
+        self.assertIn('_dim_except(region.width,region.height,box)',self.fn['_draw_real_ui'])
+        self.assertIn('_model_hole(region)',self.fn['_draw_spotlight'])
+    def test_spotlight_is_draw_only(self):
+        for name in ('_draw_spotlight','_model_hole','_dim_except','_focus_ui','_draw_real_ui'):
+            for bad in ('bpy.ops','select_set(','mode_set','.active=','undo_push'):
+                self.assertNotIn(bad,self.fn[name],(name,bad))
+    def test_no_repeated_checklist_in_a_one_action_hold(self):
+        self.assertIn("if turn.get('action'):return",self.fn['_draw_turn_callouts'])

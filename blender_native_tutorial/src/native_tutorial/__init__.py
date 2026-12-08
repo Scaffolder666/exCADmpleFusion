@@ -808,13 +808,16 @@ def _draw_teacher_blender_ui():
 def _draw_viewport_pixels():
     if _hud_target(bpy.context):S['callout_button']=None;S['callout_more']=None;S['callout_concept']=None;S['attention_overlay']=None
     _draw_2d()
-    if _hud_target(bpy.context) and not S.get('studio_mode') and S.get('studio_player'):
+    player=_hud_target(bpy.context) and not S.get('studio_mode') and S.get('studio_player')
+    if player:
         _draw_teacher_blender_ui()
         _draw_teacher_gesture()
+    _draw_hud()
+    if player:
+        _draw_spotlight()       # everything above is dimmed except where to look; the cards below stay bright
         _draw_turn_card()
         _draw_step_banner()
         _draw_turn_callouts()
-    _draw_hud()
     if _hud_target(bpy.context) and bpy.context.region.type=='WINDOW':
         overlay=S.get('attention_overlay')
         # During the learner's turn the turn card replaces the teacher's card.
@@ -1566,6 +1569,10 @@ def _draw_turn_card():
     x=left+(right-left-w)/2;y=bottom+24*k
     gpu.state.blend_set('ALPHA')
     try:
+        point=_focus_point_in_view(ctx) if not ok and _spotlight_on() else None
+        if point:     # one big arrow from the card to the real control (2026-12-08)
+            a=.75+.25*math.sin(time.monotonic()*5)
+            _arrow(x+24*k,y+h,point[0]+6*k,point[1]-(4*k if point[1]>y+h else 0),k*1.4,(1.,.78,.05,a))
         _card(x,y,w,h,k)
         _rrect(x,y+h-6*k,w,6*k,3*k,(.16,.62,.32,1) if ok else ACCENT)
         lx=x+pad
@@ -1639,10 +1646,103 @@ def _real_ui_target():
 def _ring(x,y,w,h,k):
     """Pulsing yellow frame around a real Blender control. Draw-only."""
     a=.55+.45*math.sin(time.monotonic()*5)
-    gpu.state.blend_set('ALPHA');gpu.state.line_width_set(3*_dpi())
+    gpu.state.blend_set('ALPHA');gpu.state.line_width_set(4*_dpi())
     try:
         _segments([(x,y),(x+w,y),(x+w,y+h),(x,y+h),(x,y)],(1.,.78,.05,a))
     finally:gpu.state.line_width_set(1);gpu.state.blend_set('NONE')
+
+
+# --- Spotlight (user feedback 2026-12-08: "I can't tell where to look") -------
+# While the teacher waits for the learner, everything is darkened except the one
+# place to look: the real toolbar button or header control, or the part of the
+# model to click or build. The "Now you" card stays bright. Draw-only.
+DIM=(0.,0.,0.,.68)
+
+
+def _spotlight_on():
+    return bool(S.get('turn')) and not S.get('overview_active') and bool(S.get('studio_player')) and not S.get('studio_mode')
+
+
+def _dim_except(w,h,hole):
+    """Darken a region except `hole` = (x, y, w, h) in region pixels, or all of it."""
+    gpu.state.blend_set('ALPHA')
+    try:
+        if not hole:_rect(0,0,w,h,DIM);return
+        x,y,hw,hh=hole
+        _rect(0,0,w,max(0.,y),DIM);_rect(0,y+hh,w,max(0.,h-y-hh),DIM)
+        _rect(0,y,max(0.,x),hh,DIM);_rect(x+hw,y,max(0.,w-x-hw),hh,DIM)
+    finally:gpu.state.blend_set('NONE')
+
+
+def _focus_ui():
+    """The real control to look at now, as drawn: ('tool', id), 'mode', 'selectmode', 'add' or None."""
+    target=_real_ui_target()
+    if isinstance(target,tuple) and bpy.context.mode!='EDIT_MESH':target='mode'
+    return target
+
+
+def _model_hole(region):
+    """Screen box of the part of the model to look at, or None."""
+    turn=S.get('turn');rv3d=bpy.context.region_data
+    if not turn or rv3d is None:return None
+    m=Matrix.Translation(TEACHER.offset);pts=[]
+    if turn['first']==START:
+        win,_,_=_learner_window();obj=win.view_layer.objects.active if win else None
+        if obj is not None:pts=[obj.matrix_world@Vector(c) for c in obj.bound_box]
+    else:
+        _,target=_selection_guide(turn['first'],turn['last'])
+        if turn.get('action') and target and 'select' in turn.get('needs',()):
+            pts=[m@Vector(v) for lines in target['items'] for line in lines for v in line]
+        elif not turn.get('action'):
+            g=_ghost(S['lesson'],turn['first'],turn['last'])
+            pts=[m@v for v in (g['changed'] or g['same'])]
+    xy=[q for q in (location_3d_to_region_2d(region,rv3d,p) for p in pts) if q is not None]
+    if not xy:return None
+    k=_k();pad=60*k
+    x0=max(0.,min(q.x for q in xy)-pad);y0=max(0.,min(q.y for q in xy)-pad)
+    x1=min(region.width,max(q.x for q in xy)+pad);y1=min(region.height,max(q.y for q in xy)+pad)
+    return (x0,y0,x1-x0,y1-y0) if x1>x0 and y1>y0 else None
+
+
+def _draw_spotlight():
+    """In the viewport: dim all but the part of the model to look at (all of it
+    when the place to look is a toolbar or header control)."""
+    if not _spotlight_on() or bpy.context.region.type!='WINDOW':return
+    region=bpy.context.region
+    hole=None if _focus_ui() else _model_hole(region)
+    _dim_except(region.width,region.height,hole)
+
+
+def _ui_box(ctx,region,target):
+    """(x, y, w, h) of the real control `target` inside `region`, or None."""
+    k=_dpi();ui=ctx.preferences.system.ui_scale
+    if isinstance(target,tuple):
+        if region.type!='TOOLS':return None
+        found=blender_look.toolbar_slot(_toolbar_entries(ctx),target[1],ui,region.width)
+        if not found:return None
+        off,hh=found
+        try:top=region.view2d.view_to_region(0,-off,clip=False)[1];bottom=region.view2d.view_to_region(0,-off-hh,clip=False)[1]
+        except Exception:top=region.height-off;bottom=top-hh
+        return (2*k,bottom+1*k,region.width-4*k,top-bottom-2*k)
+    if region.type=='HEADER' and target in HEADER_BOXES:
+        x,w=HEADER_BOXES[target]
+        return (x*ui,3*k,w*ui,region.height-6*k)
+    return None
+
+
+def _focus_point_in_view(ctx):
+    """Centre of the real control to look at, in this viewport region's pixels."""
+    target=_focus_ui();view=ctx.region
+    if target is None or ctx.area is None:return None
+    for region in ctx.area.regions:
+        if region.type not in ('TOOLS','HEADER'):continue
+        try:box=_ui_box(ctx,region,target)
+        except Exception:box=None
+        if box:
+            x,y,w,h=box
+            return (region.x-view.x+x+w/2+(w/2 if region.type=='TOOLS' else 0),
+                    region.y-view.y+y+(h/2 if region.type=='TOOLS' else 0))
+    return None
 
 
 def _draw_real_ui():
@@ -1651,21 +1751,13 @@ def _draw_real_ui():
     appear only in Edit Mode), or the Add menu in the start turn. Read-only."""
     ctx=bpy.context
     if not _hud_target(ctx) or S.get('studio_mode') or not S.get('studio_player'):return
-    target=_real_ui_target()
-    if target is None:return
-    region=ctx.region;k=_dpi();ui=ctx.preferences.system.ui_scale
-    if isinstance(target,tuple) and ctx.mode!='EDIT_MESH':target='mode'
-    if isinstance(target,tuple):
-        if region.type!='TOOLS':return
-        found=blender_look.toolbar_slot(_toolbar_entries(ctx),target[1],ui,region.width)
-        if not found:return
-        off,hh=found
-        try:top=region.view2d.view_to_region(0,-off,clip=False)[1];bottom=region.view2d.view_to_region(0,-off-hh,clip=False)[1]
-        except Exception:top=region.height-off;bottom=top-hh
-        _ring(2*k,bottom+1*k,region.width-4*k,top-bottom-2*k,k)
-    elif region.type=='HEADER':
-        x,w=HEADER_BOXES[target]
-        _ring(x*ui,3*k,w*ui,region.height-6*k,k)
+    target=_focus_ui();region=ctx.region;spot=_spotlight_on()
+    if target is None:
+        if spot:_dim_except(region.width,region.height,None)    # look at the model, not here
+        return
+    k=_dpi();box=_ui_box(ctx,region,target)
+    if spot:_dim_except(region.width,region.height,box)
+    if box:_ring(*box,k)
     S['real_ui_redraw']=True
 
 
@@ -1676,6 +1768,7 @@ def _draw_turn_callouts():
     replaces the automatic follow-along (user decision 2026-12-06)."""
     turn=S.get('turn')
     if not turn or turn['first']==START or not S['lesson'] or S.get('overview_active') or S.get('callouts_hidden'):return
+    if turn.get('action'):return      # the card already says the one action; the spotlight shows where (2026-12-08)
     if not _helped(turn,'checklist'):return       # larger turns: the checklist waits until needed
     items=turn.get('checklist') or []
     if not items:return
