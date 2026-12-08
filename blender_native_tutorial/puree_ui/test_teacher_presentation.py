@@ -572,3 +572,11 @@ class IsolationTests(unittest.TestCase):
         self.assertEqual(writes,{'view.view_location','view.view_distance','view.view_rotation'})
 
 if __name__=='__main__':unittest.main()
+
+
+class TeacherColourTests(unittest.TestCase):
+    """The teacher's model has its own colour, not the learner's (user feedback 2026-12-08)."""
+    def test_own_colour(self):
+        src=(ROOT/'__init__.py').read_text(encoding='utf8')
+        self.assertIn("_draw_shaded(mesh,TEACHER_SOLID,theme['light'],_trace_alpha())",src)
+        self.assertNotIn("_draw_shaded(mesh,theme['solid'],theme['light'],_trace_alpha())",src)
