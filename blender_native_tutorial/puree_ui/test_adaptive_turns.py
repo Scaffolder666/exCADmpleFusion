@@ -247,3 +247,17 @@ class TargetFirstTests(unittest.TestCase):
         self.assertIn('_draw_next_pick(',self.fn['_draw_ghost'])
     def test_drag_explained_on_the_operation_turn(self):
         self.assertIn('blender_look.DRAG_HOW',self.fn['_maybe_start_turn'])
+        self.assertIn("turn['explain']",self.fn['_turn_tick'])
+    def test_no_sentence_is_ever_cut_by_a_transition(self):
+        # Found 2026-12-08: narrate() raised while a sentence played, which
+        # stopped playback and cut the voice. It now waits; turns end after the voice.
+        src=(ROOT/'teacher.py').read_text()
+        self.assertNotIn("raise RuntimeError('Narration transition",src)
+        self.assertIn('if self.voice_pending():return False',src)
+        self.assertIn("TURN_OK_SECONDS and not TEACHER.voice_pending()",self.fn['_turn_tick'])
+    def test_each_sentence_is_said_once_until_a_seek(self):
+        # Found 2026-12-08: after a hold spoke its own line, the stage's
+        # explanation was read again (two or three times).
+        src=(ROOT/'teacher.py').read_text()
+        self.assertIn("key in getattr(self,'said',())",src);self.assertIn('self.said.add(key)',src)
+        self.assertIn('TEACHER.said=set()',self.fn['_time_set'])

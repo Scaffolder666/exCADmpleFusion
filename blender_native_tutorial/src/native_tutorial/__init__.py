@@ -150,7 +150,7 @@ def _time_set(t):
     S['overview_active']=False;S['overview_hold']=None
     S['teaching_beat']=None;S['callout_button']=None
     S['attention_key']=None;S['attention_visible_since']=None;S['attention_quiet_since']=None
-    TEACHER.stop_voice()
+    TEACHER.stop_voice();TEACHER.said=set()      # after a seek or Replay the teacher may say it again
     TEACHER.step=None;TEACHER.focus_key=None;TEACHER.gesture_key=None
     TEACHER.focus_to=None;TEACHER.teacher_mode='OBJECT'
     S['tip_hold']=None
@@ -893,10 +893,7 @@ def _maybe_start_turn(index,now):
     S['turn']['help']=adapt.help_shown(level,pr['stats']['seconds'],'waiting',pr['stats']['wrong_seconds'])
     how=blender_look.DRAG_HOW.get(S['lesson']['steps'][last].get('operator'))
     if level in adapt.FINE_LEVELS and first==last and how:
-        S['turn']['explain']=how            # the drag and the finish, spoken and shown (2026-12-08)
-        if not TEACHER.voice_pending():
-            TEACHER.narrate({'index':('operate',last),'stage':'OPERATE'},float(bpy.context.window_manager.excadmple_speed),
-                            S['lesson'],text_override=how)
+        S['turn']['explain']=how            # the drag and the finish, spoken (in _turn_tick) and shown (2026-12-08)
 
 
 # --- One UI action at a time (user decision 2026-12-08) -----------------------
@@ -1211,8 +1208,13 @@ def _check_start():
 def _turn_tick(now):
     turn=S['turn'];S['last_tick']=now
     if turn.get('action'):return _action_tick(turn,now)
+    if turn.get('explain') and not turn.get('said') and not TEACHER.voice_pending():
+        turn['said']=True       # spoken once the previous sentence has ended
+        TEACHER.narrate({'index':('operate',turn['last']),'stage':'OPERATE'},float(bpy.context.window_manager.excadmple_speed),
+                        S['lesson'],text_override=turn['explain'])
     if turn['ok_at']:
-        if not turn.get('why') and now-turn['ok_at']>=TURN_OK_SECONDS:_end_turn('pass',now)
+        if not turn.get('why') and now-turn['ok_at']>=TURN_OK_SECONDS and not TEACHER.voice_pending():
+            _end_turn('pass',now)        # the sentence is finished before the teacher goes on
         return
     if now<turn['next_check']:return
     turn['next_check']=now+TURN_CHECK_INTERVAL

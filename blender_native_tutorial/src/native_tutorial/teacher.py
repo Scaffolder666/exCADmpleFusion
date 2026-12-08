@@ -37,7 +37,7 @@ class Teacher:
         self.scene=None;self.original=None;self.object=None
         self.step=None
         self.window_id=None;self.area_id=None
-        self.speech=None;self.spoken=None
+        self.speech=None;self.spoken=None;self.said=set()
         self.audio_dir=None;self.audio_file=None;self.audio_phase=None;self.audio_error=None
         self.focus_key=None;self.focus_from=None;self.focus_to=None;self.focus_time=0
         self.tool_id=None
@@ -78,10 +78,14 @@ class Teacher:
     def narrate(self,p,speed=1,lesson=None,text_override=None):
         if sys.platform!='darwin':return
         key=(p['index'],p['stage'])
-        if key==self.spoken:return
-        # Never interrupt an unfinished sentence on an automatic transition.
-        if self.voice_pending():raise RuntimeError('Narration transition attempted before audio ended')
+        if key==self.spoken or key in getattr(self,'said',()):return   # each sentence once until the learner seeks or replays
+        # Never interrupt an unfinished sentence on an automatic transition: the
+        # next sentence waits (the caller retries every tick). Raising here used
+        # to stop playback and cut the sentence (found 2026-12-08).
+        if self.voice_pending():return False
         self.stop_voice();self.spoken=key;self.audio_error=None;self.audio_done_at=None
+        if not hasattr(self,'said'):self.said=set()
+        self.said.add(key)
         text=text_override if text_override is not None else (engine.decision_narration(lesson,p) if lesson else '')
         if not text.strip():return
         try:
