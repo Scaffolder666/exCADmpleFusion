@@ -154,7 +154,7 @@ def _time_set(t):
     TEACHER.step=None;TEACHER.focus_key=None;TEACHER.gesture_key=None
     TEACHER.focus_to=None;TEACHER.teacher_mode='OBJECT'
     S['tip_hold']=None
-    S['turn']=None;S['turn_passed']=None;S['replay_detail']=False;S['held_points']=set();TEACHER.gesture_frozen=None;S['step_sigs']={}
+    S['turn']=None;S['turn_passed']=None;S['replay_detail']=False;S['held_points']=set();TEACHER.gesture_frozen=None;S['step_sigs']={};S['intro_done']=None;S['intro_speaking']=False
     pr=S.get('practice')
     if pr and pr.get('done') is not None and S['lesson'] and float(t)<engine.turn_end(S['lesson'],pr['done'])-1e-6:pr['done']=None
     S['intro_done']=None;S['chapter_intro']=None;S['intro_since']=None;S['intro_quiet']=None
@@ -231,6 +231,8 @@ def _tick():
                 _request_teacher_focus(pos,decision,beat)
                 # The demonstration gesture starts once the view has arrived.
                 if TEACHER.focus_pending():TEACHER.gesture_since=time.monotonic()
+                if _step_intro(pos,time.monotonic()):
+                    _redraw();return .035
                 if (not _free() and _practice_level() in adapt.FINE_LEVELS and pos['stage']!='WHY'
                         and _learner_ahead(pos['index'],time.monotonic())):
                     _redraw();return .035
@@ -810,6 +812,7 @@ def _draw_viewport_pixels():
         _draw_teacher_blender_ui()
         _draw_teacher_gesture()
         _draw_turn_card()
+        _draw_step_banner()
         _draw_turn_callouts()
     _draw_hud()
     if _hud_target(bpy.context) and bpy.context.region.type=='WINDOW':
@@ -1059,6 +1062,37 @@ def _learner_ahead(index,now):
     return True
 
 
+def _step_intro(pos,now):
+    """Before a step is shown, the teacher says which step and what it does
+    ('Step 2 of 8: Split the top for the back support.'), spoken and shown in
+    the top banner; the demonstration waits until it is said (2026-12-08)."""
+    i=pos['index']
+    if S.get('intro_done')!=i:
+        if pos['stage']!='TOOL':S['intro_done']=i;return False      # arrived mid-step: banner only
+        if TEACHER.voice_pending():TEACHER.gesture_since=now;return True   # wait for the last sentence
+        S['intro_done']=i;S['intro_speaking']=True
+        TEACHER.narrate({'index':('intro',i),'stage':'TOOL'},float(bpy.context.window_manager.excadmple_speed),
+                        S['lesson'],text_override=_step_label(i).replace('  ·  ',': ')+'.')
+    if S.get('intro_speaking'):
+        if TEACHER.voice_pending():
+            TEACHER.gesture_since=now;S['last_tick']=now;return True    # the hand starts after the sentence
+        S['intro_speaking']=False;TEACHER.gesture_since=now
+    return False
+
+
+def _draw_step_banner():
+    """Which step the teacher is showing, at the top of the viewport (draw-only)."""
+    if not S['lesson'] or S.get('overview_active') or S.get('turn') or S.get('intro_done') is None:return
+    if S['intro_done']>=len(S['lesson']['steps']):return
+    ctx=bpy.context;k=_k();left,bottom,right,top=_usable_window(ctx)
+    text=_step_label(S['intro_done']);fs=round(17*k);pad=14*k
+    w=_measure(text,fs)+2*pad;h=fs+2*pad;x=left+(right-left-w)/2;y=top-h-56*k
+    gpu.state.blend_set('ALPHA')
+    try:
+        _card(x,y,w,h,k);_font(x+pad,y+pad+2*k,text,fs,INK)
+    finally:gpu.state.blend_set('NONE')
+
+
 LATE_POINTS=('tool','select')    # held only once the teacher has finished explaining that stage
 
 
@@ -1187,6 +1221,14 @@ def _start_turn(now):
         win,_,_=_learner_window();layer=win.view_layer if win else bpy.context.view_layer
         S['start_uids']={o.session_uid for o in layer.objects if o.type=='MESH'}
     except Exception:S['start_uids']=set()
+    S['turn']['explain']=_start_explain(bool(S['start_uids']))     # spoken (in _turn_tick) and shown
+
+
+def _start_explain(existing):
+    """Say what we are about to do before asking for it (user feedback 2026-12-08)."""
+    name=str(S['lesson'].get('title') or 'model').lower();base=_base_kind()
+    return (f'Let’s build the {name}. First we need a {base}: delete the shape that is already there, then add a new {base}.'
+            if existing else f'Let’s build the {name}. First, add a {base}.')
 
 
 def _base_kind():
@@ -1404,6 +1446,20 @@ def _check_turn(first,last):
     return result['reason'],turn_check.score(result),turn_check.feedback(result,key,mm)
 
 
+def _step_label(index):
+    """'Step 2 of 8 · Split the top for the back support' (the step's own title)."""
+    steps=S['lesson']['steps'];st=steps[index]
+    return f'Step {index+1} of {len(steps)}  ·  '+str(st.get('title') or st.get('tool') or 'Next operation')
+
+
+def _turn_label(turn):
+    if turn['first']==START:
+        return 'Let’s start: '+str(S['lesson'].get('title') or 'the model').lower()
+    if turn['first']==turn['last']:return _step_label(turn['first'])
+    steps=S['lesson']['steps']
+    return f'Steps {turn["first"]+1}–{turn["last"]+1} of {len(steps)}  ·  '+str(steps[turn['last']].get('title') or '')
+
+
 def _turn_text(turn):
     """Title of the turn the learner now builds: the step, feature or decision."""
     lesson=S['lesson'];steps=lesson['steps'];level=turn.get('level','FEATURE')
@@ -1483,7 +1539,8 @@ def _draw_turn_card():
     if not turn or not S['lesson']:return
     ctx=bpy.context;k=_k();left,bottom,right,top=_usable_window(ctx)
     ok=bool(turn['ok_at'])
-    title='Your turn';what=_turn_text(turn)
+    title='Now you';what=_turn_text(turn)
+    label=_turn_label(turn)       # what we are doing, always above the action (user feedback 2026-12-08)
     status='✓  Done' if ok else TURN_STATUS.get(turn['state'],'')     # no score (user decision 2026-12-05)
     ts=round(22*k);bs=round(17*k);fs=round(15*k);pad=18*k;bh=38*k;gap=10*k
     status=status.replace('{base}',_base_kind().title())
@@ -1504,14 +1561,16 @@ def _draw_turn_card():
     if why_lines and (turn.get('why') or not ok or turn.get('action')):     # before a match the teacher's reason shows directly
         w=max(w,min(right-left-20*k,520*k))
         for line in why_lines:notes+=_wrap_px(line,w-2*pad,fs,3)
-    h=pad*2+bh+((bs+8*k) if status else 0)+(len(notes)*fs*1.35+8*k if notes else 0)
+    w=max(w,min(right-left-20*k,_measure(label,fs)+2*pad))
+    h=pad*2+bh+((bs+8*k) if status else 0)+(len(notes)*fs*1.35+8*k if notes else 0)+fs*1.6
     x=left+(right-left-w)/2;y=bottom+24*k
     gpu.state.blend_set('ALPHA')
     try:
         _card(x,y,w,h,k)
         _rrect(x,y+h-6*k,w,6*k,3*k,(.16,.62,.32,1) if ok else ACCENT)
         lx=x+pad
-        row=y+h-pad-bh
+        _font(lx,y+h-pad-fs+2*k,label,fs,ACCENT)
+        row=y+h-pad-bh-fs*1.6
         _font(lx,row+(bh-ts)/2+3*k,title,ts,INK)
         _font(lx+_measure(title,ts)+14*k,row+(bh-bs)/2+3*k,what,bs,(.30,.34,.40,1))
         base=y+pad

@@ -262,3 +262,25 @@ class TargetFirstTests(unittest.TestCase):
         src=(ROOT/'teacher.py').read_text()
         self.assertIn("key in getattr(self,'said',())",src);self.assertIn('self.said.add(key)',src)
         self.assertIn('TEACHER.said=set()',self.fn['_time_set'])
+
+
+class SayWhatFirstTests(unittest.TestCase):
+    """User feedback 2026-12-08: say what we are doing before asking the learner to do it."""
+    @classmethod
+    def setUpClass(cls):
+        src=(ROOT/'__init__.py').read_text();tree=ast.parse(src)
+        cls.fn={n.name:ast.get_source_segment(src,n) for n in tree.body if isinstance(n,ast.FunctionDef)}
+    def test_start_turn_says_what_and_why(self):
+        self.assertIn("S['turn']['explain']=_start_explain(",self.fn['_start_turn'])
+        self.assertIn('Let’s build the',self.fn['_start_explain'])
+    def test_each_step_is_announced_before_it_is_shown(self):
+        body=self.fn['_step_intro']
+        self.assertIn("TEACHER.narrate({'index':('intro',i)",body)
+        self.assertIn('TEACHER.gesture_since=now',body)        # the hand waits for the sentence
+        self.assertIn('_step_intro(pos,time.monotonic())',self.fn['_tick'])
+        t=self.fn['_tick'];self.assertLess(t.index('_step_intro('),t.index('_maybe_action_hold(pos,time.monotonic())'))
+        self.assertIn('_step_label(',self.fn['_draw_step_banner'])
+    def test_card_names_the_step_not_just_your_turn(self):
+        body=self.fn['_draw_turn_card']
+        self.assertIn('_turn_label(turn)',body);self.assertNotIn("title='Your turn'",body)
+        self.assertIn('Step {index+1} of {len(steps)}',self.fn['_step_label'])

@@ -217,7 +217,7 @@ class GenerationPromptTests(unittest.TestCase):
     """The STEP-to-tutorial prompt must state the same teaching rules as the player."""
     def test_prompt_matches_player_rules(self):
         src=(ROOT.parent.parent/'puree_ui'/'extension'/'step_worker.py').read_text(encoding='utf8')
-        for rule in ('novices who do not know Blender','single UI actions','the player writes these lines','splits them again','ONE operation with its own selection',
+        for rule in ('novices who do not know Blender','single UI actions','the player writes these lines','spoken before the step as','splits them again','ONE operation with its own selection',
                      'compact card naming it at its first use',
                      'tool_why','compared with an alternative','do NOT write TOOL-phase beats',
                      'PROGRESSIVE DISCLOSURE','"tip"','"how"','shown verbatim','ILLUSTRATIONS',
