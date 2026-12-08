@@ -625,7 +625,8 @@ def _draw_teacher_gesture():
         sub=_current_sub(p)
         if sub:
             # One UI action of the operation at a time (op_actions): its key and words.
-            label=sub['label'];key=sub['keycap'] or None
+            key=sub['keycap'] or None
+            label=sub['label'][len(key):].lstrip(' ▸') if key and sub['label'].startswith(key) else sub['label']   # the key cap already shows it
             panel=_redo_rect(ctx,p) if sub.get('fields') else None
             if panel:pos=Vector((panel[0]+panel[2]*.75,panel[1]+panel[3]*.45))
             elif sub['key'] in ('add','boolean','duplicate'):pos=rest
@@ -674,6 +675,7 @@ def _draw_teacher_gesture():
         size=round(20*k);kw=_keycap_width(key,k) if key else 0
         lw=min(region.width-20,_measure(label,size)+28*k+(kw+10*k if key else 0));lh=44*k
         lx=max(8,min(region.width-lw-8,x+44*k));ly=max(8,min(region.height-lh-8,y-90*k))
+        if y<260*k:ly=min(region.height-lh-8,y+60*k)      # low on screen (the Adjust panel): above, clear of the turn card
         _card(lx,ly,lw,lh,k,radius=10,line=2)
         if key:_keycap(lx+8*k,ly+6*k,key,click,k)
         _font(lx+14*k+(kw+10*k if key else 0),ly+(lh-size)/2+3*k,label,size,dark)
@@ -800,7 +802,7 @@ def _draw_teacher_blender_ui():
             t=max(0.,min(1.,(p['fraction']-.32)/(.79-.32)))
             _lesson_mm();header=blender_look.header_text(p['step'],t)
             # Boolean headers already name their own phase (Add Cube / Intersect).
-            title='' if p['step']['operator']=='mesh.intersect_boolean' else blender_look.OPERATOR_TITLES.get(p['step']['operator'],'')+'     '
+            title='' if p['step']['operator']=='mesh.intersect_boolean' or header.startswith(blender_look.OPERATOR_TITLES.get(p['step']['operator'],'\0')) else blender_look.OPERATOR_TITLES.get(p['step']['operator'],'')+'     '
             text=title+header
             left,_,right,top_y=_usable_window(ctx)
             fs=round(19*k);tag=_measure('Teacher',round(16*k))+20*k

@@ -125,7 +125,7 @@ def step():
                 acts.update(key=key, at=(time.monotonic(), S['elapsed']), did=False, frozen=nt.TEACHER.gesture_progress());return .3
             if abs(S['elapsed']-acts['at'][1]) > 1e-6:return finish(False, 'action hold did not hold playback')
             if abs(nt.TEACHER.gesture_progress()-acts['frozen']) > .02:return finish(False, 'teacher hand did not wait at the action')
-            if turn['first'] == 2 and not state.get('ahead'):
+            if turn['first'] == 2 and not state.get('ahead') and ENTRY == 'demo-phone-stand':
                 # This learner does step 2 in one go (tool, face, drag): the
                 # teacher must count it and skip its own demonstration.
                 state['ahead'] = turn['first']
