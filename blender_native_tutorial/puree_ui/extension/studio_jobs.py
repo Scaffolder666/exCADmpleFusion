@@ -1,7 +1,6 @@
 """STEP-to-tutorial pipeline. Every heavy operation runs outside the Blender UI."""
 import json
 import os
-import math
 import shutil
 import subprocess
 import tempfile

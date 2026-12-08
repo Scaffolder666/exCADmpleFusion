@@ -25,7 +25,6 @@ import bpy
 import blf
 import gpu
 import math
-import sys
 import time
 import subprocess
 import hashlib
@@ -1111,10 +1110,6 @@ def _action_text(step,action):
     return 'Click the flashing '+((t['kind'][:-1]) if t else 'part')
 
 
-def _plural(kind):
-    return {'vert':'vertices','vertex':'vertices'}.get(kind,kind+'s')
-
-
 def _action_explain(step,action,first):
     """What the teacher just did and why, in the teacher's voice, spoken and
     shown while the learner watches (user request 2026-12-08: the teacher
@@ -1798,7 +1793,6 @@ def _differs_feedback(turn):
 def _header_control_x(ctx,anchor):
     """x of the 3D View header's mode menu / select-mode buttons in window-region
     pixels, from the computed header layout (_header_boxes)."""
-    ui=ctx.preferences.system.ui_scale
     header=next((r for r in ctx.area.regions if r.type=='HEADER' and r.height>1),None)
     x0=(header.x-ctx.region.x) if header else 0
     if header is None:return None
@@ -2091,15 +2085,6 @@ def _learner_tool_id():
         tool=win.workspace.tools.from_space_view3d_mode('EDIT_MESH',create=False)
         return tool.idname if tool else None
     except (AttributeError,ReferenceError,RuntimeError):return None
-
-
-def _learner_busy(win):
-    """True while the learner is mid-operation or has just used Blender."""
-    if not camera.may_refocus(time.monotonic(),TEACHER.learner_input_at):return True
-    try:ops=list(getattr(win,'modal_operators',()))
-    except Exception:ops=[]
-    ours=('EXCAD','EXCAM')
-    return any(not any(t in getattr(op,'bl_idname','').upper() for t in ours) for op in ops)
 
 
 def _starting():
@@ -2776,8 +2761,6 @@ def _draw_teaching_card(p,stage,step,anchor):
     icon=(52 if compact else 64)*k if tool_target else 0
     if tool_target:
         title=step.get('tool') or beat.get('title') or 'Tool'
-        where=blender_look.tool_location(step.get('operator'),bool(TEACHER.tool_id),native)
-        if offscreen:pass
     else:
         title=beat.get('title') or step.get('title','')
         if offscreen:caption='Outside the view: orbit or pan to see it. '+caption
@@ -2814,7 +2797,6 @@ def _draw_teaching_card(p,stage,step,anchor):
     if _hud_target(ctx) and S['hud']:panel,_,_=S['hud'].layout(W,H,_hud_state())
     obstacles=[r for r in (panel,_redo_rect(ctx,p),spot,_teacher_screen_rect(ctx)) if r]
     cx,cy,cw,ch=attention.best_bubble((ax,ay),(cw,ch),(left,bottom,right,top),obstacles)
-    bx=max(cx,min(cx+cw,ax));by=max(cy,min(cy+ch,ay))
     gpu.state.blend_set('ALPHA')
     try:
         if spot and not offscreen:

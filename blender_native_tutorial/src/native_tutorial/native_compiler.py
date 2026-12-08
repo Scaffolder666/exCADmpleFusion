@@ -11,13 +11,12 @@ For example `mesh.extrude_region_move` is called at every sample distance.
 import json
 import math
 import os
-import sys
 from pathlib import Path
 
 import bpy
 import bmesh
 from .engine import read_spec, COMPILED_FORMAT, is_legacy_step, catalog_tools
-from .starter import practice_mesh, REAR_Y, THICKNESS
+from .starter import practice_mesh, REAR_Y
 
 SAMPLES=15
 

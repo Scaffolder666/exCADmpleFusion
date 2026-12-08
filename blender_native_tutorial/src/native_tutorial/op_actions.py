@@ -15,7 +15,6 @@ header show), with the printed size in mm where the lesson's scale is known.
 Each sub-action carries a check spec the player evaluates read-only on the
 learner's mesh (see __init__._sub_done).
 """
-import math
 
 ADD_KINDS={'mesh.primitive_cube_add':'Cube','mesh.primitive_cylinder_add':'Cylinder',
            'mesh.primitive_cone_add':'Cone','mesh.primitive_uv_sphere_add':'UV Sphere'}
@@ -45,11 +44,6 @@ def _sel_box(frame):
     if not ids:return None
     pts=[vs[i] for i in ids]
     return [min(p[k] for p in pts) for k in range(3)],[max(p[k] for p in pts) for k in range(3)]
-
-
-def _box(frame):
-    vs=frame['vertices']
-    return [min(p[k] for p in vs) for k in range(3)],[max(p[k] for p in vs) for k in range(3)]
 
 
 def _dims(box):return [h-l for l,h in zip(*box)]
@@ -98,7 +92,7 @@ def sub_actions(step,mm=None):
     Each: {'key', 'keycap', 'label', 'say', 'again', 'you', 'anchor', 'check'}."""
     op=step.get('operator');a=step.get('args') or {};frames=step.get('frames') or []
     if not frames:return []
-    first,last=frames[0],frames[-1]
+    last=frames[-1]
     out=[]
     if op in ADD_KINDS:
         kind=ADD_KINDS[op];sel=_sel_box(last)

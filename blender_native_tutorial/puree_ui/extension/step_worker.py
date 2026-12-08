@@ -4,16 +4,12 @@ Requires cadquery in EXCAM_STEP_PYTHON. No Blender API or user scene writes.
 Only geometry summaries and the user-entered context are sent to the Gemini API when Upload is requested.
 """
 import argparse
-from collections import Counter
 import json
 import math
 import os
 from pathlib import Path
 import urllib.request
 import urllib.error
-
-def vec(v):
-    return [round(float(x),5) for x in v.toTuple()]
 
 def analyze(source,out):
     """Read any supported upload (STEP, IGES, FreeCAD, Blender) into one summary."""
