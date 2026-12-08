@@ -133,6 +133,45 @@ def sub_actions(step,mm=None):
                     'you':'Your turn: in the panel, type '+_fields_text(lf).replace('  ·  ',', ')+'.',
                     'check':{'type':'sel_centre','centre':centre}})
         return out
+    if op=='mesh.intersect_boolean' and 'cutter_size' in a:
+        # The authored Phone Stand keeps the same native Boolean compiler path,
+        # while novice practice exposes each action hidden inside that shorthand.
+        center=[float(v) for v in a['cutter_center']]
+        size=[float(v) for v in a['cutter_size']]
+        out.append({'key':'add','keycap':'Shift+A','label':'Shift+A  ▸  Mesh  ▸  Cube','anchor':'add',
+                    'say':'In Edit Mode I add a cube with Shift+A, Mesh, Cube. It becomes a separate part of this mesh and can cut the cable path.',
+                    'again':'Shift+A, Mesh, Cube.',
+                    'you':'Your turn: Shift+A, Mesh, Cube.',
+                    'check':{'type':'count_up'}})
+        for i,(axis,letter) in enumerate(zip('XYZ','XYZ')):
+            factor=size[i]/2
+            f=_num(factor)
+            colour={'X':'red','Y':'green','Z':'blue'}[axis]
+            purpose={'X':'sets the notch width across the stand',
+                     'Y':'sets how far the notch reaches into the stand',
+                     'Z':'sets how far it passes through the base and lip'}[axis]
+            out.append({'key':'scale_'+axis.lower(),'keycap':'S',
+                        'label':f'S   {axis}   {f}   Enter','anchor':None,
+                        'say':f'I scale only {axis}, the {colour} axis: S, {axis}, {f}, Enter. This {purpose}.',
+                        'again':f'S, {axis}, {f}, Enter.',
+                        'you':f'Your turn: S, {axis}, {f}, Enter.',
+                        'check':{'type':'sel_axis_dim','axis':i,'value':size[i]}})
+        for i,axis in enumerate('XYZ'):
+            if abs(center[i])<1e-6:continue
+            d=_num(center[i])
+            direction='toward the front' if axis=='Y' and center[i]<0 else ('up' if axis=='Z' and center[i]>0 else axis)
+            out.append({'key':'move_'+axis.lower(),'keycap':'G',
+                        'label':f'G   {axis}   {d}   Enter','anchor':None,
+                        'say':f'I move the selected cutter along {axis}: G, {axis}, {d}, Enter. This places it {direction} through the lip and base.',
+                        'again':f'G, {axis}, {d}, Enter.',
+                        'you':f'Your turn: G, {axis}, {d}, Enter.',
+                        'check':{'type':'sel_axis_centre','axis':i,'value':center[i]}})
+        out.append({'key':'boolean','keycap':'','label':'Face  ▸  Intersect (Boolean)','anchor':'Face',
+                    'say':'With only the cutter selected, I choose Face, then Intersect (Boolean). Difference removes the cutter from the stand.',
+                    'again':'Face menu, Intersect (Boolean).',
+                    'you':'Your turn: Face menu, Intersect (Boolean).',
+                    'check':{'type':'match'}})
+        return out
     if op=='mesh.intersect_boolean' and 'cutter_size' not in a:
         operation=str(a.get('operation','DIFFERENCE')).title()
         meaning={'Difference':'cuts the selected shape out of the rest','Union':'joins the selected shape to the rest',
@@ -196,6 +235,11 @@ def pair_groups(subs):
     """Sub-actions merged at the PAIR level: the menu action alone, the panel
     or typed values together."""
     keys=[s['key'] for s in subs]
+    # An expert can build the Boolean cutter in one setup turn, then apply it.
+    # Beginners still get a stop for Add, each axis, each move and Difference.
+    if 'boolean' in keys and 'scale_x' in keys:
+        setup=[k for k in keys if k!='boolean']
+        return [tuple(setup),('boolean',)]
     first=[k for k in keys if k in ('add','duplicate','boolean')]
     rest=[k for k in keys if k not in first]
     return [tuple(g) for g in (first,rest) if g]
@@ -218,6 +262,12 @@ def check(spec,ref,now,teacher_span):
         return all(abs(a-b)<=TOL_REL*max(b,1e-9)+.002*teacher_span for a,b in zip(sorted(dims),sorted(spec['dims'])))
     if t=='sel_dims':
         return all(abs(a-b)<=TOL_REL*max(b,1e-9)+.002*teacher_span for a,b in zip(dims,spec['dims']))
+    if t=='sel_axis_dim':
+        i=spec['axis'];target=float(spec['value'])
+        return abs(dims[i]-target)<=TOL_REL*max(target,1e-9)+.002*teacher_span
+    if t=='sel_axis_centre':
+        i=spec['axis'];centre=(_centre((now['sel_lo'],now['sel_hi']))[i])*k
+        return abs(centre-float(spec['value']))<=TOL_SPAN*teacher_span
     if t=='sel_centre':
         # the learner's origin-relative position, in the teacher's units
         c=[(l+h)/2*k for l,h in zip(now['sel_lo'],now['sel_hi'])]
