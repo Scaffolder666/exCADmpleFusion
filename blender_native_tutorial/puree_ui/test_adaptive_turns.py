@@ -11,8 +11,25 @@ PASS={'result':'pass','replays':0,'seconds':20.,'wrong_seconds':0.}
 
 
 class AdaptRuleTests(unittest.TestCase):
-    def test_starts_at_one_feature(self):
-        self.assertEqual(A['START_LEVEL'],'FEATURE')
+    def test_starts_at_one_ui_action(self):
+        # Learners do not know Blender (2026-12-08): start with one UI action per turn.
+        self.assertEqual(A['START_LEVEL'],'ACTION')
+        self.assertEqual(A['LEVELS'],('ACTION','PAIR','STEP','FEATURE','CHAPTER'))
+    def test_fine_levels_need_longer_clean_streaks(self):
+        lv,st='ACTION',0
+        for _ in range(3):lv,st=nxt(lv,st,PASS)
+        self.assertEqual(lv,'ACTION')
+        self.assertEqual(nxt(lv,st,PASS),('PAIR',0))
+        self.assertEqual(nxt('PAIR',2,PASS),('STEP',0))
+    def test_asking_for_more_goes_one_level_finer(self):
+        self.assertEqual(A['finer']('CHAPTER'),'FEATURE');self.assertEqual(A['finer']('STEP'),'PAIR')
+        self.assertEqual(A['finer']('PAIR'),'ACTION');self.assertEqual(A['finer']('ACTION'),'ACTION')
+    def test_action_holds_merge_as_learner_grows(self):
+        h=A['holds_at']
+        self.assertEqual([h('ACTION',p) for p in ('mode','tool','selectmode','select')],[('mode',),('tool',),('selectmode',),('select',)])
+        self.assertEqual((h('PAIR','mode'),h('PAIR','tool'),h('PAIR','select')),((),('mode','tool'),('selectmode','select')))
+        self.assertEqual(h('STEP','tool'),())
+        self.assertEqual([A['turn_level'](l) for l in A['LEVELS']],['STEP','STEP','STEP','FEATURE','CHAPTER'])
     def test_two_clean_turns_promote_one_level(self):
         lv,st=nxt('FEATURE',0,PASS);self.assertEqual((lv,st),('FEATURE',1))
         self.assertEqual(nxt(lv,st,PASS),('CHAPTER',0))
@@ -21,7 +38,8 @@ class AdaptRuleTests(unittest.TestCase):
         for bad in ({'result':'skip'},dict(PASS,replays=2),dict(PASS,seconds=61.),dict(PASS,wrong_seconds=21.)):
             self.assertEqual(nxt('FEATURE',1,bad),('STEP',0),bad)
             self.assertEqual(nxt('CHAPTER',0,bad),('FEATURE',0),bad)   # one level per turn
-        self.assertEqual(nxt('STEP',0,{'result':'skip'}),('STEP',0))
+        self.assertEqual(nxt('STEP',0,{'result':'skip'}),('PAIR',0))
+        self.assertEqual(nxt('ACTION',0,{'result':'skip'}),('ACTION',0))
     def test_one_replay_is_neither(self):
         self.assertEqual(nxt('FEATURE',1,dict(PASS,replays=1)),('FEATURE',0))
     def test_thresholds_are_the_approved_draft(self):
@@ -138,3 +156,36 @@ class TwoLengthTests(unittest.TestCase):
 
 
 if __name__=='__main__':unittest.main()
+
+
+class ActionHoldSourceTests(unittest.TestCase):
+    """One UI action at a time (user decision 2026-12-08), read-only."""
+    @classmethod
+    def setUpClass(cls):
+        cls.src=(ROOT/'__init__.py').read_text()
+        tree=ast.parse(cls.src)
+        cls.fn={n.name:ast.get_source_segment(cls.src,n) for n in tree.body if isinstance(n,ast.FunctionDef)}
+    def test_action_checks_only_read_the_learner(self):
+        for name in ('_action_points','_action_applies','_action_done','_action_items','_maybe_action_hold','_action_tick','_learner_vert_count'):
+            body=self.fn[name]
+            for bad in ('bpy.ops','select_set(','mode_set','mesh_select_mode=','.active=','undo_push'):
+                self.assertNotIn(bad,body,(name,bad))
+    def test_hold_runs_inside_the_demonstration_and_freezes_the_hand(self):
+        self.assertIn('_maybe_action_hold(pos,time.monotonic())',self.fn['_tick'])
+        self.assertIn("TEACHER.gesture_frozen=S['turn']['frozen']",self.fn['_maybe_action_hold'])
+        self.assertIn("TEACHER.gesture_frozen=None",self.fn['_end_turn'])
+        self.assertIn("TEACHER.gesture_frozen=None",self.fn['_time_set'])
+        self.assertIn("adapt.holds_at(level,point)",self.fn['_maybe_action_hold'])
+        self.assertIn('adapt.FINE_LEVELS',self.fn['_maybe_action_hold'])
+    def test_action_turn_never_marks_the_step_built(self):
+        body=self.fn['_end_turn']
+        self.assertIn("if not turn.get('action'):pr['done']",body)
+        self.assertIn("else:S['turn_passed']=turn['last']",body)
+    def test_operation_turn_is_one_step_at_fine_levels(self):
+        self.assertIn('adapt.turn_level(level)',self.fn['_maybe_start_turn'])
+    def test_tell_me_more_makes_steps_smaller(self):
+        self.assertIn('adapt.finer(',self.fn['_turn_action'])
+        self.assertIn('adapt.finer(',self.fn['_toggle_tip'])
+        self.assertIn("S['held_points']=set()",self.fn['_time_set'])
+    def test_loop_cut_turn_looks_for_the_new_loop(self):
+        self.assertIn('turn_check.has_cut(',self.fn['_check_turn'])

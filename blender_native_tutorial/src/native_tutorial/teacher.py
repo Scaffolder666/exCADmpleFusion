@@ -66,7 +66,7 @@ class Teacher:
         if self.scene is None:
             self.scene=win.scene;self.window_id=window_id;self.area_id=area_id
             self.offset=Vector((0,0,0))
-            self.frame=None;self.did_frame=False;self.gesture_key=None;self.gesture_since=0.
+            self.frame=None;self.did_frame=False;self.gesture_key=None;self.gesture_since=0.;self.gesture_frozen=None
         return target
     def stop_voice(self):
         if self.speech and self.speech.poll() is None:
@@ -177,6 +177,8 @@ class Teacher:
         return .85
 
     def gesture_progress(self):
+        frozen=getattr(self,'gesture_frozen',None)   # the hand waits for the learner (action hold)
+        if frozen is not None:return min(1.,max(0.,frozen/self.gesture_duration()))
         return min(1.,max(0.,(time.monotonic()-getattr(self,'gesture_since',0.))/self.gesture_duration()))
 
     def leave(self):

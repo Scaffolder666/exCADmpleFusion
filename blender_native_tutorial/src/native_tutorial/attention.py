@@ -27,15 +27,16 @@ TOOL_COPY={
 def presented_beat(step,stage,scripted,first_use=True):
     """Preserve authored cues; add a tool cue only where it teaches something.
 
-    Learners know general modeling: basic transforms get no card at all (the
-    teacher gesture and key cap suffice). CAD-specific tools are explained the
-    first time they appear: WHY this tool suits the design, with details
-    (tip, how-to, location) disclosed only on request."""
+    Learners are Blender novices (user decision 2026-12-08): every tool gets
+    a card the first time it appears. Basic transforms get a compact card
+    (name and what it does) and no card afterwards; CAD-specific tools explain
+    WHY this tool suits the design, with details (tip, how-to, location)
+    disclosed only on request."""
     if scripted:return dict(scripted,compact=False)
     if stage!='TOOL':return None
     op=step.get('operator')
     tier=TIERS.get(op,'core')
-    if tier=='basic':return None
+    if tier=='basic' and (not first_use or str(op).startswith('mesh.primitive_')):return None   # Add is taught by the start turn
     name=step.get('tool') or 'Native operation'
     why=step.get('tool_why') or TOOL_COPY.get(op,'Apply this operation to the selected geometry.')
     details=[t for t in (step.get('tip') or TIPS.get(op,''),step.get('how',''),

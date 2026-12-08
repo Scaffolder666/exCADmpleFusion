@@ -81,6 +81,34 @@ def step():
                     (bpy.ops.mesh.primitive_plane_add if nt._base_kind() == 'plane' else bpy.ops.mesh.primitive_cube_add)()
             if time.monotonic()-st['t'] > 15.:return finish(False, 'start turn not accepted: '+str(st['seen']))
             return 1.
+        if turn and turn.get('action'):
+            # One-UI-action hold (2026-12-08): this simulated learner does the
+            # action in its own Blender; the hold must tick it and go on.
+            acts = state.setdefault('actions', {'done': set(), 'key': None})
+            key = (turn['first'], turn['action'])
+            if acts['key'] != key:
+                log('action hold', key, turn['needs'], nt._practice_level())
+                acts.update(key=key, at=(time.monotonic(), S['elapsed']), did=False, frozen=nt.TEACHER.gesture_progress());return .3
+            if abs(S['elapsed']-acts['at'][1]) > 1e-6:return finish(False, 'action hold did not hold playback')
+            if abs(nt.TEACHER.gesture_progress()-acts['frozen']) > .02:return finish(False, 'teacher hand did not wait at the action')
+            step = S['lesson']['steps'][turn['first']]
+            need = next((it['key'] for it in turn.get('checklist') or () if not it['done']), turn['needs'][0])
+            if turn['ok_at']:
+                acts['done'].update(turn['needs']);return .3
+            if acts.get('did_need') != need and need in ('mode', 'tool', 'selectmode') or (need == 'select' and str(step.get('select')).startswith('all_')):
+                acts['did'] = time.monotonic();acts['did_need'] = need
+                with bpy.context.temp_override(window=win, area=area, region=region):
+                    obj = win.view_layer.objects.active
+                    if obj.mode != 'EDIT':bpy.ops.object.mode_set(mode='EDIT')
+                    if need == 'tool':bpy.ops.wm.tool_set_by_id(name=nt.teacher.TOOL_IDS[step['operator']])
+                    if need == 'selectmode':
+                        m = nt.blender_look.select_mode(step.get('select'))
+                        win.scene.tool_settings.mesh_select_mode = tuple(x == m for x in nt.blender_look.SELECT_MODES)
+                    if need == 'select':bpy.ops.mesh.select_all(action='SELECT')
+                return .3
+            if acts['did'] and time.monotonic()-acts['did'] > 6.:return finish(False, 'action hold did not tick %s: %s / %s / mode %s'%(need, turn.get('checklist'), S.get('status'), win.view_layer.objects.active.mode))
+            if not acts['did']:nt._hud_action(bpy.context, area, region, 'TURN_SKIP', None)
+            return .3
         if turn:
             # The learner's turn: the clock must hold; the first turn is built
             # by this simulated learner (auto-check must pass), the second is
@@ -118,6 +146,9 @@ def step():
             if state['tips'] < TIPS_REQUIRED:return finish(False, 'tips offered %d/%d'%(state['tips'], TIPS_REQUIRED))
             if not state.get('checked'):return finish(False, 'no learner turn was auto-checked')
             if not state.get('started'):return finish(False, 'no start turn')
+            got = state.get('actions', {}).get('done', set())
+            if not {'mode', 'tool', 'selectmode'} <= got:return finish(False, 'action holds ticked only %s'%sorted(got))
+            log('action holds ticked:', sorted(got))
             return finish(True, 'stops %d, tips %d, turns %d, cues %d, %.0fs'%(state['next'], state['tips'], state.get('turns', 0), len(state['seen']), t))
         # Longer computed lessons get proportionally more time (3x playback plus stops).
         limit = 240 + (nt.engine.total_seconds(S['lesson'])/3*2 if S.get('lesson') else 0)

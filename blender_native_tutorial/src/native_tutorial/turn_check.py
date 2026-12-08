@@ -238,6 +238,16 @@ def start_state(base_kind, meshes, mode='OBJECT', fresh=None):
     return 'start_delete'       # extra copies of the base: keep one
 
 
+def has_cut(points, axis, need=4, margin=.05):
+    """A loop cut changes topology only, so the surface check cannot see it:
+    the learner's mesh must have at least `need` vertices strictly inside its
+    extent along the cut ring's axis (0, 1, 2)."""
+    vals=[p[axis] for p in points]
+    if not vals:return False
+    lo,hi=min(vals),max(vals);m=(hi-lo)*margin
+    return hi-lo>1e-9 and sum(1 for v in vals if lo+m<v<hi-m)>=need
+
+
 def score(result):
     """Match percentage, as in Sketch-Sketch Revolution's stroke score."""
     return max(0, min(100, round(100 * (1 - result.get('mean', 0.) / MEAN_MAX))))

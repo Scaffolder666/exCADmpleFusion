@@ -102,9 +102,12 @@ teaching=runpy.run_path(str(ROOT/'teaching.py'))
 
 class WalkthroughTests(unittest.TestCase):
     """Learners know general modeling: teach CAD-specific tools once, with why."""
-    def test_basic_transforms_get_no_card(self):
+    def test_basic_transforms_get_a_compact_card_once(self):
+        # Learners are Blender novices (2026-12-08): every tool is named the first time.
         for op in ('transform.translate','transform.rotate','transform.resize'):
-            self.assertIsNone(attention['presented_beat']({'id':'m','tool':'Move','operator':op},'TOOL',None))
+            first=attention['presented_beat']({'id':'m','tool':'Move','operator':op},'TOOL',None,True)
+            self.assertTrue(first['compact']);self.assertFalse(first['confirm']);self.assertEqual(first['speech'],'')
+            self.assertIsNone(attention['presented_beat']({'id':'m','tool':'Move','operator':op},'TOOL',None,False))
     def test_advanced_tool_explained_once_with_why(self):
         step={'id':'a','tool':'Inset Faces','operator':'mesh.inset','tool_why':'Inset keeps an even border.'}
         first=attention['presented_beat'](step,'TOOL',None,True)
@@ -214,7 +217,8 @@ class GenerationPromptTests(unittest.TestCase):
     """The STEP-to-tutorial prompt must state the same teaching rules as the player."""
     def test_prompt_matches_player_rules(self):
         src=(ROOT.parent.parent/'puree_ui'/'extension'/'step_worker.py').read_text(encoding='utf8')
-        for rule in ('already know general 3D modeling','Never introduce or explain generic transforms',
+        for rule in ('novices who do not know Blender','single UI actions','splits them again','ONE operation with its own selection',
+                     'compact card naming it at its first use',
                      'tool_why','compared with an alternative','do NOT write TOOL-phase beats',
                      'PROGRESSIVE DISCLOSURE','"tip"','"how"','shown verbatim','ILLUSTRATIONS',
                      'Do not narrate these mechanics','fabrication','Shift+A','Why button',
@@ -262,7 +266,7 @@ class ThesisWordingTests(unittest.TestCase):
 class ComputedStepPresentationTests(unittest.TestCase):
     """Steps computed from the B-rep: adding a shape is basic; the redo panel tells the real solver."""
     def test_primitive_add_gets_no_card(self):
-        for op in ('mesh.primitive_cube_add','mesh.primitive_cylinder_add','mesh.primitive_cone_add','mesh.duplicate_move'):
+        for op in ('mesh.primitive_cube_add','mesh.primitive_cylinder_add','mesh.primitive_cone_add'):
             self.assertIsNone(attention['presented_beat']({'id':'s','operator':op,'tool':'Add'},'TOOL',None))
     def test_solver_shown_truthfully(self):
         step={'operator':'mesh.intersect_boolean','args':{'operation':'UNION','solver':'FLOAT'}}

@@ -123,15 +123,15 @@ def redo_rows(step):
     return []
 
 
-# Learners are assumed to know general modeling. Generic transforms found in
-# any 3D/2D software are never introduced; CAD-specific operations are
-# explained once, with why they suit this design and one practical tip.
+# Learners are Blender novices (2026-12-08). Basic transforms are named once
+# on a compact card; CAD-specific operations are explained once, with why
+# they suit this design and one practical tip.
 TOOL_TIERS={
     'transform.translate':'basic','transform.rotate':'basic','transform.resize':'basic',
     'mesh.extrude_region_move':'core','mesh.subdivide':'core',
     'mesh.bevel':'advanced','mesh.inset':'advanced','mesh.intersect_boolean':'advanced',
     'mesh.loopcut_slide':'advanced',
-    # Adding a primitive shape (Shift+A) is general modeling knowledge too.
+    # Adding a primitive shape (Shift+A) is taught by the start turn.
     'mesh.primitive_cube_add':'basic','mesh.primitive_cylinder_add':'basic','mesh.primitive_cone_add':'basic',
     'mesh.duplicate_move':'basic',
 }
