@@ -186,6 +186,8 @@ def step():
                 mesh = bpy.data.meshes.new('learner built turn');mesh.from_pydata(frame['vertices'], [], frame['faces']);mesh.update()
                 chosen = {i for f in frame.get('selected_faces') or [] for i in frame['faces'][f]}   # the teacher's selection after it (e.g. a new cutter)
                 for v in mesh.vertices:v.select = v.index in chosen
+                for e in mesh.edges:e.select = all(i in chosen for i in e.vertices)
+                for f in mesh.polygons:f.select = all(i in chosen for i in f.vertices)
                 obj.data = mesh;mark['built'] = time.monotonic();return .3
             if mark.get('built') and not state.get('checked'):
                 if turn['ok_at']:
