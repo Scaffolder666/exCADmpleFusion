@@ -287,7 +287,7 @@ def _tick():
             if gate:
                 _redraw();return .035
             waiting=teaching.hold_for_beat(TEACHER.focus_pending(),TEACHER.voice_pending(),bool(TOUR.waiting))
-            S['elapsed']=engine.advance_with_voice(S['lesson'],S['elapsed'],delta*speed,waiting)
+            S['elapsed']=_stop_at_op_point(old,engine.advance_with_voice(S['lesson'],S['elapsed'],delta*speed,waiting))
             _maybe_start_turn(old['index'],now)
         else:S['elapsed']=min(engine.total_seconds(S['lesson']),S['elapsed']+delta*speed)
         if S['elapsed']>=engine.total_seconds(S['lesson']):S['playing']=False
@@ -956,6 +956,19 @@ def _op_points(pos):
     if not subs:return []
     t=max(0.,min(1.,(pos['fraction']-.32)/(.79-.32)));n=len(subs)
     return [sub['key'] for i,sub in enumerate(subs) if t>=(i+.9)/n]
+
+
+def _stop_at_op_point(old,new):
+    """Never step over an operation action's hold point in one tick (a short
+    step at high speed would skip the teacher showing it)."""
+    if _free() or _practice_level() not in adapt.FINE_LEVELS:return new
+    subs=_subs(old['step'])
+    if not subs:return new
+    held=S.get('held_points') or set();d=float(old['step'].get('duration',10));n=len(subs)
+    for i,sub in enumerate(subs):
+        at=old['step_start']+d*(.32+(.79-.32)*(i+.9)/n)+1e-6
+        if (old['index'],sub['key']) not in held and S['elapsed']<at<new:return at
+    return new
 
 
 _SUBS_CACHE={}

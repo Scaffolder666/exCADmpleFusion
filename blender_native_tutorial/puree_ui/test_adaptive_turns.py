@@ -417,3 +417,10 @@ class TeacherFirstSourceTests(unittest.TestCase):
         self.assertIn('_op_points(pos)',self.fn['_maybe_action_hold'])
         self.assertIn('_sub_done(index, action)',self.fn['_action_done'])
         self.assertIn("'HUD'",(ROOT/'__init__.py').read_text(encoding='utf8'))
+
+
+class OpPointTimingTests(unittest.TestCase):
+    def test_clock_stops_at_each_operation_action(self):
+        src=(ROOT/'__init__.py').read_text(encoding='utf8')
+        self.assertIn("S['elapsed']=_stop_at_op_point(old,engine.advance_with_voice(",src)
+        self.assertIn("if (old['index'],sub['key']) not in held and S['elapsed']<at<new:return at",src)
