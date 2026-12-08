@@ -29,12 +29,29 @@ class AuthoredNativeTutorialTests(unittest.TestCase):
 
     def test_blender_builtin_operators_explicit(self):
         valid=engine.validate_spec(self.spec)
-        self.assertEqual(len(valid['steps']),6)
+        # From Blender's default cube (2026-12-08): flatten it, Loop Cut the top, then the original six.
+        self.assertEqual(valid['base'],{'kind':'cube'})
+        self.assertEqual(len(valid['steps']),8)
         ops=[step['operator'] for step in valid['steps']]
         self.assertEqual(ops,[
-            'mesh.extrude_region_move','transform.translate','mesh.bevel','mesh.inset',
+            'transform.resize','mesh.loopcut_slide','mesh.extrude_region_move','transform.translate','mesh.bevel','mesh.inset',
             'mesh.extrude_region_move','mesh.intersect_boolean'])
         self.assertTrue(all(s.get('why_source')=='authored-example' for s in valid['steps']))
+
+    def test_loop_cut_step(self):
+        # Ctrl+R on the side edges (2026-12-08): validated, hover-picked, shown with its slide factor.
+        cut=next(s for s in self.spec['steps'] if s['operator']=='mesh.loopcut_slide')
+        self.assertEqual(cut['args']['axis'],'Y')
+        self.assertTrue(engine.is_legacy_step(cut))
+        bad=copy.deepcopy(self.spec);next(s for s in bad['steps'] if s['id']=='back-cut')['args']['factor']=1.5
+        with self.assertRaises(ValueError):engine.validate_spec(bad)
+        bad=copy.deepcopy(self.spec);next(s for s in bad['steps'] if s['id']=='back-cut')['args']['axis']='W'
+        with self.assertRaises(ValueError):engine.validate_spec(bad)
+        look=load_pure('blender_look')
+        self.assertEqual(look.header_text(cut,.5),'Number of Cuts: 1   Factor: 0.3260')
+        self.assertEqual(look.redo_rows(cut),[('Number of Cuts','1'),('Factor','0.652')])
+        self.assertIn('mesh.loopcut_slide',look.HOVER_OPERATORS)
+        self.assertEqual(look.TOOL_TIERS['mesh.loopcut_slide'],'advanced')
 
     def test_disallow_arbitrary_native_code_and_unsupported_commands(self):
         data=copy.deepcopy(self.spec)
@@ -112,7 +129,7 @@ class AuthoredNativeTutorialTests(unittest.TestCase):
         self.assertEqual(at['stage'],'WHY')
         self.assertEqual(at['index'],len(self.spec['steps'])-1)
         self.assertEqual(at['sample'],4)
-        p=engine.position(compiled,engine.step_start(compiled,3))
+        p=engine.position(compiled,engine.step_start(compiled,5))
         self.assertEqual(p['step']['operator'],'mesh.inset')
 
     def test_player_never_mutates_learner_scene(self):

@@ -262,10 +262,34 @@ def _apply_builtin(op,args,fraction):
             result=_execute_boolean(args)
     elif op=='mesh.subdivide':
         result=bpy.ops.mesh.subdivide(number_cuts=int(args.get('number_cuts',1)))
+    elif op=='mesh.loopcut_slide':
+        result=_loop_cut(args,fraction)
     else:
         raise ValueError('Unsupported Blender operator '+op)
     if 'FINISHED' not in result:
         raise RuntimeError('Blender native operator returned '+str(result))
+
+
+def _loop_cut(args,fraction):
+    """Loop Cut and Slide on the selected edge ring with native operators: Subdivide
+    cuts the ring (the cut Ctrl+R makes), then Move slides the new loop along the
+    ring by `factor` of its half length (Blender's edge-slide factor)."""
+    obj=bpy.context.edit_object
+    bm=bmesh.from_edit_mesh(obj.data)
+    ring=[e for e in bm.edges if e.select]
+    if not ring:raise ValueError('Loop Cut needs the edge ring to cut')
+    axis='XYZ'.index(args['axis'])
+    half=max(abs(e.verts[0].co[axis]-e.verts[1].co[axis]) for e in ring)/2
+    old=len(bm.verts)
+    result=bpy.ops.mesh.subdivide(number_cuts=int(args.get('number_cuts',1)))
+    if 'FINISHED' not in result:return result
+    bm=bmesh.from_edit_mesh(obj.data);bm.verts.ensure_lookup_table()
+    for f in bm.faces:f.select_set(False)
+    for e in bm.edges:e.select_set(False)
+    for v in bm.verts:v.select_set(v.index>=old)       # the new loop, selected as after Ctrl+R
+    bm.select_flush_mode();bmesh.update_edit_mesh(obj.data)
+    value=[0.,0.,0.];value[axis]=float(args['factor'])*half*fraction
+    return bpy.ops.transform.translate(value=tuple(value),orient_type='GLOBAL')
 
 
 def _capture(obj, target):

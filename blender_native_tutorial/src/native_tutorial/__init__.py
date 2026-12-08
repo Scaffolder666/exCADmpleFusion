@@ -603,6 +603,8 @@ def _draw_teacher_gesture():
         pos=origin.lerp(targets[index],min(1.,segment*1.8))
         click=segment>=.55
         label='Select '+('edge' if first.get('selected_edges') and not first.get('selected_faces') else 'face / region')
+        if step['operator'] in blender_look.HOVER_OPERATORS:
+            pos=rest.lerp(targets[0],min(1.,t*1.8));click=False;label='Hover a side edge'
     elif stage=='OPERATE':
         t=max(0.,min(1.,(frac-.32)/(.79-.32)))
         op=step['operator'];args=step.get('args',{})
@@ -620,6 +622,10 @@ def _draw_teacher_gesture():
             if end is None or (end-start).length<3:pos=start+Vector((t*40,-t*25))
             label={'transform.translate':'Drag / move','transform.rotate':'Drag / rotate','transform.resize':'Drag / scale',
                    'mesh.duplicate_move':'Shift+D / move copy'}[op]
+        elif op=='mesh.loopcut_slide':
+            # Ctrl+R: the new loop appears across the ring, then slides into place.
+            pos=start.lerp(end if end is not None else start,t)
+            label='Slide / loop cut  '+format(float(args['factor'])*t,'.2f')
         elif op=='mesh.intersect_boolean':
             # First the cutter cube is added at its place, then the cut.
             cutter=project(engine.selected_centroid(TEACHER.frame)) if TEACHER.frame.get('selected_faces') else None

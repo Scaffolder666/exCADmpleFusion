@@ -255,6 +255,8 @@ def teacher_value(step, mm=None):
         return 'Cone radius ' + _fmt(a['radius1'], mm)
     if op == 'mesh.intersect_boolean':
         return 'Boolean ' + str(a.get('operation', 'DIFFERENCE')).title()
+    if op == 'mesh.loopcut_slide':
+        return 'Loop Cut, factor ' + format(float(a['factor']), '.2f')
     if op == 'mesh.duplicate_move':
         return 'Shift+D copies'
     return str(step.get('tool') or step.get('title') or 'this step')

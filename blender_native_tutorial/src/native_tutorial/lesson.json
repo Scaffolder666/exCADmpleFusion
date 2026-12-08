@@ -5,6 +5,107 @@
   "unit": "Blender units",
   "steps": [
     {
+      "id": "base-scale",
+      "title": "Flatten the cube into the base",
+      "operator": "transform.resize",
+      "tool": "Scale",
+      "shortcut": "S",
+      "mode": "EDIT_MESH",
+      "select": "all_faces",
+      "args": {
+        "value": [
+          1.65,
+          1.15,
+          0.12
+        ]
+      },
+      "duration": 4,
+      "why": "A wide, low base keeps the stand from tipping and gives the print a large flat contact with the bed.",
+      "why_source": "authored-example",
+      "how": "Select all with A, press S, then S X / S Y / S Z with the factors shown.",
+      "teaching": {
+        "emphasis": "routine",
+        "focus": "overview"
+      },
+      "group": "base"
+    },
+    {
+      "id": "back-cut",
+      "title": "Split the top for the back support",
+      "operator": "mesh.loopcut_slide",
+      "tool": "Loop Cut",
+      "shortcut": "Ctrl+R",
+      "mode": "EDIT_MESH",
+      "select": {
+        "edges_on": [
+          [
+            [
+              -1.65,
+              -1.15,
+              -0.12
+            ],
+            [
+              -1.65,
+              1.15,
+              -0.12
+            ]
+          ],
+          [
+            [
+              -1.65,
+              -1.15,
+              0.12
+            ],
+            [
+              -1.65,
+              1.15,
+              0.12
+            ]
+          ],
+          [
+            [
+              1.65,
+              -1.15,
+              -0.12
+            ],
+            [
+              1.65,
+              1.15,
+              -0.12
+            ]
+          ],
+          [
+            [
+              1.65,
+              -1.15,
+              0.12
+            ],
+            [
+              1.65,
+              1.15,
+              0.12
+            ]
+          ]
+        ]
+      },
+      "args": {
+        "number_cuts": 1,
+        "axis": "Y",
+        "factor": 0.652
+      },
+      "duration": 7,
+      "why": "The top of a cube is one face. Cutting it in two lets the back strip rise into the support while the rest stays flat.",
+      "why_source": "authored-example",
+      "tool_why": "Loop Cut splits the whole base in one move, so the back strip becomes its own face.",
+      "selection_why": "Hover over a side edge that runs front to back; the cut goes across it.",
+      "how": "Press Ctrl+R, hover over a side edge running front to back, click, slide the new loop toward the back and click again.",
+      "teaching": {
+        "emphasis": "key",
+        "focus": "detail"
+      },
+      "group": "back"
+    },
+    {
       "id": "back-extrude",
       "title": "Raise the back support",
       "operator": "mesh.extrude_region_move",
@@ -24,7 +125,8 @@
       "teaching": {
         "emphasis": "key",
         "focus": "overview"
-      }
+      },
+      "group": "back"
     },
     {
       "id": "back-lean",
@@ -50,7 +152,8 @@
       "teaching": {
         "emphasis": "key",
         "focus": "detail"
-      }
+      },
+      "group": "lean"
     },
     {
       "id": "back-bevel",
@@ -74,7 +177,8 @@
         "emphasis": "routine",
         "focus": "detail"
       },
-      "tip": "Scroll the mouse wheel during Ctrl+B to change segments, then set the exact width in Adjust Last Operation."
+      "tip": "Scroll the mouse wheel during Ctrl+B to change segments, then set the exact width in Adjust Last Operation.",
+      "group": "edge"
     },
     {
       "id": "lip-inset",
@@ -97,7 +201,8 @@
         "emphasis": "key",
         "focus": "detail"
       },
-      "tip": "Press I twice to inset faces individually; hold Ctrl while dragging to add depth."
+      "tip": "Press I twice to inset faces individually; hold Ctrl while dragging to add depth.",
+      "group": "lip"
     },
     {
       "id": "lip-extrude",
@@ -119,7 +224,8 @@
       "teaching": {
         "emphasis": "routine",
         "focus": "detail"
-      }
+      },
+      "group": "lip"
     },
     {
       "id": "cable-notch",
@@ -152,7 +258,8 @@
         "emphasis": "key",
         "focus": "detail"
       },
-      "tip": "In Edit Mode the selected faces act as the cutter; the Exact solver is the most reliable on overlapping faces."
+      "tip": "In Edit Mode the selected faces act as the cutter; the Exact solver is the most reliable on overlapping faces.",
+      "group": "notch"
     }
   ],
   "decisions": [
@@ -162,9 +269,21 @@
       "reasoning": "For an assumed single-piece FDM print, a continuous base and rear wall avoid a separate joining operation. The base offers a bed-contact surface; the upright wall grows from it. Actual stability, printability, and minimum thickness still depend on dimensions, material and print settings.",
       "source": "authored-example",
       "step_ids": [
+        "base-scale",
+        "back-cut",
         "back-extrude"
       ],
       "script": [
+        {
+          "step_id": "back-cut",
+          "phase": "WHY",
+          "target": "result",
+          "title": "Two faces on top",
+          "caption": "Now the top is two faces. The back strip can rise into the wall; the front stays flat.",
+          "speech": "Now the top is two faces. The back strip can rise into the wall; the front stays flat.",
+          "speech_short": "Two faces: only the back will rise.",
+          "confirm": true
+        },
         {
           "step_id": "back-extrude",
           "phase": "SELECT",
@@ -306,5 +425,8 @@
       ]
     }
   ],
-  "overview": "A phone stand, printed in one piece on an FDM printer. We'll see how printing shapes its body, lean, edges, lip and cable notch."
+  "overview": "A phone stand, printed in one piece on an FDM printer and built from Blender's default cube. We'll see how printing shapes its body, lean, edges, lip and cable notch.",
+  "base": {
+    "kind": "cube"
+  }
 }

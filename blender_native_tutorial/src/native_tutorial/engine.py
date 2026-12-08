@@ -21,6 +21,10 @@ ALLOWED = {
     'mesh.duplicate_move': {'value'},
     'mesh.subdivide': {'number_cuts'},
     'mesh.intersect_boolean': {'cutter_center','cutter_size','operation'},
+    # Loop Cut and Slide (Ctrl+R) on the selected edge ring (2026-12-08): Blender's
+    # loopcut operators need a viewport region, so the compiler runs the same
+    # cut as native Subdivide on the ring, then slides the new loop with Move.
+    'mesh.loopcut_slide': {'number_cuts','axis','factor'},
 }
 SELECTORS = {'keep', 'linked', 'loose_parts', 'rear_top_face', 'front_top_face', 'highest_edges', 'all_faces', 'all_verts', 'all_edges', 'top_face', 'bottom_face', 'front_face', 'back_face', 'left_face', 'right_face'}
 STAGES = (('TOOL',0.00,0.16),('SELECT',0.16,0.32),('OPERATE',0.32,0.79),
@@ -97,7 +101,8 @@ def validate_spec(data):
 
 LEGACY_REQUIRED={'mesh.extrude_region_move':{'distance'},'mesh.bevel':{'offset'},'mesh.inset':{'thickness'},
                  'transform.translate':{'value'},'transform.rotate':{'angle'},'transform.resize':{'value'},'mesh.duplicate_move':{'value'},
-                 'mesh.subdivide':set(),'mesh.intersect_boolean':{'cutter_center','cutter_size','operation'}}
+                 'mesh.subdivide':set(),'mesh.intersect_boolean':{'cutter_center','cutter_size','operation'},
+                 'mesh.loopcut_slide':{'axis','factor'}}
 
 
 def is_legacy_step(step):
@@ -113,18 +118,19 @@ def _validate_legacy_args(operator,args,ident):
             if len(v)!=3 or any(not _finite(n) or abs(n)>10000 for n in v):
                 raise ValueError(f'Invalid vector for {key}')
         elif isinstance(v,str):
-            if not ((key=='orient_axis' and v in ('X','Y','Z')) or (key=='operation' and v in ('DIFFERENCE','UNION','INTERSECT'))):
+            if not ((key in ('orient_axis','axis') and v in ('X','Y','Z')) or (key=='operation' and v in ('DIFFERENCE','UNION','INTERSECT'))):
                 raise ValueError(f'Invalid string parameter {key}')
         elif not _finite(v) or abs(v)>10000:
             raise ValueError(f'Nonfinite or unsupported parameter {key}')
     required={'mesh.extrude_region_move':{'distance'},'mesh.bevel':{'offset'},'mesh.inset':{'thickness'},
               'transform.translate':{'value'},'transform.rotate':{'angle'},'transform.resize':{'value'},'mesh.duplicate_move':{'value'},
-              'mesh.subdivide':set(),'mesh.intersect_boolean':{'cutter_center','cutter_size','operation'}}[operator]
+              'mesh.subdivide':set(),'mesh.intersect_boolean':{'cutter_center','cutter_size','operation'},
+              'mesh.loopcut_slide':{'axis','factor'}}[operator]
     if not required.issubset(args):raise ValueError('Missing required parameters in '+ident)
     for key,v in args.items():
         if key in ('value','cutter_center','cutter_size') and (not isinstance(v,(list,tuple)) or len(v)!=3):
             raise ValueError('Expected a 3D vector')
-        if key not in ('value','cutter_center','cutter_size','orient_axis','operation') and not _finite(v):
+        if key not in ('value','cutter_center','cutter_size','orient_axis','axis','operation') and not _finite(v):
             raise ValueError('Expected a numeric parameter: '+key)
     if operator=='mesh.intersect_boolean' and (any(n<=0 or n>100 for n in args['cutter_size']) or any(abs(n)>100 for n in args['cutter_center'])):
         raise ValueError('Boolean cutter must have positive bounded dimensions')
@@ -132,6 +138,8 @@ def _validate_legacy_args(operator,args,ident):
         raise ValueError('Bevel segments must be 1–16')
     if 'number_cuts' in args and (type(args['number_cuts']) is not int or not 1<=args['number_cuts']<=4):
         raise ValueError('Subdivide cuts must be 1–4')
+    if operator=='mesh.loopcut_slide' and not -1<=args['factor']<=1:
+        raise ValueError('Loop cut slide factor must be -1..1')
     if operator in ('mesh.bevel','mesh.inset') and args[next(iter(required))]<=0:
         raise ValueError('Bevel/inset size must be positive')
 

@@ -21,6 +21,7 @@ TOOL_COPY={
     'mesh.subdivide':'Divide the selected geometry into smaller elements.',
     'mesh.intersect_boolean':'Combine or cut geometry using the specified Boolean operation.',
     'mesh.duplicate_move':'Copy the selection and move the copy into place.',
+    'mesh.loopcut_slide':'Cut a new edge loop around the faces and slide it into place.',
 }
 
 def presented_beat(step,stage,scripted,first_use=True):

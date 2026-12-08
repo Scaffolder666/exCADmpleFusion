@@ -18,8 +18,12 @@ OPERATOR_TITLES={
     'mesh.subdivide':'Subdivide',
     'mesh.intersect_boolean':'Intersect (Boolean)',
     'mesh.duplicate_move':'Duplicate',
+    'mesh.loopcut_slide':'Loop Cut and Slide',
 }
 SELECT_MODES=('VERT','EDGE','FACE')
+# Tools that pick their target by hovering, in any select mode (Ctrl+R): no
+# select-mode switch and no selecting click is demonstrated (2026-12-08).
+HOVER_OPERATORS=('mesh.loopcut_slide',)
 BOOLEAN_CUTTER_SPLIT=.5  # same split as native_compiler
 SELECT_KEYS={'VERT':'1','EDGE':'2','FACE':'3'}
 SELECT_LABELS={'VERT':'Vertex','EDGE':'Edge','FACE':'Face'}
@@ -85,6 +89,8 @@ def header_text(step,t):
         v=[float(x)*t for x in a['value']];axis=constraint_axis(step)
         if axis:return f"D: {_len(v['XYZ'.index(axis)])} along global {axis}"
         return 'Dx: '+_len(v[0])+'  Dy: '+_len(v[1])+'  Dz: '+_len(v[2])
+    if op=='mesh.loopcut_slide':
+        return f"Number of Cuts: {a.get('number_cuts',1)}   Factor: {float(a['factor'])*t:.4f}"
     if op=='transform.rotate':
         return f"Rot: {math.degrees(float(a['angle'])*t):.2f}°  along global {a.get('orient_axis','Z')}"
     if op=='transform.resize':
@@ -110,6 +116,8 @@ def redo_rows(step):
         return [(k,format(float(v),'g')) for k,v in zip(('Scale X','Y','Z'),a['value'])]
     if op=='mesh.subdivide':
         return [('Number of Cuts',str(a.get('number_cuts',1)))]
+    if op=='mesh.loopcut_slide':
+        return [('Number of Cuts',str(a.get('number_cuts',1))),('Factor',format(float(a['factor']),'.3f'))]
     if op=='mesh.intersect_boolean':
         return [('Operation',str(a.get('operation','DIFFERENCE')).title()),('Solver','Fast' if a.get('solver')=='FLOAT' else 'Exact')]
     return []
@@ -122,6 +130,7 @@ TOOL_TIERS={
     'transform.translate':'basic','transform.rotate':'basic','transform.resize':'basic',
     'mesh.extrude_region_move':'core','mesh.subdivide':'core',
     'mesh.bevel':'advanced','mesh.inset':'advanced','mesh.intersect_boolean':'advanced',
+    'mesh.loopcut_slide':'advanced',
     # Adding a primitive shape (Shift+A) is general modeling knowledge too.
     'mesh.primitive_cube_add':'basic','mesh.primitive_cylinder_add':'basic','mesh.primitive_cone_add':'basic',
     'mesh.duplicate_move':'basic',
@@ -132,6 +141,7 @@ TOOL_TIPS={
     'mesh.inset':'Press I twice to inset faces individually; hold Ctrl while dragging to add depth.',
     'mesh.intersect_boolean':'In Edit Mode the selected faces act as the cutter; the Exact solver is the most reliable on overlapping faces.',
     'mesh.subdivide':'Use Number of Cuts in Adjust Last Operation instead of repeating Subdivide.',
+    'mesh.loopcut_slide':'Scroll before the first click for more cuts; right-click instead of the second click keeps it centred.',
 }
 
 

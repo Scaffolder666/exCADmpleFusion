@@ -15,6 +15,7 @@ TOOL_IDS={
     'transform.translate':'builtin.move',
     'transform.rotate':'builtin.rotate',
     'transform.resize':'builtin.scale',
+    'mesh.loopcut_slide':'builtin.loop_cut',
 }
 AUDIO_TAIL=.4
 
@@ -224,7 +225,7 @@ class Teacher:
             if self.teacher_mode!='EDIT':
                 self.teacher_mode='EDIT';self.mode_switch_key=(p['index'],'TOOL') if p['stage']=='TOOL' else None
             wanted=blender_look.select_mode(step.get('select'))
-            if p['stage']=='SELECT' and wanted!=self.select_mode:
+            if p['stage']=='SELECT' and wanted!=self.select_mode and step['operator'] not in blender_look.HOVER_OPERATORS:
                 self.prev_select_mode=self.select_mode
                 self.select_mode=wanted;self.select_switch_key=key
         self.tool_id=TOOL_IDS.get(step['operator'])
