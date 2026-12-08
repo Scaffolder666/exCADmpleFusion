@@ -19,6 +19,10 @@ OPERATOR_TITLES={
     'mesh.intersect_boolean':'Intersect (Boolean)',
     'mesh.duplicate_move':'Duplicate',
     'mesh.loopcut_slide':'Loop Cut and Slide',
+    'mesh.primitive_cube_add':'Add Cube',
+    'mesh.primitive_cylinder_add':'Add Cylinder',
+    'mesh.primitive_cone_add':'Add Cone',
+    'mesh.primitive_uv_sphere_add':'Add UV Sphere',
 }
 SELECT_MODES=('VERT','EDGE','FACE')
 # Tools that pick their target by hovering, in any select mode (Ctrl+R): no

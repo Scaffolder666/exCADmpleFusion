@@ -175,7 +175,7 @@ class ActionHoldSourceTests(unittest.TestCase):
         self.assertIn("TEACHER.gesture_frozen=S['turn']['frozen']",self.fn['_maybe_action_hold'])
         self.assertIn("TEACHER.gesture_frozen=None",self.fn['_end_turn'])
         self.assertIn("TEACHER.gesture_frozen=None",self.fn['_time_set'])
-        self.assertIn("adapt.holds_at(level,point)",self.fn['_maybe_action_hold'])
+        self.assertIn("adapt.holds_at(level,point,groups)",self.fn["_maybe_action_hold"])
         self.assertIn('adapt.FINE_LEVELS',self.fn['_maybe_action_hold'])
         self.assertIn("needs.insert(0,'mode')",self.fn['_maybe_action_hold'])   # out of Edit Mode: Tab first
     def test_action_turn_never_marks_the_step_built(self):
@@ -323,3 +323,97 @@ class LayoutFallbackSourceTests(unittest.TestCase):
         self.assertIn("press '+key+' on the number row",self.src)
         self.assertIn("if tid and not _ui_exact(('tool',tid)):",self.src)
         self.assertIn("press Shift+A, then Mesh",self.src)
+
+
+OPS=runpy.run_path(str(ROOT/'op_actions.py'))
+
+
+def _cyl_step(rot_axis=None):
+    """A cylinder r=0.5 depth 2 added to a 2-unit cube (teacher frames)."""
+    import math
+    cube=[(x,y,z) for x in (-1,1) for y in (-1,1) for z in (-1,1)]
+    ring=[(.5*math.cos(i*math.tau/8),.5*math.sin(i*math.tau/8)) for i in range(8)]
+    if rot_axis=='X':cyl=[(z,x,y) for x,y in ring for z in (-1,1)]     # lying along X
+    else:cyl=[(x+3,y,z) for x,y in ring for z in (-1,1)]
+    after=cube+cyl
+    faces=[[0,1,3,2]]+[[8+2*i,8+2*((i+1)%8),8+2*((i+1)%8)+1,8+2*i+1] for i in range(8)]
+    return {'operator':'mesh.primitive_cylinder_add','select':'keep',
+            'args':{'radius':.5,'depth':2.,'location':[3,0,0] if rot_axis is None else [0,0,0],'vertices':8},
+            'frames':[{'vertices':cube,'faces':[[0,1,3,2]],'selected_faces':[]},
+                      {'vertices':after,'faces':faces,'selected_faces':list(range(1,9))}]}
+
+
+class OperationActionTests(unittest.TestCase):
+    """The operation itself in single UI actions, teacher first (user request 2026-12-08)."""
+    def test_cylinder_is_add_size_place(self):
+        subs=OPS['sub_actions'](_cyl_step(),22.5)
+        self.assertEqual([s['key'] for s in subs],['add','size','place'])
+        self.assertIn('Shift+A',subs[0]['label']);self.assertEqual(subs[1]['anchor'],'redo')
+        self.assertIn('Radius 0.5',subs[1]['label']);self.assertIn('Vertices 8',subs[1]['label'])
+        self.assertIn('Location X 3',subs[2]['label'])
+        self.assertTrue(subs[0]['say'].startswith('I add a cylinder'))   # the teacher's voice first
+        self.assertTrue(subs[0]['you'].startswith('Your turn:'))
+    def test_lying_cylinder_gets_a_rotation(self):
+        subs=OPS['sub_actions'](_cyl_step('X'))
+        self.assertEqual([s['key'] for s in subs],['add','size','turn','place'])
+        self.assertIn('Rotation Y 90°',subs[2]['label'])
+    def test_boolean_menu_then_operation_only_when_not_default(self):
+        st={'operator':'mesh.intersect_boolean','args':{'operation':'UNION'},'frames':[{'vertices':[(0,0,0)],'faces':[]}]}
+        self.assertEqual([s['key'] for s in OPS['sub_actions'](st)],['boolean','operation'])
+        st['args']['operation']='DIFFERENCE'
+        self.assertEqual([s['key'] for s in OPS['sub_actions'](st)],['boolean'])
+        st['args']['cutter_size']=[1,1,1]          # the shorthand Boolean keeps its own demonstration
+        self.assertEqual(OPS['sub_actions'](st),[])
+    def test_typed_scale_and_move_one_axis_at_a_time(self):
+        f=[{'vertices':[(0,0,0),(1,1,1)],'faces':[]}]
+        sc=OPS['sub_actions']({'operator':'transform.resize','args':{'value':[2,1,.5]},'frames':f})
+        self.assertEqual([s['key'] for s in sc],['scale_x','scale_z']);self.assertEqual(sc[0]['label'],'S   X   2   Enter')
+        mv=OPS['sub_actions']({'operator':'transform.translate','args':{'value':[0,0,.3]},'frames':f})
+        self.assertEqual([s['label'] for s in mv],['G   Z   0.3   Enter'])
+        du=OPS['sub_actions']({'operator':'mesh.duplicate_move','args':{'value':[1,0,0]},'frames':f})
+        self.assertEqual([s['key'] for s in du],['duplicate','move_x'])
+    def test_drags_stay_one_action(self):
+        f=[{'vertices':[(0,0,0)],'faces':[]}]
+        for op in ('mesh.extrude_region_move','mesh.bevel','mesh.inset','mesh.loopcut_slide'):
+            self.assertEqual(OPS['sub_actions']({'operator':op,'args':{},'frames':f}),[],op)
+    def test_checks_read_the_learner_mesh(self):
+        c=OPS['check'];ref={'count':8,'sig':1,'lo':[-1,-1,-1],'hi':[1,1,1],'sel_lo':[-1,-1,-1],'sel_hi':[1,1,1]}
+        self.assertTrue(c({'type':'count_up'},ref,dict(ref,count=24),2.))
+        self.assertFalse(c({'type':'count_up'},ref,ref,2.))
+        now=dict(ref,count=24,sel_lo=[2.5,-.5,-1],sel_hi=[3.5,.5,1])
+        self.assertTrue(c({'type':'sel_dims_sorted','dims':[2,1,1]},ref,now,2.))
+        self.assertFalse(c({'type':'sel_dims','dims':[2,1,1]},ref,now,2.))     # not turned yet
+        self.assertTrue(c({'type':'sel_centre','centre':[3,0,0]},ref,now,2.))
+        self.assertFalse(c({'type':'sel_centre','centre':[0,0,0]},ref,now,2.))
+        self.assertTrue(c({'type':'axis_factor','axis':0,'value':2.},ref,dict(ref,sel_lo=[-2,-1,-1],sel_hi=[2,1,1]),2.))
+        self.assertTrue(c({'type':'axis_move','axis':2,'value':.5},ref,dict(ref,sel_lo=[-1,-1,-.5],sel_hi=[1,1,1.5]),2.))
+        self.assertTrue(c({'type':'changed'},ref,dict(ref,sig=2),2.))
+    def test_pair_level_merges_typed_values(self):
+        subs=OPS['sub_actions'](_cyl_step('X'))
+        g=OPS['pair_groups'](subs);self.assertEqual(g,[('add',),('size','turn','place')])
+        h=A['holds_at']
+        self.assertEqual((h('PAIR','add',g),h('PAIR','size',g),h('PAIR','place',g)),(('add',),(),('size','turn','place')))
+        self.assertEqual(h('ACTION','size',g),('size',))
+
+
+class TeacherFirstSourceTests(unittest.TestCase):
+    """Every hold: the teacher shows and explains, then 'Your turn' (user request 2026-12-08)."""
+    @classmethod
+    def setUpClass(cls):
+        tree=ast.parse((ROOT/'__init__.py').read_text(encoding='utf8'))
+        cls.fn={n.name:ast.unparse(n) for n in tree.body if isinstance(n,ast.FunctionDef)}
+    def test_hold_starts_with_the_teacher(self):
+        self.assertIn("'phase': 'show'",self.fn['_maybe_action_hold'])
+        self.assertIn("_you_line(pos['step'], needs)",self.fn['_maybe_action_hold'])
+        self.assertIn("turn['phase'] = 'you'",self.fn['_action_tick'])
+        self.assertIn("text_override=turn['you']",self.fn['_action_tick'])
+    def test_card_and_spotlight_follow_the_phase(self):
+        self.assertIn("'Watch' if turn.get('phase') == 'show' else 'Now you'",self.fn['_draw_turn_card'])
+        self.assertIn("get('phase') == 'show'",self.fn['_spotlight_on'])
+    def test_explanations_in_the_teachers_voice(self):
+        src=self.fn['_action_explain']
+        for s in ("I press Tab","I pick ","I switch to ","I press A","I click the "):self.assertIn(s,src)
+    def test_operation_actions_are_held(self):
+        self.assertIn('_op_points(pos)',self.fn['_maybe_action_hold'])
+        self.assertIn('_sub_done(index, action)',self.fn['_action_done'])
+        self.assertIn("'HUD'",(ROOT/'__init__.py').read_text(encoding='utf8'))

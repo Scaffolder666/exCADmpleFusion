@@ -57,13 +57,19 @@ def turn_level(level):
     return 'STEP' if level in FINE_LEVELS else level
 
 
-def holds_at(level,point):
+def holds_at(level,point,groups=()):
     """The actions the learner does at this hold point of a step's
-    demonstration ('mode', 'tool', 'selectmode', 'select'), by turn size.
+    demonstration ('mode', 'tool', 'selectmode', 'select', or one of the
+    operation's own actions, op_actions), by turn size.
     ACTION: each alone; PAIR: mode + tool after the tool, select mode +
-    selection after the selection; coarser levels: none (one turn at the end)."""
+    selection after the selection, and the operation's actions in `groups`
+    (its menu action alone, its typed values together) after the group's last;
+    coarser levels: none (one turn at the end)."""
     if level=='ACTION':return (point,)
-    if level=='PAIR':return {'tool':('mode','tool'),'select':('selectmode','select')}.get(point,())
+    if level=='PAIR':
+        for g in groups:
+            if point in g:return tuple(g) if point==g[-1] else ()
+        return {'tool':('mode','tool'),'select':('selectmode','select')}.get(point,())
     return ()
 
 

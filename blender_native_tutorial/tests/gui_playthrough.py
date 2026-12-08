@@ -36,6 +36,39 @@ def view3d():
     return win, area, next(r for r in area.regions if r.type == 'WINDOW')
 
 
+SUB_DOABLE = ('add', 'size', 'turn', 'place', 'boolean', 'duplicate', 'scale', 'scale_x', 'scale_y', 'scale_z', 'move_x', 'move_y', 'move_z')
+
+
+def do_sub(nt, step, need, obj):
+    """This simulated learner does one operation action (op_actions) with
+    ordinary operators, as a person would with the keys or the panel."""
+    import bmesh, math
+    a = step.get('args') or {};op = step['operator']
+    def sel_box():
+        bm = bmesh.from_edit_mesh(obj.data);ps = [v.co for v in bm.verts if v.select]
+        return [min(p[i] for p in ps) for i in range(3)], [max(p[i] for p in ps) for i in range(3)]
+    sub = nt._sub(step, need)
+    if need == 'add':
+        getattr(bpy.ops.mesh, op.split('.')[1])(**({'vertices': int(a['vertices'])} if 'vertices' in a else {}))
+    elif need == 'size':
+        lo, hi = sel_box();base = nt.op_actions._default_dims(op, a)
+        bpy.ops.transform.resize(value=[b/max(h-l, 1e-9) for b, l, h in zip(base, lo, hi)])
+    elif need == 'turn':
+        axis = sub['fields'][0][0][-1];bpy.ops.transform.rotate(value=math.pi/2, orient_axis=axis)
+    elif need == 'place':
+        lo, hi = sel_box();bpy.ops.transform.translate(value=[c-(l+h)/2 for c, l, h in zip(sub['check']['centre'], lo, hi)])
+    elif need == 'boolean':
+        bpy.ops.mesh.intersect_boolean(operation=a.get('operation', 'DIFFERENCE'), solver=a.get('solver', 'EXACT'))
+    elif need == 'duplicate':
+        bpy.ops.mesh.duplicate()
+    elif need.startswith('scale'):
+        v = [1., 1., 1.];c = sub['check'];v[c['axis']] = c['value']
+        if need == 'scale':v = [c['value']]*3
+        bpy.ops.transform.resize(value=v)
+    elif need.startswith('move_'):
+        v = [0., 0., 0.];c = sub['check'];v[c['axis']] = c['value'];bpy.ops.transform.translate(value=v)
+
+
 def step():
     try:
         nt = importlib.import_module(NAME);S = nt.S
@@ -101,10 +134,23 @@ def step():
                 mesh = bpy.data.meshes.new('learner ahead');mesh.from_pydata(frame['vertices'], [], frame['faces']);mesh.update()
                 obj.data = mesh;return .3
             if state.get('ahead') == turn['first']:return .3
+            # The teacher shows and explains first; this learner waits for "Your turn" (2026-12-08).
+            if turn.get('phase') == 'show':
+                if turn['ok_at']:return finish(False, 'hold ended while the teacher was still showing')
+                return .3
+            if acts.get('you') != key:
+                acts['you'] = key;state['you'] = state.get('you', 0)+1;log('  your turn:', turn.get('you'))
             step = S['lesson']['steps'][turn['first']]
             need = next((it['key'] for it in turn.get('checklist') or () if not it['done']), turn['needs'][0])
             if turn['ok_at']:
                 acts['done'].update(turn['needs']);return .3
+            if acts.get('did_need') != need and need in SUB_DOABLE:
+                acts['did'] = time.monotonic();acts['did_need'] = need
+                with bpy.context.temp_override(window=win, area=area, region=region):
+                    obj = win.view_layer.objects.active
+                    if obj.mode != 'EDIT':bpy.ops.object.mode_set(mode='EDIT')
+                    do_sub(nt, step, need, obj)
+                return .3
             if acts.get('did_need') != need and need in ('mode', 'tool', 'selectmode') or (need == 'select' and str(step.get('select')).startswith('all_')):
                 acts['did'] = time.monotonic();acts['did_need'] = need
                 with bpy.context.temp_override(window=win, area=area, region=region):
@@ -160,7 +206,10 @@ def step():
             if not state.get('started'):return finish(False, 'no start turn')
             if state.get('ahead') is None:return finish(False, 'the learner-ahead case never ran')
             got = state.get('actions', {}).get('done', set())
-            if not {'mode', 'tool', 'selectmode'} <= got:return finish(False, 'action holds ticked only %s'%sorted(got))
+            want = {'mode', 'tool', 'selectmode'} if ENTRY == 'demo-phone-stand' else {'mode'}
+            want |= set(filter(None, os.environ.get('EXCAM_TEST_SUBS', '').split(',')))     # operation actions that must have been held
+            if not want <= got:return finish(False, 'action holds ticked only %s'%sorted(got))
+            if not state.get('you'):return finish(False, 'no "Your turn" after the teacher showed an action')
             log('action holds ticked:', sorted(got))
             return finish(True, 'stops %d, tips %d, turns %d, cues %d, %.0fs'%(state['next'], state['tips'], state.get('turns', 0), len(state['seen']), t))
         # Longer computed lessons get proportionally more time (3x playback plus stops).

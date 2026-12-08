@@ -225,7 +225,8 @@ class GenerationPromptTests(unittest.TestCase):
                      'DESIGNER VOICE','Never invent intent','plain words',
                      'TWO LENGTHS','speech_short','replays a turn',
                      'KEY GEOMETRY','flagged true','assumes 3D printing','Use only the numbers given in key_geometry',
-                     'shows WHERE each control is','cannot be sure of the learner','never describe screen positions'):
+                     'shows WHERE each control is','cannot be sure of the learner','never describe screen positions',
+                     'the teacher first shows it','Adjust Last Operation panel','one axis and a typed number','(1–80','the learner types these numbers'):
             self.assertIn(rule,src,rule)
     def test_concept_picture_only_on_request(self):
         src=(ROOT/'__init__.py').read_text(encoding='utf8')
