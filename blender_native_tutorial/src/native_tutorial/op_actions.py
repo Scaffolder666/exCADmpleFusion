@@ -21,8 +21,8 @@ ADD_KINDS={'mesh.primitive_cube_add':'Cube','mesh.primitive_cylinder_add':'Cylin
            'mesh.primitive_cone_add':'Cone','mesh.primitive_uv_sphere_add':'UV Sphere'}
 PANEL_ACTIONS=('size','turn','place','operation')     # done in the Adjust Last Operation panel
 REDO_ANCHOR='redo'
-TOL_REL=.06          # sizes and factors: 6 %
-TOL_SPAN=.03         # positions: 3 % of the model's size
+TOL_REL=.02          # sizes and factors: 2 % (typed numbers, 4 significant digits)
+TOL_SPAN=.005        # positions: 0.5 % of the model's size (a cutter 2 mm off can miss the wall)
 
 
 def _num(v):
@@ -215,9 +215,9 @@ def check(spec,ref,now,teacher_span):
     if now.get('sel_lo') is None:return False
     dims=[(h-l)*k for l,h in zip(now['sel_lo'],now['sel_hi'])]
     if t=='sel_dims_sorted':
-        return all(abs(a-b)<=TOL_REL*max(b,1e-9)+.01*teacher_span for a,b in zip(sorted(dims),sorted(spec['dims'])))
+        return all(abs(a-b)<=TOL_REL*max(b,1e-9)+.002*teacher_span for a,b in zip(sorted(dims),sorted(spec['dims'])))
     if t=='sel_dims':
-        return all(abs(a-b)<=TOL_REL*max(b,1e-9)+.01*teacher_span for a,b in zip(dims,spec['dims']))
+        return all(abs(a-b)<=TOL_REL*max(b,1e-9)+.002*teacher_span for a,b in zip(dims,spec['dims']))
     if t=='sel_centre':
         # the learner's origin-relative position, in the teacher's units
         c=[(l+h)/2*k for l,h in zip(now['sel_lo'],now['sel_hi'])]

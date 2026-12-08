@@ -431,3 +431,13 @@ class AheadNeedsOperationActionsTests(unittest.TestCase):
         tree=ast.parse((ROOT/'__init__.py').read_text(encoding='utf8'))
         fn={n.name:ast.unparse(n) for n in tree.body if isinstance(n,ast.FunctionDef)}['_learner_ahead']
         self.assertIn("_sub_done(index, sub['key'])",fn)
+
+
+class TypedToleranceTests(unittest.TestCase):
+    def test_a_cutter_two_mm_low_is_not_placed(self):
+        # 64-step enclosure (2026-12-08): Z 0 instead of 0.0833 (≈1.9 mm) left the cavity closed.
+        ref={'count':16,'sig':1,'lo':[-2,-1.33,-.67],'hi':[2,1.33,.67],'sel_lo':None,'sel_hi':None}
+        now=dict(ref,sel_lo=[-.5,-.5,-.5],sel_hi=[.5,.5,.5])
+        self.assertFalse(OPS['check']({'type':'sel_centre','centre':[0,0,.0833]},ref,now,4.))
+        now=dict(ref,sel_lo=[-.5,-.5,-.4167],sel_hi=[.5,.5,.5833])
+        self.assertTrue(OPS['check']({'type':'sel_centre','centre':[0,0,.0833]},ref,now,4.))
