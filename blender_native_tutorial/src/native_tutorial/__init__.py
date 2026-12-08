@@ -1211,6 +1211,9 @@ def _learner_ahead(index,now):
     try:state=_check_turn(index,index)[0]
     except Exception:return False
     if state!='match':return False
+    # A part added inside the model (a cutter) is invisible to the shape check:
+    # the operation's own actions must be done too (found in the 64-step enclosure, 2026-12-08).
+    if not all(_sub_done(index,sub['key']) for sub in _subs(S['lesson']['steps'][index]) if sub['check']['type']!='match'):return False
     if S.get('turn') and S['turn'].get('action'):S['turn']=None
     TEACHER.gesture_frozen=None
     pr=_practice();old=pr['level']

@@ -424,3 +424,10 @@ class OpPointTimingTests(unittest.TestCase):
         src=(ROOT/'__init__.py').read_text(encoding='utf8')
         self.assertIn("S['elapsed']=_stop_at_op_point(old,engine.advance_with_voice(",src)
         self.assertIn("if (old['index'],sub['key']) not in held and S['elapsed']<at<new:return at",src)
+
+
+class AheadNeedsOperationActionsTests(unittest.TestCase):
+    def test_hidden_cutter_does_not_pass_early(self):
+        tree=ast.parse((ROOT/'__init__.py').read_text(encoding='utf8'))
+        fn={n.name:ast.unparse(n) for n in tree.body if isinstance(n,ast.FunctionDef)}['_learner_ahead']
+        self.assertIn("_sub_done(index, sub['key'])",fn)
