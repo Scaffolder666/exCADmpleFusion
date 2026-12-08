@@ -10,7 +10,7 @@ SPEEDS = (.25, .5, .75, 1., 1.25, 1.5, 2., 3.)
 # Every visible word serves the research thesis (wording audit 2026-12-06).
 # Two modes (user decision 2026-12-06): Watch (teacher plays through) and
 # Practice (take turns; the granularity is fixed by design at one feature).
-FOLLOW_LABELS = {'FREE': 'Watch', 'FEATURE': 'Practice'}
+FOLLOW_LABELS = {}     # Watch | Practice removed (2026-12-08): Practice only
 REASON_SOURCES = {'ai-inferred': 'Inferred by AI from the shape', 'context-supported': 'From your design notes',
                   'author-written': 'Written by the tutorial author', 'authored-example': 'Written by the tutorial author'}
 # Timeline-card palette in the spirit of History in Motion: one outline colour
@@ -128,7 +128,7 @@ class PlayerHUD:
         active=state.get('index',0)+1
         # Vertical history timeline of design decisions.
         list_top=row-12
-        bottom_area=146+(22 if state.get('error') else 0)
+        bottom_area=106+(22 if state.get('error') else 0)   # no mode row (Practice only, 2026-12-08)
         reason_min=126
         pitch=86
         room=list_top-(y+bottom_area+reason_min)
@@ -212,12 +212,8 @@ class PlayerHUD:
         # speed slider: generic media controls serve no research claim (2026-12-06).
         elapsed=state.get('elapsed',0.)
         total=max(.001,state.get('total',0.))
-        # Mode switch: Watch | Practice (user decision 2026-12-06).
-        labels=state.get('follow_labels') or FOLLOW_LABELS
-        level=state.get('follow_level','FEATURE')
-        pw=(w-28-6)/2
-        for k,key in enumerate(FOLLOW_LABELS):
-            add(labels.get(key,key.title()),(x+14+k*(pw+6),y+100,pw,30),'FOLLOW',key,selected=key==level,enabled=ready,role='pill')
+        # No mode switch: Practice is the only mode (user decision 2026-12-08,
+        # replacing Watch | Practice); the teacher always waits for the learner.
         add('',(x+14,y+72,w-28,13),'SEEK',clamp(elapsed/total,0,1))
         add('↓',(x+12,y+12,d,d),'NEXT',enabled=ready,role='round_dark')
         add('◎  Teacher view',(x+12+d+10,y+19,128,30),'TEACHER_VIEW',enabled=ready,role='pill')

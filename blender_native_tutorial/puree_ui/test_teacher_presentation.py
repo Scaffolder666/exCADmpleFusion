@@ -441,7 +441,7 @@ class NoStopsAndHideTests(unittest.TestCase):
         self.fns={n.name:ast.unparse(n) for n in tree.body if isinstance(n,ast.FunctionDef)}
     def test_wiring(self):
         self.assertIn('_free()',self.fns['_maybe_start_turn']);self.assertIn('_free()',self.fns['_start_turn'])
-        self.assertIn("S.get('follow_level') == 'FREE'",self.fns['_free'])
+        self.assertIn('return False',self.fns['_free'])      # Practice only (2026-12-08)
         self.assertIn("S.get('callouts_hidden')",self.fns['_draw_turn_callouts'])
         self.assertIn("'CALLOUTS_HIDE'",self.fns['_draw_turn_callouts'])
         self.assertNotIn('_assist',''.join(self.fns.values()))

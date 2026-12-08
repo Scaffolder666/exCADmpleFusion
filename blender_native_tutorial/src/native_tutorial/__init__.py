@@ -1739,10 +1739,6 @@ def _hud_action(context,area,region,action,value):
             _turn_action(action)
         elif action=='CALLOUTS_HIDE':
             S['callouts_hidden']=True       # the learner closed the checklist (×) for this session
-        elif action=='FOLLOW' and value in FOLLOW_LABELS:   # Watch (FREE) or Practice (FEATURE)
-            S['follow_level']=value
-            if S.get('turn'):    # re-cut the current turn at the new size
-                S['turn']=None;S['turn_passed']=None
         elif action=='TEACHER_VIEW':
             _teacher_view(area)
         elif action=='SPEED_SET':
@@ -2010,8 +2006,9 @@ DEMO_ALPHA=.85       # while the teacher models it is nearly solid; on the learn
 
 
 def _free():
-    """Watch mode (freeform): the teacher plays through without turns."""
-    return S.get('follow_level')=='FREE'
+    """Watch mode was removed (user decision 2026-12-08): Practice is the only
+    mode, so the teacher never plays through without turns."""
+    return False
 
 
 def _trace_alpha():
