@@ -1,5 +1,8 @@
 # exCAMple — Fabrication-aware interactive CAD tutorials
 
+git pull
+python3 blender_native_tutorial/puree_ui/build_native.py --install
+
 **Current implementation: Blender-native v1.16.1** · branch `blender-puree-ui`
 (historical name only; Puree is no longer a runtime dependency).
 
