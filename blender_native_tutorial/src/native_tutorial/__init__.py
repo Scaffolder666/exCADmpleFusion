@@ -1100,69 +1100,70 @@ ACTION_ANCHORS={'mode':'mode','selectmode':'selectmode','select':'model'}
 def _action_text(step,action):
     sub=_sub(step,action)
     if sub:return sub['label']
-    if action=='mode':return 'Tab  ·  Edit Mode'
+    if action=='mode':return 'Mode menu  ▸  Edit Mode'
     if action=='tool':return (step.get('tool') or 'Tool')+'  ·  in the toolbar'
     if action=='selectmode':
         m=blender_look.select_mode(step.get('select'))
-        return blender_look.SELECT_KEYS[m]+'  ·  '+blender_look.SELECT_LABELS[m]+' select'
-    if step.get('select') in ('all_faces','all_edges','all_verts'):return 'A  ·  Select all'
+        return blender_look.SELECT_LABELS[m]+' select  ·  at the top'
+    if step.get('select') in ('all_faces','all_edges','all_verts'):return 'Select  ▸  All'
     t=turn_check.selection_target(step)
     return 'Click the flashing '+((t['kind'][:-1]) if t else 'part')
 
 
 def _action_explain(step,action,first):
-    """What the teacher just did and why, in the teacher's voice, spoken and
-    shown while the learner watches (user request 2026-12-08: the teacher
-    first, then the learner's turn). Full the first time each action is held;
-    one short line afterwards. The learner's own instruction is _you_line."""
+    """What the teacher does and why, in the teacher's voice, said while the
+    hand does it (user script review 2026-12-10: like a person, no key lists;
+    a concept in full the first time, shorter later with "Tell me more").
+    The learner's own instruction is _you_line."""
     sub=_sub(step,action)
     if sub:return sub['say'] if first else sub['again']
     if action=='mode':
-        return ('I press Tab to go into Edit Mode: there we can change faces and edges, not only move the whole object.'
-                if first else 'Tab into Edit Mode again.')
+        return ('Edit Mode lets us change the shape itself: its points, edges and faces. I switch to Edit Mode up here.'
+                if first else 'Back to Edit Mode.')
     if action=='tool':
         name=step.get('tool') or blender_look.OPERATOR_TITLES.get(step.get('operator'),'the tool')
-        return ('I pick '+name+' in the toolbar on the left: it is the tool for this step.'
-                if first else 'I pick '+name+' in the toolbar.')
+        intro=str(step.get('tool_intro') or '').strip()
+        return ((intro+' ' if intro else '')+'I click '+name+' in the toolbar on the left.') if first else 'I click '+name+' in the toolbar.'
     if action=='selectmode':
         m=blender_look.select_mode(step.get('select'));label=blender_look.SELECT_LABELS[m]
-        kind={'VERT':'vertices','EDGE':'edges','FACE':'faces'}[m]
-        return ('I switch to '+label+' select, so a click picks whole '+kind+'; this step works on '+kind+'.'
-                if first else label+' select: this step works on '+kind+'.')
+        kind={'VERT':'points','EDGE':'edges','FACE':'whole faces'}[m]
+        return ('Up here you choose what a click picks: a point, an edge, or a whole face. We want to change '+kind+', so I click '+label+'.'
+                if first else 'This time we need '+kind+', so I click '+label+'.')
+    said=str(step.get('select_say') or '').strip()
+    if said:return said
     if step.get('select') in ('all_faces','all_edges','all_verts'):
-        return 'I press A to select everything: this step changes the whole shape.'
+        return 'I select all of it, so the whole shape changes. Everything turns orange.'
     t=turn_check.selection_target(step)
     kind=t['kind'] if t else 'parts';one=kind[:-1];n=len(t['mids']) if t else 1
-    more=' With Shift held I add the other '+str(n-1)+'.' if n>1 else ''
-    return ('With the tool active, a click selects. I click the '+one+' that changes: only selected parts change in this step.'+more
-            if first else 'I click the '+one+(', then Shift-click the others.' if n>1 else '.'))
+    return 'I click the '+one+' that changes'+(', then hold Shift and click the others.' if n>1 else '.')
 
 
 def _you_do(step,action):
-    """The learner's instruction for one action, without 'Your turn:'."""
+    """The learner's instruction for one action: plain words, no 'Your turn'
+    (user feedback 2026-12-10); the mouse first, keys only as an aside."""
     sub=_sub(step,action)
     if sub:return sub['you'].replace('Your turn: ','').rstrip('.')
-    if action=='mode':return 'press Tab to go into Edit Mode'
+    if action=='mode':return 'switch to Edit Mode in the menu at the top left'
     if action=='tool':
         name=step.get('tool') or blender_look.OPERATOR_TITLES.get(step.get('operator'),'the tool')
         tid=teacher.TOOL_IDS.get(step.get('operator'))
         if tid and not _ui_exact(('tool',tid)):
-            return 'in the toolbar on the left, choose '+name+' (hold the pointer over a button to see its name)'
-        return 'in the toolbar on the left, click '+name+' (the yellow-framed button)'
+            return 'click '+name+' in the toolbar on the left (hold the pointer over a button to see its name)'
+        return 'click '+name+' in the toolbar on the left'
     if action=='selectmode':
         m=blender_look.select_mode(step.get('select'));label=blender_look.SELECT_LABELS[m]
-        key={'VERT':'1','EDGE':'2','FACE':'3'}[m]
-        if not _ui_exact('selectmode'):
-            return 'press '+key+' on the number row to select '+{'VERT':'vertices','EDGE':'edges','FACE':'faces'}[m]
-        return 'press '+key+' (or click the yellow-framed '+label+' button) to select '+{'VERT':'vertices','EDGE':'edges','FACE':'faces'}[m]
-    if step.get('select') in ('all_faces','all_edges','all_verts'):return 'press A to select everything'
+        if not _ui_exact('selectmode'):   # no shortcut fallback (user 2026-12-10): say where the buttons are
+            return 'click the '+label+' button: the three small buttons at the top, next to the Edit Mode menu'
+        return 'click the '+label+' button at the top'
+    if step.get('select') in ('all_faces','all_edges','all_verts'):return 'select everything: Select, then All, in the menu at the top'
     t=turn_check.selection_target(step)
     kind=t['kind'] if t else 'parts';one=kind[:-1];n=len(t['mids']) if t else 1
-    return 'click the flashing '+one+(', then Shift-click the others' if n>1 else '')
+    return 'click the flashing '+one+(', then hold Shift and click the others' if n>1 else '')
 
 
 def _you_line(step,needs):
-    return 'Your turn: '+'; then '.join(_you_do(step,a) for a in needs)+'.'
+    parts=[_you_do(step,a) for a in needs]
+    return ' Then '.join(p[:1].upper()+p[1:]+'.' for p in parts)
 
 
 def _action_anchor(step,action):
@@ -1235,12 +1236,20 @@ def _step_intro(pos,now):
         if TEACHER.voice_pending():TEACHER.gesture_since=now;return True   # wait for the last sentence
         S['intro_done']=i;S['intro_speaking']=True
         TEACHER.narrate({'index':('intro',i),'stage':'TOOL'},float(bpy.context.window_manager.excadmple_speed),
-                        S['lesson'],text_override=('Let’s start. ' if i==0 else 'Next, ')+_step_label(i).replace('  ·  ',': ')+'.')
+                        S['lesson'],text_override=_step_intro_text(i))
     if S.get('intro_speaking'):
         if TEACHER.voice_pending():
             TEACHER.gesture_since=now;S['last_tick']=now;return True    # the hand starts after the sentence
         S['intro_speaking']=False;TEACHER.gesture_since=now
     return False
+
+
+def _step_intro_text(i):
+    """Said before a step is shown: the reason first, like a person ("So the
+    stand won't tip over, it needs a wide, low base, like this."), from the
+    step's `intro`; else its title (user script review 2026-12-10)."""
+    st=S['lesson']['steps'][i]
+    return str(st.get('intro') or '').strip() or _step_label(i)+'.'
 
 
 def _draw_step_banner():
@@ -1282,9 +1291,15 @@ def _maybe_action_hold(pos,now,late=False):
         if TEACHER.voice_pending():held.discard(key);return True    # never cut a sentence: hold once it ends
         said=S.setdefault('explained',set())
         op=pos['step'].get('operator')
-        said_key=lambda a:(op,a) if _sub(pos['step'],a) else a      # an operation's actions: explained in full once per operation
-        explain=' '.join(_action_explain(pos['step'],a,said_key(a) not in said) for a in needs);said.update(said_key(a) for a in needs)
-        S['turn']={'explain':explain,'you':_you_line(pos['step'],needs),'phase':'show',
+        # Explained in full once per concept: an operation's own actions per operation,
+        # a tool per tool, the select modes once; later shorter, with "Tell me more"
+        # (user feedback 2026-12-10); a replay explains in full again.
+        said_key=lambda a:(op,a) if (_sub(pos['step'],a) or a=='tool') else a
+        full=lambda a:said_key(a) not in said or S.get('replay_full')==pos['index']
+        explain=' '.join(_action_explain(pos['step'],a,full(a)) for a in needs)
+        more=' '.join(_action_explain(pos['step'],a,True) for a in needs if not full(a))
+        said.update(said_key(a) for a in needs)
+        S['turn']={'explain':explain,'more':more if more and more!=explain else '','you':_you_line(pos['step'],needs),'phase':'show',
                    'goal':_step_goal(pos['index']),'first':pos['index'],'last':pos['index'],'action':point,'needs':needs,'since':now,'ok_at':None,
                    'next_check':now,'state':'waiting','level':level,'gesture_key':TEACHER.gesture_key,
                    'frozen':TEACHER.gesture_progress()*TEACHER.gesture_duration(),'verts':_learner_vert_count()}
@@ -1420,9 +1435,8 @@ def _start_explain(state):
     there, we simply start shaping it."""
     base=_base_kind()
     if state=='match':
-        return (f'Blender already gives us a {base}, so we will start from it and change its shape step by step.'
-                if base=='cube' else f'Good, we already have a {base}. We will change its shape step by step.')
-    how='' if _ui_exact('add') else f' With the pointer over the view, press Shift+A, then Mesh, then {base.title()}.'
+        return f'Let’s start from the {base}.'      # user script review 2026-12-10
+    how='' if _ui_exact('add') else f' Open Add in the menu bar at the top of the view, then Mesh, then {base.title()}.'
     if state=='start_add':return f'First we need a {base} to start from.'+how
     return f'First we need a {base} to start from: delete the shape that is already there, then add a {base}.'+how
 
@@ -1546,9 +1560,18 @@ def _turn_action(action):
         if adapt.demoted(old,pr['level']):S['callouts_hidden']=False
         _time_set(engine.step_start(S['lesson'],turn['first']))
         S['replay_detail']=True       # a replayed turn is always explained in full
+        S['replay_full']=turn['first']   # every action of the replayed step, with its concepts (2026-12-10)
         _play()
     elif action=='TURN_WHY':
         turn['why']=not turn.get('why')
+    elif action=='TURN_MORE':
+        # A concept already taught earlier in the lesson, shown and spoken again
+        # only when asked (user feedback 2026-12-10: "Tell me more").
+        turn['more_open']=not turn.get('more_open')
+        if turn['more_open']:
+            TEACHER.stop_voice();TEACHER.said.discard(('more',turn['first'],turn.get('action'))) if hasattr(TEACHER,'said') else None
+            TEACHER.narrate({'index':('more',turn['first'],turn.get('action')),'stage':'MORE'},
+                            float(bpy.context.window_manager.excadmple_speed),S['lesson'],text_override=turn['more'])
     elif action=='TURN_SKIP':
         _end_turn('pass' if turn['ok_at'] else 'skip',time.monotonic())   # 'Next ›' after a match is a pass
         S['playing']=True;S['last_tick']=time.monotonic()
@@ -1643,17 +1666,15 @@ def _check_turn(first,last):
 
 
 def _step_label(index):
-    """'Step 2 of 8 · Split the top for the back support' (the step's own title)."""
-    steps=S['lesson']['steps'];st=steps[index]
-    return f'Step {index+1} of {len(steps)}  ·  '+str(st.get('title') or st.get('tool') or 'Next operation')
+    """The step's own name ('Make a wide, low base'); no 'Step 2 of 8' (user feedback 2026-12-10)."""
+    st=S['lesson']['steps'][index]
+    return str(st.get('title') or st.get('tool') or 'Next operation')
 
 
 def _turn_label(turn):
     if turn['first']==START:
         return 'Let’s start: '+str(S['lesson'].get('title') or 'the model').lower()
-    if turn['first']==turn['last']:return _step_label(turn['first'])
-    steps=S['lesson']['steps']
-    return f'Steps {turn["first"]+1}–{turn["last"]+1} of {len(steps)}  ·  '+str(steps[turn['last']].get('title') or '')
+    return _step_label(turn['last'])
 
 
 def _turn_text(turn):
@@ -1679,8 +1700,8 @@ _SELECT_CACHE={}
 TURN_STATUS={'waiting':'','missing':'Blue part not there yet','shape':'Differs from the teacher’s  ·  keep going or Ctrl+Z',
              'bigger':'Much bigger than the teacher’s','smaller':'Much smaller than the teacher’s',
              'no_mesh':'Select your mesh','error':'Could not compare',
-             'start_mode':'Tab back to Object Mode','start_delete':'Delete the existing shape:  X  ▸  Delete',
-             'start_add':'Add it:  Shift+A  ▸  Mesh  ▸  {base}'}
+             'start_mode':'Back to Object Mode:  mode menu, top left','start_delete':'Delete the existing shape:  Object  ▸  Delete',
+             'start_add':'Add it:  Add  ▸  Mesh  ▸  {base}'}
 
 
 _STEP_THUMBS={}
@@ -1735,7 +1756,7 @@ def _draw_turn_card():
     if not turn or not S['lesson']:return
     ctx=bpy.context;k=_k();left,bottom,right,top=_usable_window(ctx)
     ok=bool(turn['ok_at'])
-    title='Watch' if turn.get('phase')=='show' else 'Now you';what=_turn_text(turn)   # the teacher first, then the learner (2026-12-08)
+    title='Watch' if turn.get('phase')=='show' else '';what=_turn_text(turn)   # the teacher first; no "your turn" label (user 2026-12-10)
     label=_turn_label(turn)       # what we are doing, always above the action (user feedback 2026-12-08)
     status='✓  Done' if ok else TURN_STATUS.get(turn['state'],'')     # no score (user decision 2026-12-05)
     ts=round(22*k);bs=round(17*k);fs=round(15*k);pad=18*k;bh=38*k;gap=10*k
@@ -1748,10 +1769,12 @@ def _draw_turn_card():
     replay_hint=not ok and _helped(turn,'replay')
     if replay_hint:status=TURN_STATUS['missing']+'  ·  ↺ watch it again'
     why_lines=[l for l in ((turn.get('goal'),turn['explain']) if turn.get('phase')=='show' else (turn.get('you'),turn['explain'])) if l] if turn.get('action') else [turn['explain']] if turn.get('explain') and not ok else turn.get('feedback') if ok else (_differs_feedback(turn) if _helped(turn,'why') else None)
-    labels=([] if turn['first']==START else [('TURN_REPLAY','↺')])+([('TURN_WHY','Why?')] if ok and why_lines and not turn.get('action') else [])+[('TURN_SKIP','Next  ›' if ok else 'Skip  ›')]
+    if turn.get('more') and turn.get('more_open') and why_lines is not None:why_lines=list(why_lines)+[turn['more']]
+    labels=([] if turn['first']==START else [('TURN_REPLAY','↺')])+([('TURN_MORE','Less' if turn.get('more_open') else 'Tell me more')] if turn.get('more') else [])+(
+        [('TURN_WHY','Why?')] if ok and why_lines and not turn.get('action') else [])+[('TURN_SKIP','Next  ›' if ok else 'Skip  ›')]
     nudge={'TURN_REPLAY'} if replay_hint else set()
     bws=[max(bh,_measure(l,bs)+30*k) for _,l in labels]
-    head=_measure(title,ts)+14*k+_measure(what,bs)
+    head=(_measure(title,ts)+14*k if title else 0)+_measure(what,bs)
     w=min(right-left-20*k,head+sum(bws)+gap*len(bws)+2*pad+20*k)
     notes=[]
     if why_lines and (turn.get('why') or not ok or turn.get('action')):     # before a match the teacher's reason shows directly
@@ -1772,7 +1795,7 @@ def _draw_turn_card():
         _font(lx,y+h-pad-fs+2*k,label,fs,ACCENT)
         row=y+h-pad-bh-fs*1.6
         _font(lx,row+(bh-ts)/2+3*k,title,ts,INK)
-        _font(lx+_measure(title,ts)+14*k,row+(bh-bs)/2+3*k,what,bs,(.30,.34,.40,1))
+        _font(lx+(_measure(title,ts)+14*k if title else 0),row+(bh-bs)/2+3*k,what,bs,(.30,.34,.40,1))
         base=y+pad
         for line in reversed(notes):
             _font(lx,base,line,fs,(.30,.34,.40,1));base+=fs*1.35
@@ -2152,7 +2175,7 @@ def _hud_action(context,area,region,action,value):
             if S.get('studio_player'):
                 area.spaces.active.show_region_ui=True
                 S['studio_player']=False
-        elif action in ('TURN_REPLAY','TURN_SKIP','TURN_WHY'):
+        elif action in ('TURN_REPLAY','TURN_SKIP','TURN_WHY','TURN_MORE'):
             _turn_action(action)
         elif action=='CALLOUTS_HIDE':
             S['callouts_hidden']=True       # the learner closed the checklist (×) for this session

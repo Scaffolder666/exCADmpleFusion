@@ -30,7 +30,10 @@
       "group": "base",
       "tool_why": "Scale sets the base footprint and thickness independently along Blender's X, Y and Z axes.",
       "selection_why": "Select the cube's faces so the whole starting shape becomes the base.",
-      "tip": "Change X or Y to fit your phone; check stability with the actual device."
+      "tip": "Change X or Y to fit your phone; check stability with the actual device.",
+      "intro": "So the stand won’t tip over, it needs a wide, low base, like this. We’ll use the Scale tool to make it.",
+      "tool_intro": "This is the Scale tool. It makes things bigger or smaller.",
+      "select_say": "To change the whole cube, I select all of it. Everything turns orange."
     },
     {
       "id": "back-cut",
@@ -107,7 +110,9 @@
         "focus": "detail"
       },
       "group": "back",
-      "tip": "If the preview runs the wrong way, move to a different side edge before clicking."
+      "tip": "If the preview runs the wrong way, move to a different side edge before clicking.",
+      "intro": "The back of the stand will stand up into a wall that holds the back of your phone, and the front stays flat for the phone to rest on. So we split the top into a front part and a back part, like this.",
+      "tool_intro": "Loop Cut draws a line all the way around the shape and splits it."
     },
     {
       "id": "back-extrude",
@@ -131,7 +136,10 @@
         "focus": "detail"
       },
       "group": "back",
-      "tip": "Check the wall thickness in the slicer before printing."
+      "tip": "Check the wall thickness in the slicer before printing.",
+      "intro": "To hold your phone up, we need a wall at the back. We pull the back strip straight up, like this.",
+      "tool_intro": "Extrude pulls a face out and keeps it attached to the rest.",
+      "select_say": "I click the back strip, so only it moves."
     },
     {
       "id": "back-lean",
@@ -159,7 +167,10 @@
         "focus": "detail"
       },
       "group": "lean",
-      "tip": "Rotate the view and inspect where each layer will rest."
+      "tip": "Rotate the view and inspect where each layer will rest.",
+      "intro": "A phone standing straight up is hard to look at. If the wall leans back a little, the screen faces you, like this.",
+      "tool_intro": "The Move tool slides whatever is selected.",
+      "select_say": "I only pick the top of the wall. The bottom stays put, so the wall tilts."
     },
     {
       "id": "back-bevel",
@@ -184,7 +195,10 @@
         "focus": "detail"
       },
       "tip": "A smaller bevel may be hard to see in the printed part.",
-      "group": "edge"
+      "group": "edge",
+      "intro": "The top edge of the wall is sharp where your hand and phone touch it. Let’s round it, like this.",
+      "tool_intro": "Bevel turns a sharp edge into a rounded one.",
+      "select_say": "I click one edge, then hold Shift and click the others."
     },
     {
       "id": "lip-inset",
@@ -208,7 +222,10 @@
         "focus": "detail"
       },
       "tip": "Check the opening against the thickness and case of the phone.",
-      "group": "lip"
+      "group": "lip",
+      "intro": "To stop the phone sliding off, we add a small lip at the front. First we mark where it goes, like this.",
+      "tool_intro": "Inset draws a smaller face inside a face, with an even border.",
+      "select_say": "I click the front face, where the phone rests."
     },
     {
       "id": "lip-extrude",
@@ -232,7 +249,10 @@
         "focus": "detail"
       },
       "group": "lip",
-      "tip": "Lower the lip if it covers a button or blocks the charging plug."
+      "tip": "Lower the lip if it covers a button or blocks the charging plug.",
+      "intro": "Now we raise that inner face into a lip that holds the phone, like this.",
+      "tool_intro": "Extrude again: it pulls the face out and keeps it attached.",
+      "select_say": "I click the small inner face."
     },
     {
       "id": "cable-notch",
@@ -266,7 +286,8 @@
         "focus": "detail"
       },
       "tip": "The notch crosses the bed-facing surface; inspect that contact and the final toolpath.",
-      "group": "notch"
+      "group": "notch",
+      "intro": "Your charging cable needs a way in. We cut a gap through the front, like this. We cut it with a box, like a cookie cutter."
     }
   ],
   "decisions": [
@@ -283,92 +304,32 @@
       "script": [
         {
           "step_id": "base-scale",
-          "phase": "SELECT",
-          "target": "geometry",
-          "title": "Spread the footprint",
-          "caption": "This base spreads the phone's load across a flat bed contact area.",
-          "speech": "This base spreads the phone's load across a flat bed contact area.",
-          "speech_short": "Spread weight across the bed.",
-          "confirm": false
-        },
-        {
-          "step_id": "base-scale",
-          "phase": "OPERATE",
-          "target": "geometry",
-          "title": "Scale each axis",
-          "caption": "Scale X, Y and Z separately to set the base width, depth and thickness.",
-          "speech": "Scale X, Y and Z separately to set the base width, depth and thickness.",
-          "speech_short": "Set width, depth and thickness.",
-          "confirm": false
-        },
-        {
-          "step_id": "base-scale",
           "phase": "WHY",
           "target": "result",
-          "title": "Check the base",
-          "caption": "A wide, low base helps resist tipping. Test it with the actual phone.",
-          "speech": "A wide, low base helps resist tipping. Test it with the actual phone.",
-          "speech_short": "Check stability with your phone.",
-          "confirm": false
-        },
-        {
-          "step_id": "back-cut",
-          "phase": "SELECT",
-          "target": "geometry",
-          "title": "Find the side edge",
-          "caption": "Hover over a side edge running front to back so the loop crosses the top.",
-          "speech": "Hover over a side edge running front to back so the loop crosses the top.",
-          "speech_short": "Find an edge running front to back.",
-          "confirm": false
-        },
-        {
-          "step_id": "back-cut",
-          "phase": "OPERATE",
-          "target": "geometry",
-          "title": "Place one loop cut",
-          "caption": "Ctrl+R starts the loop. Click, slide toward the rear, then click again.",
-          "speech": "Ctrl+R starts the loop. Click, slide toward the rear, then click again.",
-          "speech_short": "Cut a rear strip.",
+          "title": "Our base",
+          "caption": "That’s our wide, low base.",
+          "speech": "That’s our wide, low base.",
+          "speech_short": "Wide, low base.",
           "confirm": false
         },
         {
           "step_id": "back-cut",
           "phase": "WHY",
           "target": "result",
-          "title": "Leave a rear strip",
-          "caption": "The rear face can rise into a support while the front stays flat.",
-          "speech": "The rear face can rise into a support while the front stays flat.",
-          "speech_short": "Raise only the rear strip.",
+          "title": "Front and back parts",
+          "caption": "Now the back strip is separate, so we can lift it up without moving the front.",
+          "speech": "Now the back strip is separate, so we can lift it up without moving the front.",
+          "speech_short": "Back strip is separate.",
           "confirm": true
         },
         {
           "step_id": "back-extrude",
-          "phase": "SELECT",
-          "target": "geometry",
-          "title": "Select the rear face",
-          "caption": "Select only the rear top face; the base remains in place.",
-          "speech": "Select only the rear top face; the base remains in place.",
-          "speech_short": "Select only the rear face.",
-          "confirm": true
-        },
-        {
-          "step_id": "back-extrude",
-          "phase": "OPERATE",
-          "target": "geometry",
-          "title": "Raise the support",
-          "caption": "Press E, then Z, type 2.4 and press Enter.",
-          "speech": "Press E, then Z, type 2.4 and press Enter.",
-          "speech_short": "E, Z, 2.4, Enter.",
-          "confirm": false
-        },
-        {
-          "step_id": "back-extrude",
           "phase": "WHY",
           "target": "result",
-          "title": "Keep one continuous body",
-          "caption": "The wall grows from the base. Check wall thickness before printing.",
-          "speech": "The wall grows from the base. Check wall thickness before printing.",
-          "speech_short": "Check the wall thickness.",
+          "title": "One solid piece",
+          "caption": "The wall grows from the base, so it stays one solid piece. That’s good for printing.",
+          "speech": "The wall grows from the base, so it stays one solid piece. That’s good for printing.",
+          "speech_short": "One solid piece.",
           "confirm": false
         }
       ]
@@ -384,32 +345,12 @@
       "script": [
         {
           "step_id": "back-lean",
-          "phase": "SELECT",
-          "target": "geometry",
-          "title": "Move only the top",
-          "caption": "Moving the top face leans the wall while its foot and base stay fixed.",
-          "speech": "Moving the top face leans the wall while its foot and base stay fixed.",
-          "speech_short": "Move only the top face.",
-          "confirm": true
-        },
-        {
-          "step_id": "back-lean",
-          "phase": "OPERATE",
-          "target": "geometry",
-          "title": "Set the viewing lean",
-          "caption": "Press G, Y, type 0.32 and press Enter to move the top toward the back.",
-          "speech": "Press G, Y, type 0.32 and press Enter to move the top toward the back.",
-          "speech_short": "G, Y, 0.32, Enter.",
-          "confirm": false
-        },
-        {
-          "step_id": "back-lean",
           "phase": "WHY",
           "target": "result",
-          "title": "Inspect the layer support",
-          "caption": "This lean is about 8 degrees. Check the overhang in your slicer; printer limits vary.",
-          "speech": "This lean is about 8 degrees. Check the overhang in your slicer; printer limits vary.",
-          "speech_short": "Check this overhang in your slicer.",
+          "title": "Check the lean",
+          "caption": "About 8 degrees. If you print it, check in your slicer that the lean prints cleanly.",
+          "speech": "About 8 degrees. If you print it, check in your slicer that the lean prints cleanly.",
+          "speech_short": "About 8 degrees.",
           "confirm": false,
           "image": "visuals/overhang_angle.png",
           "image_source": "author-supplied",
@@ -428,35 +369,12 @@
       "script": [
         {
           "step_id": "back-bevel",
-          "phase": "SELECT",
-          "target": "geometry",
-          "title": "Choose the exposed edge",
-          "caption": "Soften the edge that meets the phone and hand; compare the detail with layer height.",
-          "speech": "Soften the edge that meets the phone and hand; compare the detail with layer height.",
-          "speech_short": "Soften the contact edge.",
-          "confirm": false,
-          "image": "visuals/bevel_layer_steps.png",
-          "image_source": "author-supplied",
-          "image_caption": "Schematic showing how layer steps approximate a bevel and can hide details smaller than a layer."
-        },
-        {
-          "step_id": "back-bevel",
-          "phase": "OPERATE",
-          "target": "geometry",
-          "title": "Set bevel width and segments",
-          "caption": "Ctrl+B starts the bevel. Type 0.08, set 4 segments with the wheel or panel, then confirm.",
-          "speech": "Ctrl+B starts the bevel. Type 0.08, set 4 segments with the wheel or panel, then confirm.",
-          "speech_short": "Set width 0.08 and 4 segments.",
-          "confirm": false
-        },
-        {
-          "step_id": "back-bevel",
           "phase": "WHY",
           "target": "result",
-          "title": "Match detail to the printer",
-          "caption": "A bevel below the nozzle or layer scale may not show in the print.",
-          "speech": "A bevel below the nozzle or layer scale may not show in the print.",
-          "speech_short": "Check detail against printer resolution.",
+          "title": "Not too small",
+          "caption": "A very small rounding might not show up in the print, so don’t make it too tiny.",
+          "speech": "A very small rounding might not show up in the print, so don’t make it too tiny.",
+          "speech_short": "Not too tiny.",
           "confirm": false
         }
       ]
@@ -473,62 +391,22 @@
       "script": [
         {
           "step_id": "lip-inset",
-          "phase": "SELECT",
-          "target": "geometry",
-          "title": "Define the lip footprint",
-          "caption": "Select the front face where the phone rests; keep clearance for placing and removing it.",
-          "speech": "Select the front face where the phone rests; keep clearance for placing and removing it.",
-          "speech_short": "Select the phone's resting face.",
-          "confirm": true
-        },
-        {
-          "step_id": "lip-inset",
-          "phase": "OPERATE",
-          "target": "geometry",
-          "title": "Inset the front face",
-          "caption": "Press I, type 0.18 and press Enter to make an even inner border.",
-          "speech": "Press I, type 0.18 and press Enter to make an even inner border.",
-          "speech_short": "I, 0.18, Enter.",
-          "confirm": false
-        },
-        {
-          "step_id": "lip-inset",
           "phase": "WHY",
           "target": "result",
-          "title": "Leave a usable opening",
-          "caption": "The inset sets the lip's footprint. Check it against the phone and case.",
-          "speech": "The inset sets the lip's footprint. Check it against the phone and case.",
-          "speech_short": "Check the phone and case.",
-          "confirm": false
-        },
-        {
-          "step_id": "lip-extrude",
-          "phase": "SELECT",
-          "target": "geometry",
-          "title": "Select the inset face",
-          "caption": "Raise the small inset face rather than the base or back support.",
-          "speech": "Raise the small inset face rather than the base or back support.",
-          "speech_short": "Select the inset face.",
-          "confirm": false
-        },
-        {
-          "step_id": "lip-extrude",
-          "phase": "OPERATE",
-          "target": "geometry",
-          "title": "Raise the retaining lip",
-          "caption": "Press E, then Z, type 0.38 and press Enter.",
-          "speech": "Press E, then Z, type 0.38 and press Enter.",
-          "speech_short": "E, Z, 0.38, Enter.",
+          "title": "Room for the phone",
+          "caption": "Leave enough room for your phone and its case.",
+          "speech": "Leave enough room for your phone and its case.",
+          "speech_short": "Room for the case.",
           "confirm": false
         },
         {
           "step_id": "lip-extrude",
           "phase": "WHY",
           "target": "result",
-          "title": "Check the phone clearance",
-          "caption": "The lip should retain the phone without blocking buttons or the charging plug.",
-          "speech": "The lip should retain the phone without blocking buttons or the charging plug.",
-          "speech_short": "Check buttons and plug clearance.",
+          "title": "Keep buttons free",
+          "caption": "Make sure the lip doesn’t cover your phone’s buttons or the charging plug.",
+          "speech": "Make sure the lip doesn’t cover your phone’s buttons or the charging plug.",
+          "speech_short": "Keep buttons free.",
           "confirm": false
         }
       ]
@@ -544,32 +422,12 @@
       "script": [
         {
           "step_id": "cable-notch",
-          "phase": "SELECT",
-          "target": "geometry",
-          "title": "Open the cable route",
-          "caption": "An open notch reaches the front and bed, avoiding a closed roof over the cable.",
-          "speech": "An open notch reaches the front and bed, avoiding a closed roof over the cable.",
-          "speech_short": "Keep the notch open to the bed.",
-          "confirm": true
-        },
-        {
-          "step_id": "cable-notch",
-          "phase": "OPERATE",
-          "target": "geometry",
-          "title": "Build and subtract the cutter",
-          "caption": "Add a cube, size and position it, then choose Difference to cut the route.",
-          "speech": "Add a cube, size and position it, then choose Difference to cut the route.",
-          "speech_short": "Shape a box, then subtract it.",
-          "confirm": false
-        },
-        {
-          "step_id": "cable-notch",
           "phase": "WHY",
           "target": "result",
-          "title": "Check the real plug",
-          "caption": "Measure the cable plug and inspect the remaining bed contact before printing.",
-          "speech": "Measure the cable plug and inspect the remaining bed contact before printing.",
-          "speech_short": "Check the plug and bed contact.",
+          "title": "Check the plug",
+          "caption": "And we’re done! Before printing, measure your cable plug and check the gap fits.",
+          "speech": "And we’re done! Before printing, measure your cable plug and check the gap fits.",
+          "speech_short": "Check the plug fits.",
           "confirm": false,
           "image": "visuals/notch_vs_bridge.png",
           "image_source": "author-supplied",

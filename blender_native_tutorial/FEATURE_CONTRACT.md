@@ -199,3 +199,30 @@ Files changed and why:
 Regression tests run / outcomes: unit 221 passed, 1 skipped; each `puree_ui/test_*.py` run standalone passes; GUI playthrough (Phone Stand, Xvfb) PASS with add, scale_x/y/z, move_y/z and boolean ticked.
 
 Desktop checks remaining: on the Mac, the OPERATE beat ("Press G, Y…") is spoken in addition to the teacher's action narration ("I press G, Y…"); confirm whether that repetition is wanted.
+
+## Change report: Script review batch 1 — voice and wording (2026-12-10)
+
+Request: the user's script review (`SCRIPT_REVIEW_2026-12-10.md`): talk like a person, no key lists or shortcuts, no "Your turn", no "Step N of M", explain a mode/tool/concept before using it (in full the first time, "Tell me more" or Replay afterwards), and use a free natural macOS voice.
+
+Target feature IDs: F11, F12, F15, F17 (narration, cards, turn text); generation prompt.
+
+Protected neighboring features: learner autonomy (no scene writes added), local first-visit Next, STEP + context workflow, native operation results, turn checks.
+
+Files changed and why:
+- `src/native_tutorial/lesson.json`: each step has `intro` (reason first), `tool_intro` (first use of a tool) and `select_say`; SELECT/OPERATE script beats that spoke key lists removed; WHY beats rewritten.
+- `src/native_tutorial/engine.py`: validates the new step fields.
+- `src/native_tutorial/__init__.py`: step label = step title only; step intro spoken; rewritten teacher lines (`_action_explain`) and learner lines (`_you_do`, `_you_line`) in mouse/menu words; "Tell me more" button on the turn card for concepts already explained; Replay explains in full again; card and status labels without shortcut keys.
+- `src/native_tutorial/op_actions.py`: Add, panel, scale, move, Boolean and duplicate texts without key lists or "Your turn"; Boolean explained (Difference, cutter vs. cut).
+- `src/native_tutorial/turn_check.py`: checklist labels without shortcut keys.
+- `src/native_tutorial/attention.py`: tool cards no longer show the key-list `how`; not spoken again when the step has `tool_intro`.
+- `src/native_tutorial/teacher.py`: `pick_voice` chooses an installed English Premium voice (Ava first), then Enhanced, else the system default; passed to `say -v`.
+- `puree_ui/extension/step_worker.py` + `GenerationPromptTests`: prompt asks for `intro`/`tool_intro`/`select_say`, forbids key lists, "Your turn" and step numbers.
+- Tests updated to the new wording; new `VoiceTests`, tool-intro-not-repeated test.
+
+Behavior changes approved by user: all of the above (script review 2026-12-10; voice "免费的按推荐").
+
+Regression tests run / outcomes: unit 228 passed, 1 skipped; each `puree_ui/test_*.py` standalone passes; GUI playthrough (Phone Stand, Xvfb) PASS, stops 2, tips 2, turns 6.
+
+Desktop checks remaining: Mac voice (Ava Premium must be downloaded in System Settings ▸ Accessibility ▸ Spoken Content; otherwise the default voice is used); "Tell me more" button placement; overall flow by ear.
+
+Known limitations: actions are still demonstrated by the teacher hand with keycaps and checked by typed-precision values (mouse drags to the real controls, approximate drag checks, camera focus, idle repeat and the ending recap are batches 2 and 3).

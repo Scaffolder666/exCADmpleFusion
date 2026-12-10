@@ -1,6 +1,7 @@
 """Protected teacher reference in the learner viewport. Native operation samples are compiled in an isolated Blender process. The foreground renderer owns no Blender model data."""
 import bpy
 import sys
+import re
 import subprocess
 import tempfile
 from pathlib import Path
@@ -30,6 +31,31 @@ def learner_origin(scene,fallback=None):
         if obj is not None:return obj.matrix_world.translation.copy()
     except (AttributeError,ReferenceError):pass
     return fallback.copy() if fallback is not None else Vector((0,0,0))
+
+
+def pick_voice(listing):
+    """The most natural free English voice in `say -v '?'` output: a downloaded
+    Premium voice, then Enhanced, then the system default (None). Ava first,
+    as agreed with the user 2026-12-10; any other Premium/Enhanced English voice next."""
+    best=None
+    for line in listing.splitlines():
+        m=re.match(r'^(.+?)\s+(en[_-]\w+)\s+#',line)
+        if not m:continue
+        name=m.group(1).strip()
+        tier=2 if '(Premium)' in name else 1 if '(Enhanced)' in name else 0
+        if not tier:continue
+        rank=(tier,name.startswith('Ava'),m.group(2).startswith('en_US'))
+        if best is None or rank>best[0]:best=(rank,name)
+    return best[1] if best else None
+
+
+_VOICE=[]
+def mac_voice():
+    if not _VOICE:
+        try:out=subprocess.run(['/usr/bin/say','-v','?'],capture_output=True,text=True,timeout=5).stdout
+        except (OSError,subprocess.SubprocessError):out=''
+        _VOICE.append(pick_voice(out))
+    return _VOICE[0]
 
 
 class Teacher:
@@ -95,7 +121,8 @@ class Teacher:
             # Trailing silence: macOS audio can drop the last few hundred ms of a
             # file, which would cut the final words; this pads with silence.
             script.write_text(text+' [[slnc 600]]',encoding='utf8')
-            self.speech=subprocess.Popen(['/usr/bin/say','-r',str(int(165*max(.5,min(2,speed)))),
+            voice=mac_voice()
+            self.speech=subprocess.Popen(['/usr/bin/say']+(['-v',voice] if voice else [])+['-r',str(int(165*max(.5,min(2,speed)))),
                                          '-f',str(script),'-o',str(self.audio_file)],
                                          stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
             self.audio_phase='render'

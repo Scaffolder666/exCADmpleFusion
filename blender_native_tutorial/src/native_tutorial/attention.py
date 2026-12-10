@@ -39,13 +39,16 @@ def presented_beat(step,stage,scripted,first_use=True):
     if tier=='basic' and (not first_use or str(op).startswith('mesh.primitive_')):return None   # Add is taught by the start turn
     name=step.get('tool') or 'Native operation'
     why=step.get('tool_why') or TOOL_COPY.get(op,'Apply this operation to the selected geometry.')
-    details=[t for t in (step.get('tip') or TIPS.get(op,''),step.get('how',''),
+    # No key-list 'how' text (user 2026-12-10: no shortcuts); the menu path says where it is.
+    details=[t for t in (step.get('tip') or TIPS.get(op,''),
                          (MENU_PATHS[op]+'.') if op in MENU_PATHS else '') if t] if first_use else []
     teach=tier=='advanced' and first_use
+    # The action hold already says what the tool is for (tool_intro); the card is not spoken twice.
+    said=bool(str(step.get('tool_intro') or '').strip())
     # A tip is offered only together with Next: the learner chooses Tip or
     # Next, so a card with a tip always waits (first visit only).
     beat={'step_id':step.get('id',''),'phase':'TOOL','target':'tool','title':name,'caption':why,
-          'speech':why if teach else '','details':details,
+          'speech':why if teach and not said else '','details':details,
           'confirm':teach or bool(details),'compact':not teach,'generated_tool_cue':True}
     return beat
 

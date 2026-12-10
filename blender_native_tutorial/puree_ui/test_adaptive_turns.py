@@ -272,8 +272,8 @@ class SayWhatFirstTests(unittest.TestCase):
         cls.fn={n.name:ast.get_source_segment(src,n) for n in tree.body if isinstance(n,ast.FunctionDef)}
     def test_start_turn_says_what_and_why(self):
         self.assertIn("S['turn']['explain']=_start_explain(",self.fn['_start_turn'])
-        self.assertIn('Blender already gives us a',self.fn['_start_explain'])   # 2026-12-10: start from the default cube
-        self.assertIn("'Let’s start. ' if i==0 else 'Next, '",self.fn['_step_intro'])
+        self.assertIn('Let’s start from the',self.fn['_start_explain'])   # 2026-12-10: start from the default cube
+        self.assertIn('_step_intro_text(i)',self.fn['_step_intro'])       # the step's reason first (script review 2026-12-10)
     def test_greeting_before_the_overview(self):
         import runpy;eng=runpy.run_path(str(ROOT/'engine.py'))
         self.assertEqual(eng['overview_text']({'title':'Phone Stand','overview':'We start from the cube.','steps':[]}),
@@ -281,8 +281,11 @@ class SayWhatFirstTests(unittest.TestCase):
         self.assertTrue(eng['greeting']({'title':'Enclosure'}).endswith('design an enclosure.'))
     def test_plain_direct_instructions(self):
         body=self.fn['_you_do']
-        self.assertIn("'press Tab to go into Edit Mode'",body);self.assertIn("'in the toolbar on the left, click '",body)
-        self.assertIn("'press A to select everything'",body)
+        # Script review 2026-12-10: the mouse, plain words, no key lists, no 'Your turn'.
+        self.assertIn("'switch to Edit Mode in the menu at the top left'",body)
+        self.assertIn("' in the toolbar on the left'",body)
+        self.assertIn("'select everything: Select, then All, in the menu at the top'",body)
+        self.assertNotIn('Your turn',self.fn['_you_line'])
     def test_each_step_is_announced_before_it_is_shown(self):
         body=self.fn['_step_intro']
         self.assertIn("TEACHER.narrate({'index':('intro',i)",body)
@@ -293,7 +296,8 @@ class SayWhatFirstTests(unittest.TestCase):
     def test_card_names_the_step_not_just_your_turn(self):
         body=self.fn['_draw_turn_card']
         self.assertIn('_turn_label(turn)',body);self.assertNotIn("title='Your turn'",body)
-        self.assertIn('Step {index+1} of {len(steps)}',self.fn['_step_label'])
+        self.assertNotIn(' of ',self.fn['_step_label'].split('"""')[-1])   # no 'Step 2 of 8' (user 2026-12-10)
+        self.assertIn("st.get('title')",self.fn['_step_label'])
 
 
 class SpotlightTests(unittest.TestCase):
@@ -337,9 +341,9 @@ class LayoutFallbackSourceTests(unittest.TestCase):
 
     def test_words_follow_exactness(self):
         self.assertIn("if not _ui_exact('selectmode'):",self.src)
-        self.assertIn("press '+key+' on the number row",self.src)
+        self.assertIn("the three small buttons at the top",self.src)   # no shortcut fallback (2026-12-10)
         self.assertIn("if tid and not _ui_exact(('tool',tid)):",self.src)
-        self.assertIn("press Shift+A, then Mesh",self.src)
+        self.assertIn("Open Add in the menu bar at the top of the view, then Mesh",self.src)
 
 
 OPS=runpy.run_path(str(ROOT/'op_actions.py'))
@@ -368,8 +372,9 @@ class OperationActionTests(unittest.TestCase):
         self.assertIn('Shift+A',subs[0]['label']);self.assertEqual(subs[1]['anchor'],'redo')
         self.assertIn('Radius 0.5',subs[1]['label']);self.assertIn('Vertices 8',subs[1]['label'])
         self.assertIn('Location X 3',subs[2]['label'])
-        self.assertTrue(subs[0]['say'].startswith('I add a cylinder'))   # the teacher's voice first
-        self.assertTrue(subs[0]['you'].startswith('Your turn:'))
+        self.assertTrue(subs[0]['say'].startswith('We need a new cylinder'))   # the teacher's voice, reason first
+        self.assertNotIn('Your turn',subs[0]['you']);self.assertNotIn('Shift+A',subs[0]['say'])   # 2026-12-10
+        for s in subs:self.assertNotRegex(s['say'],r'Enter|, [SG], ')
     def test_lying_cylinder_gets_a_rotation(self):
         subs=OPS['sub_actions'](_cyl_step('X'))
         self.assertEqual([s['key'] for s in subs],['add','size','turn','place'])
@@ -436,11 +441,14 @@ class TeacherFirstSourceTests(unittest.TestCase):
         self.assertIn("turn['phase'] = 'you'",self.fn['_action_tick'])
         self.assertIn("text_override=turn['you']",self.fn['_action_tick'])
     def test_card_and_spotlight_follow_the_phase(self):
-        self.assertIn("'Watch' if turn.get('phase') == 'show' else 'Now you'",self.fn['_draw_turn_card'])
+        self.assertIn("'Watch' if turn.get('phase') == 'show' else ''",self.fn['_draw_turn_card'])
         self.assertIn("get('phase') == 'show'",self.fn['_spotlight_on'])
     def test_explanations_in_the_teachers_voice(self):
         src=self.fn['_action_explain']
-        for s in ("I press Tab","I pick ","I switch to ","I press A","I click the "):self.assertIn(s,src)
+        # Script review 2026-12-10: what a mode/tool is before using it, with the mouse.
+        for s in ("Edit Mode lets us change the shape itself","I switch to Edit Mode up here","tool_intro",
+                  "in the toolbar on the left","you choose what a click picks: a point, an edge, or a whole face","select_say"):self.assertIn(s,src)
+        self.assertNotIn('I press',src)
     def test_operation_actions_are_held(self):
         self.assertIn('_op_points(pos)',self.fn['_maybe_action_hold'])
         self.assertIn('_sub_done(index, action)',self.fn['_action_done'])

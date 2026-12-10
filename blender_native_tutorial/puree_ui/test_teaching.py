@@ -20,13 +20,15 @@ class TeachingTests(unittest.TestCase):
     def test_meaningful_targets_and_silent_operation(self):
         tool=core['beat_at'](self.decision,{'step':self.step,'stage':'TOOL','index':0})
         geo=core['beat_at'](self.decision,{'step':self.step,'stage':'SELECT','index':0})
-        self.assertIsNone(tool)  # Tool cue is drawn without forcing a teaching beat.
-        self.assertEqual(geo['target'],'geometry')
-        self.assertTrue(geo['speech'])
-        # The novice Phone Stand pass (2026-12-08) names the operation's keys and the
-        # typed value in an OPERATE beat; it must match the step's own value.
         op=core['beat_at'](self.decision,{'step':self.step,'stage':'OPERATE','index':0})
-        self.assertIn('0.32',op['speech']);self.assertEqual(self.step['args']['value'][1],.32)
+        why=core['beat_at'](self.decision,{'step':self.step,'stage':'WHY','index':0})
+        # Script review 2026-12-10: the reason, the tool and the selection are said
+        # in the action holds (step intro / tool_intro / select_say), so the script
+        # keeps only the result beat; typed values are no longer spoken.
+        self.assertIsNone(tool);self.assertIsNone(geo);self.assertIsNone(op)
+        self.assertEqual(why['target'],'result');self.assertTrue(why['speech'])
+        for f in ('intro','tool_intro','select_say'):self.assertTrue(self.step[f].strip())
+        self.assertNotIn('0.32',self.step['select_say']+self.step['intro'])
     def test_wait_until_all_tracks_finish(self):
         hold=core['hold_for_beat']
         self.assertTrue(hold(True,False,False))
@@ -43,6 +45,6 @@ class TeachingTests(unittest.TestCase):
         t=Tour();t.repeat(self.decision['id'])
         self.assertIsNone(t.check_key(key,self.decision['id']))
     def test_reject_impossible_target(self):
-        self.decision['script'][0]['target']='result'
+        self.decision['script'][0]['target']='tool'
         with self.assertRaises(ValueError):core['validate_script'](self.decision)
 if __name__=='__main__':unittest.main()

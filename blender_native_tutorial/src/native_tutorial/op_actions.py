@@ -99,32 +99,32 @@ def sub_actions(step,mm=None):
         if sel is None:return []
         dims=_dims(sel);centre=_centre(sel)
         out.append({'key':'add','keycap':'Shift+A','label':'Shift+A  ▸  Mesh  ▸  '+kind,'anchor':'add',
-                    'say':f'I add a {kind.lower()}: with the pointer over the view, Shift+A opens the Add menu, then Mesh, then {kind}. It appears at the 3D cursor, already selected.',
-                    'again':f'Shift+A, Mesh, {kind}.',
-                    'you':f'Your turn: Shift+A, then Mesh, then {kind}.',
+                    'say':f'We need a new {kind.lower()}. I open the Add menu, go to Mesh and pick {kind}. It appears at the 3D cursor, already selected.',
+                    'again':f'Add menu, Mesh, {kind}.',
+                    'you':f'Open the Add menu, then Mesh, then {kind}.',
                     'check':{'type':'count_up'}})
         fields,printed=_size_fields(op,a,mm)
         if fields:
             out.append({'key':'size','keycap':'F9','fields':fields,'label':'Adjust panel  ▸  '+_fields_text(fields),'anchor':REDO_ANCHOR,
-                        'say':('Its size comes next. The small panel at the bottom left of the view, named after the operation, holds its settings; '
-                               f'I open it and type {_fields_text(fields).replace("  ·  ",", ")}'+(f', which is {printed} on the print.' if printed else '.')),
+                        'say':('Now its size. The small panel at the bottom left of the view holds the settings of what we just did; '
+                               f'I set {_fields_text(fields).replace("  ·  ",", ")}'+(f', which is {printed} on the print.' if printed else '.')),
                         'again':'In the panel: '+_fields_text(fields).replace('  ·  ',', ')+'.',
-                        'you':'Your turn: open the panel at the bottom left (or press F9) and type '+_fields_text(fields).replace('  ·  ',', ')+'.',
+                        'you':'Open the panel at the bottom left and set '+_fields_text(fields).replace('  ·  ',', ')+'.',
                         'check':{'type':'sel_dims_sorted','dims':dims}})
         base=_default_dims(op,a)
         if base and any(abs(b-d)>.02*max(dims) for b,d in zip(base,dims)):     # lies another way than Blender adds it
             rot=_rotation_fields(base,dims)
             out.append({'key':'turn','keycap':'F9','fields':rot,'label':'Adjust panel  ▸  '+(_fields_text(rot) or 'Rotation'),'anchor':REDO_ANCHOR,
-                        'say':'It has to lie the other way, so in the same panel I type the rotation: '+(_fields_text(rot).replace('  ·  ',', ') or 'a quarter turn')+'.',
+                        'say':'It has to lie the other way, so in the same panel I set the rotation: '+(_fields_text(rot).replace('  ·  ',', ') or 'a quarter turn')+'.',
                         'again':'Rotation: '+(_fields_text(rot).replace('  ·  ',', ') or 'a quarter turn')+'.',
-                        'you':'Your turn: in the panel, type '+(_fields_text(rot).replace('  ·  ',', ') or 'the rotation')+'.',
+                        'you':'In the panel, set '+(_fields_text(rot).replace('  ·  ',', ') or 'the rotation')+'.',
                         'check':{'type':'sel_dims','dims':dims}})
         loc=a.get('location') or centre
         lf=[('Location X',_num(loc[0])),('Y',_num(loc[1])),('Z',_num(loc[2]))]
         out.append({'key':'place','keycap':'F9','fields':lf,'label':'Adjust panel  ▸  '+_fields_text(lf),'anchor':REDO_ANCHOR,
-                    'say':'Then where it goes: in the same panel I type its Location, '+_fields_text(lf).replace('  ·  ',', ')+'. Typed numbers put it exactly where the feature is.',
+                    'say':'Then where it goes: in the same panel I set its Location, '+_fields_text(lf).replace('  ·  ',', ')+', so it sits exactly where the feature is.',
                     'again':'Location: '+_fields_text(lf).replace('  ·  ',', ')+'.',
-                    'you':'Your turn: in the panel, type '+_fields_text(lf).replace('  ·  ',', ')+'.',
+                    'you':'In the panel, set '+_fields_text(lf).replace('  ·  ',', ')+'.',
                     'check':{'type':'sel_centre','centre':centre}})
         return out
     if op=='mesh.intersect_boolean' and 'cutter_size' in a:
@@ -133,9 +133,9 @@ def sub_actions(step,mm=None):
         center=[float(v) for v in a.get('cutter_center',(0,0,0))]
         size=[float(v) for v in a['cutter_size']]
         out.append({'key':'add','keycap':'Shift+A','label':'Shift+A  ▸  Mesh  ▸  Cube','anchor':'add',
-                    'say':'In Edit Mode I add a cube with Shift+A, Mesh, Cube. It becomes a separate part of this mesh and can cut the cable path.',
-                    'again':'Shift+A, Mesh, Cube.',
-                    'you':'Your turn: Shift+A, Mesh, Cube.',
+                    'say':'To cut the cable path we need a box to cut with. I open the Add menu, go to Mesh and pick Cube. It becomes a separate part of this mesh.',
+                    'again':'Add menu, Mesh, Cube.',
+                    'you':'Open the Add menu, then Mesh, then Cube.',
                     'check':{'type':'count_up'}})
         for i,(axis,letter) in enumerate(zip('XYZ','XYZ')):
             factor=size[i]/2
@@ -146,9 +146,9 @@ def sub_actions(step,mm=None):
                      'Z':'sets how far it passes through the base and lip'}[axis]
             out.append({'key':'scale_'+axis.lower(),'keycap':'S',
                         'label':f'S   {axis}   {f}   Enter','anchor':None,
-                        'say':f'I scale only {axis}, the {colour} axis: S, {axis}, {f}, Enter. This {purpose}.',
-                        'again':f'S, {axis}, {f}, Enter.',
-                        'you':f'Your turn: S, {axis}, {f}, Enter.',
+                        'say':f'I stretch it only along {axis}, the {colour} axis, to about {f} times its size. This {purpose}.',
+                        'again':f'Stretch along {axis} to about {f} times.',
+                        'you':f'Scale it along {axis}, the {colour} axis, to about {f} times.',
                         'check':{'type':'sel_axis_dim','axis':i,'value':size[i]}})
         for i,axis in enumerate('XYZ'):
             if abs(center[i])<1e-6:continue
@@ -156,14 +156,14 @@ def sub_actions(step,mm=None):
             direction='toward the front' if axis=='Y' and center[i]<0 else ('up' if axis=='Z' and center[i]>0 else axis)
             out.append({'key':'move_'+axis.lower(),'keycap':'G',
                         'label':f'G   {axis}   {d}   Enter','anchor':None,
-                        'say':f'I move the selected cutter along {axis}: G, {axis}, {d}, Enter. This places it {direction} through the lip and base.',
-                        'again':f'G, {axis}, {d}, Enter.',
-                        'you':f'Your turn: G, {axis}, {d}, Enter.',
+                        'say':f'I move the box along {axis}, about {d}. This places it {direction} through the lip and base.',
+                        'again':f'Move it along {axis}, about {d}.',
+                        'you':f'Move it along {axis}, about {d}.',
                         'check':{'type':'sel_axis_centre','axis':i,'value':center[i]}})
         out.append({'key':'boolean','keycap':'','label':'Face  ▸  Intersect (Boolean)','anchor':'Face',
-                    'say':'With only the cutter selected, I choose Face, then Intersect (Boolean). Difference removes the cutter from the stand.',
+                    'say':'A Boolean combines two shapes. Difference means: take the selected shape away from the rest. Only the box is selected, so the box is the cutter and the stand is what gets cut. I open the Face menu and choose Intersect (Boolean).',
                     'again':'Face menu, Intersect (Boolean).',
-                    'you':'Your turn: Face menu, Intersect (Boolean).',
+                    'you':'Open the Face menu and choose Intersect (Boolean).',
                     # The cutter's size and place are checked axis by axis above; here the
                     # cube must be gone into the stand (as many loose parts as at the start, but changed).
                     # A whole-model match would never tick once an earlier step was only close.
@@ -176,20 +176,20 @@ def sub_actions(step,mm=None):
         out.append({'key':'boolean','keycap':'','label':'Face  ▸  Intersect (Boolean)','anchor':'Face',
                     'say':'With the new shape still selected, I open the Face menu at the top and choose Intersect (Boolean). It uses the selected shape as the tool on the rest of the mesh.',
                     'again':'Face menu, Intersect (Boolean).',
-                    'you':'Your turn: Face menu at the top, then Intersect (Boolean).',
+                    'you':'Open the Face menu at the top and choose Intersect (Boolean).',
                     'check':{'type':'changed'}})
         if operation!='Difference':        # Blender's default; anything else is set in the panel
             out.append({'key':'operation','keycap':'F9','fields':[('Operation',operation)],'label':'Adjust panel  ▸  Boolean: '+operation,'anchor':REDO_ANCHOR,
                         'say':f'Blender cuts by default, but here we want {operation}, which {meaning}: I switch it in the panel at the bottom left.',
                         'again':f'In the panel: {operation}.',
-                        'you':f'Your turn: in the panel at the bottom left, choose {operation}.',
+                        'you':f'In the panel at the bottom left, choose {operation}.',
                         'check':{'type':'match'}})
         return out
     if op=='mesh.duplicate_move':
         out.append({'key':'duplicate','keycap':'Shift+D','label':'Shift+D  ▸  right-click','anchor':None,
-                    'say':'I copy the selected part with Shift+D. The copy follows the mouse; a right-click leaves it exactly on top of the original, ready to move by numbers.',
-                    'again':'Shift+D, then right-click.',
-                    'you':'Your turn: Shift+D, then right-click.',
+                    'say':'I make a copy of the selected part. The copy follows the mouse; a right-click leaves it exactly on top of the original, ready to move.',
+                    'again':'Copy it, then right-click.',
+                    'you':'Duplicate it (Shift+D), then right-click.',
                     'check':{'type':'count_up'}})
         out+=_axis_moves(a.get('value') or [0,0,0],mm,'copy')
         return out
@@ -200,16 +200,15 @@ def sub_actions(step,mm=None):
         if max(v)-min(v)<1e-6:
             f=_num(v[0])
             return [{'key':'scale','keycap':'S','label':f'S   {f}   Enter','anchor':None,
-                     'say':f'I press S to scale, type {f} and press Enter: the same factor on every side, so the proportions stay.',
-                     'again':f'S, {f}, Enter.','you':f'Your turn: S, then {f}, then Enter.',
+                     'say':f'I scale it evenly to about {f} times its size, so the proportions stay.',
+                     'again':f'Scale evenly to about {f} times.','you':f'Scale it evenly to about {f} times.',
                      'check':{'type':'axis_factor','axis':0,'value':v[0]}}]
         for i,(n,x) in enumerate(zip('XYZ',v)):
             if abs(x-1)<1e-6:continue
             f=_num(x)
             out.append({'key':'scale_'+n.lower(),'keycap':'S','label':f'S   {n}   {f}   Enter','anchor':None,
-                        'say':(f'I scale one direction at a time: S to scale, {n} to lock it to the {n} axis, type {f}, Enter. '
-                               f'{n} is the {"red" if n=="X" else "green" if n=="Y" else "blue"} axis.'),
-                        'again':f'S, {n}, {f}, Enter.','you':f'Your turn: S, {n}, {f}, Enter.',
+                        'say':f'I scale one direction at a time: along {n}, the {"red" if n=="X" else "green" if n=="Y" else "blue"} axis, to about {f} times.',
+                        'again':f'Along {n}, about {f} times.','you':f'Scale it along {n} to about {f} times.',
                         'check':{'type':'axis_factor','axis':i,'value':x}})
         return out
     return []
@@ -221,9 +220,9 @@ def _axis_moves(value,mm,what):
         if abs(x)<1e-6:continue
         d=_num(x);printed=_mm(x,mm)
         out.append({'key':'move_'+n.lower(),'keycap':'G','label':f'G   {n}   {d}   Enter','anchor':None,
-                    'say':(f'I move the {what} along {n}: G to grab, {n} to lock the axis, type {d}, Enter'+
+                    'say':(f'I move the {what} along {n}, about {d}'+
                            (f'; that is {printed} on the print.' if printed else '.')),
-                    'again':f'G, {n}, {d}, Enter.','you':f'Your turn: G, {n}, {d}, Enter.',
+                    'again':f'Along {n}, about {d}.','you':f'Move it along {n}, about {d}.',
                     'check':{'type':'axis_move','axis':i,'value':x}})
     return out
 

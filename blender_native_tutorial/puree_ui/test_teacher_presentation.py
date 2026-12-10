@@ -123,7 +123,8 @@ class WalkthroughTests(unittest.TestCase):
         self.assertEqual(beat['confirm'],bool(beat['details']))
     def test_details_are_disclosed_not_spoken(self):
         beat=attention['presented_beat']({'id':'b','tool':'Bevel','operator':'mesh.bevel','tool_why':'Why.','how':'Ctrl+B, 0.08'},'TOOL',None,True)
-        self.assertEqual(len(beat['details']),2)
+        self.assertEqual(len(beat['details']),1)   # tip only; no key-list 'how' (user 2026-12-10)
+        self.assertNotIn('Ctrl+B, 0.08',beat['details'])
         self.assertNotIn('Scroll',attention['narration'](beat,True))
         t=Tour();self.assertEqual(t.check_key('d:b:TOOL','d'),'d:b:TOOL')
         t.acknowledge();self.assertIsNone(t.check_key('d:b:TOOL','d'))
@@ -133,10 +134,13 @@ class OptionalTipTests(unittest.TestCase):
     def test_tip_text_is_the_disclosed_details(self):
         beat=attention['presented_beat']({'id':'c','tool':'Intersect (Boolean)','operator':'mesh.intersect_boolean',
                                           'tool_why':'Why.','tip':'Tip.','how':'How.'},'TOOL',None,True)
-        self.assertEqual(beat['details'][:2],['Tip.','How.'])
-        self.assertIn('Face ▸ Intersect (Boolean)',beat['details'][2])
+        self.assertEqual(beat['details'][0],'Tip.');self.assertNotIn('How.',beat['details'])   # no key lists (2026-12-10)
+        self.assertIn('Face ▸ Intersect (Boolean)',beat['details'][1])
         self.assertEqual(attention['tip_text'](beat),' '.join(beat['details']))
         self.assertNotIn('Tip.',attention['narration'](beat,True))
+    def test_tool_intro_is_not_spoken_twice(self):
+        st={'id':'b','tool':'Bevel','operator':'mesh.bevel','tool_why':'Why.','tool_intro':'Bevel rounds an edge.'}
+        self.assertEqual(attention['presented_beat'](st,'TOOL',None,True)['speech'],'')
     def test_tip_always_comes_with_next_and_only_at_first_use(self):
         first=attention['presented_beat']({'id':'e','tool':'Extrude Region','operator':'mesh.extrude_region_move'},'TOOL',None,True)
         self.assertTrue(first['details']);self.assertTrue(first['confirm'])  # Tip + Next: the card waits
@@ -217,16 +221,16 @@ class GenerationPromptTests(unittest.TestCase):
     """The STEP-to-tutorial prompt must state the same teaching rules as the player."""
     def test_prompt_matches_player_rules(self):
         src=(ROOT.parent.parent/'puree_ui'/'extension'/'step_worker.py').read_text(encoding='utf8')
-        for rule in ('novices who do not know Blender',"spoken right after the player's greeting",'do not greet or repeat the title','start from Blender’s cube','single UI actions','the player writes these lines','spoken before the step as','splits them again','ONE operation with its own selection',
+        for rule in ('novices who do not know Blender',"spoken right after the player's greeting",'do not greet or repeat the title','start from Blender’s cube','single UI actions','the player writes these lines','never as \'Step 2 of 8\'','SPOKEN STEP LINES','"intro"','"tool_intro"','"select_say"','TALK LIKE A PERSON','never list keys','never say \'Your turn\'','Tell me more','say roughly how much and why','splits them again','ONE operation with its own selection',
                      'compact card naming it at its first use',
                      'tool_why','compared with an alternative','do NOT write TOOL-phase beats',
                      'PROGRESSIVE DISCLOSURE','"tip"','"how"','shown verbatim','ILLUSTRATIONS',
-                     'Do not narrate these mechanics','fabrication','Shift+A','Why button',
+                     'Do not narrate these mechanics','fabrication','Add ▸ Mesh ▸ Cylinder','Why button',
                      'DESIGNER VOICE','Never invent intent','plain words',
                      'TWO LENGTHS','speech_short','replays a turn',
                      'KEY GEOMETRY','flagged true','assumes 3D printing','Use only the numbers given in key_geometry',
                      'shows WHERE each control is','cannot be sure of the learner','never describe screen positions',
-                     'the teacher first shows it','Adjust Last Operation panel','one axis and a typed number','(1–80','the learner types these numbers'):
+                     'the teacher first shows it','Adjust Last Operation panel','one axis at a time','(1–80'):
             self.assertIn(rule,src,rule)
     def test_concept_picture_only_on_request(self):
         src=(ROOT/'__init__.py').read_text(encoding='utf8')
@@ -541,7 +545,7 @@ class NoFollowAlongTests(unittest.TestCase):
         tc=runpy.run_path(str(ROOT/'turn_check.py'))
         steps=[{'operator':'mesh.bevel','tool':'Bevel','shortcut':'Ctrl+B','mode':'EDIT_MESH'}]
         items=tc['checklist'](steps,{'mode':'OBJECT','select_mode':'VERT','sel':(0,4,0),'ok':False},'edges')
-        self.assertEqual([i['text'] for i in items],['Tab  ·  Edit Mode','2  ·  Edge select','Select the yellow edges  0/4','Ctrl+B  ·  Bevel'])
+        self.assertEqual([i['text'] for i in items],['Mode menu  ▸  Edit Mode','Edge select  ·  at the top','Select the yellow edges  0/4','Bevel  ·  in the toolbar'])
         self.assertEqual([i['anchor'] for i in items],['mode','selectmode','model','tool:mesh.bevel'])
         self.assertEqual(tc['current_item'](items),0)
         items=tc['checklist'](steps,{'mode':'EDIT','select_mode':'EDGE','sel':(4,4,0),'ok':False},'edges')
@@ -581,3 +585,25 @@ class TeacherColourTests(unittest.TestCase):
         src=(ROOT/'__init__.py').read_text(encoding='utf8')
         self.assertIn("_draw_shaded(mesh,TEACHER_SOLID,theme['light'],_trace_alpha())",src)
         self.assertNotIn("_draw_shaded(mesh,theme['solid'],theme['light'],_trace_alpha())",src)
+
+
+class VoiceTests(unittest.TestCase):
+    """Narration uses the best free macOS voice installed (user decision 2026-12-10)."""
+    def _pick(self):
+        tree=ast.parse((ROOT/'teacher.py').read_text(encoding='utf8'))
+        fn=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='pick_voice')
+        ns={'re':__import__('re')};exec(compile(ast.Module([fn],[]),'teacher.py','exec'),ns)
+        return ns['pick_voice']
+    def test_prefers_premium_ava(self):
+        listing=('Albert              en_US    # Hello! My name is Albert.\n'
+                 'Samantha (Enhanced) en_US    # Hello! My name is Samantha.\n'
+                 'Zoe (Premium)       en_US    # Hello! My name is Zoe.\n'
+                 'Ava (Premium)       en_US    # Hello! My name is Ava.\n'
+                 'Amélie (Premium)    fr_CA    # Bonjour! Je m’appelle Amélie.\n')
+        self.assertEqual(self._pick()(listing),'Ava (Premium)')
+    def test_enhanced_then_default(self):
+        self.assertEqual(self._pick()('Samantha (Enhanced) en_US    # Hi.\nAlex                en_US    # Hi.\n'),'Samantha (Enhanced)')
+        self.assertIsNone(self._pick()('Alex                en_US    # Hi.\n'))
+    def test_voice_passed_to_say(self):
+        src=(ROOT/'teacher.py').read_text(encoding='utf8')
+        self.assertIn("(['-v',voice] if voice else [])",src)

@@ -187,11 +187,11 @@ def checklist(steps, learner, target_kind=None, guided=True):
     no colour and no count (help fades with turn size, adapt.help_shown)."""
     items = []
     if any(st.get('mode', 'EDIT_MESH') == 'EDIT_MESH' for st in steps):
-        items.append({'key': 'mode', 'text': 'Tab  ·  Edit Mode', 'anchor': 'mode',
+        items.append({'key': 'mode', 'text': 'Mode menu  ▸  Edit Mode', 'anchor': 'mode',
                       'done': learner.get('mode') == 'EDIT'})
     if target_kind in SELECT_KEYS:
         key, mode, label = SELECT_KEYS[target_kind]
-        items.append({'key': 'selectmode', 'text': f'{key}  ·  {label} select', 'anchor': 'selectmode',
+        items.append({'key': 'selectmode', 'text': f'{label} select  ·  at the top', 'anchor': 'selectmode',
                       'done': learner.get('mode') == 'EDIT' and learner.get('select_mode') == mode})
         sel = learner.get('sel')
         m, n, extra = sel if sel else (0, 0, 0)
@@ -204,8 +204,8 @@ def checklist(steps, learner, target_kind=None, guided=True):
         if name in seen:
             continue
         seen.add(name)
-        short = st.get('shortcut') or ''
-        items.append({'key': 'op:' + name, 'text': (short + '  ·  ' if short else '') + name,
+        # No shortcut keys on the callouts (user feedback 2026-12-10).
+        items.append({'key': 'op:' + name, 'text': name + '  ·  in the toolbar',
                       'anchor': 'tool:' + str(st.get('operator', '')), 'done': bool(learner.get('ok'))})
     if learner.get('ok'):
         for it in items:
