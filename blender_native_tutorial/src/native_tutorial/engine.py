@@ -413,8 +413,16 @@ def advance_with_voice(lesson,elapsed,delta,voice_pending=False):
     return min(p['total'],boundary+min(.0001,duration*.00001))
 
 
+def greeting(lesson):
+    """A spoken welcome before the overview (user feedback 2026-12-10: the
+    start was too sudden; open like a person: "Hi everyone! Today, let's
+    design a phone stand.")."""
+    name=str(lesson.get('title') or 'model').strip().lower()
+    return 'Hi everyone! Today, let’s design '+('an ' if name[:1] in 'aeiou' else 'a ')+name+'.'
+
+
 def overview_text(lesson):
-    if lesson.get('overview'):return lesson['overview']
+    if lesson.get('overview'):return greeting(lesson)+' '+lesson['overview']
     description=lesson.get('description') or ('This is '+lesson.get('title','the reconstructed model')+'.')
     goals=[d['title'].rstrip('.') for d in design_decisions(lesson)]
-    return description+(' We will explore these design goals: '+'; '.join(goals)+'.' if goals else '')
+    return greeting(lesson)+' '+description+(' We will explore these design goals: '+'; '.join(goals)+'.' if goals else '')

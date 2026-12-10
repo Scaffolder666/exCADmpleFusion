@@ -272,7 +272,17 @@ class SayWhatFirstTests(unittest.TestCase):
         cls.fn={n.name:ast.get_source_segment(src,n) for n in tree.body if isinstance(n,ast.FunctionDef)}
     def test_start_turn_says_what_and_why(self):
         self.assertIn("S['turn']['explain']=_start_explain(",self.fn['_start_turn'])
-        self.assertIn('Let’s build the',self.fn['_start_explain'])
+        self.assertIn('Blender already gives us a',self.fn['_start_explain'])   # 2026-12-10: start from the default cube
+        self.assertIn("'Let’s start. ' if i==0 else 'Next, '",self.fn['_step_intro'])
+    def test_greeting_before_the_overview(self):
+        import runpy;eng=runpy.run_path(str(ROOT/'engine.py'))
+        self.assertEqual(eng['overview_text']({'title':'Phone Stand','overview':'We start from the cube.','steps':[]}),
+                         'Hi everyone! Today, let’s design a phone stand. We start from the cube.')
+        self.assertTrue(eng['greeting']({'title':'Enclosure'}).endswith('design an enclosure.'))
+    def test_plain_direct_instructions(self):
+        body=self.fn['_you_do']
+        self.assertIn("'press Tab to go into Edit Mode'",body);self.assertIn("'in the toolbar on the left, click '",body)
+        self.assertIn("'press A to select everything'",body)
     def test_each_step_is_announced_before_it_is_shown(self):
         body=self.fn['_step_intro']
         self.assertIn("TEACHER.narrate({'index':('intro',i)",body)

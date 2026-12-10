@@ -94,6 +94,7 @@ def step():
         if S.get('error'):return finish(False, 'player error: '+str(S['error']))
         p = nt.engine.position(S['lesson'], S['elapsed']) if S.get('lesson') else None
         key = ('overview',) if S.get('overview_active') or not p else (p['index'], p['stage'])
+        if S.get('overview_active') and S.get('lesson') and not state.get('ov_logged'):state['ov_logged'] = True;log('overview text:', nt.engine.overview_text(S['lesson']))
         if key not in state['seen']:state['seen'].add(key);log('at', key, 'mode', bpy.context.object.mode if bpy.context.object else None)
         if S.get('tip_hold'):
             if state['tip_t'] is None:state['tip_t'] = (time.monotonic(), S['elapsed']);return .3
@@ -111,8 +112,10 @@ def step():
             if turn['ok_at']:
                 log('start turn prompts:', st['seen'])
                 if nt._base_kind() == 'plane' and 'start_add' not in st['seen']:return finish(False, 'start turn never asked for the plane')
-                # 2026-12-08: Blender's default cube is deleted and the learner adds their own.
-                if not {'start_delete', 'start_add'} <= set(st['seen']):return finish(False, 'start turn did not ask to delete the default cube and add one')
+                # 2026-12-10 (user): a cube lesson starts from Blender's default cube, no delete/add.
+                if nt._base_kind() == 'cube' and S.get('start_uids') and set(st['seen']) != {'match'}:
+                    return finish(False, 'start turn asked to rebuild the default cube: '+str(st['seen']))
+                log('start explain:', turn.get('explain'))
                 nt._hud_action(bpy.context, area, region, 'TURN_SKIP', None);state['started'] = True;return .3
             with bpy.context.temp_override(window=win, area=area, region=region):
                 if turn['state'] == 'start_mode':bpy.ops.object.mode_set(mode='OBJECT')

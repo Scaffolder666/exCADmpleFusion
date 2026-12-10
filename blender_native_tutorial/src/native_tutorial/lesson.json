@@ -578,7 +578,7 @@
       ]
     }
   ],
-  "overview": "Build a one-piece FDM phone stand from Blender's default cube. Learn how each cut and extrusion creates the base, viewing angle, retaining lip, and open cable route.",
+  "overview": "We start from Blender’s cube and shape it into a stand for 3D printing: a wide base, a leaning back, a lip to hold the phone, and a cable gap.",
   "base": {
     "kind": "cube"
   }

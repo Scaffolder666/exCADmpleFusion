@@ -217,7 +217,7 @@ class GenerationPromptTests(unittest.TestCase):
     """The STEP-to-tutorial prompt must state the same teaching rules as the player."""
     def test_prompt_matches_player_rules(self):
         src=(ROOT.parent.parent/'puree_ui'/'extension'/'step_worker.py').read_text(encoding='utf8')
-        for rule in ('novices who do not know Blender','single UI actions','the player writes these lines','spoken before the step as','splits them again','ONE operation with its own selection',
+        for rule in ('novices who do not know Blender',"spoken right after the player's greeting",'do not greet or repeat the title','start from Blender’s cube','single UI actions','the player writes these lines','spoken before the step as','splits them again','ONE operation with its own selection',
                      'compact card naming it at its first use',
                      'tool_why','compared with an alternative','do NOT write TOOL-phase beats',
                      'PROGRESSIVE DISCLOSURE','"tip"','"how"','shown verbatim','ILLUSTRATIONS',
@@ -367,9 +367,10 @@ class TurnCheckTests(unittest.TestCase):
         self.assertEqual(st('plane',[plane]),'match')
         self.assertEqual(st('plane',[plane,cube]),'start_delete')
         self.assertEqual(st('cube',[cube]),'match')                     # a cube the learner added
-        # 2026-12-08: the learner deletes Blender's default cube and adds their own.
-        self.assertEqual(st('cube',[cube],'OBJECT',[False]),'start_delete')
-        self.assertEqual(st('cube',[cube],'EDIT',[False]),'start_mode')
+        # 2026-12-10 (user): a cube lesson starts from Blender's default cube.
+        self.assertEqual(st('cube',[cube],'OBJECT',[False]),'match')
+        self.assertEqual(st('cube',[cube],'EDIT',[False]),'match')
+        self.assertEqual(st('cube',[(2.,2.,.2)],'OBJECT',[False]),'start_delete')   # some other shape: replaced
         self.assertEqual(st('cube',[],'OBJECT',[]),'start_add')
         self.assertEqual(st('cube',[cube],'OBJECT',[True]),'match')
         self.assertEqual(st('cube',[cube,cube],'OBJECT',[True,False]),'start_delete')

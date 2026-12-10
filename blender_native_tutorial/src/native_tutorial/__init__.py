@@ -1142,20 +1142,20 @@ def _you_do(step,action):
     """The learner's instruction for one action, without 'Your turn:'."""
     sub=_sub(step,action)
     if sub:return sub['you'].replace('Your turn: ','').rstrip('.')
-    if action=='mode':return 'press Tab'
+    if action=='mode':return 'press Tab to go into Edit Mode'
     if action=='tool':
         name=step.get('tool') or blender_look.OPERATOR_TITLES.get(step.get('operator'),'the tool')
         tid=teacher.TOOL_IDS.get(step.get('operator'))
         if tid and not _ui_exact(('tool',tid)):
-            return 'click '+name+' in the toolbar on the left (hold the pointer over a button to see its name)'
-        return 'click the yellow-framed '+name+' button in the toolbar'
+            return 'in the toolbar on the left, choose '+name+' (hold the pointer over a button to see its name)'
+        return 'in the toolbar on the left, click '+name+' (the yellow-framed button)'
     if action=='selectmode':
         m=blender_look.select_mode(step.get('select'));label=blender_look.SELECT_LABELS[m]
         key={'VERT':'1','EDGE':'2','FACE':'3'}[m]
         if not _ui_exact('selectmode'):
-            return 'press '+key+' on the number row for '+label+' select'
-        return 'press '+key+', or click the yellow-framed '+label+' button'
-    if step.get('select') in ('all_faces','all_edges','all_verts'):return 'press A'
+            return 'press '+key+' on the number row to select '+{'VERT':'vertices','EDGE':'edges','FACE':'faces'}[m]
+        return 'press '+key+' (or click the yellow-framed '+label+' button) to select '+{'VERT':'vertices','EDGE':'edges','FACE':'faces'}[m]
+    if step.get('select') in ('all_faces','all_edges','all_verts'):return 'press A to select everything'
     t=turn_check.selection_target(step)
     kind=t['kind'] if t else 'parts';one=kind[:-1];n=len(t['mids']) if t else 1
     return 'click the flashing '+one+(', then Shift-click the others' if n>1 else '')
@@ -1235,7 +1235,7 @@ def _step_intro(pos,now):
         if TEACHER.voice_pending():TEACHER.gesture_since=now;return True   # wait for the last sentence
         S['intro_done']=i;S['intro_speaking']=True
         TEACHER.narrate({'index':('intro',i),'stage':'TOOL'},float(bpy.context.window_manager.excadmple_speed),
-                        S['lesson'],text_override=_step_label(i).replace('  ·  ',': ')+'.')
+                        S['lesson'],text_override=('Let’s start. ' if i==0 else 'Next, ')+_step_label(i).replace('  ·  ',': ')+'.')
     if S.get('intro_speaking'):
         if TEACHER.voice_pending():
             TEACHER.gesture_since=now;S['last_tick']=now;return True    # the hand starts after the sentence
@@ -1405,19 +1405,26 @@ def _start_turn(now):
     teacher's base traced on top. Nothing in the learner's scene is changed."""
     if S.get('turn_passed')==START or not S['lesson'] or _free():return
     S['turn']={'first':START,'last':START,'since':now,'ok_at':None,'next_check':now,'state':'waiting'}
-    try:    # the objects already there (e.g. Blender's default cube): the learner deletes them and adds their own
+    try:    # the objects already there (e.g. Blender's default cube, which a cube lesson starts from)
         win,_,_=_learner_window();layer=win.view_layer if win else bpy.context.view_layer
         S['start_uids']={o.session_uid for o in layer.objects if o.type=='MESH'}
     except Exception:S['start_uids']=set()
-    S['turn']['explain']=_start_explain(bool(S['start_uids']))     # spoken (in _turn_tick) and shown
+    try:state=_check_start()[0]
+    except Exception:state='start_add'
+    S['turn']['explain']=_start_explain(state)     # spoken (in _turn_tick) and shown
 
 
-def _start_explain(existing):
-    """Say what we are about to do before asking for it (user feedback 2026-12-08)."""
-    name=str(S['lesson'].get('title') or 'model').lower();base=_base_kind()
-    return (f'Let’s build the {name}. First we need a {base}: delete the shape that is already there, then add a new {base}.'
-            if existing else f'Let’s build the {name}. First, add a {base}.')+(
-            '' if _ui_exact('add') else f' With the pointer over the view, press Shift+A, then Mesh, then {base.title()}.')
+def _start_explain(state):
+    """Say what we are about to do before asking for it (user feedback
+    2026-12-08), like a person (2026-12-10): with Blender's cube already
+    there, we simply start shaping it."""
+    base=_base_kind()
+    if state=='match':
+        return (f'Blender already gives us a {base}, so we will start from it and change its shape step by step.'
+                if base=='cube' else f'Good, we already have a {base}. We will change its shape step by step.')
+    how='' if _ui_exact('add') else f' With the pointer over the view, press Shift+A, then Mesh, then {base.title()}.'
+    if state=='start_add':return f'First we need a {base} to start from.'+how
+    return f'First we need a {base} to start from: delete the shape that is already there, then add a {base}.'+how
 
 
 def _base_kind():
