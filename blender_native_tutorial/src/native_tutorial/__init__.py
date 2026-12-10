@@ -645,6 +645,21 @@ def _disc(x,y,r,color):
     _segments([(x+r*j/4*math.cos(i*math.tau/24),y+r*j/4*math.sin(i*math.tau/24)) for j in range(1,5) for i in range(25)],color)
 
 
+def _loop_hover(ctx,project,step):
+    """Screen ends of the side edge the teacher points at for Loop Cut: the
+    highest of the edges the loop crosses, nearest the viewer. None if unknown."""
+    sel=step.get('select')
+    eo=sel.get('edges_on') if isinstance(sel,dict) else None
+    if not eo:return None
+    eye=ctx.space_data.region_3d.view_matrix.inverted().translation
+    def rank(e):
+        m=[(e[0][j]+e[1][j])/2 for j in range(3)]
+        return (round(m[2],4),-(Vector(_reference_point(m))-eye).length)
+    a,b=max(eo,key=rank)
+    pa,pb=project(a),project(b)
+    return (pa,pb) if pa is not None and pb is not None else None
+
+
 def _draw_teacher_gesture():
     """Illustrative teacher cursor, grounded in native selected geometry.
 
@@ -709,7 +724,10 @@ def _draw_teacher_gesture():
         t=max(0.,min(1.,(frac-.32)/(.79-.32)))
         op=step['operator'];args=step.get('args',{})
         pos=start.lerp(end if end is not None else start,t)
-        sub=_current_sub(p)
+        sub=_current_sub(p);use=None
+        if sub and sub['key']=='use':
+            # Using the tool (op_actions._tool_use): the drag below, on this action's own time.
+            subs=_subs(step);t=min(1.,max(0.,t*len(subs)-subs.index(sub)));use=sub;sub=None
         if sub:
             # One UI action of the operation at a time (op_actions), with the mouse.
             subs=_subs(step);n=len(subs);lt=min(1.,max(0.,t*n-subs.index(sub)))
@@ -738,9 +756,15 @@ def _draw_teacher_gesture():
             label={'transform.translate':'Drag / move','transform.rotate':'Drag / rotate','transform.resize':'Drag / scale',
                    'mesh.duplicate_move':'Shift+D / move copy'}[op]
         elif op=='mesh.loopcut_slide':
-            # Ctrl+R: the new loop appears across the ring, then slides into place.
+            # The hand points at a side edge (the yellow line appears), then
+            # clicks and slides along that edge to the cut's place (2026-12-10).
             pos=start.lerp(end if end is not None else start,t)
             label='Slide / loop cut  '+format(float(args['factor'])*t,'.2f')
+            ring=_loop_hover(ctx,project,step)
+            if ring:
+                pa,pb=ring;mid=pa.lerp(pb,.5);goal=pa.lerp(pb,float(args.get('factor',.5)))
+                pos=rest.lerp(mid,min(1.,t/.35)) if t<.35 else mid.lerp(goal,min(1.,(t-.35)/.5))
+                drag_from=mid
         elif op=='mesh.intersect_boolean':
             # First the cutter cube is added at its place, then the cut.
             cutter=project(engine.selected_centroid(TEACHER.frame)) if TEACHER.frame.get('selected_faces') else None
@@ -750,6 +774,7 @@ def _draw_teacher_gesture():
             else:
                 pos=cutter or end or start;label='Face ▸ Intersect (Boolean)'
         else:label='Execute '+step.get('tool','operation')
+        if use:label=use['label']
         click=True
     else:
         pos=end if end is not None else start;label='Confirm';click=True
@@ -1400,6 +1425,10 @@ def _maybe_action_hold(pos,now,late=False):
         said_key=lambda a:(op,a) if (_sub(pos['step'],a) or a=='tool') else a
         full=lambda a:said_key(a) not in said or S.get('replay_full')==pos['index']
         explain=' '.join(_action_explain(pos['step'],a,full(a)) for a in needs)
+        if 'select' in needs and 'selectmode' not in needs and _action_applies(pos['step'],'selectmode'):
+            # Say which select mode even when it is already on (user feedback 2026-12-10).
+            m=blender_look.select_mode(pos['step'].get('select'))
+            explain=f"We are in {blender_look.SELECT_LABELS[m]} select, so a click picks a whole {({'VERT':'point','EDGE':'edge','FACE':'face'})[m]}. "+explain
         more=' '.join(_action_explain(pos['step'],a,True) for a in needs if not full(a))
         said.update(said_key(a) for a in needs)
         S['turn']={'explain':explain,'more':more if more and more!=explain else '','you':_you_line(pos['step'],needs),'phase':'show',
@@ -2182,6 +2211,10 @@ def _drag_hint():
     if turn.get('action'):
         need=next((it['key'] for it in turn.get('checklist') or () if not it['done']),None) or turn['needs'][-1]
         sub=_sub(step,need);spec=(sub or {}).get('check') or {}
+        if need=='use' and step.get('operator')=='mesh.extrude_region_move':
+            a=engine.selected_centroid(step['frames'][0]);b=engine.selected_centroid(step['frames'][-1])
+            d=Vector(b)-Vector(a)
+            return (2,d.normalized(),True) if d.length>1e-6 else None
         if spec.get('type') not in ('axis_factor','sel_axis_dim','axis_move','sel_axis_centre'):return None
         i=int(spec['axis']);e=Vector((0,0,0));e[i]=1.
         if spec['type'] in ('axis_factor','sel_axis_dim'):

@@ -421,7 +421,17 @@ class OperationActionTests(unittest.TestCase):
     def test_drags_stay_one_action(self):
         f=[{'vertices':[(0,0,0)],'faces':[]}]
         for op in ('mesh.extrude_region_move','mesh.bevel','mesh.inset','mesh.loopcut_slide'):
-            self.assertEqual(OPS['sub_actions']({'operator':op,'args':{},'frames':f}),[],op)
+            # One action: using the tool, explained while the hand drags (user 2026-12-10).
+            subs=OPS['sub_actions']({'operator':op,'args':{},'frames':f})
+            self.assertEqual([x['key'] for x in subs],['use'],op);self.assertTrue(subs[0]['say'].startswith('Now I use it.'))
+        ex=OPS['sub_actions']({'operator':'mesh.extrude_region_move','args':{'distance':2.4},'frames':f})[0]
+        self.assertIn('yellow handle with a plus',ex['say']);self.assertIn('about 2.4 m',ex['you'])
+        bv=OPS['sub_actions']({'operator':'mesh.bevel','args':{'offset':.08,'segments':4},'frames':f})
+        self.assertEqual([x['key'] for x in bv],['use','segments']);self.assertEqual(bv[1]['fields'],[('Segments','4')])
+        self.assertIn('two thirds',OPS['sub_actions']({'operator':'mesh.loopcut_slide','args':{'factor':.652},'frames':f})[0]['say'])
+    def test_select_mode_is_said_even_when_on(self):
+        src=(ROOT/'__init__.py').read_text(encoding='utf8')
+        self.assertIn("We are in {blender_look.SELECT_LABELS[m]} select, so a click picks a whole",src)
     def test_checks_read_the_learner_mesh(self):
         c=OPS['check'];ref={'count':8,'sig':1,'lo':[-1,-1,-1],'hi':[1,1,1],'sel_lo':[-1,-1,-1],'sel_hi':[1,1,1]}
         self.assertTrue(c({'type':'count_up'},ref,dict(ref,count=24),2.))

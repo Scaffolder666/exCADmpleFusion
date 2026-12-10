@@ -195,7 +195,7 @@ def step():
                         win.scene.tool_settings.mesh_select_mode = tuple(x == m for x in nt.blender_look.SELECT_MODES)
                     if need == 'select':bpy.ops.mesh.select_all(action='SELECT')
                 return .3
-            if need == 'select' and not str(step.get('select')).startswith('all_') or need == 'operation':
+            if need == 'select' and not str(step.get('select')).startswith('all_') or need in ('operation', 'use', 'segments'):
                 nt._hud_action(bpy.context, area, region, 'TURN_SKIP', None);return .3     # clicking given edges/faces or the panel's menu needs a real mouse: skipped
             if acts['did'] and time.monotonic()-acts['did'] > 6.:return finish(False, 'action hold did not tick %s: %s / %s / mode %s'%(need, turn.get('checklist'), S.get('status'), win.view_layer.objects.active.mode))
             if not acts['did']:nt._hud_action(bpy.context, area, region, 'TURN_SKIP', None)

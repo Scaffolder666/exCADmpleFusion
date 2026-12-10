@@ -266,3 +266,18 @@ Files changed and why:
 Regression tests run / outcomes: unit 236 passed, 1 skipped; each `puree_ui/test_*.py` standalone passes; GUI playthrough PASS (Linux plays no audio).
 
 Desktop checks remaining: the cause of "only Hi" is not confirmed (no audio on the Linux test machine); check on the Mac that the whole greeting and overview are spoken before the first action.
+
+## Change report: How to use each tool (2026-12-10)
+
+Request: from Loop Cut on, the teacher did not say which select mode, which face, or how to use the tool ("how do I pull it up? the plus handle?").
+
+Target feature IDs: F12, F15, F17; generation prompt.
+
+Files changed and why:
+- `src/native_tutorial/op_actions.py`: `_tool_use` — Extrude, Loop Cut, Bevel and Inset get one held action `use` ("Now I use it. A yellow handle with a plus sign…"), checked by the step's result; Bevel adds `segments` in the Adjust panel.
+- `src/native_tutorial/__init__.py`: the selection always names the select mode ("We are in Face select, so a click picks a whole face."); the hand's drag for `use`; Loop Cut: the hand points at a side edge the loop crosses, then slides along it (`_loop_hover`); looping arrow for the Extrude drag.
+- `puree_ui/extension/step_worker.py` + `GenerationPromptTests`; `tests/gui_playthrough.py` skips `use`/`segments` (a real mouse is needed).
+
+Regression tests run / outcomes: unit 237 passed, 1 skipped; standalone test files pass; GUI playthrough PASS (one earlier run failed at the start turn by catching its first 'waiting' state; the rerun passed); screenshots checked for Loop Cut, Extrude and the select-mode line.
+
+Desktop checks remaining: whether the yellow handles are where the words say on the Mac; the first-turn 'waiting' flake in the GUI test.

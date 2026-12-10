@@ -210,6 +210,8 @@ def sub_actions(step,mm=None):
         return out
     if op=='transform.translate' and a.get('value'):
         return _axis_moves(a['value'],mm,'selection')
+    if op in TOOL_USE:
+        return _tool_use(op,a)
     if op=='transform.resize' and a.get('value'):
         v=[float(x) for x in a['value']]
         if max(v)-min(v)<1e-6:
@@ -226,6 +228,54 @@ def sub_actions(step,mm=None):
                         'again':f'The {COLOUR[n]} handle, about {f} times.','you':f'Drag the {COLOUR[n]} handle until it is about {f} times as {EXTENT[n]}.',
                         'check':{'type':'axis_factor','axis':i,'value':x}})
         return out
+    return []
+
+
+TOOL_USE=('mesh.extrude_region_move','mesh.bevel','mesh.inset','mesh.loopcut_slide')
+
+
+def _share(f):
+    """A fraction in words: 'about two thirds of the way'."""
+    f=float(f)
+    for v,w in ((1/4,'a quarter'),(1/3,'a third'),(1/2,'half'),(2/3,'two thirds'),(3/4,'three quarters')):
+        if abs(f-v)<.06:return 'about '+w+' of the way'
+    return f'about {round(f*100)} % of the way'
+
+
+def _tool_use(op,a):
+    """How to use the tool with the mouse, said while the teacher's hand does
+    it, then the learner's turn (user feedback 2026-12-10: "how do I pull it
+    up? the plus handle?"). The drag counts when the step's result matches."""
+    if op=='mesh.extrude_region_move':
+        d=_num(abs(float(a.get('distance',0))))+' m'
+        return [{'key':'use','keycap':'','label':f'Drag the yellow plus handle  ·  about {d}','anchor':None,
+                 'say':f'Now I use it. A yellow handle with a plus sign sits on the selected face. I drag the plus up: the face rises and new sides grow behind it. I let go at about {d}.',
+                 'again':f'I drag the yellow plus up, about {d}.',
+                 'you':f'Drag the yellow plus handle up, about {d}, then let go.','check':{'type':'match'}}]
+    if op=='mesh.loopcut_slide':
+        w=_share(a.get('factor',.5))
+        return [{'key':'use','keycap':'','label':'Point at a side edge  ·  click  ·  slide','anchor':None,
+                 'say':f'Now I use it. I point at a side edge, and a yellow line shows where the cut will go, all the way around. I click and hold, slide the line {w}, to the teacher’s line, and let go.',
+                 'again':'I point at a side edge, click, and slide the line into place.',
+                 'you':'Point at a side edge until a yellow line goes around, then click, hold and slide it to the teacher’s line.','check':{'type':'match'}}]
+    if op=='mesh.bevel':
+        o=_num(float(a.get('offset',0)))+' m';n=int(a.get('segments',1))
+        out=[{'key':'use','keycap':'','label':f'Drag the yellow handle  ·  about {o}','anchor':None,
+              'say':f'Now I use it. I drag the yellow handle, and the sharp edge becomes a flat strip. I let go when it is about {o} wide.',
+              'again':f'I drag the yellow handle, about {o}.',
+              'you':f'Drag the yellow handle until the strip is about {o} wide, then let go.','check':{'type':'changed'}}]
+        if n>1:
+            out.append({'key':'segments','keycap':'','fields':[('Segments',str(n))],'label':f'Adjust panel  ▸  Segments {n}','anchor':REDO_ANCHOR,
+                        'say':f'One flat strip is not round yet. In the small panel at the bottom left I set Segments to {n}: more strips make a smoother curve.',
+                        'again':f'In the panel: Segments {n}.',
+                        'you':f'Open the panel at the bottom left and set Segments to {n}.','check':{'type':'match'}})
+        return out
+    if op=='mesh.inset':
+        t=_num(float(a.get('thickness',0)))+' m'
+        return [{'key':'use','keycap':'','label':f'Drag the yellow circle inward  ·  about {t}','anchor':None,
+                 'say':f'Now I use it. I drag the yellow circle toward the middle of the face: a smaller face appears inside, with an even border. I let go when the border is about {t}.',
+                 'again':f'I drag the yellow circle inward, about {t}.',
+                 'you':f'Drag the yellow circle toward the middle until the border is about {t}, then let go.','check':{'type':'match'}}]
     return []
 
 
