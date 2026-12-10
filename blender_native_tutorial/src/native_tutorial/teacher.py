@@ -21,6 +21,15 @@ TOOL_IDS={
 AUDIO_TAIL=.4
 
 
+def tool_after_select(step):
+    """Select first, then the tool (script review 2026-12-10): the toolbar click
+    ends the SELECT demonstration. Not for hover tools (Loop Cut needs the tool
+    to pick its edge) or steps that keep the selection."""
+    from . import blender_look
+    op=step.get('operator')
+    return bool(TOOL_IDS.get(op)) and op not in blender_look.HOVER_OPERATORS and step.get('select') not in (None,'keep','linked','loose_parts')
+
+
 def learner_origin(scene,fallback=None):
     """Where the teacher is traced: the learner's active mesh object's origin
     (else the first mesh, else the world origin). Reads only."""
@@ -203,8 +212,9 @@ class Teacher:
     def gesture_duration(self):
         key=getattr(self,'gesture_key',None)
         if not key:return .85
-        if key[1]=='TOOL':return 1.4+(.9 if key==self.mode_switch_key else 0.)
-        if key[1]=='SELECT':return .85+(.7 if key==self.select_switch_key else 0.)
+        late=tool_after_select(getattr(self,'step_dict',None) or {})
+        if key[1]=='TOOL':return (0. if late else 1.4)+(.9 if key==self.mode_switch_key else 0.) or .2
+        if key[1]=='SELECT':return .85+(.7 if key==self.select_switch_key else 0.)+(1.4 if late else 0.)
         return .85
 
     def gesture_progress(self):
@@ -250,7 +260,7 @@ class Teacher:
 
     def update(self,p,window_id,area_id):
         win,area,region=self.enter(window_id,area_id)
-        step=p['step'];self.step=p['index']
+        step=p['step'];self.step=p['index'];self.step_dict=step
         key=(p['index'],p['stage'])
         if key!=self.gesture_key:
             self.gesture_key=key;self.gesture_since=time.monotonic()
@@ -265,6 +275,10 @@ class Teacher:
         # The learner owns the real active tool; nothing sets it. Never inject input.
         sample=p['sample']
         frame=step['frames'][sample]
+        if p['stage']=='OPERATE':      # Scale/Move: one axis after another, as the learner does it
+            from . import op_actions
+            t=max(0.,min(1.,(p['fraction']-.32)/(.79-.32)))
+            frame=op_actions.axis_frame(step,t,blender_look) or frame
         if not hasattr(self,'lesson_bounds'):
             vs=[v for f in step['frames'] for v in f['vertices']]
             self.lesson_bounds=([min(v[i] for v in vs) for i in range(3)],

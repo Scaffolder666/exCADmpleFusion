@@ -230,7 +230,7 @@ class GenerationPromptTests(unittest.TestCase):
                      'TWO LENGTHS','speech_short','replays a turn',
                      'KEY GEOMETRY','flagged true','assumes 3D printing','Use only the numbers given in key_geometry',
                      'shows WHERE each control is','cannot be sure of the learner','never describe screen positions',
-                     'the teacher first shows it','Adjust Last Operation panel','one axis at a time','(1–80'):
+                     'the teacher first shows it','Adjust Last Operation panel','one axis at a time','selecting FIRST and then clicking the toolbar tool','dragging the Scale/Move handles','looping arrow','(1–80'):
             self.assertIn(rule,src,rule)
     def test_concept_picture_only_on_request(self):
         src=(ROOT/'__init__.py').read_text(encoding='utf8')

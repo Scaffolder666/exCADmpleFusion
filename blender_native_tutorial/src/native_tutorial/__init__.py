@@ -342,15 +342,19 @@ def _gesture_phase(p):
     stage=p['stage'];key=(p['index'],stage)
     if TEACHER.gesture_key!=key:return stage,0.
     elapsed=TEACHER.gesture_progress()*TEACHER.gesture_duration()
+    late=teacher.tool_after_select(p['step'])
+    held=TEACHER.gesture_frozen is not None and (S.get('turn') or {}).get('action') in ('mode','selectmode')
     if stage=='TOOL':
         if key==TEACHER.mode_switch_key:
-            if elapsed<.9:return 'MODE',elapsed/.9
+            if elapsed<.9 or (held and elapsed<=.9):return 'MODE',min(1.,elapsed/.9)    # held at its end: the hand stays on the menu
             elapsed-=.9
+        if late:return 'WAIT',1.       # the tool comes after the selection (2026-12-10)
         return 'TOOL',min(1.,elapsed/1.4)
     if stage=='SELECT':
         if key==TEACHER.select_switch_key:
-            if elapsed<.7:return 'SELECTMODE',elapsed/.7
+            if elapsed<.7 or (held and elapsed<=.7):return 'SELECTMODE',min(1.,elapsed/.7)
             elapsed-=.7
+        if late and elapsed>.85:return 'TOOLPICK',min(1.,(elapsed-.85)/1.4)
         return 'SELECT',min(1.,elapsed/.85)
     return stage,1.
 
@@ -564,6 +568,80 @@ def _draw_hud():
         gpu.state.blend_set('NONE')
 
 
+def _control_point(ctx,target,mode=None):
+    """Centre of a real Blender control in this viewport's pixels, for the
+    teacher's hand (script review 2026-12-10: the mouse goes to the control):
+    ('tool', id) in the toolbar; 'mode', 'selectmode' (mode = VERT/EDGE/FACE
+    picks its button), 'add' or 'Face' in the header. None when the layout
+    cannot be trusted (then the hand stays in the view). Read-only."""
+    view=ctx.region
+    kind='TOOLS' if isinstance(target,tuple) else 'HEADER'
+    region=next((r for r in ctx.area.regions if r.type==kind and r.width>1 and r.height>1),None)
+    if region is None:return None
+    try:box,exact=_ui_place(ctx,region,target,edit=True if target in ('selectmode','Face') else None)
+    except Exception:return None
+    if not box or not exact:return None
+    x,y,w,h=box
+    if target=='selectmode' and mode in ('VERT','EDGE','FACE'):
+        i=('VERT','EDGE','FACE').index(mode);x+=w*i/3;w/=3
+    k=_k();px=region.x-view.x+x+w/2;py=region.y-view.y+y+h/2
+    return Vector((max(14*k,min(view.width-14*k,px)),max(14*k,min(view.height-10*k,py))))
+
+
+def _toward(origin,goal,t):
+    """The hand travels to a control (eased) and clicks once it is there."""
+    if goal is None:return origin,t>.45
+    e=min(1.,t*1.6);e=e*e*(3-2*e)
+    return origin.lerp(goal,e),t>.62
+
+
+AXIS_RGBA={0:(.90,.27,.30,1),1:(.45,.75,.20,1),2:(.25,.50,.95,1)}   # Blender's X/Y/Z gizmo colours
+
+
+def _handle_drag(ctx,project,step,sub,lt):
+    """The hand drags a Scale/Move gizmo handle along one axis (script review
+    2026-12-10: drag roughly, not typed numbers): (pos, handle_pos, label,
+    handle colour), or None when this action is not an axis drag."""
+    spec=sub.get('check') or {}
+    if spec.get('type') not in ('axis_factor','sel_axis_dim','axis_move','sel_axis_centre'):return None
+    i=int(spec['axis']);frame=TEACHER.frame if (TEACHER.frame or {}).get('selected_faces') else step['frames'][0]
+    if spec['type'] in ('sel_axis_dim','sel_axis_centre'):
+        # The Boolean's cutter: added at the 3D cursor (origin), then moved axis by axis.
+        c3=[0.,0.,0.]
+        for s in _subs(step)[:_subs(step).index(sub)]:
+            if s['check']['type']=='sel_axis_centre':c3[int(s['check']['axis'])]=float(s['check']['value'])
+    else:c3=engine.selected_centroid(frame)
+    lo,hi=getattr(TEACHER,'lesson_bounds',([0,0,0],[1,1,1]));span=max(h-l for l,h in zip(lo,hi)) or 1.
+    e=[0.,0.,0.];e[i]=1.
+    c=project(c3);a=project([c3[j]+e[j]*span*.3 for j in range(3)])
+    if c is None or a is None:return None
+    k=_k();d=a-c
+    d=d.normalized() if d.length>3 else Vector((.8,.6))
+    L=75*k;grab=c+d*L
+    scale=spec['type'] in ('axis_factor','sel_axis_dim')
+    if scale:
+        f=float(spec['value']) if spec['type']=='axis_factor' else float(spec['value'])/2   # from Blender's 2 m cube
+        goal=c+d*L*max(.25,min(3.,f));what=f'about {_num_text(f)}×'
+    else:
+        moved=float(spec['value'])-(c3[i] if spec['type']=='sel_axis_centre' else 0.)
+        b=project([c3[j]+e[j]*moved for j in range(3)])
+        off=(b-c) if b is not None else d*30*k
+        if off.length<30*k:off=d*(30*k if moved>=0 else -30*k)
+        goal=grab+off;what='about '+blender_look._len(round(abs(moved),2),'g')
+    col=AXIS_RGBA[i];name='XYZ'[i]
+    if lt<.25:pos=c+Vector((40*k,-40*k));pos=pos.lerp(grab,lt/.25)
+    else:pos=grab.lerp(goal,min(1.,(lt-.25)/.6))
+    return pos,grab,f'Drag the {"red" if i==0 else "green" if i==1 else "blue"} {"handle" if scale else "arrow"} ({name})  ·  {what}',col
+
+
+def _num_text(x):
+    return format(x,'.2f').rstrip('0').rstrip('.')
+
+
+def _disc(x,y,r,color):
+    _segments([(x+r*j/4*math.cos(i*math.tau/24),y+r*j/4*math.sin(i*math.tau/24)) for j in range(1,5) for i in range(25)],color)
+
+
 def _draw_teacher_gesture():
     """Illustrative teacher cursor, grounded in native selected geometry.
 
@@ -573,6 +651,9 @@ def _draw_teacher_gesture():
     _lesson_mm()
     if _starting():return
     if not S['playing'] or not S['lesson'] or S.get('overview_active') or S.get('chapter_intro') or not getattr(TEACHER,'frame',None):return
+    try:
+        if _drag_hint():return     # the learner's turn to drag: the looping arrow replaces the teacher's hand
+    except Exception:pass
     ctx=bpy.context;region=ctx.region
     p=engine.position(S['lesson'],S['elapsed']);step=p['step'];stage=p['stage']
     if stage not in ('TOOL','SELECT','OPERATE','PARAMETER'):return
@@ -594,19 +675,23 @@ def _draw_teacher_gesture():
             q=project([(first['vertices'][edge[0]][k]+first['vertices'][edge[1]][k])/2 for k in range(3)])
             if q is not None:targets.append(q)
     if not targets:targets=[start]
-    frac=p['fraction'];label='';click=False;key=None
+    frac=p['fraction'];label='';click=False;key=None;handle=None
     phase,pt=_gesture_phase(p)
     rest=start+Vector((34,-30))
+    drag_from=start
+    # The hand goes to the real control and clicks it, no key caps (script
+    # review 2026-12-10, replacing "no cursor trip to the toolbar").
     if phase=='MODE':
-        # Blender's own first move: Object Mode -> Tab -> Edit Mode.
-        pos=rest;click=pt>.45;key='Tab';label='Edit Mode'
-    elif phase=='TOOL':
-        # No cursor trip to the toolbar (user-approved): the key cap names the
-        # tool; on the learner's turn a callout points at their toolbar icon.
-        pos=rest;click=pt>.45;key=step.get('shortcut','') or 'F3';label=step.get('tool','Tool')
+        pos,click=_toward(rest,_control_point(ctx,'mode'),pt);label='Edit Mode'
+    elif phase in ('TOOL','TOOLPICK'):
+        tid=teacher.TOOL_IDS.get(step.get('operator'))
+        goal=_control_point(ctx,('tool',tid)) if tid else None
+        pos,click=_toward(targets[-1] if phase=='TOOLPICK' else rest,goal,pt);label=step.get('tool','Tool')
+    elif phase=='WAIT':
+        pos=rest;click=False;label=''
     elif phase=='SELECTMODE':
         mode=TEACHER.select_mode
-        pos=rest;click=pt>.45;key=blender_look.SELECT_KEYS[mode];label=blender_look.SELECT_LABELS[mode]+' select'
+        pos,click=_toward(rest,_control_point(ctx,'selectmode',mode),pt);label=blender_look.SELECT_LABELS[mode]+' select'
     elif stage=='SELECT':
         t=min(.9999,pt)
         index=min(len(targets)-1,int(t*len(targets)))
@@ -623,12 +708,18 @@ def _draw_teacher_gesture():
         pos=start.lerp(end if end is not None else start,t)
         sub=_current_sub(p)
         if sub:
-            # One UI action of the operation at a time (op_actions): its key and words.
-            key=sub['keycap'] or None
-            label=sub['label'][len(key):].lstrip(' ▸') if key and sub['label'].startswith(key) else sub['label']   # the key cap already shows it
+            # One UI action of the operation at a time (op_actions), with the mouse.
+            subs=_subs(step);n=len(subs);lt=min(1.,max(0.,t*n-subs.index(sub)))
+            label=sub['label'];key=None
             panel=_redo_rect(ctx,p) if sub.get('fields') else None
-            if panel:pos=Vector((panel[0]+panel[2]*.75,panel[1]+panel[3]*.45))
-            elif sub['key'] in ('add','boolean','duplicate'):pos=rest
+            drag=_handle_drag(ctx,project,step,sub,lt)
+            if panel:pos=Vector((panel[0]+panel[2]*.75,panel[1]+panel[3]*.45));drag_from=pos
+            elif sub['check']['type']=='tool':
+                pos,_=_toward(rest,_control_point(ctx,('tool',sub['check']['id'])),lt);drag_from=pos     # a click: no drag arrow
+            elif sub['key'] in ('add','boolean'):
+                pos,_=_toward(rest,_control_point(ctx,'add' if sub['key']=='add' else 'Face'),lt);drag_from=pos
+            elif drag:pos,drag_from,label,handle=drag
+            elif sub['key']=='duplicate':pos=rest;drag_from=pos
             else:pos=start
         elif op=='mesh.extrude_region_move':
             z=project([engine.selected_centroid(first)[0],engine.selected_centroid(first)[1],engine.selected_centroid(first)[2]+float(args['distance'])])
@@ -664,13 +755,15 @@ def _draw_teacher_gesture():
     gpu.state.blend_set('ALPHA')
     try:
         col=ACCENT;dark=INK;k=_k()
-        if stage=='OPERATE' and (pos-start).length>2:
-            _arrow(start.x,start.y,x,y,k*.6,(col[0],col[1],col[2],.75))
+        if stage=='OPERATE' and (pos-drag_from).length>2:
+            _arrow(drag_from.x,drag_from.y,x,y,k*.6,(col[0],col[1],col[2],.75))
+        if handle:_disc(drag_from.x,drag_from.y,7*k,handle)      # the gizmo handle being dragged
         if click:
             rr=(24+5*math.sin(time.monotonic()*7))*k
             for j in range(4):
                 _segments([(x+(rr+j*k)*math.cos(i*math.tau/40),y+(rr+j*k)*math.sin(i*math.tau/40)) for i in range(41)],col)
         _cursor(x,y,2.2*k,dark,(1,1,1,1))
+        if not label:return
         size=round(20*k);kw=_keycap_width(key,k) if key else 0
         lw=min(region.width-20,_measure(label,size)+28*k+(kw+10*k if key else 0));lh=44*k
         lx=max(8,min(region.width-lw-8,x+44*k));ly=max(8,min(region.height-lh-8,y-90*k))
@@ -843,6 +936,7 @@ def _draw_viewport_pixels():
         _draw_turn_card()
         _draw_step_banner()
         _draw_turn_callouts()
+        _draw_drag_hint()
     if _hud_target(bpy.context) and bpy.context.region.type=='WINDOW':
         overlay=S.get('attention_overlay')
         # During the learner's turn the turn card replaces the teacher's card.
@@ -942,10 +1036,14 @@ def _action_points(pos):
     stage=pos['stage'];key=(pos['index'],stage)
     if TEACHER.gesture_key!=key:return []
     done=TEACHER.gesture_progress()>=1.;el=TEACHER.gesture_progress()*TEACHER.gesture_duration()
+    late=teacher.tool_after_select(pos['step'])
     if stage=='TOOL':
-        return (['mode'] if key==TEACHER.mode_switch_key and el>=.9 else [])+(['tool'] if done else [])
+        return (['mode'] if key==TEACHER.mode_switch_key and el>=.9 else [])+(['tool'] if done and not late else [])
     if stage=='SELECT':
-        return (['selectmode'] if key==TEACHER.select_switch_key and el>=.7 else [])+(['select'] if done else [])
+        sm=.7 if key==TEACHER.select_switch_key else 0.
+        # Select first, then the tool (script review 2026-12-10): the selection is
+        # held as soon as the hand has picked it, the tool once it has clicked it.
+        return (['selectmode'] if sm and el>=sm else [])+(['select'] if (el>=sm+.85 if late else done) else [])+(['tool'] if late and done else [])
     return []
 
 
@@ -989,11 +1087,6 @@ def _subs(step):
 
 def _sub(step,action):
     return next((x for x in _subs(step) if x['key']==action),None)
-
-
-def _typed(step):
-    """Scale/Move given by typed keys (S X 2): no toolbar tool to pick."""
-    return step.get('operator') in ('transform.resize','transform.translate') and bool(_subs(step))
 
 
 def _learner_parts():
@@ -1041,6 +1134,7 @@ def _sub_done(index,action):
     if spec['type']=='match':
         try:return _check_turn(index,index)[0]=='match'
         except Exception:return False
+    if spec['type']=='tool':return _learner_tool_id()==spec['id']
     ref=(S.get('op_ref') or {}).get(index);now=_learner_parts()
     if ref is None or now is None:return False
     return op_actions.check(spec,ref,now,_teacher_span(index))
@@ -1049,7 +1143,7 @@ def _sub_done(index,action):
 def _action_applies(step,action):
     op=step.get('operator');sel=step.get('select')
     if action=='mode':return step.get('mode','EDIT_MESH')=='EDIT_MESH'
-    if action=='tool':return bool(teacher.TOOL_IDS.get(op)) and not _typed(step)
+    if action=='tool':return bool(teacher.TOOL_IDS.get(op))   # Scale/Move too: their handles are dragged (2026-12-10)
     if action=='selectmode':
         return op not in blender_look.HOVER_OPERATORS and sel not in ('keep','linked','loose_parts')
     if action=='select':
@@ -1268,6 +1362,12 @@ def _draw_step_banner():
 LATE_POINTS=('tool','select')    # held only once the teacher has finished explaining that stage
 
 
+def _late_points(step):
+    """With the tool after the selection, the selection is held mid-gesture
+    (before the hand goes to the toolbar) and only the tool waits for the end."""
+    return ('tool',) if teacher.tool_after_select(step) else LATE_POINTS
+
+
 def _maybe_action_hold(pos,now,late=False):
     """Stop the demonstration after a UI action the learner has not done yet.
     Tab and the select mode are held mid-gesture; the tool and the selection
@@ -1278,13 +1378,13 @@ def _maybe_action_hold(pos,now,late=False):
     held=S.setdefault('held_points',set())
     groups=op_actions.pair_groups(_subs(pos['step']))
     for point in _action_points(pos)+_op_points(pos):
-        if (point in LATE_POINTS)!=late:continue
+        if (point in _late_points(pos['step']))!=late:continue
         key=(pos['index'],point)
         if key in held:continue
         held.add(key)
         if pos['stage']=='OPERATE' and not any(k[0]==pos['index'] and k[1]!=point and _sub(pos['step'],k[1]) for k in held):
             _refresh_op_ref(pos['index'])     # the selection the operation starts from (made in this step's SELECT)
-        needs=[a for a in adapt.holds_at(level,point,groups) if _action_applies(pos['step'],a)]
+        needs=[a for a in adapt.holds_at(level,point,groups,teacher.tool_after_select(pos['step'])) if _action_applies(pos['step'],a)]
         if needs and 'mode' not in needs and _action_applies(pos['step'],'mode') and not _action_done(pos['index'],'mode'):
             needs.insert(0,'mode')    # the learner left Edit Mode: Tab first, said on the card too
         if not needs or all(_action_done(pos['index'],a) for a in needs):continue
@@ -1828,7 +1928,7 @@ def _header_control_x(ctx,anchor):
     if header is None:return None
     box,exact=_ui_place(ctx,header,'selectmode' if anchor!='mode' else 'mode')
     if not exact:return None             # not sure where it is: no arrow (the whole header is framed)
-    return x0+box[0]+box[1]/2
+    return x0+box[0]+box[2]/2
 
 
 # Real Blender controls in the 3D View header: computed from Blender's own text
@@ -1897,8 +1997,9 @@ def _real_ui_target():
         if a.startswith('tool:') and teacher.TOOL_IDS.get(a[5:]):return ('tool',teacher.TOOL_IDS[a[5:]])
         return None
     p=engine.position(S['lesson'],S['elapsed'])
-    if p['stage']!='TOOL' or not teacher.TOOL_IDS.get(p['step']['operator']):return None
-    return ('tool',teacher.TOOL_IDS[p['step']['operator']])
+    if not teacher.TOOL_IDS.get(p['step']['operator']):return None
+    shown=p['stage']=='SELECT' and _gesture_phase(p)[0]=='TOOLPICK' if teacher.tool_after_select(p['step']) else p['stage']=='TOOL'
+    return ('tool',teacher.TOOL_IDS[p['step']['operator']]) if shown else None
 
 
 def _ring(x,y,w,h,k):
@@ -2048,6 +2149,74 @@ def _draw_real_ui():
     k=_dpi();box=_ui_box(ctx,region,target)
     if spot:_dim_except(region.width,region.height,box)
     if box:_ring(*box,k)
+    S['real_ui_redraw']=True
+
+
+_SEL_CACHE=[0.,None]
+
+
+def _learner_selection_world():
+    """Read-only: world centre of the learner's selected vertices (Edit Mode), cached briefly."""
+    now=time.monotonic()
+    if now-_SEL_CACHE[0]<.25:return _SEL_CACHE[1]
+    _SEL_CACHE[0]=now;_SEL_CACHE[1]=None
+    try:
+        import bmesh
+        _,obj=_learner_edit_mesh()
+        if obj is None:return None
+        ps=[v.co for v in bmesh.from_edit_mesh(obj.data).verts if v.select]
+        if ps:_SEL_CACHE[1]=obj.matrix_world@(sum(ps,Vector())/len(ps))
+    except Exception:pass
+    return _SEL_CACHE[1]
+
+
+def _drag_hint():
+    """(axis index or None, 3D direction, outward) of the drag the learner is
+    asked for now, or None."""
+    turn=S.get('turn')
+    if not turn or turn['first']==START or turn.get('phase')!='you' or turn.get('ok_at'):return None
+    step=S['lesson']['steps'][turn['first']]
+    if turn.get('action'):
+        need=next((it['key'] for it in turn.get('checklist') or () if not it['done']),None) or turn['needs'][-1]
+        sub=_sub(step,need);spec=(sub or {}).get('check') or {}
+        if spec.get('type') not in ('axis_factor','sel_axis_dim','axis_move','sel_axis_centre'):return None
+        i=int(spec['axis']);e=Vector((0,0,0));e[i]=1.
+        if spec['type'] in ('axis_factor','sel_axis_dim'):
+            f=float(spec['value']) if spec['type']=='axis_factor' else float(spec['value'])/2
+            return i,e,f>=1.
+        v=float(spec['value'])
+        return i,(e if v>=0 else -e),True
+    if step.get('operator') not in ('mesh.extrude_region_move','transform.translate'):return None
+    a=engine.selected_centroid(step['frames'][0]);b=engine.selected_centroid(step['frames'][-1])
+    d=Vector(b)-Vector(a)
+    return (None,d.normalized(),True) if d.length>1e-6 else None
+
+
+def _draw_drag_hint():
+    """While the learner is to drag: a small arrow that keeps sliding in the
+    drag direction from their own selection (script review 2026-12-10: a
+    looping hint of which way to drag, not a repeated demonstration). Draw-only."""
+    try:hint=_drag_hint()
+    except Exception:hint=None
+    if not hint or bpy.context.region.type!='WINDOW':return
+    i,d3,out=hint;c3=_learner_selection_world()
+    if c3 is None:return
+    ctx=bpy.context;region=ctx.region;rv3d=ctx.space_data.region_3d
+    c=location_3d_to_region_2d(region,rv3d,c3);a=location_3d_to_region_2d(region,rv3d,c3+d3*max(.2,rv3d.view_distance*.08))
+    if c is None or a is None:return
+    k=_k();d=a-c
+    if d.length<2:return
+    d.normalize();L=75*k
+    ph=(time.monotonic()*.9)%1.
+    base=c+d*L if out else c+d*(L+70*k)
+    step=d if out else -d
+    p0=base+step*(8*k+70*k*ph);p1=p0+step*64*k
+    col=AXIS_RGBA.get(i,ACCENT);alpha=.95*(1-ph*.5)
+    gpu.state.blend_set('ALPHA')
+    try:
+        _arrow(p0.x-1.5*k,p0.y-1.5*k,p1.x-1.5*k,p1.y-1.5*k,k*1.35,(0,0,0,alpha*.35))   # soft shadow, readable on any colour
+        _arrow(p0.x,p0.y,p1.x,p1.y,k*1.2,(col[0],col[1],col[2],alpha))
+    finally:gpu.state.blend_set('NONE')
     S['real_ui_redraw']=True
 
 

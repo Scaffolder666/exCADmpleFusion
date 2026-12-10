@@ -1,6 +1,7 @@
 """Adaptive turn size in Practice mode (user-approved 2026-12-06)."""
 import ast
 import runpy
+import types
 import unittest
 from pathlib import Path
 
@@ -175,7 +176,7 @@ class ActionHoldSourceTests(unittest.TestCase):
         self.assertIn("TEACHER.gesture_frozen=S['turn']['frozen']",self.fn['_maybe_action_hold'])
         self.assertIn("TEACHER.gesture_frozen=None",self.fn['_end_turn'])
         self.assertIn("TEACHER.gesture_frozen=None",self.fn['_time_set'])
-        self.assertIn("adapt.holds_at(level,point,groups)",self.fn["_maybe_action_hold"])
+        self.assertIn("adapt.holds_at(level,point,groups,teacher.tool_after_select(pos['step']))",self.fn["_maybe_action_hold"])
         self.assertIn('adapt.FINE_LEVELS',self.fn['_maybe_action_hold'])
         self.assertIn("needs.insert(0,'mode')",self.fn['_maybe_action_hold'])   # out of Edit Mode: Tab first
     def test_action_turn_never_marks_the_step_built(self):
@@ -369,7 +370,7 @@ class OperationActionTests(unittest.TestCase):
     def test_cylinder_is_add_size_place(self):
         subs=OPS['sub_actions'](_cyl_step(),22.5)
         self.assertEqual([s['key'] for s in subs],['add','size','place'])
-        self.assertIn('Shift+A',subs[0]['label']);self.assertEqual(subs[1]['anchor'],'redo')
+        self.assertEqual(subs[0]['label'],'Add  ▸  Mesh  ▸  Cylinder');self.assertEqual(subs[1]['anchor'],'redo')
         self.assertIn('Radius 0.5',subs[1]['label']);self.assertIn('Vertices 8',subs[1]['label'])
         self.assertIn('Location X 3',subs[2]['label'])
         self.assertTrue(subs[0]['say'].startswith('We need a new cylinder'))   # the teacher's voice, reason first
@@ -388,7 +389,7 @@ class OperationActionTests(unittest.TestCase):
         # add the cube, size it axis by axis, move it, then Boolean (user's Phone Stand pass, 2026-12-08).
         st['args'].update(cutter_size=[1,1,1],cutter_center=[0,-.5,0])
         keys=[s['key'] for s in OPS['sub_actions'](st)]
-        self.assertEqual(keys,['add','scale_x','scale_y','scale_z','move_y','boolean'])
+        self.assertEqual(keys,['add','scale_tool','scale_x','scale_y','scale_z','move_tool','move_y','boolean'])   # the tools are picked with the mouse (2026-12-10)
         self.assertEqual(OPS['pair_groups'](OPS['sub_actions'](st))[-1],('boolean',))
         self.assertEqual(OPS['sub_actions'](st)[-1]['check'],{'type':'joined'})
     def test_cutter_boolean_ticks_when_the_cube_is_consumed(self):
@@ -400,11 +401,23 @@ class OperationActionTests(unittest.TestCase):
     def test_typed_scale_and_move_one_axis_at_a_time(self):
         f=[{'vertices':[(0,0,0),(1,1,1)],'faces':[]}]
         sc=OPS['sub_actions']({'operator':'transform.resize','args':{'value':[2,1,.5]},'frames':f})
-        self.assertEqual([s['key'] for s in sc],['scale_x','scale_z']);self.assertEqual(sc[0]['label'],'S   X   2   Enter')
+        self.assertEqual([s['key'] for s in sc],['scale_x','scale_z']);self.assertEqual(sc[0]['label'],'Drag the red handle  ·  about 2×')
         mv=OPS['sub_actions']({'operator':'transform.translate','args':{'value':[0,0,.3]},'frames':f})
-        self.assertEqual([s['label'] for s in mv],['G   Z   0.3   Enter'])
+        self.assertEqual([s['label'] for s in mv],['Drag the blue arrow  ·  about 0.3 m'])
         du=OPS['sub_actions']({'operator':'mesh.duplicate_move','args':{'value':[1,0,0]},'frames':f})
         self.assertEqual([s['key'] for s in du],['duplicate','move_x'])
+    def test_rough_drags_count(self):
+        # Dragged by hand: within 15 % / 4 % of the model counts (script review 2026-12-10).
+        ref={'sel_lo':[0,0,0],'sel_hi':[1,1,1]}
+        now=lambda hx:{'sel_lo':[0,0,0],'sel_hi':[hx,1,1]}
+        spec={'type':'axis_factor','axis':0,'value':2.}
+        self.assertTrue(OPS['check'](spec,ref,now(2.25),10));self.assertFalse(OPS['check'](spec,ref,now(2.5),10))
+        mv={'type':'axis_move','axis':0,'value':1.}
+        self.assertTrue(OPS['check'](mv,ref,{'sel_lo':[1.3,0,0],'sel_hi':[2.3,1,1]},10))
+        self.assertFalse(OPS['check'](mv,ref,{'sel_lo':[1.6,0,0],'sel_hi':[2.6,1,1]},10))
+        self.assertTrue(OPS['check']({'type':'tool','id':'builtin.scale'},{},{'tool':'builtin.scale'},1))
+        small={'type':'axis_factor','axis':0,'value':1.15}     # not scaling at all must not count
+        self.assertFalse(OPS['check'](small,ref,now(1.),10));self.assertTrue(OPS['check'](small,ref,now(1.2),10));self.assertTrue(OPS['check'](small,ref,now(1.27),10))   # overshoot by a slip
     def test_drags_stay_one_action(self):
         f=[{'vertices':[(0,0,0)],'faces':[]}]
         for op in ('mesh.extrude_region_move','mesh.bevel','mesh.inset','mesh.loopcut_slide'):
@@ -477,3 +490,38 @@ class TypedToleranceTests(unittest.TestCase):
         self.assertFalse(OPS['check']({'type':'sel_centre','centre':[0,0,.0833]},ref,now,4.))
         now=dict(ref,sel_lo=[-.5,-.5,-.4167],sel_hi=[.5,.5,.5833])
         self.assertTrue(OPS['check']({'type':'sel_centre','centre':[0,0,.0833]},ref,now,4.))
+
+
+class MouseTeachingTests(unittest.TestCase):
+    """Script review 2026-12-10: the hand goes to the real controls, select first
+    then the tool, Scale/Move one axis at a time by dragging handles."""
+    @classmethod
+    def setUpClass(cls):
+        src=(ROOT/'__init__.py').read_text(encoding='utf8');tree=ast.parse(src)
+        cls.fn={n.name:ast.get_source_segment(src,n) for n in tree.body if isinstance(n,ast.FunctionDef)}
+        cls.look=runpy.run_path(str(ROOT/'blender_look.py'))
+    def test_hand_goes_to_controls_without_key_caps(self):
+        g=self.fn['_draw_teacher_gesture']
+        for t in ("_control_point(ctx,'mode')","_control_point(ctx,('tool',tid))","_control_point(ctx,'selectmode',mode)",
+                  "'add' if sub['key']=='add' else 'Face'","_handle_drag("):self.assertIn(t,g)
+        self.assertNotIn("key='Tab'",g);self.assertNotIn('SELECT_KEYS',g)
+    def test_select_then_tool(self):
+        src=(ROOT/'teacher.py').read_text(encoding='utf8')
+        self.assertIn('def tool_after_select(step):',src)
+        self.assertIn("'TOOLPICK'",self.fn['_gesture_phase']);self.assertIn("(['tool'] if late and done else [])",self.fn['_action_points'])
+        ad=runpy.run_path(str(ROOT/'adapt.py'))
+        self.assertEqual(ad['holds_at']('PAIR','select',(),True),('mode','selectmode','select'))
+        self.assertEqual(ad['holds_at']('PAIR','tool',(),True),('tool',))
+        self.assertEqual(ad['holds_at']('PAIR','tool',(),False),('mode','tool'))
+    def test_one_axis_at_a_time(self):
+        pr,axes=self.look['axis_progress']([1.65,1.15,.12],1.,.5)
+        self.assertEqual(axes,[0,1,2]);self.assertEqual(pr[0],1.);self.assertGreater(pr[1],0.);self.assertEqual(pr[2],0.)
+        step={'operator':'transform.resize','args':{'value':[2.,1.,.5]},
+              'frames':[{'vertices':[[-1,-1,-1],[1,1,1]],'faces':[],'selected_faces':[]}]}
+        half=OPS['axis_frame'](step,.5,types.SimpleNamespace(axis_progress=self.look['axis_progress']))
+        self.assertAlmostEqual(half['vertices'][1][0],2.);self.assertAlmostEqual(half['vertices'][1][2],1.)   # X done, Z not yet
+        self.assertIn('along global X',self.look['header_text'](step,.3))
+    def test_looping_drag_hint(self):
+        self.assertIn('_draw_drag_hint()',self.fn['_draw_viewport_pixels'])
+        self.assertIn('time.monotonic()',self.fn['_draw_drag_hint'])
+        self.assertIn('if _drag_hint():return',self.fn['_draw_teacher_gesture'])

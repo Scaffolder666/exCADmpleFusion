@@ -226,3 +226,28 @@ Regression tests run / outcomes: unit 228 passed, 1 skipped; each `puree_ui/test
 Desktop checks remaining: Mac voice (Ava Premium must be downloaded in System Settings ▸ Accessibility ▸ Spoken Content; otherwise the default voice is used); "Tell me more" button placement; overall flow by ear.
 
 Known limitations: actions are still demonstrated by the teacher hand with keycaps and checked by typed-precision values (mouse drags to the real controls, approximate drag checks, camera focus, idle repeat and the ending recap are batches 2 and 3).
+
+## Change report: Script review batch 2 — teaching with the mouse (2026-12-10)
+
+Request: the teacher's hand goes to the real controls (no key caps); select first, then the tool; drag roughly instead of typed values; while the learner should drag, a looping arrow shows which way (the user's clarification of "repeat after ~10 s": a hint of the drag direction, not a repeated demonstration); Scale X, Y, Z shown separately.
+
+Target feature IDs: F11, F12, F15, F17; generation prompt.
+
+Protected neighboring features: learner autonomy (all new code reads the learner's scene only; the hint and the hand are draw-only), local first-visit Next, turn checks for non-drag operations, native operation results.
+
+Files changed and why:
+- `src/native_tutorial/__init__.py`: `_control_point` (centre of a real header/toolbar control), `_toward` (hand travels and clicks), gesture phases `TOOLPICK`/`WAIT` (tool after the selection), `_handle_drag` (Scale/Move handle drags on the cutter or the selection), `_draw_drag_hint` (looping axis-coloured arrow from the learner's selection, the teacher's hand hidden meanwhile), `_late_points`, tool action for Scale/Move steps, `tool` sub-action check; fixed `_header_control_x` (used the box height as width).
+- `src/native_tutorial/teacher.py`: `tool_after_select`; gesture durations; teacher frame for Scale/Move synthesized one axis at a time.
+- `src/native_tutorial/adapt.py`: PAIR level groups select mode + selection, then the tool alone, when the tool comes after the selection.
+- `src/native_tutorial/op_actions.py`: rough-drag checks (`TOL_DRAG` 15 %, `TOL_DRAG_SPAN` 4 %; stopping short counts only past half way), cutter `scale_tool`/`move_tool` actions, drag wording ("Drag the red handle · about 1.65×", no minus signs), `axis_frame`.
+- `src/native_tutorial/blender_look.py`: `axis_progress`; modal header shows the axis being dragged.
+- `puree_ui/extension/step_worker.py` + `GenerationPromptTests`.
+- `tests/gui_playthrough.py`: optional `EXCAM_TEST_ROUGH` (drags off by a factor) and `EXCAM_TEST_SHOTS` (screenshots of each hold); simulated learner picks the Scale/Move tools.
+
+Behavior changes approved by user: all of the above (script review 2026-12-10 and follow-up message).
+
+Regression tests run / outcomes: unit 233 passed, 1 skipped; each `puree_ui/test_*.py` standalone passes; GUI playthrough (Phone Stand, Xvfb, drags 10 % off) PASS, all action holds ticked; screenshots checked: hand on the mode menu, the Face select button, the toolbar tools, the Add menu and the Scale/Move handles; looping arrow on the learner's turn.
+
+Desktop checks remaining: on the Mac, the real gizmo handle position vs. the drawn handle at other zoom levels; whether 15 % feels right by hand; Retina scale of the arrow.
+
+Known limitations: in the cable-notch step the teacher's model still shows the finished cut while its hand drags the cutter (the native compiler records the Boolean as one operation); extrude/inset/bevel drags keep their whole-step check.

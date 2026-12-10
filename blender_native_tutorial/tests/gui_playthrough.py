@@ -30,13 +30,27 @@ def finish(ok, why=''):
     if not ok:sys.exit(1)
 
 
+SHOTS = os.environ.get('EXCAM_TEST_SHOTS')   # optional folder: screenshots of each hold (teacher, learner)
+
+
+def shot(win, area, region, phase, key):
+    if not SHOTS or (phase, key) in state.setdefault('shots', set()):return
+    state['shots'].add((phase, key))
+    os.makedirs(SHOTS, exist_ok=True)
+    import subprocess        # the X display as shown (Blender's own screenshot is black under Xvfb)
+    subprocess.run(['import', '-window', 'root', os.path.join(SHOTS, '%02d_%s_%s.png' % (key[0], key[1], phase))])
+
+
 def view3d():
     win = bpy.context.window_manager.windows[0]
     area = next(a for a in win.screen.areas if a.type == 'VIEW_3D')
     return win, area, next(r for r in area.regions if r.type == 'WINDOW')
 
 
-SUB_DOABLE = ('add', 'size', 'turn', 'place', 'boolean', 'duplicate', 'scale', 'scale_x', 'scale_y', 'scale_z', 'move_x', 'move_y', 'move_z')
+SUB_DOABLE = ('scale_tool', 'move_tool', 'add', 'size', 'turn', 'place', 'boolean', 'duplicate', 'scale', 'scale_x', 'scale_y', 'scale_z', 'move_x', 'move_y', 'move_z')
+
+
+ROUGH = float(os.environ.get('EXCAM_TEST_ROUGH', '1'))   # e.g. 1.1: drags 10 % off, as by hand
 
 
 def do_sub(nt, step, need, obj):
@@ -63,17 +77,20 @@ def do_sub(nt, step, need, obj):
         bpy.ops.mesh.intersect_boolean(operation=a.get('operation', 'DIFFERENCE'), solver=a.get('solver', 'EXACT'))
     elif need == 'duplicate':
         bpy.ops.mesh.duplicate()
+    elif need in ('scale_tool', 'move_tool'):
+        bpy.ops.wm.tool_set_by_id(name=sub['check']['id'])      # clicked in the toolbar
     elif need.startswith('scale'):
         v = [1., 1., 1.];c = sub['check'];v[c['axis']] = c['value']
         if c['type'] == 'sel_axis_dim':           # typed factor from the default 2-unit cube
             lo, hi = sel_box();v[c['axis']] = c['value']/max(hi[c['axis']]-lo[c['axis']], 1e-9)
         if need == 'scale':v = [c['value']]*3
+        v = [x*ROUGH if x != 1. else x for x in v]
         bpy.ops.transform.resize(value=v)
     elif need.startswith('move_'):
         v = [0., 0., 0.];c = sub['check'];v[c['axis']] = c['value']
         if c['type'] == 'sel_axis_centre':
             lo, hi = sel_box();v[c['axis']] = c['value']-(lo[c['axis']]+hi[c['axis']])/2
-        bpy.ops.transform.translate(value=v)
+        bpy.ops.transform.translate(value=[x*ROUGH for x in v])
 
 
 def step():
@@ -148,9 +165,14 @@ def step():
             # The teacher shows and explains first; this learner waits for "Your turn" (2026-12-08).
             if turn.get('phase') == 'show':
                 if turn['ok_at']:return finish(False, 'hold ended while the teacher was still showing')
+                if time.monotonic()-acts['at'][0] > .8:shot(win, area, region, 'show', key)
                 return .3
             if acts.get('you') != key:
                 acts['you'] = key;state['you'] = state.get('you', 0)+1;log('  your turn:', turn.get('you'))
+                return .7        # let the learner's hints draw before acting
+            if SHOTS and ('you', key) not in state.get('shots', set()):
+                log('  drag hint:', nt._drag_hint(), nt._learner_selection_world())
+            shot(win, area, region, 'you', key)
             step = S['lesson']['steps'][turn['first']]
             need = next((it['key'] for it in turn.get('checklist') or () if not it['done']), turn['needs'][0])
             if turn['ok_at']:

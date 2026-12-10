@@ -57,7 +57,7 @@ def turn_level(level):
     return 'STEP' if level in FINE_LEVELS else level
 
 
-def holds_at(level,point,groups=()):
+def holds_at(level,point,groups=(),late_tool=False):
     """The actions the learner does at this hold point of a step's
     demonstration ('mode', 'tool', 'selectmode', 'select', or one of the
     operation's own actions, op_actions), by turn size.
@@ -69,6 +69,7 @@ def holds_at(level,point,groups=()):
     if level=='PAIR':
         for g in groups:
             if point in g:return tuple(g) if point==g[-1] else ()
+        if late_tool:return {'select':('mode','selectmode','select'),'tool':('tool',)}.get(point,())   # select first (2026-12-10)
         return {'tool':('mode','tool'),'select':('selectmode','select')}.get(point,())
     return ()
 

@@ -73,6 +73,16 @@ def constraint_axis(step):
     return None
 
 
+def axis_progress(values,identity,t):
+    """One axis at a time (script review 2026-12-10: "scale X, Y and Z
+    separately"): per-axis progress 0..1 of a Scale/Move whose axes are
+    shown one after another, each done just before its hold point."""
+    axes=[i for i,x in enumerate(values) if abs(float(x)-identity)>1e-6]
+    out=[0.]*len(values);n=len(axes) or 1
+    for k,i in enumerate(axes):out[i]=max(0.,min(1.,(t*n-k)/.9))
+    return out,axes
+
+
 def header_text(step,t):
     """Blender-style modal header at operator progress t (0..1)."""
     op=step.get('operator');a=step.get('args',{});t=max(0.,min(1.,t))
@@ -89,7 +99,11 @@ def header_text(step,t):
         return f"Width: {_len(float(a['offset'])*t)}   Segments: {a.get('segments',1)}   Profile: 0.5000"
     if op=='mesh.inset':
         return f"Thickness: {_len(float(a['thickness'])*t)}   Depth: {_len(float(a.get('depth',0))*t)}"
-    if op in ('transform.translate','mesh.duplicate_move'):
+    if op=='transform.translate':
+        pr,axes=axis_progress(a['value'],0.,t)
+        cur=max((i for i in axes if pr[i]>0.),default=axes[0] if axes else 2)    # the axis being or just dragged
+        return f"D: {_len(float(a['value'][cur])*pr[cur])} along global {'XYZ'[cur]}"
+    if op=='mesh.duplicate_move':
         v=[float(x)*t for x in a['value']];axis=constraint_axis(step)
         if axis:return f"D: {_len(v['XYZ'.index(axis)])} along global {axis}"
         return 'Dx: '+_len(v[0])+'  Dy: '+_len(v[1])+'  Dz: '+_len(v[2])
@@ -98,6 +112,10 @@ def header_text(step,t):
     if op=='transform.rotate':
         return f"Rot: {math.degrees(float(a['angle'])*t):.2f}°  along global {a.get('orient_axis','Z')}"
     if op=='transform.resize':
+        pr,axes=axis_progress(a['value'],1.,t)
+        if len(axes)>1:
+            cur=max((i for i in axes if pr[i]>0.),default=axes[0])
+            return f"Scale {'XYZ'[cur]}: {_f(1+(float(a['value'][cur])-1)*pr[cur])} along global {'XYZ'[cur]}"
         v=[1+(float(x)-1)*t for x in a['value']]
         return 'Scale X: '+_f(v[0])+'  Y: '+_f(v[1])+'  Z: '+_f(v[2])
     return OPERATOR_TITLES.get(op,'Operation')

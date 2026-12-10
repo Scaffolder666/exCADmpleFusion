@@ -22,6 +22,12 @@ PANEL_ACTIONS=('size','turn','place','operation')     # done in the Adjust Last 
 REDO_ANCHOR='redo'
 TOL_REL=.02          # sizes and factors: 2 % (typed numbers, 4 significant digits)
 TOL_SPAN=.005        # positions: 0.5 % of the model's size (a cutter 2 mm off can miss the wall)
+# Dragged by hand, roughly (script review 2026-12-10): sizes within 15 %,
+# positions within 4 % of the model's size.
+TOL_DRAG=.15
+TOL_DRAG_SPAN=.04
+COLOUR={'X':'red','Y':'green','Z':'blue'}
+EXTENT={'X':'wide','Y':'deep','Z':'tall'}
 
 
 def _num(v):
@@ -98,7 +104,7 @@ def sub_actions(step,mm=None):
         kind=ADD_KINDS[op];sel=_sel_box(last)
         if sel is None:return []
         dims=_dims(sel);centre=_centre(sel)
-        out.append({'key':'add','keycap':'Shift+A','label':'Shift+A  ▸  Mesh  ▸  '+kind,'anchor':'add',
+        out.append({'key':'add','keycap':'Shift+A','label':'Add  ▸  Mesh  ▸  '+kind,'anchor':'add',
                     'say':f'We need a new {kind.lower()}. I open the Add menu, go to Mesh and pick {kind}. It appears at the 3D cursor, already selected.',
                     'again':f'Add menu, Mesh, {kind}.',
                     'you':f'Open the Add menu, then Mesh, then {kind}.',
@@ -132,33 +138,42 @@ def sub_actions(step,mm=None):
         # while novice practice exposes each action hidden inside that shorthand.
         center=[float(v) for v in a.get('cutter_center',(0,0,0))]
         size=[float(v) for v in a['cutter_size']]
-        out.append({'key':'add','keycap':'Shift+A','label':'Shift+A  ▸  Mesh  ▸  Cube','anchor':'add',
+        out.append({'key':'add','keycap':'Shift+A','label':'Add  ▸  Mesh  ▸  Cube','anchor':'add',
                     'say':'To cut the cable path we need a box to cut with. I open the Add menu, go to Mesh and pick Cube. It becomes a separate part of this mesh.',
                     'again':'Add menu, Mesh, Cube.',
                     'you':'Open the Add menu, then Mesh, then Cube.',
                     'check':{'type':'count_up'}})
+        out.append({'key':'scale_tool','keycap':'','label':'Scale  ·  in the toolbar','anchor':'tool:transform.resize',
+                    'say':'To stretch the box one direction at a time, I pick Scale in the toolbar. Each coloured handle pulls along one axis.',
+                    'again':'Scale, in the toolbar.','you':'Click Scale in the toolbar on the left.',
+                    'check':{'type':'tool','id':'builtin.scale'}})
         for i,(axis,letter) in enumerate(zip('XYZ','XYZ')):
             factor=size[i]/2
             f=_num(factor)
-            colour={'X':'red','Y':'green','Z':'blue'}[axis]
+            colour=COLOUR[axis]
             purpose={'X':'sets the notch width across the stand',
                      'Y':'sets how far the notch reaches into the stand',
                      'Z':'sets how far it passes through the base and lip'}[axis]
             out.append({'key':'scale_'+axis.lower(),'keycap':'S',
-                        'label':f'S   {axis}   {f}   Enter','anchor':None,
-                        'say':f'I stretch it only along {axis}, the {colour} axis, to about {f} times its size. This {purpose}.',
-                        'again':f'Stretch along {axis} to about {f} times.',
-                        'you':f'Scale it along {axis}, the {colour} axis, to about {f} times.',
+                        'label':f'Drag the {colour} handle  ·  about {f}×','anchor':None,
+                        'say':f'I drag the {colour} handle until the box is about {f} times as {EXTENT[axis]}. This {purpose}.',
+                        'again':f'The {colour} handle, about {f} times.',
+                        'you':f'Drag the {colour} handle until it is about {f} times as {EXTENT[axis]}.',
                         'check':{'type':'sel_axis_dim','axis':i,'value':size[i]}})
+        if any(abs(c)>=1e-6 for c in center):
+            out.append({'key':'move_tool','keycap':'','label':'Move  ·  in the toolbar','anchor':'tool:transform.translate',
+                        'say':'Now I pick Move in the toolbar. Its arrows slide the box along one axis.',
+                        'again':'Move, in the toolbar.','you':'Click Move in the toolbar on the left.',
+                        'check':{'type':'tool','id':'builtin.move'}})
         for i,axis in enumerate('XYZ'):
             if abs(center[i])<1e-6:continue
-            d=_num(center[i])
-            direction='toward the front' if axis=='Y' and center[i]<0 else ('up' if axis=='Z' and center[i]>0 else axis)
+            d=_num(abs(center[i]))+' m'     # the direction is said in words, no minus sign
+            direction='toward the front' if axis=='Y' and center[i]<0 else ('up' if axis=='Z' and center[i]>0 else 'along '+axis)
             out.append({'key':'move_'+axis.lower(),'keycap':'G',
-                        'label':f'G   {axis}   {d}   Enter','anchor':None,
-                        'say':f'I move the box along {axis}, about {d}. This places it {direction} through the lip and base.',
-                        'again':f'Move it along {axis}, about {d}.',
-                        'you':f'Move it along {axis}, about {d}.',
+                        'label':f'Drag the {COLOUR[axis]} arrow  ·  about {d}','anchor':None,
+                        'say':f'I drag the {COLOUR[axis]} arrow to slide the box about {d} {direction}, so it passes through the lip and base.',
+                        'again':f'The {COLOUR[axis]} arrow, about {d}.',
+                        'you':f'Drag the {COLOUR[axis]} arrow about {d} {direction}.',
                         'check':{'type':'sel_axis_centre','axis':i,'value':center[i]}})
         out.append({'key':'boolean','keycap':'','label':'Face  ▸  Intersect (Boolean)','anchor':'Face',
                     'say':'A Boolean combines two shapes. Difference means: take the selected shape away from the rest. Only the box is selected, so the box is the cutter and the stand is what gets cut. I open the Face menu and choose Intersect (Boolean).',
@@ -186,7 +201,7 @@ def sub_actions(step,mm=None):
                         'check':{'type':'match'}})
         return out
     if op=='mesh.duplicate_move':
-        out.append({'key':'duplicate','keycap':'Shift+D','label':'Shift+D  ▸  right-click','anchor':None,
+        out.append({'key':'duplicate','keycap':'Shift+D','label':'Mesh  ▸  Duplicate  ▸  right-click','anchor':None,
                     'say':'I make a copy of the selected part. The copy follows the mouse; a right-click leaves it exactly on top of the original, ready to move.',
                     'again':'Copy it, then right-click.',
                     'you':'Duplicate it (Shift+D), then right-click.',
@@ -199,16 +214,16 @@ def sub_actions(step,mm=None):
         v=[float(x) for x in a['value']]
         if max(v)-min(v)<1e-6:
             f=_num(v[0])
-            return [{'key':'scale','keycap':'S','label':f'S   {f}   Enter','anchor':None,
-                     'say':f'I scale it evenly to about {f} times its size, so the proportions stay.',
-                     'again':f'Scale evenly to about {f} times.','you':f'Scale it evenly to about {f} times.',
+            return [{'key':'scale','keycap':'','label':f'Drag the white circle  ·  about {f}×','anchor':None,
+                     'say':f'I drag the white circle around the handles to scale it evenly, to about {f} times its size, so the proportions stay.',
+                     'again':f'The white circle, about {f} times.','you':f'Drag the white circle until it is about {f} times its size.',
                      'check':{'type':'axis_factor','axis':0,'value':v[0]}}]
         for i,(n,x) in enumerate(zip('XYZ',v)):
             if abs(x-1)<1e-6:continue
             f=_num(x)
-            out.append({'key':'scale_'+n.lower(),'keycap':'S','label':f'S   {n}   {f}   Enter','anchor':None,
-                        'say':f'I scale one direction at a time: along {n}, the {"red" if n=="X" else "green" if n=="Y" else "blue"} axis, to about {f} times.',
-                        'again':f'Along {n}, about {f} times.','you':f'Scale it along {n} to about {f} times.',
+            out.append({'key':'scale_'+n.lower(),'keycap':'','label':f'Drag the {COLOUR[n]} handle  ·  about {f}×','anchor':None,
+                        'say':f'One direction at a time: I drag the {COLOUR[n]} handle until it is about {f} times as {EXTENT[n]}.',
+                        'again':f'The {COLOUR[n]} handle, about {f} times.','you':f'Drag the {COLOUR[n]} handle until it is about {f} times as {EXTENT[n]}.',
                         'check':{'type':'axis_factor','axis':i,'value':x}})
         return out
     return []
@@ -218,11 +233,12 @@ def _axis_moves(value,mm,what):
     out=[]
     for i,(n,x) in enumerate(zip('XYZ',[float(v) for v in value])):
         if abs(x)<1e-6:continue
-        d=_num(x);printed=_mm(x,mm)
-        out.append({'key':'move_'+n.lower(),'keycap':'G','label':f'G   {n}   {d}   Enter','anchor':None,
-                    'say':(f'I move the {what} along {n}, about {d}'+
+        d=_num(abs(x))+' m';printed=_mm(abs(x),mm)
+        way={'X':('right','left'),'Y':('back','toward the front'),'Z':('up','down')}[n][x<0]   # no minus signs in words
+        out.append({'key':'move_'+n.lower(),'keycap':'','label':f'Drag the {COLOUR[n]} arrow  ·  about {d}','anchor':None,
+                    'say':(f'I drag the {COLOUR[n]} arrow to move the {what} about {d} {way}'+
                            (f'; that is {printed} on the print.' if printed else '.')),
-                    'again':f'Along {n}, about {d}.','you':f'Move it along {n}, about {d}.',
+                    'again':f'The {COLOUR[n]} arrow, about {d}.','you':f'Drag the {COLOUR[n]} arrow about {d} {way}.',
                     'check':{'type':'axis_move','axis':i,'value':x}})
     return out
 
@@ -253,6 +269,16 @@ def pair_groups(subs):
     return [tuple(g) for g in (first,rest) if g]
 
 
+def _near(value,target,tol,before):
+    """A rough drag counts (within tol either way), but stopping short counts
+    only past half way from where it started: not scaling at all never meets
+    a 1.15 factor, overshooting by a hand's slip still does."""
+    value,target=float(value),float(target)
+    if before is not None and (target-float(before))*(target-value)>0:   # short of the target
+        tol=min(tol,.5*abs(target-float(before)))
+    return abs(value-target)<=tol
+
+
 def check(spec,ref,now,teacher_span):
     """Evaluate a check spec. ref/now: {'count', 'sig', 'lo', 'hi', 'sel_lo',
     'sel_hi'} of the learner's mesh when the operation began and now (object
@@ -261,6 +287,7 @@ def check(spec,ref,now,teacher_span):
     learner is told the teacher's numbers.
     'match' and 'changed' need extra data and are handled by the caller."""
     t=spec['type']
+    if t=='tool':return now.get('tool')==spec['id']
     if t=='count_up':return now['count']>ref['count']
     if t=='changed':return now['sig']!=ref['sig']
     if t=='joined':return now['sig']!=ref['sig'] and now.get('islands') is not None and now.get('islands')==ref.get('islands')
@@ -273,10 +300,12 @@ def check(spec,ref,now,teacher_span):
         return all(abs(a-b)<=TOL_REL*max(b,1e-9)+.002*teacher_span for a,b in zip(dims,spec['dims']))
     if t=='sel_axis_dim':
         i=spec['axis'];target=float(spec['value'])
-        return abs(dims[i]-target)<=TOL_REL*max(target,1e-9)+.002*teacher_span
+        before=(ref['sel_hi'][i]-ref['sel_lo'][i]) if ref.get('sel_lo') else None
+        return _near(dims[i],target,TOL_DRAG*max(target,1e-9)+.002*teacher_span,before)
     if t=='sel_axis_centre':
         i=spec['axis'];centre=(_centre((now['sel_lo'],now['sel_hi']))[i])*k
-        return abs(centre-float(spec['value']))<=TOL_SPAN*teacher_span
+        before=_centre((ref['sel_lo'],ref['sel_hi']))[i] if ref.get('sel_lo') else None
+        return _near(centre,spec['value'],TOL_DRAG_SPAN*teacher_span,before)
     if t=='sel_centre':
         # the learner's origin-relative position, in the teacher's units
         c=[(l+h)/2*k for l,h in zip(now['sel_lo'],now['sel_hi'])]
@@ -286,8 +315,30 @@ def check(spec,ref,now,teacher_span):
     if t=='axis_factor':
         before=ref['sel_hi'][i]-ref['sel_lo'][i]
         if before<=1e-9:return False
-        return abs((now['sel_hi'][i]-now['sel_lo'][i])/before-spec['value'])<=TOL_REL*abs(spec['value'])
+        return _near((now['sel_hi'][i]-now['sel_lo'][i])/before,spec['value'],TOL_DRAG*abs(spec['value']),1.)
     if t=='axis_move':
         moved=((now['sel_lo'][i]+now['sel_hi'][i])-(ref['sel_lo'][i]+ref['sel_hi'][i]))/2*k
-        return abs(moved-spec['value'])<=TOL_SPAN*teacher_span
+        return _near(moved,spec['value'],TOL_DRAG_SPAN*teacher_span,0.)
     return False
+
+
+def axis_frame(step,t,look):
+    """The teacher's frame for a Scale/Move shown one axis at a time (script
+    review 2026-12-10), synthesized from the step's first frame: the selected
+    vertices scaled about their median / moved, axis after axis. None when
+    the step is not such a Scale/Move. look: blender_look (axis_progress)."""
+    op=step.get('operator');v=(step.get('args') or {}).get('value')
+    if op not in ('transform.resize','transform.translate') or not v or not step.get('frames'):return None
+    first=step['frames'][0]
+    ident=1. if op=='transform.resize' else 0.
+    pr,axes=look.axis_progress(v,ident,t)
+    if len(axes)<2:return None
+    ids={i for f in first.get('selected_faces',[]) for i in first['faces'][f]}|{i for e in first.get('selected_edges',[]) for i in e}
+    if not ids:ids=set(range(len(first['vertices'])))
+    vs=first['vertices'];m=[sum(vs[i][j] for i in ids)/len(ids) for j in range(3)]
+    out=[list(p) for p in vs]
+    for i in ids:
+        for j in range(3):
+            if op=='transform.resize':out[i][j]=m[j]+(vs[i][j]-m[j])*(1+(float(v[j])-1)*pr[j])
+            else:out[i][j]=vs[i][j]+float(v[j])*pr[j]
+    return dict(first,vertices=out)
