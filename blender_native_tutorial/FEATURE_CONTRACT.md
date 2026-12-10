@@ -281,3 +281,17 @@ Files changed and why:
 Regression tests run / outcomes: unit 237 passed, 1 skipped; standalone test files pass; GUI playthrough PASS (one earlier run failed at the start turn by catching its first 'waiting' state; the rerun passed); screenshots checked for Loop Cut, Extrude and the select-mode line.
 
 Desktop checks remaining: whether the yellow handles are where the words say on the Mac; the first-turn 'waiting' flake in the GUI test.
+
+## Change report: One arrow to a control (2026-12-10)
+
+Request: "有些时候有两套箭头，一个是黄箭头，一个蓝箭头" — the two arrows pointing at the toolbar.
+
+Target feature IDs: F12 (teaching card / spotlight). No other behaviour changed.
+
+Files changed and why:
+- `src/native_tutorial/__init__.py`: `_turn_points_at_ui()`; while the learner's turn is open (not yet matched) the teaching card no longer draws its blue arrow to the control, so only the turn's yellow arrow points there. With no open turn the blue card arrow stays as before; during the teacher's demonstration the hand alone points.
+- Tests: `MouseTeachingTests.test_one_arrow_to_a_control`.
+
+Regression tests run / outcomes: unit 238 passed, 1 skipped; standalone test files pass; GUI playthrough PASS; screenshots checked (Bevel tool: one yellow arrow on your turn, the hand alone while watching).
+
+Desktop checks remaining: confirm on the Mac that no second arrow appears in other turns (mode menu, select mode, Add menu).

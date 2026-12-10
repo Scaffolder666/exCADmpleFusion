@@ -2152,6 +2152,15 @@ def _ui_box(ctx,region,target):
     return _ui_place(ctx,region,target)[0]
 
 
+def _turn_points_at_ui():
+    """One pointer to a control at a time (user 2026-12-10: "two sets of
+    arrows at the toolbar, yellow and blue"). While the learner's turn is
+    open its own yellow arrow (turn card or checklist callout) points at the
+    real control, so the teacher card draws no second, blue arrow."""
+    turn=S.get('turn')
+    return bool(turn) and turn.get('first')!=START and not turn.get('ok_at') and not S.get('overview_active')
+
+
 def _focus_point_in_view(ctx):
     """Centre of the real control to look at, in this viewport region's pixels."""
     target=_focus_ui();view=ctx.region
@@ -3075,7 +3084,7 @@ def _draw_teaching_card(p,stage,step,anchor):
             elif tool_target and native:
                 lo,hi=extent;x0=ax-4*k
                 _rect(x0,lo,5*k,hi-lo,ACCENT)
-            if not offscreen and not compact and (native or not tool_target):
+            if not offscreen and not compact and (native or not tool_target) and not _turn_points_at_ui():
                 # Arrow from the card edge to the referent.
                 ex=cx+cw/2;ey=cy+ch/2
                 sx=cx if ax<cx else cx+cw if ax>cx+cw else ex

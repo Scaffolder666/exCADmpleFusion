@@ -515,6 +515,12 @@ class MouseTeachingTests(unittest.TestCase):
         for t in ("_control_point(ctx,'mode')","_control_point(ctx,('tool',tid))","_control_point(ctx,'selectmode',mode)",
                   "'add' if sub['key']=='add' else 'Face'","_handle_drag("):self.assertIn(t,g)
         self.assertNotIn("key='Tab'",g);self.assertNotIn('SELECT_KEYS',g)
+    def test_one_arrow_to_a_control(self):
+        """User 2026-12-10: two sets of arrows (yellow + blue) at the toolbar.
+        While the learner's turn is open only its yellow arrow points there."""
+        self.assertIn("not turn.get('ok_at')",self.fn['_turn_points_at_ui'])
+        card=[s for n,s in self.fn.items() if '_arrow(sx,sy,ax,ay,k,ACCENT)' in s]
+        self.assertEqual(len(card),1);self.assertIn('and not _turn_points_at_ui():',card[0])
     def test_select_then_tool(self):
         src=(ROOT/'teacher.py').read_text(encoding='utf8')
         self.assertIn('def tool_after_select(step):',src)
