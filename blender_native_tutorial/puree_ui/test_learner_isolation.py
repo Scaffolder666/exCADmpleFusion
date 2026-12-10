@@ -36,6 +36,6 @@ class IsolationTests(unittest.TestCase):
     def test_speech_is_padded_and_not_cut_short(self):
         source=(ROOT/'teacher.py').read_text(encoding='utf8')
         self.assertIn('[[slnc',source)          # trailing silence in the rendered file
-        self.assertIn('AUDIO_TAIL',source)      # wait for the device tail after afplay ends
+        self.assertIn('AUDIO_TAIL',source)      # wait for the device tail after the voice ends
 
 if __name__=='__main__':unittest.main()

@@ -58,6 +58,22 @@ def pick_voice(listing):
     return best[1] if best else None
 
 
+VOICE_WPM=145      # a calm pace for beginners (user: "too fast", 2026-12-10)
+
+
+def voice_rate(speed):
+    """Words per minute for `say`: the playback speed changes it only a little,
+    so a faster timeline never makes the teacher gabble."""
+    return int(VOICE_WPM*max(.85,min(1.25,float(speed)**.5)))
+
+
+def spoken_script(text):
+    """`say` input with a short breath after each sentence and a pause at the
+    end (macOS drops the last few hundred ms of a file)."""
+    t=re.sub(r'([.!?])\s+',r'\1 [[slnc 350]] ',text.strip())
+    return t+' [[slnc 600]]'
+
+
 _VOICE=[]
 def mac_voice():
     if not _VOICE:
@@ -125,16 +141,18 @@ class Teacher:
         if not text.strip():return
         try:
             self.audio_dir=tempfile.TemporaryDirectory(prefix='excam-voice-')
-            self.audio_file=Path(self.audio_dir.name)/'sentence.aiff'
             script=Path(self.audio_dir.name)/'sentence.txt'
-            # Trailing silence: macOS audio can drop the last few hundred ms of a
-            # file, which would cut the final words; this pads with silence.
-            script.write_text(text+' [[slnc 600]]',encoding='utf8')
-            voice=mac_voice()
-            self.speech=subprocess.Popen(['/usr/bin/say']+(['-v',voice] if voice else [])+['-r',str(int(165*max(.5,min(2,speed)))),
-                                         '-f',str(script),'-o',str(self.audio_file)],
+            # Trailing silence (spoken_script) keeps the last words from being cut.
+            script.write_text(spoken_script(text),encoding='utf8')
+            self.voice_cmd=['-r',str(voice_rate(speed)),'-f',str(script)]
+            self.voice_used=mac_voice()
+            self.speech=subprocess.Popen(['/usr/bin/say']+(['-v',self.voice_used] if self.voice_used else [])+self.voice_cmd,
                                          stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-            self.audio_phase='render'
+            # Spoken straight to the speakers: one process that ends when the
+            # sentence ends. Before 2026-12-10 it was rendered to a file and
+            # played with afplay, and a learner heard only "Hi" before the
+            # player moved on; speaking directly removes the file step.
+            self.audio_phase='play'
         except OSError as exc:self.audio_error=str(exc)
     def voice_active(self):
         # Read-only status for draw handlers; only the timer advances audio.
@@ -144,18 +162,16 @@ class Teacher:
         if not self.speech:return False
         code=self.speech.poll()
         if code is None:return True
+        if code!=0 and getattr(self,'voice_used',None):
+            # The chosen voice failed (removed, not fully downloaded): the system voice, once.
+            _VOICE[:]=[None];self.voice_used=None
+            try:
+                self.speech=subprocess.Popen(['/usr/bin/say']+self.voice_cmd,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+                return True
+            except OSError:pass
         if code!=0:
             self.audio_error='Narration '+str(self.audio_phase)+' failed (exit '+str(code)+')'
             self.audio_phase='failed';return False
-        if self.audio_phase=='render':
-            try:
-                if not self.audio_file.is_file() or self.audio_file.stat().st_size<100:raise OSError('Empty speech file')
-                self.speech=subprocess.Popen(['/usr/bin/afplay',str(self.audio_file)],
-                                             stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-                self.audio_phase='play'
-                return True
-            except OSError as exc:
-                self.audio_error=str(exc);self.audio_phase='failed';return False
         # Let the audio device finish the tail before anything moves on.
         now=time.monotonic()
         if getattr(self,'audio_done_at',None) is None:self.audio_done_at=now

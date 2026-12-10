@@ -165,6 +165,9 @@ def _time_set(t):
     _redraw()
 
 
+OVERVIEW_PAUSE=2.0     # a breath after the greeting and overview before the first step (user 2026-12-10)
+
+
 def _tick():
     was_compiling=S['worker'] is not None
     _poll_compile()
@@ -183,7 +186,7 @@ def _tick():
                 if TEACHER.audio_error:S['status']=TEACHER.audio_error
                 if not TEACHER.voice_pending():
                     if not S.get('overview_hold'):S['overview_hold']=time.monotonic()
-                    if time.monotonic()-S['overview_hold']>=1.0:
+                    if time.monotonic()-S['overview_hold']>=OVERVIEW_PAUSE:
                         S['overview_active']=False;S['overview_hold']=None
                         TEACHER.stop_voice();TEACHER.step=None;TEACHER.focus_key=None
                         S['elapsed']=0.;S['last_tick']=time.monotonic()

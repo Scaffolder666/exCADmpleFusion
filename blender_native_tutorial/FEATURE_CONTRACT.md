@@ -251,3 +251,18 @@ Regression tests run / outcomes: unit 233 passed, 1 skipped; each `puree_ui/test
 Desktop checks remaining: on the Mac, the real gizmo handle position vs. the drawn handle at other zoom levels; whether 15 % feels right by hand; Retina scale of the arrow.
 
 Known limitations: in the cable-notch step the teacher's model still shows the finished cut while its hand drags the cutter (the native compiler records the Boolean as one operation); extrude/inset/bevel drags keep their whole-step check.
+
+## Change report: Calmer voice (2026-12-10)
+
+Request: "说话也太快了"; the first sentence said only "Hi" and the player went on to the next action.
+
+Target feature IDs: F11 (narration).
+
+Files changed and why:
+- `src/native_tutorial/teacher.py`: `voice_rate` (145 wpm, the playback speed changes it at most ±25 %, before 165 × speed up to 2×), `spoken_script` (350 ms after each sentence); `say` speaks directly instead of rendering a file for `afplay`; if the chosen Premium voice fails, the system voice is used once.
+- `src/native_tutorial/__init__.py`: `OVERVIEW_PAUSE` 2 s after the greeting/overview (was 1 s).
+- Tests: `VoicePaceTests`; voice test follows the new call.
+
+Regression tests run / outcomes: unit 236 passed, 1 skipped; each `puree_ui/test_*.py` standalone passes; GUI playthrough PASS (Linux plays no audio).
+
+Desktop checks remaining: the cause of "only Hi" is not confirmed (no audio on the Linux test machine); check on the Mac that the whole greeting and overview are spoken before the first action.

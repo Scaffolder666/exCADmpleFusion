@@ -606,4 +606,26 @@ class VoiceTests(unittest.TestCase):
         self.assertIsNone(self._pick()('Alex                en_US    # Hi.\n'))
     def test_voice_passed_to_say(self):
         src=(ROOT/'teacher.py').read_text(encoding='utf8')
-        self.assertIn("(['-v',voice] if voice else [])",src)
+        self.assertIn("(['-v',self.voice_used] if self.voice_used else [])",src)
+
+
+class VoicePaceTests(unittest.TestCase):
+    """User 2026-12-10: "too fast", and only "Hi" was heard before it moved on."""
+    def _fns(self):
+        tree=ast.parse((ROOT/'teacher.py').read_text(encoding='utf8'))
+        keep=[n for n in tree.body if (isinstance(n,ast.FunctionDef) and n.name in ('voice_rate','spoken_script'))
+              or (isinstance(n,ast.Assign) and getattr(n.targets[0],'id','')=='VOICE_WPM')]
+        ns={'re':__import__('re')};exec(compile(ast.Module(keep,[]),'teacher.py','exec'),ns)
+        return ns
+    def test_calm_pace_independent_of_playback_speed(self):
+        ns=self._fns()
+        self.assertLessEqual(ns['voice_rate'](1),150)
+        self.assertLessEqual(ns['voice_rate'](3),190);self.assertGreaterEqual(ns['voice_rate'](.25),120)
+    def test_breath_between_sentences(self):
+        t=self._fns()['spoken_script']('Hi everyone! Today, let’s design a phone stand. We start from the cube.')
+        self.assertIn('Hi everyone! [[slnc 350]] Today',t);self.assertTrue(t.endswith('[[slnc 600]]'))
+        self.assertIn('0.95 m',self._fns()['spoken_script']('about 0.95 m'))     # decimals are not sentence ends
+    def test_spoken_directly_and_greeting_pause(self):
+        src=(ROOT/'teacher.py').read_text(encoding='utf8')
+        self.assertNotIn("'/usr/bin/afplay'",src);self.assertNotIn("'-o'",src)
+        self.assertIn('OVERVIEW_PAUSE=2.0',(ROOT/'__init__.py').read_text(encoding='utf8'))
