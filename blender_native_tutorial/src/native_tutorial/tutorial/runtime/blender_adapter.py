@@ -77,6 +77,7 @@ def _play():
         TOUR.repeat()
         S['elapsed']=0.0;TEACHER.step=None
         S['overview_active']=True;S['overview_hold']=None
+        S['orientation_index']=0;S['orientation_started']=None;S['orientation_hold']=None
     S['autoplay']=False
     S['playing']=True
     S['visible']=True
@@ -98,6 +99,8 @@ def _time_set(t):
     pr=S.get('practice')
     if pr and pr.get('done') is not None and S['lesson'] and float(t)<engine.turn_end(S['lesson'],pr['done'])-1e-6:pr['done']=None
     S['intro_done']=None;S['chapter_intro']=None;S['intro_since']=None;S['intro_quiet']=None
+    S['orientation_index']=0;S['orientation_started']=None;S['orientation_hold']=None
+    S['orientation_focus']=None;S['orientation_triangles']=[];S['orientation_edges']=[]
     S['teacher_seek']=True
     S['elapsed']=max(0.0,min(float(t),engine.total_seconds(S['lesson'])))
     S['playing']=False
@@ -106,7 +109,7 @@ def _time_set(t):
     _redraw()
 
 
-OVERVIEW_PAUSE=2.0     # a breath after the greeting and overview before the first step (user 2026-12-10)
+OVERVIEW_BEAT_PAUSE=.45  # a short visual beat between spoken design-orientation cues
 
 
 def _tick():
@@ -121,18 +124,31 @@ def _tick():
     if S['hud_open'] and S['lesson'] and S.get('overview_active'):
         try:
             p=TEACHER.overview(S['lesson'],S['window_id'],S['area_id'])
-            if S['playing'] and not TEACHER.focus_pending():
+            if S['playing']:
                 speed=float(bpy.context.window_manager.excadmple_speed)
-                overview=_orientation_presentation(S['lesson'])
-                TEACHER.narrate(p,speed,S['lesson'],text_override=overview['text'])
+                index=max(0,int(S.get('orientation_index',0)))
+                overview=_orientation_presentation(S['lesson'],index)
+                if S.get('orientation_started')!=index:
+                    S['orientation_started']=index
+                    S['orientation_hold']=None
+                    _set_orientation_focus(overview.get('focus') or {},p.get('step',{}).get('frames',[None])[0],index)
+                narration_pos=dict(p,index=('orientation',index),stage='ORIENTATION')
+                TEACHER.narrate(narration_pos,speed,S['lesson'],text_override=overview['text'])
                 if TEACHER.audio_error:S['status']=TEACHER.audio_error
-                if not TEACHER.voice_pending():
-                    if not S.get('overview_hold'):S['overview_hold']=time.monotonic()
-                    if time.monotonic()-S['overview_hold']>=OVERVIEW_PAUSE:
-                        S['overview_active']=False;S['overview_hold']=None
-                        TEACHER.stop_voice();TEACHER.step=None;TEACHER.focus_key=None
-                        S['elapsed']=0.;S['last_tick']=time.monotonic()
-                        _start_turn(time.monotonic())
+                if not TEACHER.voice_pending() and not TEACHER.focus_pending():
+                    if S.get('orientation_hold') is None:S['orientation_hold']=time.monotonic()
+                    if time.monotonic()-S['orientation_hold']>=OVERVIEW_BEAT_PAUSE:
+                        if index+1<overview.get('count',1):
+                            S['orientation_index']=index+1
+                            S['orientation_started']=None
+                            S['orientation_hold']=None
+                        else:
+                            S['orientation_index']=0;S['orientation_started']=None;S['orientation_hold']=None
+                            S['orientation_focus']=None;S['orientation_triangles']=[];S['orientation_edges']=[]
+                            S['overview_active']=False;S['overview_hold']=None
+                            TEACHER.stop_voice();TEACHER.step=None;TEACHER.focus_key=None
+                            S['elapsed']=0.;S['last_tick']=time.monotonic()
+                            _start_turn(time.monotonic())
             elif not S['playing']:TEACHER.voice_pending()
             _redraw();return .035
         except Exception as exc:
@@ -367,15 +383,53 @@ def _transport(action,value=None):
     _redraw()
 
 
-def _orientation_presentation(lesson):
+def _orientation_presentation(lesson,index=0):
     """Opening narration/focus view model supplied by the tutorial module."""
     module=_module('orientation')
     try:
-        if module:return module.present(lesson,engine.design_decisions)
+        if module:return module.present(lesson,index)
     except Exception as exc:
         print('[EXCAMPLE] orientation presentation:',exc)
     return {'speaker':'EXCAMPLE','text':engine.overview_text(lesson),
             'focus':{'anchor':'model','label':'Tutorial orientation','kind':'focus'}}
+
+
+def _orientation_part(frame,focus):
+    """Select a visible geometric region for the opening camera/highlight cue."""
+    if not frame or focus not in ('back','base'):return [],[],[]
+    vertices=frame.get('vertices',[]);faces=frame.get('faces',[])
+    if not vertices or not faces:return [],[],[]
+    zlo=min(v[2] for v in vertices);zhi=max(v[2] for v in vertices)
+    span=max(.01,zhi-zlo)
+    threshold=zlo+(span*.34 if focus=='back' else max(.32,span*.18))
+    ids=[];triangles=[];edges=[];points=set()
+    for face in faces:
+        if len(face)<3:continue
+        center=sum(vertices[i][2] for i in face if i<len(vertices))/max(1,sum(1 for i in face if i<len(vertices)))
+        chosen=center>=threshold if focus=='back' else center<=threshold
+        if not chosen:continue
+        valid=[i for i in face if isinstance(i,int) and 0<=i<len(vertices)]
+        if len(valid)<3:continue
+        ids.append(valid);points.update(valid)
+        for j in range(1,len(valid)-1):triangles.extend((vertices[valid[0]],vertices[valid[j]],vertices[valid[j+1]]))
+        edges.extend((vertices[a],vertices[b]) for a,b in zip(valid,valid[1:]+valid[:1]))
+    return [vertices[i] for i in sorted(points)],triangles,edges
+
+
+def _set_orientation_focus(view,frame,index):
+    """Start camera and visual focus alongside the matching spoken sentence."""
+    focus=str(view.get('anchor') or 'model')
+    S['orientation_focus']=focus;S['orientation_triangles']=[];S['orientation_edges']=[]
+    if focus not in ('back','base') or not frame:return
+    points,tris,edges=_orientation_part(frame,focus)
+    S['orientation_triangles']=tris;S['orientation_edges']=edges
+    if not points:return
+    found=TEACHER.target(S['window_id'],S['area_id']) if S.get('window_id') else None
+    if not found:return
+    all_points=frame.get('vertices',[])
+    goal=camera.focus_target(all_points,points,'detail',tuple(TEACHER.offset))
+    if goal:
+        TEACHER.request_focus(('orientation',index,focus),goal[0],goal[1],None,found[1])
 
 
 def _hud_state():
@@ -392,7 +446,7 @@ def _hud_state():
                            members[0].get('operator','') if members else '')
     op_index=p['index'] if p else 0
     overview=bool(S.get('overview_active'))
-    overview_view=_orientation_presentation(spec) if spec['steps'] else {'text':''}
+    overview_view=_orientation_presentation(spec,S.get('orientation_index',0)) if spec['steps'] else {'text':''}
     return {'ready':bool(S['lesson']),'playing':S['playing'],
             'autoplay':S['autoplay'] and S['worker'] is not None,
             'elapsed':S['elapsed'],'total':engine.total_seconds(spec) if spec['steps'] else 0.,
@@ -521,8 +575,28 @@ def _draw_hud():
     try:
         hud.dpi=_dpi()
         hud.draw(ctx.region.width,ctx.region.height,state,_rect,_font,_measure,_rrect,_hud_icon,_draw_thumbnail)
+        if S.get('overview_active') and S.get('orientation_focus')=='excam_panel':
+            panel,_,_=hud.layout(ctx.region.width,ctx.region.height,state)
+            _draw_focus_frame(panel,ACCENT)
     finally:
         gpu.state.blend_set('NONE')
+
+
+def _draw_focus_frame(rect,color):
+    """Blue EXCAMPLE frame for teacher/orientation targets; yellow is reserved
+    for the control the learner is currently being asked to operate."""
+    if not rect:return
+    x,y,w,h=rect;b=3*_dpi();c=tuple(color[:3])+(1.,)
+    for xx,yy,ww,hh in ((x,y+h-b,w,b),(x,y,w,b),(x,y,b,h),(x+w-b,y,b,h)):
+        _rect(xx,yy,ww,hh,c)
+
+
+def _draw_orientation_view_frame():
+    if not (S.get('overview_active') and S.get('orientation_focus')=='blender_view'):
+        return
+    ctx=bpy.context
+    if not ctx.region or ctx.region.type!='WINDOW':return
+    k=_dpi();_draw_focus_frame((5*k,5*k,ctx.region.width-10*k,ctx.region.height-10*k),ACCENT)
 
 
 def _control_point(ctx,target,mode=None):
@@ -908,6 +982,7 @@ def _draw_viewport_pixels():
         _draw_teacher_blender_ui()
         _draw_teacher_gesture()
     _draw_hud()
+    if player:_draw_orientation_view_frame()
     if player:
         _draw_spotlight()       # everything above is dimmed except where to look; the cards below stay bright
         _draw_turn_card()
@@ -2060,6 +2135,8 @@ def _real_ui_target():
     'mode', 'add', or None. The teacher's tool while it picks it; on the learner's
     turn, the current checklist action; in the start turn, the next setup action."""
     turn=S.get('turn')
+    if S.get('overview_active'):
+        return {'blender_toolbar':'toolbar','blender_header':'header'}.get(S.get('orientation_focus'))
     if not S['lesson'] or S.get('overview_active') and not turn:return None
     if turn:
         if turn['first']==START:
@@ -2077,12 +2154,12 @@ def _real_ui_target():
     return ('tool',teacher.TOOL_IDS[p['step']['operator']]) if shown else None
 
 
-def _ring(x,y,w,h,k):
-    """Pulsing yellow frame around a real Blender control. Draw-only."""
+def _ring(x,y,w,h,k,color=(1.,.78,.05,1.)):
+    """Pulse around a Blender control: blue while teaching, yellow for the learner action."""
     a=.55+.45*math.sin(time.monotonic()*5)
     gpu.state.blend_set('ALPHA');gpu.state.line_width_set(4*_dpi())
     try:
-        _segments([(x,y),(x+w,y),(x+w,y+h),(x,y+h),(x,y)],(1.,.78,.05,a))
+        _segments([(x,y),(x+w,y),(x+w,y+h),(x,y+h),(x,y)],(color[0],color[1],color[2],a))
     finally:gpu.state.line_width_set(1);gpu.state.blend_set('NONE')
 
 
@@ -2227,12 +2304,18 @@ def _draw_real_ui():
     ctx=bpy.context
     if not _hud_target(ctx) or S.get('studio_mode') or not S.get('studio_player'):return
     target=_focus_ui();region=ctx.region;spot=_dim_on()
+    if target in ('toolbar','header'):
+        expected='TOOLS' if target=='toolbar' else 'HEADER'
+        if region.type==expected and region.width>1 and region.height>1:
+            k=_dpi();_draw_focus_frame((2*k,2*k,region.width-4*k,region.height-4*k),ACCENT)
+            S['real_ui_redraw']=True
+        return
     if target is None:
         if spot:_dim_except(region.width,region.height,None)    # look at the model, not here
         return
     k=_dpi();box=_ui_box(ctx,region,target)
     if spot:_dim_except(region.width,region.height,box)
-    if box:_ring(*box,k)
+    if box:_ring(*box,k,(1.,.78,.05,1.) if _spotlight_on() else ACCENT)
     S['real_ui_redraw']=True
 
 
@@ -2447,6 +2530,8 @@ def _hud_action(context,area,region,action,value):
             S['intro_done']=None;S['chapter_intro']=None
             TOUR.clear();TEACHER.stop_voice();TEACHER.step=None;TEACHER.focus_key=None
             S['overview_active']=True;S['overview_hold']=None;S['teaching_beat']=None;S['callout_button']=None
+            S['orientation_index']=0;S['orientation_started']=None;S['orientation_hold']=None
+            S['orientation_focus']=None;S['orientation_triangles']=[];S['orientation_edges']=[]
             S['elapsed']=0.;S['hud'].reason_scroll=0;_play()
         elif action=='STEP':
             S['hud'].reason_scroll=0
@@ -2526,6 +2611,9 @@ def _draw_3d():
             gpu.state.color_mask_set(True,True,True,True)
             gpu.state.depth_mask_set(False)
             _draw_shaded(mesh,TEACHER_SOLID,theme['light'],_trace_alpha())   # its own colour, never the learner's
+            if S.get('overview_active') and S.get('orientation_triangles'):
+                _batch('TRIS',S['orientation_triangles'],(.10,.46,.82,.34))
+                _batch('LINES',S.get('orientation_edges') or (),(.10,.46,.82,.95))
             if edit:_batch('TRIS',mesh['all'],theme['face'])
             if selecting:_batch('TRIS',mesh['selected'],theme['face_select'])
             if edit:
@@ -3173,6 +3261,8 @@ def load_lesson(path):
         raise RuntimeError('Finish the current native lesson compilation first')
     S['playing']=False;S['lesson']=None;S['elapsed']=0
     S['overview_active']=False;S['overview_hold']=None
+    S['orientation_index']=0;S['orientation_started']=None;S['orientation_hold']=None
+    S['orientation_focus']=None;S['orientation_triangles']=[];S['orientation_edges']=[]
     if S['hud']:S['hud'].scroll=0;S['hud'].last_active=None
     S['spec']=loaded['path']
     S['loaded_tutorial']=loaded

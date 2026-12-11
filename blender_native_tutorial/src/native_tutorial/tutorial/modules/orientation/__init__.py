@@ -1,3 +1,3 @@
 """Tutorial opening and model orientation."""
-from .content import greeting, overview_text
+from .content import opening_beats
 from .presenter import present

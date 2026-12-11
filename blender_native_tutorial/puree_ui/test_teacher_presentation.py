@@ -633,4 +633,22 @@ class VoicePaceTests(unittest.TestCase):
     def test_spoken_directly_and_greeting_pause(self):
         src=(ROOT/'tutorial'/'runtime'/'teacher.py').read_text(encoding='utf8')
         self.assertNotIn("'/usr/bin/afplay'",src);self.assertNotIn("'-o'",src)
-        self.assertIn('OVERVIEW_PAUSE=2.0',(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8'))
+        adapter=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
+        self.assertIn('OVERVIEW_BEAT_PAUSE=.45',adapter)
+        self.assertIn("narration_pos=dict(p,index=('orientation',index),stage='ORIENTATION')",adapter)
+        self.assertIn('_set_orientation_focus(overview.get(\'focus\')',adapter)
+
+    def test_orientation_focus_tracks_the_spoken_beat(self):
+        src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
+        self.assertIn("S.get('orientation_started')!=index",src)
+        self.assertIn("S['orientation_focus']=focus",src)
+        self.assertIn("if S.get('overview_active') and S.get('orientation_triangles')",src)
+        self.assertIn("if S.get('overview_active') and S.get('orientation_focus')=='excam_panel'",src)
+        self.assertIn("'blender_toolbar':'toolbar','blender_header':'header'",src)
+
+    def test_tool_control_colors_distinguish_teaching_from_learner_action(self):
+        src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
+        self.assertIn("(1.,.78,.05,1.) if _spotlight_on() else ACCENT",src)
+        ring=src[src.index('def _ring('):src.index('\n\n# --- Spotlight',src.index('def _ring('))]
+        self.assertIn('color=(1.,.78,.05,1.)',ring)
+        self.assertIn('color[0],color[1],color[2],a',ring)

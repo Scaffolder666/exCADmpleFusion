@@ -23,6 +23,7 @@ starter=load_pure('starter')
 hud=load_pure('viewport_hud')
 sys.path.insert(0,str(ROOT/'src'))
 from native_tutorial.tutorial.modules.design_goal import turn_context
+from native_tutorial.tutorial.modules.orientation import present as present_orientation
 
 
 class AuthoredNativeTutorialTests(unittest.TestCase):
@@ -51,6 +52,20 @@ class AuthoredNativeTutorialTests(unittest.TestCase):
         self.assertIsNone(turn_context({'steps':[{'id':'x'}]},0,0))
         bevel=next(b for d in self.spec['decisions'] for b in d.get('script',[]) if b.get('step_id')=='back-bevel')
         self.assertEqual(bevel['image'],'visuals/bevel_layer_steps.png')
+
+    def test_phone_stand_opening_pairs_design_reason_with_live_focus(self):
+        lesson={'title':'Phone Stand'}
+        beats=[present_orientation(lesson,i) for i in range(7)]
+        self.assertEqual([beat['focus']['anchor'] for beat in beats],[
+            'model','back','base','blender_view','blender_toolbar','blender_header','excam_panel'])
+        self.assertIn('leans slightly so the screen faces you',beats[1]['text'])
+        self.assertNotIn('base',beats[1]['text'].lower())
+        self.assertIn('wide and low',beats[2]['text'])
+        self.assertIn('spreads the load across the print bed',beats[2]['text'])
+        self.assertIn('3D view is where we shape the model',beats[3]['text'])
+        self.assertIn('EXCAMPLE is the teaching layer inside Blender',beats[6]['text'])
+        self.assertNotIn('This is the back',beats[1]['text'])
+        self.assertEqual([beat['index'] for beat in beats],list(range(7)))
 
     def test_loop_cut_step(self):
         # Ctrl+R on the side edges (2026-12-08): validated, hover-picked, shown with its slide factor.
