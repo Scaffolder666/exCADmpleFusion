@@ -226,7 +226,7 @@ class GenerationPromptTests(unittest.TestCase):
                      'tool_why','compared with an alternative','do NOT write TOOL-phase beats',
                      'PROGRESSIVE DISCLOSURE','"tip"','"how"','shown verbatim','ILLUSTRATIONS',
                      'Do not narrate these mechanics','fabrication','Add ▸ Mesh ▸ Cylinder','Why button',
-                     'DESIGNER VOICE','Never invent intent','plain words','Avoid lecture-like definitions','default action card stays compact','available as text through \'Tell me more\'',
+                     'DESIGNER VOICE','Never invent intent','plain words','Avoid lecture-like definitions','default action card stays compact','additional step-specific design/fabrication reasoning belongs in','revealed on request through','not a transcript of the spoken action',
                      'TWO LENGTHS','speech_short','replays a turn',
                      'KEY GEOMETRY','flagged true','assumes 3D printing','Use only the numbers given in key_geometry',
                      'shows WHERE each control is','cannot be sure of the learner','never describe screen positions',

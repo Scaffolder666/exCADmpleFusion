@@ -209,13 +209,16 @@ class ActionExplanationTests(unittest.TestCase):
     def test_every_hold_is_spoken_and_its_text_is_reopenable(self):
         body=self.fn['_maybe_action_hold']
         self.assertIn('_action_explain(',body);self.assertIn('text_override=explain',body)
-        self.assertIn('if not more:more=explain',body)
+        self.assertIn("more=(pos['step'].get('why') or '').strip()",body)
+        self.assertIn("if more and more.casefold()==explain.strip().casefold():more=''",body)
+        self.assertNotIn('if not more:more=explain',body)
         self.assertIn("'more':more",body)
         card=self.fn['_draw_turn_card']
         self.assertIn("[turn.get('you')] if turn.get('action') and turn.get('phase')!='show'",card)
         self.assertIn("else [] if turn.get('action')",card)  # no Goal/explanation block on the teacher action card
         self.assertIn("if turn.get('more') and turn.get('more_open')",card)
-        self.assertIn("if turn.get('more')!=turn.get('explain')",self.fn['_turn_action'])
+        more_action=self.fn['_turn_action'].split("elif action=='TURN_MORE':",1)[1].split("elif action=='TURN_SKIP':",1)[0]
+        self.assertNotIn('TEACHER.narrate',more_action)
         for a in ('mode','tool','selectmode'):
             self.assertIn("action=='%s'"%a,self.fn['_action_explain'])
     def test_tool_and_selection_wait_for_the_stage_explanation(self):

@@ -1420,9 +1420,8 @@ def _maybe_action_hold(pos,now,late=False):
         if TEACHER.voice_pending():held.discard(key);return True    # never cut a sentence: hold once it ends
         said=S.setdefault('explained',set())
         op=pos['step'].get('operator')
-        # Explained in full once per concept: an operation's own actions per operation,
-        # a tool per tool, the select modes once; later shorter, with "Tell me more"
-        # (user feedback 2026-12-10); a replay explains in full again.
+        # Explain an operation's own actions per operation, a tool per tool,
+        # and select modes once; a replay explains in full again.
         said_key=lambda a:(op,a) if (_sub(pos['step'],a) or a=='tool') else a
         full=lambda a:said_key(a) not in said or S.get('replay_full')==pos['index']
         explain=' '.join(_action_explain(pos['step'],a,full(a)) for a in needs)
@@ -1430,11 +1429,11 @@ def _maybe_action_hold(pos,now,late=False):
             # Say which select mode even when it is already on (user feedback 2026-12-10).
             m=blender_look.select_mode(pos['step'].get('select'))
             explain=f"We are in {blender_look.SELECT_LABELS[m]} select, so a click picks a whole {({'VERT':'point','EDGE':'edge','FACE':'face'})[m]}. "+explain
-        more=' '.join(_action_explain(pos['step'],a,True) for a in needs if not full(a))
-        # Keep the card short by default, but preserve a readable transcript of
-        # what the teacher just said. Repeated concepts expand to their fuller
-        # wording; first-use actions reveal the current spoken explanation.
-        if not more:more=explain
+        # "Tell me more" is a different information layer: the design and
+        # fabrication reason for this step, not a transcript of the action cue.
+        # Only offer it when the lesson actually authored that extra context.
+        more=(pos['step'].get('why') or '').strip()
+        if more and more.casefold()==explain.strip().casefold():more=''
         said.update(said_key(a) for a in needs)
         S['turn']={'explain':explain,'more':more,'you':_you_line(pos['step'],needs),'phase':'show',
                    'first':pos['index'],'last':pos['index'],'action':point,'needs':needs,'since':now,'ok_at':None,
@@ -1718,17 +1717,9 @@ def _turn_action(action):
     elif action=='TURN_WHY':
         turn['why']=not turn.get('why')
     elif action=='TURN_MORE':
-        # A concept already taught earlier in the lesson, shown and spoken again
-        # only when asked (user feedback 2026-12-10: "Tell me more").
+        # Reveal the step's additional design/fabrication reasoning. This is
+        # separate from the spoken action instruction; opening it is not a replay.
         turn['more_open']=not turn.get('more_open')
-        if turn['more_open']:
-            # If this is the same line already spoken during the teacher beat,
-            # reveal it as text without replaying the audio. A genuinely fuller
-            # explanation for a repeated action is still spoken on request.
-            if turn.get('more')!=turn.get('explain'):
-                TEACHER.stop_voice();TEACHER.said.discard(('more',turn['first'],turn.get('action'))) if hasattr(TEACHER,'said') else None
-                TEACHER.narrate({'index':('more',turn['first'],turn.get('action')),'stage':'MORE'},
-                                float(bpy.context.window_manager.excadmple_speed),S['lesson'],text_override=turn['more'])
     elif action=='TURN_SKIP':
         _end_turn('pass' if turn['ok_at'] else 'skip',time.monotonic())   # 'Next ›' after a match is a pass
         S['playing']=True;S['last_tick']=time.monotonic()
