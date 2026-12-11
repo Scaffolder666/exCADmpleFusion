@@ -4,7 +4,7 @@ def _watch_beat(guidance_type, text, focus, teacher_action, visual):
     """One authored unit: guidance purpose, speech, actor, action and referent."""
     return {
         'guidance_type': guidance_type,
-        'text': text,
+        'speech': text,
         'participation': 'WATCH',
         'teacher_action': teacher_action,
         'learner_action': 'watch',
