@@ -1300,14 +1300,6 @@ def _action_items(turn):
     return items
 
 
-def _step_goal(index):
-    """What this step must achieve, shown before the learner acts (user
-    feedback 2026-12-08: the target first, not after the drag)."""
-    step=S['lesson']['steps'][index]
-    mm=(S['lesson'].get('source_scale') or {}).get('mm_per_unit')
-    return 'Goal:  '+_verification_logic().teacher_value(step,mm)+'  ·  to the blue outline'
-
-
 AHEAD_CHECK_INTERVAL=.7
 
 
@@ -1439,9 +1431,13 @@ def _maybe_action_hold(pos,now,late=False):
             m=blender_look.select_mode(pos['step'].get('select'))
             explain=f"We are in {blender_look.SELECT_LABELS[m]} select, so a click picks a whole {({'VERT':'point','EDGE':'edge','FACE':'face'})[m]}. "+explain
         more=' '.join(_action_explain(pos['step'],a,True) for a in needs if not full(a))
+        # Keep the card short by default, but preserve a readable transcript of
+        # what the teacher just said. Repeated concepts expand to their fuller
+        # wording; first-use actions reveal the current spoken explanation.
+        if not more:more=explain
         said.update(said_key(a) for a in needs)
-        S['turn']={'explain':explain,'more':more if more and more!=explain else '','you':_you_line(pos['step'],needs),'phase':'show',
-                   'goal':_step_goal(pos['index']),'first':pos['index'],'last':pos['index'],'action':point,'needs':needs,'since':now,'ok_at':None,
+        S['turn']={'explain':explain,'more':more,'you':_you_line(pos['step'],needs),'phase':'show',
+                   'first':pos['index'],'last':pos['index'],'action':point,'needs':needs,'since':now,'ok_at':None,
                    'next_check':now,'state':'waiting','level':level,'gesture_key':TEACHER.gesture_key,
                    'frozen':TEACHER.gesture_progress()*TEACHER.gesture_duration(),'verts':_learner_vert_count()}
         _practice()['stats']={'last':key,'replays':0,'seconds':0.,'wrong_seconds':0.}
@@ -1726,9 +1722,13 @@ def _turn_action(action):
         # only when asked (user feedback 2026-12-10: "Tell me more").
         turn['more_open']=not turn.get('more_open')
         if turn['more_open']:
-            TEACHER.stop_voice();TEACHER.said.discard(('more',turn['first'],turn.get('action'))) if hasattr(TEACHER,'said') else None
-            TEACHER.narrate({'index':('more',turn['first'],turn.get('action')),'stage':'MORE'},
-                            float(bpy.context.window_manager.excadmple_speed),S['lesson'],text_override=turn['more'])
+            # If this is the same line already spoken during the teacher beat,
+            # reveal it as text without replaying the audio. A genuinely fuller
+            # explanation for a repeated action is still spoken on request.
+            if turn.get('more')!=turn.get('explain'):
+                TEACHER.stop_voice();TEACHER.said.discard(('more',turn['first'],turn.get('action'))) if hasattr(TEACHER,'said') else None
+                TEACHER.narrate({'index':('more',turn['first'],turn.get('action')),'stage':'MORE'},
+                                float(bpy.context.window_manager.excadmple_speed),S['lesson'],text_override=turn['more'])
     elif action=='TURN_SKIP':
         _end_turn('pass' if turn['ok_at'] else 'skip',time.monotonic())   # 'Next ›' after a match is a pass
         S['playing']=True;S['last_tick']=time.monotonic()

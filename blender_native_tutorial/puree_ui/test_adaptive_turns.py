@@ -206,12 +206,16 @@ class ActionExplanationTests(unittest.TestCase):
         self.assertNotIn('stop_voice',body)
         self.assertIn('if TEACHER.voice_pending():held.discard(key);return True',body)
         self.assertIn('not TEACHER.voice_pending()',self.fn['_action_tick'])
-    def test_every_hold_is_explained_spoken_and_shown(self):
+    def test_every_hold_is_spoken_and_its_text_is_reopenable(self):
         body=self.fn['_maybe_action_hold']
         self.assertIn('_action_explain(',body);self.assertIn('text_override=explain',body)
+        self.assertIn('if not more:more=explain',body)
+        self.assertIn("'more':more",body)
         card=self.fn['_draw_turn_card']
         self.assertIn("[turn.get('you')] if turn.get('action') and turn.get('phase')!='show'",card)
         self.assertIn("else [] if turn.get('action')",card)  # no Goal/explanation block on the teacher action card
+        self.assertIn("if turn.get('more') and turn.get('more_open')",card)
+        self.assertIn("if turn.get('more')!=turn.get('explain')",self.fn['_turn_action'])
         for a in ('mode','tool','selectmode'):
             self.assertIn("action=='%s'"%a,self.fn['_action_explain'])
     def test_tool_and_selection_wait_for_the_stage_explanation(self):
@@ -223,17 +227,16 @@ class ActionExplanationTests(unittest.TestCase):
 
 
 class TargetFirstTests(unittest.TestCase):
-    """User feedback 2026-12-08: the goal before the drag; doing a step in one go is fine."""
+    """The changed region is shown visually; the action card stays compact."""
     @classmethod
     def setUpClass(cls):
         src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text();tree=ast.parse(src)
         cls.fn={n.name:ast.get_source_segment(src,n) for n in tree.body if isinstance(n,ast.FunctionDef)}
         cls.tc=runpy.run_path(str(ROOT/'turn_check.py'))
-    def test_every_hold_shows_the_goal_first(self):
-        self.assertIn("'goal':_step_goal(pos['index'])",self.fn['_maybe_action_hold'])
-        self.assertIn('teacher_value',self.fn['_step_goal'])
-        self.assertEqual(self.tc['teacher_value']({'operator':'transform.resize','args':{'value':[1.65,1.15,.12]}}),
-                         'Scale X ×1.65  Y ×1.15  Z ×0.12')
+    def test_changed_region_is_visual_not_a_redundant_goal_paragraph(self):
+        self.assertNotIn("'goal':_step_goal",self.fn['_maybe_action_hold'])
+        self.assertNotIn("turn.get('goal')",self.fn['_draw_turn_card'])
+        self.assertIn("ghost=_ghost(S['lesson'],turn['first'],turn['last'])",self.fn['_draw_ghost'])
     def test_learner_ahead_skips_to_the_reason(self):
         body=self.fn['_learner_ahead']
         self.assertIn("_check_turn(index,index)",body);self.assertIn("S['turn_passed']=index",body)
