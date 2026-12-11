@@ -617,6 +617,30 @@ def _draw_orientation_arrow():
     _arrow(x+dx,y+dy,x,y,k,(FOCUS_YELLOW[0],FOCUS_YELLOW[1],FOCUS_YELLOW[2],pulse))
 
 
+def _opening_ui_region():
+    """The Blender region currently introduced, independent of the model cue."""
+    return {'blender_view':'WINDOW', 'blender_toolbar':'TOOLS',
+            'blender_header':'HEADER', 'excam_panel':'WINDOW'}.get(
+                S.get('orientation_focus')) if S.get('overview_active') else None
+
+
+def _draw_opening_window_spotlight():
+    """Dim the non-target 3D workspace before redrawing the EXCAMPLE panel."""
+    focus=S.get('orientation_focus')
+    if not (S.get('overview_active') and focus in
+            ('blender_toolbar','blender_header','excam_panel')):
+        return
+    ctx=bpy.context
+    if not ctx.region or ctx.region.type!='WINDOW':return
+    hole=None
+    if focus=='excam_panel':
+        try:
+            panel,_,_=S['hud'].layout(ctx.region.width,ctx.region.height,_hud_state())
+            hole=panel
+        except Exception:pass
+    _dim_except(ctx.region.width,ctx.region.height,hole)
+
+
 def _control_point(ctx,target,mode=None):
     """Centre of a real Blender control in this viewport's pixels, for the
     teacher's hand (script review 2026-12-10: the mouse goes to the control):
@@ -999,6 +1023,7 @@ def _draw_viewport_pixels():
     if player:
         _draw_teacher_blender_ui()
         _draw_teacher_gesture()
+        _draw_opening_window_spotlight()
     _draw_hud()
     if player:_draw_orientation_view_frame()
     if player:_draw_orientation_arrow()
@@ -2155,8 +2180,7 @@ def _real_ui_target():
     turn, the current checklist action; in the start turn, the next setup action."""
     turn=S.get('turn')
     if S.get('overview_active'):
-        return {'blender_interface':'workspace','blender_toolbar':'toolbar',
-                'blender_header':'header'}.get(S.get('orientation_focus'))
+        return None
     if not S['lesson'] or S.get('overview_active') and not turn:return None
     if turn:
         if turn['first']==START:
@@ -2320,12 +2344,21 @@ def _draw_real_ui():
     appear only in Edit Mode), or the Add menu in the start turn. Read-only."""
     ctx=bpy.context
     if not _hud_target(ctx) or S.get('studio_mode') or not S.get('studio_player'):return
-    target=_focus_ui();region=ctx.region;spot=_dim_on()
-    if target=='workspace':
-        if region.type in ('WINDOW','TOOLS','HEADER') and region.width>1 and region.height>1:
-            k=_dpi();_draw_focus_frame((2*k,2*k,region.width-4*k,region.height-4*k),FOCUS_YELLOW)
+    region=ctx.region;spot=_dim_on()
+    if S.get('overview_active'):
+        focus=S.get('orientation_focus')
+        expected=_opening_ui_region()
+        if focus=='blender_interface':return  # one viewport frame gives a quiet workspace overview
+        if expected is None:return
+        if region.type==expected:
+            if focus in ('blender_toolbar','blender_header') and region.width>1 and region.height>1:
+                k=_dpi();_draw_focus_frame((2*k,2*k,region.width-4*k,region.height-4*k),FOCUS_YELLOW)
+                S['real_ui_redraw']=True
+        elif region.width>1 and region.height>1:
+            _dim_except(region.width,region.height,None)
             S['real_ui_redraw']=True
         return
+    target=_focus_ui()
     if target in ('toolbar','header'):
         expected='TOOLS' if target=='toolbar' else 'HEADER'
         if region.type==expected and region.width>1 and region.height>1:
@@ -2633,6 +2666,7 @@ def _draw_3d():
             gpu.state.color_mask_set(True,True,True,True)
             gpu.state.depth_mask_set(False)
             opening_focus=(S.get('overview_active') and
+                           S.get('orientation_focus') in ('leaning_back','base') and
                            S.get('orientation_visual_cue',{}).get('dim_surroundings',False))
             model_color=OPENING_DIM if opening_focus else TEACHER_SOLID
             _draw_shaded(mesh,model_color,theme['light'],_trace_alpha())    # its own colour, never the learner's
