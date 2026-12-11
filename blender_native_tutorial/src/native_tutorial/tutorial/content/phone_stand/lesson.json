@@ -33,7 +33,7 @@
       "tip": "Change X or Y to fit your phone; check stability with the actual device.",
       "intro": "Let’s start by shaping the base.",
       "tool_intro": "It lets me resize the base along each axis.",
-      "select_say": "I select every face of the starting cube; the faces we can change turn orange."
+      "select_say": "Blender starts with every face selected; orange shows the whole cube is ready to shape."
     },
     {
       "id": "back-cut",

@@ -64,7 +64,7 @@ def pick_text(matches, kind, extra=0):
     """Card line for selecting one item at a time."""
     n = len(matches); m = sum(matches); noun = kind[:-1]
     if extra and m == n:
-        return f'Deselect {extra} other {kind if extra != 1 else noun}  (click it with Shift)'
+        return 'Deselect the extra edges' if kind == 'edges' else 'Deselect the extra faces'
     if m == n:
         return f'✓ {n} {noun if n == 1 else kind} selected'
     if m == 0:
@@ -86,7 +86,7 @@ def selection_text(progress, kind, shortcut=''):
     if m == n and not extra:
         return f'✓ {n} {noun} selected' + (f'  ·  now {shortcut}' if shortcut else '')
     if m == n:
-        return f'Deselect {extra} other {kind if extra != 1 else kind[:-1]}'
+        return 'Deselect the extra edges' if kind == 'edges' else 'Deselect the extra faces'
     return f'Select the {n} yellow {noun}:  {m}/{n}'
 
 SELECT_KEYS = {'edges': ('2', 'EDGE', 'Edge'), 'faces': ('3', 'FACE', 'Face')}

@@ -253,6 +253,7 @@ class TargetFirstTests(unittest.TestCase):
         self.assertEqual(m,[False,True,False]);self.assertEqual(self.tc['next_pick'](m),0)
         self.assertEqual(self.tc['pick_text']([False],'faces'),'Click the flashing face')
         self.assertEqual(self.tc['pick_text']([True,False,False,False],'edges'),'Shift-click the next flashing edge  ·  2/4')
+        self.assertEqual(self.tc['pick_text']([True,True,True,True],'edges',24),'Deselect the extra edges')
         self.assertEqual(self.tc['pick_text']([True],'faces'),'✓ 1 face selected')
         self.assertIn('_draw_next_pick(',self.fn['_draw_ghost'])
     def test_drag_explained_on_the_operation_turn(self):

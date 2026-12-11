@@ -545,3 +545,24 @@ Regression tests run / outcomes: `python3 puree_ui/build_native.py --install --b
 Desktop checks performed / remaining: Blender 4.3.2 is available, but this environment has no Xvfb/display, so the interactive GUI walkthrough and screenshots could not be captured. The background native-operation test verifies geometry only; it does not verify live arrows, dimming, audio or control placement.
 
 Known limitations or unintended effects: check the local dimming strength, EXCAMPLE arrow placement, and live Blender control highlighting on the Mac before treating the storyboard visuals as fully verified.
+
+## Change report: Fix opening overlays and selection guidance (2026-12-11)
+
+Request: implement the external GUI review findings for f1244cb; this is our implementation work, while the other AI supplied verification.
+
+Target feature IDs: F11, F12, F14, F15, F17.
+
+Files changed and why:
+- `src/native_tutorial/tutorial/runtime/blender_adapter.py`: keep the learner-turn spotlight out of the opening sequence (the opening has its own region spotlight); flatten geometry line endpoints for Blender's `LINES` batch; state the count and Shift-click behavior for multi-edge selection.
+- `src/native_tutorial/tutorial/modules/target_selection/logic.py`: replace confusing extra-selection counts such as “Deselect 24 other edges” with “Deselect the extra edges/faces.”
+- `src/native_tutorial/tutorial/content/phone_stand/lesson.json`: make clear the default cube already starts with all faces selected and orange, so there is no separate selection action to perform.
+- `src/native_tutorial/tutorial/generation/worker.py`: align generated drag instructions with the visual target: name the visible handle/direction and match the teacher outline; do not invent a rough ratio or magnitude.
+- `puree_ui/test_teacher_presentation.py`, `puree_ui/test_adaptive_turns.py`, `tests/test_native_tutorial.py`: add regression coverage for line endpoint shape, spotlight layering, selection language, and generation-prompt alignment.
+
+Behavior change: bug fixes and clarification only. Learner scene, geometry, selection, mode, active tool and Undo remain read-only.
+
+Regression tests run / outcomes: `python3 -m unittest puree_ui.test_teacher_presentation puree_ui.test_adaptive_turns` — 167 passed; `python3 -m unittest discover -s tests` — 17 passed; all 11 standalone `puree_ui/test_*.py` suites passed; `python3 puree_ui/build_native.py --install --blender /usr/bin/blender` — packaging checks, archive build, install and fresh-process backend import passed; `blender --background --factory-startup --python tests/blender_live_test.py` — all eight native operations passed; `py_compile`, lesson JSON validation and `git diff --check` — passed.
+
+Desktop checks performed / remaining: no Xvfb or desktop display is available here, so I could not produce GUI screenshots or verify live panel readability, opening arrow placement, and geometry highlights in Blender.
+
+Known limitations or unintended effects: the default cube's all-face selection is already complete when the tutorial begins, so the participant observes that state rather than being asked to repeat an action Blender has already done.

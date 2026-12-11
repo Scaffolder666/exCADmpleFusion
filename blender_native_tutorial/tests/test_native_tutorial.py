@@ -102,7 +102,7 @@ class AuthoredNativeTutorialTests(unittest.TestCase):
         by_id={step['id']:step for step in self.spec['steps']}
         self.assertEqual(by_id['base-scale']['select'],'all_faces')
         self.assertIn('every face',by_id['base-scale']['select_say'])
-        self.assertIn('turn orange',by_id['base-scale']['select_say'])
+        self.assertIn('orange shows',by_id['base-scale']['select_say'])
         self.assertNotIn('1.65',by_id['base-scale']['how'])
         self.assertEqual(by_id['cable-notch']['select'],'keep')
         self.assertIn('only the cutter',by_id['cable-notch']['selection_why'])

@@ -412,7 +412,11 @@ def _orientation_part(frame,focus):
         if not chosen:continue
         ids.append(valid);points.update(valid)
         for j in range(1,len(valid)-1):triangles.extend((vertices[valid[0]],vertices[valid[j]],vertices[valid[j+1]]))
-        edges.extend((vertices[a],vertices[b]) for a,b in zip(valid,valid[1:]+valid[:1]))
+        # POST_VIEW LINES batches take a flat sequence of endpoints. Keeping
+        # each edge as a nested pair makes Blender treat the pair itself as a
+        # Vector and raises TypeError while drawing the opening highlight.
+        for a,b in zip(valid,valid[1:]+valid[:1]):
+            edges.extend((vertices[a],vertices[b]))
     return [vertices[i] for i in sorted(points)],triangles,edges
 
 
@@ -1447,7 +1451,8 @@ def _you_do(step,action):
     if step.get('select') in ('all_edges','all_verts'):return 'select every '+('edge' if step.get('select')=='all_edges' else 'vertex')+'; check that the whole mesh turns orange'
     t=_selection_logic().selection_target(step)
     kind=t['kind'] if t else 'parts';one=kind[:-1];n=len(t['mids']) if t else 1
-    return 'click the flashing '+one+(', then hold Shift and click the others' if n>1 else '')
+    return ('select the '+str(n)+' flashing '+kind+', holding Shift for the others' if n>1
+            else 'click the flashing '+one)
 
 
 def _you_line(step,needs):
@@ -2327,7 +2332,10 @@ def _model_hole(region):
 def _draw_spotlight():
     """In the viewport: dim all but the part of the model to look at (all of it
     when the place to look is a toolbar or header control)."""
-    if not _spotlight_on() or bpy.context.region.type!='WINDOW':return
+    # Opening has its own workspace spotlight and draws the EXCAMPLE HUD after
+    # it. The learner-turn spotlight here would darken the HUD again and cover
+    # the opening arrow/frame, making the panel appear black.
+    if S.get('overview_active') or not _spotlight_on() or bpy.context.region.type!='WINDOW':return
     region=bpy.context.region
     hole=None if _focus_ui() else _model_hole(region)
     if _dim_on():_dim_except(region.width,region.height,hole)

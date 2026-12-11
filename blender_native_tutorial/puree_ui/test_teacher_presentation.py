@@ -34,6 +34,27 @@ class CameraTests(unittest.TestCase):
     def test_ease_bounds(self):
         self.assertEqual(cam['ease'](-1),0.);self.assertEqual(cam['ease'](2),1.)
 
+class OpeningGeometryTests(unittest.TestCase):
+    def test_orientation_edges_are_flat_line_endpoints(self):
+        source=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
+        tree=ast.parse(source)
+        node=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='_orientation_part')
+        namespace={}
+        exec(compile(ast.Module(body=[node],type_ignores=[]),'<orientation_part>','exec'),namespace)
+        frame={'vertices':[[-1,-1,0],[1,-1,0],[1,1,0],[-1,1,0],[-1,-1,2],[1,-1,2],[1,1,2],[-1,1,2]],
+               'faces':[[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7],[4,5,6,7],[0,3,2,1]]}
+        points,tris,edges=namespace['_orientation_part'](frame,'back')
+        self.assertTrue(points);self.assertTrue(tris)
+        self.assertGreaterEqual(len(edges),2)
+        self.assertEqual(len(edges)%2,0)
+        self.assertTrue(all(len(endpoint)==3 and all(isinstance(v,(int,float)) for v in endpoint) for endpoint in edges))
+    def test_opening_is_not_dimmed_by_the_turn_spotlight(self):
+        source=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
+        tree=ast.parse(source)
+        node=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='_draw_spotlight')
+        body=ast.unparse(node)
+        self.assertIn("S.get('overview_active')",body)
+
 class LookTests(unittest.TestCase):
     STEP={'operator':'mesh.extrude_region_move','args':{'distance':2.4},'select':'rear_top_face'}
     def test_modal_header_tracks_progress(self):
@@ -221,7 +242,7 @@ class GenerationPromptTests(unittest.TestCase):
     """The STEP-to-tutorial prompt must state the same teaching rules as the player."""
     def test_prompt_matches_player_rules(self):
         src=(ROOT/'tutorial'/'generation'/'worker.py').read_text(encoding='utf8')
-        for rule in ('novices who do not know Blender',"spoken right after the player's greeting",'do not greet or repeat the title','start from Blender’s cube','single UI actions','the player writes these lines','never as \'Step 2 of 8\'','SPOKEN STEP LINES','"intro"','"tool_intro"','"select_say"','TALK LIKE A PERSON','never list keys','never say \'Your turn\'','Tell me more','say roughly how much and why','splits them again','ONE operation with its own selection',
+        for rule in ('novices who do not know Blender',"spoken right after the player's greeting",'do not greet or repeat the title','start from Blender’s cube','single UI actions','the player writes these lines','never as \'Step 2 of 8\'','SPOKEN STEP LINES','"intro"','"tool_intro"','"select_say"','TALK LIKE A PERSON','never list keys','never say \'Your turn\'','Tell me more',"match the teacher's outline",'do not invent a rough ratio or magnitude','splits them again','ONE operation with its own selection',
                      'compact card naming it at its first use',
                      'tool_why','compared with an alternative','do NOT write TOOL-phase beats',
                      'PROGRESSIVE DISCLOSURE','"tip"','"how"','shown verbatim','ILLUSTRATIONS',
@@ -235,6 +256,11 @@ class GenerationPromptTests(unittest.TestCase):
         self.assertIn('do not preview or name a tool introduced later',src)
         self.assertIn('introduces the mode before the tool',src)
         self.assertIn('name the tool once when showing where to click',src)
+    def test_drag_guidance_matches_visible_geometry(self):
+        src=(ROOT/'tutorial'/'generation'/'worker.py').read_text(encoding='utf8')
+        self.assertIn("match the teacher's outline",src)
+        self.assertIn('do not invent a rough ratio or magnitude',src)
+        self.assertNotIn('say roughly how much and why',src)
     def test_concept_picture_only_on_request(self):
         src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
         self.assertIn("concept_button=bool(beat.get('image'))",src)        # button only when there is one
@@ -433,7 +459,11 @@ class SelectionGuideTests(unittest.TestCase):
         top=[(0,-1,1)];self.assertEqual(self.tc['selection_progress'](t['mids'],top,.05),(0,4,1))
         self.assertEqual(self.tc['selection_text']((3,4,0),'edges'),'Select the 4 yellow edges:  3/4')
         self.assertEqual(self.tc['selection_text']((4,4,0),'edges','Ctrl+B'),'✓ 4 edges selected  ·  now Ctrl+B')
-        self.assertEqual(self.tc['selection_text']((4,4,1),'edges'),'Deselect 1 other edge')
+        self.assertEqual(self.tc['selection_text']((4,4,1),'edges'),'Deselect the extra edges')
+    def test_four_edge_action_names_the_count(self):
+        src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
+        self.assertIn("'select the '+str(n)+' flashing '+kind",src)
+        self.assertNotIn('Deselect 24 other edges',src)
     def test_no_guide_when_everything_or_nothing_selected(self):
         st=dict(self.step);st['operator']='mesh.extrude_region_move'
         st['frames']=[dict(self.step['frames'][0],selected_faces=list(range(6)))]
