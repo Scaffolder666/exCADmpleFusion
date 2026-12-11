@@ -7,3 +7,6 @@ local-validation/
 
 # Diagnostic logs written by the add-in (logs/latest.log): send, don't commit.
 logs/
+
+# Decoded tutorial-illustration caches (regenerated locally; also left in the pre-refactor visuals/ folder).
+*.rgba.z
