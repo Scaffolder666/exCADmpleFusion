@@ -131,7 +131,7 @@ def _tick():
                 if S.get('orientation_started')!=index:
                     S['orientation_started']=index
                     S['orientation_hold']=None
-                    _set_orientation_focus(overview.get('focus') or {},p.get('step',{}).get('frames',[None])[0],index)
+                    _set_orientation_focus(overview,p.get('step',{}).get('frames',[None])[0],index)
                 narration_pos=dict(p,index=('orientation',index),stage='ORIENTATION')
                 TEACHER.narrate(narration_pos,speed,S['lesson'],text_override=overview['text'])
                 if TEACHER.audio_error:S['status']=TEACHER.audio_error
@@ -396,6 +396,7 @@ def _orientation_presentation(lesson,index=0):
 
 def _orientation_part(frame,focus):
     """Select a visible geometric region for the opening camera/highlight cue."""
+    focus={'leaning_back':'back'}.get(focus,focus)
     if not frame or focus not in ('back','base'):return [],[],[]
     vertices=frame.get('vertices',[]);faces=frame.get('faces',[])
     if not vertices or not faces:return [],[],[]
@@ -404,12 +405,11 @@ def _orientation_part(frame,focus):
     threshold=zlo+(span*.34 if focus=='back' else max(.32,span*.18))
     ids=[];triangles=[];edges=[];points=set()
     for face in faces:
-        if len(face)<3:continue
-        center=sum(vertices[i][2] for i in face if i<len(vertices))/max(1,sum(1 for i in face if i<len(vertices)))
-        chosen=center>=threshold if focus=='back' else center<=threshold
-        if not chosen:continue
         valid=[i for i in face if isinstance(i,int) and 0<=i<len(vertices)]
         if len(valid)<3:continue
+        center=sum(vertices[i][2] for i in valid)/len(valid)
+        chosen=center>=threshold if focus=='back' else center<=threshold
+        if not chosen:continue
         ids.append(valid);points.update(valid)
         for j in range(1,len(valid)-1):triangles.extend((vertices[valid[0]],vertices[valid[j]],vertices[valid[j+1]]))
         edges.extend((vertices[a],vertices[b]) for a,b in zip(valid,valid[1:]+valid[:1]))
@@ -417,13 +417,17 @@ def _orientation_part(frame,focus):
 
 
 def _set_orientation_focus(view,frame,index):
-    """Start camera and visual focus alongside the matching spoken sentence."""
-    focus=str(view.get('anchor') or 'model')
-    S['orientation_focus']=focus;S['orientation_triangles']=[];S['orientation_edges']=[]
-    if focus not in ('back','base') or not frame:return
+    """Apply this unit's teacher action independently of its visual referent."""
+    focus=str(view.get('visual_focus') or 'whole_model')
+    action=str(view.get('teacher_action') or '')
+    S['orientation_focus']=focus;S['orientation_visual_cue']=dict(view.get('visual_cue') or {})
+    S['orientation_triangles']=[];S['orientation_edges']=[];S['orientation_point']=None
+    if focus not in ('leaning_back','base') or not frame:return
     points,tris,edges=_orientation_part(frame,focus)
     S['orientation_triangles']=tris;S['orientation_edges']=edges
     if not points:return
+    S['orientation_point']=tuple(sum(point[i] for point in points)/len(points) for i in range(3))
+    if action!='move_camera_to_focus':return
     found=TEACHER.target(S['window_id'],S['area_id']) if S.get('window_id') else None
     if not found:return
     all_points=frame.get('vertices',[])
@@ -577,14 +581,13 @@ def _draw_hud():
         hud.draw(ctx.region.width,ctx.region.height,state,_rect,_font,_measure,_rrect,_hud_icon,_draw_thumbnail)
         if S.get('overview_active') and S.get('orientation_focus')=='excam_panel':
             panel,_,_=hud.layout(ctx.region.width,ctx.region.height,state)
-            _draw_focus_frame(panel,ACCENT)
+            _draw_focus_frame(panel,FOCUS_YELLOW)
     finally:
         gpu.state.blend_set('NONE')
 
 
 def _draw_focus_frame(rect,color):
-    """Blue EXCAMPLE frame for teacher/orientation targets; yellow is reserved
-    for the control the learner is currently being asked to operate."""
+    """Consistent yellow frame for the current visual focus."""
     if not rect:return
     x,y,w,h=rect;b=3*_dpi();c=tuple(color[:3])+(1.,)
     for xx,yy,ww,hh in ((x,y+h-b,w,b),(x,y,w,b),(x,y,b,h),(x+w-b,y,b,h)):
@@ -592,11 +595,26 @@ def _draw_focus_frame(rect,color):
 
 
 def _draw_orientation_view_frame():
-    if not (S.get('overview_active') and S.get('orientation_focus')=='blender_view'):
+    if not (S.get('overview_active') and
+            S.get('orientation_focus') in ('blender_interface','blender_view')):
         return
     ctx=bpy.context
     if not ctx.region or ctx.region.type!='WINDOW':return
-    k=_dpi();_draw_focus_frame((5*k,5*k,ctx.region.width-10*k,ctx.region.height-10*k),ACCENT)
+    k=_dpi();_draw_focus_frame((5*k,5*k,ctx.region.width-10*k,ctx.region.height-10*k),FOCUS_YELLOW)
+
+
+def _draw_orientation_arrow():
+    """Briefly pulsing arrow ties the spoken geometry cue to its referent."""
+    if not (S.get('overview_active') and S.get('orientation_visual_cue',{}).get('arrow')):return
+    if bpy.context.region.type!='WINDOW' or not S.get('orientation_point'):return
+    ctx=bpy.context;point=location_3d_to_region_2d(
+        ctx.region,ctx.space_data.region_3d,Vector(_reference_point(S['orientation_point'])))
+    if point is None:return
+    k=_dpi();x=float(point.x);y=float(point.y)
+    dx=58*k if x<ctx.region.width*.55 else -58*k
+    dy=48*k if y<ctx.region.height*.55 else -48*k
+    pulse=.78+.22*math.sin(time.monotonic()*4.0)
+    _arrow(x+dx,y+dy,x,y,k,(FOCUS_YELLOW[0],FOCUS_YELLOW[1],FOCUS_YELLOW[2],pulse))
 
 
 def _control_point(ctx,target,mode=None):
@@ -983,6 +1001,7 @@ def _draw_viewport_pixels():
         _draw_teacher_gesture()
     _draw_hud()
     if player:_draw_orientation_view_frame()
+    if player:_draw_orientation_arrow()
     if player:
         _draw_spotlight()       # everything above is dimmed except where to look; the cards below stay bright
         _draw_turn_card()
@@ -1926,7 +1945,7 @@ def _turn_text(turn):
 
 
 _SELECT_CACHE={}
-TURN_STATUS={'waiting':'','missing':'Blue part not there yet','shape':'Differs from the teacher’s  ·  keep going or Ctrl+Z',
+TURN_STATUS={'waiting':'','missing':'Highlighted part not there yet','shape':'Differs from the teacher’s  ·  keep going or Ctrl+Z',
              'bigger':'Much bigger than the teacher’s','smaller':'Much smaller than the teacher’s',
              'no_mesh':'Select your mesh','error':'Could not compare',
              'start_mode':'Back to Object Mode:  mode menu, top left','start_delete':'Delete the existing shape:  Object  ▸  Delete',
@@ -2136,7 +2155,8 @@ def _real_ui_target():
     turn, the current checklist action; in the start turn, the next setup action."""
     turn=S.get('turn')
     if S.get('overview_active'):
-        return {'blender_toolbar':'toolbar','blender_header':'header'}.get(S.get('orientation_focus'))
+        return {'blender_interface':'workspace','blender_toolbar':'toolbar',
+                'blender_header':'header'}.get(S.get('orientation_focus'))
     if not S['lesson'] or S.get('overview_active') and not turn:return None
     if turn:
         if turn['first']==START:
@@ -2155,7 +2175,7 @@ def _real_ui_target():
 
 
 def _ring(x,y,w,h,k,color=(1.,.78,.05,1.)):
-    """Pulse around a Blender control: blue while teaching, yellow for the learner action."""
+    """Pulse the same yellow focus around a control in either teaching phase."""
     a=.55+.45*math.sin(time.monotonic()*5)
     gpu.state.blend_set('ALPHA');gpu.state.line_width_set(4*_dpi())
     try:
@@ -2273,10 +2293,7 @@ def _ui_box(ctx,region,target):
 
 
 def _turn_points_at_ui():
-    """One pointer to a control at a time (user 2026-12-10: "two sets of
-    arrows at the toolbar, yellow and blue"). While the learner's turn is
-    open its own yellow arrow (turn card or checklist callout) points at the
-    real control, so the teacher card draws no second, blue arrow."""
+    """Keep one yellow pointer on a control at a time during learner turns."""
     turn=S.get('turn')
     return bool(turn) and turn.get('first')!=START and not turn.get('ok_at') and not S.get('overview_active')
 
@@ -2304,10 +2321,15 @@ def _draw_real_ui():
     ctx=bpy.context
     if not _hud_target(ctx) or S.get('studio_mode') or not S.get('studio_player'):return
     target=_focus_ui();region=ctx.region;spot=_dim_on()
+    if target=='workspace':
+        if region.type in ('WINDOW','TOOLS','HEADER') and region.width>1 and region.height>1:
+            k=_dpi();_draw_focus_frame((2*k,2*k,region.width-4*k,region.height-4*k),FOCUS_YELLOW)
+            S['real_ui_redraw']=True
+        return
     if target in ('toolbar','header'):
         expected='TOOLS' if target=='toolbar' else 'HEADER'
         if region.type==expected and region.width>1 and region.height>1:
-            k=_dpi();_draw_focus_frame((2*k,2*k,region.width-4*k,region.height-4*k),ACCENT)
+            k=_dpi();_draw_focus_frame((2*k,2*k,region.width-4*k,region.height-4*k),FOCUS_YELLOW)
             S['real_ui_redraw']=True
         return
     if target is None:
@@ -2315,7 +2337,7 @@ def _draw_real_ui():
         return
     k=_dpi();box=_ui_box(ctx,region,target)
     if spot:_dim_except(region.width,region.height,box)
-    if box:_ring(*box,k,(1.,.78,.05,1.) if _spotlight_on() else ACCENT)
+    if box:_ring(*box,k,FOCUS_YELLOW)
     S['real_ui_redraw']=True
 
 
@@ -2610,10 +2632,13 @@ def _draw_3d():
             _draw_shaded(mesh,theme['solid'],theme['light'])     # keep the nearest teacher surface only
             gpu.state.color_mask_set(True,True,True,True)
             gpu.state.depth_mask_set(False)
-            _draw_shaded(mesh,TEACHER_SOLID,theme['light'],_trace_alpha())   # its own colour, never the learner's
+            opening_focus=(S.get('overview_active') and
+                           S.get('orientation_visual_cue',{}).get('dim_surroundings',False))
+            model_color=OPENING_DIM if opening_focus else TEACHER_SOLID
+            _draw_shaded(mesh,model_color,theme['light'],_trace_alpha())    # its own colour, never the learner's
             if S.get('overview_active') and S.get('orientation_triangles'):
-                _batch('TRIS',S['orientation_triangles'],(.10,.46,.82,.34))
-                _batch('LINES',S.get('orientation_edges') or (),(.10,.46,.82,.95))
+                _batch('TRIS',S['orientation_triangles'],(.98,.73,.04,.52))
+                _batch('LINES',S.get('orientation_edges') or (),FOCUS_YELLOW)
             if edit:_batch('TRIS',mesh['all'],theme['face'])
             if selecting:_batch('TRIS',mesh['selected'],theme['face_select'])
             if edit:
@@ -2642,10 +2667,11 @@ def _draw_3d():
         return
 _MESH_CACHE={}
 _GHOST_CACHE={}
+FOCUS_YELLOW=(1.,.78,.05,1.)
 GHOST_FAINT=(.92,.94,.97,.07)          # whole target shape: faint white
-GHOST_CHANGE=(.10,.52,1.,.42)           # the region this turn changes: strong blue
-GHOST_EDGE=(.35,.70,1.,.95)
-SELECT_GUIDE=(1.,.84,.10,1.)           # edges/faces the learner should select (2026-12-06)
+GHOST_CHANGE=(*FOCUS_YELLOW[:3],.42)    # the region this turn changes
+GHOST_EDGE=(*FOCUS_YELLOW[:3],.95)
+SELECT_GUIDE=FOCUS_YELLOW              # edges/faces the learner should select (2026-12-06)
 
 
 def _ghost(lesson,first,last):
@@ -2703,7 +2729,7 @@ def _draw_ghost(p):
     gpu.state.blend_set('ALPHA');gpu.state.depth_mask_set(False)
     try:
         gpu.state.depth_test_set('NONE')      # visible even inside the learner's solid
-        # When the turn builds most of the shape (Each feature/decision), a blue
+        # When the turn builds most of the shape (Each feature/decision), a
         # fill would hide the see-through teacher: outline only (2026-12-06).
         action=turn.get('action')
         # The result to build: during a UI-action hold its outline only, so the
@@ -2786,8 +2812,9 @@ def _blender_theme():
     return t
 
 
+OPENING_DIM=(.20,.15,.27)     # dimmed teacher geometry around the opening's yellow focal part
 TEACHER_SOLID=(.72,.56,.95)   # lavender: the teacher's model never looks like the learner's grey (user feedback 2026-12-08);
-                              # not blue (the part this turn changes), yellow (what to select) or orange (Blender's selection)
+                              # yellow focus marks the relevant target; orange remains Blender's own selection
 TRACE_ALPHA=.38      # the teacher's model is always there, semi-transparent (user-approved 2026-12-05)
 DEMO_ALPHA=.85       # while the teacher models it is nearly solid; on the learner's turn it turns
                      # see-through and stays as tracing paper (user-approved 2026-12-06)
@@ -3160,7 +3187,7 @@ def _draw_teaching_card(p,stage,step,anchor):
                 if ww>0 and hh>0:_rect(xx,yy,ww,hh,shade)
             b=(3+2*pulse)*k
             for xx,yy,ww,hh in [(x,y,r-x,b),(x,t-b,r-x,b),(x,y,b,t-y),(r-b,y,b,t-y)]:
-                if ww>0 and hh>0:_rect(xx,yy,ww,hh,ACCENT)
+                if ww>0 and hh>0:_rect(xx,yy,ww,hh,FOCUS_YELLOW)
     finally:
         gpu.state.blend_set('NONE')
     def overlay():
@@ -3173,16 +3200,16 @@ def _draw_teaching_card(p,stage,step,anchor):
                 # Pulsing frame on the toolbar button (estimated slot).
                 sx,sy,sw,sh=slot;b=(3+3*pulse)*k
                 for xx,yy,ww,hh in [(sx-b,sy-b,sw+2*b,b),(sx-b,sy+sh,sw+2*b,b),(sx-b,sy,b,sh),(sx+sw,sy,b,sh)]:
-                    _rect(xx,yy,ww,hh,ACCENT)
+                    _rect(xx,yy,ww,hh,FOCUS_YELLOW)
             elif tool_target and native:
                 lo,hi=extent;x0=ax-4*k
-                _rect(x0,lo,5*k,hi-lo,ACCENT)
+                _rect(x0,lo,5*k,hi-lo,FOCUS_YELLOW)
             if not offscreen and not compact and (native or not tool_target) and not _turn_points_at_ui():
                 # Arrow from the card edge to the referent.
                 ex=cx+cw/2;ey=cy+ch/2
                 sx=cx if ax<cx else cx+cw if ax>cx+cw else ex
                 sy=cy if ay<cy else cy+ch if ay>cy+ch else ey
-                _arrow(sx,sy,ax,ay,k,ACCENT)
+                _arrow(sx,sy,ax,ay,k,FOCUS_YELLOW)
             _card(cx,cy,cw,ch,k)
             _rrect(cx,cy+ch-7*k,cw,7*k,3*k,ACCENT)
             y=cy+ch-pad

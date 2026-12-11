@@ -588,7 +588,8 @@ class TeacherColourTests(unittest.TestCase):
     """The teacher's model has its own colour, not the learner's (user feedback 2026-12-08)."""
     def test_own_colour(self):
         src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
-        self.assertIn("_draw_shaded(mesh,TEACHER_SOLID,theme['light'],_trace_alpha())",src)
+        self.assertIn("_draw_shaded(mesh,model_color,theme['light'],_trace_alpha())",src)
+        self.assertIn("model_color=OPENING_DIM if opening_focus else TEACHER_SOLID",src)
         self.assertNotIn("_draw_shaded(mesh,theme['solid'],theme['light'],_trace_alpha())",src)
 
 
@@ -636,7 +637,7 @@ class VoicePaceTests(unittest.TestCase):
         adapter=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
         self.assertIn('OVERVIEW_BEAT_PAUSE=.45',adapter)
         self.assertIn("narration_pos=dict(p,index=('orientation',index),stage='ORIENTATION')",adapter)
-        self.assertIn('_set_orientation_focus(overview.get(\'focus\')',adapter)
+        self.assertIn('_set_orientation_focus(overview,',adapter)
 
     def test_orientation_focus_tracks_the_spoken_beat(self):
         src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
@@ -644,11 +645,21 @@ class VoicePaceTests(unittest.TestCase):
         self.assertIn("S['orientation_focus']=focus",src)
         self.assertIn("if S.get('overview_active') and S.get('orientation_triangles')",src)
         self.assertIn("if S.get('overview_active') and S.get('orientation_focus')=='excam_panel'",src)
-        self.assertIn("'blender_toolbar':'toolbar','blender_header':'header'",src)
+        self.assertIn("'blender_interface':'workspace'",src)
+        self.assertIn("'blender_toolbar':'toolbar'",src)
+        self.assertIn("'blender_header':'header'",src)
+        self.assertIn("'move_camera_to_focus'",src)
+        self.assertIn("'orientation_point'",src)
+        self.assertIn("_draw_orientation_arrow()",src)
+        self.assertIn("OPENING_DIM if opening_focus else TEACHER_SOLID",src)
 
-    def test_tool_control_colors_distinguish_teaching_from_learner_action(self):
+    def test_teaching_and_learner_focus_use_the_same_yellow(self):
         src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
-        self.assertIn("(1.,.78,.05,1.) if _spotlight_on() else ACCENT",src)
+        self.assertIn("if box:_ring(*box,k,FOCUS_YELLOW)",src)
+        self.assertIn("_draw_focus_frame(panel,FOCUS_YELLOW)",src)
+        self.assertIn("FOCUS_YELLOW=(1.,.78,.05,1.)",src)
+        self.assertNotIn("(1.,.78,.05,1.) if _spotlight_on() else ACCENT",src)
         ring=src[src.index('def _ring('):src.index('\n\n# --- Spotlight',src.index('def _ring('))]
         self.assertIn('color=(1.,.78,.05,1.)',ring)
         self.assertIn('color[0],color[1],color[2],a',ring)
+        self.assertIn('GHOST_CHANGE=(*FOCUS_YELLOW[:3],.42)',src)

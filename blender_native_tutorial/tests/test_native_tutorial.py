@@ -58,30 +58,36 @@ class AuthoredNativeTutorialTests(unittest.TestCase):
 
     def test_phone_stand_opening_pairs_design_reason_with_live_focus(self):
         lesson={'title':'Phone Stand'}
-        beats=[present_orientation(lesson,i) for i in range(7)]
-        self.assertEqual([beat['focus']['anchor'] for beat in beats],[
-            'model','back','base','blender_view','blender_toolbar','blender_header','excam_panel'])
+        beats=[present_orientation(lesson,i) for i in range(8)]
+        self.assertEqual([beat['visual_focus'] for beat in beats],[
+            'whole_model','leaning_back','base','blender_interface','blender_view',
+            'blender_toolbar','blender_header','excam_panel'])
         self.assertEqual([beat['guidance_type'] for beat in beats],[
-            'design_choice','design_choice','design_choice','workspace_orientation',
-            'interface_orientation','interface_orientation','teaching_layer_orientation'])
-        self.assertTrue(all(beat['participation']=='WATCH' for beat in beats))
-        self.assertTrue(all(beat['learner_action']=='watch' for beat in beats))
+            'design_task','design_reasoning','design_reasoning','interface_overview',
+            'interface_function','interface_function','interface_function','teaching_layer_orientation'])
+        self.assertTrue(all(beat['participation']=='OBSERVE' for beat in beats))
+        self.assertTrue(all(beat['learner_action']=='observe the current focus' for beat in beats))
         self.assertEqual([beat['teacher_action'] for beat in beats],[
-            'frame_model','focus_geometry','focus_geometry','frame_workspace',
-            'point_to_interface','point_to_interface','point_to_interface'])
-        self.assertEqual([beat['visual'] for beat in beats],[
-            'whole_model','highlight_geometry','highlight_geometry','outline_viewport',
-            'outline_toolbar','outline_header','outline_excam_panel'])
+            'frame_model','move_camera_to_focus','move_camera_to_focus','frame_workspace',
+            'frame_interface_region','frame_interface_region','frame_interface_region','frame_interface_region'])
+        self.assertEqual([beat['visual_cue']['kind'] for beat in beats],[
+            'whole_model','geometry_focus','geometry_focus','workspace_overview',
+            'region_outline','region_outline','region_outline','region_outline'])
+        self.assertEqual([beat['visual_cue']['accent'] for beat in beats[1:]],['yellow']*7)
+        self.assertTrue(all(beat['visual_cue']['dim_surroundings'] and beat['visual_cue']['arrow']
+                            for beat in beats[1:3]))
+        self.assertEqual(beats[0]['text'], 'Let’s design a phone stand.')
         self.assertEqual(orientation_greeting(lesson),beats[0]['text'])
         self.assertTrue(all(beat['text'] in orientation_overview_text(lesson) for beat in beats))
         self.assertIn('leans slightly so the screen faces you',beats[1]['text'])
         self.assertNotIn('base',beats[1]['text'].lower())
-        self.assertIn('wide and low',beats[2]['text'])
+        self.assertIn('flat and broad',beats[2]['text'])
         self.assertIn('spreads the load across the print bed',beats[2]['text'])
-        self.assertIn('3D view is where we shape the model',beats[3]['text'])
-        self.assertIn('EXCAMPLE is the teaching layer inside Blender',beats[6]['text'])
+        self.assertIn('The center is where we shape the model',beats[3]['text'])
+        self.assertIn('3D view is where we shape and inspect the stand',beats[4]['text'])
+        self.assertIn('EXCAMPLE is the teaching layer inside Blender',beats[7]['text'])
         self.assertNotIn('This is the back',beats[1]['text'])
-        self.assertEqual([beat['index'] for beat in beats],list(range(7)))
+        self.assertEqual([beat['index'] for beat in beats],list(range(8)))
 
     def test_loop_cut_step(self):
         # Ctrl+R on the side edges (2026-12-08): validated, hover-picked, shown with its slide factor.
