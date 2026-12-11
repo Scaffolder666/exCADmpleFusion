@@ -1,0 +1,270 @@
+"""Lesson formats, validation, catalog rules and content delegation."""
+from __future__ import annotations
+import json
+import math
+from pathlib import Path
+
+
+FORMAT = 'excadmple.native-ops.v1'
+
+
+COMPILED_FORMAT = 'excadmple.native-compiled.v1'
+
+
+ALLOWED = {
+    'mesh.extrude_region_move': {'distance'},
+    'mesh.bevel': {'offset', 'segments'},
+    'mesh.inset': {'thickness', 'depth'},
+    'transform.translate': {'value'},
+    'transform.rotate': {'angle', 'orient_axis'},
+    'transform.resize': {'value'},
+    'mesh.duplicate_move': {'value'},
+    'mesh.subdivide': {'number_cuts'},
+    'mesh.intersect_boolean': {'cutter_center','cutter_size','operation'},
+    # Loop Cut and Slide (Ctrl+R) on the selected edge ring (2026-12-08): Blender's
+    # loopcut operators need a viewport region, so the compiler runs the same
+    # cut as native Subdivide on the ring, then slides the new loop with Move.
+    'mesh.loopcut_slide': {'number_cuts','axis','factor'},
+}
+
+
+SELECTORS = {'keep', 'linked', 'loose_parts', 'rear_top_face', 'front_top_face', 'highest_edges', 'all_faces', 'all_verts', 'all_edges', 'top_face', 'bottom_face', 'front_face', 'back_face', 'left_face', 'right_face'}
+
+
+MAX_STEPS=80
+
+
+MAX_FRAMES=28
+
+
+def valid_selector(select):
+    """A named selector, or {'edges_on': [[p0, p1], ...]}: the mesh edges lying
+    on these exact segments (computed from the source B-rep)."""
+    if isinstance(select,str):return select in SELECTORS
+    if not isinstance(select,dict) or set(select)!={'edges_on'}:return False
+    segs=select['edges_on']
+    return (isinstance(segs,list) and 1<=len(segs)<=200 and all(
+        isinstance(seg,list) and len(seg)==2 and all(
+            isinstance(p,list) and len(p)==3 and all(_finite(n) and abs(n)<=10000 for n in p) for p in seg)
+        for seg in segs))
+
+
+def _finite(x):
+    return isinstance(x,(float,int)) and not isinstance(x,bool) and math.isfinite(x)
+
+
+def validate_spec(data):
+    if not isinstance(data,dict) or data.get('format')!=FORMAT:
+        raise ValueError('Expected excadmple.native-ops.v1 lesson')
+    base=data.get('base',{'kind':'phone_stand'})
+    if not isinstance(base,dict) or base.get('kind') not in ('phone_stand','cube','plane','mesh'):
+        raise ValueError('Unsupported lesson starting geometry')
+    if base['kind']=='mesh':
+        vs,fs=base.get('vertices'),base.get('faces')
+        if not isinstance(vs,list) or not 3<=len(vs)<=12000 or not isinstance(fs,list) or not 1<=len(fs)<=12000:
+            raise ValueError('Starting mesh needs 3–12000 vertices and 1–12000 faces')
+        if any(not isinstance(v,list) or len(v)!=3 or any(not _finite(n) or abs(n)>10000 for n in v) for v in vs):
+            raise ValueError('Invalid starting mesh vertices')
+        if any(not isinstance(f,list) or not 3<=len(f)<=2000 or len(set(f))!=len(f) or any(type(i)!=int or not 0<=i<len(vs) for i in f) for f in fs):
+            raise ValueError('Invalid starting mesh faces')
+    steps=data.get('steps')
+    if not isinstance(steps,list) or not 1<=len(steps)<=MAX_STEPS:
+        raise ValueError('Lesson requires 1–80 authored native operations')
+    identifiers=set()
+    for i,step in enumerate(steps):
+        if not isinstance(step,dict): raise ValueError('Step must be an object')
+        ident=step.get('id')
+        if not isinstance(ident,str) or not ident or ident in identifiers:
+            raise ValueError('Nonempty unique step IDs required')
+        identifiers.add(ident)
+        operator=step.get('operator')
+        if not valid_selector(step.get('select')):
+            raise ValueError(f'Invalid geometric selection in step {ident}')
+        if step.get('mode')!='EDIT_MESH':
+            raise ValueError('MVP supports genuine native mesh-edit operators only')
+        args=step.get('args')
+        if not isinstance(args,dict):raise ValueError('Unsupported native Blender operator arguments')
+        if is_legacy_step(step):_validate_legacy_args(operator,args,ident)
+        else:validate_catalog_args(operator,args,ident)
+        teaching=step.get('teaching',{})
+        if not isinstance(teaching,dict) or set(teaching)-{'emphasis','focus'} or teaching.get('emphasis','key') not in ('key','routine') or teaching.get('focus','detail') not in ('detail','overview'):
+            raise ValueError('Invalid teaching emphasis or focus')
+        duration=step.get('duration',10)
+        if not _finite(duration) or not 2<=duration<=120:
+            raise ValueError('Step duration must be 2–120 seconds')
+        for key in ('title','tool','shortcut','why','tool_why','selection_why','how','tip','intro','tool_intro','select_say'):
+            if not isinstance(step.get(key,''),str) or len(step.get(key,''))>500:
+                raise ValueError(f'Invalid {key} text')
+        if step.get('why') and step.get('why_source') not in ('authored-example','author-recorded','author-written','ai-inferred'):
+            raise ValueError('Reasoning requires explicit provenance')
+    if 'overview' in data and (not isinstance(data['overview'],str) or not data['overview'].strip() or len(data['overview'])>1800):raise ValueError('Invalid tutorial overview')
+    if 'decisions' in data:
+        validate_decisions(data)
+    return data
+
+
+LEGACY_REQUIRED={'mesh.extrude_region_move':{'distance'},'mesh.bevel':{'offset'},'mesh.inset':{'thickness'},
+                 'transform.translate':{'value'},'transform.rotate':{'angle'},'transform.resize':{'value'},'mesh.duplicate_move':{'value'},
+                 'mesh.subdivide':set(),'mesh.intersect_boolean':{'cutter_center','cutter_size','operation'},
+                 'mesh.loopcut_slide':{'axis','factor'}}
+
+
+def is_legacy_step(step):
+    """The original eight hand-wired operations (older lessons, Phone Stand)."""
+    op=step.get('operator');args=step.get('args')
+    return (op in ALLOWED and isinstance(args,dict) and not set(args)-ALLOWED[op]
+            and LEGACY_REQUIRED[op].issubset(args))
+
+
+def _validate_legacy_args(operator,args,ident):
+    for key,v in args.items():
+        if isinstance(v,(list,tuple)):
+            if len(v)!=3 or any(not _finite(n) or abs(n)>10000 for n in v):
+                raise ValueError(f'Invalid vector for {key}')
+        elif isinstance(v,str):
+            if not ((key in ('orient_axis','axis') and v in ('X','Y','Z')) or (key=='operation' and v in ('DIFFERENCE','UNION','INTERSECT'))):
+                raise ValueError(f'Invalid string parameter {key}')
+        elif not _finite(v) or abs(v)>10000:
+            raise ValueError(f'Nonfinite or unsupported parameter {key}')
+    required={'mesh.extrude_region_move':{'distance'},'mesh.bevel':{'offset'},'mesh.inset':{'thickness'},
+              'transform.translate':{'value'},'transform.rotate':{'angle'},'transform.resize':{'value'},'mesh.duplicate_move':{'value'},
+              'mesh.subdivide':set(),'mesh.intersect_boolean':{'cutter_center','cutter_size','operation'},
+              'mesh.loopcut_slide':{'axis','factor'}}[operator]
+    if not required.issubset(args):raise ValueError('Missing required parameters in '+ident)
+    for key,v in args.items():
+        if key in ('value','cutter_center','cutter_size') and (not isinstance(v,(list,tuple)) or len(v)!=3):
+            raise ValueError('Expected a 3D vector')
+        if key not in ('value','cutter_center','cutter_size','orient_axis','axis','operation') and not _finite(v):
+            raise ValueError('Expected a numeric parameter: '+key)
+    if operator=='mesh.intersect_boolean' and (any(n<=0 or n>100 for n in args['cutter_size']) or any(abs(n)>100 for n in args['cutter_center'])):
+        raise ValueError('Boolean cutter must have positive bounded dimensions')
+    if 'segments' in args and (type(args['segments']) is not int or not 1<=args['segments']<=16):
+        raise ValueError('Bevel segments must be 1–16')
+    if 'number_cuts' in args and (type(args['number_cuts']) is not int or not 1<=args['number_cuts']<=4):
+        raise ValueError('Subdivide cuts must be 1–4')
+    if operator=='mesh.loopcut_slide' and not -1<=args['factor']<=1:
+        raise ValueError('Loop cut slide factor must be -1..1')
+    if operator in ('mesh.bevel','mesh.inset') and args[next(iter(required))]<=0:
+        raise ValueError('Bevel/inset size must be positive')
+
+
+_CATALOG=None
+
+
+def catalog_tools():
+    """Blender's own, headless-verified modeling tools (tool_catalog.json)."""
+    global _CATALOG
+    if _CATALOG is None:
+        try:_CATALOG=json.loads(Path(__file__).with_name('tool_catalog.json').read_text(encoding='utf8'))['tools']
+        except (OSError,ValueError,KeyError):_CATALOG={}
+    return _CATALOG
+
+
+def validate_catalog_args(operator,args,ident):
+    """Check arguments against Blender's own parameter types and ranges."""
+    tool=catalog_tools().get(operator)
+    if tool is None:raise ValueError(f'Native operator not permitted: {operator}')
+    params=tool['params']
+    unknown=set(args)-set(params)
+    if unknown:raise ValueError(f'Unknown parameter(s) for {operator}: '+', '.join(sorted(unknown)))
+    for key,v in args.items():
+        spec=params[key];kind=spec['type'];n=spec.get('length')
+        values=v if n else [v]
+        if n and (not isinstance(v,(list,tuple)) or len(v)!=n):raise ValueError(f'{key} needs {n} values')
+        for x in values:
+            if kind=='float' and not _finite(x):raise ValueError(f'{key} must be a number')
+            if kind=='int' and type(x) is not int:raise ValueError(f'{key} must be an integer')
+            if kind=='boolean' and type(x) is not bool:raise ValueError(f'{key} must be true/false')
+            if kind in ('float','int') and not spec.get('min',-1e6)-1e-9<=x<=spec.get('max',1e6)+1e-9:
+                raise ValueError(f'{key} out of range in {ident}')
+            if kind in ('float','int') and abs(x)>10000:raise ValueError(f'{key} too large in {ident}')
+        if kind=='enum':
+            items=set(spec.get('items',[]))
+            chosen=set(v) if spec.get('flag') and isinstance(v,(list,tuple)) else {v}
+            if not chosen<=items:raise ValueError(f'{key} must be one of {sorted(items)}')
+
+
+def validate_decisions(data):
+    m=_design_goal_module()
+    return m['validate_decisions'](data) if isinstance(m,dict) else m.validate_decisions(data)
+
+
+def design_decisions(lesson):
+    m=_design_goal_module()
+    return m['design_decisions'](lesson) if isinstance(m,dict) else m.design_decisions(lesson)
+
+
+def decision_index(lesson,operation_index):
+    m=_design_goal_module()
+    return m['decision_index'](lesson,operation_index) if isinstance(m,dict) else m.decision_index(lesson,operation_index)
+
+
+def decision_narration(lesson,p):
+    m=_design_goal_module()
+    return m['decision_narration'](lesson,p) if isinstance(m,dict) else m.decision_narration(lesson,p)
+
+
+def _design_goal_module():
+    try:
+        from .modules.design_goal import logic
+        return logic
+    except ImportError:
+        import runpy
+        return runpy.run_path(str(Path(__file__).with_name('modules') / 'design_goal' / 'logic.py'))
+
+
+def _orientation_module():
+    try:
+        from .modules.orientation import content
+        return content
+    except ImportError:
+        import runpy
+        return runpy.run_path(str(Path(__file__).with_name('modules') / 'orientation' / 'content.py'))
+
+
+def validate_compiled(data):
+    if not isinstance(data,dict) or data.get('format')!=COMPILED_FORMAT:
+        raise ValueError('Not a native Blender compiled walkthrough')
+    steps=data.get('steps',[])
+    if not isinstance(steps,list) or not 1<=len(steps)<=MAX_STEPS:
+        raise ValueError('Missing compiled operations')
+    for step in steps:
+        frames=step.get('frames',[])
+        if not isinstance(frames,list) or not 3<=len(frames)<=MAX_FRAMES:
+            raise ValueError('Missing native operator sampled geometry')
+        for frame in frames:
+            if not isinstance(frame,dict):raise ValueError('Invalid frame')
+            vs,fs=frame.get('vertices'),frame.get('faces')
+            if (not isinstance(vs,list) or not isinstance(fs,list) or len(vs)>60000
+                    or len(fs)>60000 or not vs):
+                raise ValueError('Invalid native mesh frame')
+            if any(not isinstance(v,list) or len(v)!=3 or any(not _finite(n) for n in v) for v in vs):
+                raise ValueError('Invalid native mesh positions')
+            if any(not isinstance(face,list) or len(face)<3 or len(face)>2000 or
+                   any(not isinstance(i,int) or i<0 or i>=len(vs) for i in face) for face in fs):
+                raise ValueError('Invalid native mesh topology')
+    if 'decisions' in data:validate_decisions(data)
+    return data
+
+
+def read_spec(path):
+    path=Path(path)
+    if path.stat().st_size>2_000_000:raise ValueError('Spec too large')
+    return validate_spec(json.loads(path.read_text(encoding='utf8')))
+
+
+def read_compiled(path):
+    path=Path(path)
+    if path.stat().st_size>50_000_000:raise ValueError('Compiled native lesson too large')
+    return validate_compiled(json.loads(path.read_text(encoding='utf8')))
+
+
+def greeting(lesson):
+    m=_orientation_module()
+    return m['greeting'](lesson) if isinstance(m,dict) else m.greeting(lesson)
+
+
+def overview_text(lesson):
+    m=_orientation_module()
+    f=m['overview_text'] if isinstance(m,dict) else m.overview_text
+    return f(lesson, design_decisions)

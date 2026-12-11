@@ -1,5 +1,5 @@
 """Upload format rules (pure). Real file reading needs CadQuery and is
-exercised separately with the STEP Python; see model_readers.py."""
+exercised separately with tutorial/generation/model_readers.py."""
 import sys
 import unittest
 from pathlib import Path
@@ -20,9 +20,9 @@ class UploadFormatTests(unittest.TestCase):
             with self.assertRaises(ValueError) as e:mr.check_upload(name)
             self.assertIn('Mesh',str(e.exception))
     def test_blend_opened_without_running_its_scripts(self):
-        src=(Path(__file__).resolve().parent/'extension'/'model_readers.py').read_text(encoding='utf8')
+        src=(Path(__file__).resolve().parent.parent/'src'/'native_tutorial'/'tutorial'/'generation'/'model_readers.py').read_text(encoding='utf8')
         self.assertIn("'--disable-autoexec'",src);self.assertIn("'--factory-startup'",src)
-        reader=(Path(__file__).resolve().parent/'extension'/'blend_reader.py').read_text(encoding='utf8')
+        reader=(Path(__file__).resolve().parent.parent/'src'/'native_tutorial'/'tutorial'/'generation'/'blend_reader.py').read_text(encoding='utf8')
         self.assertNotIn('save_as_mainfile',reader);self.assertNotIn('save_mainfile',reader)
 
 if __name__=='__main__':unittest.main()

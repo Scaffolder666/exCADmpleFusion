@@ -164,7 +164,7 @@ class DesignerPartTests(unittest.TestCase):
 class ComputedPromptTests(unittest.TestCase):
     """The explanation prompt shares the player's teaching rules and forbids geometry edits."""
     def test_prompt(self):
-        src=(HERE/'extension'/'step_worker.py').read_text(encoding='utf8')
+        src=(HERE.parent/'src'/'native_tutorial'/'tutorial'/'generation'/'worker.py').read_text(encoding='utf8')
         self.assertIn('TEACHING_RULES+COMPUTED_RULES',src)
         self.assertIn('do NOT write steps, operators, args or selections',src)
         self.assertIn('speech_short (concise: the same idea, at most 10 words)',src.split('COMPUTED_RULES=')[1])

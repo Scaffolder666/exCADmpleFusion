@@ -5,7 +5,7 @@ import subprocess
 import json
 from pathlib import Path
 from . import native_tutorial as backend, studio_store, studio_jobs, model_readers
-bl_info={'name':'exCAMple Native','version':(1,16,1),'blender':(4,2,0),'category':'3D View'}
+bl_info={'name':'EXCAMPLE Native','version':(1,16,1),'blender':(4,2,0),'category':'3D View'}
 _picker=None
 _current_job=None
 _notice=''
@@ -92,7 +92,7 @@ class EXCAM_OT_drop(bpy.types.Operator):
 
 class EXCAM_FH_drop(bpy.types.FileHandler):
     bl_idname='EXCAM_FH_drop'
-    bl_label='Load exCAMple model or context'
+    bl_label='Load EXCAMPLE model or context'
     bl_import_operator='view3d.excam_drop'
     bl_file_extensions='.step;.stp;.igs;.iges;.FCStd;.fcstd;.txt;.json'
     @classmethod
@@ -212,7 +212,7 @@ def _studio_action(context,area,region,action,value):
 
 class EXCAM_OT_studio(bpy.types.Operator):
     bl_idname='view3d.excam_open_studio'
-    bl_label='exCAMple: Open Tutorial Library'
+    bl_label='EXCAMPLE: Open Tutorial Library'
     def execute(self,context):
         try:
             backend.TEACHER.leave()
@@ -229,10 +229,10 @@ class EXCAM_OT_studio(bpy.types.Operator):
 
 class EXCAM_PT_studio(bpy.types.Panel):
     bl_idname='EXCAM_PT_native_studio'
-    bl_label='exCAMple'
+    bl_label='EXCAMPLE'
     bl_space_type='VIEW_3D'
     bl_region_type='UI'
-    bl_category='exCAMple'
+    bl_category='EXCAMPLE'
     def draw(self,context):
         self.layout.operator('view3d.excam_open_studio',text='Open Tutorial Library',icon='WINDOW')
 

@@ -5,12 +5,12 @@ renders of measured results. Run from the repository root:
 
     python3 blender_native_tutorial/tools/make_example_visuals.py
 
-Requires Pillow. Output: blender_native_tutorial/src/native_tutorial/visuals/*.png
+Requires Pillow. Output: blender_native_tutorial/src/native_tutorial/tutorial/content/phone_stand/visuals/*.png
 """
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
-OUT = Path(__file__).resolve().parent.parent/'src'/'native_tutorial'/'visuals'
+OUT = (Path(__file__).resolve().parent.parent/'src'/'native_tutorial'/'tutorial'/'content'/'phone_stand'/'visuals')
 S = 2                      # supersampling factor
 W, H = 640, 400
 BG = (246, 247, 249)

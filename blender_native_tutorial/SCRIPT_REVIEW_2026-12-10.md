@@ -1,6 +1,6 @@
 # Phone Stand script review with the user (2026-12-10)
 
-Decisions from the step-by-step review (user answers, verbatim intent). Not yet implemented.
+Decisions from the step-by-step review (user answers, verbatim intent). The structural follow-up is recorded at the end; the detailed script/content pass remains outstanding.
 
 ## Rules that apply everywhere
 - Talk like a person; never read key lists ("S, X, 1.65, Enter"). Shortcuts are not important; teach with the mouse (menus, toolbar, handles).
@@ -84,3 +84,7 @@ Decisions from the step-by-step review (user answers, verbatim intent). Not yet 
 
 ## Ending
 "And we’re done! Before printing, measure your cable plug and check the gap fits." Camera turns around the finished stand; one sentence recapping the tools used: Scale, Loop Cut, Extrude, Move, Bevel, Inset, Boolean.
+
+## Structural follow-up (2026-12-11)
+
+The first code organization pass now groups tutorial logic by the shared sequence: orientation, design goals, target selection, modeling action, and verification/recovery. Presenter modules return view models and share semantic visual primitives. The previous `engine.py`, `op_actions.py`, and `turn_check.py` APIs remain available as compatibility entry points. The agreed detailed Phone Stand script is still a content task; this structural change does not claim that every agreed line or opening geometry label is already present. See `NATIVE_TUTORIAL_MODULES.md` for ownership and the next extraction stages.

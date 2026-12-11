@@ -61,12 +61,12 @@ def start(entry,generate=True,on_ready=None):
 
 def _start_compile(ident,folder):
     spec=folder/'candidate.json'
-    backend.engine.read_spec(spec)
+    backend.tutorial.load_tutorial(spec,backend.engine.read_spec)
     output=backend._cache_path(spec)
     # Isolate from installed extensions and preferences, including old Puree.
     resources=tempfile.TemporaryDirectory(prefix='excam-compile-')
     env=dict(os.environ,BLENDER_USER_RESOURCES=resources.name)
-    compiler=ROOT/'native_tutorial'/'compiler_cli.py'
+    compiler=ROOT/'native_tutorial'/'tutorial'/'compiler'/'compiler_cli.py'
     args=[bpy.app.binary_path,'--background','--factory-startup','--python-exit-code','1','--python',str(compiler),'--','--spec',str(spec),'--output',str(output)]
     job=_launch(args,folder,'compile',env,resources)
     job['output']=output

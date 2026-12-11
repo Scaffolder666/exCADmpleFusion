@@ -25,7 +25,7 @@ hud=load_pure('viewport_hud')
 
 class AuthoredNativeTutorialTests(unittest.TestCase):
     def setUp(self):
-        self.spec=json.loads((ROOT/'src/native_tutorial/lesson.json').read_text())
+        self.spec=json.loads((ROOT/'src/native_tutorial/tutorial/content/phone_stand/lesson.json').read_text())
 
     def test_blender_builtin_operators_explicit(self):
         valid=engine.validate_spec(self.spec)
@@ -102,7 +102,7 @@ class AuthoredNativeTutorialTests(unittest.TestCase):
         self.assertEqual(engine.selected_centroid(frame),[.5,.5,0])
 
     def test_native_compiler_actually_calls_bpy_ops(self):
-        src=(ROOT/'src/native_tutorial/native_compiler.py').read_text()
+        src=(ROOT/'src/native_tutorial/tutorial/compiler/native_compiler.py').read_text()
         tree=ast.parse(src)
         ops=['mesh.extrude_region_move','mesh.bevel','mesh.inset',
              'transform.translate','transform.rotate','transform.resize','mesh.subdivide']
@@ -133,7 +133,7 @@ class AuthoredNativeTutorialTests(unittest.TestCase):
         self.assertEqual(p['step']['operator'],'mesh.inset')
 
     def test_player_never_mutates_learner_scene(self):
-        source=(ROOT/'src/native_tutorial/__init__.py').read_text()
+        source=(ROOT/'src/native_tutorial/tutorial/runtime/blender_adapter.py').read_text()
         # Legacy mutating operators and modes are gone from the Player.
         for legacy in ('EXCAD_OT_apply_step','EXCAD_OT_practice','FollowSession','PREVIEW','OVERLAY',
                        'bpy.ops.mesh.','bpy.data.objects.new','from_pydata','select_set('):
@@ -143,8 +143,9 @@ class AuthoredNativeTutorialTests(unittest.TestCase):
         self.assertIn("{'PASS_THROUGH'}",source)
         self.assertIn("'POST_VIEW'",source)
         self.assertIn("'POST_PIXEL'",source)
-        self.assertIn('subprocess.Popen',source)
-        self.assertIn('--background',source)
+        compiler=(ROOT/'src/native_tutorial/tutorial/runtime/compilation.py').read_text()
+        self.assertIn('subprocess.Popen',compiler)
+        self.assertIn('--background',compiler)
 
 
 class ViewportHUDTests(unittest.TestCase):

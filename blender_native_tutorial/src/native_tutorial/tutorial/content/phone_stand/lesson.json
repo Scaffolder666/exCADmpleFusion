@@ -1,7 +1,7 @@
 {
   "format": "excadmple.native-ops.v1",
   "title": "Phone Stand",
-  "description": "A phone stand used to explore fabrication-aware design decisions.",
+  "description": "A phone stand with a wide base, a rear support, a front lip, and an open cable notch.",
   "unit": "Blender units",
   "steps": [
     {

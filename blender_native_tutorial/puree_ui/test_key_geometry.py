@@ -11,7 +11,8 @@ import runpy
 import types
 try:
     import numpy  # noqa: F401
-    import key_geometry as kg
+    import key_geometry  # loads the source package path through the compatibility facade
+    from native_tutorial.tutorial.generation import key_geometry as kg
 except ImportError:
     kg=None
 import computed_lesson as cl

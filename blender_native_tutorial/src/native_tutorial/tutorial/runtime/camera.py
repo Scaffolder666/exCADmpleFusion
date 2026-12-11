@@ -1,0 +1,99 @@
+"""Pure camera-guidance policy (F14). No Blender API.
+
+The teacher may smoothly re-frame the learner's view only at the start of a
+design chapter or at a first-visit Next stop, and never while the learner is
+navigating or modeling. This module only computes targets and easing.
+"""
+import math
+
+DEFAULT_EYE=(0.45,-0.72,0.53)   # 3/4 view: front-right, above
+LEARNER_GRACE=1.5               # seconds of learner silence before refocusing
+FOCUS_SECONDS=0.9
+
+
+def _add(a,b):return tuple(x+y for x,y in zip(a,b))
+def _sub(a,b):return tuple(x-y for x,y in zip(a,b))
+def _mul(a,s):return tuple(x*s for x in a)
+def _dot(a,b):return sum(x*y for x,y in zip(a,b))
+def _len(a):return math.sqrt(_dot(a,a))
+
+
+def normalize(v):
+    n=_len(v)
+    return tuple(x/n for x in v) if n>1e-9 else None
+
+
+def bounds(points):
+    points=list(points)
+    if not points:return None
+    lo=tuple(min(p[i] for p in points) for i in range(3))
+    hi=tuple(max(p[i] for p in points) for i in range(3))
+    return lo,hi
+
+
+def sphere(points):
+    b=bounds(points)
+    if b is None:return None
+    lo,hi=b
+    center=_mul(_add(lo,hi),.5)
+    return center,max(.05,_len(_sub(hi,lo))/2)
+
+
+def selection_points(frame):
+    """Actual selected native geometry: face corners or selected edge ends."""
+    verts=frame.get('vertices',[]);ids=set()
+    for f in frame.get('selected_faces',[]):
+        if isinstance(f,int) and 0<=f<len(frame.get('faces',[])):ids.update(frame['faces'][f])
+    for e in frame.get('selected_edges',[]):ids.update(e)
+    return [verts[i] for i in ids if isinstance(i,int) and 0<=i<len(verts)]
+
+
+def selection_normal(frame):
+    """Area-weighted (Newell) normal of the selected faces, or None."""
+    verts=frame.get('vertices',[]);total=(0.,0.,0.)
+    for f in frame.get('selected_faces',[]):
+        if not (isinstance(f,int) and 0<=f<len(frame.get('faces',[]))):continue
+        face=[verts[i] for i in frame['faces'][f] if 0<=i<len(verts)]
+        n=[0.,0.,0.]
+        for a,b in zip(face,face[1:]+face[:1]):
+            n[0]+=(a[1]-b[1])*(a[2]+b[2]);n[1]+=(a[2]-b[2])*(a[0]+b[0]);n[2]+=(a[0]-b[0])*(a[1]+b[1])
+        total=_add(total,n)
+    return normalize(total)
+
+
+def focus_target(model_points,selected_points,kind,offset=(0,0,0)):
+    """Return (center, view_distance) for a chapter overview or a detail stop."""
+    model=sphere(model_points)
+    if model is None:return None
+    mc,mr=model
+    sel=sphere(selected_points) if selected_points else None
+    sc,sr=sel if sel else (mc,mr)
+    if kind=='chapter':
+        # Whole artifact in view, slightly biased toward this decision's region.
+        center=_add(mc,_mul(_sub(sc,mc),.35));distance=mr*4.0
+    else:
+        # Closer than the chapter view, but never so close that context is lost.
+        center=sc;distance=max(mr*2.0,min(sr*3.4,mr*3.2))
+    return _add(center,tuple(offset)),max(.5,distance)
+
+
+def eye_direction(normal,current_eye):
+    """Keep the learner's orbit unless the referent faces away or is seen from below.
+
+    Directions point from the target toward the eye (Blender view +Z)."""
+    base=normalize(DEFAULT_EYE)
+    current=normalize(current_eye) if current_eye else None
+    if normal is None:
+        if current and current[2]>-.15:return current
+        return base
+    if current and _dot(current,normal)>.3 and current[2]>-.15:return current
+    return normalize(_add(_mul(normal,.8),_mul(base,.6))) or base
+
+
+def ease(t):
+    t=max(0.,min(1.,t))
+    return t*t*(3-2*t)
+
+
+def may_refocus(now,last_learner_input):
+    return last_learner_input is None or now-last_learner_input>=LEARNER_GRACE

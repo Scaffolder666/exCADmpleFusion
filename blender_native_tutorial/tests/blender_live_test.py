@@ -18,7 +18,7 @@ from native_tutorial.engine import read_compiled
 
 with tempfile.TemporaryDirectory() as temp:
     target=Path(temp)/'compiled.json'
-    data=compile_lesson(ROOT/'src/native_tutorial/lesson.json',target)
+    data=compile_lesson(ROOT/'src/native_tutorial/tutorial/content/phone_stand/lesson.json',target)
     lesson=read_compiled(target)
     assert len(lesson['steps'])==8
     # From the default cube (2026-12-08): flatten it, then Loop Cut splits the top at y=.75.

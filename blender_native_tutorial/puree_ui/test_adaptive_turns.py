@@ -53,7 +53,7 @@ class AdaptRuleTests(unittest.TestCase):
 class PlayerWiringTests(unittest.TestCase):
     """Wiring is read-only and silent: no learner data, no UI text."""
     def setUp(self):
-        src=(ROOT/'__init__.py').read_text(encoding='utf8')
+        src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
         self.fns={n.name:ast.unparse(n) for n in ast.parse(src).body if isinstance(n,ast.FunctionDef)}
     def test_turn_size_comes_from_adapt_not_a_setting(self):
         self.assertIn('_practice_level()',self.fns['_maybe_start_turn'])
@@ -77,7 +77,7 @@ class PlayerWiringTests(unittest.TestCase):
         self.assertIn("if S['playing'] and (not S.get('turn')):",tick)
         self.assertIn("and (not S.get('turn'))",tick.split("tip_hold')")[1].split('\n')[0])
     def test_silent(self):
-        src=(ROOT/'__init__.py').read_text(encoding='utf8')
+        src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
         self.assertNotIn('Next: the whole decision',src)
 
 
@@ -103,7 +103,7 @@ class FadingHelpTests(unittest.TestCase):
         got=self.h('CHAPTER',12.,'shape',10.)
         self.assertTrue(got['why'] and got['select'] and got['checklist'])
     def test_rule_is_wired_and_draw_only(self):
-        src=(ROOT/'__init__.py').read_text(encoding='utf8')
+        src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
         fns={n.name:ast.unparse(n) for n in ast.parse(src).body if isinstance(n,ast.FunctionDef)}
         self.assertIn('adapt.help_shown',fns['_update_help'])
         self.assertIn("_helped(turn, 'checklist')",fns['_draw_turn_callouts'])
@@ -131,7 +131,7 @@ class TwoLengthTests(unittest.TestCase):
     """Detailed and concise explanations chosen adaptively (user-approved 2026-12-06)."""
     def setUp(self):
         self.att=runpy.run_path(str(ROOT/'attention.py'))
-        src=(ROOT/'__init__.py').read_text(encoding='utf8')
+        src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
         self.fns={n.name:ast.unparse(n) for n in ast.parse(src).body if isinstance(n,ast.FunctionDef)}
     def test_concise_only_for_whole_decisions_without_replay(self):
         c=self.fns['_concise']
@@ -151,7 +151,7 @@ class TwoLengthTests(unittest.TestCase):
     def test_older_tutorials_fall_back_to_speech(self):
         self.assertEqual(self.att['narration']({'speech':'Old line.'},False,True),'Old line.')
     def test_player_uses_the_choice(self):
-        src=(ROOT/'__init__.py').read_text(encoding='utf8')
+        src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
         self.assertIn("attention.narration(beat,bool(S.get('beat_turn')),_concise())",src)
         self.assertIn('attention.display_text(beat,_concise())',src)
 
@@ -163,7 +163,7 @@ class ActionHoldSourceTests(unittest.TestCase):
     """One UI action at a time (user decision 2026-12-08), read-only."""
     @classmethod
     def setUpClass(cls):
-        cls.src=(ROOT/'__init__.py').read_text()
+        cls.src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text()
         tree=ast.parse(cls.src)
         cls.fn={n.name:ast.get_source_segment(cls.src,n) for n in tree.body if isinstance(n,ast.FunctionDef)}
     def test_action_checks_only_read_the_learner(self):
@@ -192,14 +192,14 @@ class ActionHoldSourceTests(unittest.TestCase):
         self.assertIn('adapt.finer(',self.fn['_toggle_tip'])
         self.assertIn("S['held_points']=set()",self.fn['_time_set'])
     def test_loop_cut_turn_looks_for_the_new_loop(self):
-        self.assertIn('turn_check.has_cut(',self.fn['_check_turn'])
+        self.assertIn('logic.has_cut(',self.fn['_check_turn'])
 
 
 class ActionExplanationTests(unittest.TestCase):
     """Every held action is explained, and the teacher's reading is never cut (user feedback 2026-12-08)."""
     @classmethod
     def setUpClass(cls):
-        src=(ROOT/'__init__.py').read_text();tree=ast.parse(src)
+        src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text();tree=ast.parse(src)
         cls.fn={n.name:ast.get_source_segment(src,n) for n in tree.body if isinstance(n,ast.FunctionDef)}
     def test_hold_never_cuts_the_voice(self):
         body=self.fn['_maybe_action_hold']
@@ -224,7 +224,7 @@ class TargetFirstTests(unittest.TestCase):
     """User feedback 2026-12-08: the goal before the drag; doing a step in one go is fine."""
     @classmethod
     def setUpClass(cls):
-        src=(ROOT/'__init__.py').read_text();tree=ast.parse(src)
+        src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text();tree=ast.parse(src)
         cls.fn={n.name:ast.get_source_segment(src,n) for n in tree.body if isinstance(n,ast.FunctionDef)}
         cls.tc=runpy.run_path(str(ROOT/'turn_check.py'))
     def test_every_hold_shows_the_goal_first(self):
@@ -253,14 +253,14 @@ class TargetFirstTests(unittest.TestCase):
     def test_no_sentence_is_ever_cut_by_a_transition(self):
         # Found 2026-12-08: narrate() raised while a sentence played, which
         # stopped playback and cut the voice. It now waits; turns end after the voice.
-        src=(ROOT/'teacher.py').read_text()
+        src=(ROOT/'tutorial'/'runtime'/'teacher.py').read_text()
         self.assertNotIn("raise RuntimeError('Narration transition",src)
         self.assertIn('if self.voice_pending():return False',src)
         self.assertIn("TURN_OK_SECONDS and not TEACHER.voice_pending()",self.fn['_turn_tick'])
     def test_each_sentence_is_said_once_until_a_seek(self):
         # Found 2026-12-08: after a hold spoke its own line, the stage's
         # explanation was read again (two or three times).
-        src=(ROOT/'teacher.py').read_text()
+        src=(ROOT/'tutorial'/'runtime'/'teacher.py').read_text()
         self.assertIn("key in getattr(self,'said',())",src);self.assertIn('self.said.add(key)',src)
         self.assertIn('TEACHER.said=set()',self.fn['_time_set'])
 
@@ -269,7 +269,7 @@ class SayWhatFirstTests(unittest.TestCase):
     """User feedback 2026-12-08: say what we are doing before asking the learner to do it."""
     @classmethod
     def setUpClass(cls):
-        src=(ROOT/'__init__.py').read_text();tree=ast.parse(src)
+        src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text();tree=ast.parse(src)
         cls.fn={n.name:ast.get_source_segment(src,n) for n in tree.body if isinstance(n,ast.FunctionDef)}
     def test_start_turn_says_what_and_why(self):
         self.assertIn("S['turn']['explain']=_start_explain(",self.fn['_start_turn'])
@@ -278,7 +278,7 @@ class SayWhatFirstTests(unittest.TestCase):
     def test_greeting_before_the_overview(self):
         import runpy;eng=runpy.run_path(str(ROOT/'engine.py'))
         self.assertEqual(eng['overview_text']({'title':'Phone Stand','overview':'We start from the cube.','steps':[]}),
-                         'Hi everyone! Today, let’s design a phone stand. We start from the cube.')
+                         'Hi everyone! Today, let’s design a phone stand. This tutorial is part of EXCAMPLE, the teaching layer inside Blender. Blender is the 3D workspace; EXCAMPLE guides the modeling steps and explains the design choices. We start from the cube.')
         self.assertTrue(eng['greeting']({'title':'Enclosure'}).endswith('design an enclosure.'))
     def test_plain_direct_instructions(self):
         body=self.fn['_you_do']
@@ -305,7 +305,7 @@ class SpotlightTests(unittest.TestCase):
     """User feedback 2026-12-08: one place to look while the teacher waits."""
     @classmethod
     def setUpClass(cls):
-        src=(ROOT/'__init__.py').read_text();tree=ast.parse(src)
+        src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text();tree=ast.parse(src)
         cls.fn={n.name:ast.get_source_segment(src,n) for n in tree.body if isinstance(n,ast.FunctionDef)}
     def test_everything_but_the_target_is_dimmed_and_the_card_stays_bright(self):
         body=self.fn['_draw_viewport_pixels']
@@ -333,7 +333,7 @@ class LayoutFallbackSourceTests(unittest.TestCase):
     to look plus a shortcut (user request 2026-12-08)."""
     @classmethod
     def setUpClass(cls):
-        cls.src=(ROOT/'__init__.py').read_text(encoding='utf8')
+        cls.src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
 
     def test_place_reports_exactness(self):
         self.assertIn('def _ui_place(ctx,region,target,area=None,edit=None):',self.src)
@@ -430,7 +430,7 @@ class OperationActionTests(unittest.TestCase):
         self.assertEqual([x['key'] for x in bv],['use','segments']);self.assertEqual(bv[1]['fields'],[('Segments','4')])
         self.assertIn('two thirds',OPS['sub_actions']({'operator':'mesh.loopcut_slide','args':{'factor':.652},'frames':f})[0]['say'])
     def test_select_mode_is_said_even_when_on(self):
-        src=(ROOT/'__init__.py').read_text(encoding='utf8')
+        src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
         self.assertIn("We are in {blender_look.SELECT_LABELS[m]} select, so a click picks a whole",src)
     def test_checks_read_the_learner_mesh(self):
         c=OPS['check'];ref={'count':8,'sig':1,'lo':[-1,-1,-1],'hi':[1,1,1],'sel_lo':[-1,-1,-1],'sel_hi':[1,1,1]}
@@ -456,7 +456,7 @@ class TeacherFirstSourceTests(unittest.TestCase):
     """Every hold: the teacher shows and explains, then 'Your turn' (user request 2026-12-08)."""
     @classmethod
     def setUpClass(cls):
-        tree=ast.parse((ROOT/'__init__.py').read_text(encoding='utf8'))
+        tree=ast.parse((ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8'))
         cls.fn={n.name:ast.unparse(n) for n in tree.body if isinstance(n,ast.FunctionDef)}
     def test_hold_starts_with_the_teacher(self):
         self.assertIn("'phase': 'show'",self.fn['_maybe_action_hold'])
@@ -475,19 +475,19 @@ class TeacherFirstSourceTests(unittest.TestCase):
     def test_operation_actions_are_held(self):
         self.assertIn('_op_points(pos)',self.fn['_maybe_action_hold'])
         self.assertIn('_sub_done(index, action)',self.fn['_action_done'])
-        self.assertIn("'HUD'",(ROOT/'__init__.py').read_text(encoding='utf8'))
+        self.assertIn("'HUD'",(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8'))
 
 
 class OpPointTimingTests(unittest.TestCase):
     def test_clock_stops_at_each_operation_action(self):
-        src=(ROOT/'__init__.py').read_text(encoding='utf8')
+        src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
         self.assertIn("S['elapsed']=_stop_at_op_point(old,engine.advance_with_voice(",src)
         self.assertIn("if (old['index'],sub['key']) not in held and S['elapsed']<at<new:return at",src)
 
 
 class AheadNeedsOperationActionsTests(unittest.TestCase):
     def test_hidden_cutter_does_not_pass_early(self):
-        tree=ast.parse((ROOT/'__init__.py').read_text(encoding='utf8'))
+        tree=ast.parse((ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8'))
         fn={n.name:ast.unparse(n) for n in tree.body if isinstance(n,ast.FunctionDef)}['_learner_ahead']
         self.assertIn("_sub_done(index, sub['key'])",fn)
 
@@ -507,7 +507,7 @@ class MouseTeachingTests(unittest.TestCase):
     then the tool, Scale/Move one axis at a time by dragging handles."""
     @classmethod
     def setUpClass(cls):
-        src=(ROOT/'__init__.py').read_text(encoding='utf8');tree=ast.parse(src)
+        src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8');tree=ast.parse(src)
         cls.fn={n.name:ast.get_source_segment(src,n) for n in tree.body if isinstance(n,ast.FunctionDef)}
         cls.look=runpy.run_path(str(ROOT/'blender_look.py'))
     def test_hand_goes_to_controls_without_key_caps(self):
@@ -522,7 +522,7 @@ class MouseTeachingTests(unittest.TestCase):
         card=[s for n,s in self.fn.items() if '_arrow(sx,sy,ax,ay,k,ACCENT)' in s]
         self.assertEqual(len(card),1);self.assertIn('and not _turn_points_at_ui():',card[0])
     def test_select_then_tool(self):
-        src=(ROOT/'teacher.py').read_text(encoding='utf8')
+        src=(ROOT/'tutorial'/'runtime'/'teacher.py').read_text(encoding='utf8')
         self.assertIn('def tool_after_select(step):',src)
         self.assertIn("'TOOLPICK'",self.fn['_gesture_phase']);self.assertIn("(['tool'] if late and done else [])",self.fn['_action_points'])
         ad=runpy.run_path(str(ROOT/'adapt.py'))

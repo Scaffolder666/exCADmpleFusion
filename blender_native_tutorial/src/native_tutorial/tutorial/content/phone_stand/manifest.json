@@ -1,0 +1,12 @@
+{
+  "id": "phone_stand",
+  "title": "Phone Stand",
+  "lesson": "lesson.json",
+  "modules": [
+    "orientation",
+    "design_goal",
+    "target_selection",
+    "modeling_action",
+    "verification_recovery"
+  ]
+}

@@ -4,8 +4,9 @@ import runpy
 import unittest
 from pathlib import Path
 ROOT=Path(__file__).resolve().parent.parent/'src'/'native_tutorial'
-engine=runpy.run_path(str(ROOT/'engine.py'))
-catalog=json.loads((ROOT/'tool_catalog.json').read_text(encoding='utf8'))
+TUTORIAL=ROOT/'tutorial'
+engine=runpy.run_path(str(TUTORIAL/'engine.py'))
+catalog=json.loads((TUTORIAL/'tool_catalog.json').read_text(encoding='utf8'))
 
 class CatalogTests(unittest.TestCase):
     def test_core_modeling_tools_present_and_verified(self):
@@ -29,7 +30,7 @@ class CatalogTests(unittest.TestCase):
         legacy=engine['is_legacy_step']
         self.assertTrue(legacy({'operator':'mesh.intersect_boolean','args':{'cutter_center':[0,0,0],'cutter_size':[1,1,1],'operation':'DIFFERENCE'}}))
         self.assertFalse(legacy({'operator':'mesh.intersect_boolean','args':{'operation':'DIFFERENCE'}}))
-        lesson=json.loads((ROOT/'lesson.json').read_text(encoding='utf8'))
+        lesson=json.loads((ROOT/'tutorial'/'content'/'phone_stand'/'lesson.json').read_text(encoding='utf8'))
         self.assertTrue(all(legacy(s) for s in lesson['steps']))
 
 if __name__=='__main__':unittest.main()

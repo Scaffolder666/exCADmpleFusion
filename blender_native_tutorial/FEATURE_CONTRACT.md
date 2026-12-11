@@ -51,28 +51,42 @@ Status notation: **S** = code path exists in baseline; **P** = partial/known lim
 
 ## Code ownership and boundaries
 
-All paths below are relative to `blender_native_tutorial/`. This is the current module map, not a promise of completed modularization. `src/native_tutorial/__init__.py` still coordinates multiple concerns; keep its interfaces stable while extracting them in future explicitly scoped refactors.
+All paths below are relative to `blender_native_tutorial/`. This is the current module map. The root add-on package is a lazy facade; `src/native_tutorial/tutorial/runtime/blender_adapter.py` still coordinates multiple runtime concerns and is the next cleanup target.
 
 | Module | Owns | Features / dependencies |
 |---|---|---|
 | `puree_ui/native_extension.py` | Studio actions, macOS picker/drop, upload entry, library-to-player transitions, registration | F01–F06, F19; calls store/jobs/backend |
-| `puree_ui/extension/studio_store.py` | Persistent library, local files and seen-cue acknowledgements | F03–F05, F16, F19 |
+| `src/native_tutorial/tutorial/storage/library.py` | Persistent tutorial library and local files | F03–F05, F19 |
+| `puree_ui/extension/studio_store.py` | Compatibility facade for tutorial storage | Existing Studio imports |
 | `puree_ui/extension/studio_jobs.py` | Worker orchestration, credentials, isolated compile, ready callback, coarse dimensional check | F04, F10, F19 |
-| `puree_ui/extension/step_worker.py` | B-rep/STEP analysis and Gemini system prompts (shared teaching rules; build or explain-only); structured lesson generation | F04, F06, F09, F15 |
-| `puree_ui/extension/decompose.py` | STEP B-rep to computed native steps (CadQuery/OCP, outside Blender) | F04, F10 |
-| `puree_ui/extension/computed_lesson.py` | Joins computed steps with AI teaching text; repairs order/beats; exact mm 'how' text | F04, F07, F09, F15; pure logic |
-| `src/native_tutorial/engine.py` | Lesson validation, operation timeline, design-decision grouping, geometry helpers | F06–F10, F15; pure logic |
-| `src/native_tutorial/teaching.py` | Teaching script validation, meaningful beat selection, cue keys, wait conditions | F09, F13–F16; pure logic |
-| `src/native_tutorial/guidance.py` | First-visit / repeat acknowledgement state | F16; pure logic |
-| `src/native_tutorial/native_compiler.py`, `compiler_cli.py` | Native operator allowlist execution and samples in isolated Blender | F10, F17; never execute teacher ops in learner scene |
-| `src/native_tutorial/teacher.py` | Reference frame state, offset/framing, virtual gesture timing, speech rendering/playback | F10, F12, F14–F17; no learner object/scene/tool/selection mutation |
-| `src/native_tutorial/camera.py` | Pure framing targets, view direction choice, easing and learner-idle rule | F14; no Blender API |
-| `src/native_tutorial/blender_look.py` | Pure Blender-look vocabulary: mode/select-mode, modal header text, Adjust Last Operation rows, toolbar slot estimate | F11, F12; no Blender API |
-| `src/native_tutorial/op_actions.py` | An operation's own single UI actions (Add, Adjust panel values, Boolean menu, typed S/G per axis, Shift+D) with their words and read-only checks | F17; pure logic |
-| `src/native_tutorial/adapt.py` | Adaptive Practice turn size: thresholds and next-level rule | F17; pure logic |
-| `src/native_tutorial/viewport_hud.py` | Shared Studio/Player layout, transport, overview text, scrolling, drag/resize and hit testing | F02, F03, F05–F08, F18 |
-| `src/native_tutorial/__init__.py` | Blender integration, clock/transport, draw handlers, modal routing, visual cues | F07, F10–F18; coordinates, not an excuse to couple features |
-| `src/native_tutorial/lesson.json`, `starter.py` | Built-in Phone Stand baseline fixture and geometry | F06–F10, F12–F16 |
+| `src/native_tutorial/tutorial/generation/worker.py` | B-rep/model analysis and Gemini prompts; structured lesson generation and illustrations, outside Blender UI | F04, F06, F09, F15 |
+| `src/native_tutorial/tutorial/generation/decompose.py` | STEP B-rep to computed native steps (CadQuery/OCP, outside Blender) | F04, F10 |
+| `src/native_tutorial/tutorial/generation/computed_lesson.py` | Joins computed steps with AI teaching text; repairs order/beats; exact mm 'how' text | F04, F07, F09, F15; pure logic |
+| `src/native_tutorial/tutorial/generation/model_readers.py`, `key_geometry.py`, `blend_reader.py` | Tutorial upload formats, measured geometry, isolated Blender file reader | F04, F10, F15 |
+| `src/native_tutorial/tutorial/engine.py` | Lesson schema, native operator catalog validation, operation timeline, and geometry helpers | F06–F10, F15; pure logic |
+| `src/native_tutorial/__init__.py` | Add-on metadata and lazy `register/unregister` forwarding | Blender package entry |
+| `src/native_tutorial/engine.py` | Compatibility facade for `tutorial.engine` | Existing imports and direct `runpy` callers |
+| `src/native_tutorial/tutorial/` | Public tutorial loading boundary; resolves one manifest and loads its declared lesson modules | F06–F17; lazy API, Blender-independent |
+| `src/native_tutorial/tutorial/content/phone_stand/` | Built-in Phone Stand manifest and lesson data | F06–F10, F12–F16 |
+| `src/native_tutorial/tutorial/modules/orientation/` | Opening narration, Blender vs. EXCAMPLE orientation, and overview presentation | F06–F08; pure content/view model |
+| `src/native_tutorial/tutorial/modules/design_goal/` | Decision language/alternatives, validation, grouping, rationale, and presentation | F06, F09, F15; pure logic/view model |
+| `src/native_tutorial/tutorial/modules/target_selection/` | Mode/target instructions, selection detection/progress, and presentation | F11, F12, F17; pure logic/view model |
+| `src/native_tutorial/tutorial/modules/modeling_action/` | Teacher/participant action language, one-action choreography, control anchors, and checks | F11–F17; pure logic/view model |
+| `src/native_tutorial/tutorial/modules/verification_recovery/` | Success/recovery language, geometry verdicts, progress, and learner-controlled recovery | F17; pure logic/view model |
+| `src/native_tutorial/tutorial/visuals/` | Shared semantic cues and view-model primitives consumed by module-specific visual cue builders | F12, F14, F16; no Blender API |
+| `src/native_tutorial/tutorial/runtime/teaching.py` | Teaching script validation, meaningful beat selection, cue keys, wait conditions | F09, F13–F16; pure logic |
+| `src/native_tutorial/tutorial/runtime/guidance.py` | First-visit / repeat acknowledgement state | F16; pure logic |
+| `src/native_tutorial/tutorial/compiler/native_compiler.py`, `compiler_cli.py` | Native operator allowlist execution and samples in isolated Blender | F10, F17; never execute teacher ops in learner scene |
+| `src/native_tutorial/compiler_cli.py` | Compatibility entry point for the package compiler CLI | Existing build and subprocess callers |
+| `src/native_tutorial/tutorial/runtime/teacher.py` | Reference frame state, offset/framing, virtual gesture timing, speech rendering/playback | F10, F12, F14–F17; no learner object/scene/tool/selection mutation |
+| `src/native_tutorial/tutorial/runtime/camera.py` | Pure framing targets, view direction choice, easing and learner-idle rule | F14; no Blender API |
+| `src/native_tutorial/tutorial/runtime/blender_look.py` | Pure Blender-look vocabulary: mode/select-mode, modal header text, Adjust Last Operation rows, toolbar slot estimate | F11, F12; no Blender API |
+| `src/native_tutorial/op_actions.py` | Lazy compatibility facade for `tutorial/modules/modeling_action/actions.py` | F17; pure logic |
+| `src/native_tutorial/turn_check.py` | Lazy compatibility facade for `tutorial/modules/target_selection/` and `tutorial/modules/verification_recovery/` | F12, F17; pure logic |
+| `src/native_tutorial/tutorial/runtime/adapt.py`, `guidance.py`, `teaching.py`, `attention.py` | Adaptive turn size, acknowledgement state, semantic beats, and attention policy | F09, F13–F17; pure logic |
+| `src/native_tutorial/tutorial/runtime/viewport_hud.py` | Shared Studio/Player layout, transport, overview text, scrolling, drag/resize and hit testing | F02, F03, F05–F08, F18 |
+| `src/native_tutorial/tutorial/runtime/blender_adapter.py` | Blender runtime integration, clock/transport, draw handlers, modal routing, visual cues | F07, F10–F18; still the large coordinator |
+| `src/native_tutorial/tutorial/content/phone_stand/` | Built-in Phone Stand manifest, lesson content, baseline fixture and geometry | F06–F10, F12–F16 |
 | `puree_ui/build_native.py`, `build.py` | Native packaging, install, tests and local configuration | F01, F19–F20 |
 
 ### Interfaces to preserve
@@ -84,9 +98,9 @@ All paths below are relative to `blender_native_tutorial/`. This is the current 
 5. **Teacher → learner:** read-only observation/projection in the learner viewport. Only the learner's own input or an explicitly requested modeling command may mutate learner CAD data. Legacy commands that do mutate data must never be invoked by automatic playback.
 6. **Storage → generation/player:** local stable IDs, ready/error states, saved lesson paths and acknowledgement keys; no automatic deletion on navigation or update.
 
-### Suggested future extraction (not implemented or authorized by this document)
+### Integration boundary and next extraction
 
-When an actual change requires it, separate the existing coordinator into playback controller, reference renderer, gesture renderer, attention/callout renderer, and input router. Keep semantic state machines pure where possible. Do not reorganize the repository or rename the historical `puree_ui` path as part of a feature fix. Extract one responsibility at a time with before/after regression checks; preserve all public behavior and install commands.
+`src/native_tutorial/tutorial.load_tutorial(...)` is the public loading boundary. It resolves a tutorial ID or file path, validates the lesson through the existing engine, and imports the modules named by that tutorial's manifest. `tutorial.run_generation_worker(...)` is the external-process generation entry point; generation implementation now lives under `tutorial/generation/`. Tutorial library persistence lives under `tutorial/storage/`. The built-in Phone Stand lesson and manifest live under `tutorial/content/phone_stand/`. Root-level engine/runtime and `puree_ui/extension/` modules remain compatibility entry points. The Blender draw handlers and modal routing now live in `tutorial/runtime/blender_adapter.py`; next, split that adapter into controller, event bridge and renderer modules. Keep the learner's scene, selection, mode, tool, and Undo stack read-only during teacher playback. Remove compatibility facades only after all in-repository consumers use the new package paths.
 
 ## Regression gate
 
@@ -157,7 +171,7 @@ Target feature IDs: F12, F15, F17.
 Protected neighboring features: preserve the eight authored geometry operations and their compiled native Boolean result; preserve read-only learner-scene monitoring and the existing adaptive practice levels.
 
 Files changed and why:
-- `src/native_tutorial/lesson.json`: rewrite the overview, eight step instructions, five design-decision introductions and phase-bound teaching beats.
+- `src/native_tutorial/tutorial/content/phone_stand/lesson.json`: rewrite the overview, eight step instructions, five design-decision introductions and phase-bound teaching beats.
 - `src/native_tutorial/op_actions.py`: expose the existing cutter shorthand as seven learner actions; check individual cutter dimensions and coordinates and the final geometry; group setup only at the pair level.
 - `PHONE_STAND_TUTORIAL_DESIGN.md`: document the lesson progression, rationale layers, adaptive path, assumptions and next desktop review.
 
@@ -193,7 +207,7 @@ Files changed and why:
 - `tests/test_native_tutorial.py`: timeline seek uses a fraction of the first step's duration (durations grew 4 s → 8 s).
 - `puree_ui/test_adaptive_turns.py`: the cutter Boolean is now taught as Add, X/Y/Z scale, Y/Z move, Boolean; new check `joined` test.
 - `src/native_tutorial/op_actions.py`: `cutter_center` optional; final cutter Boolean check `joined` (loose-part count via `islands`) instead of whole-model `match`.
-- `src/native_tutorial/__init__.py`: `_learner_parts` reports loose-part count (read-only).
+- `src/native_tutorial/tutorial/runtime/blender_adapter.py`: `_learner_parts` reports loose-part count (read-only).
 - `tests/gui_playthrough.py`: simulated learner adds the cutter cube and types per-axis factors and moves.
 
 Regression tests run / outcomes: unit 221 passed, 1 skipped; each `puree_ui/test_*.py` run standalone passes; GUI playthrough (Phone Stand, Xvfb) PASS with add, scale_x/y/z, move_y/z and boolean ticked.
@@ -209,9 +223,9 @@ Target feature IDs: F11, F12, F15, F17 (narration, cards, turn text); generation
 Protected neighboring features: learner autonomy (no scene writes added), local first-visit Next, STEP + context workflow, native operation results, turn checks.
 
 Files changed and why:
-- `src/native_tutorial/lesson.json`: each step has `intro` (reason first), `tool_intro` (first use of a tool) and `select_say`; SELECT/OPERATE script beats that spoke key lists removed; WHY beats rewritten.
+- `src/native_tutorial/tutorial/content/phone_stand/lesson.json`: each step has `intro` (reason first), `tool_intro` (first use of a tool) and `select_say`; SELECT/OPERATE script beats that spoke key lists removed; WHY beats rewritten.
 - `src/native_tutorial/engine.py`: validates the new step fields.
-- `src/native_tutorial/__init__.py`: step label = step title only; step intro spoken; rewritten teacher lines (`_action_explain`) and learner lines (`_you_do`, `_you_line`) in mouse/menu words; "Tell me more" button on the turn card for concepts already explained; Replay explains in full again; card and status labels without shortcut keys.
+- `src/native_tutorial/tutorial/runtime/blender_adapter.py`: step label = step title only; step intro spoken; rewritten teacher lines (`_action_explain`) and learner lines (`_you_do`, `_you_line`) in mouse/menu words; "Tell me more" button on the turn card for concepts already explained; Replay explains in full again; card and status labels without shortcut keys.
 - `src/native_tutorial/op_actions.py`: Add, panel, scale, move, Boolean and duplicate texts without key lists or "Your turn"; Boolean explained (Difference, cutter vs. cut).
 - `src/native_tutorial/turn_check.py`: checklist labels without shortcut keys.
 - `src/native_tutorial/attention.py`: tool cards no longer show the key-list `how`; not spoken again when the step has `tool_intro`.
@@ -236,7 +250,7 @@ Target feature IDs: F11, F12, F15, F17; generation prompt.
 Protected neighboring features: learner autonomy (all new code reads the learner's scene only; the hint and the hand are draw-only), local first-visit Next, turn checks for non-drag operations, native operation results.
 
 Files changed and why:
-- `src/native_tutorial/__init__.py`: `_control_point` (centre of a real header/toolbar control), `_toward` (hand travels and clicks), gesture phases `TOOLPICK`/`WAIT` (tool after the selection), `_handle_drag` (Scale/Move handle drags on the cutter or the selection), `_draw_drag_hint` (looping axis-coloured arrow from the learner's selection, the teacher's hand hidden meanwhile), `_late_points`, tool action for Scale/Move steps, `tool` sub-action check; fixed `_header_control_x` (used the box height as width).
+- `src/native_tutorial/tutorial/runtime/blender_adapter.py`: `_control_point` (centre of a real header/toolbar control), `_toward` (hand travels and clicks), gesture phases `TOOLPICK`/`WAIT` (tool after the selection), `_handle_drag` (Scale/Move handle drags on the cutter or the selection), `_draw_drag_hint` (looping axis-coloured arrow from the learner's selection, the teacher's hand hidden meanwhile), `_late_points`, tool action for Scale/Move steps, `tool` sub-action check; fixed `_header_control_x` (used the box height as width).
 - `src/native_tutorial/teacher.py`: `tool_after_select`; gesture durations; teacher frame for Scale/Move synthesized one axis at a time.
 - `src/native_tutorial/adapt.py`: PAIR level groups select mode + selection, then the tool alone, when the tool comes after the selection.
 - `src/native_tutorial/op_actions.py`: rough-drag checks (`TOL_DRAG` 15 %, `TOL_DRAG_SPAN` 4 %; stopping short counts only past half way), cutter `scale_tool`/`move_tool` actions, drag wording ("Drag the red handle · about 1.65×", no minus signs), `axis_frame`.
@@ -260,7 +274,7 @@ Target feature IDs: F11 (narration).
 
 Files changed and why:
 - `src/native_tutorial/teacher.py`: `voice_rate` (145 wpm, the playback speed changes it at most ±25 %, before 165 × speed up to 2×), `spoken_script` (350 ms after each sentence); `say` speaks directly instead of rendering a file for `afplay`; if the chosen Premium voice fails, the system voice is used once.
-- `src/native_tutorial/__init__.py`: `OVERVIEW_PAUSE` 2 s after the greeting/overview (was 1 s).
+- `src/native_tutorial/tutorial/runtime/blender_adapter.py`: `OVERVIEW_PAUSE` 2 s after the greeting/overview (was 1 s).
 - Tests: `VoicePaceTests`; voice test follows the new call.
 
 Regression tests run / outcomes: unit 236 passed, 1 skipped; each `puree_ui/test_*.py` standalone passes; GUI playthrough PASS (Linux plays no audio).
@@ -275,7 +289,7 @@ Target feature IDs: F12, F15, F17; generation prompt.
 
 Files changed and why:
 - `src/native_tutorial/op_actions.py`: `_tool_use` — Extrude, Loop Cut, Bevel and Inset get one held action `use` ("Now I use it. A yellow handle with a plus sign…"), checked by the step's result; Bevel adds `segments` in the Adjust panel.
-- `src/native_tutorial/__init__.py`: the selection always names the select mode ("We are in Face select, so a click picks a whole face."); the hand's drag for `use`; Loop Cut: the hand points at a side edge the loop crosses, then slides along it (`_loop_hover`); looping arrow for the Extrude drag.
+- `src/native_tutorial/tutorial/runtime/blender_adapter.py`: the selection always names the select mode ("We are in Face select, so a click picks a whole face."); the hand's drag for `use`; Loop Cut: the hand points at a side edge the loop crosses, then slides along it (`_loop_hover`); looping arrow for the Extrude drag.
 - `puree_ui/extension/step_worker.py` + `GenerationPromptTests`; `tests/gui_playthrough.py` skips `use`/`segments` (a real mouse is needed).
 
 Regression tests run / outcomes: unit 237 passed, 1 skipped; standalone test files pass; GUI playthrough PASS (one earlier run failed at the start turn by catching its first 'waiting' state; the rerun passed); screenshots checked for Loop Cut, Extrude and the select-mode line.
@@ -289,7 +303,7 @@ Request: "有些时候有两套箭头，一个是黄箭头，一个蓝箭头" �
 Target feature IDs: F12 (teaching card / spotlight). No other behaviour changed.
 
 Files changed and why:
-- `src/native_tutorial/__init__.py`: `_turn_points_at_ui()`; while the learner's turn is open (not yet matched) the teaching card no longer draws its blue arrow to the control, so only the turn's yellow arrow points there. With no open turn the blue card arrow stays as before; during the teacher's demonstration the hand alone points.
+- `src/native_tutorial/tutorial/runtime/blender_adapter.py`: `_turn_points_at_ui()`; while the learner's turn is open (not yet matched) the teaching card no longer draws its blue arrow to the control, so only the turn's yellow arrow points there. With no open turn the blue card arrow stays as before; during the teacher's demonstration the hand alone points.
 - Tests: `MouseTeachingTests.test_one_arrow_to_a_control`.
 
 Regression tests run / outcomes: unit 238 passed, 1 skipped; standalone test files pass; GUI playthrough PASS; screenshots checked (Bevel tool: one yellow arrow on your turn, the hand alone while watching).

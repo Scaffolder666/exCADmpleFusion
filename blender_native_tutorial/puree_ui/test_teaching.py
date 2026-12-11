@@ -10,7 +10,7 @@ Tour=runpy.run_path(str(ROOT/'guidance.py'))['Tour']
 
 class TeachingTests(unittest.TestCase):
     def setUp(self):
-        self.lesson=json.loads((ROOT/'lesson.json').read_text())
+        self.lesson=json.loads((ROOT/'tutorial'/'content'/'phone_stand'/'lesson.json').read_text())
         # The lean decision: one step whose first beat is a SELECT/geometry cue.
         self.decision=next(d for d in engine['design_decisions'](self.lesson) if d['id']=='lean')
         self.step=next(s for s in self.lesson['steps'] if s['id']=='back-lean')

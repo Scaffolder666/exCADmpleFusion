@@ -30,7 +30,7 @@ def main():
     if args.configure_gemini:
         key=getpass.getpass('Gemini API key (hidden input): ').strip()
         if not key:raise SystemExit('No key entered.')
-        path=Path.home()/'.config'/'exCAMple'/'gemini_api_key'
+        path=Path.home()/'.config'/'EXCAMPLE'/'gemini_api_key'
         path.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
         fd,temp=tempfile.mkstemp(prefix='.gemini-',dir=path.parent)
         with os.fdopen(fd,'w',encoding='utf8') as stream:stream.write(key+'\n')
@@ -41,7 +41,7 @@ def main():
         import re
         model=args.gemini_image_model.strip()
         if not re.fullmatch(r'gemini-[a-zA-Z0-9.-]+',model):raise SystemExit('Invalid Gemini model identifier.')
-        path=Path.home()/'.config'/'exCAMple'/'gemini_image_model'
+        path=Path.home()/'.config'/'EXCAMPLE'/'gemini_image_model'
         path.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
         path.write_text(model+'\n',encoding='utf8')
         print('Gemini image model saved locally:',model)
@@ -53,8 +53,9 @@ def main():
         run(python,'-c','import cadquery; print("STEP reader ready")')
     # Fail before installing if the local checkout mixes incompatible revisions.
     backend=HERE.parent/'src'/'native_tutorial'
-    tree=ast.parse((backend/'__init__.py').read_text(encoding='utf8'))
-    if not (backend/'teacher.py').is_file() or not any(isinstance(node,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='TEACHER' for t in node.targets) for node in tree.body):
+    adapter=backend/'tutorial'/'runtime'/'blender_adapter.py'
+    tree=ast.parse(adapter.read_text(encoding='utf8'))
+    if not (backend/'tutorial'/'runtime'/'teacher.py').is_file() or not any(isinstance(node,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='TEACHER' for t in node.targets) for node in tree.body):
         raise SystemExit('Incomplete checkout: teacher backend missing. Switch to blender-puree-ui and pull latest code.')
     run(sys.executable,HERE/'test_playback_clock.py')
     run(sys.executable,HERE/'test_guidance.py')
@@ -71,16 +72,16 @@ def main():
     with tempfile.TemporaryDirectory(prefix='excam-native-') as tmp:
         stage=Path(tmp)
         shutil.copy2(HERE/'native_extension.py',stage/'__init__.py')
-        for filename in ('studio_store.py','studio_jobs.py','step_worker.py','model_readers.py','blend_reader.py','decompose.py','computed_lesson.py'):
+        for filename in ('studio_store.py','studio_jobs.py','step_worker.py','_tutorial_package.py','model_readers.py','blend_reader.py','decompose.py','computed_lesson.py','key_geometry.py'):
             shutil.copy2(HERE/'extension'/filename,stage/filename)
         shutil.copytree(HERE.parent/'src'/'native_tutorial',stage/'native_tutorial',
                         ignore=shutil.ignore_patterns('__pycache__','*.pyc','*.log','*.rgba.z'))
         (stage/'blender_manifest.toml').write_text('''schema_version = "1.0.0"
 id = "excam_puree"
 version = "1.17.0"
-name = "exCAMple Native"
+name = "EXCAMPLE Native"
 tagline = "Interactive design reasoning in Blender"
-maintainer = "exCAMple research prototype"
+maintainer = "EXCAMPLE research prototype"
 type = "add-on"
 blender_version_min = "4.2.0"
 license = ["SPDX:GPL-3.0-or-later"]
@@ -93,10 +94,10 @@ license = ["SPDX:GPL-3.0-or-later"]
     if not dest.is_file():raise SystemExit('Extension zip missing.')
     with zipfile.ZipFile(dest) as z:
         names=z.namelist()
-        for member in ('native_tutorial/__init__.py','native_tutorial/teacher.py','__init__.py'):
+        for member in ('native_tutorial/__init__.py','native_tutorial/tutorial/runtime/blender_adapter.py','native_tutorial/tutorial/runtime/teacher.py','__init__.py'):
             actual=next((n for n in names if n==member or n.endswith('/'+member)),None)
             if not actual:raise SystemExit('Incomplete archive: '+member)
-            if member=='native_tutorial/__init__.py' and b'TEACHER=teacher.Teacher()' not in z.read(actual):raise SystemExit('Archive contains stale backend')
+            if member=='native_tutorial/tutorial/runtime/blender_adapter.py' and b'TEACHER=teacher.Teacher()' not in z.read(actual):raise SystemExit('Archive contains stale backend')
     print('Native-only extension:',dest)
     if args.install:
         run(blender,'--background','--command','extension','install-file','--repo','user_default','--enable',dest)
@@ -106,9 +107,9 @@ license = ["SPDX:GPL-3.0-or-later"]
 m=importlib.import_module('bl_ext.user_default.excam_puree.native_tutorial')
 assert hasattr(m,'TEACHER'), 'Installed backend has no TEACHER: '+str(m.__file__)
 assert hasattr(m.TEACHER,'update'), 'Invalid teacher backend'
-print('exCAMple backend verified:',m.__file__,flush=True)
+print('EXCAMPLE backend verified:',m.__file__,flush=True)
 """
         run(blender,'--background','--python-exit-code','1','--python-expr',check)
-        print('Installed exCAMple Native '+VERSION+'. Open Blender > N > exCAMple.')
+        print('Installed EXCAMPLE Native '+VERSION+'. Open Blender > N > EXCAMPLE.')
 
 if __name__=='__main__':main()

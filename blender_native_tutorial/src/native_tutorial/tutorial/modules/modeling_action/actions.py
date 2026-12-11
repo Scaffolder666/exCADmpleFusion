@@ -1,0 +1,394 @@
+"""Operation sub-actions (user request 2026-12-08). Pure: no bpy.
+
+Learners are Blender novices. Beyond Tab, the tool, the select mode and the
+selection, the operation itself is split into the single UI actions a person
+does, so the teacher shows one, explains it, and then the learner does it:
+
+  Add Cylinder   ->  Shift+A ▸ Mesh ▸ Cylinder  |  Radius, Depth  |  Rotation  |  Location
+  Boolean        ->  Face ▸ Intersect (Boolean)  |  Operation in the Adjust panel
+  Scale (typed)  ->  S X <factor> Enter, one axis at a time
+  Move (typed)   ->  G X <distance> Enter, one axis at a time
+  Duplicate      ->  Shift+D, right-click (copy stays in place)  |  G X ...
+
+Values are given in Blender's own units (what the learner's Adjust panel and
+header show), with the printed size in mm where the lesson's scale is known.
+Each sub-action carries a check spec the player evaluates read-only on the
+learner's mesh (see __init__._sub_done).
+"""
+
+ADD_KINDS={'mesh.primitive_cube_add':'Cube','mesh.primitive_cylinder_add':'Cylinder',
+           'mesh.primitive_cone_add':'Cone','mesh.primitive_uv_sphere_add':'UV Sphere'}
+PANEL_ACTIONS=('size','turn','place','operation')     # done in the Adjust Last Operation panel
+REDO_ANCHOR='redo'
+TOL_REL=.02          # sizes and factors: 2 % (typed numbers, 4 significant digits)
+TOL_SPAN=.005        # positions: 0.5 % of the model's size (a cutter 2 mm off can miss the wall)
+# Dragged by hand, roughly (script review 2026-12-10): sizes within 15 %,
+# positions within 4 % of the model's size.
+TOL_DRAG=.15
+TOL_DRAG_SPAN=.04
+COLOUR={'X':'red','Y':'green','Z':'blue'}
+EXTENT={'X':'wide','Y':'deep','Z':'tall'}
+
+
+def _num(v):
+    """A number as the learner types it (Blender units)."""
+    v=float(v)
+    if abs(v)<5e-5:return '0'
+    return format(v,'.4g')
+
+
+def _mm(v,mm):
+    return (format(abs(float(v))*mm,'.3g')+' mm') if mm else ''
+
+
+def _sel_box(frame):
+    """(lo, hi) of the frame's selected part, from selected faces or edges."""
+    vs=frame['vertices'];ids=set()
+    for f in frame.get('selected_faces') or []:ids.update(frame['faces'][f])
+    if not ids:
+        for e in frame.get('selected_edges') or []:ids.update(e)
+    if not ids:return None
+    pts=[vs[i] for i in ids]
+    return [min(p[k] for p in pts) for k in range(3)],[max(p[k] for p in pts) for k in range(3)]
+
+
+def _dims(box):return [h-l for l,h in zip(*box)]
+def _centre(box):return [(h+l)/2 for l,h in zip(*box)]
+
+
+def _default_dims(op,a):
+    """Unrotated size of a new primitive."""
+    if op=='mesh.primitive_cube_add':s=float(a.get('size',2));return [s,s,s]
+    if op=='mesh.primitive_cylinder_add':r=float(a.get('radius',1));return [2*r,2*r,float(a.get('depth',2))]
+    if op=='mesh.primitive_cone_add':
+        r=max(float(a.get('radius1',1)),float(a.get('radius2',0)));return [2*r,2*r,float(a.get('depth',2))]
+    if op=='mesh.primitive_uv_sphere_add':r=float(a.get('radius',1));return [2*r]*3
+    return None
+
+
+def _size_fields(op,a,mm):
+    """(typed fields, printed size) for the size sub-action."""
+    if op=='mesh.primitive_cube_add':
+        return [('Size',_num(a.get('size',2)))],_mm(a.get('size',2),mm)
+    if op=='mesh.primitive_cylinder_add':
+        f=[('Vertices',str(int(a.get('vertices',32))))] if int(a.get('vertices',32))!=32 else []
+        return f+[('Radius',_num(a.get('radius',1))),('Depth',_num(a.get('depth',2)))],(
+            ('radius '+_mm(a.get('radius',1),mm)+', depth '+_mm(a.get('depth',2),mm)) if mm else '')
+    if op=='mesh.primitive_cone_add':
+        return [('Radius 1',_num(a.get('radius1',1))),('Radius 2',_num(a.get('radius2',0))),('Depth',_num(a.get('depth',2)))],''
+    if op=='mesh.primitive_uv_sphere_add':
+        return [('Radius',_num(a.get('radius',1)))],_mm(a.get('radius',1),mm)
+    return [],''
+
+
+def _fields_text(fields):
+    return '  ·  '.join(n+' '+v for n,v in fields)
+
+
+def _rotation_fields(base,dims):
+    """The one quarter turn that lays Blender's upright cylinder/cone along the
+    teacher's axis (sizes from the bounding box), or []."""
+    long=min(range(3),key=lambda i:abs(dims[i]-base[2]))     # the axis the depth now lies along
+    return {0:[('Rotation Y','90°')],1:[('Rotation X','90°')]}.get(long,[])
+
+
+def sub_actions(step,mm=None):
+    """The operation's single UI actions in order, or [] when the operation is
+    one action already (a drag: extrude, inset, bevel, loop cut, ...).
+    Each: {'key', 'keycap', 'label', 'say', 'again', 'you', 'anchor', 'check'}."""
+    op=step.get('operator');a=step.get('args') or {};frames=step.get('frames') or []
+    if not frames:return []
+    last=frames[-1]
+    out=[]
+    if op in ADD_KINDS:
+        kind=ADD_KINDS[op];sel=_sel_box(last)
+        if sel is None:return []
+        dims=_dims(sel);centre=_centre(sel)
+        out.append({'key':'add','keycap':'Shift+A','label':'Add  ▸  Mesh  ▸  '+kind,'anchor':'add',
+                    'say':f'We need a new {kind.lower()}. I open the Add menu, go to Mesh and pick {kind}. It appears at the 3D cursor, already selected.',
+                    'again':f'Add menu, Mesh, {kind}.',
+                    'you':f'Open the Add menu, then Mesh, then {kind}.',
+                    'check':{'type':'count_up'}})
+        fields,printed=_size_fields(op,a,mm)
+        if fields:
+            out.append({'key':'size','keycap':'F9','fields':fields,'label':'Adjust panel  ▸  '+_fields_text(fields),'anchor':REDO_ANCHOR,
+                        'say':('Now its size. The small panel at the bottom left of the view holds the settings of what we just did; '
+                               f'I set {_fields_text(fields).replace("  ·  ",", ")}'+(f', which is {printed} on the print.' if printed else '.')),
+                        'again':'In the panel: '+_fields_text(fields).replace('  ·  ',', ')+'.',
+                        'you':'Open the panel at the bottom left and set '+_fields_text(fields).replace('  ·  ',', ')+'.',
+                        'check':{'type':'sel_dims_sorted','dims':dims}})
+        base=_default_dims(op,a)
+        if base and any(abs(b-d)>.02*max(dims) for b,d in zip(base,dims)):     # lies another way than Blender adds it
+            rot=_rotation_fields(base,dims)
+            out.append({'key':'turn','keycap':'F9','fields':rot,'label':'Adjust panel  ▸  '+(_fields_text(rot) or 'Rotation'),'anchor':REDO_ANCHOR,
+                        'say':'It has to lie the other way, so in the same panel I set the rotation: '+(_fields_text(rot).replace('  ·  ',', ') or 'a quarter turn')+'.',
+                        'again':'Rotation: '+(_fields_text(rot).replace('  ·  ',', ') or 'a quarter turn')+'.',
+                        'you':'In the panel, set '+(_fields_text(rot).replace('  ·  ',', ') or 'the rotation')+'.',
+                        'check':{'type':'sel_dims','dims':dims}})
+        loc=a.get('location') or centre
+        lf=[('Location X',_num(loc[0])),('Y',_num(loc[1])),('Z',_num(loc[2]))]
+        out.append({'key':'place','keycap':'F9','fields':lf,'label':'Adjust panel  ▸  '+_fields_text(lf),'anchor':REDO_ANCHOR,
+                    'say':'Then where it goes: in the same panel I set its Location, '+_fields_text(lf).replace('  ·  ',', ')+', so it sits exactly where the feature is.',
+                    'again':'Location: '+_fields_text(lf).replace('  ·  ',', ')+'.',
+                    'you':'In the panel, set '+_fields_text(lf).replace('  ·  ',', ')+'.',
+                    'check':{'type':'sel_centre','centre':centre}})
+        return out
+    if op=='mesh.intersect_boolean' and 'cutter_size' in a:
+        # The authored Phone Stand keeps the same native Boolean compiler path,
+        # while novice practice exposes each action hidden inside that shorthand.
+        center=[float(v) for v in a.get('cutter_center',(0,0,0))]
+        size=[float(v) for v in a['cutter_size']]
+        out.append({'key':'add','keycap':'Shift+A','label':'Add  ▸  Mesh  ▸  Cube','anchor':'add',
+                    'say':'To cut the cable path, I add a cube in Edit Mode. It is a separate, disconnected mesh part inside the same Blender object. Blender keeps the new cube selected and the stand unselected; that selection tells Intersect (Boolean) which part is the cutter.',
+                    'again':'Add menu, Mesh, Cube.',
+                    'you':'In Edit Mode, open Add, then Mesh, then Cube. Keep the new cube selected; it is a separate loose part inside the stand object.',
+                    'check':{'type':'count_up'}})
+        out.append({'key':'scale_tool','keycap':'','label':'Scale  ·  in the toolbar','anchor':'tool:transform.resize',
+                    'say':'To stretch the box one direction at a time, I pick Scale in the toolbar. Each coloured handle pulls along one axis.',
+                    'again':'Scale, in the toolbar.','you':'Click Scale in the toolbar on the left.',
+                    'check':{'type':'tool','id':'builtin.scale'}})
+        for i,(axis,letter) in enumerate(zip('XYZ','XYZ')):
+            factor=size[i]/2
+            f=_num(factor)
+            colour=COLOUR[axis]
+            purpose={'X':'sets the notch width across the stand',
+                     'Y':'sets how far the notch reaches into the stand',
+                     'Z':'sets how far it passes through the base and lip'}[axis]
+            out.append({'key':'scale_'+axis.lower(),'keycap':'S',
+                        'label':f'Drag the {colour} handle  ·  about {f}×','anchor':None,
+                        'say':f'I drag the {colour} handle until the box is about {f} times as {EXTENT[axis]}. This {purpose}.',
+                        'again':f'The {colour} handle, about {f} times.',
+                        'you':f'Drag the {colour} handle until it is about {f} times as {EXTENT[axis]}.',
+                        'check':{'type':'sel_axis_dim','axis':i,'value':size[i]}})
+        if any(abs(c)>=1e-6 for c in center):
+            out.append({'key':'move_tool','keycap':'','label':'Move  ·  in the toolbar','anchor':'tool:transform.translate',
+                        'say':'Now I pick Move in the toolbar. Its arrows slide the box along one axis.',
+                        'again':'Move, in the toolbar.','you':'Click Move in the toolbar on the left.',
+                        'check':{'type':'tool','id':'builtin.move'}})
+        for i,axis in enumerate('XYZ'):
+            if abs(center[i])<1e-6:continue
+            d=_num(abs(center[i]))+' m'     # the direction is said in words, no minus sign
+            direction='toward the front' if axis=='Y' and center[i]<0 else ('up' if axis=='Z' and center[i]>0 else 'along '+axis)
+            out.append({'key':'move_'+axis.lower(),'keycap':'G',
+                        'label':f'Drag the {COLOUR[axis]} arrow  ·  about {d}','anchor':None,
+                        'say':f'I drag the {COLOUR[axis]} arrow to slide the box about {d} {direction}, so it passes through the lip and base.',
+                        'again':f'The {COLOUR[axis]} arrow, about {d}.',
+                        'you':f'Drag the {COLOUR[axis]} arrow about {d} {direction}.',
+                        'check':{'type':'sel_axis_centre','axis':i,'value':center[i]}})
+        out.append({'key':'boolean','keycap':'','label':'Face  ▸  Intersect (Boolean)','anchor':'Face',
+                    'say':'A Boolean combines two shapes. Here both loose parts are inside one Blender object: the selected box is the cutter, and the unselected stand is the target. Difference subtracts the box from the stand. I open Face and choose Intersect (Boolean).',
+                    'again':'Face menu, Intersect (Boolean).',
+                    'you':'Check that only the box cutter is selected, then open Face and choose Intersect (Boolean).',
+                    # The cutter's size and place are checked axis by axis above; here the
+                    # cube must be gone into the stand (as many loose parts as at the start, but changed).
+                    # A whole-model match would never tick once an earlier step was only close.
+                    'check':{'type':'joined'}})
+        return out
+    if op=='mesh.intersect_boolean' and 'cutter_size' not in a:
+        operation=str(a.get('operation','DIFFERENCE')).title()
+        meaning={'Difference':'cuts the selected shape out of the rest','Union':'joins the selected shape to the rest',
+                 'Intersect':'keeps only where they overlap'}.get(operation,'combines them')
+        out.append({'key':'boolean','keycap':'','label':'Face  ▸  Intersect (Boolean)','anchor':'Face',
+                    'say':'With the new shape still selected, I open the Face menu at the top and choose Intersect (Boolean). It uses the selected shape as the tool on the rest of the mesh.',
+                    'again':'Face menu, Intersect (Boolean).',
+                    'you':'Open the Face menu at the top and choose Intersect (Boolean).',
+                    'check':{'type':'changed'}})
+        if operation!='Difference':        # Blender's default; anything else is set in the panel
+            out.append({'key':'operation','keycap':'F9','fields':[('Operation',operation)],'label':'Adjust panel  ▸  Boolean: '+operation,'anchor':REDO_ANCHOR,
+                        'say':f'Blender cuts by default, but here we want {operation}, which {meaning}: I switch it in the panel at the bottom left.',
+                        'again':f'In the panel: {operation}.',
+                        'you':f'In the panel at the bottom left, choose {operation}.',
+                        'check':{'type':'match'}})
+        return out
+    if op=='mesh.duplicate_move':
+        out.append({'key':'duplicate','keycap':'Shift+D','label':'Mesh  ▸  Duplicate  ▸  right-click','anchor':None,
+                    'say':'I make a copy of the selected part. The copy follows the mouse; a right-click leaves it exactly on top of the original, ready to move.',
+                    'again':'Copy it, then right-click.',
+                    'you':'Duplicate it (Shift+D), then right-click.',
+                    'check':{'type':'count_up'}})
+        out+=_axis_moves(a.get('value') or [0,0,0],mm,'copy')
+        return out
+    if op=='transform.translate' and a.get('value'):
+        return _axis_moves(a['value'],mm,'selection')
+    if op in TOOL_USE:
+        return _tool_use(op,a)
+    if op=='transform.resize' and a.get('value'):
+        v=[float(x) for x in a['value']]
+        if max(v)-min(v)<1e-6:
+            f=_num(v[0])
+            return [{'key':'scale','keycap':'','label':f'Drag the white circle  ·  about {f}×','anchor':None,
+                     'say':f'I drag the white circle around the handles to scale it evenly, to about {f} times its size, so the proportions stay.',
+                     'again':f'The white circle, about {f} times.','you':f'Drag the white circle until it is about {f} times its size.',
+                     'check':{'type':'axis_factor','axis':0,'value':v[0]}}]
+        for i,(n,x) in enumerate(zip('XYZ',v)):
+            if abs(x-1)<1e-6:continue
+            f=_num(x)
+            out.append({'key':'scale_'+n.lower(),'keycap':'','label':f'Drag the {COLOUR[n]} handle  ·  about {f}×','anchor':None,
+                        'say':f'One direction at a time: I drag the {COLOUR[n]} handle until it is about {f} times as {EXTENT[n]}.',
+                        'again':f'The {COLOUR[n]} handle, about {f} times.','you':f'Drag the {COLOUR[n]} handle until it is about {f} times as {EXTENT[n]}.',
+                        'check':{'type':'axis_factor','axis':i,'value':x}})
+        return out
+    return []
+
+
+TOOL_USE=('mesh.extrude_region_move','mesh.bevel','mesh.inset','mesh.loopcut_slide')
+
+
+def _share(f):
+    """A fraction in words: 'about two thirds of the way'."""
+    f=float(f)
+    for v,w in ((1/4,'a quarter'),(1/3,'a third'),(1/2,'half'),(2/3,'two thirds'),(3/4,'three quarters')):
+        if abs(f-v)<.06:return 'about '+w+' of the way'
+    return f'about {round(f*100)} % of the way'
+
+
+def _tool_use(op,a):
+    """How to use the tool with the mouse, said while the teacher's hand does
+    it, then the learner's turn (user feedback 2026-12-10: "how do I pull it
+    up? the plus handle?"). The drag counts when the step's result matches."""
+    if op=='mesh.extrude_region_move':
+        d=_num(abs(float(a.get('distance',0))))+' m'
+        return [{'key':'use','keycap':'','label':f'Drag the yellow plus handle  ·  about {d}','anchor':None,
+                 'say':f'Now I use it. A yellow handle with a plus sign sits on the selected face. I drag the plus up: the face rises and new sides grow behind it. I let go at about {d}.',
+                 'again':f'I drag the yellow plus up, about {d}.',
+                 'you':f'Drag the yellow plus handle up, about {d}, then let go.','check':{'type':'match'}}]
+    if op=='mesh.loopcut_slide':
+        w=_share(a.get('factor',.5))
+        return [{'key':'use','keycap':'','label':'Point at a side edge  ·  click  ·  slide','anchor':None,
+                 'say':f'Now I use it. I point at a side edge, and a yellow line shows where the cut will go, all the way around. I click and hold, slide the line {w}, to the teacher’s line, and let go.',
+                 'again':'I point at a side edge, click, and slide the line into place.',
+                 'you':'Point at a side edge until a yellow line goes around, then click, hold and slide it to the teacher’s line.','check':{'type':'match'}}]
+    if op=='mesh.bevel':
+        o=_num(float(a.get('offset',0)))+' m';n=int(a.get('segments',1))
+        out=[{'key':'use','keycap':'','label':f'Drag the yellow handle  ·  about {o}','anchor':None,
+              'say':f'Now I use it. I drag the yellow handle, and the sharp edge becomes a flat strip. I let go when it is about {o} wide.',
+              'again':f'I drag the yellow handle, about {o}.',
+              'you':f'Drag the yellow handle until the strip is about {o} wide, then let go.','check':{'type':'changed'}}]
+        if n>1:
+            out.append({'key':'segments','keycap':'','fields':[('Segments',str(n))],'label':f'Adjust panel  ▸  Segments {n}','anchor':REDO_ANCHOR,
+                        'say':f'One flat strip is not round yet. In the small panel at the bottom left I set Segments to {n}: more strips make a smoother curve.',
+                        'again':f'In the panel: Segments {n}.',
+                        'you':f'Open the panel at the bottom left and set Segments to {n}.','check':{'type':'match'}})
+        return out
+    if op=='mesh.inset':
+        t=_num(float(a.get('thickness',0)))+' m'
+        return [{'key':'use','keycap':'','label':f'Drag the yellow circle inward  ·  about {t}','anchor':None,
+                 'say':f'Now I use it. I drag the yellow circle toward the middle of the face: a smaller face appears inside, with an even border. I let go when the border is about {t}.',
+                 'again':f'I drag the yellow circle inward, about {t}.',
+                 'you':f'Drag the yellow circle toward the middle until the border is about {t}, then let go.','check':{'type':'match'}}]
+    return []
+
+
+def _axis_moves(value,mm,what):
+    out=[]
+    for i,(n,x) in enumerate(zip('XYZ',[float(v) for v in value])):
+        if abs(x)<1e-6:continue
+        d=_num(abs(x))+' m';printed=_mm(abs(x),mm)
+        way={'X':('right','left'),'Y':('back','toward the front'),'Z':('up','down')}[n][x<0]   # no minus signs in words
+        out.append({'key':'move_'+n.lower(),'keycap':'','label':f'Drag the {COLOUR[n]} arrow  ·  about {d}','anchor':None,
+                    'say':(f'I drag the {COLOUR[n]} arrow to move the {what} about {d} {way}'+
+                           (f'; that is {printed} on the print.' if printed else '.')),
+                    'again':f'The {COLOUR[n]} arrow, about {d}.','you':f'Drag the {COLOUR[n]} arrow about {d} {way}.',
+                    'check':{'type':'axis_move','axis':i,'value':x}})
+    return out
+
+
+def islands(n_verts,edges):
+    """Number of loose parts of a mesh: vertices joined by edges (union-find)."""
+    up=list(range(n_verts))
+    def root(i):
+        while up[i]!=i:up[i]=up[up[i]];i=up[i]
+        return i
+    for a,b in edges:
+        ra,rb=root(a),root(b)
+        if ra!=rb:up[ra]=rb
+    return sum(1 for i in range(n_verts) if root(i)==i)
+
+
+def pair_groups(subs):
+    """Sub-actions merged at the PAIR level: the menu action alone, the panel
+    or typed values together."""
+    keys=[s['key'] for s in subs]
+    # An expert can build the Boolean cutter in one setup turn, then apply it.
+    # Beginners still get a stop for Add, each axis, each move and Difference.
+    if 'boolean' in keys and 'scale_x' in keys:
+        setup=[k for k in keys if k!='boolean']
+        return [tuple(setup),('boolean',)]
+    first=[k for k in keys if k in ('add','duplicate','boolean')]
+    rest=[k for k in keys if k not in first]
+    return [tuple(g) for g in (first,rest) if g]
+
+
+def _near(value,target,tol,before):
+    """A rough drag counts (within tol either way), but stopping short counts
+    only past half way from where it started: not scaling at all never meets
+    a 1.15 factor, overshooting by a hand's slip still does."""
+    value,target=float(value),float(target)
+    if before is not None and (target-float(before))*(target-value)>0:   # short of the target
+        tol=min(tol,.5*abs(target-float(before)))
+    return abs(value-target)<=tol
+
+
+def check(spec,ref,now,teacher_span):
+    """Evaluate a check spec. ref/now: {'count', 'sig', 'lo', 'hi', 'sel_lo',
+    'sel_hi'} of the learner's mesh when the operation began and now (object
+    space times scale); teacher_span: size of the teacher's model then, for
+    tolerances. Values are compared as typed (Blender units), since the
+    learner is told the teacher's numbers.
+    'match' and 'changed' need extra data and are handled by the caller."""
+    t=spec['type']
+    if t=='tool':return now.get('tool')==spec['id']
+    if t=='count_up':return now['count']>ref['count']
+    if t=='changed':return now['sig']!=ref['sig']
+    if t=='joined':return now['sig']!=ref['sig'] and now.get('islands') is not None and now.get('islands')==ref.get('islands')
+    k=1.     # the learner types the teacher's numbers: compared as typed, in Blender units
+    if now.get('sel_lo') is None:return False
+    dims=[(h-l)*k for l,h in zip(now['sel_lo'],now['sel_hi'])]
+    if t=='sel_dims_sorted':
+        return all(abs(a-b)<=TOL_REL*max(b,1e-9)+.002*teacher_span for a,b in zip(sorted(dims),sorted(spec['dims'])))
+    if t=='sel_dims':
+        return all(abs(a-b)<=TOL_REL*max(b,1e-9)+.002*teacher_span for a,b in zip(dims,spec['dims']))
+    if t=='sel_axis_dim':
+        i=spec['axis'];target=float(spec['value'])
+        before=(ref['sel_hi'][i]-ref['sel_lo'][i]) if ref.get('sel_lo') else None
+        return _near(dims[i],target,TOL_DRAG*max(target,1e-9)+.002*teacher_span,before)
+    if t=='sel_axis_centre':
+        i=spec['axis'];centre=(_centre((now['sel_lo'],now['sel_hi']))[i])*k
+        before=_centre((ref['sel_lo'],ref['sel_hi']))[i] if ref.get('sel_lo') else None
+        return _near(centre,spec['value'],TOL_DRAG_SPAN*teacher_span,before)
+    if t=='sel_centre':
+        # the learner's origin-relative position, in the teacher's units
+        c=[(l+h)/2*k for l,h in zip(now['sel_lo'],now['sel_hi'])]
+        return all(abs(a-b)<=TOL_SPAN*teacher_span for a,b in zip(c,spec['centre']))
+    if ref.get('sel_lo') is None:return False
+    i=spec['axis']
+    if t=='axis_factor':
+        before=ref['sel_hi'][i]-ref['sel_lo'][i]
+        if before<=1e-9:return False
+        return _near((now['sel_hi'][i]-now['sel_lo'][i])/before,spec['value'],TOL_DRAG*abs(spec['value']),1.)
+    if t=='axis_move':
+        moved=((now['sel_lo'][i]+now['sel_hi'][i])-(ref['sel_lo'][i]+ref['sel_hi'][i]))/2*k
+        return _near(moved,spec['value'],TOL_DRAG_SPAN*teacher_span,0.)
+    return False
+
+
+def axis_frame(step,t,look):
+    """The teacher's frame for a Scale/Move shown one axis at a time (script
+    review 2026-12-10), synthesized from the step's first frame: the selected
+    vertices scaled about their median / moved, axis after axis. None when
+    the step is not such a Scale/Move. look: blender_look (axis_progress)."""
+    op=step.get('operator');v=(step.get('args') or {}).get('value')
+    if op not in ('transform.resize','transform.translate') or not v or not step.get('frames'):return None
+    first=step['frames'][0]
+    ident=1. if op=='transform.resize' else 0.
+    pr,axes=look.axis_progress(v,ident,t)
+    if len(axes)<2:return None
+    ids={i for f in first.get('selected_faces',[]) for i in first['faces'][f]}|{i for e in first.get('selected_edges',[]) for i in e}
+    if not ids:ids=set(range(len(first['vertices'])))
+    vs=first['vertices'];m=[sum(vs[i][j] for i in ids)/len(ids) for j in range(3)]
+    out=[list(p) for p in vs]
+    for i in ids:
+        for j in range(3):
+            if op=='transform.resize':out[i][j]=m[j]+(vs[i][j]-m[j])*(1+(float(v[j])-1)*pr[j])
+            else:out[i][j]=vs[i][j]+float(v[j])*pr[j]
+    return dict(first,vertices=out)

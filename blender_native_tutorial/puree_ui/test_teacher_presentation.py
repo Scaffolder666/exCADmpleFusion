@@ -153,7 +153,7 @@ class OptionalTipTests(unittest.TestCase):
         self.assertGreaterEqual(attention['after_speech_dwell']({'compact':False}),1.5)
         self.assertGreaterEqual(attention['after_speech_dwell']({'compact':True}),1.0)
     def test_tip_holds_and_next_resumes_in_controller(self):
-        tree=ast.parse((ROOT/'__init__.py').read_text(encoding='utf8'))
+        tree=ast.parse((ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8'))
         fns={n.name:ast.unparse(n) for n in tree.body if isinstance(n,ast.FunctionDef)}
         self.assertIn("S['tip_hold'] = cue",fns['_toggle_tip'])
         self.assertIn("TEACHER.spoken = cue",fns['_finish_tip'])
@@ -185,7 +185,7 @@ class IllustrationTests(unittest.TestCase):
                     {'image':'visuals/a.svg','image_source':'ai-generated'},{'image':'visuals/a.png','image_source':'web'}):
             with self.assertRaises(ValueError):teaching['validate_image'](bad)
     def test_player_never_loads_images_into_blend_data(self):
-        tree=ast.parse((ROOT/'__init__.py').read_text(encoding='utf8'))
+        tree=ast.parse((ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8'))
         # Code only: skip the docstring, which may mention bpy.data.
         def code(n):
             body=n.body[1:] if ast.get_docstring(n) else n.body
@@ -220,7 +220,7 @@ class IllustrationTests(unittest.TestCase):
 class GenerationPromptTests(unittest.TestCase):
     """The STEP-to-tutorial prompt must state the same teaching rules as the player."""
     def test_prompt_matches_player_rules(self):
-        src=(ROOT.parent.parent/'puree_ui'/'extension'/'step_worker.py').read_text(encoding='utf8')
+        src=(ROOT/'tutorial'/'generation'/'worker.py').read_text(encoding='utf8')
         for rule in ('novices who do not know Blender',"spoken right after the player's greeting",'do not greet or repeat the title','start from Blender’s cube','single UI actions','the player writes these lines','never as \'Step 2 of 8\'','SPOKEN STEP LINES','"intro"','"tool_intro"','"select_say"','TALK LIKE A PERSON','never list keys','never say \'Your turn\'','Tell me more','say roughly how much and why','splits them again','ONE operation with its own selection',
                      'compact card naming it at its first use',
                      'tool_why','compared with an alternative','do NOT write TOOL-phase beats',
@@ -233,7 +233,7 @@ class GenerationPromptTests(unittest.TestCase):
                      'the teacher first shows it','Adjust Last Operation panel','one axis at a time','selecting FIRST and then clicking the toolbar tool','naming the select mode before every selection','drag the yellow plus handle','dragging the Scale/Move handles','looping arrow','(1–80'):
             self.assertIn(rule,src,rule)
     def test_concept_picture_only_on_request(self):
-        src=(ROOT/'__init__.py').read_text(encoding='utf8')
+        src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
         self.assertIn("concept_button=bool(beat.get('image'))",src)        # button only when there is one
         self.assertIn("if beat.get('image') and S.get('card_concept') else None",src)   # picture on request
         self.assertIn("S['card_concept']=False;S['card_more_cue']=cue",src)              # closed again on the next cue
@@ -241,7 +241,7 @@ class GenerationPromptTests(unittest.TestCase):
 class ChapterOpeningTests(unittest.TestCase):
     """No chapter-intro banner (wording audit 2026-12-06): the decision title lives in the timeline list."""
     def setUp(self):
-        tree=ast.parse((ROOT/'__init__.py').read_text(encoding='utf8'))
+        tree=ast.parse((ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8'))
         self.fns={n.name:ast.unparse(n) for n in tree.body if isinstance(n,ast.FunctionDef)}
     def test_no_intro_banner(self):
         self.assertNotIn('_chapter_intro',self.fns)
@@ -253,8 +253,8 @@ class ChapterOpeningTests(unittest.TestCase):
 class ThesisWordingTests(unittest.TestCase):
     """Every visible word serves the research thesis (user decision 2026-12-06)."""
     def setUp(self):
-        self.src=(ROOT/'__init__.py').read_text(encoding='utf8')
-        self.hud=(ROOT/'viewport_hud.py').read_text(encoding='utf8')
+        self.src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
+        self.hud=(ROOT/'tutorial'/'runtime'/'viewport_hud.py').read_text(encoding='utf8')
     def test_card_buttons_are_how_and_why(self):
         self.assertIn("'How  ›'",self.src);self.assertIn("'Why  ›'",self.src)
         self.assertNotIn("'Tip  ›'",self.src);self.assertNotIn("'Concept  ›'",self.src)
@@ -267,7 +267,8 @@ class ThesisWordingTests(unittest.TestCase):
             self.assertIn(w,self.hud,w)
         for gone in ('Upload Model','Load Context','Artifact, use and fabrication context','WHY · BACKGROUND','AI-inferred design rationale','Animation speed','WHY: FABRICATION'):
             self.assertNotIn(gone,self.hud,gone)
-        self.assertIn('Building with real Blender operations',self.src)
+        compile_ui=(ROOT/'tutorial'/'runtime'/'compilation.py').read_text(encoding='utf8')
+        self.assertIn('Building with real Blender operations',compile_ui)
 
 class ComputedStepPresentationTests(unittest.TestCase):
     """Steps computed from the B-rep: adding a shape is basic; the redo panel tells the real solver."""
@@ -287,7 +288,7 @@ class TurnTakingTests(unittest.TestCase):
     """Teacher demonstrates a turn, then waits; the learner's mesh is only read."""
     def setUp(self):
         self.eng=runpy.run_path(str(ROOT/'engine.py'))
-        tree=ast.parse((ROOT/'__init__.py').read_text(encoding='utf8'))
+        tree=ast.parse((ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8'))
         self.fns={n.name:ast.unparse(n) for n in tree.body if isinstance(n,ast.FunctionDef)}
     def test_three_turn_sizes(self):
         steps=[{'group':'a','operator':'x'},{'group':'b','operator':'mesh.primitive_cube_add'}]+\
@@ -379,17 +380,21 @@ class TurnCheckTests(unittest.TestCase):
         self.assertEqual(st('cube',[cube],'OBJECT',[True]),'match')
         self.assertEqual(st('cube',[cube,cube],'OBJECT',[True,False]),'start_delete')
     def test_real_ui_is_lit_not_drawn_copies(self):
-        src=(ROOT/'__init__.py').read_text(encoding='utf8')
+        src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
         self.assertIn("draw_handler_add(_draw_real_ui,(),'HEADER','POST_PIXEL')",src)
         self.assertIn("draw_handler_add(_draw_real_ui,(),'TOOLS','POST_PIXEL')",src)
         body=src[src.index('def _draw_real_ui():'):src.index('def _draw_turn_callouts():')]
         for write in ('bpy.ops','.select_set','mode_set','tool_set','.data='):self.assertNotIn(write,body)
         self.assertIn('_focus_ui()',body)
         self.assertIn("bpy.context.mode!='EDIT_MESH':target='mode'",src)     # mesh tools exist only in Edit Mode
+        callouts=src[src.index('def _draw_turn_callouts():'):src.index('\ndef ',src.index('def _draw_turn_callouts():')+5)]
+        header_x=src[src.index('def _header_control_x(ctx,anchor):'):src.index('\ndef ',src.index('def _header_control_x(ctx,anchor):')+5)]
+        self.assertIn("anchor in ('mode','selectmode','Face')",callouts)  # Boolean's Face menu gets its own arrow
+        self.assertIn('_ui_place(ctx,header,anchor)',header_x)
         start=src[src.index('def _start_turn(now):'):src.index('def _base_kind():')]
         self.assertIn('session_uid',start)                              # remembers, never deletes, the default cube
     def test_start_turn_reads_only(self):
-        src=(ROOT/'__init__.py').read_text(encoding='utf8')
+        src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
         body=src[src.index('def _check_start():'):src.index('def _turn_tick(now):')]
         for write in ('bpy.ops','.select_set','mode_set','.data=','objects.link','.remove('):self.assertNotIn(write,body)
         self.assertIn('_start_turn(time.monotonic())',src)              # right after the overview
@@ -403,7 +408,7 @@ class TurnCheckTests(unittest.TestCase):
         self.assertEqual(self.tc['state'](match,'smaller'),'smaller')
         self.assertEqual(self.tc['state'](match,'ok'),'match')
     def test_no_score_on_the_card_details_only_on_request(self):
-        src=(ROOT/'__init__.py').read_text(encoding='utf8')
+        src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
         self.assertNotIn('% match',src)                        # user decision: no score
         self.assertIn("'✓  Done' if ok",src)
         r=self.tc['judge']([(.027,.107)]*20,[],[.0116]*50,4.)
@@ -435,7 +440,7 @@ class SelectionGuideTests(unittest.TestCase):
         pts,span=self.tc['fit']([(2,2,2)],(0,0,0),(2,2,2),(-1,-1,-1),(1,1,1))
         self.assertEqual(pts,[(1.,1.,1.)]);self.assertEqual(span,2)
     def test_player_reads_selection_only(self):
-        src=(ROOT/'__init__.py').read_text(encoding='utf8')
+        src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
         tree=ast.parse(src);fns={n.name:ast.unparse(n) for n in tree.body if isinstance(n,ast.FunctionDef)}
         body=fns['_selection_progress']
         for w in ('select_set','.select =','.select=','bpy.ops'):self.assertNotIn(w,body)
@@ -445,7 +450,7 @@ class SelectionGuideTests(unittest.TestCase):
 class NoStopsAndHideTests(unittest.TestCase):
     """Watch mode skips every turn; the checklist's × hides it."""
     def setUp(self):
-        tree=ast.parse((ROOT/'__init__.py').read_text(encoding='utf8'))
+        tree=ast.parse((ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8'))
         self.fns={n.name:ast.unparse(n) for n in tree.body if isinstance(n,ast.FunctionDef)}
     def test_wiring(self):
         self.assertIn('_free()',self.fns['_maybe_start_turn']);self.assertIn('_free()',self.fns['_start_turn'])
@@ -457,7 +462,7 @@ class NoStopsAndHideTests(unittest.TestCase):
 class TraceOpacityTests(unittest.TestCase):
     """User decision 2026-12-06: nearly solid while the teacher models, see-through on the learner's turn."""
     def test_opacity_follows_turn(self):
-        tree=ast.parse((ROOT/'__init__.py').read_text(encoding='utf8'))
+        tree=ast.parse((ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8'))
         env={'S':{}}
         for n in tree.body:
             if isinstance(n,ast.Assign) and any(getattr(t,'id','') in ('TRACE_ALPHA','DEMO_ALPHA') for t in n.targets):
@@ -473,7 +478,7 @@ class GhostTargetTests(unittest.TestCase):
     def test_teacher_is_tracing_paper_on_the_learner_model(self):
         # User decision 2026-12-05: the teacher's model is always there, semi-transparent,
         # on the learner's own model (not beside it); drawing only.
-        tree=ast.parse((ROOT/'__init__.py').read_text(encoding='utf8'))
+        tree=ast.parse((ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8'))
         fns={n.name:ast.unparse(n) for n in tree.body if isinstance(n,ast.FunctionDef)}
         draw=fns['_draw_3d']
         self.assertIn('_trace_alpha()',draw)
@@ -481,7 +486,7 @@ class GhostTargetTests(unittest.TestCase):
         self.assertIn('teacher.learner_origin',draw)
         self.assertIn('Matrix.Translation(TEACHER.offset)',fns['_draw_ghost'])
         self.assertNotIn("turn.get('fit')",fns['_draw_ghost'])
-        src=(ROOT/'teacher.py').read_text(encoding='utf8')
+        src=(ROOT/'tutorial'/'runtime'/'teacher.py').read_text(encoding='utf8')
         place=src[src.index('def _place'):src.index('def _display')]
         self.assertIn('learner_origin(self.scene',place)
         origin=src[src.index('def learner_origin'):src.index('class ')]
@@ -493,7 +498,7 @@ class GhostTargetTests(unittest.TestCase):
         self.assertEqual(eng['turn_unit'](lesson,0),(0,0))
         self.assertEqual(eng['turn_unit'](lesson,4),(4,4))
     def test_ghost_only_reads_the_learner(self):
-        tree=ast.parse((ROOT/'__init__.py').read_text(encoding='utf8'))
+        tree=ast.parse((ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8'))
         fns={n.name:ast.unparse(n) for n in tree.body if isinstance(n,ast.FunctionDef)}
         for name in ('_draw_ghost','_ghost'):
             for banned in ('bpy.ops','select_set','.data.','mode_set','tool_set_by_id','from_pydata','objects.active ='):
@@ -504,7 +509,7 @@ class TextBudgetTests(unittest.TestCase):
     """Learners must follow speech while watching: short, one idea per step."""
     def test_phone_stand_respects_the_budget(self):
         import json
-        d=json.loads((ROOT/'lesson.json').read_text(encoding='utf8'))
+        d=json.loads((ROOT/'tutorial'/'content'/'phone_stand'/'lesson.json').read_text(encoding='utf8'))
         self.assertLessEqual(len(d['overview'].split()),30)
         for x in d['decisions']:
             self.assertLessEqual(len(x['title'].split()),7,x['title'])
@@ -516,7 +521,7 @@ class TextBudgetTests(unittest.TestCase):
     def test_default_tips_are_short(self):
         for tip in look['TOOL_TIPS'].values():self.assertLessEqual(len(tip.split()),20,tip)
     def test_prompt_states_the_budget(self):
-        src=(ROOT.parent.parent/'puree_ui'/'extension'/'step_worker.py').read_text(encoding='utf8')
+        src=(ROOT/'tutorial'/'generation'/'worker.py').read_text(encoding='utf8')
         self.assertIn('TEXT BUDGET',src);self.assertIn('at most 30 words',src);self.assertNotIn('15–40 words',src)
         self.assertNotIn('"Decision N: <title>"',src)      # no chapter-intro banner since 2026-12-06
 
@@ -532,7 +537,7 @@ class NoFollowAlongTests(unittest.TestCase):
     never changes the learner's mode, select mode or active tool. Callouts with
     check marks next to the controls guide the learner instead."""
     def setUp(self):
-        self.tree=ast.parse((ROOT/'__init__.py').read_text(encoding='utf8'))
+        self.tree=ast.parse((ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8'))
         self.funcs={n.name:n for n in self.tree.body if isinstance(n,ast.FunctionDef)}
     def owners(self,needle):
         return {name for name,fn in self.funcs.items() if any(needle in ast.unparse(b) for b in fn.body)}
@@ -570,7 +575,7 @@ class IsolationTests(unittest.TestCase):
             imports|={n.module for n in ast.walk(tree) if isinstance(n,ast.ImportFrom)}
             self.assertFalse(imports&{'bpy','bmesh','mathutils'},name)
     def test_focus_only_writes_the_view(self):
-        tree=ast.parse((ROOT/'teacher.py').read_text(encoding='utf8'))
+        tree=ast.parse((ROOT/'tutorial'/'runtime'/'teacher.py').read_text(encoding='utf8'))
         fn=next(n for n in ast.walk(tree) if isinstance(n,ast.FunctionDef) and n.name=='step_focus')
         targets={ast.unparse(t) for n in ast.walk(fn) if isinstance(n,ast.Assign) for t in n.targets}
         writes={t for t in targets if t.startswith('view.')}
@@ -582,7 +587,7 @@ if __name__=='__main__':unittest.main()
 class TeacherColourTests(unittest.TestCase):
     """The teacher's model has its own colour, not the learner's (user feedback 2026-12-08)."""
     def test_own_colour(self):
-        src=(ROOT/'__init__.py').read_text(encoding='utf8')
+        src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
         self.assertIn("_draw_shaded(mesh,TEACHER_SOLID,theme['light'],_trace_alpha())",src)
         self.assertNotIn("_draw_shaded(mesh,theme['solid'],theme['light'],_trace_alpha())",src)
 
@@ -590,7 +595,7 @@ class TeacherColourTests(unittest.TestCase):
 class VoiceTests(unittest.TestCase):
     """Narration uses the best free macOS voice installed (user decision 2026-12-10)."""
     def _pick(self):
-        tree=ast.parse((ROOT/'teacher.py').read_text(encoding='utf8'))
+        tree=ast.parse((ROOT/'tutorial'/'runtime'/'teacher.py').read_text(encoding='utf8'))
         fn=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='pick_voice')
         ns={'re':__import__('re')};exec(compile(ast.Module([fn],[]),'teacher.py','exec'),ns)
         return ns['pick_voice']
@@ -605,14 +610,14 @@ class VoiceTests(unittest.TestCase):
         self.assertEqual(self._pick()('Samantha (Enhanced) en_US    # Hi.\nAlex                en_US    # Hi.\n'),'Samantha (Enhanced)')
         self.assertIsNone(self._pick()('Alex                en_US    # Hi.\n'))
     def test_voice_passed_to_say(self):
-        src=(ROOT/'teacher.py').read_text(encoding='utf8')
+        src=(ROOT/'tutorial'/'runtime'/'teacher.py').read_text(encoding='utf8')
         self.assertIn("(['-v',self.voice_used] if self.voice_used else [])",src)
 
 
 class VoicePaceTests(unittest.TestCase):
     """User 2026-12-10: "too fast", and only "Hi" was heard before it moved on."""
     def _fns(self):
-        tree=ast.parse((ROOT/'teacher.py').read_text(encoding='utf8'))
+        tree=ast.parse((ROOT/'tutorial'/'runtime'/'teacher.py').read_text(encoding='utf8'))
         keep=[n for n in tree.body if (isinstance(n,ast.FunctionDef) and n.name in ('voice_rate','spoken_script'))
               or (isinstance(n,ast.Assign) and getattr(n.targets[0],'id','')=='VOICE_WPM')]
         ns={'re':__import__('re')};exec(compile(ast.Module(keep,[]),'teacher.py','exec'),ns)
@@ -626,6 +631,6 @@ class VoicePaceTests(unittest.TestCase):
         self.assertIn('Hi everyone! [[slnc 350]] Today',t);self.assertTrue(t.endswith('[[slnc 600]]'))
         self.assertIn('0.95 m',self._fns()['spoken_script']('about 0.95 m'))     # decimals are not sentence ends
     def test_spoken_directly_and_greeting_pause(self):
-        src=(ROOT/'teacher.py').read_text(encoding='utf8')
+        src=(ROOT/'tutorial'/'runtime'/'teacher.py').read_text(encoding='utf8')
         self.assertNotIn("'/usr/bin/afplay'",src);self.assertNotIn("'-o'",src)
-        self.assertIn('OVERVIEW_PAUSE=2.0',(ROOT/'__init__.py').read_text(encoding='utf8'))
+        self.assertIn('OVERVIEW_PAUSE=2.0',(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8'))

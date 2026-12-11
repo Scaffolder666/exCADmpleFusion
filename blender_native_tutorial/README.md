@@ -174,12 +174,15 @@ blender --background --factory-startup \
 
 ## 文件
 
-- `src/native_tutorial/__init__.py`：Blender Add-on、Viewport GPU Renderer、HUD integration、Playback Controls、隔离后台编译与缓存。
-- `src/native_tutorial/native_compiler.py`：真正执行 Blender 原生 `bpy.ops`，为操作生成多个采样点；一次仅修改后台场景。
-- `src/native_tutorial/compiler_cli.py`：后台 Blender 启动入口。
-- `src/native_tutorial/engine.py`：安全教程结构、播放调度、原生结果的可视化处理。
-- `src/native_tutorial/starter.py`：一个可直接用于 Blender 内置工具的真实拓扑练习底座。
-- `src/native_tutorial/lesson.json`：四个连贯的 Blender 原生操作及人工设计解释。
+- `src/native_tutorial/__init__.py`：Blender 扩展 metadata 和懒加载注册入口。
+- `src/native_tutorial/tutorial/runtime/blender_adapter.py`：Blender Viewport Renderer、HUD、Playback Controls 与事件协调；`runtime/compilation.py` 管理隔离后台编译和缓存。播放器和高层绘制仍需继续拆分。
+- `src/native_tutorial/tutorial/`：统一的教程加载 API、Phone Stand 内容、五类教学模块、播放运行时、可视化提示、原生编译器、教程生成代码和本地教程库。
+- `src/native_tutorial/tutorial/generation/`：模型读取、STEP 几何分解、关键几何测量、AI 教学内容合并和插图生成；UI 进程通过独立 worker 调用。
+- `src/native_tutorial/tutorial/compiler/native_compiler.py`：真正执行 Blender 原生 `bpy.ops`，为操作生成多个采样点；一次仅修改后台场景。
+- `src/native_tutorial/tutorial/compiler/compiler_cli.py`：后台 Blender 启动入口；根目录保留兼容转发文件。
+- `src/native_tutorial/tutorial/schema.py` 与 `timeline.py`：分别负责教程结构校验、时间线和步骤分组；`engine.py` 聚合导出两者，根目录 `engine.py` 保留兼容入口。
+- `src/native_tutorial/tutorial/content/phone_stand/starter.py`：Phone Stand 教程的可编辑起始网格。
+- `src/native_tutorial/tutorial/content/phone_stand/lesson.json`：Phone Stand 教程内容与步骤。
 - `tests/test_native_tutorial.py`：不依赖 Blender 的代码/结构/时间轴/输入安全单元测试。
 - `tests/blender_live_test.py`：只在 Blender 中运行的真实 `bpy.ops` 验证。
 
