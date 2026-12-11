@@ -6,12 +6,12 @@ does, so the teacher shows one, explains it, and then the learner does it:
 
   Add Cylinder   ->  Shift+A ▸ Mesh ▸ Cylinder  |  Radius, Depth  |  Rotation  |  Location
   Boolean        ->  Face ▸ Intersect (Boolean)  |  Operation in the Adjust panel
-  Scale (typed)  ->  S X <factor> Enter, one axis at a time
-  Move (typed)   ->  G X <distance> Enter, one axis at a time
+  Scale (dragged) ->  drag one colored axis handle at a time
+  Move (dragged)  ->  drag one colored axis arrow at a time
   Duplicate      ->  Shift+D, right-click (copy stays in place)  |  G X ...
 
-Values are given in Blender's own units (what the learner's Adjust panel and
-header show), with the printed size in mm where the lesson's scale is known.
+Exact values remain in the authored reference and read-only checks;
+participant prompts favor matching the visible teacher geometry.
 Each sub-action carries a check spec the player evaluates read-only on the
 learner's mesh (see __init__._sub_done).
 """
@@ -148,17 +148,16 @@ def sub_actions(step,mm=None):
                     'again':'Scale, in the toolbar.','you':'Click Scale in the toolbar on the left.',
                     'check':{'type':'tool','id':'builtin.scale'}})
         for i,(axis,letter) in enumerate(zip('XYZ','XYZ')):
-            factor=size[i]/2
-            f=_num(factor)
             colour=COLOUR[axis]
-            purpose={'X':'sets the notch width across the stand',
-                     'Y':'sets how far the notch reaches into the stand',
-                     'Z':'sets how far it passes through the base and lip'}[axis]
+            qualitative={'X':'cover the width of the cable opening',
+                          'Y':'reach into the stand far enough to open the route',
+                          'Z':'pass through the base and front lip'}[axis]
+            label={'X':'Set the cutter width', 'Y':'Set the cutter depth', 'Z':'Make the cutter tall enough'}[axis]
             out.append({'key':'scale_'+axis.lower(),'keycap':'S',
-                        'label':f'Drag the {colour} handle  ·  about {f}×','anchor':None,
-                        'say':f'I drag the {colour} handle until the box is about {f} times as {EXTENT[axis]}. This {purpose}.',
-                        'again':f'The {colour} handle, about {f} times.',
-                        'you':f'Drag the {colour} handle until it is about {f} times as {EXTENT[axis]}.',
+                        'label':label+' · match the outline','anchor':None,
+                        'say':f'I drag the {colour} handle until the box will {qualitative}.',
+                        'again':f'The {colour} handle, until it matches the outline.',
+                        'you':f'Drag the {colour} handle until the box will {qualitative}, matching the teacher’s outline.',
                         'check':{'type':'sel_axis_dim','axis':i,'value':size[i]}})
         if any(abs(c)>=1e-6 for c in center):
             out.append({'key':'move_tool','keycap':'','label':'Move  ·  in the toolbar','anchor':'tool:transform.translate',
@@ -167,13 +166,12 @@ def sub_actions(step,mm=None):
                         'check':{'type':'tool','id':'builtin.move'}})
         for i,axis in enumerate('XYZ'):
             if abs(center[i])<1e-6:continue
-            d=_num(abs(center[i]))+' m'     # the direction is said in words, no minus sign
             direction='toward the front' if axis=='Y' and center[i]<0 else ('up' if axis=='Z' and center[i]>0 else 'along '+axis)
             out.append({'key':'move_'+axis.lower(),'keycap':'G',
-                        'label':f'Drag the {COLOUR[axis]} arrow  ·  about {d}','anchor':None,
-                        'say':f'I drag the {COLOUR[axis]} arrow to slide the box about {d} {direction}, so it passes through the lip and base.',
-                        'again':f'The {COLOUR[axis]} arrow, about {d}.',
-                        'you':f'Drag the {COLOUR[axis]} arrow about {d} {direction}.',
+                        'label':f'Drag the {COLOUR[axis]} arrow {direction}','anchor':None,
+                        'say':f'I drag the {COLOUR[axis]} arrow {direction} until the cutter crosses the opening through the base and lip.',
+                        'again':f'The {COLOUR[axis]} arrow {direction}, until it matches the outline.',
+                        'you':f'Drag the {COLOUR[axis]} arrow {direction} until the cutter crosses the opening, matching the teacher’s outline.',
                         'check':{'type':'sel_axis_centre','axis':i,'value':center[i]}})
         out.append({'key':'boolean','keycap':'','label':'Face  ▸  Intersect (Boolean)','anchor':'Face',
                     'say':'One object, two parts. Select only the box; leave the stand unselected. Face ▸ Intersect (Boolean): Difference subtracts the box from the stand.',
@@ -214,18 +212,22 @@ def sub_actions(step,mm=None):
         return _tool_use(op,a)
     if op=='transform.resize' and a.get('value'):
         v=[float(x) for x in a['value']]
+        noun='base' if 'base' in str(step.get('title','')).lower() else 'shape'
+        def qualitative(axis,value):
+            return ({'X':'wider','Y':'deeper','Z':'taller'}[axis] if value>1 else
+                    {'X':'narrower','Y':'shallower','Z':'flatter'}[axis])
         if max(v)-min(v)<1e-6:
-            f=_num(v[0])
-            return [{'key':'scale','keycap':'','label':f'Drag the white circle  ·  about {f}×','anchor':None,
-                     'say':f'I drag the white circle around the handles to scale it evenly, to about {f} times its size, so the proportions stay.',
-                     'again':f'The white circle, about {f} times.','you':f'Drag the white circle until it is about {f} times its size.',
+            return [{'key':'scale','keycap':'','label':'Resize the shape to match the outline','anchor':None,
+                     'say':f'I drag the white circle to resize the {noun} evenly while keeping its proportions.',
+                     'again':f'The white circle, until it matches the outline.','you':f'Drag the white circle until the {noun} matches the teacher’s outline.',
                      'check':{'type':'axis_factor','axis':0,'value':v[0]}}]
         for i,(n,x) in enumerate(zip('XYZ',v)):
             if abs(x-1)<1e-6:continue
-            f=_num(x)
-            out.append({'key':'scale_'+n.lower(),'keycap':'','label':f'Drag the {COLOUR[n]} handle  ·  about {f}×','anchor':None,
-                        'say':f'One direction at a time: I drag the {COLOUR[n]} handle until it is about {f} times as {EXTENT[n]}.',
-                        'again':f'The {COLOUR[n]} handle, about {f} times.','you':f'Drag the {COLOUR[n]} handle until it is about {f} times as {EXTENT[n]}.',
+            adjective=qualitative(n,x)
+            out.append({'key':'scale_'+n.lower(),'keycap':'','label':f'Make the {noun} {adjective}','anchor':None,
+                        'say':f'One direction at a time: I drag the {COLOUR[n]} handle to make the {noun} {adjective}, matching the teacher’s outline.',
+                        'again':f'The {COLOUR[n]} handle, until the {noun} matches the outline.',
+                        'you':f'Drag the {COLOUR[n]} handle to make the {noun} {adjective}, matching the teacher’s outline.',
                         'check':{'type':'axis_factor','axis':i,'value':x}})
         return out
     return []
@@ -247,11 +249,10 @@ def _tool_use(op,a):
     it, then the learner's turn (user feedback 2026-12-10: "how do I pull it
     up? the plus handle?"). The drag counts when the step's result matches."""
     if op=='mesh.extrude_region_move':
-        d=_num(abs(float(a.get('distance',0))))+' m'
-        return [{'key':'use','keycap':'','label':f'Drag the yellow plus handle  ·  about {d}','anchor':None,
-                 'say':f'Now I use it. A yellow handle with a plus sign sits on the selected face. I drag the plus up: the face rises and new sides grow behind it. I let go at about {d}.',
-                 'again':f'I drag the yellow plus up, about {d}.',
-                 'you':f'Drag the yellow plus handle up, about {d}, then let go.','check':{'type':'match'}}]
+        return [{'key':'use','keycap':'','label':'Drag the yellow plus handle to match the outline','anchor':None,
+                 'say':'Now I use it. A yellow handle with a plus sign sits on the selected face. I drag the plus up: the face rises and new sides grow behind it. I stop when it reaches the teacher’s outline.',
+                 'again':'I drag the yellow plus up to the teacher’s outline.',
+                 'you':'Drag the yellow plus handle upward until the new wall matches the teacher’s outline, then let go.','check':{'type':'match'}}]
     if op=='mesh.loopcut_slide':
         w=_share(a.get('factor',.5))
         return [{'key':'use','keycap':'','label':'Point at a side edge  ·  click  ·  slide','anchor':None,
@@ -259,11 +260,11 @@ def _tool_use(op,a):
                  'again':'I point at a side edge, click, and slide the line into place.',
                  'you':'Point at a side edge until a yellow line goes around, then click, hold and slide it to the teacher’s line.','check':{'type':'match'}}]
     if op=='mesh.bevel':
-        o=_num(float(a.get('offset',0)))+' m';n=int(a.get('segments',1))
-        out=[{'key':'use','keycap':'','label':f'Drag the yellow handle  ·  about {o}','anchor':None,
-              'say':f'Now I use it. I drag the yellow handle, and the sharp edge becomes a flat strip. I let go when it is about {o} wide.',
-              'again':f'I drag the yellow handle, about {o}.',
-              'you':f'Drag the yellow handle until the strip is about {o} wide, then let go.','check':{'type':'changed'}}]
+        n=int(a.get('segments',1))
+        out=[{'key':'use','keycap':'','label':'Drag the yellow handle to round the edge','anchor':None,
+              'say':'Now I use it. I drag the yellow handle, and the sharp edge becomes a small rounded strip. I match it to the teacher’s edge.',
+              'again':'I drag the yellow handle to match the rounded edge.',
+              'you':'Drag the yellow handle until the edge matches the teacher’s rounded edge, then let go.','check':{'type':'changed'}}]
         if n>1:
             out.append({'key':'segments','keycap':'','fields':[('Segments',str(n))],'label':f'Adjust panel  ▸  Segments {n}','anchor':REDO_ANCHOR,
                         'say':f'One flat strip is not round yet. In the small panel at the bottom left I set Segments to {n}: more strips make a smoother curve.',
@@ -271,11 +272,10 @@ def _tool_use(op,a):
                         'you':f'Open the panel at the bottom left and set Segments to {n}.','check':{'type':'match'}})
         return out
     if op=='mesh.inset':
-        t=_num(float(a.get('thickness',0)))+' m'
-        return [{'key':'use','keycap':'','label':f'Drag the yellow circle inward  ·  about {t}','anchor':None,
-                 'say':f'Now I use it. I drag the yellow circle toward the middle of the face: a smaller face appears inside, with an even border. I let go when the border is about {t}.',
-                 'again':f'I drag the yellow circle inward, about {t}.',
-                 'you':f'Drag the yellow circle toward the middle until the border is about {t}, then let go.','check':{'type':'match'}}]
+        return [{'key':'use','keycap':'','label':'Drag the yellow circle inward to set the border','anchor':None,
+                 'say':'Now I use it. I drag the yellow circle toward the middle of the face: a smaller face appears inside, with an even border. I match the border to the teacher’s outline.',
+                 'again':'I drag the yellow circle inward to match the outline.',
+                 'you':'Drag the yellow circle inward until the border matches the teacher’s outline, then let go.','check':{'type':'match'}}]
     return []
 
 
@@ -283,12 +283,11 @@ def _axis_moves(value,mm,what):
     out=[]
     for i,(n,x) in enumerate(zip('XYZ',[float(v) for v in value])):
         if abs(x)<1e-6:continue
-        d=_num(abs(x))+' m';printed=_mm(abs(x),mm)
         way={'X':('right','left'),'Y':('back','toward the front'),'Z':('up','down')}[n][x<0]   # no minus signs in words
-        out.append({'key':'move_'+n.lower(),'keycap':'','label':f'Drag the {COLOUR[n]} arrow  ·  about {d}','anchor':None,
-                    'say':(f'I drag the {COLOUR[n]} arrow to move the {what} about {d} {way}'+
-                           (f'; that is {printed} on the print.' if printed else '.')),
-                    'again':f'The {COLOUR[n]} arrow, about {d}.','you':f'Drag the {COLOUR[n]} arrow about {d} {way}.',
+        out.append({'key':'move_'+n.lower(),'keycap':'','label':f'Drag the {COLOUR[n]} arrow {way}','anchor':None,
+                    'say':f'I drag the {COLOUR[n]} arrow to move the {what} {way}, matching the teacher’s position.',
+                    'again':f'The {COLOUR[n]} arrow {way}, until it matches the outline.',
+                    'you':f'Drag the {COLOUR[n]} arrow {way} until the {what} matches the teacher’s outline.',
                     'check':{'type':'axis_move','axis':i,'value':x}})
     return out
 

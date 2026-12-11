@@ -46,7 +46,8 @@ class AuthoredNativeTutorialTests(unittest.TestCase):
 
     def test_scale_reason_and_tool_are_introduced_once_each(self):
         step=next(s for s in self.spec['steps'] if s['id']=='base-scale')
-        self.assertIn('wide, low base',step['intro'])
+        self.assertIn('start by shaping the base',step['intro'])
+        self.assertNotIn('wide, low base',step['intro'])
         self.assertNotIn('Scale',step['intro'])
         self.assertIn('resize the base along each axis',step['tool_intro'])
         self.assertNotIn('Scale tool',step['tool_intro'])
@@ -68,7 +69,7 @@ class AuthoredNativeTutorialTests(unittest.TestCase):
         beats=[present_orientation(lesson,i) for i in range(8)]
         self.assertEqual([beat['visual_focus'] for beat in beats],[
             'whole_model','leaning_back','base','blender_interface','blender_view',
-            'blender_toolbar','blender_header','excam_panel'])
+            'blender_toolbar','blender_mode','excam_panel'])
         self.assertEqual([beat['guidance_type'] for beat in beats],[
             'design_task','design_reasoning','design_reasoning','interface_overview',
             'interface_function','interface_function','interface_function','teaching_layer_orientation'])
@@ -79,23 +80,34 @@ class AuthoredNativeTutorialTests(unittest.TestCase):
             'frame_interface_region','frame_interface_region','frame_interface_region','frame_interface_region'])
         self.assertEqual([beat['visual_cue']['kind'] for beat in beats],[
             'whole_model','geometry_focus','geometry_focus','workspace_overview',
-            'region_outline','region_outline','region_outline','region_outline'])
+            'region_outline','region_outline','control_focus','region_outline'])
         self.assertEqual([beat['visual_cue']['accent'] for beat in beats[1:]],['yellow']*7)
         self.assertTrue(all(beat['visual_cue']['dim_surroundings'] and beat['visual_cue']['arrow']
                             for beat in beats[1:3]))
         self.assertIn('Let’s design a phone stand',beats[0]['text'])
         self.assertEqual(orientation_greeting(lesson),beats[0]['text'])
         self.assertTrue(all(beat['text'] in orientation_overview_text(lesson) for beat in beats))
-        self.assertIn('back leans toward you',beats[1]['text'])
+        self.assertIn('lean the back toward you',beats[1]['text'])
         self.assertNotIn('base',beats[1]['text'].lower())
-        self.assertIn('broad, flat base',beats[2]['text'])
-        self.assertIn('stable footprint on the print bed',beats[2]['text'])
-        self.assertIn('To make those choices',beats[3]['text'])
-        self.assertIn('The 3D view is where we work',beats[3]['text'])
-        self.assertIn('Here in the 3D view',beats[4]['text'])
-        self.assertIn('This panel is EXCAMPLE',beats[7]['text'])
+        self.assertIn('base broad and low',beats[2]['text'])
+        self.assertIn('shape those parts in Blender',beats[3]['text'])
+        self.assertIn('This 3D view',beats[4]['text'])
+        self.assertIn('Object Mode',beats[6]['text'])
+        self.assertIn('Edit Mode',beats[6]['text'])
+        self.assertIn('EXCAMPLE, our teaching layer inside Blender',beats[7]['text'])
         self.assertNotIn('This is the back',beats[1]['text'])
         self.assertEqual([beat['index'] for beat in beats],list(range(8)))
+
+    def test_phone_stand_participant_instructions_are_visual_and_unambiguous(self):
+        by_id={step['id']:step for step in self.spec['steps']}
+        self.assertEqual(by_id['base-scale']['select'],'all_faces')
+        self.assertIn('every face',by_id['base-scale']['select_say'])
+        self.assertIn('turn orange',by_id['base-scale']['select_say'])
+        self.assertNotIn('1.65',by_id['base-scale']['how'])
+        self.assertEqual(by_id['cable-notch']['select'],'keep')
+        self.assertIn('only the cutter',by_id['cable-notch']['selection_why'])
+        self.assertIn('four top edges',by_id['back-bevel']['select_say'])
+        self.assertIn('Adjust Last Operation panel',by_id['back-bevel']['how'])
 
     def test_loop_cut_step(self):
         # Ctrl+R on the side edges (2026-12-08): validated, hover-picked, shown with its slide factor.

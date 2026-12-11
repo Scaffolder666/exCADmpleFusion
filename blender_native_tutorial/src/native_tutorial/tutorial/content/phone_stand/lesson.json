@@ -22,7 +22,7 @@
       "duration": 8,
       "why": "A wide, low footprint spreads the phone's load across the build plate and helps resist tipping. Stability still depends on the phone, material and print setup.",
       "why_source": "authored-example",
-      "how": "Press A. Scale X to 1.65, Y to 1.15, and Z to 0.12: press S, then the axis key, type the value, and press Enter for each axis.",
+      "how": "Drag the colored Scale handles to match the teacher’s broad, low base; use the purple outline as a visual guide.",
       "teaching": {
         "emphasis": "key",
         "focus": "detail"
@@ -31,9 +31,9 @@
       "tool_why": "Scale sets the base footprint and thickness independently along Blender's X, Y and Z axes.",
       "selection_why": "Select the cube's faces so the whole starting shape becomes the base.",
       "tip": "Change X or Y to fit your phone; check stability with the actual device.",
-      "intro": "So the stand won’t tip over, it needs a wide, low base, like this.",
+      "intro": "Let’s start by shaping the base.",
       "tool_intro": "It lets me resize the base along each axis.",
-      "select_say": "To change the whole cube, I select all of it. Everything turns orange."
+      "select_say": "I select every face of the starting cube; the faces we can change turn orange."
     },
     {
       "id": "back-cut",
@@ -130,7 +130,7 @@
       "why_source": "authored-example",
       "tool_why": "Extrude grows a wall from the base, keeping both regions in one continuous mesh.",
       "selection_why": "Select only the rear top face; the front face stays down as the phone's base.",
-      "how": "Select the rear top face. Press E, then Z, type 2.4 and press Enter to raise the support.",
+      "how": "Choose the rear top face, then drag the yellow Extrude handle upward to match the teacher’s back support.",
       "teaching": {
         "emphasis": "key",
         "focus": "detail"
@@ -161,7 +161,7 @@
       "why_source": "authored-example",
       "tool_why": "Move changes the selected top face while the connected wall remains attached to the base.",
       "selection_why": "Select the support's top face so its foot and the base stay fixed.",
-      "how": "Select the top face. Press G, then Y, type 0.32 and press Enter to move it toward the back.",
+      "how": "Choose the top face and drag it slightly toward the back until the support leans like the teacher’s.",
       "teaching": {
         "emphasis": "key",
         "focus": "detail"
@@ -198,7 +198,7 @@
       "group": "edge",
       "intro": "The top edge of the wall is sharp where your hand and phone touch it. Let’s round it, like this.",
       "tool_intro": "Bevel turns a sharp edge into a rounded one.",
-      "select_say": "I click one edge, then hold Shift and click the others."
+      "select_say": "I select the four top edges that touch the phone; the base edges stay square."
     },
     {
       "id": "lip-inset",
@@ -216,7 +216,7 @@
       "why_source": "authored-example",
       "tool_why": "Inset makes an even border inside the selected face.",
       "selection_why": "Select the front top face where the phone rests; the inset sets the lip's footprint.",
-      "how": "With the front top face selected, press I, type 0.18 and press Enter.",
+      "how": "Drag inward until a narrow, even border remains around the selected front face.",
       "teaching": {
         "emphasis": "key",
         "focus": "detail"
@@ -243,7 +243,7 @@
       "why_source": "authored-example",
       "tool_why": "Extrude grows the inset face into a continuous retaining wall.",
       "selection_why": "Select the inset front face, not the larger base or rear support.",
-      "how": "Press E, then Z, type 0.38 and press Enter to raise the lip.",
+      "how": "Raise the small inner face just enough to make a low lip, matching the teacher’s outline.",
       "teaching": {
         "emphasis": "key",
         "focus": "detail"
@@ -261,7 +261,7 @@
       "tool": "Intersect (Boolean)",
       "shortcut": "",
       "mode": "EDIT_MESH",
-      "select": "all_faces",
+      "select": "keep",
       "args": {
         "cutter_center": [
           0,
@@ -279,8 +279,8 @@
       "why": "The cutter opens the route through the front and down to the bed. This avoids a closed roof that may sag or need support; check width and clearance against the real cable plug.",
       "why_source": "authored-example",
       "tool_why": "Difference subtracts a separate box-shaped cutter from the stand.",
-      "selection_why": "Add the cutter as a separate mesh part, scale and place it through the front of the base and lip, then select Face > Intersect (Boolean).",
-      "how": "In Edit Mode add a cube with Shift+A > Mesh > Cube. Scale X to 0.25, Y to 0.35 and Z to 0.6. Move it to Y -0.95 and Z 0.3. With the cutter selected, choose Face > Intersect (Boolean) and use Difference.",
+      "selection_why": "The cutter is a separate loose mesh part inside the stand object. Keep the stand unselected, then select only the cutter for Difference.",
+      "how": "In Edit Mode, add a cube as a separate mesh part in this object. Shape and place it to cross the front opening and reach through the base and lip, following the teacher’s outline. Select only the cutter, then choose Face > Intersect (Boolean) > Difference.",
       "teaching": {
         "emphasis": "key",
         "focus": "detail"

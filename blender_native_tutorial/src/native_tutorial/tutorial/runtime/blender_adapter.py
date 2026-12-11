@@ -579,9 +579,14 @@ def _draw_hud():
     try:
         hud.dpi=_dpi()
         hud.draw(ctx.region.width,ctx.region.height,state,_rect,_font,_measure,_rrect,_hud_icon,_draw_thumbnail)
-        if S.get('overview_active') and S.get('orientation_focus')=='excam_panel':
+        if S.get('overview_active'):
             panel,_,_=hud.layout(ctx.region.width,ctx.region.height,state)
-            _draw_focus_frame(panel,FOCUS_YELLOW)
+            if S.get('orientation_focus')=='excam_panel':
+                _draw_focus_frame(panel,FOCUS_YELLOW)
+            elif S.get('orientation_focus') in ('blender_view','blender_toolbar','blender_header',
+                                                'blender_interface','blender_mode','blender_select_modes'):
+                # Keep the panel readable while another Blender region is introduced.
+                _dim_rect(panel, .12)
     finally:
         gpu.state.blend_set('NONE')
 
@@ -592,6 +597,13 @@ def _draw_focus_frame(rect,color):
     x,y,w,h=rect;b=3*_dpi();c=tuple(color[:3])+(1.,)
     for xx,yy,ww,hh in ((x,y+h-b,w,b),(x,y,w,b),(x,y,b,h),(x+w-b,y,b,h)):
         _rect(xx,yy,ww,hh,c)
+
+
+def _dim_rect(rect,amount=.12):
+    """Apply a light local tint without obscuring the panel's text."""
+    if not rect:return
+    x,y,w,h=rect
+    _rect(x,y,w,h,(.02,.03,.05,max(0.,min(.18,float(amount)))))
 
 
 def _draw_orientation_view_frame():
@@ -622,6 +634,21 @@ def _draw_orientation_arrow():
         y=ctx.region.height*.56
         _arrow(56*k,y,4*k,y,k,color)
         return
+    if focus in ('blender_mode','blender_select_modes'):
+        # These controls live in the header; selection buttons appear in Edit Mode.
+        anchor='mode' if focus=='blender_mode' else 'selectmode'
+        x=_header_control_x(ctx,anchor)
+        if x is None:x=ctx.region.width*.55
+        _arrow(x,ctx.region.height-54*k,x,ctx.region.height-4*k,k,color)
+        return
+    if focus=='excam_panel':
+        try:
+            panel,_,_=S['hud'].layout(ctx.region.width,ctx.region.height,_hud_state())
+            x,y,w,h=panel
+            cy=y+h*.5
+            _arrow(x-74*k,cy,x-8*k,cy,k,color)
+        except Exception:pass
+        return
     if not (S.get('orientation_visual_cue',{}).get('arrow') and S.get('orientation_point')):return
     point=location_3d_to_region_2d(
         ctx.region,ctx.space_data.region_3d,Vector(_reference_point(S['orientation_point'])))
@@ -634,8 +661,9 @@ def _draw_orientation_arrow():
 
 def _opening_ui_region():
     """The Blender region currently introduced, independent of the model cue."""
-    return {'blender_view':'WINDOW', 'blender_toolbar':'TOOLS',
-            'blender_header':'HEADER', 'excam_panel':'WINDOW'}.get(
+    return {'blender_interface':'WINDOW','blender_view':'WINDOW', 'blender_toolbar':'TOOLS',
+            'blender_header':'HEADER', 'blender_mode':'HEADER',
+            'blender_select_modes':'HEADER', 'excam_panel':'WINDOW'}.get(
                 S.get('orientation_focus')) if S.get('overview_active') else None
 
 
@@ -643,7 +671,7 @@ def _draw_opening_window_spotlight():
     """Dim the non-target 3D workspace before redrawing the EXCAMPLE panel."""
     focus=S.get('orientation_focus')
     if not (S.get('overview_active') and focus in
-            ('blender_toolbar','blender_header','excam_panel')):
+            ('blender_toolbar','blender_header','blender_mode','blender_select_modes','excam_panel')):
         return
     ctx=bpy.context
     if not ctx.region or ctx.region.type!='WINDOW':return
@@ -653,7 +681,7 @@ def _draw_opening_window_spotlight():
             panel,_,_=S['hud'].layout(ctx.region.width,ctx.region.height,_hud_state())
             hole=panel
         except Exception:pass
-    _dim_except(ctx.region.width,ctx.region.height,hole)
+    _dim_except(ctx.region.width,ctx.region.height,hole,OPENING_DIM)
 
 
 def _control_point(ctx,target,mode=None):
@@ -709,17 +737,22 @@ def _handle_drag(ctx,project,step,sub,lt):
     scale=spec['type'] in ('axis_factor','sel_axis_dim')
     if scale:
         f=float(spec['value']) if spec['type']=='axis_factor' else float(spec['value'])/2   # from Blender's 2 m cube
-        goal=c+d*L*max(.25,min(3.,f));what=f'about {_num_text(f)}×'
+        goal=c+d*L*max(.25,min(3.,f))
+        what=('reduce it along ' if f<1 else 'expand it along ')+"XYZ"[i]
     else:
         moved=float(spec['value'])-(c3[i] if spec['type']=='sel_axis_centre' else 0.)
         b=project([c3[j]+e[j]*moved for j in range(3)])
         off=(b-c) if b is not None else d*30*k
         if off.length<30*k:off=d*(30*k if moved>=0 else -30*k)
-        goal=grab+off;what='about '+blender_look._len(round(abs(moved),2),'g')
+        goal=grab+off
+        if spec.get('type')=='sel_axis_centre':
+            what='toward the front' if i==1 and moved<0 else ('toward the back' if i==1 else 'up' if i==2 and moved>0 else 'into position')
+        else:
+            what={'X':'to the right','Y':'to the back','Z':'up'}["XYZ"[i]] if moved>=0 else {'X':'to the left','Y':'toward the front','Z':'down'}["XYZ"[i]]
     col=AXIS_RGBA[i];name='XYZ'[i]
     if lt<.25:pos=c+Vector((40*k,-40*k));pos=pos.lerp(grab,lt/.25)
     else:pos=grab.lerp(goal,min(1.,(lt-.25)/.6))
-    return pos,grab,f'Drag the {"red" if i==0 else "green" if i==1 else "blue"} {"handle" if scale else "arrow"} ({name})  ·  {what}',col
+    return pos,grab,f'Drag the {"red" if i==0 else "green" if i==1 else "blue"} {"handle" if scale else "arrow"} ({name}) · {what}',col
 
 
 def _num_text(x):
@@ -1385,7 +1418,7 @@ def _action_explain(step,action,first):
     said=str(step.get('select_say') or '').strip()
     if said:return said
     if step.get('select') in ('all_faces','all_edges','all_verts'):
-        return 'I select all of it, so the whole shape changes. Everything turns orange.'
+        return 'I select every face of the starting cube; the faces we can change turn orange.'
     t=_selection_logic().selection_target(step)
     kind=t['kind'] if t else 'parts';one=kind[:-1];n=len(t['mids']) if t else 1
     return 'I click the '+one+' that changes'+(', then hold Shift and click the others.' if n>1 else '.')
@@ -1410,7 +1443,8 @@ def _you_do(step,action):
         if not _ui_exact('selectmode'):   # no shortcut fallback (user 2026-12-10): say where the buttons are
             return 'click the '+label+' button: the three small buttons at the top, next to the Edit Mode menu'
         return 'click the '+label+' button at the top'
-    if step.get('select') in ('all_faces','all_edges','all_verts'):return 'select everything: Select, then All, in the menu at the top'
+    if step.get('select')=='all_faces':return 'select every face; check that the whole mesh turns orange'
+    if step.get('select') in ('all_edges','all_verts'):return 'select every '+('edge' if step.get('select')=='all_edges' else 'vertex')+'; check that the whole mesh turns orange'
     t=_selection_logic().selection_target(step)
     kind=t['kind'] if t else 'parts';one=kind[:-1];n=len(t['mids']) if t else 1
     return 'click the flashing '+one+(', then hold Shift and click the others' if n>1 else '')
@@ -2230,6 +2264,7 @@ def _ring(x,y,w,h,k,color=(1.,.78,.05,1.)):
 # (user feedback 2026-12-08: "while I operate, light it up"); the yellow frame
 # and the arrow stay.
 DIM=(0.,0.,0.,.68)
+OPENING_DIM=(0.,0.,0.,.18)
 
 
 def _spotlight_on():
@@ -2248,14 +2283,14 @@ def _dim_on():
     return _spotlight_on() and not _learner_operating()
 
 
-def _dim_except(w,h,hole):
+def _dim_except(w,h,hole,color=DIM):
     """Darken a region except `hole` = (x, y, w, h) in region pixels, or all of it."""
     gpu.state.blend_set('ALPHA')
     try:
-        if not hole:_rect(0,0,w,h,DIM);return
+        if not hole:_rect(0,0,w,h,color);return
         x,y,hw,hh=hole
-        _rect(0,0,w,max(0.,y),DIM);_rect(0,y+hh,w,max(0.,h-y-hh),DIM)
-        _rect(0,y,max(0.,x),hh,DIM);_rect(x+hw,y,max(0.,w-x-hw),hh,DIM)
+        _rect(0,0,w,max(0.,y),color);_rect(0,y+hh,w,max(0.,h-y-hh),color)
+        _rect(0,y,max(0.,x),hh,color);_rect(x+hw,y,max(0.,w-x-hw),hh,color)
     finally:gpu.state.blend_set('NONE')
 
 
@@ -2363,14 +2398,13 @@ def _draw_real_ui():
     if S.get('overview_active'):
         focus=S.get('orientation_focus')
         expected=_opening_ui_region()
-        if focus=='blender_interface':return  # one viewport frame gives a quiet workspace overview
         if expected is None:return
         if region.type==expected:
-            if focus in ('blender_toolbar','blender_header') and region.width>1 and region.height>1:
+            if focus in ('blender_toolbar','blender_header','blender_mode','blender_select_modes') and region.width>1 and region.height>1:
                 k=_dpi();_draw_focus_frame((2*k,2*k,region.width-4*k,region.height-4*k),FOCUS_YELLOW)
                 S['real_ui_redraw']=True
         elif region.width>1 and region.height>1:
-            _dim_except(region.width,region.height,None)
+            _dim_except(region.width,region.height,None,OPENING_DIM)
             S['real_ui_redraw']=True
         return
     target=_focus_ui()

@@ -595,7 +595,7 @@ class TeacherColourTests(unittest.TestCase):
         self.assertIn("GEOMETRY_FOCUS_FILL=(.87,.72,1.,.34)",src)
         self.assertIn("GEOMETRY_FOCUS_EDGE=(.91,.78,1.,.92)",src)
         self.assertIn("FOCUS_ARROW=(1.,.78,.05,1.)",src)
-        self.assertNotIn('OPENING_DIM',src)
+        self.assertIn("OPENING_DIM=(0.,0.,0.,.18)",src)
         self.assertNotIn("_draw_shaded(mesh,theme['solid'],theme['light'],_trace_alpha())",src)
 
 
@@ -650,11 +650,13 @@ class VoicePaceTests(unittest.TestCase):
         self.assertIn("S.get('orientation_started')!=index",src)
         self.assertIn("S['orientation_focus']=focus",src)
         self.assertIn("if S.get('overview_active') and S.get('orientation_triangles')",src)
-        self.assertIn("if S.get('overview_active') and S.get('orientation_focus')=='excam_panel'",src)
+        self.assertIn("focus in\n            ('blender_toolbar','blender_header','blender_mode','blender_select_modes','excam_panel')",src)
         self.assertIn("'blender_toolbar':'TOOLS'",src)
         self.assertIn("'blender_header':'HEADER'",src)
+        self.assertIn("'blender_mode':'HEADER'",src)
         self.assertIn("'excam_panel':'WINDOW'",src)
-        self.assertIn("if focus=='blender_interface':return",src)
+        self.assertIn("OPENING_DIM=(0.,0.,0.,.18)",src)
+        self.assertIn("_dim_except(ctx.region.width,ctx.region.height,hole,OPENING_DIM)",src)
         self.assertIn('_draw_opening_window_spotlight()',src)
         self.assertIn("if focus not in ('leaning_back','base')",src)
         self.assertIn('_dim_except(region.width,region.height,None)',src)
@@ -665,13 +667,15 @@ class VoicePaceTests(unittest.TestCase):
         arrow=fns['_draw_orientation_arrow']
         self.assertIn("focus == 'blender_header'",arrow)
         self.assertIn("focus == 'blender_toolbar'",arrow)
+        self.assertIn("focus in ('blender_mode', 'blender_select_modes')",arrow)
+        self.assertIn("if focus == 'excam_panel'",arrow)
         self.assertIn('_arrow(x, ctx.region.height - 54 * k, x, ctx.region.height - 4 * k',arrow)
         self.assertIn('_arrow(56 * k, y, 4 * k, y',arrow)
         self.assertIn("_draw_shaded(mesh,TEACHER_SOLID,theme['light'],_trace_alpha())",src)
         self.assertIn("GEOMETRY_FOCUS_FILL=(.87,.72,1.,.34)",src)
         self.assertIn("FOCUS_ARROW=(1.,.78,.05,1.)",src)
         self.assertIn("FOCUS_ARROW[0],FOCUS_ARROW[1],FOCUS_ARROW[2]",src)
-        self.assertNotIn('OPENING_DIM',src)
+        self.assertIn("OPENING_DIM=(0.,0.,0.,.18)",src)
 
     def test_start_base_prompt_is_conversational(self):
         src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')

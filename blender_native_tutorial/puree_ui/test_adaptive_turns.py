@@ -285,15 +285,20 @@ class SayWhatFirstTests(unittest.TestCase):
         self.assertIn('_step_intro_text(i)',self.fn['_step_intro'])       # the step's reason first (script review 2026-12-10)
     def test_greeting_before_the_overview(self):
         import runpy;eng=runpy.run_path(str(ROOT/'engine.py'))
-        self.assertEqual(eng['overview_text']({'title':'Phone Stand','overview':'We start from the cube.','steps':[]}),
-                         'Hi everyone! Today, let’s design a phone stand. This tutorial is part of EXCAMPLE, the teaching layer inside Blender. Blender is the 3D workspace; EXCAMPLE guides the modeling steps and explains the design choices. We start from the cube.')
-        self.assertTrue(eng['greeting']({'title':'Enclosure'}).endswith('design an enclosure.'))
+        text=eng['overview_text']({'title':'Phone Stand','overview':'We start from the cube.','steps':[]})
+        self.assertTrue(text.startswith('Let’s design a phone stand'))
+        self.assertIn('We’ll lean the back toward you',text)
+        self.assertIn('We’ll keep the base broad and low',text)
+        self.assertIn('Let’s see how we can shape those parts in Blender',text)
+        self.assertIn('EXCAMPLE, our teaching layer inside Blender',text)
+        self.assertEqual(eng['greeting']({'title':'Enclosure'}),
+                         'We’ll explore the design choices behind this model.')
     def test_plain_direct_instructions(self):
         body=self.fn['_you_do']
         # Script review 2026-12-10: the mouse, plain words, no key lists, no 'Your turn'.
         self.assertIn("'switch to Edit Mode in the menu at the top left'",body)
         self.assertIn("' in the toolbar on the left'",body)
-        self.assertIn("'select everything: Select, then All, in the menu at the top'",body)
+        self.assertIn("'select every face; check that the whole mesh turns orange'",body)
         self.assertNotIn('Your turn',self.fn['_you_line'])
     def test_each_step_is_announced_before_it_is_shown(self):
         body=self.fn['_step_intro']
@@ -414,9 +419,12 @@ class OperationActionTests(unittest.TestCase):
     def test_typed_scale_and_move_one_axis_at_a_time(self):
         f=[{'vertices':[(0,0,0),(1,1,1)],'faces':[]}]
         sc=OPS['sub_actions']({'operator':'transform.resize','args':{'value':[2,1,.5]},'frames':f})
-        self.assertEqual([s['key'] for s in sc],['scale_x','scale_z']);self.assertEqual(sc[0]['label'],'Drag the red handle  ·  about 2×')
+        self.assertEqual([s['key'] for s in sc],['scale_x','scale_z'])
+        self.assertEqual(sc[0]['label'],'Make the shape wider')
+        self.assertNotIn('2×',sc[0]['label']+' '+sc[0]['say']+' '+sc[0]['you'])
         mv=OPS['sub_actions']({'operator':'transform.translate','args':{'value':[0,0,.3]},'frames':f})
-        self.assertEqual([s['label'] for s in mv],['Drag the blue arrow  ·  about 0.3 m'])
+        self.assertEqual([s['label'] for s in mv],['Drag the blue arrow up'])
+        self.assertNotIn('0.3 m',mv[0]['label']+' '+mv[0]['say']+' '+mv[0]['you'])
         du=OPS['sub_actions']({'operator':'mesh.duplicate_move','args':{'value':[1,0,0]},'frames':f})
         self.assertEqual([s['key'] for s in du],['duplicate','move_x'])
     def test_rough_drags_count(self):
@@ -438,9 +446,11 @@ class OperationActionTests(unittest.TestCase):
             subs=OPS['sub_actions']({'operator':op,'args':{},'frames':f})
             self.assertEqual([x['key'] for x in subs],['use'],op);self.assertTrue(subs[0]['say'].startswith('Now I use it.'))
         ex=OPS['sub_actions']({'operator':'mesh.extrude_region_move','args':{'distance':2.4},'frames':f})[0]
-        self.assertIn('yellow handle with a plus',ex['say']);self.assertIn('about 2.4 m',ex['you'])
+        self.assertIn('yellow handle with a plus',ex['say']);self.assertIn('matches the teacher’s outline',ex['you'])
+        self.assertNotIn('2.4 m',ex['you'])
         bv=OPS['sub_actions']({'operator':'mesh.bevel','args':{'offset':.08,'segments':4},'frames':f})
         self.assertEqual([x['key'] for x in bv],['use','segments']);self.assertEqual(bv[1]['fields'],[('Segments','4')])
+        self.assertIn('teacher’s rounded edge',bv[0]['you'])
         self.assertIn('two thirds',OPS['sub_actions']({'operator':'mesh.loopcut_slide','args':{'factor':.652},'frames':f})[0]['say'])
     def test_select_mode_is_said_even_when_on(self):
         src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
@@ -478,7 +488,7 @@ class TeacherFirstSourceTests(unittest.TestCase):
         self.assertIn("text_override=turn['you']",self.fn['_action_tick'])
     def test_card_and_spotlight_follow_the_phase(self):
         self.assertNotIn("'Watch' if turn.get('phase') == 'show' else ''",self.fn['_draw_turn_card'])
-        self.assertIn("turn.get('phase')=='show'",self.fn['_draw_turn_card'])
+        self.assertIn("turn.get('phase') != 'show'",self.fn['_draw_turn_card'])
         self.assertIn('TEACHER_SOLID',self.fn['_draw_turn_card'])
         self.assertIn("get('phase') == 'show'",self.fn['_spotlight_on'])
     def test_explanations_in_the_teachers_voice(self):
@@ -534,8 +544,9 @@ class MouseTeachingTests(unittest.TestCase):
         """User 2026-12-10: two sets of arrows (yellow + blue) at the toolbar.
         While the learner's turn is open only its yellow arrow points there."""
         self.assertIn("not turn.get('ok_at')",self.fn['_turn_points_at_ui'])
-        card=[s for n,s in self.fn.items() if '_arrow(sx,sy,ax,ay,k,ACCENT)' in s]
-        self.assertEqual(len(card),1);self.assertIn('and not _turn_points_at_ui():',card[0])
+        card=self.fn['_draw_turn_card']
+        self.assertIn('point=_focus_point_in_view(ctx) if not ok and _spotlight_on() else None',card)
+        self.assertIn('_arrow(x+24*k,y+h,point[0]+6*k',card)
     def test_select_then_tool(self):
         src=(ROOT/'tutorial'/'runtime'/'teacher.py').read_text(encoding='utf8')
         self.assertIn('def tool_after_select(step):',src)
