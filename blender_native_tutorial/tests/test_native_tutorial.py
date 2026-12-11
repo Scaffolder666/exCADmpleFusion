@@ -58,6 +58,17 @@ class AuthoredNativeTutorialTests(unittest.TestCase):
         beats=[present_orientation(lesson,i) for i in range(7)]
         self.assertEqual([beat['focus']['anchor'] for beat in beats],[
             'model','back','base','blender_view','blender_toolbar','blender_header','excam_panel'])
+        self.assertEqual([beat['guidance_type'] for beat in beats],[
+            'design_choice','design_choice','design_choice','workspace_orientation',
+            'interface_orientation','interface_orientation','teaching_layer_orientation'])
+        self.assertTrue(all(beat['participation']=='WATCH' for beat in beats))
+        self.assertTrue(all(beat['learner_action']=='watch' for beat in beats))
+        self.assertEqual([beat['teacher_action'] for beat in beats],[
+            'frame_model','focus_geometry','focus_geometry','frame_workspace',
+            'point_to_interface','point_to_interface','point_to_interface'])
+        self.assertEqual([beat['visual'] for beat in beats],[
+            'whole_model','highlight_geometry','highlight_geometry','outline_viewport',
+            'outline_toolbar','outline_header','outline_excam_panel'])
         self.assertIn('leans slightly so the screen faces you',beats[1]['text'])
         self.assertNotIn('base',beats[1]['text'].lower())
         self.assertIn('wide and low',beats[2]['text'])
