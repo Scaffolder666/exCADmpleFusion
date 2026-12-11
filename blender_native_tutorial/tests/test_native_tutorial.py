@@ -23,7 +23,10 @@ starter=load_pure('starter')
 hud=load_pure('viewport_hud')
 sys.path.insert(0,str(ROOT/'src'))
 from native_tutorial.tutorial.modules.design_goal import turn_context
-from native_tutorial.tutorial.modules.orientation import present as present_orientation
+from native_tutorial.tutorial.modules.orientation import (
+    present as present_orientation, greeting as orientation_greeting,
+    overview_text as orientation_overview_text,
+)
 
 
 class AuthoredNativeTutorialTests(unittest.TestCase):
@@ -69,6 +72,8 @@ class AuthoredNativeTutorialTests(unittest.TestCase):
         self.assertEqual([beat['visual'] for beat in beats],[
             'whole_model','highlight_geometry','highlight_geometry','outline_viewport',
             'outline_toolbar','outline_header','outline_excam_panel'])
+        self.assertEqual(orientation_greeting(lesson),beats[0]['text'])
+        self.assertTrue(all(beat['text'] in orientation_overview_text(lesson) for beat in beats))
         self.assertIn('leans slightly so the screen faces you',beats[1]['text'])
         self.assertNotIn('base',beats[1]['text'].lower())
         self.assertIn('wide and low',beats[2]['text'])

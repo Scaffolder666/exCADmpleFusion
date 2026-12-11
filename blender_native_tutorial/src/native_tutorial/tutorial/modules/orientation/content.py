@@ -48,3 +48,13 @@ def opening_beats(lesson):
     if not text:
         text = 'We’ll explore the design choices behind this model.'
     return [_watch_beat('design_choice', text, 'model', 'frame_model', 'whole_model')]
+
+
+def greeting(lesson):
+    """Compatibility entry point for callers that still request one greeting."""
+    return opening_beats(lesson)[0]['speech']
+
+
+def overview_text(lesson, design_decisions=None):
+    """Compatibility entry point; live playback uses the separate beats."""
+    return ' '.join(beat['speech'] for beat in opening_beats(lesson))
