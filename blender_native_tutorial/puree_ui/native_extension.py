@@ -3,6 +3,7 @@ import bpy
 import sys
 import subprocess
 import json
+from importlib import import_module
 from pathlib import Path
 from . import native_tutorial as backend, studio_store, studio_jobs, model_readers
 bl_info={'name':'EXCAMPLE Native','version':(1,16,1),'blender':(4,2,0),'category':'3D View'}
@@ -104,7 +105,10 @@ def _open_player(context,ident):
     if backend.S['worker'] is not None:raise RuntimeError('Wait for the current tutorial to finish loading.')
     backend.load_lesson(entry['lesson'])
     backend.TEACHER.leave()
-    backend.TOUR=backend.guidance.Tour(studio_store.guide_seen(ident))
+    # The player's own module holds TOUR; the root package is a lazy facade, so
+    # assigning backend.TOUR would only shadow it there (seen Next stops lost).
+    runtime=import_module('.tutorial.runtime.blender_adapter',backend.__name__)
+    runtime.TOUR=runtime.guidance.Tour(studio_store.guide_seen(ident))
     backend.S['guide_save']=lambda key:studio_store.guide_ack(ident,key)
     backend.S['studio_mode']=False
     backend.S['studio_player']=True

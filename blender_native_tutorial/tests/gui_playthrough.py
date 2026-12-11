@@ -130,7 +130,7 @@ def step():
                 log('start turn prompts:', st['seen'])
                 if nt._base_kind() == 'plane' and 'start_add' not in st['seen']:return finish(False, 'start turn never asked for the plane')
                 # 2026-12-10 (user): a cube lesson starts from Blender's default cube, no delete/add.
-                if nt._base_kind() == 'cube' and S.get('start_uids') and set(st['seen']) != {'match'}:
+                if nt._base_kind() == 'cube' and S.get('start_uids') and set(st['seen'])-{'waiting'} != {'match'}:   # 'waiting' is only the state before the first check
                     return finish(False, 'start turn asked to rebuild the default cube: '+str(st['seen']))
                 log('start explain:', turn.get('explain'))
                 nt._hud_action(bpy.context, area, region, 'TURN_SKIP', None);state['started'] = True;return .3

@@ -309,3 +309,20 @@ Files changed and why:
 Regression tests run / outcomes: unit 238 passed, 1 skipped; standalone test files pass; GUI playthrough PASS; screenshots checked (Bevel tool: one yellow arrow on your turn, the hand alone while watching).
 
 Desktop checks remaining: confirm on the Mac that no second arrow appears in other turns (mode menu, select mode, Add menu).
+
+## Change report: Verification of the module refactor (2026-12-11)
+
+Request: verify the user's refactor commit 6e4ec8b ("Refactor EXCAMPLE tutorial modules and fix guidance").
+
+Target feature IDs: F16 (local first-visit Next). No other behaviour changed.
+
+Finding: `puree_ui/native_extension.py` set `backend.TOUR=...` when opening a tutorial. After the refactor `backend` is the lazy root facade, so this only added a shadow attribute there; the player kept its own empty `TOUR` in `tutorial/runtime/blender_adapter.py`. Effect: Next stops already acknowledged were asked again on every opening, and anything reading `native_tutorial.TOUR` (the GUI playthrough) saw no stop while the player waited on one, so the GUI test hung at step 0.
+
+Files changed and why:
+- `puree_ui/native_extension.py`: set `TOUR` on the runtime adapter module (`tutorial.runtime.blender_adapter`).
+- `puree_ui/test_guidance.py`: `FacadeStateTests` — the Studio never rebinds an attribute of `backend` (fails without the fix).
+- `tests/gui_playthrough.py`: the start turn's initial `'waiting'` state (before its first check) is not counted as a request to rebuild the cube.
+
+Regression tests run / outcomes: unit 239 passed, 1 skipped; each `puree_ui/test_*.py` standalone passes; `build_native.py --install` passes (packaged backend verified); GUI playthrough PASS (before the fix: timeout at (0, TOOL) in 3 of 3 runs; eb97849 in the same container passed step 0); learner-scene writes (`bpy.ops`, `mode_set`, tool/selection setters) are identical before and after the refactor; screenshots checked (Bevel tool turn: one arrow; Boolean turn).
+
+Desktop checks remaining: on the Mac, open the Phone Stand twice and confirm the Next stops seen the first time are not asked again; the longer Boolean card text is cut after three lines ("Difference subtracts the box from…").

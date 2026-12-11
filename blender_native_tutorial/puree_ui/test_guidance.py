@@ -30,4 +30,17 @@ class GuidanceTests(unittest.TestCase):
         t=Tour()
         self.assertIsNone(t.check(P,D,False))
         self.assertEqual(t.check({'index':0,'stage':'SELECT'},D,False),'support:intro')
+class FacadeStateTests(unittest.TestCase):
+    """2026-12-11 refactor: the root native_tutorial package is a lazy facade.
+    Rebinding backend.TOUR there shadowed the player's TOUR, so seen Next stops
+    were forgotten and the player waited on a stop nobody could see."""
+    def test_studio_never_rebinds_backend_globals(self):
+        import ast
+        src=(Path(__file__).resolve().parent/'native_extension.py').read_text(encoding='utf8')
+        bad=[ast.unparse(t) for n in ast.walk(ast.parse(src)) if isinstance(n,(ast.Assign,ast.AugAssign,ast.AnnAssign))
+             for t in (n.targets if isinstance(n,ast.Assign) else [n.target])
+             if isinstance(t,ast.Attribute) and isinstance(t.value,ast.Name) and t.value.id=='backend']
+        self.assertEqual(bad,[])
+        self.assertIn("runtime.TOUR=runtime.guidance.Tour(studio_store.guide_seen(ident))",src)
+
 if __name__=='__main__':unittest.main()
