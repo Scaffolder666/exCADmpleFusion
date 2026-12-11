@@ -88,3 +88,9 @@ Decisions from the step-by-step review (user answers, verbatim intent). The stru
 ## Structural follow-up (2026-12-11)
 
 The first code organization pass now groups tutorial logic by the shared sequence: orientation, design goals, target selection, modeling action, and verification/recovery. Presenter modules return view models and share semantic visual primitives. The previous `engine.py`, `op_actions.py`, and `turn_check.py` APIs remain available as compatibility entry points. The agreed detailed Phone Stand script is still a content task; this structural change does not claim that every agreed line or opening geometry label is already present. See `NATIVE_TUTORIAL_MODULES.md` for ownership and the next extraction stages.
+
+## Visual phase and rationale follow-up (2026-12-11)
+- Distinguish teacher demonstration from learner action through cursor, target spotlight/arrow, and phase colour. Do not label these states with “Watch” or “Your turn” text.
+- Keep `why` as a useful optional layer, but show it at the completed modeling turn where it relates to the resulting geometry, not on every mode/tool/selection pause.
+- When an authored illustration exists for that step, reveal it with `why`, with the image as the primary explanation and its caption as supporting text.
+- Numeric modeling targets belong with the operation display, not inside the rationale paragraph.

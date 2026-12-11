@@ -20,7 +20,7 @@
         ]
       },
       "duration": 8,
-      "why": "A wide, low footprint spreads the phone's load across the build plate and helps resist tipping. Stability still depends on the phone, dimensions, material and print setup.",
+      "why": "A wide, low footprint spreads the phone's load across the build plate and helps resist tipping. Stability still depends on the phone, material and print setup.",
       "why_source": "authored-example",
       "how": "Press A. Scale X to 1.65, Y to 1.15, and Z to 0.12: press S, then the axis key, type the value, and press Enter for each axis.",
       "teaching": {
@@ -157,7 +157,7 @@
         ]
       },
       "duration": 8,
-      "why": "A modest lean sets the viewing angle. In this model it is about 8 degrees; actual FDM overhang limits depend on the printer, material, cooling and slicer.",
+      "why": "A modest lean sets the viewing angle. Whether it prints without support depends on the printer, material, cooling and slicer.",
       "why_source": "authored-example",
       "tool_why": "Move changes the selected top face while the connected wall remains attached to the base.",
       "selection_why": "Select the support's top face so its foot and the base stay fixed.",
@@ -185,7 +185,7 @@
         "segments": 4
       },
       "duration": 8,
-      "why": "The bevel changes how the edge feels and prints. Compare its 0.08-unit width with your nozzle and layer height; details below the printer's resolution may disappear.",
+      "why": "The bevel softens the phone-contact edge. If it is smaller than the nozzle and layer scale, the detail may disappear in the print.",
       "why_source": "authored-example",
       "tool_why": "Bevel replaces a sharp edge with a small transition surface.",
       "selection_why": "Select the upper edges that touch the phone or hand; leave the base edges square.",
@@ -375,7 +375,10 @@
           "caption": "A very small rounding might not show up in the print, so don’t make it too tiny.",
           "speech": "A very small rounding might not show up in the print, so don’t make it too tiny.",
           "speech_short": "Not too tiny.",
-          "confirm": false
+          "confirm": false,
+          "image": "visuals/bevel_layer_steps.png",
+          "image_source": "author-supplied",
+          "image_caption": "Compare a visible bevel with an edge detail close to one printed layer."
         }
       ]
     },

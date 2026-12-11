@@ -21,6 +21,8 @@ def load_pure(name):
 engine=load_pure('engine')
 starter=load_pure('starter')
 hud=load_pure('viewport_hud')
+sys.path.insert(0,str(ROOT/'src'))
+from native_tutorial.tutorial.modules.design_goal import turn_context
 
 
 class AuthoredNativeTutorialTests(unittest.TestCase):
@@ -37,6 +39,18 @@ class AuthoredNativeTutorialTests(unittest.TestCase):
             'transform.resize','mesh.loopcut_slide','mesh.extrude_region_move','transform.translate','mesh.bevel','mesh.inset',
             'mesh.extrude_region_move','mesh.intersect_boolean'])
         self.assertTrue(all(s.get('why_source')=='authored-example' for s in valid['steps']))
+
+    def test_completed_turn_context_uses_step_why_and_matching_visual(self):
+        lesson={'steps':[{'id':'a','why':'first','teaching':{'emphasis':'key'}},
+                         {'id':'b','why':'second','teaching':{'emphasis':'key'}}],
+                'decisions':[{'script':[{'step_id':'b','phase':'WHY','image':'visuals/b.png',
+                                         'image_caption':'Compare the open route.'}]}]}
+        self.assertEqual(turn_context(lesson,1,1),{'step_id':'b','reasoning':'second',
+                         'image':'visuals/b.png','caption':'Compare the open route.'})
+        self.assertEqual(turn_context(lesson,0,1)['step_id'],'a')
+        self.assertIsNone(turn_context({'steps':[{'id':'x'}]},0,0))
+        bevel=next(b for d in self.spec['decisions'] for b in d.get('script',[]) if b.get('step_id')=='back-bevel')
+        self.assertEqual(bevel['image'],'visuals/bevel_layer_steps.png')
 
     def test_loop_cut_step(self):
         # Ctrl+R on the side edges (2026-12-08): validated, hover-picked, shown with its slide factor.
