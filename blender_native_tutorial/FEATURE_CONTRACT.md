@@ -456,3 +456,24 @@ Regression tests run / outcomes: `python3 -m unittest puree_ui.test_teacher_pres
 Desktop checks performed / remaining: screenshots provided by the user show the previous over-broad viewport/toolbar framing and dark model during interface focus. This environment has no Blender desktop display, so the corrected live appearance needs a screenshot check on Mac.
 
 Known limitations or unintended effects: the EXCAMPLE panel is kept bright during other interface spotlights so the narration remains visible.
+
+## Change report: Restore the lavender geometry focus (2026-12-11)
+
+Request: keep the teacher model lavender, lightly strengthen the leaning back with a lighter lavender overlay, and make the pointing arrow use a distinct accent color.
+
+Target feature IDs: F08, F12, F14.
+
+Protected neighboring features: interface region spotlighting and learner geometry remain unchanged; all geometry emphasis is draw-only.
+
+Files changed and why:
+- `src/native_tutorial/tutorial/runtime/blender_adapter.py`: remove the dark purple teacher material during geometry focus; replace the opaque gold face fill with a translucent light-lavender fill and edge; use the yellow arrow as a separate high-contrast cue.
+- `puree_ui/test_teacher_presentation.py`: guard the lavender base, translucent focus, and distinct arrow treatment.
+- `FEATURE_CONTRACT.md`: record the color correction.
+
+Behavior change approved by user: geometry remains purple, the back is subtly brighter purple, and a yellow arrow points to it.
+
+Regression tests run / outcomes: `python3 -m unittest puree_ui.test_teacher_presentation` — 85 passed; `python3 -m unittest discover -s tests` — 15 passed; Blender background live test — PASS, all eight real native operations; `py_compile` and `git diff --check` — PASS.
+
+Desktop checks performed / remaining: user-provided screenshot confirms the previous gold-on-dark-purple result; the corrected live appearance still needs a Mac screenshot.
+
+Known limitations or unintended effects: none identified in source-level checks.

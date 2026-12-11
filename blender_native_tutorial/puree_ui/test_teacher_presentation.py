@@ -588,8 +588,11 @@ class TeacherColourTests(unittest.TestCase):
     """The teacher's model has its own colour, not the learner's (user feedback 2026-12-08)."""
     def test_own_colour(self):
         src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
-        self.assertIn("_draw_shaded(mesh,model_color,theme['light'],_trace_alpha())",src)
-        self.assertIn("model_color=OPENING_DIM if opening_focus else TEACHER_SOLID",src)
+        self.assertIn("_draw_shaded(mesh,TEACHER_SOLID,theme['light'],_trace_alpha())",src)
+        self.assertIn("GEOMETRY_FOCUS_FILL=(.87,.72,1.,.34)",src)
+        self.assertIn("GEOMETRY_FOCUS_EDGE=(.91,.78,1.,.92)",src)
+        self.assertIn("FOCUS_ARROW=(1.,.78,.05,1.)",src)
+        self.assertNotIn('OPENING_DIM',src)
         self.assertNotIn("_draw_shaded(mesh,theme['solid'],theme['light'],_trace_alpha())",src)
 
 
@@ -650,12 +653,16 @@ class VoicePaceTests(unittest.TestCase):
         self.assertIn("'excam_panel':'WINDOW'",src)
         self.assertIn("if focus=='blender_interface':return",src)
         self.assertIn('_draw_opening_window_spotlight()',src)
-        self.assertIn("orientation_focus') in ('leaning_back','base')",src)
+        self.assertIn("if focus not in ('leaning_back','base')",src)
         self.assertIn('_dim_except(region.width,region.height,None)',src)
         self.assertIn("'move_camera_to_focus'",src)
         self.assertIn("'orientation_point'",src)
         self.assertIn("_draw_orientation_arrow()",src)
-        self.assertIn("OPENING_DIM if opening_focus else TEACHER_SOLID",src)
+        self.assertIn("_draw_shaded(mesh,TEACHER_SOLID,theme['light'],_trace_alpha())",src)
+        self.assertIn("GEOMETRY_FOCUS_FILL=(.87,.72,1.,.34)",src)
+        self.assertIn("FOCUS_ARROW=(1.,.78,.05,1.)",src)
+        self.assertIn("FOCUS_ARROW[0],FOCUS_ARROW[1],FOCUS_ARROW[2]",src)
+        self.assertNotIn('OPENING_DIM',src)
 
     def test_teaching_and_learner_focus_use_the_same_yellow(self):
         src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')

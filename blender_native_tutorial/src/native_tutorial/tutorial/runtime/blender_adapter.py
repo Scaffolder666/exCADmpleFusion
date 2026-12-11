@@ -614,7 +614,7 @@ def _draw_orientation_arrow():
     dx=58*k if x<ctx.region.width*.55 else -58*k
     dy=48*k if y<ctx.region.height*.55 else -48*k
     pulse=.78+.22*math.sin(time.monotonic()*4.0)
-    _arrow(x+dx,y+dy,x,y,k,(FOCUS_YELLOW[0],FOCUS_YELLOW[1],FOCUS_YELLOW[2],pulse))
+    _arrow(x+dx,y+dy,x,y,k,(FOCUS_ARROW[0],FOCUS_ARROW[1],FOCUS_ARROW[2],pulse))
 
 
 def _opening_ui_region():
@@ -2665,14 +2665,10 @@ def _draw_3d():
             _draw_shaded(mesh,theme['solid'],theme['light'])     # keep the nearest teacher surface only
             gpu.state.color_mask_set(True,True,True,True)
             gpu.state.depth_mask_set(False)
-            opening_focus=(S.get('overview_active') and
-                           S.get('orientation_focus') in ('leaning_back','base') and
-                           S.get('orientation_visual_cue',{}).get('dim_surroundings',False))
-            model_color=OPENING_DIM if opening_focus else TEACHER_SOLID
-            _draw_shaded(mesh,model_color,theme['light'],_trace_alpha())    # its own colour, never the learner's
+            _draw_shaded(mesh,TEACHER_SOLID,theme['light'],_trace_alpha())  # keep the teacher's lavender model visible
             if S.get('overview_active') and S.get('orientation_triangles'):
-                _batch('TRIS',S['orientation_triangles'],(.98,.73,.04,.52))
-                _batch('LINES',S.get('orientation_edges') or (),FOCUS_YELLOW)
+                _batch('TRIS',S['orientation_triangles'],GEOMETRY_FOCUS_FILL)
+                _batch('LINES',S.get('orientation_edges') or (),GEOMETRY_FOCUS_EDGE)
             if edit:_batch('TRIS',mesh['all'],theme['face'])
             if selecting:_batch('TRIS',mesh['selected'],theme['face_select'])
             if edit:
@@ -2702,6 +2698,9 @@ def _draw_3d():
 _MESH_CACHE={}
 _GHOST_CACHE={}
 FOCUS_YELLOW=(1.,.78,.05,1.)
+FOCUS_ARROW=(1.,.78,.05,1.)
+GEOMETRY_FOCUS_FILL=(.87,.72,1.,.34)  # a slightly brighter lavender over the teacher model
+GEOMETRY_FOCUS_EDGE=(.91,.78,1.,.92)
 GHOST_FAINT=(.92,.94,.97,.07)          # whole target shape: faint white
 GHOST_CHANGE=(*FOCUS_YELLOW[:3],.42)    # the region this turn changes
 GHOST_EDGE=(*FOCUS_YELLOW[:3],.95)
@@ -2846,7 +2845,6 @@ def _blender_theme():
     return t
 
 
-OPENING_DIM=(.20,.15,.27)     # dimmed teacher geometry around the opening's yellow focal part
 TEACHER_SOLID=(.72,.56,.95)   # lavender: the teacher's model never looks like the learner's grey (user feedback 2026-12-08);
                               # yellow focus marks the relevant target; orange remains Blender's own selection
 TRACE_ALPHA=.38      # the teacher's model is always there, semi-transparent (user-approved 2026-12-05)
