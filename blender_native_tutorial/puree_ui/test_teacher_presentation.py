@@ -232,6 +232,9 @@ class GenerationPromptTests(unittest.TestCase):
                      'shows WHERE each control is','cannot be sure of the learner','never describe screen positions',
                      'the teacher first shows it','Adjust Last Operation panel','one axis at a time','selecting FIRST and then clicking the toolbar tool','naming the select mode before every selection','drag the yellow plus handle','dragging the Scale/Move handles','looping arrow','(1–80'):
             self.assertIn(rule,src,rule)
+        self.assertIn('do not preview or name a tool introduced later',src)
+        self.assertIn('introduces the mode before the tool',src)
+        self.assertIn('name the tool once when showing where to click',src)
     def test_concept_picture_only_on_request(self):
         src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
         self.assertIn("concept_button=bool(beat.get('image'))",src)        # button only when there is one

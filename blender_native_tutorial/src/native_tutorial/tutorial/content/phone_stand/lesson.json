@@ -31,8 +31,8 @@
       "tool_why": "Scale sets the base footprint and thickness independently along Blender's X, Y and Z axes.",
       "selection_why": "Select the cube's faces so the whole starting shape becomes the base.",
       "tip": "Change X or Y to fit your phone; check stability with the actual device.",
-      "intro": "So the stand won’t tip over, it needs a wide, low base, like this. We’ll use the Scale tool to make it.",
-      "tool_intro": "This is the Scale tool. It makes things bigger or smaller.",
+      "intro": "So the stand won’t tip over, it needs a wide, low base, like this.",
+      "tool_intro": "It lets me resize the base along each axis.",
       "select_say": "To change the whole cube, I select all of it. Everything turns orange."
     },
     {

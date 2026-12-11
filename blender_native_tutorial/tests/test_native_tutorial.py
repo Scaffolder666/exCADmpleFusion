@@ -44,6 +44,13 @@ class AuthoredNativeTutorialTests(unittest.TestCase):
             'mesh.extrude_region_move','mesh.intersect_boolean'])
         self.assertTrue(all(s.get('why_source')=='authored-example' for s in valid['steps']))
 
+    def test_scale_reason_and_tool_are_introduced_once_each(self):
+        step=next(s for s in self.spec['steps'] if s['id']=='base-scale')
+        self.assertIn('wide, low base',step['intro'])
+        self.assertNotIn('Scale',step['intro'])
+        self.assertIn('resize the base along each axis',step['tool_intro'])
+        self.assertNotIn('Scale tool',step['tool_intro'])
+
     def test_completed_turn_context_uses_step_why_and_matching_visual(self):
         lesson={'steps':[{'id':'a','why':'first','teaching':{'emphasis':'key'}},
                          {'id':'b','why':'second','teaching':{'emphasis':'key'}}],

@@ -499,3 +499,25 @@ Regression tests run / outcomes: `python3 -m unittest puree_ui.test_teacher_pres
 Desktop checks performed / remaining: reviewed the user-provided Blender screenshot. No desktop display is available in this environment, so the live arrow placement still needs a Blender screenshot check.
 
 Known limitations or unintended effects: the interface arrow points to the highlighted region's edge, not a specific control within that region.
+
+## Change report: Avoid previewing a tool in the design introduction (2026-12-11)
+
+Request: remove the repeated Scale introduction before the Edit Mode and tool-selection actions.
+
+Target feature IDs: F08, F11, F15.
+
+Protected neighboring features: preserve the action order (Edit Mode before Scale in the toolbar), first-use tool teaching, learner action prompts and all scene-state invariants.
+
+Files changed and why:
+- `src/native_tutorial/tutorial/content/phone_stand/lesson.json`: keep the step intro about the wide, low base and its stability; make `tool_intro` explain resizing the base without repeating the tool name.
+- `src/native_tutorial/tutorial/generation/worker.py`: keep generated step introductions about design reasons, reserve tool explanation for `tool_intro`, and name the tool once when the teacher points to its control.
+- `tests/test_native_tutorial.py`, `puree_ui/test_teacher_presentation.py`: guard the distinct design/tool lines and generation rule.
+- `FEATURE_CONTRACT.md`: record the copy rule and regression results.
+
+Behavior changes approved by user: the narration no longer previews Scale before the mode change; after entering Edit Mode, the teacher explains the tool's purpose while pointing to it, then asks the learner to click it.
+
+Regression tests run / outcomes: `python3 -m unittest puree_ui.test_teacher_presentation` — 86 passed; `python3 -m unittest discover -s tests` — 16 passed; `py_compile`, JSON validation and `git diff --check` — PASS. Running `puree_ui.test_adaptive_turns` alongside the teacher tests exposed three existing expectation mismatches outside this copy change (old opening text and old teacher-phase/arrow source assertions); these were left untouched.
+
+Desktop checks performed / remaining: no desktop GUI screenshot available in this environment. The change is spoken copy only; the existing Edit Mode → Scale teacher action → learner click sequence is unchanged.
+
+Known limitations or unintended effects: none identified in the scoped checks.
