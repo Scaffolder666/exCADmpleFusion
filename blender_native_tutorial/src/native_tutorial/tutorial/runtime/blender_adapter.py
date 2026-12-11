@@ -604,17 +604,32 @@ def _draw_orientation_view_frame():
 
 
 def _draw_orientation_arrow():
-    """Briefly pulsing arrow ties the spoken geometry cue to its referent."""
-    if not (S.get('overview_active') and S.get('orientation_visual_cue',{}).get('arrow')):return
-    if bpy.context.region.type!='WINDOW' or not S.get('orientation_point'):return
-    ctx=bpy.context;point=location_3d_to_region_2d(
+    """Pulse an arrow from the current opening narration to its visual target."""
+    if not S.get('overview_active'):return
+    ctx=bpy.context
+    if not ctx.region or ctx.region.type!='WINDOW':return
+    focus=S.get('orientation_focus')
+    k=_dpi();pulse=.78+.22*math.sin(time.monotonic()*4.0)
+    color=(FOCUS_ARROW[0],FOCUS_ARROW[1],FOCUS_ARROW[2],pulse)
+    if focus=='blender_header':
+        # The header itself is outside WINDOW; point from inside the 3D view
+        # straight up to the highlighted header strip.
+        x=ctx.region.width*.48
+        _arrow(x,ctx.region.height-54*k,x,ctx.region.height-4*k,k,color)
+        return
+    if focus=='blender_toolbar':
+        # The toolbar is a separate Blender region to the left of WINDOW.
+        y=ctx.region.height*.56
+        _arrow(56*k,y,4*k,y,k,color)
+        return
+    if not (S.get('orientation_visual_cue',{}).get('arrow') and S.get('orientation_point')):return
+    point=location_3d_to_region_2d(
         ctx.region,ctx.space_data.region_3d,Vector(_reference_point(S['orientation_point'])))
     if point is None:return
-    k=_dpi();x=float(point.x);y=float(point.y)
+    x=float(point.x);y=float(point.y)
     dx=58*k if x<ctx.region.width*.55 else -58*k
     dy=48*k if y<ctx.region.height*.55 else -48*k
-    pulse=.78+.22*math.sin(time.monotonic()*4.0)
-    _arrow(x+dx,y+dy,x,y,k,(FOCUS_ARROW[0],FOCUS_ARROW[1],FOCUS_ARROW[2],pulse))
+    _arrow(x+dx,y+dy,x,y,k,color)
 
 
 def _opening_ui_region():
@@ -1696,8 +1711,8 @@ def _start_explain(state):
     if state=='match':
         return f'Let’s start from the {base}.'      # user script review 2026-12-10
     how='' if _ui_exact('add') else f' Open Add in the menu bar at the top of the view, then Mesh, then {base.title()}.'
-    if state=='start_add':return f'First we need a {base} to start from.'+how
-    return f'First we need a {base} to start from: delete the shape that is already there, then add a {base}.'+how
+    if state=='start_add':return f'Let’s add a {base} and shape it into the stand.'+how
+    return f'Let’s clear the existing shape, then add a {base} and shape it into the stand.'+how
 
 
 def _base_kind():

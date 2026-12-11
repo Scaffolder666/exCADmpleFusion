@@ -477,3 +477,25 @@ Regression tests run / outcomes: `python3 -m unittest puree_ui.test_teacher_pres
 Desktop checks performed / remaining: user-provided screenshot confirms the previous gold-on-dark-purple result; the corrected live appearance still needs a Mac screenshot.
 
 Known limitations or unintended effects: none identified in source-level checks.
+
+## Change report: Connect the opening narration and interface focus (2026-12-11)
+
+Request: add a visual arrow to Blender's highlighted interface regions, connect the Phone Stand design rationale to the Blender workspace in natural spoken language, and clarify the awkward base-object instruction.
+
+Target feature IDs: F08, F12, F13, F14.
+
+Protected neighboring features: only draw overlays and opening narration change; learner geometry, selection, mode, active tool and Undo history remain untouched.
+
+Files changed and why:
+- `src/native_tutorial/tutorial/modules/orientation/content.py`: connect the design task, leaning back, base, Blender workspace, interface regions and EXCAMPLE panel as one continuous spoken walkthrough.
+- `src/native_tutorial/tutorial/runtime/blender_adapter.py`: add a pulsing yellow arrow from the viewport toward the currently highlighted header or toolbar; replace “First we need a cube to start from” with “Let’s add a cube and shape it into the stand.”
+- `puree_ui/test_teacher_presentation.py`, `tests/test_native_tutorial.py`: cover the interface arrows, conversational base prompt and narration/focus sequence.
+- `FEATURE_CONTRACT.md`: record the scoped changes.
+
+Behavior changes approved by user: the opening speaks about the design choices and their implementation as a connected walkthrough; the arrow identifies the focused Blender header/toolbar while each region is introduced.
+
+Regression tests run / outcomes: `python3 -m unittest puree_ui.test_teacher_presentation` — 86 passed; `python3 -m unittest discover -s tests` — 15 passed; Blender background live test — PASS, all eight native operations; `py_compile` and `git diff --check` — PASS.
+
+Desktop checks performed / remaining: reviewed the user-provided Blender screenshot. No desktop display is available in this environment, so the live arrow placement still needs a Blender screenshot check.
+
+Known limitations or unintended effects: the interface arrow points to the highlighted region's edge, not a specific control within that region.

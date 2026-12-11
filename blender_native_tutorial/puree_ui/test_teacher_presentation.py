@@ -658,11 +658,23 @@ class VoicePaceTests(unittest.TestCase):
         self.assertIn("'move_camera_to_focus'",src)
         self.assertIn("'orientation_point'",src)
         self.assertIn("_draw_orientation_arrow()",src)
+        tree=ast.parse(src);fns={n.name:ast.unparse(n) for n in tree.body if isinstance(n,ast.FunctionDef)}
+        arrow=fns['_draw_orientation_arrow']
+        self.assertIn("focus == 'blender_header'",arrow)
+        self.assertIn("focus == 'blender_toolbar'",arrow)
+        self.assertIn('_arrow(x, ctx.region.height - 54 * k, x, ctx.region.height - 4 * k',arrow)
+        self.assertIn('_arrow(56 * k, y, 4 * k, y',arrow)
         self.assertIn("_draw_shaded(mesh,TEACHER_SOLID,theme['light'],_trace_alpha())",src)
         self.assertIn("GEOMETRY_FOCUS_FILL=(.87,.72,1.,.34)",src)
         self.assertIn("FOCUS_ARROW=(1.,.78,.05,1.)",src)
         self.assertIn("FOCUS_ARROW[0],FOCUS_ARROW[1],FOCUS_ARROW[2]",src)
         self.assertNotIn('OPENING_DIM',src)
+
+    def test_start_base_prompt_is_conversational(self):
+        src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
+        tree=ast.parse(src);fns={n.name:ast.unparse(n) for n in tree.body if isinstance(n,ast.FunctionDef)}
+        self.assertIn('Let’s add a {base} and shape it into the stand.',fns['_start_explain'])
+        self.assertNotIn('First we need a {base} to start from.',fns['_start_explain'])
 
     def test_teaching_and_learner_focus_use_the_same_yellow(self):
         src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
