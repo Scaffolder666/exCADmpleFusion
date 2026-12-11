@@ -176,7 +176,7 @@ def sub_actions(step,mm=None):
                         'you':f'Drag the {COLOUR[axis]} arrow about {d} {direction}.',
                         'check':{'type':'sel_axis_centre','axis':i,'value':center[i]}})
         out.append({'key':'boolean','keycap':'','label':'Face  ▸  Intersect (Boolean)','anchor':'Face',
-                    'say':'A Boolean combines two shapes. Here both loose parts are inside one Blender object: the selected box is the cutter, and the unselected stand is the target. Difference subtracts the box from the stand. I open Face and choose Intersect (Boolean).',
+                    'say':'One object, two parts. Select only the box; leave the stand unselected. Face ▸ Intersect (Boolean): Difference subtracts the box from the stand.',
                     'again':'Face menu, Intersect (Boolean).',
                     'you':'Check that only the box cutter is selected, then open Face and choose Intersect (Boolean).',
                     # The cutter's size and place are checked axis by axis above; here the
