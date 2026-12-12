@@ -46,7 +46,7 @@ class AuthoredNativeTutorialTests(unittest.TestCase):
 
     def test_scale_reason_and_tool_are_introduced_once_each(self):
         step=next(s for s in self.spec['steps'] if s['id']=='base-scale')
-        self.assertIn('start by shaping the base',step['intro'])
+        self.assertIn('ready to shape into a broad base',step['intro'])
         self.assertNotIn('wide, low base',step['intro'])
         self.assertNotIn('Scale',step['intro'])
         self.assertIn('resize the base along each axis',step['tool_intro'])
@@ -101,6 +101,7 @@ class AuthoredNativeTutorialTests(unittest.TestCase):
     def test_phone_stand_participant_instructions_are_visual_and_unambiguous(self):
         by_id={step['id']:step for step in self.spec['steps']}
         self.assertEqual(by_id['base-scale']['select'],'all_faces')
+        self.assertIn('already has every face selected',by_id['base-scale']['intro'])
         self.assertIn('every face',by_id['base-scale']['select_say'])
         self.assertIn('orange shows',by_id['base-scale']['select_say'])
         self.assertNotIn('1.65',by_id['base-scale']['how'])

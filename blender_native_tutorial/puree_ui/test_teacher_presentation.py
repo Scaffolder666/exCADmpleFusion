@@ -243,7 +243,7 @@ class GenerationPromptTests(unittest.TestCase):
     def test_prompt_matches_player_rules(self):
         src=(ROOT/'tutorial'/'generation'/'worker.py').read_text(encoding='utf8')
         for rule in ('novices who do not know Blender',"spoken right after the player's greeting",'do not greet or repeat the title','start from Blender’s cube','single UI actions','the player writes these lines','never as \'Step 2 of 8\'','SPOKEN STEP LINES','"intro"','"tool_intro"','"select_say"','TALK LIKE A PERSON','never list keys','never say \'Your turn\'','Tell me more',"match the teacher's outline",'do not invent a rough ratio or magnitude','splits them again','ONE operation with its own selection',
-                     'compact card naming it at its first use',
+                     "every face is already selected (orange)",'do not ask the learner to repeat that selection','compact card naming it at its first use',
                      'tool_why','compared with an alternative','do NOT write TOOL-phase beats',
                      'PROGRESSIVE DISCLOSURE','"tip"','"how"','shown verbatim','ILLUSTRATIONS',
                      'Do not narrate these mechanics','fabrication','Add ▸ Mesh ▸ Cylinder','available illustration is revealed with the step-specific rationale',
