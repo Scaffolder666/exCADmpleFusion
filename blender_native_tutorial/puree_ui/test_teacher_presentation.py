@@ -96,12 +96,13 @@ class OpeningGeometryTests(unittest.TestCase):
         adapter=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
         nodes=[n for n in ast.parse(adapter).body if isinstance(n,ast.FunctionDef) and n.name in ('_stage_beat','_tool_card_more')]
         card={'generated_tool_cue':True,'target':'tool','caption':'Scale sets the footprint.','details':['Check stability.']}
-        def presented(step,stage,scripted,first):return dict(card) if stage=='TOOL' else scripted
+        def presented(step,stage,scripted,first):return scripted if scripted else dict(card) if stage=='TOOL' else None
         late=lambda step:step.get('select') not in (None,'keep')
         ns={'attention':type('A',(),{'presented_beat':staticmethod(presented)}),
             'teacher':type('T',(),{'tool_after_select':staticmethod(late)}),
             'S':{'lesson':{'steps':[{'operator':'transform.resize','select':'all_faces'}]}},
-            '_holds_active':lambda:True,'_gesture_phase':lambda pos:('TOOLPICK',1.)}
+            '_holds_active':lambda:True,'_gesture_phase':lambda pos:('TOOLPICK',1.),
+            '_action_applies':lambda step,a:True}
         exec(compile(ast.Module(body=nodes,type_ignores=[]),'<stage_beat>','exec'),ns)
         step=ns['S']['lesson']['steps'][0]
         pos=lambda stage:{'step':step,'stage':stage,'index':0}
@@ -112,9 +113,15 @@ class OpeningGeometryTests(unittest.TestCase):
         self.assertTrue(ns['_stage_beat'](pos('SELECT'),None,True)['generated_tool_cue'])   # at the hand's tool pick
         ns['_gesture_phase']=lambda pos:('SELECT',.5)
         self.assertIsNone(ns['_stage_beat'](pos('SELECT'),None,True))        # not while the teacher still selects
+        # Tool-first steps (Loop Cut): the card is the tool hold's, not a second silent card.
         hover={'operator':'mesh.loopcut_slide','select':None}
-        self.assertTrue(ns['_stage_beat']({'step':hover,'stage':'TOOL','index':0},None,True)['generated_tool_cue'])  # tool-first steps unchanged
-        self.assertEqual(ns['_tool_card_more'](hover,0),'')
+        ns['S']['lesson']['steps'].append(hover)
+        self.assertTrue(ns['_stage_beat']({'step':hover,'stage':'TOOL','index':1},None,True)['generated_tool_cue'])   # no holds: card stays
+        ns['_holds_active']=lambda:True
+        self.assertIsNone(ns['_stage_beat']({'step':hover,'stage':'TOOL','index':1},None,True))   # holds: one spoken card
+        self.assertEqual(ns['_tool_card_more'](hover,1),'Scale sets the footprint. Check stability.')
+        scripted={'target':'tool','title':'Authored'}
+        self.assertIs(ns['_stage_beat']({'step':hover,'stage':'TOOL','index':1},scripted,True),scripted)   # authored beats untouched
         self.assertIn("more=_tool_card_more(pos['step'],pos['index']) if 'tool' in needs else ''",adapter)
         self.assertIn('beat=_stage_beat(pos,scripted,first_use)',adapter)
 

@@ -661,3 +661,40 @@ Regression tests run / outcomes:
 Desktop checks remaining: a real Mac, with audio.
 
 Known limitations: none known. The card without action holds was checked only by unit test, not in a GUI run.
+
+## Change report: One spoken card per toolbar tool (2026-12-12)
+
+Request (user report): tool cards look like a second system next to the narration. Seen on Scale and Loop Cut.
+
+Cause (verified by a traced GUI run that logged speech and cards side by side):
+- In Loop Cut, the generated first-use tool card ("Loop Cut divides the base across its full width…", Next) appeared while the voice read the step introduction. The card itself was never spoken.
+- About 1.4 s later the spoken tool hold replaced it with different words ("Loop Cut draws a line… I click Loop Cut").
+- The earlier select-first fix covered only steps that select first. Loop Cut picks its tool first.
+
+Target feature IDs: F11, F12 and F15 (teacher cues, action cards, spoken = shown).
+
+Protected neighboring features:
+- Scripted beats are unchanged.
+- Cards for operations that are not toolbar tools are unchanged. Intersect (Boolean) is spoken and shown with the same words.
+- Levels without action holds keep the tool card, after the selection in select-first steps.
+- Narration, generation rules and learner autonomy are unchanged, so the generation prompt does not change.
+
+Files changed and why:
+- `src/native_tutorial/tutorial/runtime/blender_adapter.py`: `_stage_beat` drops the generated tool card whenever action holds are on and the step has a toolbar tool. The spoken tool hold is then the only tool card. `_tool_card_more` now gives "Tell me more" (why this tool, tip, menu path) to every first-use tool hold, including tool-first steps.
+- `puree_ui/test_teacher_presentation.py`: the regression covers Loop Cut with and without holds, and checks that authored beats are untouched.
+
+Behavior change: at action-hold levels, the learner sees one tool card, the "Click <tool>" card, while hearing its words. The former card's content is behind "Tell me more".
+
+Regression tests run / outcomes:
+- `python3 -m pytest -q puree_ui tests/test_native_tutorial.py`: 256 passed, 1 skipped.
+- All standalone `puree_ui/test_*.py` suites: passed.
+- Full GUI playthrough with speech and card logging (Blender 5.3, Xvfb): PASS (251 s), 0 tracebacks.
+  - The only remaining generated tool card was Intersect (Boolean), with speech equal to its card text.
+  - Tips 2: Scale and Loop Cut "Tell me more".
+  - All action holds were ticked.
+
+Desktop checks remaining: a real Mac with audio.
+
+Known limitations:
+- If the learner already holds the right tool, the tool hold is skipped and its "Tell me more" is not offered for that step.
+- The Boolean card explains the subtraction before the cutter box is added.

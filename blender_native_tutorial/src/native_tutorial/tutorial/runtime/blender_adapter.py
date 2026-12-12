@@ -256,20 +256,22 @@ def _tick():
 
 
 def _stage_beat(pos,scripted,first_use):
-    """The teaching beat for this stage, in the order the tool is really used.
+    """The teaching beat for this stage: one voice, one card, in the order the
+    tool is really used (user reports 2026-12-12).
 
-    Select-first steps (teacher.tool_after_select) pick the tool after the
-    selection, so the generated tool card must not appear in the TOOL stage,
-    before the select mode and selection (user report 2026-12-12: the Scale card
-    flashed by silently, then Face select, then "Click Scale"). With action holds
-    the card's content goes to the tool hold's "Tell me more" (_tool_card_more);
-    without them the card appears once the teacher's hand moves to the tool."""
+    The generated first-use tool card was a second system next to the spoken
+    action hold: it appeared silently (the hold speaks tool_intro), with other
+    words than the voice, and in select-first steps before the selection. With
+    action holds the tool hold is the only tool card, spoken, and the card's
+    words (why, tip, menu path) are its "Tell me more" (_tool_card_more).
+    Without holds the card stays, after the selection in select-first steps
+    (once the teacher's hand moves to the tool)."""
     step=pos['step']
     beat=attention.presented_beat(step,pos['stage'],scripted,first_use)
-    if not teacher.tool_after_select(step):return beat
-    if beat and beat.get('generated_tool_cue'):return None
-    if (beat is None and pos['stage']=='SELECT' and not scripted and not _holds_active()
-            and _gesture_phase(pos)[0]=='TOOLPICK'):
+    holds=_holds_active() and _action_applies(step,'tool')
+    if beat and beat.get('generated_tool_cue') and (holds or teacher.tool_after_select(step)):return None
+    if (beat is None and not holds and teacher.tool_after_select(step) and pos['stage']=='SELECT'
+            and not scripted and _gesture_phase(pos)[0]=='TOOLPICK'):
         return attention.presented_beat(step,'TOOL',None,first_use)
     return beat
 
@@ -279,9 +281,8 @@ def _holds_active():
 
 
 def _tool_card_more(step,index):
-    """The deferred tool card's words (why this tool, tip, menu path) for the
-    tool hold's "Tell me more"; '' when the card would not have been shown."""
-    if not teacher.tool_after_select(step):return ''
+    """The tool card's words (why this tool, tip, menu path) for the tool
+    hold's "Tell me more"; '' when no card would be shown (e.g. not first use)."""
     op=step.get('operator')
     first_use=next(i for i,st in enumerate(S['lesson']['steps']) if st.get('operator')==op)==index
     card=attention.presented_beat(step,'TOOL',None,first_use)
