@@ -35,6 +35,19 @@ class CameraTests(unittest.TestCase):
         self.assertEqual(cam['ease'](-1),0.);self.assertEqual(cam['ease'](2),1.)
 
 class OpeningGeometryTests(unittest.TestCase):
+    def test_hud_stays_left_of_the_blender_sidebar(self):
+        source=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
+        tree=ast.parse(source)
+        node=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='_hud_width')
+        namespace={'_dpi':lambda:1.}
+        exec(compile(ast.Module(body=[node],type_ignores=[]),'<hud_width>','exec'),namespace)
+        area=type('Area',(),{'regions':[
+            type('Region',(),{'type':'UI','width':260,'height':600,'x':720})(),
+            type('Region',(),{'type':'WINDOW','width':980,'height':600,'x':40})(),
+        ]})()
+        ctx=type('Context',(),{'area':area,'region':area.regions[1]})()
+        self.assertEqual(namespace['_hud_width'](ctx),670)
+
     def test_orientation_edges_are_flat_line_endpoints(self):
         source=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
         tree=ast.parse(source)
