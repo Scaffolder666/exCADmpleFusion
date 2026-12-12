@@ -2218,6 +2218,7 @@ def _draw_turn_card():
         pic_h=min(pic_w*ih/max(1,iw),220*k)
         pic_caption=_wrap_px(turn.get('more_caption',''),pic_w,round(fs*.8),2) if turn.get('more_caption') else []
     w=max(w,min(right-left-20*k,_measure(label,fs)+2*pad))
+    if status:w=max(w,min(right-left-20*k,_measure(status,bs)+2*pad))   # the status line is not wrapped
     notes_h=len(notes)*fs*1.35+(8*k if notes else 0)
     image_h=pic_h+(len(pic_caption)*fs*.95+6*k if pic_h else 0)
     h=pad*2+bh+((bs+8*k) if status else 0)+notes_h+image_h+fs*1.6

@@ -60,11 +60,18 @@ def next_pick(matches):
     """Index of the next item to click, or None when all are selected."""
     return next((i for i, ok in enumerate(matches) if not ok), None)
 
+def extra_text(kind, extra):
+    """Too much is selected: say what and how to fix it (user 2026-12-12: "Deselect
+    the extra edges" did not say which or how). A plain click replaces the selection."""
+    noun = kind[:-1]
+    others = f'{extra} other {noun if extra == 1 else kind}' if extra else f'Other {kind}'
+    return f'{others} also selected  ·  click a flashing {noun} without Shift to start over'
+
 def pick_text(matches, kind, extra=0):
     """Card line for selecting one item at a time."""
     n = len(matches); m = sum(matches); noun = kind[:-1]
     if extra and m == n:
-        return 'Deselect the extra edges' if kind == 'edges' else 'Deselect the extra faces'
+        return extra_text(kind, extra)
     if m == n:
         return f'✓ {n} {noun if n == 1 else kind} selected'
     if m == 0:
@@ -86,7 +93,7 @@ def selection_text(progress, kind, shortcut=''):
     if m == n and not extra:
         return f'✓ {n} {noun} selected' + (f'  ·  now {shortcut}' if shortcut else '')
     if m == n:
-        return 'Deselect the extra edges' if kind == 'edges' else 'Deselect the extra faces'
+        return extra_text(kind, extra)
     return f'Select the {n} yellow {noun}:  {m}/{n}'
 
 SELECT_KEYS = {'edges': ('2', 'EDGE', 'Edge'), 'faces': ('3', 'FACE', 'Face')}

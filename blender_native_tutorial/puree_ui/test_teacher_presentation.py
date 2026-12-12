@@ -567,7 +567,7 @@ class SelectionGuideTests(unittest.TestCase):
         top=[(0,-1,1)];self.assertEqual(self.tc['selection_progress'](t['mids'],top,.05),(0,4,1))
         self.assertEqual(self.tc['selection_text']((3,4,0),'edges'),'Select the 4 yellow edges:  3/4')
         self.assertEqual(self.tc['selection_text']((4,4,0),'edges','Ctrl+B'),'✓ 4 edges selected  ·  now Ctrl+B')
-        self.assertEqual(self.tc['selection_text']((4,4,1),'edges'),'Deselect the extra edges')
+        self.assertEqual(self.tc['selection_text']((4,4,1),'edges'),'1 other edge also selected  ·  click a flashing edge without Shift to start over')
     def test_card_title_names_the_four_edges(self):
         # The card's top line must agree with the learner line below it ("4 edges", not "the flashing edge").
         tree=ast.parse((ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8'))

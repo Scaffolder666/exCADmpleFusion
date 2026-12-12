@@ -698,3 +698,23 @@ Desktop checks remaining: a real Mac with audio.
 Known limitations:
 - If the learner already holds the right tool, the tool hold is skipped and its "Tell me more" is not offered for that step.
 - The Boolean card explains the subtraction before the cutter box is added.
+
+## Change report: Say what is over-selected and how to fix it (2026-12-12)
+
+Request (user report): "Deselect the extra edges" was not understandable. It said neither which edges nor how to deselect them.
+
+Target feature IDs: F12 (learner action card, live selection guide).
+
+Protected neighboring features: selection checking, counts, check marks and the one-at-a-time guide are unchanged. Text only, plus a wider card when the line is long. No teaching or generation rule changes, so the generation prompt does not change.
+
+Files changed and why:
+- `src/native_tutorial/tutorial/modules/target_selection/logic.py`: new `extra_text`, used by `selection_text` and `pick_text`. Example: "24 other edges also selected · click a flashing edge without Shift to start over". A plain click replaces Blender's selection.
+- `src/native_tutorial/tutorial/runtime/blender_adapter.py`: the action card widens to fit its unwrapped status line.
+- `puree_ui/test_teacher_presentation.py`, `puree_ui/test_adaptive_turns.py`: expected texts updated.
+
+Regression tests run / outcomes:
+- `python3 -m pytest -q puree_ui tests/test_native_tutorial.py`: 256 passed, 1 skipped.
+- All standalone `puree_ui/test_*.py` suites: passed.
+- Full GUI playthrough: PASS (252 s). A screenshot of the Bevel step (4 of 4 edges selected, 24 extra) shows the full line on the card.
+
+Desktop checks remaining: a real Mac.
