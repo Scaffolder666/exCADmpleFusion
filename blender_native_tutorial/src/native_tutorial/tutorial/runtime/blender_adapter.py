@@ -162,7 +162,7 @@ def _tick():
             scripted=teaching.beat_at(decision,pos)
             op=pos['step'].get('operator')
             first_use=next(i for i,st in enumerate(S['lesson']['steps']) if st.get('operator')==op)==pos['index']
-            beat=attention.presented_beat(pos['step'],pos['stage'],scripted,first_use)
+            beat=_stage_beat(pos,scripted,first_use)
             cue=(pos['index'],pos['stage'])
             if S.get('attention_key')!=cue:
                 S['attention_key']=cue;S['attention_visible_since']=None;S['attention_quiet_since']=None
@@ -253,6 +253,40 @@ def _tick():
         if S['elapsed']>=engine.total_seconds(S['lesson']):S['playing']=False
         _redraw()
     return .035
+
+
+def _stage_beat(pos,scripted,first_use):
+    """The teaching beat for this stage, in the order the tool is really used.
+
+    Select-first steps (teacher.tool_after_select) pick the tool after the
+    selection, so the generated tool card must not appear in the TOOL stage,
+    before the select mode and selection (user report 2026-12-12: the Scale card
+    flashed by silently, then Face select, then "Click Scale"). With action holds
+    the card's content goes to the tool hold's "Tell me more" (_tool_card_more);
+    without them the card appears once the teacher's hand moves to the tool."""
+    step=pos['step']
+    beat=attention.presented_beat(step,pos['stage'],scripted,first_use)
+    if not teacher.tool_after_select(step):return beat
+    if beat and beat.get('generated_tool_cue'):return None
+    if (beat is None and pos['stage']=='SELECT' and not scripted and not _holds_active()
+            and _gesture_phase(pos)[0]=='TOOLPICK'):
+        return attention.presented_beat(step,'TOOL',None,first_use)
+    return beat
+
+
+def _holds_active():
+    return not _free() and _practice_level() in adapt.FINE_LEVELS
+
+
+def _tool_card_more(step,index):
+    """The deferred tool card's words (why this tool, tip, menu path) for the
+    tool hold's "Tell me more"; '' when the card would not have been shown."""
+    if not teacher.tool_after_select(step):return ''
+    op=step.get('operator')
+    first_use=next(i for i,st in enumerate(S['lesson']['steps']) if st.get('operator')==op)==index
+    card=attention.presented_beat(step,'TOOL',None,first_use)
+    if not card:return ''
+    return ' '.join(t for t in [card.get('caption','')]+list(card.get('details') or []) if t)
 
 
 def _request_teacher_focus(pos,decision,beat):
@@ -1679,6 +1713,8 @@ def _maybe_action_hold(pos,now,late=False):
                    'frozen':TEACHER.gesture_progress()*TEACHER.gesture_duration(),'verts':_learner_vert_count()}
         _practice()['stats']={'last':key,'replays':0,'seconds':0.,'wrong_seconds':0.}
         S['turn']['help']=adapt.help_shown(level,0.,'waiting',0.)
+        more=_tool_card_more(pos['step'],pos['index']) if 'tool' in needs else ''
+        if more:S['turn']['more']=more     # the tool card, now at the tool (see _stage_beat)
         TEACHER.gesture_frozen=S['turn']['frozen']    # the teacher's hand waits
         TEACHER.narrate({'index':('action',)+key,'stage':point},float(bpy.context.window_manager.excadmple_speed),
                         S['lesson'],text_override=explain)

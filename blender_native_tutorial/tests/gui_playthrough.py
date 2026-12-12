@@ -170,6 +170,11 @@ def step():
             if acts.get('you') != key:
                 acts['you'] = key;state['you'] = state.get('you', 0)+1;log('  your turn:', turn.get('you'))
                 return .7        # let the learner's hints draw before acting
+            if turn.get('more') and not turn.get('more_open') and state['tips'] < 2 and 'tool' in turn['needs']:
+                # Select-first steps: the tool card's tip moved to the tool hold's "Tell me more" (2026-12-12).
+                nt._hud_action(bpy.context, area, region, 'TURN_MORE', None)
+                if not S['turn'].get('more_open'):return finish(False, 'Tell me more did not open on the tool hold')
+                state['tips'] += 1;log('  tool tip (Tell me more):', turn['more']);return .3
             if SHOTS and ('you', key) not in state.get('shots', set()):
                 log('  drag hint:', nt._drag_hint(), nt._learner_selection_world())
             shot(win, area, region, 'you', key)

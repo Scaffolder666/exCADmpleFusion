@@ -90,6 +90,34 @@ class OpeningGeometryTests(unittest.TestCase):
         ns['_free_right']=lambda ctx:1000
         self.assertEqual(ns['_free_view_shift'](area),0.)   # panel closed or clear of the view: no shift
 
+    def test_tool_card_follows_the_selection_in_select_first_steps(self):
+        # User report 2026-12-12: the Scale card flashed by (silent) before Face
+        # select, then "Click Scale". The card belongs after the selection.
+        adapter=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
+        nodes=[n for n in ast.parse(adapter).body if isinstance(n,ast.FunctionDef) and n.name in ('_stage_beat','_tool_card_more')]
+        card={'generated_tool_cue':True,'target':'tool','caption':'Scale sets the footprint.','details':['Check stability.']}
+        def presented(step,stage,scripted,first):return dict(card) if stage=='TOOL' else scripted
+        late=lambda step:step.get('select') not in (None,'keep')
+        ns={'attention':type('A',(),{'presented_beat':staticmethod(presented)}),
+            'teacher':type('T',(),{'tool_after_select':staticmethod(late)}),
+            'S':{'lesson':{'steps':[{'operator':'transform.resize','select':'all_faces'}]}},
+            '_holds_active':lambda:True,'_gesture_phase':lambda pos:('TOOLPICK',1.)}
+        exec(compile(ast.Module(body=nodes,type_ignores=[]),'<stage_beat>','exec'),ns)
+        step=ns['S']['lesson']['steps'][0]
+        pos=lambda stage:{'step':step,'stage':stage,'index':0}
+        self.assertIsNone(ns['_stage_beat'](pos('TOOL'),None,True))          # not before the selection
+        self.assertIsNone(ns['_stage_beat'](pos('SELECT'),None,True))        # holds: the tool hold carries it
+        self.assertEqual(ns['_tool_card_more'](step,0),'Scale sets the footprint. Check stability.')
+        ns['_holds_active']=lambda:False
+        self.assertTrue(ns['_stage_beat'](pos('SELECT'),None,True)['generated_tool_cue'])   # at the hand's tool pick
+        ns['_gesture_phase']=lambda pos:('SELECT',.5)
+        self.assertIsNone(ns['_stage_beat'](pos('SELECT'),None,True))        # not while the teacher still selects
+        hover={'operator':'mesh.loopcut_slide','select':None}
+        self.assertTrue(ns['_stage_beat']({'step':hover,'stage':'TOOL','index':0},None,True)['generated_tool_cue'])  # tool-first steps unchanged
+        self.assertEqual(ns['_tool_card_more'](hover,0),'')
+        self.assertIn("more=_tool_card_more(pos['step'],pos['index']) if 'tool' in needs else ''",adapter)
+        self.assertIn('beat=_stage_beat(pos,scripted,first_use)',adapter)
+
     def test_opening_arrows_end_where_the_header_and_toolbar_begin(self):
         # Region overlap: WINDOW runs beneath header, tool header and toolbar, so
         # the Object Mode and toolbar arrows must stop at their visible edges.

@@ -621,3 +621,43 @@ Known limitations or unintended effects:
 - The shift applies only when the teacher frames a referent. If the learner orbits the view themselves, the model can still be behind the panel.
 - The Object Mode arrow ends at the tool-header strip just below the menu, because Blender draws that strip above the 3D view.
 - The Bevel holds repeating once in the full run is not a product bug. Instrumented run (PASS, 269 s): `tests/gui_playthrough.py` deliberately presses Replay on the second learner turn, which is step 4 (Bevel). The rewind re-asks select, drag and Segments. The Edge button and Bevel tool holds stay ticked because they are still satisfied. A learner sees the repeat only after pressing Replay.
+
+## Change report: Tool card after the selection in select-first steps (2026-12-12)
+
+Request (user report): in the first step a Scale card flashed up with nothing said. Then the learner was asked to pick Face select, and only after that to use Scale. The order looked wrong.
+
+Cause (verified with a traced GUI run):
+- The generated first-use tool card is tied to the timeline's TOOL stage.
+- In select-first steps (`teacher.tool_after_select`), the teacher's hand and the action holds already pick the tool after the selection.
+- The card is silent because every step has a `tool_intro`, which the tool hold speaks instead.
+- Because it has a tip, the card also stopped for Next before the selection.
+- Affected steps: 0 Scale, 2 and 6 Extrude, 3 Move, 4 Bevel, 5 Inset.
+
+Target feature IDs: F11 and F12 (teacher cues and action cards), first-visit tool cards.
+
+Protected neighboring features:
+- Tool-first steps keep their TOOL-stage card unchanged: hover tools such as Loop Cut, and steps with no selection.
+- Scripted beats are unchanged.
+- Learner autonomy, narration text and generation rules are unchanged, so the generation prompt does not change.
+
+Files changed and why:
+- `src/native_tutorial/tutorial/runtime/blender_adapter.py`:
+  - New `_stage_beat`: in select-first steps the generated tool card is not shown in the TOOL stage.
+  - With action holds (ACTION and PAIR levels), the card's words (why this tool, tip, menu path) become "Tell me more" on the tool hold, through `_tool_card_more`. The hold still speaks `tool_intro` when the learner is asked to pick the tool.
+  - Without action holds, the card appears in the SELECT stage once the teacher's hand moves to the tool (gesture phase TOOLPICK).
+- `puree_ui/test_teacher_presentation.py`: new regression covering the TOOL and SELECT stages, holds on and off, a tool-first step, and the tool hold's "Tell me more".
+- `tests/gui_playthrough.py`: the simulated learner may open "Tell me more" on a tool hold, and that counts toward the required tips. It fails if the button does not open.
+
+Behavior change:
+- Card order in step 0 is now Edit Mode, then Face select, then "Click Scale" with "Tell me more".
+- At action-hold levels, select-first steps no longer stop for a separate first-visit Next on the tool card. Its content is one click away on the tool hold.
+
+Regression tests run / outcomes:
+- `python3 -m pytest -q puree_ui tests/test_native_tutorial.py`: 256 passed, 1 skipped.
+- All standalone `puree_ui/test_*.py` suites: passed.
+- Traced step-0 GUI run (Blender 5.3, Xvfb): no Scale card before Face select. "Click Scale" shows "Tell me more".
+- Full GUI playthrough: PASS (249 s; Next stops 2, previously 5; tips 2, both from tool holds), 0 tracebacks. All action holds were ticked.
+
+Desktop checks remaining: a real Mac, with audio.
+
+Known limitations: none known. The card without action holds was checked only by unit test, not in a GUI run.
