@@ -574,6 +574,31 @@ def _hud_width(ctx):
     return width
 
 
+def _free_right(ctx):
+    """Right edge (WINDOW pixels) of the 3D view part the EXCAMPLE panel leaves free."""
+    width=_hud_width(ctx)
+    hud=S.get('hud')
+    if not (hud and S.get('hud_open')) or getattr(hud,'collapsed',False):return width
+    try:panel,_,_=hud.layout(width,ctx.region.height,_hud_state())
+    except Exception:return width
+    return max(1,min(width,panel[0]-12*_dpi()))
+
+
+def _free_view_shift(area):
+    """Pixels from the 3D view's centre to the centre of its free part (negative:
+    left). The teacher frames its referent there, so the panel does not cover it."""
+    region=next((r for r in area.regions if r.type=='WINDOW' and r.width>1),None)
+    if region is None:return 0.
+    ctx=type('FreeViewContext',(),{'area':area,'region':region})()
+    right=_free_right(ctx)
+    if right>=region.width-1:return 0.
+    left=max([0]+[r.x+r.width-region.x for r in area.regions if r.type=='TOOLS' and r.width>1])
+    return (left+right)/2-region.width/2
+
+
+teacher.VIEW_SHIFT=_free_view_shift
+
+
 def _measure(value,size):
     return blender_draw.measure(value,size)
 
@@ -631,6 +656,27 @@ def _draw_orientation_view_frame():
     k=_dpi();_draw_focus_frame((5*k,5*k,ctx.region.width-10*k,ctx.region.height-10*k),FOCUS_YELLOW)
 
 
+def _visible_top(ctx):
+    """Top of the part of the 3D view that is not under the header strips.
+
+    With region overlap the WINDOW region runs beneath the header and tool
+    header, so an arrow drawn in its top rows is hidden behind them (verified
+    2026-12-12: the Object Mode arrow never showed)."""
+    region=ctx.region;top=region.height
+    for r in ctx.area.regions:
+        if r.type in ('HEADER','TOOL_HEADER') and r.width>1 and r.height>1:
+            y=r.y-region.y
+            if 0<y<top:top=y
+    return top
+
+
+def _visible_left(ctx):
+    """Right edge of the toolbar, which overlaps the WINDOW region's left side."""
+    region=ctx.region
+    return max([0]+[r.x+r.width-region.x for r in ctx.area.regions
+                    if r.type=='TOOLS' and r.width>1 and r.x+r.width-region.x<region.width/2])
+
+
 def _draw_orientation_arrow():
     """Pulse an arrow from the current opening narration to its visual target."""
     if not S.get('overview_active'):return
@@ -642,20 +688,21 @@ def _draw_orientation_arrow():
     if focus=='blender_header':
         # The header itself is outside WINDOW; point from inside the 3D view
         # straight up to the highlighted header strip.
-        x=_hud_width(ctx)*.48
-        _arrow(x,ctx.region.height-54*k,x,ctx.region.height-4*k,k,color)
+        x=_hud_width(ctx)*.48;top=_visible_top(ctx)
+        _arrow(x,top-54*k,x,top-4*k,k,color)
         return
     if focus=='blender_toolbar':
         # The toolbar is a separate Blender region to the left of WINDOW.
-        y=ctx.region.height*.56
-        _arrow(56*k,y,4*k,y,k,color)
+        y=ctx.region.height*.56;left=_visible_left(ctx)
+        _arrow(left+56*k,y,left+4*k,y,k,color)
         return
     if focus in ('blender_mode','blender_select_modes'):
         # These controls live in the header; selection buttons appear in Edit Mode.
         anchor='mode' if focus=='blender_mode' else 'selectmode'
         x=_header_control_x(ctx,anchor)
         if x is None:x=_hud_width(ctx)*.55
-        _arrow(x,ctx.region.height-54*k,x,ctx.region.height-4*k,k,color)
+        top=_visible_top(ctx)
+        _arrow(x,top-54*k,x,top-4*k,k,color)
         return
     if focus=='excam_panel':
         try:
@@ -1027,7 +1074,7 @@ def _draw_teacher_blender_ui():
             label='Edit Mode' if mode=='EDIT' else 'Object Mode'
             tw=_measure('EXCAMPLE',fs)+24*k;mw=_measure(label+'  ▾',fs)+46*k;bw=38*k
             total=tw+8*k+mw+(3*bw+10*k if mode=='EDIT' else 0)
-            x=max(8,min(region.width-total-8,q.x-total/2));y=max(8,min(region.height-bh-8,q.y+44*k))
+            x=max(8,min(_free_right(ctx)-total-8,q.x-total/2));y=max(8,min(region.height-bh-8,q.y+44*k))
             _card(x,y,tw,bh,k,radius=8,shadow=False)
             _font(x+12*k,y+(bh-fs)/2+2*k,'EXCAMPLE',fs,INK)
             bx=x+tw+8*k
@@ -1405,6 +1452,8 @@ def _action_text(step,action):
         return blender_look.SELECT_LABELS[m]+' select  ·  at the top'
     if step.get('select') in ('all_faces','all_edges','all_verts'):return 'Select  ▸  All'
     t=_selection_logic().selection_target(step)
+    n=len(t['mids']) if t else 1
+    if t and n>1:return f'Select the {n} flashing {t["kind"]}'   # e.g. the four Bevel edges, not "the flashing edge"
     return 'Click the flashing '+((t['kind'][:-1]) if t else 'part')
 
 

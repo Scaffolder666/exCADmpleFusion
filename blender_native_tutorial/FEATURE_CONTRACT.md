@@ -587,3 +587,37 @@ Regression tests run / outcomes: `python3 puree_ui/test_teacher_presentation.py`
 Desktop checks performed / remaining: this environment has Blender 4.3.2 but no Xvfb or desktop display, so live GUI screenshots are unavailable. The corrected panel tint and sidebar placement still need the requested desktop screenshot check.
 
 Known limitations or unintended effects: a narrow viewport may leave less width for the HUD while the sidebar is open; that layout still needs a live screenshot check.
+
+## Change report: Keep the model and arrows visible beside the panel (2026-12-12)
+
+Request: fix the issues found when checking `73946a4`. With Blender's right sidebar open, the panel moved left and covered the model and the teacher's header pill. The Object Mode and toolbar arrows were missing in the opening. The Bevel card said "Click the flashing edge" while four edges were expected.
+
+Target feature IDs: F06 and F08 (opening focus arrows), F11 and F12 (teacher cues and action card), F14 (teacher camera framing).
+
+Protected neighboring features: the reviewed opening sequence and narration, the HUD layout and sidebar avoidance from `73946a4`, the transparent panel tint, and learner autonomy. Learner scene, selection, mode, select mode, active tool and Undo stay untouched; only the view moves, as before.
+
+Files changed and why:
+- `src/native_tutorial/tutorial/runtime/teacher.py`: new `VIEW_SHIFT` hook and `shifted_location`. When the teacher frames a referent, the view centre moves sideways so the referent sits in the middle of the area the panel leaves free. `view_goal` stays unshifted, so "is the view framed" checks still work.
+- `src/native_tutorial/tutorial/runtime/blender_adapter.py`:
+  - `_free_right` and `_free_view_shift` give the free screen area, between the toolbar and the open panel.
+  - The teacher header pill is clamped to that area.
+  - New `_visible_top` and `_visible_left`: with region overlap the 3D view runs beneath the header, tool header and toolbar. The Object Mode, header and toolbar arrows now end at those visible edges instead of being drawn underneath them.
+  - The select action card counts the target elements, for example "Select the 4 flashing edges".
+- `puree_ui/test_teacher_presentation.py`: new regressions for the four-edge card title, the free-view shift, and the visible arrow edges. Updated the old pinned arrow coordinates.
+
+Behavior change: with the sidebar open, framed parts appear left of the EXCAMPLE panel, and the teacher pill no longer sits behind it. The Object Mode and toolbar arrows are visible during the opening. Multi-element selection cards name the count. No narration, generation rule or modeling behavior changes, so the generation prompt is unchanged.
+
+Regression tests run / outcomes:
+- `python3 -m pytest -q puree_ui tests/test_native_tutorial.py`: 255 passed, 1 skipped.
+- All standalone `puree_ui/test_*.py` suites: passed.
+- Build and install into a Blender 5.3 test profile: passed.
+
+Desktop checks performed / remaining: GUI runs used Blender 5.3 under Xvfb at 1600×1000 with the sidebar open.
+- Opening capture: PASS, 0 tracebacks. The mode and toolbar arrows are visible, and the model sits left of the panel.
+- Full playthrough: PASS (272 s, cues 37), 0 tracebacks. All action holds were ticked. The Bevel card read "Select the 4 flashing edges", and the model and pill were left of the panel in the step screenshots.
+- Not checked: a real Mac desktop (Retina scale, a different sidebar width) and audio.
+
+Known limitations or unintended effects:
+- The shift applies only when the teacher frames a referent. If the learner orbits the view themselves, the model can still be behind the panel.
+- The Object Mode arrow ends at the tool-header strip just below the menu, because Blender draws that strip above the 3D view.
+- The Bevel hold repeated once in the full run; its cause is not yet investigated.

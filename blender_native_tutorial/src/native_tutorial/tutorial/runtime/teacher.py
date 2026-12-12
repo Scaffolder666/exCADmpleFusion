@@ -21,6 +21,10 @@ TOOL_IDS={
     'mesh.loopcut_slide':'builtin.loop_cut',
 }
 AUDIO_TAIL=.4
+# Set by the Blender adapter: area -> screen x offset (pixels) from the 3D view's
+# centre to the centre of the part the EXCAMPLE panel leaves free. The teacher's
+# framing puts its referent there, so the floating panel does not hide it.
+VIEW_SHIFT=None
 
 
 def tool_after_select(step):
@@ -83,6 +87,35 @@ def mac_voice():
         except (OSError,subprocess.SubprocessError):out=''
         _VOICE.append(pick_voice(out))
     return _VOICE[0]
+
+
+def shifted_location(centre,right,shift_px,pixels_per_unit,current_distance,goal_distance):
+    """View location that shows `centre` `shift_px` pixels right of the view's
+    centre (negative: left). Pixels per world unit scale with 1/view_distance in
+    both perspective and orthographic views, so the scale measured at the
+    current distance carries over to the goal distance."""
+    if not shift_px or pixels_per_unit<=1e-9 or current_distance<=1e-9:return centre
+    world_per_px=goal_distance/(current_distance*pixels_per_unit)
+    return centre-right*(shift_px*world_per_px)
+
+
+def _shifted_centre(goal,area,view):
+    """The goal's view location, moved so its referent lands in the free part
+    of the 3D view. View only: no object, mode, selection, tool or Undo."""
+    centre=goal[0].copy()
+    if VIEW_SHIFT is None:return centre
+    try:
+        shift=float(VIEW_SHIFT(area) or 0.)
+        region=next((r for r in area.regions if r.type=='WINDOW'),None)
+        if abs(shift)<.5 or region is None:return centre
+        from bpy_extras.view3d_utils import location_3d_to_region_2d
+        a=location_3d_to_region_2d(region,view,view.view_location)
+        b=location_3d_to_region_2d(region,view,view.view_location+view.view_rotation@Vector((1,0,0)))
+        if a is None or b is None:return centre
+        right=goal[2]@Vector((1,0,0))
+        return shifted_location(centre,right,shift,(b-a).length,float(view.view_distance),float(goal[1]))
+    except Exception:
+        return centre
 
 
 class Teacher:
@@ -205,7 +238,7 @@ class Teacher:
     def go_to(self,goal,area):
         view=area.spaces.active.region_3d
         self.focus_from=(view.view_location.copy(),float(view.view_distance),view.view_rotation.copy())
-        self.focus_to=(goal[0].copy(),goal[1],goal[2].copy())
+        self.focus_to=(_shifted_centre(goal,area,view),goal[1],goal[2].copy())
         self.focus_time=time.monotonic();self.focus_area=area.as_pointer();self.focus_last=None
 
     def step_focus(self):

@@ -63,6 +63,51 @@ class OpeningGeometryTests(unittest.TestCase):
         ctx=type('Context',(),{'area':area,'region':area.regions[1]})()
         self.assertEqual(namespace['_hud_width'](ctx),670)
 
+    def test_teacher_frames_referent_in_the_free_view(self):
+        # With the sidebar open the panel sits over the 3D view; the teacher's
+        # framing moves its referent into the part the panel leaves free.
+        src=(ROOT/'tutorial'/'runtime'/'teacher.py').read_text(encoding='utf8')
+        node=next(n for n in ast.parse(src).body if isinstance(n,ast.FunctionDef) and n.name=='shifted_location')
+        ns={};exec(compile(ast.Module(body=[node],type_ignores=[]),'<shift>','exec'),ns)
+        class V(tuple):
+            def __new__(c,*a):return tuple.__new__(c,a)
+            def __sub__(a,b):return V(*(x-y for x,y in zip(a,b)))
+            def __mul__(a,s):return V(*(x*s for x in a))
+        moved=ns['shifted_location'](V(0.,0.,0.),V(1.,0.,0.),-200.,100.,10.,10.)
+        self.assertAlmostEqual(moved[0],2.)          # 200 px left at 100 px/unit: view centre 2 units right
+        farther=ns['shifted_location'](V(0.,0.,0.),V(1.,0.,0.),-200.,100.,10.,20.)
+        self.assertAlmostEqual(farther[0],4.)        # twice as far: half the pixels per unit
+        self.assertEqual(ns['shifted_location'](V(1.,2.,3.),V(1.,0.,0.),0.,100.,10.,10.),(1.,2.,3.))
+        self.assertIn('_shifted_centre(goal,area,view)',src)
+        adapter=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
+        self.assertIn('teacher.VIEW_SHIFT=_free_view_shift',adapter)
+        node=next(n for n in ast.parse(adapter).body if isinstance(n,ast.FunctionDef) and n.name=='_free_view_shift')
+        ns={'_free_right':lambda ctx:620}
+        exec(compile(ast.Module(body=[node],type_ignores=[]),'<free>','exec'),ns)
+        R=lambda t,w,x=0:type('R',(),{'type':t,'width':w,'height':600,'x':x})()
+        area=type('A',(),{'regions':[R('TOOLS',40,0),R('WINDOW',1000,0),R('UI',260,740)]})()
+        self.assertEqual(ns['_free_view_shift'](area),(40+620)/2-500)
+        ns['_free_right']=lambda ctx:1000
+        self.assertEqual(ns['_free_view_shift'](area),0.)   # panel closed or clear of the view: no shift
+
+    def test_opening_arrows_end_where_the_header_and_toolbar_begin(self):
+        # Region overlap: WINDOW runs beneath header, tool header and toolbar, so
+        # the Object Mode and toolbar arrows must stop at their visible edges.
+        adapter=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
+        nodes=[n for n in ast.parse(adapter).body if isinstance(n,ast.FunctionDef) and n.name in ('_visible_top','_visible_left')]
+        ns={};exec(compile(ast.Module(body=nodes,type_ignores=[]),'<visible>','exec'),ns)
+        R=lambda t,x,y,w,h:type('R',(),{'type':t,'x':x,'y':y,'width':w,'height':h})()
+        win=R('WINDOW',0,0,1600,952)
+        area=type('A',(),{'regions':[R('HEADER',0,925,1600,27),R('TOOL_HEADER',0,898,1600,27),
+                                    R('TOOLS',0,0,58,898),R('UI',1309,0,291,898),win]})()
+        ctx=type('C',(),{'area':area,'region':win})()
+        self.assertEqual(ns['_visible_top'](ctx),898)
+        self.assertEqual(ns['_visible_left'](ctx),58)
+        bare=type('C',(),{'area':type('A',(),{'regions':[win]})(),'region':win})()
+        self.assertEqual((ns['_visible_top'](bare),ns['_visible_left'](bare)),(952,0))
+        body=adapter[adapter.index('def _draw_orientation_arrow'):adapter.index('def _opening_ui_region')]
+        self.assertNotIn('ctx.region.height-4*k',body)
+
     def test_orientation_edges_are_flat_line_endpoints(self):
         source=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
         tree=ast.parse(source)
@@ -488,6 +533,17 @@ class SelectionGuideTests(unittest.TestCase):
         self.assertEqual(self.tc['selection_text']((3,4,0),'edges'),'Select the 4 yellow edges:  3/4')
         self.assertEqual(self.tc['selection_text']((4,4,0),'edges','Ctrl+B'),'✓ 4 edges selected  ·  now Ctrl+B')
         self.assertEqual(self.tc['selection_text']((4,4,1),'edges'),'Deselect the extra edges')
+    def test_card_title_names_the_four_edges(self):
+        # The card's top line must agree with the learner line below it ("4 edges", not "the flashing edge").
+        tree=ast.parse((ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8'))
+        node=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='_action_text')
+        tc=self.tc
+        ns={'_sub':lambda step,action:None,'blender_look':look,
+            '_selection_logic':lambda:type('L',(),{'selection_target':staticmethod(tc['selection_target'])})}
+        exec(compile(ast.Module(body=[node],type_ignores=[]),'<action_text>','exec'),ns)
+        self.assertEqual(ns['_action_text'](self.step,'select'),'Select the 4 flashing edges')
+        one=dict(self.step,frames=[dict(self.step['frames'][0],selected_edges=[[0,4]])])
+        self.assertEqual(ns['_action_text'](one,'select'),'Click the flashing edge')
     def test_four_edge_action_names_the_count(self):
         src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
         self.assertIn("'select the '+str(n)+' flashing '+kind",src)
@@ -727,8 +783,8 @@ class VoicePaceTests(unittest.TestCase):
         self.assertIn("focus == 'blender_toolbar'",arrow)
         self.assertIn("focus in ('blender_mode', 'blender_select_modes')",arrow)
         self.assertIn("if focus == 'excam_panel'",arrow)
-        self.assertIn('_arrow(x, ctx.region.height - 54 * k, x, ctx.region.height - 4 * k',arrow)
-        self.assertIn('_arrow(56 * k, y, 4 * k, y',arrow)
+        self.assertIn('_arrow(x, top - 54 * k, x, top - 4 * k',arrow)
+        self.assertIn('_arrow(left + 56 * k, y, left + 4 * k, y',arrow)
         self.assertIn("_draw_shaded(mesh,TEACHER_SOLID,theme['light'],_trace_alpha())",src)
         self.assertIn("GEOMETRY_FOCUS_FILL=(.87,.72,1.,.34)",src)
         self.assertIn("FOCUS_ARROW=(1.,.78,.05,1.)",src)
