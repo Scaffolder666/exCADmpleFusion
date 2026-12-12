@@ -35,6 +35,21 @@ class CameraTests(unittest.TestCase):
         self.assertEqual(cam['ease'](-1),0.);self.assertEqual(cam['ease'](2),1.)
 
 class OpeningGeometryTests(unittest.TestCase):
+    def test_panel_dimming_uses_alpha_blending(self):
+        source=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
+        tree=ast.parse(source)
+        node=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='_dim_rect')
+        class State:
+            def __init__(self):self.blends=[]
+            def blend_set(self,value):self.blends.append(value)
+        state=State();rect_calls=[]
+        namespace={'gpu':type('GPU',(),{'state':state})(),
+                   '_rect':lambda *args:rect_calls.append((state.blends[-1],args))}
+        exec(compile(ast.Module(body=[node],type_ignores=[]),'<dim_rect>','exec'),namespace)
+        namespace['_dim_rect']((10,20,30,40),.12)
+        self.assertEqual(state.blends,['ALPHA','NONE'])
+        self.assertEqual(rect_calls[0][0],'ALPHA')
+
     def test_hud_stays_left_of_the_blender_sidebar(self):
         source=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
         tree=ast.parse(source)
