@@ -620,4 +620,4 @@ Desktop checks performed / remaining: GUI runs used Blender 5.3 under Xvfb at 16
 Known limitations or unintended effects:
 - The shift applies only when the teacher frames a referent. If the learner orbits the view themselves, the model can still be behind the panel.
 - The Object Mode arrow ends at the tool-header strip just below the menu, because Blender draws that strip above the 3D view.
-- The Bevel hold repeated once in the full run; its cause is not yet investigated.
+- The Bevel holds repeating once in the full run is not a product bug. Instrumented run (PASS, 269 s): `tests/gui_playthrough.py` deliberately presses Replay on the second learner turn, which is step 4 (Bevel). The rewind re-asks select, drag and Segments. The Edge button and Bevel tool holds stay ticked because they are still satisfied. A learner sees the repeat only after pressing Replay.
