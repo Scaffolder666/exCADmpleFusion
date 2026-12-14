@@ -152,7 +152,7 @@
       "args": {
         "value": [
           0,
-          0.32,
+          0.64,
           0
         ]
       },
@@ -202,30 +202,61 @@
     },
     {
       "id": "lip-inset",
-      "title": "Define the retaining lip footprint",
+      "title": "Define a narrow retaining strip",
       "operator": "mesh.inset",
       "tool": "Inset Faces",
       "shortcut": "I",
       "mode": "EDIT_MESH",
       "select": "front_top_face",
       "args": {
-        "thickness": 0.18
+        "thickness": 0.8
       },
       "duration": 8,
-      "why": "The inset defines the lip footprint and the surrounding clearance. Those dimensions affect how easily a phone can be placed and removed.",
+      "why": "A narrow strip leaves the rest of the base flat. Its placement will determine the phone seating clearance.",
       "why_source": "authored-example",
       "tool_why": "Inset makes an even border inside the selected face.",
       "selection_why": "Select the front top face where the phone rests; the inset sets the lip's footprint.",
-      "how": "Drag inward until a narrow, even border remains around the selected front face.",
+      "how": "Inset the front top face by 0.80 Blender units to make a narrow strip.",
       "teaching": {
         "emphasis": "key",
         "focus": "detail"
       },
-      "tip": "Check the opening against the thickness and case of the phone.",
+      "tip": "Keep the inner strip selected for the next move.",
       "group": "lip",
-      "intro": "A phone resting on the inclined support can slide toward the front. We want a retaining lip, but we also need room for the phone and its case. First we define the footprint of the lip inside the front face.",
+      "intro": "We need a narrow stop, not a raised platform. Inset the front face until only a slim central strip remains. We will position it next.",
       "tool_intro": "Inset creates a smaller face within the existing face and leaves a border, defining where the lip will rise.",
       "select_say": "I click the front face, where the phone rests."
+    },
+    {
+      "id": "lip-position",
+      "title": "Position the retaining strip",
+      "operator": "transform.translate",
+      "tool": "Move",
+      "shortcut": "G",
+      "mode": "EDIT_MESH",
+      "select": "keep",
+      "args": {
+        "value": [
+          0,
+          0.49,
+          0
+        ]
+      },
+      "duration": 8,
+      "why": "Moving the strip toward the back support creates a defined seating gap for the bottom of the phone, instead of a broad raised platform.",
+      "why_source": "authored-example",
+      "tool_why": "Move repositions the selected inset face without raising it.",
+      "selection_why": "Keep the narrow inset face selected, leaving the surrounding base in place.",
+      "how": "With the inset face still selected, press G, Y, 0.49, Enter to shift it toward the rear support.",
+      "teaching": {
+        "emphasis": "key",
+        "focus": "detail"
+      },
+      "group": "lip",
+      "tip": "Check the seating gap against the phone and its case.",
+      "intro": "The phone needs a defined place to sit. Move this strip toward the rear support, leaving a narrow gap for the phone's bottom edge.",
+      "tool_intro": "Move lets us position the strip without changing the height of the base.",
+      "select_say": "Keep the narrow inset face selected."
     },
     {
       "id": "lip-extrude",
@@ -234,25 +265,25 @@
       "tool": "Extrude Region",
       "shortcut": "E",
       "mode": "EDIT_MESH",
-      "select": "front_top_face",
+      "select": "keep",
       "args": {
-        "distance": 0.38
+        "distance": 0.26
       },
       "duration": 7,
       "why": "A low retaining lip can resist sliding while leaving the display and controls accessible. The appropriate height depends on the actual phone and case.",
       "why_source": "authored-example",
       "tool_why": "Extrude grows the inset face into a continuous retaining wall.",
-      "selection_why": "Select the inset front face, not the larger base or rear support.",
-      "how": "Raise the small inner face just enough to make a low lip, matching the teacher’s outline.",
+      "selection_why": "Keep the positioned narrow strip selected, not the surrounding base.",
+      "how": "Keep the narrow positioned face selected and extrude it upward by 0.26 to form the retaining lip.",
       "teaching": {
         "emphasis": "key",
         "focus": "detail"
       },
       "group": "lip",
       "tip": "Lower the lip if it covers a button or blocks the charging plug.",
-      "intro": "The footprint is ready. We want the lip high enough to help stop sliding, but not so high that it blocks the screen, buttons or plug. We raise just that inner face to form a low retaining wall.",
+      "intro": "Now we raise the narrow strip into a low stop. The phone can sit in the gap behind it and lean against the back support.",
       "tool_intro": "Extrude grows the inset face into a connected wall; the extrusion distance controls its height.",
-      "select_say": "I click the small inner face."
+      "select_say": "Keep the narrow strip selected."
     },
     {
       "id": "cable-notch",
@@ -265,29 +296,29 @@
       "args": {
         "cutter_center": [
           0,
-          -0.95,
-          0.3
+          -0.31,
+          0.2
         ],
         "cutter_size": [
-          0.5,
-          0.7,
-          1.2
+          0.44,
+          1.88,
+          0.8
         ],
         "operation": "DIFFERENCE"
       },
       "duration": 12,
-      "why": "An open notch creates a cable route through the front and down to the bed, avoiding a closed roof. Its width and remaining bed contact must be checked against the plug and print setup.",
+      "why": "The open channel reaches the seating gap and divides the retaining lip into two stops. Check plug clearance, remaining support area and the slicer preview.",
       "why_source": "authored-example",
       "tool_why": "Difference subtracts a separate box-shaped cutter from the stand.",
       "selection_why": "The cutter is a separate loose mesh part inside the stand object. Keep the stand unselected, then select only the cutter for Difference.",
-      "how": "In Edit Mode, add a cube as a separate mesh part in this object. Shape and place it to cross the front opening and reach through the base and lip, following the teacher’s outline. Select only the cutter, then choose Face > Intersect (Boolean) > Difference.",
+      "how": "In Edit Mode add a cube, shape and position it along the centerline from the front edge through the retaining lip to the seating gap. Select only the cutter and use Face > Intersect (Boolean) > Difference.",
       "teaching": {
         "emphasis": "key",
         "focus": "detail"
       },
       "tip": "The notch crosses the bed-facing surface; inspect that contact and the final toolpath.",
       "group": "notch",
-      "intro": "Finally, we want to charge the phone while it sits on the stand. For an upright FDM print, an open notch avoids the roof of a closed cable hole, which might need bridging or support. We shape a box to define the opening and subtract it from the stand."
+      "intro": "We want the charging plug to reach the bottom of the phone in its seating gap. Cut a central channel from the front edge through the lip, stopping before the rear support."
     }
   ],
   "decisions": [
@@ -337,7 +368,7 @@
     {
       "id": "lean",
       "title": "Set the viewing lean",
-      "reasoning": "The top face moves back to set the phone's viewing angle while the base stays flat. This model leans about 8 degrees; that geometry alone does not guarantee a support-free print, so inspect the layers in the slicer.",
+      "reasoning": "The top face moves back to set the phone's viewing angle while the base stays flat. This model leans about 15 degrees from vertical; that geometry alone does not guarantee a support-free print, so inspect the layers in the slicer.",
       "source": "authored-example",
       "step_ids": [
         "back-lean"
@@ -348,8 +379,8 @@
           "phase": "WHY",
           "target": "result",
           "title": "Check the lean",
-          "caption": "This example leans about 8 degrees. The useful angle depends on where the viewer sits, and printability depends on how each layer is supported.",
-          "speech": "This example leans about 8 degrees. The useful angle depends on where the viewer sits, and printability depends on how each layer is supported.",
+          "caption": "This example leans about 15 degrees from vertical. The useful angle depends on where the viewer sits, and printability depends on how each layer is supported.",
+          "speech": "This example leans about 15 degrees from vertical. The useful angle depends on where the viewer sits, and printability depends on how each layer is supported.",
           "speech_short": "Viewing angle and layer support both matter.",
           "confirm": false,
           "image": "visuals/overhang_angle.png",
@@ -385,10 +416,11 @@
     {
       "id": "retention",
       "title": "Balance the retaining lip",
-      "reasoning": "The inset sets the lip's footprint and extrusion sets its height. Together they should hold the phone while leaving enough clearance for the case, controls and cable; verify the fit with the actual device.",
+      "reasoning": "A narrow inset strip is moved toward the rear support and raised into a low retaining lip. The gap behind it is the phone seating area; check clearance and retention with the actual phone and case.",
       "source": "authored-example",
       "step_ids": [
         "lip-inset",
+        "lip-position",
         "lip-extrude"
       ],
       "script": [
@@ -397,9 +429,19 @@
           "phase": "WHY",
           "target": "result",
           "title": "Room for the phone",
-          "caption": "The inner face defines the lip footprint. The surrounding space matters when the phone has a thick case.",
-          "speech": "The inner face defines the lip footprint. The surrounding space matters when the phone has a thick case.",
-          "speech_short": "The lip footprint affects device clearance.",
+          "caption": "This narrow strip will become the lip, leaving the base flat.",
+          "speech": "This narrow strip will become the lip, leaving the base flat.",
+          "speech_short": "A narrow strip, not a platform.",
+          "confirm": false
+        },
+        {
+          "step_id": "lip-position",
+          "phase": "WHY",
+          "target": "result",
+          "title": "Define the seating gap",
+          "caption": "The space between the strip and the rear support is where the bottom of the phone sits.",
+          "speech": "The space between the strip and the rear support is where the bottom of the phone sits.",
+          "speech_short": "Leave a gap for the phone.",
           "confirm": false
         },
         {
@@ -417,7 +459,7 @@
     {
       "id": "cable",
       "title": "Route the charging cable",
-      "reasoning": "An open route through the front and down to the bed avoids the roof of a closed hole, which may sag or need support. Check the notch against the plug, and inspect how it changes the stand's bed contact.",
+      "reasoning": "A centered channel from the front edge through the retaining lip reaches the phone seating area while leaving two retaining stops. The open-bottom geometry avoids a closed roof; check plug clearance, base contact and print strength.",
       "source": "authored-example",
       "step_ids": [
         "cable-notch"
