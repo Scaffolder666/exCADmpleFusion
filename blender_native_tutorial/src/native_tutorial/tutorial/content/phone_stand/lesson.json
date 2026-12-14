@@ -348,8 +348,8 @@
           "phase": "WHY",
           "target": "result",
           "title": "Front and back parts",
-          "caption": "Now the rear strip can rise while the front stays flat. The cut position determines how much room the phone has.",
-          "speech": "Now the rear strip can rise while the front stays flat. The cut position determines how much room the phone has.",
+          "caption": "Separating the rear strip lets us raise the support while preserving the flat seating area.",
+          "speech": "Separating the rear strip lets us raise the support while preserving the flat seating area.",
           "speech_short": "The cut separates support and seating regions.",
           "confirm": true
         },
@@ -358,8 +358,8 @@
           "phase": "WHY",
           "target": "result",
           "title": "One solid piece",
-          "caption": "The wall is connected to the base. That avoids a separate assembly joint, but we still need to check its thickness and strength.",
-          "speech": "The wall is connected to the base. That avoids a separate assembly joint, but we still need to check its thickness and strength.",
+          "caption": "Growing the wall from the base avoids a separate joint. Check its thickness and strength.",
+          "speech": "Growing the wall from the base avoids a separate joint. Check its thickness and strength.",
           "speech_short": "One continuous body avoids a separate joint.",
           "confirm": false
         }
@@ -379,8 +379,8 @@
           "phase": "WHY",
           "target": "result",
           "title": "Check the lean",
-          "caption": "This example leans about 15 degrees from vertical. The useful angle depends on where the viewer sits, and printability depends on how each layer is supported.",
-          "speech": "This example leans about 15 degrees from vertical. The useful angle depends on where the viewer sits, and printability depends on how each layer is supported.",
+          "caption": "This support leans about 15 degrees from vertical. Check the viewing angle and layer support.",
+          "speech": "This support leans about 15 degrees from vertical. Check the viewing angle and layer support.",
           "speech_short": "Viewing angle and layer support both matter.",
           "confirm": false,
           "image": "visuals/overhang_angle.png",
@@ -403,8 +403,8 @@
           "phase": "WHY",
           "target": "result",
           "title": "Not too small",
-          "caption": "The rounded edge is gentler to touch. If the detail is too small for the print setup, the result may look almost sharp.",
-          "speech": "The rounded edge is gentler to touch. If the detail is too small for the print setup, the result may look almost sharp.",
+          "caption": "Rounding softens contact edges, but details below the printer’s resolution may not appear.",
+          "speech": "Rounding softens contact edges, but details below the printer’s resolution may not appear.",
           "speech_short": "Compare the rounding with print resolution.",
           "confirm": false,
           "image": "visuals/bevel_layer_steps.png",
@@ -449,8 +449,8 @@
           "phase": "WHY",
           "target": "result",
           "title": "Keep buttons free",
-          "caption": "A higher lip may retain more of the phone but can obstruct access. This example uses a low lip; the actual phone determines the fit.",
-          "speech": "A higher lip may retain more of the phone but can obstruct access. This example uses a low lip; the actual phone determines the fit.",
+          "caption": "A taller lip can improve retention but obstruct access. Check its height against the actual phone.",
+          "speech": "A taller lip can improve retention but obstruct access. Check its height against the actual phone.",
           "speech_short": "Lip height trades retention against access.",
           "confirm": false
         }
@@ -470,8 +470,8 @@
           "phase": "WHY",
           "target": "result",
           "title": "Check the plug",
-          "caption": "The open route leaves room for charging without a closed roof. Before printing, check plug clearance, remaining bed contact and the slicer preview.",
-          "speech": "The open route leaves room for charging without a closed roof. Before printing, check plug clearance, remaining bed contact and the slicer preview.",
+          "caption": "The open route allows charging without a closed roof. Check plug clearance, bed contact and the slicer.",
+          "speech": "The open route allows charging without a closed roof. Check plug clearance, bed contact and the slicer.",
           "speech_short": "Check the plug, bed contact and slicer preview.",
           "confirm": false,
           "image": "visuals/notch_vs_bridge.png",
@@ -481,7 +481,7 @@
       ]
     }
   ],
-  "overview": "Let’s design a desk phone stand that stays steady, presents the screen at a useful angle, prevents sliding and leaves access for charging. In this authored example we assume a one-piece upright FDM print, and explore how each design choice becomes geometry through Blender’s tools.",
+  "overview": "Let’s design a one-piece 3D-printed phone stand for comfortable viewing, stability, secure seating and charging access. We’ll explore why each feature matters and how Blender creates it.",
   "base": {
     "kind": "cube"
   }
