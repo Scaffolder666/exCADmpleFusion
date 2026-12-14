@@ -238,23 +238,23 @@
       "args": {
         "value": [
           0,
-          0.49,
+          -0.75,
           0
         ]
       },
       "duration": 8,
-      "why": "Moving the strip toward the back support creates a defined seating gap for the bottom of the phone, instead of a broad raised platform.",
+      "why": "Moving the strip toward the front edge makes it a front stop and leaves an uninterrupted seating surface behind it.",
       "why_source": "authored-example",
       "tool_why": "Move repositions the selected inset face without raising it.",
       "selection_why": "Keep the narrow inset face selected, leaving the surrounding base in place.",
-      "how": "With the inset face still selected, press G, Y, 0.49, Enter to shift it toward the rear support.",
+      "how": "With the inset face still selected, press G, Y, -0.75, Enter to move it toward the front edge.",
       "teaching": {
         "emphasis": "key",
         "focus": "detail"
       },
       "group": "lip",
-      "tip": "Check the seating gap against the phone and its case.",
-      "intro": "The phone needs a defined place to sit. Move this strip toward the rear support, leaving a narrow gap for the phone's bottom edge.",
+      "tip": "Leave a small margin at the front edge.",
+      "intro": "Move the narrow strip to the front edge so the phone rests on the flat base behind it.",
       "tool_intro": "Move lets us position the strip without changing the height of the base.",
       "select_say": "Keep the narrow inset face selected."
     },
@@ -267,14 +267,14 @@
       "mode": "EDIT_MESH",
       "select": "keep",
       "args": {
-        "distance": 0.26
+        "distance": 0.2
       },
       "duration": 7,
       "why": "A low retaining lip can resist sliding while leaving the display and controls accessible. The appropriate height depends on the actual phone and case.",
       "why_source": "authored-example",
       "tool_why": "Extrude grows the inset face into a continuous retaining wall.",
       "selection_why": "Keep the positioned narrow strip selected, not the surrounding base.",
-      "how": "Keep the narrow positioned face selected and extrude it upward by 0.26 to form the retaining lip.",
+      "how": "Keep the positioned strip selected and extrude it upward by 0.20 to form the low front lip.",
       "teaching": {
         "emphasis": "key",
         "focus": "detail"
@@ -296,29 +296,29 @@
       "args": {
         "cutter_center": [
           0,
-          -0.31,
+          -0.98,
           0.2
         ],
         "cutter_size": [
           0.44,
-          1.88,
+          0.6,
           0.8
         ],
         "operation": "DIFFERENCE"
       },
       "duration": 12,
-      "why": "The open channel reaches the seating gap and divides the retaining lip into two stops. Check plug clearance, remaining support area and the slicer preview.",
+      "why": "The short front notch splits the lip into two stops and leaves the seating surface behind them largely intact. Check cable clearance and actual phone fit.",
       "why_source": "authored-example",
       "tool_why": "Difference subtracts a separate box-shaped cutter from the stand.",
       "selection_why": "The cutter is a separate loose mesh part inside the stand object. Keep the stand unselected, then select only the cutter for Difference.",
-      "how": "In Edit Mode add a cube, shape and position it along the centerline from the front edge through the retaining lip to the seating gap. Select only the cutter and use Face > Intersect (Boolean) > Difference.",
+      "how": "In Edit Mode add a cube, scale and position it across the center of the front lip, extending past the front edge and through the lip. Select only the cutter and choose Face > Intersect (Boolean) > Difference.",
       "teaching": {
         "emphasis": "key",
         "focus": "detail"
       },
       "tip": "The notch crosses the bed-facing surface; inspect that contact and the final toolpath.",
       "group": "notch",
-      "intro": "We want the charging plug to reach the bottom of the phone in its seating gap. Cut a central channel from the front edge through the lip, stopping before the rear support."
+      "intro": "Cut a short central gap through the front lip for the charging cable, leaving the rest of the seating surface intact."
     }
   ],
   "decisions": [
@@ -416,7 +416,7 @@
     {
       "id": "retention",
       "title": "Balance the retaining lip",
-      "reasoning": "A narrow inset strip is moved toward the rear support and raised into a low retaining lip. The gap behind it is the phone seating area; check clearance and retention with the actual phone and case.",
+      "reasoning": "Move the narrow inset strip toward the front edge and raise it into a low retaining lip. The flat seating area behind it remains open; check whether the actual phone rests securely against both the back support and front stop.",
       "source": "authored-example",
       "step_ids": [
         "lip-inset",
@@ -439,9 +439,9 @@
           "phase": "WHY",
           "target": "result",
           "title": "Define the seating gap",
-          "caption": "The space between the strip and the rear support is where the bottom of the phone sits.",
-          "speech": "The space between the strip and the rear support is where the bottom of the phone sits.",
-          "speech_short": "Leave a gap for the phone.",
+          "caption": "The strip sits near the front edge, leaving a flat seating area behind it.",
+          "speech": "The strip sits near the front edge, leaving a flat seating area behind it.",
+          "speech_short": "Keep the seating surface flat.",
           "confirm": false
         },
         {
@@ -459,7 +459,7 @@
     {
       "id": "cable",
       "title": "Route the charging cable",
-      "reasoning": "A centered channel from the front edge through the retaining lip reaches the phone seating area while leaving two retaining stops. The open-bottom geometry avoids a closed roof; check plug clearance, base contact and print strength.",
+      "reasoning": "A short central notch through the front lip leaves two retaining stops and an open cable route, without a long slot through the seating area. Check plug access and print strength.",
       "source": "authored-example",
       "step_ids": [
         "cable-notch"
