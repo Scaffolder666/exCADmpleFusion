@@ -20,7 +20,7 @@
         ]
       },
       "duration": 8,
-      "why": "A wide, low footprint spreads the phone's load across the build plate and helps resist tipping. Stability still depends on the phone, material and print setup.",
+      "why": "The broad footprint helps resist tipping; the low base also provides a flat bed-contact surface for an upright print. Actual stability depends on the phone's weight, position and footprint.",
       "why_source": "authored-example",
       "how": "Drag the colored Scale handles to match the teacher’s broad, low base; use the purple outline as a visual guide.",
       "teaching": {
@@ -31,8 +31,8 @@
       "tool_why": "Scale sets the base footprint and thickness independently along Blender's X, Y and Z axes.",
       "selection_why": "Select the cube's faces so the whole starting shape becomes the base.",
       "tip": "Change X or Y to fit your phone; check stability with the actual device.",
-      "intro": "The default cube already has every face selected; orange shows it is ready to shape into a broad base.",
-      "tool_intro": "It lets me resize the base along each axis.",
+      "intro": "Our first goal is a stand that stays steady when a phone leans on it. A broad footprint gives it more room to resist tipping, while a low base keeps the phone close to the desk. We start with a cube and scale it into that footprint.",
+      "tool_intro": "Scale lets us choose the width, depth and thickness separately, rather than resizing the whole shape uniformly.",
       "select_say": "Blender starts with every face selected; orange shows the whole cube is ready to shape."
     },
     {
@@ -100,7 +100,7 @@
         "factor": 0.652
       },
       "duration": 10,
-      "why": "The starting cube's top is one face. This cut makes a rear face that can rise while the front remains a flat base.",
+      "why": "The cut defines where the rear support meets the base and leaves a seating area in front. Moving the cut changes the relative depth of both regions.",
       "why_source": "authored-example",
       "tool_why": "Loop Cut divides the base across its full width, creating a rear strip to raise.",
       "selection_why": "Hover over a side edge running front to back; the loop crosses the top and separates the rear strip.",
@@ -111,8 +111,8 @@
       },
       "group": "back",
       "tip": "If the preview runs the wrong way, move to a different side edge before clicking.",
-      "intro": "The back of the stand will stand up into a wall that holds the back of your phone, and the front stays flat for the phone to rest on. So we split the top into a front part and a back part, like this.",
-      "tool_intro": "Loop Cut draws a line all the way around the shape and splits it."
+      "intro": "Next we need a rear support to hold the phone at an angle, but the front must stay flat to seat the phone. We divide the top of the base so only the rear strip can grow upward.",
+      "tool_intro": "Loop Cut creates a continuous division across the base, giving us a rear face we can shape independently of the front."
     },
     {
       "id": "back-extrude",
@@ -126,7 +126,7 @@
         "distance": 2.4
       },
       "duration": 8,
-      "why": "A rear wall supports the phone while the broad base rests on the bed. One continuous shape avoids a separate joint, but the final thickness and strength still need checking.",
+      "why": "A rear wall supports the phone, and growing it directly from the base avoids a separate joint. Wall thickness, strength and fit still need checking.",
       "why_source": "authored-example",
       "tool_why": "Extrude grows a wall from the base, keeping both regions in one continuous mesh.",
       "selection_why": "Select only the rear top face; the front face stays down as the phone's base.",
@@ -137,8 +137,8 @@
       },
       "group": "back",
       "tip": "Check the wall thickness in the slicer before printing.",
-      "intro": "To hold your phone up, we need a wall at the back. We pull the back strip straight up, like this.",
-      "tool_intro": "Extrude pulls a face out and keeps it attached to the rest.",
+      "intro": "The rear strip now defines where the support will stand. We want a continuous body for this one-piece printing example, so we grow the wall directly from the base instead of adding a separate part.",
+      "tool_intro": "Extrude creates new connected geometry from the selected face, so the wall remains part of the same mesh.",
       "select_say": "I click the back strip, so only it moves."
     },
     {
@@ -157,7 +157,7 @@
         ]
       },
       "duration": 8,
-      "why": "A modest lean sets the viewing angle. Whether it prints without support depends on the printer, material, cooling and slicer.",
+      "why": "The modest backward lean is intended to improve desk-level viewing. A different eye height or use may call for a different angle; check layer support in the slicer.",
       "why_source": "authored-example",
       "tool_why": "Move changes the selected top face while the connected wall remains attached to the base.",
       "selection_why": "Select the support's top face so its foot and the base stay fixed.",
@@ -168,8 +168,8 @@
       },
       "group": "lean",
       "tip": "Rotate the view and inspect where each layer will rest.",
-      "intro": "A phone standing straight up is hard to look at. If the wall leans back a little, the screen faces you, like this.",
-      "tool_intro": "The Move tool slides whatever is selected.",
+      "intro": "Now we want the screen to face someone sitting at a desk. A slight backward lean changes the viewing angle without changing the flat base. We move the top of the support backward and leave its foot fixed.",
+      "tool_intro": "Move shifts the selected top face without moving the base, letting us control the lean through that displacement.",
       "select_say": "I only pick the top of the wall. The bottom stays put, so the wall tilts."
     },
     {
@@ -185,7 +185,7 @@
         "segments": 4
       },
       "duration": 8,
-      "why": "The bevel softens the phone-contact edge. If it is smaller than the nozzle and layer scale, the detail may disappear in the print.",
+      "why": "Rounding softens the exposed contact edges. Very small details may not reproduce at the printer's nozzle and layer scale.",
       "why_source": "authored-example",
       "tool_why": "Bevel replaces a sharp edge with a small transition surface.",
       "selection_why": "Select the upper edges that touch the phone or hand; leave the base edges square.",
@@ -196,8 +196,8 @@
       },
       "tip": "A smaller bevel may be hard to see in the printed part.",
       "group": "edge",
-      "intro": "The top edge of the wall is sharp where your hand and phone touch it. Let’s round it, like this.",
-      "tool_intro": "Bevel turns a sharp edge into a rounded one.",
+      "intro": "The exposed top edges may contact the phone or a hand. We soften them to make contact less abrupt while keeping the rest of the support intact. That is why we round only the upper edges.",
+      "tool_intro": "Bevel replaces the selected sharp edges with a small transition surface; its width and segments control the rounding.",
       "select_say": "I select the four top edges that touch the phone; the base edges stay square."
     },
     {
@@ -212,7 +212,7 @@
         "thickness": 0.18
       },
       "duration": 8,
-      "why": "The inset leaves a smaller face to raise into a lip. Its width needs to retain the phone without blocking placement or removal.",
+      "why": "The inset defines the lip footprint and the surrounding clearance. Those dimensions affect how easily a phone can be placed and removed.",
       "why_source": "authored-example",
       "tool_why": "Inset makes an even border inside the selected face.",
       "selection_why": "Select the front top face where the phone rests; the inset sets the lip's footprint.",
@@ -223,8 +223,8 @@
       },
       "tip": "Check the opening against the thickness and case of the phone.",
       "group": "lip",
-      "intro": "To stop the phone sliding off, we add a small lip at the front. First we mark where it goes, like this.",
-      "tool_intro": "Inset draws a smaller face inside a face, with an even border.",
+      "intro": "A phone resting on the inclined support can slide toward the front. We want a retaining lip, but we also need room for the phone and its case. First we define the footprint of the lip inside the front face.",
+      "tool_intro": "Inset creates a smaller face within the existing face and leaves a border, defining where the lip will rise.",
       "select_say": "I click the front face, where the phone rests."
     },
     {
@@ -239,7 +239,7 @@
         "distance": 0.38
       },
       "duration": 7,
-      "why": "A low front lip helps keep the phone from sliding while leaving most of the screen open. Verify its height and clearance with the phone.",
+      "why": "A low retaining lip can resist sliding while leaving the display and controls accessible. The appropriate height depends on the actual phone and case.",
       "why_source": "authored-example",
       "tool_why": "Extrude grows the inset face into a continuous retaining wall.",
       "selection_why": "Select the inset front face, not the larger base or rear support.",
@@ -250,8 +250,8 @@
       },
       "group": "lip",
       "tip": "Lower the lip if it covers a button or blocks the charging plug.",
-      "intro": "Now we raise that inner face into a lip that holds the phone, like this.",
-      "tool_intro": "Extrude again: it pulls the face out and keeps it attached.",
+      "intro": "The footprint is ready. We want the lip high enough to help stop sliding, but not so high that it blocks the screen, buttons or plug. We raise just that inner face to form a low retaining wall.",
+      "tool_intro": "Extrude grows the inset face into a connected wall; the extrusion distance controls its height.",
       "select_say": "I click the small inner face."
     },
     {
@@ -276,7 +276,7 @@
         "operation": "DIFFERENCE"
       },
       "duration": 12,
-      "why": "The cutter opens the route through the front and down to the bed. This avoids a closed roof that may sag or need support; check width and clearance against the real cable plug.",
+      "why": "An open notch creates a cable route through the front and down to the bed, avoiding a closed roof. Its width and remaining bed contact must be checked against the plug and print setup.",
       "why_source": "authored-example",
       "tool_why": "Difference subtracts a separate box-shaped cutter from the stand.",
       "selection_why": "The cutter is a separate loose mesh part inside the stand object. Keep the stand unselected, then select only the cutter for Difference.",
@@ -287,7 +287,7 @@
       },
       "tip": "The notch crosses the bed-facing surface; inspect that contact and the final toolpath.",
       "group": "notch",
-      "intro": "Your charging cable needs a way in. We cut a gap through the front, like this. We cut it with a box, like a cookie cutter."
+      "intro": "Finally, we want to charge the phone while it sits on the stand. For an upright FDM print, an open notch avoids the roof of a closed cable hole, which might need bridging or support. We shape a box to define the opening and subtract it from the stand."
     }
   ],
   "decisions": [
@@ -307,9 +307,9 @@
           "phase": "WHY",
           "target": "result",
           "title": "Our base",
-          "caption": "That’s our wide, low base.",
-          "speech": "That’s our wide, low base.",
-          "speech_short": "Wide, low base.",
+          "caption": "Our base gives the phone a broad support area. A different phone might need a different footprint.",
+          "speech": "Our base gives the phone a broad support area. A different phone might need a different footprint.",
+          "speech_short": "A broad footprint helps resist tipping.",
           "confirm": false
         },
         {
@@ -317,9 +317,9 @@
           "phase": "WHY",
           "target": "result",
           "title": "Front and back parts",
-          "caption": "Now the back strip is separate, so we can lift it up without moving the front.",
-          "speech": "Now the back strip is separate, so we can lift it up without moving the front.",
-          "speech_short": "Back strip is separate.",
+          "caption": "Now the rear strip can rise while the front stays flat. The cut position determines how much room the phone has.",
+          "speech": "Now the rear strip can rise while the front stays flat. The cut position determines how much room the phone has.",
+          "speech_short": "The cut separates support and seating regions.",
           "confirm": true
         },
         {
@@ -327,9 +327,9 @@
           "phase": "WHY",
           "target": "result",
           "title": "One solid piece",
-          "caption": "The wall grows from the base, so it stays one solid piece. That’s good for printing.",
-          "speech": "The wall grows from the base, so it stays one solid piece. That’s good for printing.",
-          "speech_short": "One solid piece.",
+          "caption": "The wall is connected to the base. That avoids a separate assembly joint, but we still need to check its thickness and strength.",
+          "speech": "The wall is connected to the base. That avoids a separate assembly joint, but we still need to check its thickness and strength.",
+          "speech_short": "One continuous body avoids a separate joint.",
           "confirm": false
         }
       ]
@@ -348,9 +348,9 @@
           "phase": "WHY",
           "target": "result",
           "title": "Check the lean",
-          "caption": "About 8 degrees. If you print it, check in your slicer that the lean prints cleanly.",
-          "speech": "About 8 degrees. If you print it, check in your slicer that the lean prints cleanly.",
-          "speech_short": "About 8 degrees.",
+          "caption": "This example leans about 8 degrees. The useful angle depends on where the viewer sits, and printability depends on how each layer is supported.",
+          "speech": "This example leans about 8 degrees. The useful angle depends on where the viewer sits, and printability depends on how each layer is supported.",
+          "speech_short": "Viewing angle and layer support both matter.",
           "confirm": false,
           "image": "visuals/overhang_angle.png",
           "image_source": "author-supplied",
@@ -372,9 +372,9 @@
           "phase": "WHY",
           "target": "result",
           "title": "Not too small",
-          "caption": "A very small rounding might not show up in the print, so don’t make it too tiny.",
-          "speech": "A very small rounding might not show up in the print, so don’t make it too tiny.",
-          "speech_short": "Not too tiny.",
+          "caption": "The rounded edge is gentler to touch. If the detail is too small for the print setup, the result may look almost sharp.",
+          "speech": "The rounded edge is gentler to touch. If the detail is too small for the print setup, the result may look almost sharp.",
+          "speech_short": "Compare the rounding with print resolution.",
           "confirm": false,
           "image": "visuals/bevel_layer_steps.png",
           "image_source": "author-supplied",
@@ -397,9 +397,9 @@
           "phase": "WHY",
           "target": "result",
           "title": "Room for the phone",
-          "caption": "Leave enough room for your phone and its case.",
-          "speech": "Leave enough room for your phone and its case.",
-          "speech_short": "Room for the case.",
+          "caption": "The inner face defines the lip footprint. The surrounding space matters when the phone has a thick case.",
+          "speech": "The inner face defines the lip footprint. The surrounding space matters when the phone has a thick case.",
+          "speech_short": "The lip footprint affects device clearance.",
           "confirm": false
         },
         {
@@ -407,9 +407,9 @@
           "phase": "WHY",
           "target": "result",
           "title": "Keep buttons free",
-          "caption": "Make sure the lip doesn’t cover your phone’s buttons or the charging plug.",
-          "speech": "Make sure the lip doesn’t cover your phone’s buttons or the charging plug.",
-          "speech_short": "Keep buttons free.",
+          "caption": "A higher lip may retain more of the phone but can obstruct access. This example uses a low lip; the actual phone determines the fit.",
+          "speech": "A higher lip may retain more of the phone but can obstruct access. This example uses a low lip; the actual phone determines the fit.",
+          "speech_short": "Lip height trades retention against access.",
           "confirm": false
         }
       ]
@@ -428,9 +428,9 @@
           "phase": "WHY",
           "target": "result",
           "title": "Check the plug",
-          "caption": "And we’re done! Before printing, measure your cable plug and check the gap fits.",
-          "speech": "And we’re done! Before printing, measure your cable plug and check the gap fits.",
-          "speech_short": "Check the plug fits.",
+          "caption": "The open route leaves room for charging without a closed roof. Before printing, check plug clearance, remaining bed contact and the slicer preview.",
+          "speech": "The open route leaves room for charging without a closed roof. Before printing, check plug clearance, remaining bed contact and the slicer preview.",
+          "speech_short": "Check the plug, bed contact and slicer preview.",
           "confirm": false,
           "image": "visuals/notch_vs_bridge.png",
           "image_source": "author-supplied",
@@ -439,7 +439,7 @@
       ]
     }
   ],
-  "overview": "We start from Blender’s cube and shape it into a stand for 3D printing: a wide base, a leaning back, a lip to hold the phone, and a cable gap.",
+  "overview": "Let’s design a desk phone stand that stays steady, presents the screen at a useful angle, prevents sliding and leaves access for charging. In this authored example we assume a one-piece upright FDM print, and explore how each design choice becomes geometry through Blender’s tools.",
   "base": {
     "kind": "cube"
   }
