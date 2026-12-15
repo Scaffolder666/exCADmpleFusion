@@ -791,7 +791,7 @@ Files changed and why:
 
 Regression tests run / outcomes:
 - `python3 -m pytest -q puree_ui/test_workflow.py`: 14 passed.
-- `python3 -m pytest -q puree_ui tests/test_native_tutorial.py`: see commit message for the run on this change (pre-existing Phone Stand narration failure only).
+- `python3 -m pytest -q puree_ui tests/test_native_tutorial.py`: 266 passed, 9 skipped, 5 failed (the same pre-existing Phone Stand narration failures).
 - Viewer page in Chromium with an in-memory store: renaming a chapter, editing a how-text, adding a turn and a chapter boundary saved one `edits/<id>` document; after reload the page showed the edited chapters. That document written to and read back from the real artifact store was identical (test document then deleted).
 - `apply_edits` on S_45007 with that document: workflow.json and content.json unchanged (sha256), schema valid, same operations hash; the player's FEATURE turns equal the edited follow units and CHAPTER turns the edited chapters; the edited lesson compiled in Blender with every step's geometry hash equal to the validated run.
 - Turn count: the GUI harness counts only multi-step turns. The player's turn size is adaptive (ACTION → PAIR → STEP → FEATURE → CHAPTER) and follow units apply at FEATURE; the simulated learner, which skips actions needing real clicks, stayed at ACTION/PAIR in all five P1 playthroughs, so follow units were not exercised there. Checked directly instead: for all five P1 lessons, `turn_bounds(FEATURE)` equals content.json's follow units and `turn_bounds(CHAPTER)` its chapters.
