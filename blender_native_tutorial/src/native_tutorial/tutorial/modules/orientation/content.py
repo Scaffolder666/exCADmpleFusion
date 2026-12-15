@@ -27,16 +27,16 @@ _REGION_CUE = {'kind': 'region_outline', 'accent': 'yellow', 'dim_surroundings':
 
 PHONE_STAND_BEATS = (
     _beat('design_task',
-          'Let’s design a phone stand that holds your phone at a comfortable viewing angle and stays steady on the desk.',
+          'Let’s design a phone stand for a desk. We want the screen to be easy to see, the phone to stay in place, and the charging cable to remain accessible. In this example, we’ll make it as one piece for an upright 3D print.',
           'frame_model', 'whole_model', _WHOLE_MODEL),
     _beat('design_reasoning',
-          'We’ll lean the back toward you so the screen is easy to see while the phone rests against it.',
+          'The rear support lets the phone lean backward so the screen faces someone sitting at the desk. Its angle is a design choice: it depends on how and where the phone will be used.',
           'move_camera_to_focus', 'leaning_back', _GEOMETRY_CUE),
     _beat('design_reasoning',
-          'We’ll keep the base broad and low so it can support the phone without tipping.',
+          'When the phone leans back, its weight can make the stand tip. A broad, low base helps keep it steady. We’ll also add a small front lip to resist sliding and leave a gap for the charging cable.',
           'move_camera_to_focus', 'base', _GEOMETRY_CUE),
     _beat('interface_overview',
-          'Let’s see how we can shape those parts in Blender.',
+          'Now let’s see how each of those design goals translates into geometry, and why we use particular Blender tools to create it.',
           'frame_workspace', 'blender_interface',
           {'kind': 'workspace_overview', 'accent': 'yellow', 'dim_surroundings': True}),
     _beat('interface_function',
@@ -50,7 +50,7 @@ PHONE_STAND_BEATS = (
           'frame_interface_region', 'blender_mode',
           {'kind': 'control_focus', 'accent': 'yellow', 'dim_surroundings': True, 'arrow': True}),
     _beat('teaching_layer_orientation',
-          'And this is EXCAMPLE, our teaching layer inside Blender. It guides each modeling move and connects the shape to why we chose it.',
+          'And this is EXCAMPLE, our guide inside Blender. It shows how this example was designed and modeled, so you can decide which of its choices make sense for your own design.',
           'frame_interface_region', 'excam_panel', _REGION_CUE),
 )
 
