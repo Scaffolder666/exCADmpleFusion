@@ -70,6 +70,77 @@ class WorkflowTests(unittest.TestCase):
         engine['validate_spec'](W.to_spec(W.from_computed(computed())))
 
 
+def longer():
+    """A computed lesson with deep algorithm groups, edges and holes."""
+    lesson = computed()
+    def step(i, group, op, args, select='keep', title=None):
+        return {'id': f's{i}', 'group': group, 'operator': op, 'args': args, 'select': select,
+                'mode': 'EDIT_MESH', 'title': title or op, 'duration': 6}
+    cube = lambda i, g: step(i, g, 'mesh.primitive_cube_add', {'size': 1., 'location': [0., 0., 0.]})
+    cut = lambda i, g, o='DIFFERENCE': step(i, g, 'mesh.intersect_boolean', {'operation': o, 'solver': 'FLOAT'})
+    holes = lesson['steps'][1:]
+    lesson['steps'] = lesson['steps'][:1] + [
+        cube(10, 'body1'), cut(11, 'body1'), cube(12, 'body1.1a'), cut(13, 'body1.1a', 'UNION'),
+        cube(14, 'body2'), cut(15, 'body2'),
+        step(16, 'fillet 4', 'mesh.bevel', {'offset': .4, 'segments': 6}, {'edges_on': [[[1, 1, -1], [1, 1, 1]]]})] + holes
+    return lesson
+
+
+class RuleContentTests(unittest.TestCase):
+    """Rule-based content (no AI) fits the workflow it was made for and the
+    player's lesson keeps the workflow's operations unchanged."""
+    def setUp(self):
+        from native_tutorial.tutorial.generation import rule_content, tutorial_content
+        self.R, self.TC = rule_content, tutorial_content
+        self.wf = W.from_computed(longer())
+
+    def test_three_groupings_are_different_things(self):
+        c = self.R.generate(self.wf)
+        self.assertEqual([ch['title'] for ch in c['chapters']],
+                         ['Start from a block', 'Shape the body', 'Finish the edges', 'Holes and slots'])
+        # body1 and its sub-cut body1.1a are one learner turn; algorithm groups stay in the workflow
+        self.assertEqual([u['step_ids'] for u in c['follow_units']][1], ['s10', 's11', 's12', 's13'])
+        self.assertEqual({op['algorithm_group'] for op in self.wf['operations']} >= {'body1', 'body1.1a'}, True)
+
+    def test_assembled_lesson_keeps_every_operation(self):
+        import runpy
+        c = self.R.generate(self.wf)
+        lesson = self.TC.assemble(self.wf, c)
+        self.assertTrue(W.same_operations(self.wf, lesson['steps']))
+        engine = runpy.run_path(str(HERE.parent / 'src' / 'native_tutorial' / 'engine.py'))
+        engine['validate_spec'](lesson)
+        self.assertEqual(lesson['decisions'][0]['source'], 'rule-generated')
+        self.assertEqual(engine['turn_unit'](lesson, 3), (1, 4))          # the follow unit, not the algorithm group
+        self.assertEqual(lesson['steps'][2]['teaching']['emphasis'], 'key')
+        self.assertIn('Ctrl+B', lesson['steps'][7]['shortcut'])
+
+    def test_content_for_another_workflow_is_refused(self):
+        c = self.R.generate(self.wf)
+        other = copy.deepcopy(self.wf);other['operations'][1]['args']['size'] = 2.
+        with self.assertRaises(ValueError):
+            self.TC.assemble(other, c)
+        broken = copy.deepcopy(c);broken['chapters'][1]['step_ids'].pop()
+        with self.assertRaises(ValueError):
+            self.TC.assemble(self.wf, broken)
+
+    def test_a_different_content_reuses_the_same_workflow(self):
+        c = self.R.generate(self.wf)
+        alt = copy.deepcopy(c)                       # e.g. one chapter, one turn per operation
+        ids = [op['id'] for op in self.wf['operations']]
+        alt['generator'] = {'name': 'other'}
+        alt['chapters'] = [dict(c['chapters'][0], step_ids=ids, title='Build it')]
+        alt['follow_units'] = [{'id': f'u{k}', 'title': i, 'step_ids': [i]} for k, i in enumerate(ids)]
+        a, b = self.TC.assemble(self.wf, c), self.TC.assemble(self.wf, alt)
+        strip = lambda L: [{k: s[k] for k in W.OP_FIELDS} for s in L['steps']]
+        self.assertEqual(strip(a), strip(b))
+        self.assertEqual(len(b['decisions']), 1)
+
+    def test_rules_are_written_down(self):
+        c = self.R.generate(self.wf)
+        self.assertEqual(c['generator']['rules'], self.R.RULES)
+        self.assertTrue(all(ch['reasoning'] for ch in c['chapters']))
+
+
 try:
     import numpy
 except ImportError:

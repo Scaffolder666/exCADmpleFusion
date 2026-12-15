@@ -14,14 +14,17 @@ STAGES = (('TOOL',0.00,0.16),('SELECT',0.16,0.32),('OPERATE',0.32,0.79),
 
 
 def turn_unit(lesson,index):
-    """(first, last) step indices of the learner's current turn: one computed
+    """(first, last) step indices of the learner's current turn: the tutorial
+    content's follow unit when it has one (2026-12-15: chosen by the content,
+    not by how the decomposition grouped the operations), else one computed
     feature group (e.g. a boss: add cylinder + Boolean), else the single step."""
     steps=lesson['steps']
-    group=steps[index].get('group')
+    key='follow_unit' if steps[index].get('follow_unit') is not None else 'group'
+    group=steps[index].get(key)
     if group is None:return index,index
     first=last=index
-    while first>0 and steps[first-1].get('group')==group:first-=1
-    while last+1<len(steps) and steps[last+1].get('group')==group:last+=1
+    while first>0 and steps[first-1].get(key)==group:first-=1
+    while last+1<len(steps) and steps[last+1].get(key)==group:last+=1
     return first,last
 
 

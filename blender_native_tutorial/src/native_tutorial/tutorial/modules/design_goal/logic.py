@@ -18,7 +18,7 @@ def validate_decisions(data):
         if not isinstance(ids,list) or not ids or any(not isinstance(i,str) for i in ids):
             raise ValueError('Each decision needs an ordered operation list')
         flattened.extend(ids)
-        if d.get('source') not in ('ai-inferred','authored-example','author-written','context-supported'):
+        if d.get('source') not in ('ai-inferred','authored-example','author-written','context-supported','rule-generated'):
             raise ValueError('Design decision needs provenance')
         if 'script' in d:
             # The semantic script validator lives alongside this pure engine.
