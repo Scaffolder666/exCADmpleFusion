@@ -62,6 +62,8 @@ All paths below are relative to `blender_native_tutorial/`. This is the current 
 | `src/native_tutorial/tutorial/generation/worker.py` | B-rep/model analysis and Gemini prompts; structured lesson generation and illustrations, outside Blender UI | F04, F06, F09, F15 |
 | `src/native_tutorial/tutorial/generation/decompose.py` | STEP B-rep to computed native steps (CadQuery/OCP, outside Blender) | F04, F10 |
 | `src/native_tutorial/tutorial/generation/computed_lesson.py` | Joins computed steps with AI teaching text; repairs order/beats; exact mm 'how' text | F04, F07, F09, F15; pure logic |
+| `src/native_tutorial/tutorial/generation/workflow.py` | Modeling workflow: executed operations only (operator, args, selection, mode, order, algorithm group); hash of what Blender executes; spec for the compiler. No teaching content | F04, F10; pure logic |
+| `src/native_tutorial/tutorial/generation/validation.py`, `tools/workflow/build_workflow.py` | Executes a workflow with each Boolean solver in isolated Blender, compares with the original part, keeps the best run (solver written into the workflow), per-step geometry hashes, optional repeat check | F04, F10; numpy + Blender, no AI |
 | `src/native_tutorial/tutorial/generation/model_readers.py`, `key_geometry.py`, `blend_reader.py` | Tutorial upload formats, measured geometry, isolated Blender file reader | F04, F10, F15 |
 | `src/native_tutorial/tutorial/engine.py` | Lesson schema, native operator catalog validation, operation timeline, and geometry helpers | F06–F10, F15; pure logic |
 | `src/native_tutorial/__init__.py` | Add-on metadata and lazy `register/unregister` forwarding | Blender package entry |
@@ -116,6 +118,7 @@ The native builder invokes these existing pure-Python tests before packaging:
 | `puree_ui/test_learner_isolation.py` | Source-level guards against teacher mutation, native compiler presence |
 | `puree_ui/test_model_readers.py`, `puree_ui/test_tool_catalog.py` | Upload format rules; tool catalog validation |
 | `puree_ui/test_computed_lesson.py` | AI cannot change computed geometry; order/beat repair; edges_on selector; Blender-habit recipe steps (floor plan, Inset, Shift+D, loose_parts) valid with exact mm text; designer soap dish decomposes to a 5-step tray with natural inner corners (needs CadQuery, skipped otherwise); explain-only prompt names the habits |
+| `puree_ui/test_workflow.py` | Workflow holds no teaching fields; hash depends only on executed fields; solver choice changes only Booleans; spec executes exactly the workflow and validates; solver choice ranking and grade thresholds (numpy) |
 | `puree_ui/test_teacher_presentation.py` | Illustration schema/provenance, worker rendering with mocked API, no bpy.data image loading in the player; camera targets and idle rule, Blender-look header/redo/select mode, toolbar slot estimate, read-only Next preview, focus writes only the view, key tool-cue walkthrough stop, card placement, follow-along confinement (mode/select-mode only, busy guard); turn sizes, turn starts only after the demonstration, overlay only on the learner's turn, turn check reads but never writes |
 
 Run all six from repository root, e.g.:
@@ -718,3 +721,27 @@ Regression tests run / outcomes:
 - Full GUI playthrough: PASS (252 s). A screenshot of the Bevel step (4 of 4 edges selected, 24 extra) shows the full line on the card.
 
 Desktop checks remaining: a real Mac.
+
+
+## Change report: Separate the modeling workflow and its validation (2026-12-15)
+
+Request (user, research plan P1): keep the modeling workflow apart from tutorial content, so one validated operation sequence can be reused with different content (rule-based now, AI-assisted later in P2). Do not fix one Boolean solver for all models: try both during validation and keep the one that matches the original part. Keep Gemini generation; add rule-based content later (approved F04 change).
+
+Target feature IDs: F04 (generation pipeline), F10 (native results).
+
+Protected neighboring features: the existing upload → Gemini → compile path, saved tutorials, the player and every teaching feature are unchanged. Nothing in the running product calls the new modules yet.
+
+Files changed and why:
+- `src/native_tutorial/tutorial/generation/workflow.py` (new): `workflow.json` = operations only (`id`, `operator`, `args`, `select`, `mode`) plus `algorithm_group` and `label` from the decomposition; source file sha256 and solid count; decompose version. `operations_hash` covers only what Blender executes. Three groupings are named apart: algorithm group (workflow), chapter and follow unit (content, next step).
+- `src/native_tutorial/tutorial/generation/validation.py` (new): executes the workflow with Fast (`FLOAT`) and `EXACT`, compares each final mesh with the original part (same measures and grades as the benchmark), keeps the better run (grade, then deviation), writes the solver into the workflow with a validation summary, saves `validation.json` (all runs, per-step geometry hashes) and `compiled.json` (the chosen run's intermediate geometry). `--repeat` executes the chosen run again and records whether every step's geometry is identical.
+- `tools/workflow/build_workflow.py` (new): STEP → workflow, reference, validation, compiled geometry.
+- `puree_ui/test_workflow.py` (new).
+
+Regression tests run / outcomes:
+- `python3 puree_ui/test_workflow.py`: 5 passed (2 skipped without numpy); with the CAD Python: 7 passed.
+- `python3 -m pytest -q puree_ui tests/test_native_tutorial.py`: 259 passed, 9 skipped, 5 failed. The 5 failures are the Phone Stand narration tests that already failed after merging remote commits (e.g. `test_greeting_before_the_overview`); unchanged by this work.
+- Two synthetic parts end to end: `C08_cyl_boss_on_box` (both solvers exact; EXACT kept, deviation 0.06 %), `B04_leaning_wall` (Fast wrong 23 %, EXACT exact). Repeat check: every step's geometry identical for both.
+
+Desktop checks remaining: none (no player change).
+
+Known limitations: when a STEP holds several solids only the first is rebuilt and compared (recorded as `source.rebuilt_solid`); the reference is tessellated at 0.05 mm, coarse for very small parts; reproducibility checked on two parts only; ties between solvers go to the smaller sampled deviation.

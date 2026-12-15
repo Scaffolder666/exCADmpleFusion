@@ -1,0 +1,101 @@
+"""The modeling workflow is kept apart from teaching content (P1, 2026-12-15):
+it holds only executed operations, its hash depends only on them, and a
+solver choice is applied to every Boolean without touching anything else."""
+import copy
+import sys
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / 'src'))
+from native_tutorial.tutorial.generation import workflow as W   # noqa: E402
+
+
+def computed():
+    def step(i, group, op, args, select='keep', title=None):
+        return {'id': f's{i}', 'group': group, 'operator': op, 'args': args, 'select': select,
+                'mode': 'EDIT_MESH', 'title': title or op, 'duration': 6}
+    steps = [step(1, 'stock', 'transform.resize', {'value': [2., 1., .5]}, 'all_faces', 'Stock block along X'),
+             step(2, 'holes', 'mesh.primitive_cylinder_add', {'radius': .1, 'depth': .6, 'location': [0., 0., 0.],
+                                                              'rotation': [0., 0., 0.], 'vertices': 32}),
+             step(3, 'holes', 'mesh.duplicate_move', {'value': [0., .5, 0.]}),
+             step(4, 'holes', 'mesh.intersect_boolean', {'operation': 'DIFFERENCE', 'solver': 'FLOAT'}, 'loose_parts')]
+    return {'format': W.LESSON_FORMAT, 'title': 'Part', 'base': {'kind': 'cube'}, 'unit': '1 Blender unit = 10 mm',
+            'steps': steps, 'source_scale': {'center_mm': [0, 0, 0], 'mm_per_unit': 10.},
+            'simplified': [], 'not_removed': {'holes': 0, 'blends': 0}}
+
+
+class WorkflowTests(unittest.TestCase):
+    def test_workflow_holds_operations_not_teaching(self):
+        lesson = computed()
+        lesson['steps'][0].update(how='S, X, 2', teaching={'emphasis': 'key'}, tool='Scale')
+        wf = W.from_computed(lesson, {'name': 'p.step'})
+        self.assertEqual(wf['format'], W.FORMAT)
+        for op in wf['operations']:
+            self.assertEqual(set(op), set(W.OP_FIELDS) | {'algorithm_group', 'label'})
+        self.assertEqual(wf['operations'][3]['algorithm_group'], 'holes')
+        self.assertIsNone(wf['validation'])
+
+    def test_hash_depends_only_on_what_blender_executes(self):
+        wf = W.from_computed(computed())
+        h = W.operations_hash(wf)
+        renamed = copy.deepcopy(wf)
+        renamed['operations'][0]['label'] = 'Another name';renamed['operations'][0]['algorithm_group'] = 'x'
+        self.assertEqual(W.operations_hash(renamed), h)
+        moved = copy.deepcopy(wf);moved['operations'][2]['args']['value'][1] = .6
+        self.assertNotEqual(W.operations_hash(moved), h)
+
+    def test_solver_choice_changes_only_the_booleans(self):
+        wf = W.from_computed(computed())
+        exact = W.with_solver(wf, 'EXACT')
+        self.assertEqual(exact['operations'][3]['args']['solver'], 'EXACT')
+        self.assertEqual(wf['operations'][3]['args']['solver'], 'FLOAT')        # the original is untouched
+        self.assertEqual(exact['operations'][:3], wf['operations'][:3])
+        self.assertNotEqual(W.operations_hash(exact), W.operations_hash(wf))
+        with self.assertRaises(ValueError):
+            W.with_solver(wf, 'MANIFOLD')
+
+    def test_spec_executes_exactly_the_workflow(self):
+        wf = W.from_computed(computed())
+        spec = W.to_spec(wf)
+        self.assertTrue(W.same_operations(wf, spec['steps']))
+        self.assertEqual([s['id'] for s in spec['steps']], ['s1', 's2', 's3', 's4'])
+        self.assertNotIn('decisions', spec)
+        spec['steps'][1]['args']['radius'] = .2
+        self.assertFalse(W.same_operations(wf, spec['steps']))
+
+    def test_spec_is_a_valid_native_lesson(self):
+        import runpy
+        engine = runpy.run_path(str(HERE.parent / 'src' / 'native_tutorial' / 'engine.py'))
+        engine['validate_spec'](W.to_spec(W.from_computed(computed())))
+
+
+try:
+    import numpy
+except ImportError:
+    numpy = None
+
+
+@unittest.skipUnless(numpy, 'needs numpy')
+class SolverChoiceTests(unittest.TestCase):
+    """Both Boolean solvers are tried; the run closest to the ORIGINAL part is kept."""
+    def test_better_grade_wins_then_smaller_deviation(self):
+        from native_tutorial.tutorial.generation import validation as V
+        fast = {'solver': 'FLOAT', 'grade': 'wrong', 'metrics': {'deviation_max': .2}}
+        exact = {'solver': 'EXACT', 'grade': 'exact', 'metrics': {'deviation_max': .001}}
+        failed = {'solver': 'EXACT', 'grade': 'failed'}
+        self.assertTrue(V._better(exact, fast))
+        self.assertTrue(V._better(fast, failed))
+        close_a = {'grade': 'close', 'metrics': {'deviation_max': .02}}
+        close_b = {'grade': 'close', 'metrics': {'deviation_max': .01}}
+        self.assertTrue(V._better(close_b, close_a))
+
+    def test_grades_use_the_documented_thresholds(self):
+        from native_tutorial.tutorial.generation import validation as V
+        self.assertEqual(V.grade({'deviation_max': .004, 'volume_error': .009}), 'exact')
+        self.assertEqual(V.grade({'deviation_max': .02, 'volume_error': -.04}), 'close')
+        self.assertEqual(V.grade({'deviation_max': .02, 'volume_error': .06}), 'wrong')
+
+
+if __name__ == '__main__':
+    unittest.main()
