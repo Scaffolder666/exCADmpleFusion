@@ -47,7 +47,9 @@ def view3d():
     return win, area, next(r for r in area.regions if r.type == 'WINDOW')
 
 
-SUB_DOABLE = ('scale_tool', 'move_tool', 'add', 'size', 'turn', 'place', 'boolean', 'duplicate', 'scale', 'scale_x', 'scale_y', 'scale_z', 'move_x', 'move_y', 'move_z')
+SUB_DOABLE = ('scale_tool', 'move_tool', 'add', 'size', 'turn', 'place', 'boolean', 'duplicate', 'scale', 'scale_x', 'scale_y', 'scale_z', 'move_x', 'move_y', 'move_z',
+              'spin', 'spin_where', 'spin_turn', 'spin_copies')
+SPIN_DONE = {}     # step id -> the Spin settings typed so far (the Adjust panel re-runs Spin with them)
 
 
 ROUGH = float(os.environ.get('EXCAM_TEST_ROUGH', '1'))   # e.g. 1.1: drags 10 % off, as by hand
@@ -77,6 +79,29 @@ def do_sub(nt, step, need, obj):
         bpy.ops.mesh.intersect_boolean(operation=a.get('operation', 'DIFFERENCE'), solver=a.get('solver', 'EXACT'))
     elif need == 'duplicate':
         bpy.ops.mesh.duplicate()
+    elif need.startswith('spin'):
+        # Mesh > Extrude > Spin runs a whole turn about the 3D cursor; each panel
+        # action then changes its settings, which the Adjust panel applies by
+        # going back to the mesh before Spin and running it again. This learner
+        # keeps its own copy of that mesh (Blender's global undo would also undo
+        # the player's scene state, which the panel never does).
+        import math
+        done = SPIN_DONE.setdefault(step['id'], {})
+        me = obj.data
+        if need == 'spin':
+            done.clear();done.update(angle=2*math.pi, center=tuple(bpy.context.scene.cursor.location), axis=(0., 0., 1.))
+            saved = bpy.data.meshes.new('learner before spin');bmesh.from_edit_mesh(me).to_mesh(saved)
+            SPIN_DONE[('mesh', step['id'])] = saved
+        else:
+            if need == 'spin_where':done.update(center=tuple(a.get('center', (0, 0, 0))), axis=tuple(a.get('axis', (0, 0, 1))))
+            if need == 'spin_turn':done.update(angle=float(a['angle']), steps=int(a.get('steps', 12)))
+            if need == 'spin_copies':done.update(dupli=True)
+            bm = bmesh.from_edit_mesh(me);bm.clear();bm.from_mesh(SPIN_DONE[('mesh', step['id'])]);bmesh.update_edit_mesh(me)
+        r = bpy.ops.mesh.spin('EXEC_DEFAULT', True, **done)     # undo=True: recorded and undoable like a menu click
+        bm = bmesh.from_edit_mesh(me)
+        ops = bpy.context.window_manager.operators
+        print('[gui]   spin', need, r, 'selected verts', sum(v.select for v in bm.verts), 'of', len(bm.verts),
+              'last op', ops[-1].bl_idname if len(ops) else None, flush=True)
     elif need in ('scale_tool', 'move_tool'):
         bpy.ops.wm.tool_set_by_id(name=sub['check']['id'])      # clicked in the toolbar
     elif need.startswith('scale'):
@@ -159,7 +184,7 @@ def step():
                 frame = S['lesson']['steps'][turn['first']]['frames'][-1]
                 obj = win.view_layer.objects.active
                 with bpy.context.temp_override(window=win, area=area, region=region):bpy.ops.object.mode_set(mode='OBJECT')
-                mesh = bpy.data.meshes.new('learner ahead');mesh.from_pydata(frame['vertices'], [], frame['faces']);mesh.update()
+                mesh = bpy.data.meshes.new('learner ahead');mesh.from_pydata(frame['vertices'], frame.get('wire_edges') or [], frame['faces']);mesh.update()
                 obj.data = mesh;return .3
             if state.get('ahead') == turn['first']:return .3
             # The teacher shows and explains first; this learner waits for "Your turn" (2026-12-08).
@@ -200,7 +225,25 @@ def step():
                         win.scene.tool_settings.mesh_select_mode = tuple(x == m for x in nt.blender_look.SELECT_MODES)
                     if need == 'select':bpy.ops.mesh.select_all(action='SELECT')
                 return .3
+            if need == 'select' and not str(step.get('select')).startswith('all_') and acts.get('did_need') != need:
+                # Clicking the teacher's parts: this learner selects the same
+                # vertices when its mesh is the teacher's (built turns), else skips.
+                frame = step['frames'][0];obj = win.view_layer.objects.active
+                with bpy.context.temp_override(window=win, area=area, region=region):
+                    if obj.mode != 'EDIT':bpy.ops.object.mode_set(mode='EDIT')
+                    import bmesh
+                    bm = bmesh.from_edit_mesh(obj.data)
+                    ids = {i for f in frame.get('selected_faces') or [] for i in frame['faces'][f]}|{i for e in frame.get('selected_edges') or [] for i in e}
+                    if len(bm.verts) == len(frame['vertices']) and ids:
+                        for f in bm.faces:f.select_set(False)
+                        for e in bm.edges:e.select_set(False)
+                        for v in bm.verts:v.select_set(False)
+                        bm.verts.ensure_lookup_table()
+                        for i in ids:bm.verts[i].select_set(True)
+                        bm.select_flush(True);bmesh.update_edit_mesh(obj.data)
+                        acts['did'] = time.monotonic();acts['did_need'] = need;return .3
             if need == 'select' and not str(step.get('select')).startswith('all_') or need in ('operation', 'use', 'segments'):
+                acts.setdefault('skipped', set()).add((turn['first'], need))
                 nt._hud_action(bpy.context, area, region, 'TURN_SKIP', None);return .3     # clicking given edges/faces or the panel's menu needs a real mouse: skipped
             if acts['did'] and time.monotonic()-acts['did'] > 6.:return finish(False, 'action hold did not tick %s: %s / %s / mode %s'%(need, turn.get('checklist'), S.get('status'), win.view_layer.objects.active.mode))
             if not acts['did']:nt._hud_action(bpy.context, area, region, 'TURN_SKIP', None)
@@ -223,7 +266,7 @@ def step():
                 obj = win.view_layer.objects.active
                 if obj.mode != 'OBJECT':
                     with bpy.context.temp_override(window=win, area=area, region=region):bpy.ops.object.mode_set(mode='OBJECT')
-                mesh = bpy.data.meshes.new('learner built turn');mesh.from_pydata(frame['vertices'], [], frame['faces']);mesh.update()
+                mesh = bpy.data.meshes.new('learner built turn');mesh.from_pydata(frame['vertices'], frame.get('wire_edges') or [], frame['faces']);mesh.update()
                 chosen = {i for f in frame.get('selected_faces') or [] for i in frame['faces'][f]}   # the teacher's selection after it (e.g. a new cutter)
                 for v in mesh.vertices:v.select = v.index in chosen
                 for e in mesh.edges:e.select = all(i in chosen for i in e.vertices)
@@ -250,6 +293,17 @@ def step():
             nt._hud_action(bpy.context, area, region, 'GUIDE_NEXT', None);state['next'] += 1;return .4
         if S.get('lesson') and not S['playing'] and S['elapsed'] >= nt.engine.total_seconds(S['lesson'])-.01:
             if state['tips'] < TIPS_REQUIRED:return finish(False, 'tips offered %d/%d'%(state['tips'], TIPS_REQUIRED))
+            if not state.get('checked') and nt._practice_level() in nt.adapt.FINE_LEVELS:
+                # A short lesson can end before the turn size grows past single
+                # actions, so no whole turn is ever judged. Then the learner's
+                # finished model (built above with ordinary operators, one action
+                # at a time) must pass the same auto-check against the result.
+                last = len(S['lesson']['steps'])-1
+                verdict = nt._check_turn(0, last)
+                log('final result check (lesson ended at %s level):'%nt._practice_level(), verdict[0], verdict[2])
+                skipped = sorted(state.get('actions', {}).get('skipped', set()))
+                if verdict[0] != 'match':return finish(False, 'final result not accepted: %s (skipped actions %s)'%(verdict[0], skipped))
+                state['checked'] = True
             if not state.get('checked'):return finish(False, 'no learner turn was auto-checked')
             if not state.get('started'):return finish(False, 'no start turn')
             if state.get('ahead') is None and ENTRY == 'demo-phone-stand':return finish(False, 'the learner-ahead case never ran')

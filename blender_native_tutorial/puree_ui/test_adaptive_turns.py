@@ -539,7 +539,7 @@ class MouseTeachingTests(unittest.TestCase):
     def test_hand_goes_to_controls_without_key_caps(self):
         g=self.fn['_draw_teacher_gesture']
         for t in ("_control_point(ctx,'mode')","_control_point(ctx,('tool',tid))","_control_point(ctx,'selectmode',mode)",
-                  "'add' if sub['key']=='add' else 'Face'","_handle_drag("):self.assertIn(t,g)
+                  "{'add':'add','spin':'Mesh'}.get(sub['key'],'Face')","_handle_drag("):self.assertIn(t,g)
         self.assertNotIn("key='Tab'",g);self.assertNotIn('SELECT_KEYS',g)
     def test_one_arrow_to_a_control(self):
         """User 2026-12-10: two sets of arrows (yellow + blue) at the toolbar.
@@ -568,3 +568,73 @@ class MouseTeachingTests(unittest.TestCase):
         self.assertIn('_draw_drag_hint()',self.fn['_draw_viewport_pixels'])
         self.assertIn('time.monotonic()',self.fn['_draw_drag_hint'])
         self.assertIn('if _drag_hint():return',self.fn['_draw_teacher_gesture'])
+
+
+class SpinGuidanceTests(unittest.TestCase):
+    """Spin for learners who never used it (user request 2026-12-15): menu, then
+    the Adjust panel's Center/Axis, Angle/Steps and Use Duplicates, each checked
+    on Blender's own record of the learner's last Spin."""
+    def _step(self,**a):
+        args=dict(angle=-5.969026,steps=19,dupli=True,center=[0.0,0.0,0.0],axis=[0.0,0.0,1.0]);args.update(a)
+        return {'operator':'mesh.spin','args':args,'frames':[{'vertices':[(0,0,0)],'faces':[]}]}
+    def test_menu_then_panel_actions(self):
+        subs=OPS['sub_actions'](self._step(),2.5)
+        self.assertEqual([s['key'] for s in subs],['spin','spin_where','spin_turn','spin_copies'])
+        self.assertEqual(subs[0]['label'],'Mesh  ▸  Extrude  ▸  Spin');self.assertEqual(subs[0]['anchor'],'Mesh')
+        for s in subs[1:]:self.assertEqual(s['anchor'],'redo')
+        self.assertIn('Angle -342°',subs[2]['label']);self.assertIn('Steps 19',subs[2]['label'])
+        self.assertIn('anticlockwise',subs[2]['say']);self.assertIn('minus sign',subs[2]['say'])
+        self.assertIn('Use Duplicates',subs[3]['you'])
+        self.assertIn('Axis X 0',subs[1]['label'])
+    def test_no_duplicates_action_when_off(self):
+        subs=OPS['sub_actions'](self._step(dupli=False,angle=1.2))
+        self.assertEqual([s['key'] for s in subs],['spin','spin_where','spin_turn'])
+        self.assertIn('clockwise',subs[2]['say']);self.assertNotIn('minus',subs[2]['say'])
+    def test_last_op_check(self):
+        m=OPS['last_op_matches'];op={'id':'MESH_OT_spin','angle':-5.97,'steps':19,'dupli':True,'center':(0.,0.,0.),'axis':(0.,0.,1.)}
+        self.assertTrue(m({'id':'MESH_OT_spin','angle':-5.969026,'steps':19},op,4.))
+        self.assertFalse(m({'id':'MESH_OT_spin','angle':5.969026},op,4.))          # wrong direction
+        self.assertFalse(m({'id':'MESH_OT_spin','steps':12},op,4.))
+        self.assertFalse(m({'id':'MESH_OT_spin','axis':[1,0,0]},op,4.))
+        self.assertFalse(m({'id':'MESH_OT_spin','center':[.5,0,0]},op,4.))
+        self.assertFalse(m({'id':'MESH_OT_spin'},dict(op,id='MESH_OT_bevel'),4.))
+        self.assertFalse(m({'id':'MESH_OT_spin','dupli':True},None,4.))
+        self.assertTrue(OPS['check']({'type':'last_op','id':'MESH_OT_spin','dupli':True},{},{'last_op':op},4.))
+    def test_pair_level_keeps_the_menu_alone(self):
+        subs=OPS['sub_actions'](self._step())
+        self.assertEqual(OPS['pair_groups'](subs),[('spin',),('spin_where','spin_turn','spin_copies')])
+    def test_menu_action_needs_a_new_spin(self):
+        op={'id':'MESH_OT_spin','angle':6.28,'steps':12}
+        spec={'type':'last_op','id':'MESH_OT_spin'}
+        self.assertFalse(OPS['check'](spec,{'sig':1},{'sig':1,'last_op':op},4.))    # the Spin of the step before
+        self.assertTrue(OPS['check'](spec,{'sig':1},{'sig':2,'last_op':op},4.))
+    def test_player_reads_last_operation_only(self):
+        src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
+        fn=src[src.index('def _learner_last_op'):src.index('def _refresh_op_ref')]
+        self.assertIn('window_manager.operators',fn)
+        self.assertNotRegex(fn,r'bpy\.ops|setattr|\.select_set|mode_set')     # learner autonomy: reads only
+
+
+class WireTurnCheckTests(unittest.TestCase):
+    """Vertex/edge outlines (user request 2026-12-15): the turn check samples
+    loose vertices and loose edges, so a wire state can match."""
+    @classmethod
+    def setUpClass(cls):
+        cls.tc=runpy.run_path(str(ROOT/'turn_check.py'))
+    def test_wire_samples(self):
+        vs=[(0,0,0),(1,0,0),(1,1,0),(5,5,5)]
+        pts=self.tc['wire_samples'](vs,[],[(0,1),(1,2)],per_edge=4)
+        self.assertIn((0.5,0.,0.),pts);self.assertIn((5,5,5),pts)       # along an edge; a loose vertex
+        self.assertEqual(len(pts),2*5+1)
+    def test_face_edges_are_not_wire(self):
+        vs=[(0,0,0),(1,0,0),(1,1,0),(0,1,0)]
+        self.assertEqual(self.tc['wire_samples'](vs,[[0,1,2,3]],[(0,1),(1,2),(2,3),(3,0)]),[])
+    def test_is_wire(self):
+        self.assertTrue(self.tc['is_wire']({'vertices':[(0,0,0)],'faces':[]}))
+        self.assertTrue(self.tc['is_wire']({'vertices':[(0,0,0),(1,0,0)],'faces':[],'wire_edges':[[0,1]]}))
+        self.assertFalse(self.tc['is_wire']({'vertices':[(0,0,0),(1,0,0),(0,1,0)],'faces':[[0,1,2]]}))
+    def test_player_uses_wire_check_and_compiler_records_wire(self):
+        src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
+        self.assertIn("if t.get('wire'):return _check_wire_turn(obj,first,last,t)",src)
+        comp=(ROOT/'tutorial'/'compiler'/'native_compiler.py').read_text(encoding='utf8')
+        self.assertIn("frame['wire_edges']=wire",comp)

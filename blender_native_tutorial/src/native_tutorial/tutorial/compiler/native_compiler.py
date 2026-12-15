@@ -304,6 +304,12 @@ def _capture(obj, target):
         'selected_edges':[list(e.vertices) for e in me.edges if e.select],
         'target':[round(float(c),4) for c in target],
     }
+    # Edges no face uses (an outline being drawn point by point): the turn
+    # check needs them, since a wire has no surface. Only written when present,
+    # so lessons of solids are unchanged.
+    used={k for poly in me.polygons for k in poly.edge_keys}
+    wire=[list(e.vertices) for e in me.edges if tuple(sorted(e.vertices)) not in used]
+    if wire:frame['wire_edges']=wire
     if len(frame['vertices'])>60000 or len(frame['faces'])>60000:
         raise ValueError('Native operation produced too many GPU vertices')
     return frame

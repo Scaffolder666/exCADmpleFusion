@@ -1,0 +1,1666 @@
+{
+ "note": "P0-B stage-1 rules run unchanged on parts not used in rule development (2026-12-15). Geometry not included.",
+ "dev_parts": [
+  "R_37040_ecbcd25e_0002",
+  "S_141067_61d37a68_0",
+  "R_56793_e1f0d3ac_0000",
+  "V27_Stirnzahnrad1"
+ ],
+ "scan": [
+  {
+   "part": "SP01_body.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "SP02_MG90_ldb_v2.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "SP03_thigh.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "SP04_foot.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "SP05_corno_9g_singolo.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "SP18_batteria.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "SP19_piano_micro_forato.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "V01_block.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "V02_vergaser.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "V03_zylinderkopf.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "V04_zylinderkopf2.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "V05_rohr1.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "section with holes: not in stage 1"
+  },
+  {
+   "part": "V06_rohr2.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "section with holes: not in stage 1"
+  },
+  {
+   "part": "V07_kr_mmer1.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "V08_kr_mmer2.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "V09_Y_st_ck4.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "V10_kr_mmer5.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "V11_Y_st_ck2.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "V12_Y_st_ck.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "V13_kr_mmer4.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "V14_endrohr.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "V15_kr_mmer2_1.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "V16_Y_st_ck3.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "V18_rotor.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "V19_wellenstumpf.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "stepped extrude (2 slabs): not in stage 1"
+  },
+  {
+   "part": "V20_kolben.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "V21_kolben_bolzen.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "V22_kurbelwelle.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "V23_pleuel.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "V24_ventil.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "V25_nockenwelle.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "V28_Stirnzahnrad2.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "stepped extrude (2 slabs): not in stage 1"
+  },
+  {
+   "part": "V34_Kegelrad1.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "V38_Welle.step",
+   "status": "recognised",
+   "recogniser": "segment",
+   "ops": 4,
+   "reason": null
+  },
+  {
+   "part": "V40_Kurvenscheibe.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "R_102293_5d04e48d_0000.step",
+   "status": "recognised",
+   "recogniser": "trace",
+   "ops": 29,
+   "reason": null
+  },
+  {
+   "part": "R_109761_213822a2_0000.step",
+   "status": "recognised",
+   "recogniser": "segment",
+   "ops": 4,
+   "reason": null
+  },
+  {
+   "part": "R_116762_7f2aee8d_0000.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "section with holes: not in stage 1"
+  },
+  {
+   "part": "R_136804_72e9823d_0000.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "stepped extrude (3 slabs): not in stage 1"
+  },
+  {
+   "part": "R_137189_cdfeb18a_0000.step",
+   "status": "recognised",
+   "recogniser": "segment",
+   "ops": 4,
+   "reason": null
+  },
+  {
+   "part": "R_139155_1a724258_0000.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "R_139391_fd077f5c_0000.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "section with holes: not in stage 1"
+  },
+  {
+   "part": "R_142074_34e02b6d_0000.step",
+   "status": "recognised",
+   "recogniser": "polygon",
+   "ops": 3,
+   "reason": null
+  },
+  {
+   "part": "R_143293_fc5b0ff7_0025.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "section with holes: not in stage 1"
+  },
+  {
+   "part": "R_145985_e6210d7a_0000.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "R_148051_a453e5db_0000.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "section with holes: not in stage 1"
+  },
+  {
+   "part": "R_21822_7d3db422_0007.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "R_25168_05818e21_0003.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "R_26566_3009b7a9_0001.step",
+   "status": "recognised",
+   "recogniser": "segment",
+   "ops": 4,
+   "reason": null
+  },
+  {
+   "part": "R_30384_95e72fc2_0000.step",
+   "status": "recognised",
+   "recogniser": "trace",
+   "ops": 10,
+   "reason": null
+  },
+  {
+   "part": "R_31277_b1263495_0005.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "section with holes: not in stage 1"
+  },
+  {
+   "part": "R_36920_08b32825_0000.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "R_37619_ae810a8d_0004.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "section with holes: not in stage 1"
+  },
+  {
+   "part": "R_40074_4615c9d1_0011.step",
+   "status": "recognised",
+   "recogniser": "segment",
+   "ops": 4,
+   "reason": null
+  },
+  {
+   "part": "R_40705_5ff43505_0017.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "stepped extrude (3 slabs): not in stage 1"
+  },
+  {
+   "part": "R_41010_212b5129_0012.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "section with holes: not in stage 1"
+  },
+  {
+   "part": "R_41737_b6724677_0000.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "section with holes: not in stage 1"
+  },
+  {
+   "part": "R_41902_43d78d0f_0013.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "R_42429_df14cc7f_0000.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "section with holes: not in stage 1"
+  },
+  {
+   "part": "R_43928_6ca53538_0022.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "stepped extrude (2 slabs): not in stage 1"
+  },
+  {
+   "part": "R_44399_86308373_0000.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "stepped extrude (3 slabs): not in stage 1"
+  },
+  {
+   "part": "R_45422_51de0379_0000.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "section with holes: not in stage 1"
+  },
+  {
+   "part": "R_50777_2934de55_0017.step",
+   "status": "recognised",
+   "recogniser": "segment",
+   "ops": 4,
+   "reason": null
+  },
+  {
+   "part": "R_53072_60d8a39b_0003.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "stepped extrude (2 slabs): not in stage 1"
+  },
+  {
+   "part": "R_53216_2857e8ac_0004.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "R_55473_64d24a1b_0000.step",
+   "status": "recognised",
+   "recogniser": "strip",
+   "ops": 11,
+   "reason": null
+  },
+  {
+   "part": "R_56016_7af50dfa_0000.step",
+   "status": "recognised",
+   "recogniser": "polygon",
+   "ops": 3,
+   "reason": null
+  },
+  {
+   "part": "R_56458_c027ed41_0004.step",
+   "status": "recognised",
+   "recogniser": "trace",
+   "ops": 11,
+   "reason": null
+  },
+  {
+   "part": "R_77782_3a7b7a3e_0000.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "stepped extrude (2 slabs): not in stage 1"
+  },
+  {
+   "part": "R_78422_3d6c0e4e_0004.step",
+   "status": "recognised",
+   "recogniser": "polygon",
+   "ops": 3,
+   "reason": null
+  },
+  {
+   "part": "R_82614_a8ef3280_0000.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "stepped extrude (5 slabs): not in stage 1"
+  },
+  {
+   "part": "R_88056_e0bff7c9_0000.step",
+   "status": "recognised",
+   "recogniser": "polygon",
+   "ops": 3,
+   "reason": null
+  },
+  {
+   "part": "R_89527_b3bf425d_0004.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "S_104641_2cd02839_20.step",
+   "status": "recognised",
+   "recogniser": "polygon",
+   "ops": 3,
+   "reason": null
+  },
+  {
+   "part": "S_111312_e9878692_3.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "stepped extrude (2 slabs): not in stage 1"
+  },
+  {
+   "part": "S_115018_630111f5_23.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "S_119123_d94de948_1.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "stepped extrude (3 slabs): not in stage 1"
+  },
+  {
+   "part": "S_133472_33ff6773_1.step",
+   "status": "recognised",
+   "recogniser": "segment",
+   "ops": 4,
+   "reason": null
+  },
+  {
+   "part": "S_135934_d2f6bb2e_30.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "S_136804_5d0ceaa5_1.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "stepped extrude (4 slabs): not in stage 1"
+  },
+  {
+   "part": "S_137741_b68ce9e8_4.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "section with holes: not in stage 1"
+  },
+  {
+   "part": "S_139547_3f120e8d_1.step",
+   "status": "recognised",
+   "recogniser": "polygon",
+   "ops": 3,
+   "reason": null
+  },
+  {
+   "part": "S_20959_d4905d19_7.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "section with holes: not in stage 1"
+  },
+  {
+   "part": "S_21232_dae006f4_14.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "S_21900_760d2078_3.step",
+   "status": "recognised",
+   "recogniser": "polygon",
+   "ops": 3,
+   "reason": null
+  },
+  {
+   "part": "S_22085_e039a7d3_14.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "section with holes: not in stage 1"
+  },
+  {
+   "part": "S_23018_63087a41_35.step",
+   "status": "recognised",
+   "recogniser": "segment",
+   "ops": 4,
+   "reason": null
+  },
+  {
+   "part": "S_23226_8d1b5098_4.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "S_23252_ef165bed_5.step",
+   "status": "recognised",
+   "recogniser": "segment",
+   "ops": 4,
+   "reason": null
+  },
+  {
+   "part": "S_23581_fc753ff8_2.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "S_24476_568e9ca0_13.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "section with holes: not in stage 1"
+  },
+  {
+   "part": "S_25284_3364996e_0.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "stepped extrude (4 slabs): not in stage 1"
+  },
+  {
+   "part": "S_31601_ec207433_7.step",
+   "status": "recognised",
+   "recogniser": "segment",
+   "ops": 4,
+   "reason": null
+  },
+  {
+   "part": "S_35149_f50fea8a_0.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "section with holes: not in stage 1"
+  },
+  {
+   "part": "S_35166_562b126c_7.step",
+   "status": "recognised",
+   "recogniser": "segment",
+   "ops": 4,
+   "reason": null
+  },
+  {
+   "part": "S_36060_1b3a7fba_3.step",
+   "status": "recognised",
+   "recogniser": "segment",
+   "ops": 4,
+   "reason": null
+  },
+  {
+   "part": "S_36088_1ea9c8a9_1.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "stepped extrude (6 slabs): not in stage 1"
+  },
+  {
+   "part": "S_39640_1bef7c32_4.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "stepped extrude (3 slabs): not in stage 1"
+  },
+  {
+   "part": "S_40513_89770261_6.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "section with holes: not in stage 1"
+  },
+  {
+   "part": "S_41010_212b5129_4.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "section with holes: not in stage 1"
+  },
+  {
+   "part": "S_41303_bd1def52_6.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "stepped extrude (7 slabs): not in stage 1"
+  },
+  {
+   "part": "S_43014_63ee254d_5.step",
+   "status": "recognised",
+   "recogniser": "trace",
+   "ops": 16,
+   "reason": null
+  },
+  {
+   "part": "S_43529_4804941b_4.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "S_44534_94fdcce0_10.step",
+   "status": "recognised",
+   "recogniser": "segment",
+   "ops": 4,
+   "reason": null
+  },
+  {
+   "part": "S_45007_990d2758_8.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "S_45116_b6b50a43_0.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "S_48220_87941c4e_111.step",
+   "status": "recognised",
+   "recogniser": "trace",
+   "ops": 29,
+   "reason": null
+  },
+  {
+   "part": "S_48220_87941c4e_25.step",
+   "status": "recognised",
+   "recogniser": "trace",
+   "ops": 29,
+   "reason": null
+  },
+  {
+   "part": "S_48724_70685a9d_3.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "S_49218_e04c713b_62.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "S_49694_ffdd43fe_2.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "S_50024_1d529bf5_13.step",
+   "status": "recognised",
+   "recogniser": "polygon",
+   "ops": 3,
+   "reason": null
+  },
+  {
+   "part": "S_51018_7d2bc9bc_14.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "S_51432_5a098ae6_4.step",
+   "status": "recognised",
+   "recogniser": "segment",
+   "ops": 4,
+   "reason": null
+  },
+  {
+   "part": "S_51602_42da13f0_16.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "S_51877_0032e502_3.step",
+   "status": "recognised",
+   "recogniser": "trace",
+   "ops": 10,
+   "reason": null
+  },
+  {
+   "part": "S_52218_ea2d6bc8_2.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "stepped extrude (2 slabs): not in stage 1"
+  },
+  {
+   "part": "S_52890_2933fcec_2.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "S_52890_7ae554d9_21.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "S_52972_6e5a5ada_18.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "outline shape not recognised: no learnable construction"
+  },
+  {
+   "part": "S_55300_b9675d43_1.step",
+   "status": "recognised",
+   "recogniser": "segment",
+   "ops": 4,
+   "reason": null
+  },
+  {
+   "part": "S_55574_19c6c72e_1.step",
+   "status": "recognised",
+   "recogniser": "trace",
+   "ops": 8,
+   "reason": null
+  },
+  {
+   "part": "S_56042_cb0d3907_2.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "S_56459_7b640aed_1.step",
+   "status": "recognised",
+   "recogniser": "polygon",
+   "ops": 3,
+   "reason": null
+  },
+  {
+   "part": "S_56924_9c70a720_1.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "S_63700_2159c085_0.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "S_68928_0d4e4a2e_14.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "section with holes: not in stage 1"
+  },
+  {
+   "part": "S_73771_4ffed6d1_6.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "section with holes: not in stage 1"
+  },
+  {
+   "part": "S_75382_1b589ea9_3.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "stepped extrude (7 slabs): not in stage 1"
+  },
+  {
+   "part": "S_82285_e7a738e7_3.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  },
+  {
+   "part": "S_83592_9a79eba3_1.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "section with holes: not in stage 1"
+  },
+  {
+   "part": "S_95434_e1d5affd_3.step",
+   "status": "rejected",
+   "recogniser": null,
+   "ops": null,
+   "reason": "not a single-direction extrude: some face fits no extrude"
+  }
+ ],
+ "validated": {
+  "R_102293_5d04e48d_0000": {
+   "operations": 29,
+   "selections": 4,
+   "operator_kinds": {
+    "mesh.merge": 1,
+    "transform.translate": 11,
+    "mesh.spin": 6,
+    "mesh.extrude_vertices_move": 9,
+    "mesh.edge_face_add": 1,
+    "mesh.extrude_region_move": 1
+   },
+   "generator": "feature_recon.py",
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "trace",
+   "imported_vertices": 0,
+   "geometry": {
+    "deviation_max": 0.0009835617112352944,
+    "deviation_p95": 0.0007161677054895131,
+    "volume_error": -0.0010536856749377474,
+    "iou": 0.9991912656692277,
+    "sym_diff": 0.0008090614886731392
+   }
+  },
+  "R_109761_213822a2_0000": {
+   "operations": 4,
+   "selections": 1,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.primitive_cylinder_add": 1,
+    "mesh.intersect_boolean": 1
+   },
+   "generator": "feature_recon.py",
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "segment",
+   "imported_vertices": 0,
+   "geometry": {
+    "deviation_max": 0.0008325000000000138,
+    "deviation_p95": 1.734723475976807e-18,
+    "volume_error": -0.0017269979009212337,
+    "iou": 0.9982070437566702,
+    "sym_diff": 0.0017929562433297759
+   }
+  },
+  "R_137189_cdfeb18a_0000": {
+   "operations": 4,
+   "selections": 1,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.primitive_cylinder_add": 1,
+    "mesh.intersect_boolean": 1
+   },
+   "generator": "feature_recon.py",
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "segment",
+   "imported_vertices": 0,
+   "geometry": {
+    "deviation_max": 0.0008325000000000693,
+    "deviation_p95": 0.0006690930436551403,
+    "volume_error": -0.0017269979009209813,
+    "iou": 0.9982070437566702,
+    "sym_diff": 0.0017929562433297759
+   }
+  },
+  "R_142074_34e02b6d_0000": {
+   "operations": 3,
+   "selections": 2,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.extrude_region_move": 1
+   },
+   "generator": "feature_recon.py",
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "polygon",
+   "imported_vertices": 0,
+   "geometry": {
+    "deviation_max": 5.551115123125783e-17,
+    "deviation_p95": 1.734723475976807e-18,
+    "volume_error": 0.0,
+    "iou": 1.0,
+    "sym_diff": 0.0
+   }
+  },
+  "R_26566_3009b7a9_0001": {
+   "operations": 4,
+   "selections": 1,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.primitive_cylinder_add": 1,
+    "mesh.intersect_boolean": 1
+   },
+   "generator": "feature_recon.py",
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "segment",
+   "imported_vertices": 0,
+   "geometry": {
+    "deviation_max": 0.0007695504418814125,
+    "deviation_p95": 0.0007215572342373399,
+    "volume_error": -0.0036884928169592783,
+    "iou": 0.9959012893860473,
+    "sym_diff": 0.0040987106139526944
+   }
+  },
+  "R_30384_95e72fc2_0000": {
+   "operations": 10,
+   "selections": 4,
+   "operator_kinds": {
+    "mesh.merge": 1,
+    "transform.translate": 2,
+    "mesh.spin": 5,
+    "mesh.edge_face_add": 1,
+    "mesh.extrude_region_move": 1
+   },
+   "generator": "feature_recon.py",
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "trace",
+   "imported_vertices": 0,
+   "geometry": {
+    "deviation_max": 0.0009585774870155732,
+    "deviation_p95": 0.0008707758669443621,
+    "volume_error": -0.00159338709600503,
+    "iou": 0.9977983267283135,
+    "sym_diff": 0.0022022793591367066
+   }
+  },
+  "R_40074_4615c9d1_0011": {
+   "operations": 4,
+   "selections": 1,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.primitive_cylinder_add": 1,
+    "mesh.intersect_boolean": 1
+   },
+   "generator": "feature_recon.py",
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "segment",
+   "imported_vertices": 0,
+   "geometry": {
+    "deviation_max": 0.0008325000000000138,
+    "deviation_p95": 0.000581407446181912,
+    "volume_error": -0.0017269979009214601,
+    "iou": 0.9981216648879402,
+    "sym_diff": 0.001878415300546448
+   }
+  },
+  "R_50777_2934de55_0017": {
+   "operations": 4,
+   "selections": 1,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.primitive_cylinder_add": 1,
+    "mesh.intersect_boolean": 1
+   },
+   "generator": "feature_recon.py",
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "segment",
+   "imported_vertices": 0,
+   "geometry": {
+    "deviation_max": 0.0008325000000000138,
+    "deviation_p95": 0.0006933906553817088,
+    "volume_error": -0.0017269979009209974,
+    "iou": 0.9981216648879402,
+    "sym_diff": 0.0018783351120597652
+   }
+  },
+  "R_55473_64d24a1b_0000": {
+   "operations": 11,
+   "selections": 4,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 5,
+    "mesh.extrude_region_move": 5
+   },
+   "generator": "feature_recon.py",
+   "grade": "wrong",
+   "profile": "constructed",
+   "recogniser": "strip",
+   "imported_vertices": 0,
+   "geometry": {
+    "deviation_max": 0.5000000000000001,
+    "deviation_p95": 0.4703320366517949,
+    "volume_error": -1.0,
+    "iou": 0.37903333333333333,
+    "sym_diff": 1.638290387828687
+   }
+  },
+  "R_56016_7af50dfa_0000": {
+   "operations": 3,
+   "selections": 2,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.extrude_region_move": 1
+   },
+   "generator": "feature_recon.py",
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "polygon",
+   "imported_vertices": 0,
+   "geometry": {
+    "deviation_max": 5.551115123125783e-17,
+    "deviation_p95": 8.673617379884035e-19,
+    "volume_error": 0.0,
+    "iou": 1.0,
+    "sym_diff": 0.0
+   }
+  },
+  "R_56458_c027ed41_0004": {
+   "operations": 11,
+   "selections": 4,
+   "operator_kinds": {
+    "mesh.merge": 1,
+    "transform.translate": 4,
+    "mesh.spin": 2,
+    "mesh.extrude_vertices_move": 2,
+    "mesh.edge_face_add": 1,
+    "mesh.extrude_region_move": 1
+   },
+   "generator": "feature_recon.py",
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "trace",
+   "imported_vertices": 0,
+   "geometry": {
+    "deviation_max": 3.435347008168277e-06,
+    "deviation_p95": 2.862753481211976e-06,
+    "volume_error": 5.7180007987687975e-06,
+    "iou": 1.0,
+    "sym_diff": 0.0
+   }
+  },
+  "R_78422_3d6c0e4e_0004": {
+   "operations": 3,
+   "selections": 2,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.extrude_region_move": 1
+   },
+   "generator": "feature_recon.py",
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "polygon",
+   "imported_vertices": 0,
+   "geometry": {
+    "deviation_max": 1.1102230246251565e-16,
+    "deviation_p95": 6.938893903907228e-18,
+    "volume_error": 0.0,
+    "iou": 1.0,
+    "sym_diff": 0.0
+   }
+  },
+  "R_88056_e0bff7c9_0000": {
+   "operations": 3,
+   "selections": 2,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.extrude_region_move": 1
+   },
+   "generator": "feature_recon.py",
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "polygon",
+   "imported_vertices": 0,
+   "geometry": {
+    "deviation_max": 5.551115123125783e-17,
+    "deviation_p95": 5.551115123125783e-17,
+    "volume_error": 0.0,
+    "iou": 1.0,
+    "sym_diff": 0.0
+   }
+  },
+  "S_104641_2cd02839_20": {
+   "operations": 3,
+   "selections": 2,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.extrude_region_move": 1
+   },
+   "generator": "feature_recon.py",
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "polygon",
+   "imported_vertices": 0,
+   "geometry": {
+    "deviation_max": 5.551115123125783e-17,
+    "deviation_p95": 0.0,
+    "volume_error": 0.0,
+    "iou": 1.0,
+    "sym_diff": 0.0
+   }
+  },
+  "S_133472_33ff6773_1": {
+   "operations": 4,
+   "selections": 1,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.primitive_cylinder_add": 1,
+    "mesh.intersect_boolean": 1
+   },
+   "generator": "feature_recon.py",
+   "grade": "close",
+   "profile": "constructed",
+   "recogniser": "segment",
+   "imported_vertices": 0,
+   "geometry": {
+    "deviation_max": 0.0009025000000000075,
+    "deviation_p95": 0.0007808279532964905,
+    "volume_error": -0.027173313530337542,
+    "iou": 0.9742582710779082,
+    "sym_diff": 0.025741728922091783
+   }
+  },
+  "S_139547_3f120e8d_1": {
+   "operations": 3,
+   "selections": 2,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.extrude_region_move": 1
+   },
+   "generator": "feature_recon.py",
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "polygon",
+   "imported_vertices": 0,
+   "geometry": {
+    "deviation_max": 5.551115123125783e-17,
+    "deviation_p95": 8.673617379884035e-19,
+    "volume_error": 0.0,
+    "iou": 1.0,
+    "sym_diff": 0.0
+   }
+  },
+  "S_21900_760d2078_3": {
+   "operations": 3,
+   "selections": 2,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.extrude_region_move": 1
+   },
+   "generator": "feature_recon.py",
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "polygon",
+   "imported_vertices": 0,
+   "geometry": {
+    "deviation_max": 3.469446951953614e-18,
+    "deviation_p95": 2.168404344971009e-19,
+    "volume_error": 0.0,
+    "iou": 1.0,
+    "sym_diff": 0.0
+   }
+  },
+  "S_23018_63087a41_35": {
+   "operations": 4,
+   "selections": 1,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.primitive_cylinder_add": 1,
+    "mesh.intersect_boolean": 1
+   },
+   "generator": "feature_recon.py",
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "segment",
+   "imported_vertices": 0,
+   "geometry": {
+    "deviation_max": 0.0009778887100216488,
+    "deviation_p95": 0.0005829661338977715,
+    "volume_error": -0.006233324538898065,
+    "iou": 0.9944503735325507,
+    "sym_diff": 0.005549626467449306
+   }
+  },
+  "S_23252_ef165bed_5": {
+   "operations": 4,
+   "selections": 1,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.primitive_cylinder_add": 1,
+    "mesh.intersect_boolean": 1
+   },
+   "generator": "feature_recon.py",
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "segment",
+   "imported_vertices": 0,
+   "geometry": {
+    "deviation_max": 0.0008325000000000138,
+    "deviation_p95": 0.0006862001744627387,
+    "volume_error": -0.0017163020805565762,
+    "iou": 0.9982070437566702,
+    "sym_diff": 0.0017929562433297759
+   }
+  },
+  "S_31601_ec207433_7": {
+   "operations": 4,
+   "selections": 1,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.primitive_cylinder_add": 1,
+    "mesh.intersect_boolean": 1
+   },
+   "generator": "feature_recon.py",
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "segment",
+   "imported_vertices": 0,
+   "geometry": {
+    "deviation_max": 0.0009833906482798194,
+    "deviation_p95": 0.0008910211884449222,
+    "volume_error": -0.006104700123031881,
+    "iou": 0.9947918890074706,
+    "sym_diff": 0.005208110992529349
+   }
+  },
+  "S_35166_562b126c_7": {
+   "operations": 4,
+   "selections": 1,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.primitive_cylinder_add": 1,
+    "mesh.intersect_boolean": 1
+   },
+   "generator": "feature_recon.py",
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "segment",
+   "imported_vertices": 0,
+   "geometry": {
+    "deviation_max": 0.0008324999999999583,
+    "deviation_p95": 8.673617379884035e-19,
+    "volume_error": -0.001726997900921441,
+    "iou": 0.9982070437566702,
+    "sym_diff": 0.0017929562433297759
+   }
+  },
+  "S_36060_1b3a7fba_3": {
+   "operations": 4,
+   "selections": 1,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.primitive_cylinder_add": 1,
+    "mesh.intersect_boolean": 1
+   },
+   "generator": "feature_recon.py",
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "segment",
+   "imported_vertices": 0,
+   "geometry": {
+    "deviation_max": 0.0009391931844027757,
+    "deviation_p95": 0.0006081218136471547,
+    "volume_error": -0.0038017373292924036,
+    "iou": 0.9961579509071505,
+    "sym_diff": 0.00384204909284952
+   }
+  },
+  "S_43014_63ee254d_5": {
+   "operations": 16,
+   "selections": 4,
+   "operator_kinds": {
+    "mesh.merge": 1,
+    "transform.translate": 7,
+    "mesh.extrude_vertices_move": 5,
+    "mesh.spin": 1,
+    "mesh.edge_face_add": 1,
+    "mesh.extrude_region_move": 1
+   },
+   "generator": "feature_recon.py",
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "trace",
+   "imported_vertices": 0,
+   "geometry": {
+    "deviation_max": 0.0007997786272968489,
+    "deviation_p95": 1.734723475976807e-18,
+    "volume_error": -0.0007274163962937885,
+    "iou": 0.999345977763244,
+    "sym_diff": 0.0006540222367560497
+   }
+  },
+  "S_44534_94fdcce0_10": {
+   "operations": 4,
+   "selections": 1,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.primitive_cylinder_add": 1,
+    "mesh.intersect_boolean": 1
+   },
+   "generator": "feature_recon.py",
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "segment",
+   "imported_vertices": 0,
+   "geometry": {
+    "deviation_max": 0.0008325000000000138,
+    "deviation_p95": 0.000684543098500872,
+    "volume_error": -0.0017269979009212906,
+    "iou": 0.9982070437566702,
+    "sym_diff": 0.0017929562433297759
+   }
+  },
+  "S_48220_87941c4e_111": {
+   "operations": 29,
+   "selections": 4,
+   "operator_kinds": {
+    "mesh.merge": 1,
+    "transform.translate": 14,
+    "mesh.extrude_vertices_move": 12,
+    "mesh.edge_face_add": 1,
+    "mesh.extrude_region_move": 1
+   },
+   "generator": "feature_recon.py",
+   "grade": "wrong",
+   "profile": "constructed",
+   "recogniser": "trace",
+   "imported_vertices": 0,
+   "geometry": {
+    "deviation_max": 1.1102230246251565e-16,
+    "deviation_p95": 2.7755575615628914e-17,
+    "volume_error": -2.0,
+    "iou": 1.0,
+    "sym_diff": 0.0
+   }
+  },
+  "S_48220_87941c4e_25": {
+   "operations": 29,
+   "selections": 4,
+   "operator_kinds": {
+    "mesh.merge": 1,
+    "transform.translate": 14,
+    "mesh.extrude_vertices_move": 12,
+    "mesh.edge_face_add": 1,
+    "mesh.extrude_region_move": 1
+   },
+   "generator": "feature_recon.py",
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "trace",
+   "imported_vertices": 0,
+   "geometry": {
+    "deviation_max": 1.1102230246251565e-16,
+    "deviation_p95": 5.551115123125783e-17,
+    "volume_error": 0.0,
+    "iou": 1.0,
+    "sym_diff": 0.0
+   }
+  },
+  "S_50024_1d529bf5_13": {
+   "operations": 3,
+   "selections": 2,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.extrude_region_move": 1
+   },
+   "generator": "feature_recon.py",
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "polygon",
+   "imported_vertices": 0,
+   "geometry": {
+    "deviation_max": 5.551115123125783e-17,
+    "deviation_p95": 6.938893903907228e-18,
+    "volume_error": 0.0,
+    "iou": 1.0,
+    "sym_diff": 0.0
+   }
+  },
+  "S_51432_5a098ae6_4": {
+   "operations": 4,
+   "selections": 1,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.primitive_cylinder_add": 1,
+    "mesh.intersect_boolean": 1
+   },
+   "generator": "feature_recon.py",
+   "grade": "close",
+   "profile": "constructed",
+   "recogniser": "segment",
+   "imported_vertices": 0,
+   "geometry": {
+    "deviation_max": 0.000969043636570595,
+    "deviation_p95": 0.0009449050933011325,
+    "volume_error": -0.010955714034781504,
+    "iou": 0.989581999060672,
+    "sym_diff": 0.010418000939327954
+   }
+  },
+  "S_51877_0032e502_3": {
+   "operations": 10,
+   "selections": 4,
+   "operator_kinds": {
+    "mesh.merge": 1,
+    "transform.translate": 4,
+    "mesh.extrude_vertices_move": 2,
+    "mesh.spin": 1,
+    "mesh.edge_face_add": 1,
+    "mesh.extrude_region_move": 1
+   },
+   "generator": "feature_recon.py",
+   "grade": "wrong",
+   "profile": "constructed",
+   "recogniser": "trace",
+   "imported_vertices": 0,
+   "geometry": {
+    "deviation_max": 0.0009492508814087711,
+    "deviation_p95": 0.0008228290183286034,
+    "volume_error": -1.9981729357123206,
+    "iou": 0.9976552323056882,
+    "sym_diff": 0.002344767694311767
+   }
+  },
+  "S_55300_b9675d43_1": {
+   "operations": 4,
+   "selections": 1,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.primitive_cylinder_add": 1,
+    "mesh.intersect_boolean": 1
+   },
+   "generator": "feature_recon.py",
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "segment",
+   "imported_vertices": 0,
+   "geometry": {
+    "deviation_max": 0.0008324999999999583,
+    "deviation_p95": 0.0006358012765805614,
+    "volume_error": -0.0017269979009210932,
+    "iou": 0.9981216648879402,
+    "sym_diff": 0.0018783351120597652
+   }
+  },
+  "S_55574_19c6c72e_1": {
+   "operations": 8,
+   "selections": 4,
+   "operator_kinds": {
+    "mesh.merge": 1,
+    "transform.translate": 3,
+    "mesh.spin": 1,
+    "mesh.extrude_vertices_move": 1,
+    "mesh.edge_face_add": 1,
+    "mesh.extrude_region_move": 1
+   },
+   "generator": "feature_recon.py",
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "trace",
+   "imported_vertices": 0,
+   "geometry": {
+    "deviation_max": 2.4992043178629792e-06,
+    "deviation_p95": 1.9744252116794815e-06,
+    "volume_error": -2.0569675935779926e-07,
+    "iou": 1.0,
+    "sym_diff": 0.0
+   }
+  },
+  "S_56459_7b640aed_1": {
+   "operations": 3,
+   "selections": 2,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.extrude_region_move": 1
+   },
+   "generator": "feature_recon.py",
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "polygon",
+   "imported_vertices": 0,
+   "geometry": {
+    "deviation_max": 1.3877787807814457e-17,
+    "deviation_p95": 4.336808689942018e-19,
+    "volume_error": 0.0,
+    "iou": 1.0,
+    "sym_diff": 0.0
+   }
+  },
+  "V38_Welle": {
+   "operations": 4,
+   "selections": 1,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.primitive_cylinder_add": 1,
+    "mesh.intersect_boolean": 1
+   },
+   "generator": "feature_recon.py",
+   "grade": "close",
+   "profile": "constructed",
+   "recogniser": "segment",
+   "imported_vertices": 0,
+   "geometry": {
+    "deviation_max": 0.0008783093533579964,
+    "deviation_p95": 0.0007657263835442613,
+    "volume_error": -0.02598253668687958,
+    "iou": 0.975880469583778,
+    "sym_diff": 0.024119530416221984
+   }
+  }
+ }
+}

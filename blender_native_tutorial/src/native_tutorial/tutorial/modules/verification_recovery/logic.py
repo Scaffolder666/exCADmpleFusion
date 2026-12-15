@@ -44,6 +44,30 @@ def surface_samples(vertices, triangles, limit):
                 for wa, wb, wc in SURFACE_WEIGHTS]
     return pts
 
+WIRE_POINTS = 12      # samples along each wire edge
+
+def wire_samples(vertices, faces, edges=(), per_edge=WIRE_POINTS):
+    """Points of the parts of a mesh that have no surface: vertices no face or
+    given edge uses, and points along edges no face uses (an outline being
+    drawn vertex by vertex). `edges` may list every edge; those of faces are
+    left out. Pure; tuples."""
+    used = {i for f in faces for i in f}
+    keys = {tuple(sorted((f[k], f[(k + 1) % len(f)]))) for f in faces for k in range(len(f))}
+    wire = [(a, b) for a, b in edges if tuple(sorted((a, b))) not in keys]
+    pts = []
+    for a, b in wire:
+        va, vb = vertices[a], vertices[b]
+        pts += [tuple(va[i] + (vb[i] - va[i]) * t / per_edge for i in range(3)) for t in range(per_edge + 1)]
+    on_edge = {i for e in wire for i in e}
+    pts += [tuple(vertices[i]) for i in range(len(vertices)) if i not in used and i not in on_edge]
+    return pts
+
+def is_wire(frame):
+    """A teacher frame with a wire part (loose vertices or edges): the surface
+    check alone cannot judge it."""
+    used = {i for f in frame.get('faces') or () for i in f}
+    return bool(frame.get('wire_edges')) or any(i not in used for i in range(len(frame.get('vertices') or ())))
+
 def _proportions(dims):
     top = max(dims) or 1.
     return [d / top for d in dims]

@@ -792,7 +792,7 @@ def _control_point(ctx,target,mode=None):
     kind='TOOLS' if isinstance(target,tuple) else 'HEADER'
     region=next((r for r in ctx.area.regions if r.type==kind and r.width>1 and r.height>1),None)
     if region is None:return None
-    try:box,exact=_ui_place(ctx,region,target,edit=True if target in ('selectmode','Face') else None)
+    try:box,exact=_ui_place(ctx,region,target,edit=True if target in ('selectmode','Face','Mesh') else None)
     except Exception:return None
     if not box or not exact:return None
     x,y,w,h=box
@@ -954,8 +954,8 @@ def _draw_teacher_gesture():
             if panel:pos=Vector((panel[0]+panel[2]*.75,panel[1]+panel[3]*.45));drag_from=pos
             elif sub['check']['type']=='tool':
                 pos,_=_toward(rest,_control_point(ctx,('tool',sub['check']['id'])),lt);drag_from=pos     # a click: no drag arrow
-            elif sub['key'] in ('add','boolean'):
-                pos,_=_toward(rest,_control_point(ctx,'add' if sub['key']=='add' else 'Face'),lt);drag_from=pos
+            elif sub['key'] in ('add','boolean','spin'):
+                pos,_=_toward(rest,_control_point(ctx,{'add':'add','spin':'Mesh'}.get(sub['key'],'Face')),lt);drag_from=pos
             elif drag:pos,drag_from,label,handle=drag
             elif sub['key']=='duplicate':pos=rest;drag_from=pos
             else:pos=start
@@ -1394,7 +1394,25 @@ def _learner_parts():
         box=lambda ps:([min(p[i] for p in ps) for i in range(3)],[max(p[i] for p in ps) for i in range(3)]) if ps else (None,None)
         lo,hi=box([p for p,_ in pts]);slo,shi=box([p for p,sel in pts if sel])
         return {'count':len(pts),'sig':_learner_signature(),'lo':lo,'hi':hi,'sel_lo':slo,'sel_hi':shi,
-                'islands':op_actions.islands(len(pts),edges)}
+                'islands':op_actions.islands(len(pts),edges),'last_op':_learner_last_op()}
+    except Exception:return None
+
+
+LAST_OP_PROPS=('angle','steps','dupli','center','axis')
+
+
+def _learner_last_op():
+    """Read-only: Blender's record of the learner's last operation and the
+    settings it ran with (what the Adjust panel shows), or None."""
+    try:
+        ops=bpy.context.window_manager.operators
+        if not len(ops):return None
+        op=ops[-1];out={'id':op.bl_idname}
+        for k in LAST_OP_PROPS:
+            if k in op.properties.bl_rna.properties.keys():
+                v=getattr(op.properties,k)
+                out[k]=tuple(v) if hasattr(v,'__len__') else v
+        return out
     except Exception:return None
 
 
@@ -2014,6 +2032,16 @@ def _turn_target(first,last):
         from mathutils.bvhtree import BVHTree
         after=S['lesson']['steps'][last]['frames'][-1];before=S['lesson']['steps'][first]['frames'][0]
         avs,asamples=_tri_samples(after,4000);bvs,bsamples=_tri_samples(before,4000)
+        logic=_verification_logic()
+        if logic.is_wire(after) or logic.is_wire(before):
+            # An outline drawn vertex by vertex has no surface yet: compare
+            # point sets (surface samples plus points along loose edges).
+            _TARGET_CACHE.clear()
+            lo=[min(v[i] for v in avs) for i in range(3)] if avs else [0.]*3
+            hi=[max(v[i] for v in avs) for i in range(3)] if avs else [0.]*3
+            _wire_target(after,before,asamples,bsamples,max(h-l for h,l in zip(hi,lo)))
+            _TARGET_CACHE.update(key=key)
+            return _TARGET_CACHE
         atree=BVHTree.FromPolygons(avs,[list(f) for f in after['faces']])
         btree=BVHTree.FromPolygons(bvs,[list(f) for f in before['faces']])
         lo=[min(v[i] for v in avs) for i in range(3)];hi=[max(v[i] for v in avs) for i in range(3)]
@@ -2028,6 +2056,112 @@ def _turn_target(first,last):
                              samples=thin(asamples),appeared=thin(appeared),vanished=thin(vanished),
                              before_dims=dims(bvs),after_dims=dims(avs))
     return _TARGET_CACHE
+
+
+def _wire_points(vertices,faces,edges):
+    return [Vector(p) for p in _verification_logic().wire_samples(vertices,faces,edges)]
+
+
+def _kd(points):
+    from mathutils.kdtree import KDTree
+    tree=KDTree(max(1,len(points)))
+    for i,p in enumerate(points):tree.insert(p,i)
+    tree.balance()
+    return tree
+
+
+def _shape(vertices,faces,wire):
+    """(surface BVH or None, wire KD-tree or None): distance to a mesh made of
+    faces and a wire part (loose vertices and edges, as points along them)."""
+    from mathutils.bvhtree import BVHTree
+    bvh=BVHTree.FromPolygons([Vector(v) for v in vertices],[list(f) for f in faces]) if faces else None
+    return bvh,(_kd(wire) if wire else None)
+
+
+def _shape_dist(shape,q):
+    bvh,kd=shape;best=float('inf')
+    if bvh is not None:
+        hit=bvh.find_nearest(q)
+        if hit[0] is not None:best=hit[3]
+    if kd is not None:best=min(best,kd.find(q)[2])
+    return best
+
+
+def _lesson_span():
+    """Size of the finished model (teacher units): the scale for turns whose
+    result is a single point or a short edge."""
+    vs=S['lesson']['steps'][-1]['frames'][-1]['vertices'] if S['lesson'].get('steps') else []
+    return max((max(v[i] for v in vs)-min(v[i] for v in vs) for i in range(3)),default=1.) or 1.
+
+
+WIRE_FIT_SHARE=.05    # wire results smaller than this share of the model are judged in place, not resized
+
+
+def _wire_target(after,before,asamples,bsamples,span):
+    """_turn_target for a turn with a wire part (an outline drawn vertex by
+    vertex). Fills _TARGET_CACHE."""
+    aw=_wire_points(after['vertices'],after.get('faces') or [],after.get('wire_edges') or [])
+    bw=_wire_points(before['vertices'],before.get('faces') or [],before.get('wire_edges') or [])
+    ashape=_shape(after['vertices'],after.get('faces') or [],aw);bshape=_shape(before['vertices'],before.get('faces') or [],bw)
+    whole=_lesson_span();fitted=span>=WIRE_FIT_SHARE*whole
+    scale=span if fitted else whole;tiny=turn_check.NEAR*scale
+    a=asamples+aw;b=bsamples+bw
+    appeared=[q for q in a if _shape_dist(bshape,q)>tiny]
+    vanished=[q for q in b if _shape_dist(ashape,q)>tiny]
+    thin=lambda pts:pts[::max(1,len(pts)//TURN_SAMPLES)]
+    vs=[Vector(v) for v in after['vertices']] or [Vector()]
+    lo=[min(v[i] for v in vs) for i in range(3)];hi=[max(v[i] for v in vs) for i in range(3)]
+    dims=lambda pts:[max(v[i] for v in pts)-min(v[i] for v in pts) for i in range(3)] if pts else [0.,0.,0.]
+    _TARGET_CACHE.update(wire=True,after_shape=ashape,before_shape=bshape,span=scale,fitted=fitted,
+                         center=Vector([(h+l)/2 for h,l in zip(hi,lo)]),samples=thin(a),
+                         appeared=thin(appeared),vanished=thin(vanished),
+                         before_dims=dims(b),after_dims=dims(a))
+
+
+def _learner_edges(obj):
+    """Read-only: the learner's edges as vertex index pairs (same order as _learner_points)."""
+    if obj.mode=='EDIT':
+        import bmesh
+        bm=bmesh.from_edit_mesh(obj.data)
+        order={v:i for i,v in enumerate(bm.verts)}
+        return [(order[e.verts[0]],order[e.verts[1]]) for e in bm.edges]
+    return [tuple(e.vertices) for e in obj.data.edges]
+
+
+def _check_wire_turn(obj,first,last,t):
+    """_check_turn for a turn with a wire part (vertex/edge outline): distances
+    to the learner's faces and to points along their loose edges."""
+    verts,faces=_learner_points(obj)
+    wire=_wire_points(verts,faces,_learner_edges(obj))
+    pts=list(verts)
+    if not pts:return 'missing',None,[]
+    logic=_verification_logic()
+    lo=[min(v[i] for v in pts) for i in range(3)];hi=[max(v[i] for v in pts) for i in range(3)]
+    span=max(h-l for h,l in zip(hi,lo))
+    size='ok'
+    if t['fitted'] and span>1e-9:
+        if logic.still_before([h-l for h,l in zip(hi,lo)],t['before_dims'],t['after_dims']):
+            return 'missing',None,[]
+        mm=(S['lesson'].get('source_scale') or {}).get('mm_per_unit')
+        size=logic.size_verdict(span,t['span'],t['span']*mm/1000 if mm else None)
+        center=Vector([(h+l)/2 for h,l in zip(hi,lo)]);k=t['span']/span
+        if S.get('turn'):S['turn']['fit']=(tuple(center),1/k,tuple(t['center']))
+        move=lambda v:(v-center)*k+t['center']
+    else:
+        move=lambda v:v            # a point or a short edge: judged where it is
+    mverts=[move(v) for v in verts];mwire=[move(v) for v in wire]
+    mine=_shape(mverts,faces,mwire)
+    appeared=[(_shape_dist(mine,q),_shape_dist(t['before_shape'],q)) for q in t['appeared']]
+    vanished=[(_shape_dist(mine,q),_shape_dist(t['after_shape'],q)) for q in t['vanished']]
+    own=mverts+mwire
+    both=[_shape_dist(mine,q) for q in t['samples']]+[_shape_dist(t['after_shape'],v) for v in own[::max(1,len(own)//TURN_SAMPLES)]]
+    result=logic.judge(appeared,vanished,both,t['span'])
+    shown=logic.state(result,size)
+    if shown!=result['reason']:return shown,None,[]
+    steps=S['lesson']['steps']
+    key=next((st for st in steps[first:last+1] if st.get('teaching',{}).get('emphasis')=='key'),steps[last])
+    mm=(S['lesson'].get('source_scale') or {}).get('mm_per_unit')
+    return result['reason'],logic.score(result),logic.feedback(result,key,mm)
 
 
 def _learner_points(obj):
@@ -2055,10 +2189,11 @@ def _check_turn(first,last):
     base=(S.get('step_sigs') or {}).get(first)
     if base is not None and _learner_signature()==base:
         return 'missing',None,[]      # untouched since the teacher began: small changes must not pass by themselves
+    t=_turn_target(first,last)
+    if t.get('wire'):return _check_wire_turn(obj,first,last,t)
     verts,faces=_learner_points(obj)
     if not faces or len(faces)>40000:return 'shape',None,[]
     from mathutils.bvhtree import BVHTree
-    t=_turn_target(first,last)
     lo=[min(v[i] for v in verts) for i in range(3)];hi=[max(v[i] for v in verts) for i in range(3)]
     span=max(h-l for h,l in zip(hi,lo))
     if span<=1e-9:return 'shape',None,[]
@@ -2342,7 +2477,7 @@ def _real_ui_target():
         items=turn.get('checklist') or [];cur=turn_check.current_item(items)
         if cur is None:return None
         a=items[cur]['anchor']
-        if a in ('mode','selectmode','add','Face',op_actions.REDO_ANCHOR):return a
+        if a in ('mode','selectmode','add','Face','Mesh',op_actions.REDO_ANCHOR):return a
         if a.startswith('tool:') and teacher.TOOL_IDS.get(a[5:]):return ('tool',teacher.TOOL_IDS[a[5:]])
         return None
     p=engine.position(S['lesson'],S['elapsed'])
@@ -2461,7 +2596,7 @@ def _ui_place(ctx,region,target,area=None,edit=None):
         return (2*k,bottom+1*k,region.width-4*k,top-bottom-2*k),True
     if target==op_actions.REDO_ANCHOR:           # Blender's Adjust Last Operation panel (its own region)
         return (whole,True) if region.type=='HUD' and region.width>1 and region.height>1 else (None,False)
-    if region.type!='HEADER' or target not in ('mode','selectmode','add','Face'):return None,False
+    if region.type!='HEADER' or target not in ('mode','selectmode','add','Face','Mesh'):return None,False
     boxes,doubt=_header_doubt(ctx,area or ctx.area,region,edit)
     if doubt or target not in boxes:return whole,False
     x,w=boxes[target]
@@ -2637,11 +2772,11 @@ def _draw_turn_callouts():
         start=Vector((x+w,ry));end=None
         cue=it.get('visual_cue') or {}
         anchor=cue.get('anchor') or it['anchor']
-        if anchor in ('mode','selectmode','Face'):
+        if anchor in ('mode','selectmode','Face','Mesh'):
             hx=_header_control_x(ctx,anchor)
             if hx is not None:
                 end=Vector((hx,region.height-4*k));start=Vector((min(x+w-20*k,end.x+40*k),y+h))
-                if anchor in ('selectmode','Face'):start=Vector((x+w*.7,y+h))
+                if anchor in ('selectmode','Face','Mesh'):start=Vector((x+w*.7,y+h))
         elif anchor.startswith('tool:'):
             tool=teacher.TOOL_IDS.get(anchor[5:])
             tools=next((r for r in ctx.area.regions if r.type=='TOOLS' and r.width>1),None)

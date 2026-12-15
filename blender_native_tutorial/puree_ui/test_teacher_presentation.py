@@ -526,7 +526,7 @@ class TurnCheckTests(unittest.TestCase):
         self.assertIn("bpy.context.mode!='EDIT_MESH':target='mode'",src)     # mesh tools exist only in Edit Mode
         callouts=src[src.index('def _draw_turn_callouts():'):src.index('\ndef ',src.index('def _draw_turn_callouts():')+5)]
         header_x=src[src.index('def _header_control_x(ctx,anchor):'):src.index('\ndef ',src.index('def _header_control_x(ctx,anchor):')+5)]
-        self.assertIn("anchor in ('mode','selectmode','Face')",callouts)  # Boolean's Face menu gets its own arrow
+        self.assertIn("anchor in ('mode','selectmode','Face','Mesh')",callouts)  # Boolean's Face menu and Spin's Mesh menu get their own arrow
         self.assertIn('_ui_place(ctx,header,anchor)',header_x)
         start=src[src.index('def _start_turn(now):'):src.index('def _base_kind():')]
         self.assertIn('session_uid',start)                              # remembers, never deletes, the default cube

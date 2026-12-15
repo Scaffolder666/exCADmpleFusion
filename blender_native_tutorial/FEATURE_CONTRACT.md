@@ -847,3 +847,57 @@ Regression tests run / outcomes:
 Desktop checks remaining: a person following Spin with Duplicates, Merge to one vertex and Make Face in the real player (the simulated learner may skip actions that need clicks).
 
 Known limitations: one slab, one outer outline without holes; flank of an involute tooth approximated by a straight Bisect (0.28 % deviation); trace is sketch-like (one action per outline edge) and teaches tracing rather than structure; IoU from random points has about ±0.5 % noise on thin parts; no Revolve/Spin parts yet.
+
+## Change report: Turn checks for vertex/edge outlines, Spin guidance, held-out test of P0-B rules (2026-12-15)
+
+Request (user): before stage 2, (1) explain which P0-B rules are general geometry recognition and which are strategies designed by hand for the four development parts, and test the unchanged rules on parts not used in their development, without adding rules for them; (2) make the player validate intermediate states made only of vertices/edges, and check the GUI test's criterion for the 4-operation lesson; (3) guide Spin (Angle, Steps, Duplicates) so a learner who never used it can follow. Re-validate the four tutorials, keep the five P1 tutorials unaffected. No AI.
+
+Target feature IDs: F16/F15 turn checks (auto-check of the learner's turn) and operation actions (op_actions) for `mesh.spin`; F10 compiler output (frames record loose edges). F04 unchanged (`feature_recon.py` untouched).
+
+Protected neighboring features:
+- Learner autonomy (F17): the new code reads the learner's mesh, edges and Blender's record of the last operation (`window_manager.operators`) only. Nothing is written to the learner's scene, selection, mode or undo history.
+- Solid-only lessons: frames without loose geometry are written exactly as before, and their turns keep the surface check unchanged.
+- Generation prompt: not changed. Operation actions are derived by the player from operator arguments, not by the prompt; no teaching rule changed.
+
+Files changed and why:
+- `compiler/native_compiler.py`: a frame gets `wire_edges` (edges no face uses), and only when there are some.
+- `modules/verification_recovery/logic.py`: `wire_samples` (points along loose edges plus loose vertices) and `is_wire`.
+- `runtime/blender_adapter.py`:
+  - A turn whose start or result has a wire part is judged on distances to faces (BVH) plus points along loose edges (KD-tree), with the same `judge` rule. A result smaller than 5 % of the model (e.g. one vertex) is judged in place, without resizing.
+  - `_learner_parts` adds `last_op` (read-only).
+  - The Mesh menu is an anchor for the hand and the checklist arrow.
+- `modules/modeling_action/actions.py`:
+  - Spin as four actions: Mesh ▸ Extrude ▸ Spin; Adjust panel Center/Axis; Angle/Steps (the sign explained as clockwise or anticlockwise seen from above); Use Duplicates (only when used).
+  - Each panel action is checked on the values of the learner's own last Spin. The menu action also needs a changed mesh.
+  - At the PAIR level the menu action stays alone and the panel values are grouped.
+- `tests/gui_playthrough.py` (simulated learner):
+  - Builds turns with their loose edges.
+  - Does Spin through its menu and panel values: Spin is recorded like a menu click, and the panel is redone from its own copy of the mesh, never with global undo.
+  - Selects the teacher's parts when its mesh is the teacher's (otherwise it skips, as before).
+  - A lesson that ends while turns are still single actions or pairs must instead pass the same auto-check on the learner's finished model against the result.
+- `tools/feature_probe/HOLDOUT.md`, `holdout_results.json` (new): rule audit (general vs designed for the four parts) and the held-out results (names and metrics only).
+- Tests: `puree_ui/test_adaptive_turns.py` SpinGuidanceTests and WireTurnCheckTests; two source pins updated for the Mesh anchor.
+
+Regression tests run / outcomes:
+- `python3 -m pytest -q puree_ui tests/test_native_tutorial.py`: 281 passed, 9 skipped, 5 failed (the same pre-existing Phone Stand narration failures).
+- Held-out test, rules unchanged, 132 parts:
+  - 33 recognised (25 %); 99 outside stage 1 (58 not one extrude, 22 holes, 18 stepped, 1 outline not recognised).
+  - Of the 33 (both solvers): 27 exact, 3 close (thin rods: absolute arc tolerance), 3 wrong (2 traces inside-out although the shape is right, IoU ≥ 0.998; strip wrong on its only part).
+  - Pattern never fired.
+- GUI playthroughs (Blender 5.3, Xvfb, simulated learner), the four P0-B tutorials rebuilt with the new compiler. V27 ran with the final harness. R_37040, S_141067 and R_56793 ran with the harness before its last change (Spin recorded like a menu click, panel redone from its own mesh copy, selection of the teacher's parts); their rerun with the final harness was still running at commit time:
+  - R_37040 PASS (5 turns).
+  - S_141067 PASS: the lesson ends at the PAIR level, and the learner's finished model passed the auto-check against the result.
+  - R_56793 PASS: 34 turns, 0 built turns rejected (stage 1: 30 rejected and a timeout).
+  - V27 PASS: all four Spin actions ticked by the player's own check.
+  - 0 tracebacks.
+- The five P1 tutorials (final harness and player): R_21822 PASS (5 turns), R_116762 PASS (4), S_45007 PASS (1), S_119123 PASS (5), R_37040 PASS (6); 0 tracebacks.
+
+Desktop checks remaining:
+- A person doing Spin from the Mesh menu and typing values in the real Adjust panel.
+- The yellow arrow to the Mesh menu and the Adjust panel on a real screen.
+- A person drawing an outline vertex by vertex and being accepted.
+
+Known limitations:
+- The wire check compares positions, not edge order; a learner's outline with the same points but other connections can pass.
+- The simulated learner reproduces the Adjust panel by re-running Spin from its own copy of the mesh, not through the panel itself.
+- The held-out failures are reported, not fixed, as asked: a general fix for the inside-out traces (Recalculate Outside) and an arc tolerance relative to the radius are proposals awaiting approval.

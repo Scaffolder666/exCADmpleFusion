@@ -9,6 +9,7 @@ does, so the teacher shows one, explains it, and then the learner does it:
   Scale (dragged) ->  drag one colored axis handle at a time
   Move (dragged)  ->  drag one colored axis arrow at a time
   Duplicate      ->  Shift+D, right-click (copy stays in place)  |  G X ...
+  Spin           ->  Mesh ▸ Extrude ▸ Spin  |  Center, Axis  |  Angle, Steps  |  Use Duplicates
 
 Exact values remain in the authored reference and read-only checks;
 participant prompts favor matching the visible teacher geometry.
@@ -18,7 +19,7 @@ learner's mesh (see __init__._sub_done).
 
 ADD_KINDS={'mesh.primitive_cube_add':'Cube','mesh.primitive_cylinder_add':'Cylinder',
            'mesh.primitive_cone_add':'Cone','mesh.primitive_uv_sphere_add':'UV Sphere'}
-PANEL_ACTIONS=('size','turn','place','operation')     # done in the Adjust Last Operation panel
+PANEL_ACTIONS=('size','turn','place','operation','spin_where','spin_turn','spin_copies')     # done in the Adjust Last Operation panel
 REDO_ANCHOR='redo'
 TOL_REL=.02          # sizes and factors: 2 % (typed numbers, 4 significant digits)
 TOL_SPAN=.005        # positions: 0.5 % of the model's size (a cutter 2 mm off can miss the wall)
@@ -198,6 +199,8 @@ def sub_actions(step,mm=None):
                         'you':f'In the panel at the bottom left, choose {operation}.',
                         'check':{'type':'match'}})
         return out
+    if op=='mesh.spin':
+        return _spin_actions(a,mm)
     if op=='mesh.duplicate_move':
         out.append({'key':'duplicate','keycap':'Shift+D','label':'Mesh  ▸  Duplicate  ▸  right-click','anchor':None,
                     'say':'I make a copy of the selected part. The copy follows the mouse; a right-click leaves it exactly on top of the original, ready to move.',
@@ -231,6 +234,71 @@ def sub_actions(step,mm=None):
                         'check':{'type':'axis_factor','axis':i,'value':x}})
         return out
     return []
+
+
+SPIN_OP='MESH_OT_spin'
+
+
+def _spin_actions(a,mm):
+    """Spin for a learner who has never used it (user request 2026-12-15):
+    run it from the menu, then type its settings in the Adjust panel one
+    group at a time, each checked on the learner's own last Spin (read-only)."""
+    import math
+    angle=float(a.get('angle',2*math.pi));steps=int(a.get('steps',12));dupli=bool(a.get('dupli',False))
+    c=[float(x) for x in a.get('center',(0,0,0))];ax=[float(x) for x in a.get('axis',(0,0,1))]
+    deg=math.degrees(angle);shown=format(deg,'.4g')+'°'
+    where=[('Center X',_num(c[0])),('Y',_num(c[1])),('Z',_num(c[2])),('Axis X',_num(ax[0])),('Y',_num(ax[1])),('Z',_num(ax[2]))]
+    turn=[('Angle',shown),('Steps',str(steps))]
+    seen='anticlockwise' if deg<0 else 'clockwise'      # about +Z seen from above (measured: a positive angle turns clockwise)
+    off=math.hypot(c[0],c[1])
+    out=[{'key':'spin','keycap':'Alt+E','label':'Mesh  ▸  Extrude  ▸  Spin','anchor':'Mesh',
+          'say':('Spin turns the selected points or edges around a pin and keeps what they sweep, like a compass drawing an arc. '
+                 'I open the Mesh menu, go to Extrude and pick Spin. Blender first does a whole turn; we set the real numbers next.'),
+          'again':'Mesh menu, Extrude, Spin.',
+          'you':'Open the Mesh menu at the top, then Extrude, then Spin.',
+          'check':{'type':'last_op','id':SPIN_OP}},
+         {'key':'spin_where','keycap':'F9','fields':where,'label':'Adjust panel  ▸  '+_fields_text(where),'anchor':REDO_ANCHOR,
+          'say':('First, where it turns. In the panel at the bottom left, Center is the point it turns around'
+                 +(f', the middle of this arc, {_mm(off,mm)} from the centre of the part' if mm and off>1e-6 else '')
+                 +'; Axis is the direction of the pin: straight up, so Z is 1 and X and Y are 0.'),
+          'again':'Center '+', '.join(v for _,v in where[:3])+'; Axis '+', '.join(v for _,v in where[3:])+'.',
+          'you':'Open the panel at the bottom left and set '+_fields_text(where).replace('  ·  ',', ')+'.',
+          'check':{'type':'last_op','id':SPIN_OP,'center':c,'axis':ax}},
+         {'key':'spin_turn','keycap':'F9','fields':turn,'label':'Adjust panel  ▸  '+_fields_text(turn),'anchor':REDO_ANCHOR,
+          'say':(f'Then how far. Angle {shown} turns it {format(abs(deg),".3g")}°, {seen} seen from above'
+                 +('; the minus sign is what makes it go anticlockwise. ' if deg<0 else '. ')
+                 +f'Steps {steps} is how many pieces the turn is cut into: more steps, a smoother curve.'),
+          'again':f'Angle {shown}, Steps {steps}.',
+          'you':f'In the panel, set Angle {shown} and Steps {steps}.',
+          'check':{'type':'last_op','id':SPIN_OP,'angle':angle,'steps':steps}}]
+    if dupli:
+        out.append({'key':'spin_copies','keycap':'F9','fields':[('Use Duplicates','on')],'label':'Adjust panel  ▸  Use Duplicates on','anchor':REDO_ANCHOR,
+                    'say':('Last, Use Duplicates. Off, Spin joins everything into one swept band; on, it leaves separate copies '
+                           f'of the selection, one at each of the {steps} steps round the circle. Here we want copies, so I tick it.'),
+                    'again':'Tick Use Duplicates.',
+                    'you':'In the panel, tick Use Duplicates.',
+                    'check':{'type':'last_op','id':SPIN_OP,'dupli':True}})
+    return out
+
+
+def last_op_matches(spec,op,teacher_span):
+    """The learner's last operation (Blender's own record of it, read-only:
+    {'id', 'angle', 'steps', 'dupli', 'center', 'axis'}) has the spec's
+    values: angles within 1°, positions within 0.5 % of the model, the axis
+    within about 1°."""
+    import math
+    if not op or op.get('id')!=spec['id']:return False
+    if 'angle' in spec and abs(float(op.get('angle',0))-float(spec['angle']))>math.radians(1):return False
+    if 'steps' in spec and int(op.get('steps',-1))!=int(spec['steps']):return False
+    if 'dupli' in spec and bool(op.get('dupli'))!=bool(spec['dupli']):return False
+    if 'center' in spec:
+        got=list(op.get('center') or ())
+        if len(got)!=3 or any(abs(float(x)-float(y))>TOL_SPAN*teacher_span+1e-6 for x,y in zip(got,spec['center'])):return False
+    if 'axis' in spec:
+        u=[float(x) for x in op.get('axis') or (0,0,0)];v=[float(x) for x in spec['axis']]
+        nu=math.sqrt(sum(x*x for x in u));nv=math.sqrt(sum(x*x for x in v))
+        if nu<1e-9 or nv<1e-9 or sum(x*y for x,y in zip(u,v))/(nu*nv)<.9998:return False
+    return True
 
 
 TOOL_USE=('mesh.extrude_region_move','mesh.bevel','mesh.inset','mesh.loopcut_slide')
@@ -313,7 +381,7 @@ def pair_groups(subs):
     if 'boolean' in keys and 'scale_x' in keys:
         setup=[k for k in keys if k!='boolean']
         return [tuple(setup),('boolean',)]
-    first=[k for k in keys if k in ('add','duplicate','boolean')]
+    first=[k for k in keys if k in ('add','duplicate','boolean','spin')]
     rest=[k for k in keys if k not in first]
     return [tuple(g) for g in (first,rest) if g]
 
@@ -337,6 +405,11 @@ def check(spec,ref,now,teacher_span):
     'match' and 'changed' need extra data and are handled by the caller."""
     t=spec['type']
     if t=='tool':return now.get('tool')==spec['id']
+    if t=='last_op':
+        # The menu action alone (no settings to compare) must also have changed
+        # the mesh, so a Spin left from the step before does not count.
+        fresh=bool(set(spec)-{'type','id'}) or (bool(ref) and now.get('sig')!=ref.get('sig'))
+        return fresh and last_op_matches(spec,now.get('last_op'),teacher_span)
     if t=='count_up':return now['count']>ref['count']
     if t=='changed':return now['sig']!=ref['sig']
     if t=='joined':return now['sig']!=ref['sig'] and now.get('islands') is not None and now.get('islands')==ref.get('islands')
