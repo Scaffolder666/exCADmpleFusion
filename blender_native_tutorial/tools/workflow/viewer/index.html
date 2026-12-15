@@ -156,12 +156,15 @@ select.blue{appearance:none;padding-right:28px;background:var(--blue) url("data:
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 {
-const NAMES={R_21822:'Rocker bearing',R_116762:'L-bracket with 8 holes',S_45007:'Plate with fillet and holes',S_119123:'Turned body with steps',R_37040:'Base plate (podstawa)'};
+const NAMES={R_21822:'Rocker bearing',R_116762:'L-bracket with 8 holes',S_45007:'Plate with fillet and holes',S_119123:'Turned body with steps',R_37040:'Base plate (podstawa)',
+  S_141067:'Arc plate',R_56793:'Bent wire clip',V27:'Spur gear, 20 teeth'};
+const METHODS={'P0-A':'Boolean decomposition','P0-B':'feature-based'};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const mmss=t=>{t=Math.max(0,Math.round(t));return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')};
 const pct=x=>x==null?'–':(x*100).toFixed(x<0.01?2:1)+'%';
-const nameOf=m=>NAMES[m.id.split('_').slice(0,2).join('_')]||m.title;
+const nameOf=m=>{const [part,method]=m.id.split('__'),p=part.split('_');
+  const n=NAMES[p.slice(0,2).join('_')]||NAMES[p[0]]||m.title;return method?`${n} \u00b7 ${method} ${METHODS[method]||''}`.trim():n};
 const ICON_NOTE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 9h6M9 13h6"/></svg>';
 let DATA,M,T=[],TOTAL=1,time=0,playing=false,cur=0,secSel=0,img=true,inter=true,verbose=false,editing=false,edits={},db=null,saveTimer=null,shown=null;
 

@@ -5,6 +5,7 @@ decompose.py. The AI sees a compact list of feature groups and returns
 decision chapters and explanations; it cannot change any step. Anything it
 leaves out or puts out of order is repaired here, never trusted.
 """
+import math
 import re
 
 PHASE_TARGETS = {'TOOL': ('tool', 'overview'), 'SELECT': ('geometry', 'overview'), 'OPERATE': ('geometry',),
@@ -23,6 +24,11 @@ TOOLS = {
     'mesh.inset': ('Inset Faces', 'I'),
     'mesh.duplicate_move': ('Duplicate', 'Shift+D'),
     'transform.translate': ('Move', 'G'),
+    # P0-B feature-based workflows (2026-12-15)
+    'mesh.spin': ('Spin', ''),
+    'mesh.merge': ('Merge', 'M'),
+    'mesh.extrude_vertices_move': ('Extrude', 'E'),
+    'mesh.edge_face_add': ('Make Edge/Face', 'F'),
 }
 
 
@@ -41,8 +47,11 @@ def mechanics(step, scale):
     elif op == 'mesh.primitive_cone_add':
         how = (f"Shift+A ▸ Mesh ▸ Cone: radii {_mm(a['radius1'], scale)} / {_mm(a['radius2'], scale)} mm, "
                f"depth {_mm(a['depth'], scale)} mm.")
+    elif op == 'transform.resize' and step.get('starting_shape') == 'plane':
+        how = (f"S, then scale the plane to {_mm(2 * float(a['value'][0]), scale)} × "
+               f"{_mm(2 * float(a['value'][1]), scale)} mm.")
     elif op == 'transform.resize':
-        base = 2 if step.get('group') in ('floor plan', 'stock') else 1     # default plane/cube is 2 m, cutters are added at 1
+        base = 2 if step.get('group') in ('floor plan', 'stock') or step.get('starting_shape') == 'cube' else 1     # default plane/cube is 2 m, cutters are added at 1
         axes = [(axis, float(v)) for axis, v in zip('XYZ', a['value']) if abs(float(v) - 1) > 1e-6]
         if len(axes) == 1:
             axis, f = axes[0]
@@ -50,6 +59,8 @@ def mechanics(step, scale):
         else:
             dims = ' × '.join(_mm(float(v) * base, scale) for v in a['value'])
             how = f'S, then scale to {dims} mm.'
+    elif op == 'mesh.extrude_region_move' and 'distance' not in a:
+        how = 'With the end edge selected, E, then move it (next step).'
     elif op == 'mesh.extrude_region_move':
         d = float(a['distance'])
         how = f"E, then type {_mm(abs(d), scale)} mm {'up' if d > 0 else 'down'}."
@@ -63,8 +74,24 @@ def mechanics(step, scale):
         how = f'Shift+D, then move the copy {moved} mm.'
         if step.get('select') == 'loose_parts':
             how = f'Select every cutter so far (L over each), Shift+D, then move the copies {moved} mm.'
+    elif op == 'mesh.bisect' and a.get('use_fill') is False:
+        how = 'Select all (A), Mesh ▸ Bisect along the edge of the outline; enable Clear Outer.'
     elif op == 'mesh.bisect':
         how = 'Mesh ▸ Bisect along the slanted face; enable Clear Outer and Fill.'
+    elif op == 'mesh.spin':
+        deg = abs(math.degrees(float(a['angle'])))
+        turn = 'anticlockwise' if float(a['angle']) < 0 else 'clockwise'    # Blender: positive turns clockwise seen from +Z
+        cx, cy = (_mm(v, scale) for v in a['center'][:2])
+        how = (f"Spin about the Z axis at X {cx}, Y {cy} mm: {deg:.4g}° {turn}, {a['steps']} steps"
+               + (', Duplicates on.' if a.get('dupli') else '.'))
+        if step.get('select') == 'linked':
+            how = 'Ctrl+L to select the whole piece, then ' + how[0].lower() + how[1:]
+    elif op == 'mesh.merge':
+        how = 'Select all (A), M ▸ At Center: the plane becomes one vertex.'
+    elif op == 'mesh.extrude_vertices_move':
+        how = 'E on the selected vertex, then move it along the edge (next step).'
+    elif op == 'mesh.edge_face_add':
+        how = 'Select all (A), then F: the drawn outline becomes one face.'
     elif op == 'mesh.intersect_boolean':
         how = f"Ctrl+L to select the new shape, then Face ▸ Intersect (Boolean) ▸ {a.get('operation', 'DIFFERENCE').title()}."
         if step.get('select') == 'keep':

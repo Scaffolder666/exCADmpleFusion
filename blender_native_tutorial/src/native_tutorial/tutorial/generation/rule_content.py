@@ -31,6 +31,7 @@ RULES = [
     'R6 Follow units (the learner\'s turns): consecutive operations of one top-level feature (e.g. body3 with all its sub-cuts); one longer than %d operations is split at algorithm-group boundaries.' % MAX_UNIT_STEPS,
     'R7 Spoken script: each chapter opens with a fixed sentence for its phase; then, for the first use of each key operator kind in the chapter (at most %d), one fixed sentence about what that operation does with its measured value.' % MAX_KEY_BEATS,
     'R8 No design intent, purpose or fabrication reason is inferred; chapter reasoning only states what is built and with which operations.',
+    'R9 Feature-based (P0-B) groups map to their own phases: outline (draw the flat outline), repeat (Spin duplicates round a circle), join (Union with a base shape), extrude (to thickness).',
 ]
 
 # R3: algorithm group name -> family; first match wins
@@ -39,22 +40,33 @@ FAMILIES = [
     (r'^wall$', 'wall'), (r'^steps( \d+)?$', 'shaft'), (r'^boss', 'boss'),
     (r'^body\d+', 'cut'), (r'^block\d+', 'add'), (r'^rounds? \d+', 'round'),
     (r'^(fillet|chamfer) ', 'edges'), (r'^(holes|hole\d+|slots)', 'holes'),
+    # P0-B feature-based workflows (feature_recon.py, 2026-12-15)
+    (r'^block and circle$', 'turned'), (r'^(outline|band|one tooth)$', 'outline'),
+    (r'^\d+ teeth$', 'repeat'), (r'^root disk$', 'join'), (r'^extrude$', 'extrude'),
 ]
 # R4: family -> phase
 PHASE = {'block': 'start', 'floor': 'start', 'turned': 'start',
          'wall': 'shape', 'shaft': 'shape', 'boss': 'shape', 'cut': 'shape', 'add': 'shape', 'round': 'shape',
-         'edges': 'edges', 'holes': 'holes', 'other': 'shape'}
+         'edges': 'edges', 'holes': 'holes', 'other': 'shape',
+         'outline': 'outline', 'repeat': 'repeat', 'join': 'join', 'extrude': 'extrude'}
 PHASE_TITLES = {'start': 'Start from a block', 'shape': 'Shape the body',
-                'edges': 'Finish the edges', 'holes': 'Holes and slots'}
+                'edges': 'Finish the edges', 'holes': 'Holes and slots',
+                'outline': 'Draw the outline', 'repeat': 'Repeat it round the circle',
+                'join': 'Join into one solid', 'extrude': 'Extrude to thickness'}
 PHASE_SPEECH = {
     'start': 'First, make the starting block the size of the whole part.',
     'shape': 'Now shape the body: add a simple shape, move it into place, then cut it away or join it with a Boolean.',
     'edges': 'Next, round or bevel the edges that are sharp in the model.',
     'holes': 'Last, cut the holes and slots: make one cutter, copy it to each place, then cut them all at once.',
+    'outline': 'First, draw the outline of the part flat, from a simple shape.',
+    'repeat': 'The same shape repeats round a circle: make it once, then copy it with Spin and Duplicates.',
+    'join': 'Now add the base shape and join everything into one solid with a Boolean Union.',
+    'extrude': 'Last, extrude the flat outline to the thickness of the part.',
 }
 UNIT_TITLES = {'block': 'Starting block', 'floor': 'Floor plan', 'turned': 'Round main body', 'wall': 'Wall',
                'shaft': 'Shaft steps', 'boss': 'Boss', 'cut': 'Cut away a region', 'add': 'Add a block',
-               'round': 'Round shapes', 'edges': 'Edges', 'holes': 'Holes', 'other': 'Feature'}
+               'round': 'Round shapes', 'edges': 'Edges', 'holes': 'Holes', 'other': 'Feature',
+               'outline': 'Outline', 'repeat': 'Circular copies', 'join': 'Join', 'extrude': 'Extrude'}
 
 
 def family(group):

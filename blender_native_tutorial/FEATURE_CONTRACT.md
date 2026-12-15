@@ -820,3 +820,30 @@ Regression tests run / outcomes:
 Desktop checks remaining: playing a lesson with several hundred operations in the Blender player (HUD lists, compile time, memory).
 
 Known limitations: long decompositions are long because the method builds from primitive blocks, not because the part needs that many design steps; very long lessons may be slow to compile and tedious to follow.
+
+## Change report: Feature-based reconstruction P0-B, stage 1: Extrude (2026-12-15)
+
+Request (user): start stage 1 of Hybrid Feature-based Reconstruction — Extrude on four parts, new module and output folders, P0-A (v14 Boolean decomposition) kept untouched as the baseline; besides volume, report surface distance and IoU; distinguish an imported section from one built with learner operations; count Blender operations, not CAD features; feed at least one part that P0-A fails into the existing P1 pipeline as a full interactive tutorial. No AI.
+
+Target feature IDs: F04 (generation): a second workflow generator; P1 rule-based content (R9) for its operation groups.
+
+Protected neighboring features: `decompose.py` (P0-A) is unchanged; the five P1 lessons regenerate to identical content (checked: only the appended R9 line differs in the recorded rule list); the player, schema, compiler and validation are unchanged; no operator was added to the catalog.
+
+Files changed and why:
+- `generation/feature_recon.py` (new): recognises a single extrude from the B-rep and writes a computed lesson. Section made either `imported` (exact outline as the starting mesh, one Extrude) or `constructed` with learner operations: polygon (rectangle + Bisect), segment (block ∩ cylinder), strip (end edge pushed along lines, Spin round arcs), pattern (one tooth, Spin with Duplicates, root cylinder, Union), trace (one vertex, Extrude/Spin along the outline, Make Face). Measured Blender facts are written next to the code: Spin turns clockwise about +Z for a positive angle; Make Face orients the face away from the object origin; flush top/bottom faces make the Union drop a tooth, so the root disk is 0.2 % taller.
+- `tools/workflow/build_feature_workflow.py` (new): P0-B counterpart of `build_workflow.py`; same validation (FLOAT and EXACT), writes `feature.json`.
+- `tools/feature_probe/compare_methods.py` (new): deviation, volume, IoU and symmetric difference (generalised winding number, 30 000 points) plus operation, selection and operator-kind counts.
+- `generation/workflow.py`: carries an optional, non-executed `starting_shape` note (not in the operations hash).
+- `generation/computed_lesson.py`: how-to text for Spin, Merge, Extrude vertices, Make Edge/Face, the starting plane's size, Bisect without Fill. Existing texts unchanged.
+- `generation/rule_content.py`: R9 maps the P0-B group names to their own phases (Draw the outline / Repeat it round the circle / Join into one solid / Extrude to thickness).
+- `tools/workflow/viewer/index.html`: names the new parts and the method (P0-A / P0-B) in the part list.
+- `puree_ui/test_workflow.py`: FeatureWorkflowTests (hash ignores the note, exact new how-texts, gear chapters, old groups keep their phases).
+
+Regression tests run / outcomes:
+- `python3 -m pytest -q puree_ui tests/test_native_tutorial.py`: 271 passed, 9 skipped, 5 failed (the same pre-existing Phone Stand narration failures).
+- Four parts validated in Blender (both solvers), constructed section: R_37040 exact (7 ops), S_141067 exact (4), R_56793 exact (34), V27 exact (8). Imported section: all exact (1 op each). P0-A on the same parts: exact (31), wrong (72), failed (259), failed (803, no output).
+- GUI playthroughs of the P0-B tutorials: see the stage-1 report (`tools/feature_probe/STAGE1.md`).
+
+Desktop checks remaining: a person following Spin with Duplicates, Merge to one vertex and Make Face in the real player (the simulated learner may skip actions that need clicks).
+
+Known limitations: one slab, one outer outline without holes; flank of an involute tooth approximated by a straight Bisect (0.28 % deviation); trace is sketch-like (one action per outline edge) and teaches tracing rather than structure; IoU from random points has about ±0.5 % noise on thin parts; no Revolve/Spin parts yet.

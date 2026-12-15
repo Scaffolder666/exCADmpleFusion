@@ -185,6 +185,59 @@ class RuleContentTests(unittest.TestCase):
         self.assertTrue(all(ch['reasoning'] for ch in c['chapters']))
 
 
+def gear_workflow():
+    """The shape of a P0-B (feature_recon.py) gear workflow, without CAD."""
+    def step(i, group, op, args, select='keep', title=None, **extra):
+        return dict({'id': f's{i}', 'group': group, 'operator': op, 'args': args, 'select': select,
+                     'mode': 'EDIT_MESH', 'title': title or op, 'duration': 6}, **extra)
+    steps = [step(1, 'one tooth', 'transform.resize', {'value': [.25, .3, 1.]}, 'all_faces', 'Rectangle for one tooth',
+                  starting_shape='plane'),
+             step(2, 'one tooth', 'transform.translate', {'value': [0., 1.7, -.4]}),
+             step(3, 'one tooth', 'mesh.bisect', {'plane_co': [.25, 1.4, -.4], 'plane_no': [.97, .26, 0.],
+                                                  'clear_outer': True, 'use_fill': False}, 'all_faces'),
+             step(4, 'one tooth', 'mesh.extrude_region_move', {'distance': .8}, 'all_faces'),
+             step(5, '20 teeth', 'mesh.spin', {'angle': 5.969026, 'axis': [0., 0., 1.], 'center': [0., 0., -.4],
+                                               'steps': 19, 'dupli': True}, 'linked'),
+             step(6, 'root disk', 'mesh.primitive_cylinder_add', {'radius': 1.6, 'depth': .8016, 'location': [0., 0., 0.],
+                                                                  'rotation': [0., 0., 0.], 'vertices': 60}),
+             step(7, 'root disk', 'mesh.intersect_boolean', {'operation': 'UNION', 'solver': 'EXACT'})]
+    return {'format': W.LESSON_FORMAT, 'title': 'Gear', 'base': {'kind': 'plane'}, 'unit': '1 Blender unit = 24.7 mm',
+            'steps': steps, 'source_scale': {'center_mm': [0, 0, 0], 'mm_per_unit': 24.66},
+            'simplified': [], 'not_removed': {'holes': 0, 'blends': 0}}
+
+
+class FeatureWorkflowTests(unittest.TestCase):
+    """P0-B (feature-based) workflows go through the unchanged P1 tools."""
+
+    def setUp(self):
+        from native_tutorial.tutorial.generation import rule_content, computed_lesson
+        self.R, self.CL = rule_content, computed_lesson
+        self.wf = W.from_computed(gear_workflow())
+
+    def test_starting_shape_is_text_only(self):
+        self.assertEqual(self.wf['operations'][0]['starting_shape'], 'plane')
+        other = copy.deepcopy(self.wf)
+        del other['operations'][0]['starting_shape']
+        self.assertEqual(W.operations_hash(self.wf), W.operations_hash(other))
+
+    def test_new_operators_have_exact_how_text(self):
+        how = {op['id']: self.CL.mechanics(op, 24.66)[2] for op in self.wf['operations']}
+        self.assertIn('12.3 × 14.8 mm', how['s1'])          # the 2 x 2 plane scaled, not a 1-unit cutter
+        self.assertNotIn('Fill', how['s3'])                  # use_fill is off
+        self.assertIn('Duplicates on', how['s5'])
+        self.assertIn('Ctrl+L', how['s5'])
+        self.assertIn('342°', how['s5'])
+
+    def test_feature_groups_get_their_own_chapters(self):
+        c = self.R.generate(self.wf)
+        self.assertEqual([ch['title'] for ch in c['chapters']],
+                         ['Draw the outline', 'Repeat it round the circle', 'Join into one solid'])
+
+    def test_old_groups_keep_their_phases(self):
+        for group, phase in [('stock', 'start'), ('body3', 'shape'), ('fillet 2', 'edges'), ('holes', 'holes')]:
+            self.assertEqual(self.R.PHASE[self.R.family(group)], phase)
+
+
 try:
     import numpy
 except ImportError:

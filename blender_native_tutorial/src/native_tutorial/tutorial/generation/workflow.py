@@ -44,6 +44,8 @@ def from_computed(lesson, source=None, generator=None):
         op.setdefault('mode', 'EDIT_MESH')
         op['algorithm_group'] = step.get('group', '')
         op['label'] = step.get('title', '')          # the decomposition's own name for the operation
+        if 'starting_shape' in step:                  # P0-B: this resize sizes the starting plane/cube (text only)
+            op['starting_shape'] = step['starting_shape']
         ops.append(op)
     wf = {'format': FORMAT,
           'source': dict(source or {}),
