@@ -57,3 +57,23 @@ decompose ships (FLOAT, "Fast") and an override to EXACT.
 **FLOAT totals:** close 1, exact 20, failed 11, wrong 12
 
 **EXACT totals:** close 1, exact 26, failed 11, wrong 6
+
+## Real models (2026-12-15, EXACT solver)
+
+| Set | Parts | Rebuilt (exact/close) | Too many steps (>80) | Mesh emptied | Timeout | Other |
+|---|---|---|---|---|---|---|
+| Spider robot (user upload, 7 distinct parts) | 7 | 0 | 2 | 4 | 0 | 1 (decompose error) |
+| V8 engine (user upload, 29 distinct parts) | 29 | 0 | 9 | 15 | 5 | 0 |
+| Fusion 360 Gallery random sample | 100 | 18 | 48 | 19 | 2 | 13 (11 wrong shape) |
+
+Fusion Gallery sample by features: plain extrude/cut 9/44 rebuilt, sketch+extrude with
+history 9/40, any fillet/chamfer/revolve 0/16.
+
+**Dominant cause.** 46 of 48 "too many steps" parts and 16 of 18 "mesh emptied" parts have
+convex (outer) cylindrical faces — rounded outlines, discs, round bosses — against 3 of
+17 exactly rebuilt parts. The planner only carves with boxes, so an outer round profile
+recurses to the depth limit or cuts away the whole stock.
+
+**Human baseline.** 16 of the 31 failed history parts were made by their designer with a
+single sketch and a single extrude. Where we do succeed, we use more steps than the
+designer (e.g. 19–31 operations for 1–2 sketches and 1–4 extrudes).

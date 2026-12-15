@@ -1,0 +1,716 @@
+{
+ "note": "Fixed benchmark sets. Model files are NOT committed (user uploads / dataset licence); re-create them with the commands below and check the sha256.",
+ "sets": {
+  "spider": {
+   "upload": "quadruped-spider-robot-with-8-servos-1.snapshot.4.zip",
+   "sha256": "0bab88154959ec2ca3b08ac83fb6aa66477632631cdf66de029e89c65e61772f",
+   "make": "split_assembly.py \"Assieme_Robot quadrupede ragno2.stp\" OUT --prefix SP; drop *_MIR* mirror copies and identical duplicates",
+   "designed_parts": [
+    "SP01_body",
+    "SP03_thigh",
+    "SP04_foot",
+    "SP19_piano_micro_forato"
+   ],
+   "purchased_parts": [
+    "SP02_MG90_ldb_v2",
+    "SP05_corno_9g_singolo",
+    "SP18_batteria"
+   ],
+   "baseline_2026_12_15_exact_solver": {
+    "SP01_body": {
+     "status": "failed",
+     "steps": 83,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "SP02_MG90_ldb_v2": {
+     "status": "failed",
+     "steps": 57,
+     "error": "['ZeroDivisionError: division by zero']"
+    },
+    "SP03_thigh": {
+     "status": "failed",
+     "steps": 47,
+     "error": "['ZeroDivisionError: division by zero']"
+    },
+    "SP04_foot": {
+     "status": "failed",
+     "steps": null,
+     "error": null
+    },
+    "SP05_corno_9g_singolo": {
+     "status": "failed",
+     "steps": 50,
+     "error": "['ZeroDivisionError: division by zero']"
+    },
+    "SP18_batteria": {
+     "status": "failed",
+     "steps": 33,
+     "error": "['ZeroDivisionError: division by zero']"
+    },
+    "SP19_piano_micro_forato": {
+     "status": "failed",
+     "steps": 288,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    }
+   }
+  },
+  "v8": {
+   "upload": "v8-engine--14.snapshot.9.zip",
+   "sha256": "5991842357456ef32ba08cf50ddc58c0fccd12276f705ce3af782c4f77da949d",
+   "make": "split_assembly.py \"V8 Motor.stp\" OUT --prefix V; drop identical duplicates (same face types and bbox)",
+   "note": "The zip also holds the Inventor 2013 native files (V8 Engine.rar: 116 .ipt, 55 .iam) = feature history, readable only with Inventor.",
+   "baseline_2026_12_15_exact_solver": {
+    "V01_block": {
+     "status": "failed",
+     "steps": null,
+     "error": "timeout"
+    },
+    "V02_vergaser": {
+     "status": "failed",
+     "steps": null,
+     "error": "timeout"
+    },
+    "V03_zylinderkopf": {
+     "status": "failed",
+     "steps": 131,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "V04_zylinderkopf2": {
+     "status": "failed",
+     "steps": null,
+     "error": "timeout"
+    },
+    "V05_rohr1": {
+     "status": "failed",
+     "steps": 125,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "V06_rohr2": {
+     "status": "failed",
+     "steps": 125,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "V07_kr_mmer1": {
+     "status": "failed",
+     "steps": 32,
+     "error": "['ZeroDivisionError: division by zero']"
+    },
+    "V08_kr_mmer2": {
+     "status": "failed",
+     "steps": 32,
+     "error": "['ZeroDivisionError: division by zero']"
+    },
+    "V09_Y_st_ck4": {
+     "status": "failed",
+     "steps": 84,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "V10_kr_mmer5": {
+     "status": "failed",
+     "steps": 35,
+     "error": "['ZeroDivisionError: division by zero']"
+    },
+    "V11_Y_st_ck2": {
+     "status": "failed",
+     "steps": 87,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "V12_Y_st_ck": {
+     "status": "failed",
+     "steps": 65,
+     "error": "['ZeroDivisionError: division by zero']"
+    },
+    "V13_kr_mmer4": {
+     "status": "failed",
+     "steps": 28,
+     "error": "['ZeroDivisionError: division by zero']"
+    },
+    "V14_endrohr": {
+     "status": "failed",
+     "steps": 53,
+     "error": "['ZeroDivisionError: division by zero']"
+    },
+    "V15_kr_mmer2_1": {
+     "status": "failed",
+     "steps": 32,
+     "error": "['ZeroDivisionError: division by zero']"
+    },
+    "V16_Y_st_ck3": {
+     "status": "failed",
+     "steps": 84,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "V18_rotor": {
+     "status": "failed",
+     "steps": null,
+     "error": "timeout"
+    },
+    "V19_wellenstumpf": {
+     "status": "failed",
+     "steps": 14,
+     "error": "['ZeroDivisionError: division by zero']"
+    },
+    "V20_kolben": {
+     "status": "failed",
+     "steps": null,
+     "error": "timeout"
+    },
+    "V21_kolben_bolzen": {
+     "status": "failed",
+     "steps": 30,
+     "error": "['ZeroDivisionError: division by zero']"
+    },
+    "V22_kurbelwelle": {
+     "status": "failed",
+     "steps": 36,
+     "error": "['ZeroDivisionError: division by zero']"
+    },
+    "V23_pleuel": {
+     "status": "failed",
+     "steps": 48,
+     "error": "['ZeroDivisionError: division by zero']"
+    },
+    "V24_ventil": {
+     "status": "failed",
+     "steps": 32,
+     "error": "['ZeroDivisionError: division by zero']"
+    },
+    "V25_nockenwelle": {
+     "status": "failed",
+     "steps": 123,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "V27_Stirnzahnrad1": {
+     "status": "failed",
+     "steps": 123,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "V28_Stirnzahnrad2": {
+     "status": "failed",
+     "steps": 43,
+     "error": "['ZeroDivisionError: division by zero']"
+    },
+    "V34_Kegelrad1": {
+     "status": "failed",
+     "steps": 74,
+     "error": "['ZeroDivisionError: division by zero']"
+    },
+    "V38_Welle": {
+     "status": "failed",
+     "steps": 123,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "V40_Kurvenscheibe": {
+     "status": "failed",
+     "steps": 28,
+     "error": "['ZeroDivisionError: division by zero']"
+    }
+   }
+  },
+  "fusion_gallery_sample": {
+   "make": "fetch_real.py OUT --recon 40 --seg 60 --seed 2026",
+   "baseline_2026_12_15_exact_solver": {
+    "R_102293_5d04e48d_0000": {
+     "status": "close",
+     "steps": 24,
+     "error": null
+    },
+    "R_109761_213822a2_0000": {
+     "status": "failed",
+     "steps": 123,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "R_116762_7f2aee8d_0000": {
+     "status": "exact",
+     "steps": 19,
+     "error": null
+    },
+    "R_136804_72e9823d_0000": {
+     "status": "wrong",
+     "steps": 17,
+     "error": null
+    },
+    "R_137189_cdfeb18a_0000": {
+     "status": "failed",
+     "steps": 123,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "R_139155_1a724258_0000": {
+     "status": "failed",
+     "steps": 58,
+     "error": "['ZeroDivisionError: division by zero']"
+    },
+    "R_139391_fd077f5c_0000": {
+     "status": "failed",
+     "steps": 46,
+     "error": "[\"    if 'FINISHED' not in result:raise RuntimeError(op+' returned '+str(result)"
+    },
+    "R_142074_34e02b6d_0000": {
+     "status": "exact",
+     "steps": 3,
+     "error": null
+    },
+    "R_143293_fc5b0ff7_0025": {
+     "status": "failed",
+     "steps": 123,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "R_145985_e6210d7a_0000": {
+     "status": "failed",
+     "steps": 32,
+     "error": "['ZeroDivisionError: division by zero']"
+    },
+    "R_148051_a453e5db_0000": {
+     "status": "failed",
+     "steps": 125,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "R_21822_7d3db422_0007": {
+     "status": "exact",
+     "steps": 19,
+     "error": null
+    },
+    "R_25168_05818e21_0003": {
+     "status": "failed",
+     "steps": 123,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "R_26566_3009b7a9_0001": {
+     "status": "failed",
+     "steps": 121,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "R_30384_95e72fc2_0000": {
+     "status": "failed",
+     "steps": 36,
+     "error": "['ZeroDivisionError: division by zero']"
+    },
+    "R_31277_b1263495_0005": {
+     "status": "exact",
+     "steps": 6,
+     "error": null
+    },
+    "R_36920_08b32825_0000": {
+     "status": "failed",
+     "steps": 35,
+     "error": "['ZeroDivisionError: division by zero']"
+    },
+    "R_37040_ecbcd25e_0002": {
+     "status": "exact",
+     "steps": 31,
+     "error": null
+    },
+    "R_37619_ae810a8d_0004": {
+     "status": "failed",
+     "steps": 272,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "R_40074_4615c9d1_0011": {
+     "status": "failed",
+     "steps": 123,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "R_40705_5ff43505_0017": {
+     "status": "failed",
+     "steps": 122,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "R_41010_212b5129_0012": {
+     "status": "failed",
+     "steps": 127,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "R_41737_b6724677_0000": {
+     "status": "failed",
+     "steps": 129,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "R_41902_43d78d0f_0013": {
+     "status": "failed",
+     "steps": 153,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "R_42429_df14cc7f_0000": {
+     "status": "failed",
+     "steps": 125,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "R_43928_6ca53538_0022": {
+     "status": "failed",
+     "steps": 109,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "R_44399_86308373_0000": {
+     "status": "wrong",
+     "steps": 19,
+     "error": null
+    },
+    "R_45422_51de0379_0000": {
+     "status": "failed",
+     "steps": 124,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "R_50777_2934de55_0017": {
+     "status": "failed",
+     "steps": 123,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "R_53072_60d8a39b_0003": {
+     "status": "failed",
+     "steps": 14,
+     "error": "['ZeroDivisionError: division by zero']"
+    },
+    "R_53216_2857e8ac_0004": {
+     "status": "failed",
+     "steps": 415,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "R_55473_64d24a1b_0000": {
+     "status": "wrong",
+     "steps": 9,
+     "error": null
+    },
+    "R_56016_7af50dfa_0000": {
+     "status": "exact",
+     "steps": 3,
+     "error": null
+    },
+    "R_56458_c027ed41_0004": {
+     "status": "failed",
+     "steps": 130,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "R_56793_e1f0d3ac_0000": {
+     "status": "failed",
+     "steps": 234,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "R_77782_3a7b7a3e_0000": {
+     "status": "failed",
+     "steps": 149,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "R_78422_3d6c0e4e_0004": {
+     "status": "exact",
+     "steps": 3,
+     "error": null
+    },
+    "R_82614_a8ef3280_0000": {
+     "status": "failed",
+     "steps": 43,
+     "error": "['ZeroDivisionError: division by zero']"
+    },
+    "R_88056_e0bff7c9_0000": {
+     "status": "exact",
+     "steps": 3,
+     "error": null
+    },
+    "R_89527_b3bf425d_0004": {
+     "status": "failed",
+     "steps": 128,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "S_104641_2cd02839_20": {
+     "status": "exact",
+     "steps": 3,
+     "error": null
+    },
+    "S_111312_e9878692_3": {
+     "status": "exact",
+     "steps": 10,
+     "error": null
+    },
+    "S_115018_630111f5_23": {
+     "status": "failed",
+     "steps": 611,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "S_119123_d94de948_1": {
+     "status": "failed",
+     "steps": 17,
+     "error": "['ZeroDivisionError: division by zero']"
+    },
+    "S_133472_33ff6773_1": {
+     "status": "failed",
+     "steps": 123,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "S_135934_d2f6bb2e_30": {
+     "status": "failed",
+     "steps": 103,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "S_136804_5d0ceaa5_1": {
+     "status": "wrong",
+     "steps": 44,
+     "error": null
+    },
+    "S_137741_b68ce9e8_4": {
+     "status": "failed",
+     "steps": 125,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "S_139547_3f120e8d_1": {
+     "status": "exact",
+     "steps": 3,
+     "error": null
+    },
+    "S_141067_61d37a68_0": {
+     "status": "wrong",
+     "steps": 72,
+     "error": null
+    },
+    "S_20959_d4905d19_7": {
+     "status": "failed",
+     "steps": 165,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "S_21232_dae006f4_14": {
+     "status": "failed",
+     "steps": null,
+     "error": "timeout"
+    },
+    "S_21900_760d2078_3": {
+     "status": "exact",
+     "steps": 3,
+     "error": null
+    },
+    "S_22085_e039a7d3_14": {
+     "status": "failed",
+     "steps": 125,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "S_23018_63087a41_35": {
+     "status": "failed",
+     "steps": 123,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "S_23226_8d1b5098_4": {
+     "status": "failed",
+     "steps": 123,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "S_23252_ef165bed_5": {
+     "status": "failed",
+     "steps": 123,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "S_23581_fc753ff8_2": {
+     "status": "wrong",
+     "steps": 27,
+     "error": null
+    },
+    "S_24476_568e9ca0_13": {
+     "status": "failed",
+     "steps": 114,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "S_25284_3364996e_0": {
+     "status": "failed",
+     "steps": 74,
+     "error": "['ZeroDivisionError: division by zero']"
+    },
+    "S_31601_ec207433_7": {
+     "status": "failed",
+     "steps": 123,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "S_35149_f50fea8a_0": {
+     "status": "failed",
+     "steps": 113,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "S_35166_562b126c_7": {
+     "status": "failed",
+     "steps": 123,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "S_36060_1b3a7fba_3": {
+     "status": "failed",
+     "steps": 123,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "S_36088_1ea9c8a9_1": {
+     "status": "failed",
+     "steps": 29,
+     "error": "['ZeroDivisionError: division by zero']"
+    },
+    "S_39640_1bef7c32_4": {
+     "status": "wrong",
+     "steps": 23,
+     "error": null
+    },
+    "S_40513_89770261_6": {
+     "status": "failed",
+     "steps": 125,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "S_41010_212b5129_4": {
+     "status": "failed",
+     "steps": 191,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "S_41303_bd1def52_6": {
+     "status": "wrong",
+     "steps": 57,
+     "error": null
+    },
+    "S_43014_63ee254d_5": {
+     "status": "exact",
+     "steps": 10,
+     "error": null
+    },
+    "S_43529_4804941b_4": {
+     "status": "failed",
+     "steps": 256,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "S_44534_94fdcce0_10": {
+     "status": "failed",
+     "steps": 123,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "S_45007_990d2758_8": {
+     "status": "exact",
+     "steps": 10,
+     "error": null
+    },
+    "S_45116_b6b50a43_0": {
+     "status": "failed",
+     "steps": null,
+     "error": "timeout"
+    },
+    "S_48220_87941c4e_111": {
+     "status": "wrong",
+     "steps": 25,
+     "error": "rebuilt mesh is empty"
+    },
+    "S_48220_87941c4e_25": {
+     "status": "wrong",
+     "steps": 41,
+     "error": null
+    },
+    "S_48724_70685a9d_3": {
+     "status": "failed",
+     "steps": 67,
+     "error": "['ZeroDivisionError: division by zero']"
+    },
+    "S_49218_e04c713b_62": {
+     "status": "failed",
+     "steps": 28,
+     "error": "['ZeroDivisionError: division by zero']"
+    },
+    "S_49694_ffdd43fe_2": {
+     "status": "wrong",
+     "steps": 40,
+     "error": null
+    },
+    "S_50024_1d529bf5_13": {
+     "status": "exact",
+     "steps": 3,
+     "error": null
+    },
+    "S_51018_7d2bc9bc_14": {
+     "status": "failed",
+     "steps": 65,
+     "error": "['ZeroDivisionError: division by zero']"
+    },
+    "S_51432_5a098ae6_4": {
+     "status": "failed",
+     "steps": 123,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "S_51602_42da13f0_16": {
+     "status": "failed",
+     "steps": 175,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "S_51877_0032e502_3": {
+     "status": "failed",
+     "steps": 123,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "S_52218_ea2d6bc8_2": {
+     "status": "failed",
+     "steps": 51,
+     "error": "[\"    if not chosen:raise ValueError('No mesh edges on the requested segments')\""
+    },
+    "S_52890_2933fcec_2": {
+     "status": "failed",
+     "steps": 56,
+     "error": "['ZeroDivisionError: division by zero']"
+    },
+    "S_52890_7ae554d9_21": {
+     "status": "failed",
+     "steps": 30,
+     "error": "['ZeroDivisionError: division by zero']"
+    },
+    "S_52972_6e5a5ada_18": {
+     "status": "failed",
+     "steps": 63,
+     "error": "['ZeroDivisionError: division by zero']"
+    },
+    "S_55300_b9675d43_1": {
+     "status": "failed",
+     "steps": 123,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "S_55574_19c6c72e_1": {
+     "status": "wrong",
+     "steps": 78,
+     "error": null
+    },
+    "S_56042_cb0d3907_2": {
+     "status": "failed",
+     "steps": 28,
+     "error": "['ZeroDivisionError: division by zero']"
+    },
+    "S_56459_7b640aed_1": {
+     "status": "exact",
+     "steps": 3,
+     "error": null
+    },
+    "S_56924_9c70a720_1": {
+     "status": "failed",
+     "steps": 125,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "S_63700_2159c085_0": {
+     "status": "failed",
+     "steps": 525,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "S_68928_0d4e4a2e_14": {
+     "status": "failed",
+     "steps": 341,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "S_73771_4ffed6d1_6": {
+     "status": "failed",
+     "steps": 125,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    },
+    "S_75382_1b589ea9_3": {
+     "status": "failed",
+     "steps": 59,
+     "error": "['ZeroDivisionError: division by zero']"
+    },
+    "S_82285_e7a738e7_3": {
+     "status": "failed",
+     "steps": 34,
+     "error": "['ZeroDivisionError: division by zero']"
+    },
+    "S_83592_9a79eba3_1": {
+     "status": "exact",
+     "steps": 9,
+     "error": null
+    },
+    "S_95434_e1d5affd_3": {
+     "status": "failed",
+     "steps": 131,
+     "error": "[\"    raise ValueError('Lesson requires 1–80 authored native operations')\", 'Val"
+    }
+   }
+  }
+ }
+}
