@@ -24,7 +24,9 @@ import numpy as np
 import cadquery as cq
 from OCP.BRepAdaptor import BRepAdaptor_Surface
 from OCP.BRepAlgoAPI import BRepAlgoAPI_Defeaturing, BRepAlgoAPI_Common
+from OCP.BRepBndLib import BRepBndLib
 from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace
+from OCP.Bnd import Bnd_Box
 from OCP.BRepGProp import BRepGProp_Face
 from OCP.BRepPrimAPI import BRepPrimAPI_MakeHalfSpace
 from OCP.BRepTools import BRepTools
@@ -36,6 +38,10 @@ TARGET_SPAN = 4.0          # Blender units for the largest part dimension
 CYL_VERTICES = 32
 FILLET_SEGMENTS = 6
 MAX_DEPTH = 4
+MIN_PIECE = 1e-4         # pieces smaller than this share of the box are listed as simplified
+SMALL_ROUND = .05        # rounds this small (share of the part size) left on a piece are squared off
+CHUNK_FILL = .7          # a block this full of material is carved; sparser parts are split into blocks
+MAX_BLENDS = 60          # blends tried one by one when they cannot go all at once
 
 
 # --- face geometry -------------------------------------------------------------
@@ -55,7 +61,7 @@ def _mid_normal(face):
 
 def _points(face, tol=.05):
     vs, _ = face.tessellate(tol)
-    return np.array([[v.x, v.y, v.z] for v in vs], float)
+    return np.array([[v.x, v.y, v.z] for v in vs], float).reshape(-1, 3)   # a degenerate face has none
 
 
 def describe(face):
@@ -193,11 +199,14 @@ def remove_blends(body, binfos, idx):
     trial = defeature(body, [binfos[i]['face'] for i in idx])
     if sane(trial, idx):
         return trial, list(idx)
-    kept = [i for i in idx if sane(defeature(body, [binfos[i]['face']]), [i])]
-    trial = defeature(body, [binfos[i]['face'] for i in kept]) if kept else None
-    if kept and sane(trial, kept):
-        return trial, kept
-    return body, []
+    # One at a time, keeping each blend whose removal still leaves a sane body
+    # together with those already kept.
+    kept, result = [], body
+    for i in idx[:MAX_BLENDS]:
+        trial = defeature(body, [binfos[j]['face'] for j in kept + [i]])
+        if sane(trial, kept + [i]):
+            kept, result = kept + [i], trial
+    return result, kept
 
 
 def defeature(shape, faces):
@@ -286,8 +295,12 @@ def _halfspace_cut(solid, n, c):
 
 
 def _bbox(shape):
-    b = shape.BoundingBox()
-    return np.array([b.xmin, b.ymin, b.zmin]), np.array([b.xmax, b.ymax, b.zmax])
+    """Tight box: OCC's quick box can keep the extent of the faces a piece was
+    cut from, which makes envelopes far too big (and ASV cycle)."""
+    b = Bnd_Box()
+    BRepBndLib.AddOptimal_s(shape.wrapped, b, False, False)
+    x0, y0, z0, x1, y1, z1 = b.Get()
+    return np.array([x0, y0, z0]), np.array([x1, y1, z1])
 
 
 # --- the decomposition -----------------------------------------------------------
@@ -300,10 +313,12 @@ class Builder:
         self.center = (self.lo + self.hi) / 2
         self.f = TARGET_SPAN / self.span
         self.eps = .015 * self.span
-        self.min_volume = 1e-5 * float(np.prod(self.hi - self.lo))
+        self.min_volume = MIN_PIECE * float(np.prod(self.hi - self.lo))
         self.steps, self.simplified, self.groups = [], [], []
         self.title = title
         self.rounds, self.rounds_used = [], []     # full cylinders lying inside the part
+        self.round_groups = 0
+        self.cavities, self.cavities_cut = [], []  # full cylinders lying outside it
 
     # normalized coordinates (Blender units)
     def P(self, p):
@@ -433,6 +448,9 @@ class Builder:
             return
         if op == 'UNION' and self._take_rounds(solid, group, depth):
             return
+        if op == 'DIFFERENCE' and self._take_cavities(solid, group, depth):
+            return
+        solid = self._square_small_rounds(solid, group)
         lo, hi = _bbox(solid)
         if op == 'DIFFERENCE' and self._covers_stock(lo, hi):
             self._split(solid, op, group, depth)
@@ -465,6 +483,46 @@ class Builder:
             self.emit(piece, 'UNION', f'{group}.{j + 1}', depth + 1)
         return True
 
+    def _square_small_rounds(self, solid, group):
+        """A small round left on a piece (a pocket corner OCC could not remove
+        from the part) makes box envelopes overshoot and re-add forever. Square
+        it off on the piece; the change is tiny and listed as simplified."""
+        small = [f for f in solid.Faces()
+                 if (lambda d: d['kind'] == 'cylinder' and d['span'] < math.pi * .99
+                     and d['radius'] < SMALL_ROUND * self.span)(describe(f))]
+        if not small:
+            return solid
+        trial = defeature(solid, small)
+        if trial is None or not trial.isValid() or abs(trial.Volume() - solid.Volume()) > .02 * solid.Volume():
+            return solid
+        self.simplified.append(f'{len(small)} small round(s) squared off ({group})')
+        # The target changes the same way, so later envelopes agree with it.
+        grown, shrunk = trial.cut(solid), solid.cut(trial)
+        piece_is_part = self.part.intersect(solid).Volume() > .5 * solid.Volume()
+        if piece_is_part:
+            self.part = self.part.fuse(grown).cut(shrunk).clean()
+        else:
+            self.part = self.part.cut(grown).fuse(shrunk).clean()
+        return trial
+
+    def _take_cavities(self, solid, group, depth):
+        """Material to remove that a round cavity of the part covers: cut that
+        whole cylinder once (removing what the part never has is always safe),
+        then carve only what is left."""
+        touching = [k for k, (_, cyl) in enumerate(self.cavities)
+                    if solid.intersect(cyl).Volume() > 1e-3 * solid.Volume()]
+        if not touching:
+            return False
+        rest = solid
+        for k in touching:
+            if k not in self.cavities_cut:
+                self.cavities_cut.append(k)
+                self.revolve(f'{group} round cut', self.cavities[k][0], 'DIFFERENCE')
+            rest = rest.cut(self.cavities[k][1])
+        for j, piece in enumerate(rest.Solids()):
+            self.emit(piece, 'DIFFERENCE', f'{group}.{j + 1}', depth + 1)
+        return True
+
     def _covers_stock(self, lo, hi):
         """A cut whose box takes the whole stock would leave an empty mesh."""
         tol = 1e-3 * self.span
@@ -481,39 +539,101 @@ class Builder:
 
     def add_rounds(self):
         """The rounds used by the body, one cylinder each (identical ones as copies)."""
-        used = self.rounds_used
+        used, self.rounds_used = self.rounds_used, []
         prims = [self.primitive(self.rounds[k][0], 'UNION') for k in used]
         overlap = any(self.rounds[a][1].intersect(self.rounds[b][1]).Volume() > 1e-6 * self.rounds[a][1].Volume()
                       for i, a in enumerate(used) for b in used[i + 1:])
         if overlap:       # one Boolean takes loose parts that must not overlap each other
             for k, prim in enumerate(prims):
-                group = 'rounds' if len(prims) == 1 else f'round {k + 1}'
+                self.round_groups += 1
+                group = f'round {self.round_groups}'
                 for st in self.placed(prim):
                     self.add(group, st)
                 self.boolean(group, 'UNION')
         elif prims:
-            _emit_patterns(self, prims, 'UNION', 'rounds')
+            self.round_groups += 1
+            _emit_patterns(self, prims, 'UNION', f'rounds {self.round_groups}')
 
     def bevel(self, group, edges, offset, segments):
         self.add(group, {'operator': 'mesh.bevel', 'title': 'Fillet' if segments > 1 else 'Chamfer',
                          'select': {'edges_on': edges}, 'args': {'offset': self.L(offset), 'segments': segments}})
 
 
-def inside_rounds(part, span):
+def inside_rounds(part, span, concave=False):
     """Convex cylinder faces whose whole cylinder (over the face's length) lies
-    inside the part: discs, bosses, round ends and big outer rounds."""
+    inside the part: discs, bosses, round ends and big outer rounds. With
+    concave=True: round cavities (U-slot ends, half bores) whose whole cylinder
+    lies outside the part."""
     out = []
     infos = [describe(f) for f in part.Faces()]
-    for s in segments(infos, [i for i, d in enumerate(infos) if d['kind'] == 'cylinder' and not d['concave']]):
+    for s in segments(infos, [i for i, d in enumerate(infos) if d['kind'] == 'cylinder' and d['concave'] == concave]):
         if s['r0'] < 1e-3 * span or any(abs(abs(np.dot(s['dir'], o['dir'])) - 1) < 1e-6
                                         and np.linalg.norm(np.cross(s['loc'] - o['loc'], o['dir'])) < 1e-4
                                         and abs(s['r0'] - o['r0']) < 1e-4 and abs(s['t0'] - o['t0']) < 1e-4
                                         and abs(s['t1'] - o['t1']) < 1e-4 for o, _ in out):
             continue
         cyl = cq.Solid.makeCylinder(s['r0'], s['t1'] - s['t0'], cq.Vector(*(s['loc'] + s['dir'] * s['t0'])), cq.Vector(*s['dir']))
-        if cyl.cut(part).Volume() <= 1e-3 * cyl.Volume():
+        stray = cyl.intersect(part).Volume() if concave else cyl.cut(part).Volume()
+        if stray <= 1e-3 * cyl.Volume():
             out.append((s, cyl))
     return out
+
+
+def _fill(solid):
+    lo, hi = _bbox(solid)
+    return solid.Volume() / max(float(np.prod(hi - lo)), 1e-12)
+
+
+def chunks(solid, span, depth=0):
+    """A sparse part (an L bracket, a frame) is modelled in Blender as blocks
+    put together, not dug out of one big block. Split it along the plane of one
+    of its own axis-aligned faces where that makes the blocks fullest, until
+    each block fills at least half of its box."""
+    fill = _fill(solid)
+    if fill >= CHUNK_FILL or depth >= 3:
+        return [solid]
+    lo, hi = _bbox(solid)
+    tol = 1e-3 * span
+    best, seen = None, set()
+    for f in solid.Faces():
+        d = describe(f)
+        if d['kind'] != 'plane' or not _axis_aligned(d['normal']):
+            continue
+        axis = int(np.argmax(np.abs(d['normal'])))
+        c = float(d['point'][axis])
+        if not lo[axis] + tol < c < hi[axis] - tol or (axis, round(c, 4)) in seen:
+            continue
+        seen.add((axis, round(c, 4)))
+        n = np.zeros(3);n[axis] = 1.
+        pieces = list(_halfspace_cut(solid, n, c).Solids()) + list(_halfspace_cut(solid, -n, -c).Solids())
+        pieces = [q for q in pieces if q.Volume() > 1e-6 * solid.Volume()]
+        if len(pieces) < 2:
+            continue
+        score = sum(q.Volume() for q in pieces) / sum(float(np.prod(np.subtract(*_bbox(q)[::-1]))) for q in pieces)
+        if score > fill + .1 and (best is None or score > best[0]):
+            best = (score, pieces)
+    if best is None:
+        return [solid]
+    return [c for q in best[1] for c in chunks(q, span, depth + 1)]
+
+
+def _connected_order(blocks, span):
+    """Largest block first, then always the largest block touching what is
+    already built: the model grows as one piece, never as floating parts."""
+    blocks = sorted(blocks, key=lambda q: -q.Volume())
+    tol = 1e-3 * span
+
+    def touch(a, b):
+        (alo, ahi), (blo, bhi) = _bbox(a), _bbox(b)
+        if ((alo > bhi + tol) | (blo > ahi + tol)).any():
+            return False
+        return a.distance(b) <= tol
+    order, rest = blocks[:1], blocks[1:]
+    while rest:
+        nxt = next((q for q in rest if any(touch(q, o) for o in order)), rest[0])
+        order.append(nxt)
+        rest = [q for q in rest if q is not nxt]
+    return order
 
 
 def _revolution_base(B, base):
@@ -797,6 +917,7 @@ def decompose(path, title=None):
     B.part = base
     B.stock_lo, B.stock_hi = B.lo, B.hi
     B.rounds = inside_rounds(base, B.span)
+    B.cavities = inside_rounds(base, B.span, concave=True)
     tray = _tray(B, removed, blend_edges)
     if tray:
         base_kind = 'plane'
@@ -806,13 +927,25 @@ def decompose(path, title=None):
         base_kind = 'cube'
     else:
         base_kind = 'cube'
-        # 1. stock
-        for st in axis_scales([round(float(x) * B.f / 2, 5) for x in B.hi - B.lo], 'Stock block', 'all_faces'):
+        blocks = _connected_order(chunks(base, B.span), B.span)
+        # 1. stock: the bounding box, or for a sparse part the box of its main block
+        slo, shi = _bbox(blocks[0]) if len(blocks) > 1 else (B.lo, B.hi)
+        for st in axis_scales([round(float(x) * B.f / 2, 5) for x in shi - slo], 'Stock block', 'all_faces'):
             B.add('stock', st)
-        # 2. body: alternating cut/add from the stock; rounds added whole at the end
+        move = B.P((slo + shi) / 2)
+        if max(abs(c) for c in move) > 1e-6:
+            B.add('stock', {'operator': 'transform.translate', 'title': 'Move into place', 'args': {'value': move}})
+        B.stock_lo, B.stock_hi = slo, shi
+        if len(blocks) > 1:
+            removed = sorted(cq.Solid.makeBox(*(shi - slo), pnt=cq.Vector(*slo)).cut(blocks[0]).Solids(), key=lambda q: -q.Volume())
+        # 2. body: alternating cut/add from the stock; rounds added whole
         for k, piece in enumerate(removed):
             B.emit(piece, 'DIFFERENCE', f'body{k + 1}')
-        B.add_rounds()
+            B.add_rounds()      # now, so later cuts never leave an empty mesh
+        # 3. the other blocks of a sparse part, added on
+        for k, block in enumerate(blocks[1:]):
+            B.emit(block, 'UNION', f'block{k + 2}')
+            B.add_rounds()
     # 3. edge blends, grouped by size
     bevels = {}
     for kind, offset, ends in blend_edges:
