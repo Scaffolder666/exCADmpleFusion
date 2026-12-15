@@ -11,6 +11,9 @@ import os
 import sys
 
 
+ANIM_FRAMES = 5
+
+
 def _load(folder, name):
     path = os.path.join(folder, name)
     if not os.path.exists(path):
@@ -72,10 +75,14 @@ def pack(folder):
     if not (workflow and compiled and reference):
         raise SystemExit('incomplete folder: %s' % folder)
     ref = _mesh(reference['vertices'], reference['faces'])
-    frames = {}
+    frames, anim = {}, {}
     for step in compiled['steps']:
         last = step['frames'][-1]
         frames[step['id']] = _mesh(last['vertices'], last['faces'], last.get('selected_faces') or ())
+        count = len(step['frames'])                     # a few in-between frames for the video
+        picks = sorted({round(k * (count - 1) / (ANIM_FRAMES - 1)) for k in range(ANIM_FRAMES)})[:-1]
+        anim[step['id']] = [_mesh(f['vertices'], f['faces'], f.get('selected_faces') or ())
+                            for f in (step['frames'][i] for i in picks)]
     runs = [{key: run.get(key) for key in ('solver', 'grade', 'metrics', 'execute_s')}
             for run in validation.get('runs', [])]
     return {
@@ -99,6 +106,7 @@ def pack(folder):
         'playthrough': _playthrough(folder),
         'reference': ref,
         'frames': frames,
+        'anim': anim,
     }
 
 
