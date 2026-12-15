@@ -4,17 +4,13 @@
  "rejected": {
   "mesh.beautify_fill": "no change",
   "mesh.blend_from_shape": "RuntimeError: Error: Active mesh does not have shape keys\n",
-  "mesh.convex_hull": "no change",
   "mesh.decimate": "no change",
   "mesh.delete_loose": "no change",
   "mesh.dissolve_degenerate": "no change",
   "mesh.dissolve_faces": "no change",
   "mesh.dissolve_limited": "no change",
-  "mesh.extrude_manifold": "no change",
   "mesh.face_make_planar": "no change",
-  "mesh.fill_grid": "no change",
   "mesh.fill_holes": "no change",
-  "mesh.flip_normals": "no change",
   "mesh.knife_project": "RuntimeError: Operator bpy.ops.mesh.knife_project.poll() Expected a view3d region & editmesh",
   "mesh.knife_tool": "RuntimeError: Operator bpy.ops.mesh.knife_tool.poll() failed, context is incorrect",
   "mesh.loopcut": "{'CANCELLED'}",
@@ -30,7 +26,6 @@
   "mesh.polybuild_transform_at_cursor": "RuntimeError: Operator bpy.ops.mesh.polybuild_transform_at_cursor.poll() failed, context is incorrect",
   "mesh.polybuild_transform_at_cursor_move": "RuntimeError: Operator bpy.ops.mesh.polybuild_transform_at_cursor_move.poll() failed, context is incorrect",
   "mesh.primitive_cube_add_gizmo": "RuntimeError: Operator bpy.ops.mesh.primitive_cube_add_gizmo.poll() failed, context is incorrect",
-  "mesh.remove_doubles": "no change",
   "mesh.rip": "RuntimeError: Operator bpy.ops.mesh.rip.poll() failed, context is incorrect",
   "mesh.rip_edge": "RuntimeError: Operator bpy.ops.mesh.rip_edge.poll() failed, context is incorrect",
   "mesh.rip_edge_move": "RuntimeError: Operator bpy.ops.mesh.rip_edge_move.poll() failed, context is incorrect",
@@ -331,6 +326,88 @@
    "title": "Bridge Edge Loops",
    "verified_with": "top_face"
   },
+  "mesh.convex_hull": {
+   "description": "Enclose selected vertices in a convex polyhedron",
+   "kind": "edit",
+   "params": {
+    "delete_unused": {
+     "default": true,
+     "description": "Delete selected elements that are not used by the hull",
+     "type": "boolean"
+    },
+    "deselect_joined": {
+     "default": false,
+     "description": "Only select remaining triangles that were not merged",
+     "type": "boolean"
+    },
+    "face_threshold": {
+     "default": 0.6981316804885864,
+     "description": "Face angle limit",
+     "max": 3.1415927410125732,
+     "min": 0.0,
+     "type": "float",
+     "unit": "rotation"
+    },
+    "join_triangles": {
+     "default": true,
+     "description": "Merge adjacent triangles into quads",
+     "type": "boolean"
+    },
+    "make_holes": {
+     "default": false,
+     "description": "Delete selected faces that are used by the hull",
+     "type": "boolean"
+    },
+    "materials": {
+     "default": false,
+     "description": "",
+     "type": "boolean"
+    },
+    "seam": {
+     "default": false,
+     "description": "",
+     "type": "boolean"
+    },
+    "shape_threshold": {
+     "default": 0.6981316804885864,
+     "description": "Shape angle limit",
+     "max": 3.1415927410125732,
+     "min": 0.0,
+     "type": "float",
+     "unit": "rotation"
+    },
+    "sharp": {
+     "default": false,
+     "description": "",
+     "type": "boolean"
+    },
+    "topology_influence": {
+     "default": 0.0,
+     "description": "How much to prioritize regular grids of quads as well as quads that touch existing quads",
+     "max": 2.0,
+     "min": 0.0,
+     "type": "float",
+     "unit": "none"
+    },
+    "use_existing_faces": {
+     "default": true,
+     "description": "Skip hull triangles that are covered by a pre-existing face",
+     "type": "boolean"
+    },
+    "uvs": {
+     "default": false,
+     "description": "",
+     "type": "boolean"
+    },
+    "vcols": {
+     "default": false,
+     "description": "",
+     "type": "boolean"
+    }
+   },
+   "title": "Convex Hull",
+   "verified_with": "stacked"
+  },
   "mesh.delete": {
    "description": "Delete selected vertices, edges or faces",
    "kind": "edit",
@@ -516,6 +593,13 @@
    "title": "Extrude Individual Faces and Move",
    "verified_with": "top_face"
   },
+  "mesh.extrude_manifold": {
+   "description": "Extrude, dissolves edges whose faces form a flat surface and intersect new edges",
+   "kind": "edit",
+   "params": {},
+   "title": "Extrude Manifold",
+   "verified_with": "stacked"
+  },
   "mesh.extrude_region": {
    "description": "Extrude region of faces",
    "kind": "edit",
@@ -609,6 +693,46 @@
     }
    },
    "title": "Fill",
+   "verified_with": "top_face"
+  },
+  "mesh.fill_grid": {
+   "description": "Fill grid from two loops",
+   "kind": "edit",
+   "params": {
+    "offset": {
+     "default": 0,
+     "description": "Vertex that is the corner of the grid",
+     "max": 1000,
+     "min": -1000,
+     "type": "int"
+    },
+    "span": {
+     "default": 1,
+     "description": "Number of grid columns",
+     "max": 1000,
+     "min": 1,
+     "type": "int"
+    },
+    "use_interp_simple": {
+     "default": false,
+     "description": "Use simple interpolation of grid vertices",
+     "type": "boolean"
+    }
+   },
+   "title": "Grid Fill",
+   "verified_with": "stacked"
+  },
+  "mesh.flip_normals": {
+   "description": "Flip the direction of selected faces' normals (and of their vertices)",
+   "kind": "edit",
+   "params": {
+    "only_clnors": {
+     "default": false,
+     "description": "Only flip the custom loop normals of the selected elements",
+     "type": "boolean"
+    }
+   },
+   "title": "Flip Normals",
    "verified_with": "top_face"
   },
   "mesh.inset": {
@@ -788,6 +912,19 @@
    },
    "title": "Merge",
    "verified_with": "top_face"
+  },
+  "mesh.normals_make_consistent": {
+   "description": "Make face and vertex normals point either outside or inside the mesh",
+   "kind": "edit",
+   "params": {
+    "inside": {
+     "default": false,
+     "description": "",
+     "type": "boolean"
+    }
+   },
+   "title": "Recalculate Normals",
+   "verified_with": "flipped"
   },
   "mesh.offset_edge_loops": {
    "description": "Create offset edge loop from the current selection",
@@ -1381,6 +1518,37 @@
    },
    "title": "Add Torus",
    "verified_with": "top_face"
+  },
+  "mesh.remove_doubles": {
+   "description": "Merge vertices based on their proximity",
+   "kind": "edit",
+   "params": {
+    "threshold": {
+     "default": 9.999999747378752e-05,
+     "description": "Maximum distance between elements to merge",
+     "max": 50.0,
+     "min": 9.999999974752427e-07,
+     "type": "float",
+     "unit": "length"
+    },
+    "use_centroid": {
+     "default": true,
+     "description": "Move vertices to the centroid of the duplicate cluster, otherwise the vertex closest to the centroid is used.",
+     "type": "boolean"
+    },
+    "use_sharp_edge_from_normals": {
+     "default": false,
+     "description": "Calculate sharp edges using custom normal data (when available)",
+     "type": "boolean"
+    },
+    "use_unselected": {
+     "default": false,
+     "description": "Merge selected to other unselected vertices",
+     "type": "boolean"
+    }
+   },
+   "title": "Merge by Distance",
+   "verified_with": "stacked"
   },
   "mesh.screw": {
    "description": "Extrude selected vertices in screw-shaped rotation around the cursor in indicated viewport",

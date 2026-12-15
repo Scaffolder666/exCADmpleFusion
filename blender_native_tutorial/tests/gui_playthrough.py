@@ -48,7 +48,7 @@ def view3d():
 
 
 SUB_DOABLE = ('scale_tool', 'move_tool', 'add', 'size', 'turn', 'place', 'boolean', 'duplicate', 'scale', 'scale_x', 'scale_y', 'scale_z', 'move_x', 'move_y', 'move_z',
-              'spin', 'spin_where', 'spin_turn', 'spin_copies')
+              'spin', 'spin_where', 'spin_turn', 'spin_copies', 'recalc', 'merge_near')
 SPIN_DONE = {}     # step id -> the Spin settings typed so far (the Adjust panel re-runs Spin with them)
 
 
@@ -79,6 +79,12 @@ def do_sub(nt, step, need, obj):
         bpy.ops.mesh.intersect_boolean(operation=a.get('operation', 'DIFFERENCE'), solver=a.get('solver', 'EXACT'))
     elif need == 'duplicate':
         bpy.ops.mesh.duplicate()
+    elif need == 'merge_near':
+        bpy.ops.mesh.select_all(action='SELECT')
+        bpy.ops.mesh.remove_doubles('EXEC_DEFAULT', True)     # recorded like a menu click
+    elif need == 'recalc':
+        bpy.ops.mesh.select_all(action='SELECT')
+        bpy.ops.mesh.normals_make_consistent('EXEC_DEFAULT', True, inside=False)     # recorded like a menu click
     elif need.startswith('spin'):
         # Mesh > Extrude > Spin runs a whole turn about the 3D cursor; each panel
         # action then changes its settings, which the Adjust panel applies by

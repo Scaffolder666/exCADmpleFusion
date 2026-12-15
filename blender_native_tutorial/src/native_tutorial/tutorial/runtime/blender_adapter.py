@@ -1398,7 +1398,7 @@ def _learner_parts():
     except Exception:return None
 
 
-LAST_OP_PROPS=('angle','steps','dupli','center','axis')
+LAST_OP_PROPS=('angle','steps','dupli','center','axis','inside')
 
 
 def _learner_last_op():
@@ -1606,8 +1606,12 @@ def _learner_signature():
         obj=win.view_layer.objects.active if win else None
         if obj is None or obj.type!='MESH':return None
         verts,faces=_learner_points(obj)
+        # Face winding too: Recalculate Outside / Flip change nothing else.
+        turn=sum(sum((verts[f[(k+1)%len(f)]]-verts[f[k]]).cross(verts[f[(k+2)%len(f)]]-verts[f[k]]).z for k in range(len(f)-2))
+                 for f in faces[:4000] if len(f)>2)
         return (len(verts),len(faces),round(sum(v.x+2*v.y+3*v.z for v in verts),4),
-                round(sum(v.x*v.x+2*v.y*v.y+3*v.z*v.z for v in verts),4))   # sums alone miss a scale about the centre
+                round(sum(v.x*v.x+2*v.y*v.y+3*v.z*v.z for v in verts),4),   # sums alone miss a scale about the centre
+                round(turn,4))
     except Exception:return None
 
 
@@ -2179,6 +2183,12 @@ def _learner_points(obj):
     return [Vector((c.x*scale.x,c.y*scale.y,c.z*scale.z)) for c in cos],faces
 
 
+# Steps that leave the surface where it was (face direction, merging points
+# that lie together): a turn made only of them is judged on the learner's
+# own last operation.
+FACE_DIRECTION_ONLY=('mesh.normals_make_consistent','mesh.flip_normals','mesh.remove_doubles')
+
+
 def _check_turn(first,last):
     """(state, feedback lines). The learner's active mesh is brought to the
     teacher's size and position, then judged on the design move, not on exact
@@ -2186,6 +2196,14 @@ def _check_turn(first,last):
     win,_,_=_learner_window()
     obj=win.view_layer.objects.active if win else None
     if obj is None or obj.type!='MESH':return 'no_mesh',None,[]
+    steps=S['lesson']['steps'][first:last+1]
+    if steps and all(st.get('operator') in FACE_DIRECTION_ONLY for st in steps):
+        # Only face directions change (Recalculate Outside): nothing to measure
+        # on the surface, so the learner's own last operation decides. Reads only.
+        op=_learner_last_op() or {}
+        want={'mesh.normals_make_consistent':'MESH_OT_normals_make_consistent','mesh.flip_normals':'MESH_OT_flip_normals',
+              'mesh.remove_doubles':'MESH_OT_remove_doubles'}
+        return ('match',None,[]) if op.get('id')==want[steps[-1]['operator']] else ('missing',None,[])
     base=(S.get('step_sigs') or {}).get(first)
     if base is not None and _learner_signature()==base:
         return 'missing',None,[]      # untouched since the teacher began: small changes must not pass by themselves

@@ -29,6 +29,8 @@ TOOLS = {
     'mesh.merge': ('Merge', 'M'),
     'mesh.extrude_vertices_move': ('Extrude', 'E'),
     'mesh.edge_face_add': ('Make Edge/Face', 'F'),
+    'mesh.normals_make_consistent': ('Recalculate Outside', 'Shift+N'),
+    'mesh.remove_doubles': ('Merge by Distance', 'M'),
 }
 
 
@@ -81,8 +83,16 @@ def mechanics(step, scale):
     elif op == 'mesh.spin':
         deg = abs(math.degrees(float(a['angle'])))
         turn = 'anticlockwise' if float(a['angle']) < 0 else 'clockwise'    # Blender: positive turns clockwise seen from +Z
-        cx, cy = (_mm(v, scale) for v in a['center'][:2])
-        how = (f"Spin about the Z axis at X {cx}, Y {cy} mm: {deg:.4g}° {turn}, {a['steps']} steps"
+        ax = [float(x) for x in a.get('axis', (0, 0, 1))]
+        k = max(range(3), key=lambda i: abs(ax[i]))
+        if k != 2 or ax[2] < 0:
+            # Seen from the tip of the axis a positive angle turns clockwise;
+            # the front view looks at the tip of -Y, the right view at +X.
+            flip = (ax[k] < 0) != (k == 1)
+            turn = (('clockwise' if turn == 'anticlockwise' else 'anticlockwise') if flip else turn) + \
+                ' seen from ' + ('the front' if k == 1 else 'the right' if k == 0 else 'above')
+        at = ', '.join(f"{n} {_mm(v, scale)}" for i, (n, v) in enumerate(zip('XYZ', a['center'])) if i != k)
+        how = (f"Spin about the {'XYZ'[k]} axis at {at} mm: {deg:.4g}° {turn}, {a['steps']} steps"
                + (', Duplicates on.' if a.get('dupli') else '.'))
         if step.get('select') == 'linked':
             how = 'Ctrl+L to select the whole piece, then ' + how[0].lower() + how[1:]
@@ -92,6 +102,10 @@ def mechanics(step, scale):
         how = 'E on the selected vertex, then move it along the edge (next step).'
     elif op == 'mesh.edge_face_add':
         how = 'Select all (A), then F: the drawn outline becomes one face.'
+    elif op == 'mesh.remove_doubles':
+        how = 'Select all (A), M ▸ By Distance: points lying on top of each other become one.'
+    elif op == 'mesh.normals_make_consistent':
+        how = 'Select all (A), Mesh ▸ Normals ▸ Recalculate Outside (Shift+N): every face points outward.'
     elif op == 'mesh.intersect_boolean':
         how = f"Ctrl+L to select the new shape, then Face ▸ Intersect (Boolean) ▸ {a.get('operation', 'DIFFERENCE').title()}."
         if step.get('select') == 'keep':

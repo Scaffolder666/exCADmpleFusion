@@ -23,11 +23,12 @@ FAMILIES = (
     'intersect', 'primitive_', 'convex_hull', 'edge_face_add', 'flip_normals',
     'remove_doubles', 'merge', 'split', 'rip', 'knife', 'loopcut', 'polybuild',
     'decimate', 'vertices_smooth', 'face_make_planar', 'blend_from_shape',
+    'normals_make_consistent',      # Recalculate Outside (Shift+N): a face drawn with F can point inward
 )
 TRANSFORMS = ('translate', 'rotate', 'resize', 'shrink_fatten', 'push_pull', 'shear',
               'bend', 'tosphere', 'edge_slide', 'vert_slide')
 NEVER = ('monkey', 'select', 'hide', 'reveal', 'uv', 'mark_', 'attribute', 'customdata', 'sort',
-         'import', 'export', 'paint', 'color', 'normals_', 'set_normals', 'smooth_normals',
+         'import', 'export', 'paint', 'color', 'normals_tools', 'set_normals', 'smooth_normals',
          'average_normals', 'point_normals', 'shape_propagate', 'separate', 'reveal', 'select_')
 SKIP_PARAMS = {'rna_type', 'release_confirm', 'use_accurate', 'mirror', 'orient_matrix',
                'orient_matrix_type', 'constraint_axis', 'snap', 'snap_elements', 'use_snap_project',
@@ -86,7 +87,7 @@ def describe(idname):
             'kind': 'primitive' if name.startswith('primitive_') else 'transform' if mod == 'transform' else 'edit'}
 
 
-SETUPS = ('top_face', 'all', 'top_edges', 'one_edge', 'cutter')
+SETUPS = ('top_face', 'all', 'top_edges', 'one_edge', 'cutter', 'flipped', 'stacked')
 
 
 def _fresh_cube(setup='top_face'):
@@ -99,6 +100,18 @@ def _fresh_cube(setup='top_face'):
     bpy.ops.mesh.select_all(action='DESELECT')
     if setup == 'all':
         bpy.ops.mesh.select_mode(type='FACE');bpy.ops.mesh.select_all(action='SELECT')
+    elif setup == 'flipped':
+        # One face pointing inward, all selected: what tools that fix face direction need.
+        bm = bmesh.from_edit_mesh(obj.data);bm.faces.ensure_lookup_table()
+        bm.faces[0].normal_flip();bmesh.update_edit_mesh(obj.data)
+        bpy.ops.mesh.select_mode(type='FACE');bpy.ops.mesh.select_all(action='SELECT')
+    elif setup == 'stacked':
+        # A copy of one face lying on the original, all selected: what tools
+        # that merge vertices at the same place need (a full Spin leaves the
+        # vertices on its axis stacked like this).
+        bm = bmesh.from_edit_mesh(obj.data);bm.faces.ensure_lookup_table()
+        bmesh.ops.duplicate(bm, geom=[bm.faces[0]]);bmesh.update_edit_mesh(obj.data)
+        bpy.ops.mesh.select_mode(type='VERT');bpy.ops.mesh.select_all(action='SELECT')
     elif setup == 'cutter':
         # A second, overlapping shape selected: what Boolean-style tools need.
         bpy.ops.mesh.select_mode(type='FACE')
@@ -123,8 +136,10 @@ def _signature(obj):
     bpy.ops.object.mode_set(mode='OBJECT')
     me = obj.data
     # Actual positions, so symmetric rotations/scales still count as a change.
+    # Face winding too, so a tool that only turns faces round counts as a change.
     sig = (len(me.vertices), len(me.edges), len(me.polygons),
-           tuple(sorted(tuple(round(c, 4) for c in v.co) for v in me.vertices)))
+           tuple(sorted(tuple(round(c, 4) for c in v.co) for v in me.vertices)),
+           tuple(sorted(tuple(round(c, 3) for c in p.normal) for p in me.polygons)))
     bpy.ops.object.mode_set(mode='EDIT')
     return sig
 

@@ -75,3 +75,16 @@ GUI 实际播放（tests/gui_playthrough.py，模拟学习者）：
 - Spin 拆成四个动作：菜单；Center/Axis；Angle/Steps；Use Duplicates。每个动作都用学习者自己最后一次 Spin 的参数来检查。
 - GUI 重新验证：五个 P1 教程用最终版代码全部通过，V27 也是最终版通过。另外三个教程在测试脚本最后一次修改前通过，用最终版的重跑提交时还在进行。
 - 规则审计和留出测试见 `HOLDOUT.md`：33/132 被识别，27 exact；失败的原因已列出，没有为它们加规则。
+
+## 研究计划更新（2026-12-15）
+
+| 方法 | 状态 |
+|---|---|
+| Extrude | 阶段 1 完成；两个通用问题已修复（见 HOLDOUT.md 末尾） |
+| Revolve / Spin | 阶段 2，下一步 |
+| Sweep / Loft | 未做 |
+| Hybrid（多种特征组合） | 未做 |
+| Boolean 分解（P0-A） | 作为兜底 |
+
+- 理想的 pipeline 为每个零件自动选择方法。新旧方法合并覆盖率见 COVERAGE.md。
+- 新增研究方向 **Multi-part Modeling Workflow**：在一个 CAD 环境里连贯地建出多零件模型（如 V8）。暂不实现，信息检查见 MULTIPART.md。

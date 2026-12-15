@@ -1,0 +1,676 @@
+{
+ "note": "Same 33 recognised held-out parts after the two general fixes (face orientation: Recalculate Outside after trace; arc segments: sagitta <= min(abs, 0.1% of radius)). Recognition rules unchanged. Geometry not included. Before: holdout_results.json.",
+ "validated": {
+  "R_102293_5d04e48d_0000": {
+   "operations": 29,
+   "selections": 4,
+   "operator_kinds": {
+    "mesh.merge": 1,
+    "transform.translate": 10,
+    "mesh.spin": 6,
+    "mesh.extrude_vertices_move": 9,
+    "mesh.edge_face_add": 1,
+    "mesh.extrude_region_move": 1,
+    "mesh.normals_make_consistent": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "trace",
+   "geometry": {
+    "deviation_max": 7.207168482139395e-05,
+    "deviation_p95": 3.525181985877865e-05,
+    "volume_error": -6.98717808140549e-05,
+    "iou": 1.0,
+    "sym_diff": 0.0
+   }
+  },
+  "R_109761_213822a2_0000": {
+   "operations": 4,
+   "selections": 1,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.primitive_cylinder_add": 1,
+    "mesh.intersect_boolean": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "segment",
+   "geometry": {
+    "deviation_max": 0.00046248277426984936,
+    "deviation_p95": 1.734723475976807e-18,
+    "volume_error": -0.000861316254123547,
+    "iou": 0.99940234791889,
+    "sym_diff": 0.0005976520811099253
+   }
+  },
+  "R_137189_cdfeb18a_0000": {
+   "operations": 4,
+   "selections": 1,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.primitive_cylinder_add": 1,
+    "mesh.intersect_boolean": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "segment",
+   "geometry": {
+    "deviation_max": 0.0004660941078990042,
+    "deviation_p95": 0.0003598118603645464,
+    "volume_error": -0.0008613162541236664,
+    "iou": 0.99940234791889,
+    "sym_diff": 0.0005976520811099253
+   }
+  },
+  "R_142074_34e02b6d_0000": {
+   "operations": 3,
+   "selections": 2,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.extrude_region_move": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "polygon",
+   "geometry": {
+    "deviation_max": 5.551115123125783e-17,
+    "deviation_p95": 1.734723475976807e-18,
+    "volume_error": 0.0,
+    "iou": 1.0,
+    "sym_diff": 0.0
+   }
+  },
+  "R_26566_3009b7a9_0001": {
+   "operations": 4,
+   "selections": 1,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.primitive_cylinder_add": 1,
+    "mesh.intersect_boolean": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "segment",
+   "geometry": {
+    "deviation_max": 0.00024447465457899664,
+    "deviation_p95": 0.00020243706277402965,
+    "volume_error": -0.0008611293960386823,
+    "iou": 0.99940234791889,
+    "sym_diff": 0.0005976520811099253
+   }
+  },
+  "R_30384_95e72fc2_0000": {
+   "operations": 10,
+   "selections": 4,
+   "operator_kinds": {
+    "mesh.merge": 1,
+    "transform.translate": 1,
+    "mesh.spin": 5,
+    "mesh.edge_face_add": 1,
+    "mesh.extrude_region_move": 1,
+    "mesh.normals_make_consistent": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "trace",
+   "geometry": {
+    "deviation_max": 0.0007940996225023059,
+    "deviation_p95": 0.0005027473420450055,
+    "volume_error": -0.0008416938674062593,
+    "iou": 0.9988991027687565,
+    "sym_diff": 0.0011011396795683533
+   }
+  },
+  "R_40074_4615c9d1_0011": {
+   "operations": 4,
+   "selections": 1,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.primitive_cylinder_add": 1,
+    "mesh.intersect_boolean": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "segment",
+   "geometry": {
+    "deviation_max": 0.0004658906131266927,
+    "deviation_p95": 0.0003015634239627161,
+    "volume_error": -0.0008613162541236928,
+    "iou": 0.9993169690501601,
+    "sym_diff": 0.0006830601092896175
+   }
+  },
+  "R_50777_2934de55_0017": {
+   "operations": 4,
+   "selections": 1,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.primitive_cylinder_add": 1,
+    "mesh.intersect_boolean": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "segment",
+   "geometry": {
+    "deviation_max": 0.0004857086900677543,
+    "deviation_p95": 0.00038504069070486924,
+    "volume_error": -0.0008613162541237826,
+    "iou": 0.9993169398907104,
+    "sym_diff": 0.0006830601092896175
+   }
+  },
+  "R_55473_64d24a1b_0000": {
+   "operations": 11,
+   "selections": 4,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 5,
+    "mesh.extrude_region_move": 5
+   },
+   "grade": "wrong",
+   "profile": "constructed",
+   "recogniser": "strip",
+   "geometry": {
+    "deviation_max": 0.5000000000000001,
+    "deviation_p95": 0.4703320366517949,
+    "volume_error": -1.0,
+    "iou": 0.37903333333333333,
+    "sym_diff": 1.638290387828687
+   }
+  },
+  "R_56016_7af50dfa_0000": {
+   "operations": 3,
+   "selections": 2,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.extrude_region_move": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "polygon",
+   "geometry": {
+    "deviation_max": 5.551115123125783e-17,
+    "deviation_p95": 8.673617379884035e-19,
+    "volume_error": 0.0,
+    "iou": 1.0,
+    "sym_diff": 0.0
+   }
+  },
+  "R_56458_c027ed41_0004": {
+   "operations": 11,
+   "selections": 4,
+   "operator_kinds": {
+    "mesh.merge": 1,
+    "transform.translate": 3,
+    "mesh.spin": 2,
+    "mesh.extrude_vertices_move": 2,
+    "mesh.edge_face_add": 1,
+    "mesh.extrude_region_move": 1,
+    "mesh.normals_make_consistent": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "trace",
+   "geometry": {
+    "deviation_max": 3.4278481994605035e-06,
+    "deviation_p95": 2.9048084339270213e-06,
+    "volume_error": 5.7180007987687975e-06,
+    "iou": 1.0,
+    "sym_diff": 0.0
+   }
+  },
+  "R_78422_3d6c0e4e_0004": {
+   "operations": 3,
+   "selections": 2,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.extrude_region_move": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "polygon",
+   "geometry": {
+    "deviation_max": 1.1102230246251565e-16,
+    "deviation_p95": 6.938893903907228e-18,
+    "volume_error": 0.0,
+    "iou": 1.0,
+    "sym_diff": 0.0
+   }
+  },
+  "R_88056_e0bff7c9_0000": {
+   "operations": 3,
+   "selections": 2,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.extrude_region_move": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "polygon",
+   "geometry": {
+    "deviation_max": 5.551115123125783e-17,
+    "deviation_p95": 5.551115123125783e-17,
+    "volume_error": 0.0,
+    "iou": 1.0,
+    "sym_diff": 0.0
+   }
+  },
+  "S_104641_2cd02839_20": {
+   "operations": 3,
+   "selections": 2,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.extrude_region_move": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "polygon",
+   "geometry": {
+    "deviation_max": 5.551115123125783e-17,
+    "deviation_p95": 0.0,
+    "volume_error": 0.0,
+    "iou": 1.0,
+    "sym_diff": 0.0
+   }
+  },
+  "S_133472_33ff6773_1": {
+   "operations": 4,
+   "selections": 1,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.primitive_cylinder_add": 1,
+    "mesh.intersect_boolean": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "segment",
+   "geometry": {
+    "deviation_max": 3.6737794506119434e-05,
+    "deviation_p95": 3.158807051071957e-05,
+    "volume_error": -0.0009341466673403478,
+    "iou": 0.99940234791889,
+    "sym_diff": 0.0005976520811099253
+   }
+  },
+  "S_139547_3f120e8d_1": {
+   "operations": 3,
+   "selections": 2,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.extrude_region_move": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "polygon",
+   "geometry": {
+    "deviation_max": 5.551115123125783e-17,
+    "deviation_p95": 8.673617379884035e-19,
+    "volume_error": 0.0,
+    "iou": 1.0,
+    "sym_diff": 0.0
+   }
+  },
+  "S_21900_760d2078_3": {
+   "operations": 3,
+   "selections": 2,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.extrude_region_move": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "polygon",
+   "geometry": {
+    "deviation_max": 3.469446951953614e-18,
+    "deviation_p95": 2.168404344971009e-19,
+    "volume_error": 0.0,
+    "iou": 1.0,
+    "sym_diff": 0.0
+   }
+  },
+  "S_23018_63087a41_35": {
+   "operations": 4,
+   "selections": 1,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.primitive_cylinder_add": 1,
+    "mesh.intersect_boolean": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "segment",
+   "geometry": {
+    "deviation_max": 0.00011857088304521694,
+    "deviation_p95": 0.00010256681529894669,
+    "volume_error": -0.0008665487505104427,
+    "iou": 0.9993169398907104,
+    "sym_diff": 0.0006830601092896175
+   }
+  },
+  "S_23252_ef165bed_5": {
+   "operations": 4,
+   "selections": 1,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.primitive_cylinder_add": 1,
+    "mesh.intersect_boolean": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "segment",
+   "geometry": {
+    "deviation_max": 0.0004659388182948419,
+    "deviation_p95": 0.00037415159935364026,
+    "volume_error": -0.000850611158565543,
+    "iou": 0.99940234791889,
+    "sym_diff": 0.0005976520811099253
+   }
+  },
+  "S_31601_ec207433_7": {
+   "operations": 4,
+   "selections": 1,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.primitive_cylinder_add": 1,
+    "mesh.intersect_boolean": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "segment",
+   "geometry": {
+    "deviation_max": 0.000186815496772529,
+    "deviation_p95": 0.00015719300884548023,
+    "volume_error": -0.0008705601581020594,
+    "iou": 0.99940234791889,
+    "sym_diff": 0.0005976520811099253
+   }
+  },
+  "S_35166_562b126c_7": {
+   "operations": 4,
+   "selections": 1,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.primitive_cylinder_add": 1,
+    "mesh.intersect_boolean": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "segment",
+   "geometry": {
+    "deviation_max": 0.0004660555226573375,
+    "deviation_p95": 8.673617379884035e-19,
+    "volume_error": -0.0008613162541238232,
+    "iou": 0.99940234791889,
+    "sym_diff": 0.0005976520811099253
+   }
+  },
+  "S_36060_1b3a7fba_3": {
+   "operations": 4,
+   "selections": 1,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.primitive_cylinder_add": 1,
+    "mesh.intersect_boolean": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "segment",
+   "geometry": {
+    "deviation_max": 0.000199193184402785,
+    "deviation_p95": 0.00016742640230590046,
+    "volume_error": -0.0008776084446848363,
+    "iou": 0.99940234791889,
+    "sym_diff": 0.0005976520811099253
+   }
+  },
+  "S_43014_63ee254d_5": {
+   "operations": 16,
+   "selections": 4,
+   "operator_kinds": {
+    "mesh.merge": 1,
+    "transform.translate": 6,
+    "mesh.extrude_vertices_move": 5,
+    "mesh.spin": 1,
+    "mesh.edge_face_add": 1,
+    "mesh.extrude_region_move": 1,
+    "mesh.normals_make_consistent": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "trace",
+   "geometry": {
+    "deviation_max": 2.2278227572767088e-05,
+    "deviation_p95": 1.734723475976807e-18,
+    "volume_error": -1.4764768263091429e-05,
+    "iou": 1.0,
+    "sym_diff": 0.0
+   }
+  },
+  "S_44534_94fdcce0_10": {
+   "operations": 4,
+   "selections": 1,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.primitive_cylinder_add": 1,
+    "mesh.intersect_boolean": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "segment",
+   "geometry": {
+    "deviation_max": 0.0004780477405576522,
+    "deviation_p95": 0.00038084742826805635,
+    "volume_error": -0.0008613162541237043,
+    "iou": 0.99940234791889,
+    "sym_diff": 0.0005976520811099253
+   }
+  },
+  "S_48220_87941c4e_111": {
+   "operations": 29,
+   "selections": 4,
+   "operator_kinds": {
+    "mesh.merge": 1,
+    "transform.translate": 13,
+    "mesh.extrude_vertices_move": 12,
+    "mesh.edge_face_add": 1,
+    "mesh.extrude_region_move": 1,
+    "mesh.normals_make_consistent": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "trace",
+   "geometry": {
+    "deviation_max": 1.1102230246251565e-16,
+    "deviation_p95": 2.7755575615628914e-17,
+    "volume_error": 0.0,
+    "iou": 1.0,
+    "sym_diff": 0.0
+   }
+  },
+  "S_48220_87941c4e_25": {
+   "operations": 29,
+   "selections": 4,
+   "operator_kinds": {
+    "mesh.merge": 1,
+    "transform.translate": 13,
+    "mesh.extrude_vertices_move": 12,
+    "mesh.edge_face_add": 1,
+    "mesh.extrude_region_move": 1,
+    "mesh.normals_make_consistent": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "trace",
+   "geometry": {
+    "deviation_max": 1.1102230246251565e-16,
+    "deviation_p95": 5.551115123125783e-17,
+    "volume_error": 0.0,
+    "iou": 1.0,
+    "sym_diff": 0.0
+   }
+  },
+  "S_50024_1d529bf5_13": {
+   "operations": 3,
+   "selections": 2,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.extrude_region_move": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "polygon",
+   "geometry": {
+    "deviation_max": 5.551115123125783e-17,
+    "deviation_p95": 6.938893903907228e-18,
+    "volume_error": 0.0,
+    "iou": 1.0,
+    "sym_diff": 0.0
+   }
+  },
+  "S_51432_5a098ae6_4": {
+   "operations": 4,
+   "selections": 1,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.primitive_cylinder_add": 1,
+    "mesh.intersect_boolean": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "segment",
+   "geometry": {
+    "deviation_max": 0.00010669127125935456,
+    "deviation_p95": 9.225350600891654e-05,
+    "volume_error": -0.0008397917138700493,
+    "iou": 0.9993596038082226,
+    "sym_diff": 0.0006403961917773129
+   }
+  },
+  "S_51877_0032e502_3": {
+   "operations": 10,
+   "selections": 4,
+   "operator_kinds": {
+    "mesh.merge": 1,
+    "transform.translate": 3,
+    "mesh.extrude_vertices_move": 2,
+    "mesh.spin": 1,
+    "mesh.edge_face_add": 1,
+    "mesh.extrude_region_move": 1,
+    "mesh.normals_make_consistent": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "trace",
+   "geometry": {
+    "deviation_max": 0.00043359799145696555,
+    "deviation_p95": 0.0003353348028436801,
+    "volume_error": -0.0006686733928858279,
+    "iou": 0.9990883438246148,
+    "sym_diff": 0.0009116957541026309
+   }
+  },
+  "S_55300_b9675d43_1": {
+   "operations": 4,
+   "selections": 1,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.primitive_cylinder_add": 1,
+    "mesh.intersect_boolean": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "segment",
+   "geometry": {
+    "deviation_max": 0.000465844474745257,
+    "deviation_p95": 0.00034247710245973275,
+    "volume_error": -0.0008613162541238484,
+    "iou": 0.9993169398907104,
+    "sym_diff": 0.0006830601092896175
+   }
+  },
+  "S_55574_19c6c72e_1": {
+   "operations": 8,
+   "selections": 4,
+   "operator_kinds": {
+    "mesh.merge": 1,
+    "transform.translate": 2,
+    "mesh.spin": 1,
+    "mesh.extrude_vertices_move": 1,
+    "mesh.edge_face_add": 1,
+    "mesh.extrude_region_move": 1,
+    "mesh.normals_make_consistent": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "trace",
+   "geometry": {
+    "deviation_max": 2.4992043178629792e-06,
+    "deviation_p95": 1.97411110203008e-06,
+    "volume_error": -2.05696759662317e-07,
+    "iou": 1.0,
+    "sym_diff": 0.0
+   }
+  },
+  "S_56459_7b640aed_1": {
+   "operations": 3,
+   "selections": 2,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.extrude_region_move": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "polygon",
+   "geometry": {
+    "deviation_max": 1.3877787807814457e-17,
+    "deviation_p95": 4.336808689942018e-19,
+    "volume_error": 0.0,
+    "iou": 1.0,
+    "sym_diff": 0.0
+   }
+  },
+  "V38_Welle": {
+   "operations": 4,
+   "selections": 1,
+   "operator_kinds": {
+    "transform.resize": 1,
+    "transform.translate": 1,
+    "mesh.primitive_cylinder_add": 1,
+    "mesh.intersect_boolean": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "segment",
+   "geometry": {
+    "deviation_max": 3.933179450030089e-05,
+    "deviation_p95": 3.368321833777547e-05,
+    "volume_error": -0.0008678043987835944,
+    "iou": 0.99940234791889,
+    "sym_diff": 0.0005976520811099253
+   }
+  }
+ }
+}

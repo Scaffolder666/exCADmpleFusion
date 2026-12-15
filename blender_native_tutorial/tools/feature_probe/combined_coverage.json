@@ -1,0 +1,1737 @@
+{
+ "note": "P0-A = Boolean decomposition benchmark v14; P0-B = feature-based Extrude, holdout run 2026-12-15. Names and grades only. Grade thresholds are the same for both: exact dev<=0.5% & |vol|<=1%, close dev<=3% & |vol|<=5%. Read-only analysis of existing results.",
+ "denominator": 132,
+ "sources": {
+  "real": 97,
+  "v8": 28,
+  "spider": 7
+ },
+ "p0a_sources": {
+  "real/spider": "v14/<set>/results.json",
+  "v8": "v14_v8.log (run died; V34, V38, V40 not run)"
+ },
+ "p0a_grade_counts": {
+  "close": 3,
+  "exact": 46,
+  "wrong": 27,
+  "failed": 53,
+  "not run": 3
+ },
+ "p0b_grade_counts": {
+  "exact": 27,
+  "not recognised": 99,
+  "wrong": 3,
+  "close": 3
+ },
+ "q1_exact": {
+  "P0-B only": 5,
+  "P0-A only": 24,
+  "both": 22,
+  "either": 51,
+  "neither": 81,
+  "P0-B total": 27,
+  "P0-A total": 46
+ },
+ "q2_exact_or_close": {
+  "P0-B only": 5,
+  "P0-A only": 24,
+  "both": 25,
+  "either": 54,
+  "neither": 78,
+  "P0-B total": 30,
+  "P0-A total": 49
+ },
+ "q3_p0b_unrecognised": {
+  "n": 99,
+  "p0a_grades": {
+   "exact": 22,
+   "wrong": 21,
+   "failed": 52,
+   "close": 2,
+   "not run": 2
+  },
+  "neither_exact_or_close": {
+   "n": 75,
+   "by_reason": {
+    "stepped slabs": 15,
+    "not single-direction extrude": 51,
+    "section with holes": 8,
+    "outline not recognised": 1
+   },
+   "by_source": {
+    "real": 45,
+    "v8": 23,
+    "spider": 7
+   },
+   "by_reason_and_source": {
+    "stepped slabs | real": 14,
+    "not single-direction extrude | real": 22,
+    "section with holes | real": 8,
+    "outline not recognised | real": 1,
+    "not single-direction extrude | v8": 22,
+    "stepped slabs | v8": 1,
+    "not single-direction extrude | spider": 7
+   },
+   "of_which_p0a_not_run": [
+    "V34_Kegelrad1",
+    "V40_Kurvenscheibe"
+   ],
+   "p0a_grades": {
+    "wrong": 21,
+    "failed": 52,
+    "not run": 2
+   }
+  },
+  "p0a_rescues": [
+   {
+    "part": "R_116762_7f2aee8d_0000",
+    "p0a": "exact",
+    "p0b_reject_reason": "section with holes"
+   },
+   {
+    "part": "R_143293_fc5b0ff7_0025",
+    "p0a": "exact",
+    "p0b_reject_reason": "section with holes"
+   },
+   {
+    "part": "R_148051_a453e5db_0000",
+    "p0a": "exact",
+    "p0b_reject_reason": "section with holes"
+   },
+   {
+    "part": "R_21822_7d3db422_0007",
+    "p0a": "exact",
+    "p0b_reject_reason": "not single-direction extrude"
+   },
+   {
+    "part": "R_31277_b1263495_0005",
+    "p0a": "exact",
+    "p0b_reject_reason": "section with holes"
+   },
+   {
+    "part": "R_36920_08b32825_0000",
+    "p0a": "close",
+    "p0b_reject_reason": "not single-direction extrude"
+   },
+   {
+    "part": "R_42429_df14cc7f_0000",
+    "p0a": "exact",
+    "p0b_reject_reason": "section with holes"
+   },
+   {
+    "part": "R_45422_51de0379_0000",
+    "p0a": "exact",
+    "p0b_reject_reason": "section with holes"
+   },
+   {
+    "part": "R_89527_b3bf425d_0004",
+    "p0a": "exact",
+    "p0b_reject_reason": "not single-direction extrude"
+   },
+   {
+    "part": "S_111312_e9878692_3",
+    "p0a": "exact",
+    "p0b_reject_reason": "stepped slabs"
+   },
+   {
+    "part": "S_119123_d94de948_1",
+    "p0a": "exact",
+    "p0b_reject_reason": "stepped slabs"
+   },
+   {
+    "part": "S_137741_b68ce9e8_4",
+    "p0a": "exact",
+    "p0b_reject_reason": "section with holes"
+   },
+   {
+    "part": "S_22085_e039a7d3_14",
+    "p0a": "exact",
+    "p0b_reject_reason": "section with holes"
+   },
+   {
+    "part": "S_23226_8d1b5098_4",
+    "p0a": "exact",
+    "p0b_reject_reason": "not single-direction extrude"
+   },
+   {
+    "part": "S_24476_568e9ca0_13",
+    "p0a": "exact",
+    "p0b_reject_reason": "section with holes"
+   },
+   {
+    "part": "S_40513_89770261_6",
+    "p0a": "exact",
+    "p0b_reject_reason": "section with holes"
+   },
+   {
+    "part": "S_45007_990d2758_8",
+    "p0a": "exact",
+    "p0b_reject_reason": "not single-direction extrude"
+   },
+   {
+    "part": "S_56924_9c70a720_1",
+    "p0a": "close",
+    "p0b_reject_reason": "not single-direction extrude"
+   },
+   {
+    "part": "S_73771_4ffed6d1_6",
+    "p0a": "exact",
+    "p0b_reject_reason": "section with holes"
+   },
+   {
+    "part": "S_83592_9a79eba3_1",
+    "p0a": "exact",
+    "p0b_reject_reason": "section with holes"
+   },
+   {
+    "part": "V05_rohr1",
+    "p0a": "exact",
+    "p0b_reject_reason": "section with holes"
+   },
+   {
+    "part": "V06_rohr2",
+    "p0a": "exact",
+    "p0b_reject_reason": "section with holes"
+   },
+   {
+    "part": "V19_wellenstumpf",
+    "p0a": "exact",
+    "p0b_reject_reason": "stepped slabs"
+   },
+   {
+    "part": "V25_nockenwelle",
+    "p0a": "exact",
+    "p0b_reject_reason": "not single-direction extrude"
+   }
+  ],
+  "all_unrecognised_by_reason": {
+   "section with holes": 22,
+   "stepped slabs": 18,
+   "not single-direction extrude": 58,
+   "outline not recognised": 1
+  }
+ },
+ "q4_recognised_cross_table": {
+  "P0-B exact / P0-A close": 1,
+  "P0-B exact / P0-A exact": 22,
+  "P0-B exact / P0-A failed": 1,
+  "P0-B wrong / P0-A wrong": 3,
+  "P0-B exact / P0-A wrong": 3,
+  "P0-B close / P0-A exact": 2,
+  "P0-B close / P0-A not run": 1
+ },
+ "q4_disagreements": [
+  {
+   "part": "R_102293_5d04e48d_0000",
+   "p0b": "exact",
+   "p0b_recogniser": "trace",
+   "p0a": "close"
+  },
+  {
+   "part": "R_30384_95e72fc2_0000",
+   "p0b": "exact",
+   "p0b_recogniser": "trace",
+   "p0a": "failed"
+  },
+  {
+   "part": "R_56458_c027ed41_0004",
+   "p0b": "exact",
+   "p0b_recogniser": "trace",
+   "p0a": "wrong"
+  },
+  {
+   "part": "S_133472_33ff6773_1",
+   "p0b": "close",
+   "p0b_recogniser": "segment",
+   "p0a": "exact"
+  },
+  {
+   "part": "S_48220_87941c4e_25",
+   "p0b": "exact",
+   "p0b_recogniser": "trace",
+   "p0a": "wrong"
+  },
+  {
+   "part": "S_51432_5a098ae6_4",
+   "p0b": "close",
+   "p0b_recogniser": "segment",
+   "p0a": "exact"
+  },
+  {
+   "part": "S_55574_19c6c72e_1",
+   "p0b": "exact",
+   "p0b_recogniser": "trace",
+   "p0a": "wrong"
+  },
+  {
+   "part": "V38_Welle",
+   "p0b": "close",
+   "p0b_recogniser": "segment",
+   "p0a": "not run"
+  }
+ ],
+ "data_gaps": [
+  "V34_Kegelrad1",
+  "V38_Welle",
+  "V40_Kurvenscheibe"
+ ],
+ "data_gap_notes": {
+  "V34_Kegelrad1, V38_Welle, V40_Kurvenscheibe": "not in v14 (V8 run died). Older runs, NOT used: v13_v8.log V34 failed (>80 ops), V38 exact, V40 failed (>80 ops).",
+  "p0a_uncapped_rerun": "nocap/ reruns turned some capped failures into wrong, none into exact/close; counts use v14 only.",
+  "source_split": "real/parts holds 100 STEP files; minus 3 dev parts = 97 real. bench_v8 holds 29; minus V27 = 28 v8. 97 + 28 + 7 = 132 (the brief said 96 + 29)."
+ },
+ "parts": [
+  {
+   "part": "R_102293_5d04e48d_0000",
+   "source": "real",
+   "p0a": "close",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "exact",
+   "p0b_recogniser": "trace",
+   "p0b_reject_reason": null
+  },
+  {
+   "part": "R_109761_213822a2_0000",
+   "source": "real",
+   "p0a": "exact",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "exact",
+   "p0b_recogniser": "segment",
+   "p0b_reject_reason": null
+  },
+  {
+   "part": "R_116762_7f2aee8d_0000",
+   "source": "real",
+   "p0a": "exact",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "section with holes"
+  },
+  {
+   "part": "R_136804_72e9823d_0000",
+   "source": "real",
+   "p0a": "wrong",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "stepped slabs"
+  },
+  {
+   "part": "R_137189_cdfeb18a_0000",
+   "source": "real",
+   "p0a": "exact",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "exact",
+   "p0b_recogniser": "segment",
+   "p0b_reject_reason": null
+  },
+  {
+   "part": "R_139155_1a724258_0000",
+   "source": "real",
+   "p0a": "failed",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": "over 80-operation cap",
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "R_139391_fd077f5c_0000",
+   "source": "real",
+   "p0a": "failed",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "section with holes"
+  },
+  {
+   "part": "R_142074_34e02b6d_0000",
+   "source": "real",
+   "p0a": "exact",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "exact",
+   "p0b_recogniser": "polygon",
+   "p0b_reject_reason": null
+  },
+  {
+   "part": "R_143293_fc5b0ff7_0025",
+   "source": "real",
+   "p0a": "exact",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "section with holes"
+  },
+  {
+   "part": "R_145985_e6210d7a_0000",
+   "source": "real",
+   "p0a": "wrong",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "R_148051_a453e5db_0000",
+   "source": "real",
+   "p0a": "exact",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "section with holes"
+  },
+  {
+   "part": "R_21822_7d3db422_0007",
+   "source": "real",
+   "p0a": "exact",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "R_25168_05818e21_0003",
+   "source": "real",
+   "p0a": "failed",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "R_26566_3009b7a9_0001",
+   "source": "real",
+   "p0a": "exact",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "exact",
+   "p0b_recogniser": "segment",
+   "p0b_reject_reason": null
+  },
+  {
+   "part": "R_30384_95e72fc2_0000",
+   "source": "real",
+   "p0a": "failed",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": "over 80-operation cap",
+   "p0a_uncapped_rerun": null,
+   "p0b": "exact",
+   "p0b_recogniser": "trace",
+   "p0b_reject_reason": null
+  },
+  {
+   "part": "R_31277_b1263495_0005",
+   "source": "real",
+   "p0a": "exact",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "section with holes"
+  },
+  {
+   "part": "R_36920_08b32825_0000",
+   "source": "real",
+   "p0a": "close",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "R_37619_ae810a8d_0004",
+   "source": "real",
+   "p0a": "failed",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": "over 80-operation cap",
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "section with holes"
+  },
+  {
+   "part": "R_40074_4615c9d1_0011",
+   "source": "real",
+   "p0a": "exact",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "exact",
+   "p0b_recogniser": "segment",
+   "p0b_reject_reason": null
+  },
+  {
+   "part": "R_40705_5ff43505_0017",
+   "source": "real",
+   "p0a": "failed",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": "over 80-operation cap",
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "stepped slabs"
+  },
+  {
+   "part": "R_41010_212b5129_0012",
+   "source": "real",
+   "p0a": "wrong",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "section with holes"
+  },
+  {
+   "part": "R_41737_b6724677_0000",
+   "source": "real",
+   "p0a": "failed",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "section with holes"
+  },
+  {
+   "part": "R_41902_43d78d0f_0013",
+   "source": "real",
+   "p0a": "failed",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": "over 80-operation cap",
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "R_42429_df14cc7f_0000",
+   "source": "real",
+   "p0a": "exact",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "section with holes"
+  },
+  {
+   "part": "R_43928_6ca53538_0022",
+   "source": "real",
+   "p0a": "failed",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": "over 80-operation cap",
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "stepped slabs"
+  },
+  {
+   "part": "R_44399_86308373_0000",
+   "source": "real",
+   "p0a": "wrong",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "stepped slabs"
+  },
+  {
+   "part": "R_45422_51de0379_0000",
+   "source": "real",
+   "p0a": "exact",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "section with holes"
+  },
+  {
+   "part": "R_50777_2934de55_0017",
+   "source": "real",
+   "p0a": "exact",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "exact",
+   "p0b_recogniser": "segment",
+   "p0b_reject_reason": null
+  },
+  {
+   "part": "R_53072_60d8a39b_0003",
+   "source": "real",
+   "p0a": "wrong",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "stepped slabs"
+  },
+  {
+   "part": "R_53216_2857e8ac_0004",
+   "source": "real",
+   "p0a": "failed",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": "over 80-operation cap",
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "R_55473_64d24a1b_0000",
+   "source": "real",
+   "p0a": "wrong",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "wrong",
+   "p0b_recogniser": "strip",
+   "p0b_reject_reason": null
+  },
+  {
+   "part": "R_56016_7af50dfa_0000",
+   "source": "real",
+   "p0a": "exact",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "exact",
+   "p0b_recogniser": "polygon",
+   "p0b_reject_reason": null
+  },
+  {
+   "part": "R_56458_c027ed41_0004",
+   "source": "real",
+   "p0a": "wrong",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "exact",
+   "p0b_recogniser": "trace",
+   "p0b_reject_reason": null
+  },
+  {
+   "part": "R_77782_3a7b7a3e_0000",
+   "source": "real",
+   "p0a": "failed",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": "over 80-operation cap",
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "stepped slabs"
+  },
+  {
+   "part": "R_78422_3d6c0e4e_0004",
+   "source": "real",
+   "p0a": "exact",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "exact",
+   "p0b_recogniser": "polygon",
+   "p0b_reject_reason": null
+  },
+  {
+   "part": "R_82614_a8ef3280_0000",
+   "source": "real",
+   "p0a": "wrong",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "stepped slabs"
+  },
+  {
+   "part": "R_88056_e0bff7c9_0000",
+   "source": "real",
+   "p0a": "exact",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "exact",
+   "p0b_recogniser": "polygon",
+   "p0b_reject_reason": null
+  },
+  {
+   "part": "R_89527_b3bf425d_0004",
+   "source": "real",
+   "p0a": "exact",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "S_104641_2cd02839_20",
+   "source": "real",
+   "p0a": "exact",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "exact",
+   "p0b_recogniser": "polygon",
+   "p0b_reject_reason": null
+  },
+  {
+   "part": "S_111312_e9878692_3",
+   "source": "real",
+   "p0a": "exact",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "stepped slabs"
+  },
+  {
+   "part": "S_115018_630111f5_23",
+   "source": "real",
+   "p0a": "failed",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": "over 80-operation cap",
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "S_119123_d94de948_1",
+   "source": "real",
+   "p0a": "exact",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "stepped slabs"
+  },
+  {
+   "part": "S_133472_33ff6773_1",
+   "source": "real",
+   "p0a": "exact",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "close",
+   "p0b_recogniser": "segment",
+   "p0b_reject_reason": null
+  },
+  {
+   "part": "S_135934_d2f6bb2e_30",
+   "source": "real",
+   "p0a": "failed",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": "over 80-operation cap",
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "S_136804_5d0ceaa5_1",
+   "source": "real",
+   "p0a": "wrong",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "stepped slabs"
+  },
+  {
+   "part": "S_137741_b68ce9e8_4",
+   "source": "real",
+   "p0a": "exact",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "section with holes"
+  },
+  {
+   "part": "S_139547_3f120e8d_1",
+   "source": "real",
+   "p0a": "exact",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "exact",
+   "p0b_recogniser": "polygon",
+   "p0b_reject_reason": null
+  },
+  {
+   "part": "S_20959_d4905d19_7",
+   "source": "real",
+   "p0a": "wrong",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "section with holes"
+  },
+  {
+   "part": "S_21232_dae006f4_14",
+   "source": "real",
+   "p0a": "failed",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "S_21900_760d2078_3",
+   "source": "real",
+   "p0a": "exact",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "exact",
+   "p0b_recogniser": "polygon",
+   "p0b_reject_reason": null
+  },
+  {
+   "part": "S_22085_e039a7d3_14",
+   "source": "real",
+   "p0a": "exact",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "section with holes"
+  },
+  {
+   "part": "S_23018_63087a41_35",
+   "source": "real",
+   "p0a": "exact",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "exact",
+   "p0b_recogniser": "segment",
+   "p0b_reject_reason": null
+  },
+  {
+   "part": "S_23226_8d1b5098_4",
+   "source": "real",
+   "p0a": "exact",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "S_23252_ef165bed_5",
+   "source": "real",
+   "p0a": "exact",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "exact",
+   "p0b_recogniser": "segment",
+   "p0b_reject_reason": null
+  },
+  {
+   "part": "S_23581_fc753ff8_2",
+   "source": "real",
+   "p0a": "wrong",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "S_24476_568e9ca0_13",
+   "source": "real",
+   "p0a": "exact",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "section with holes"
+  },
+  {
+   "part": "S_25284_3364996e_0",
+   "source": "real",
+   "p0a": "wrong",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "stepped slabs"
+  },
+  {
+   "part": "S_31601_ec207433_7",
+   "source": "real",
+   "p0a": "exact",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "exact",
+   "p0b_recogniser": "segment",
+   "p0b_reject_reason": null
+  },
+  {
+   "part": "S_35149_f50fea8a_0",
+   "source": "real",
+   "p0a": "wrong",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "section with holes"
+  },
+  {
+   "part": "S_35166_562b126c_7",
+   "source": "real",
+   "p0a": "exact",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "exact",
+   "p0b_recogniser": "segment",
+   "p0b_reject_reason": null
+  },
+  {
+   "part": "S_36060_1b3a7fba_3",
+   "source": "real",
+   "p0a": "exact",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "exact",
+   "p0b_recogniser": "segment",
+   "p0b_reject_reason": null
+  },
+  {
+   "part": "S_36088_1ea9c8a9_1",
+   "source": "real",
+   "p0a": "wrong",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "stepped slabs"
+  },
+  {
+   "part": "S_39640_1bef7c32_4",
+   "source": "real",
+   "p0a": "wrong",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "stepped slabs"
+  },
+  {
+   "part": "S_40513_89770261_6",
+   "source": "real",
+   "p0a": "exact",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "section with holes"
+  },
+  {
+   "part": "S_41010_212b5129_4",
+   "source": "real",
+   "p0a": "failed",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": "over 80-operation cap",
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "section with holes"
+  },
+  {
+   "part": "S_41303_bd1def52_6",
+   "source": "real",
+   "p0a": "wrong",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "stepped slabs"
+  },
+  {
+   "part": "S_43014_63ee254d_5",
+   "source": "real",
+   "p0a": "exact",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "exact",
+   "p0b_recogniser": "trace",
+   "p0b_reject_reason": null
+  },
+  {
+   "part": "S_43529_4804941b_4",
+   "source": "real",
+   "p0a": "failed",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": "over 80-operation cap",
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "S_44534_94fdcce0_10",
+   "source": "real",
+   "p0a": "exact",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "exact",
+   "p0b_recogniser": "segment",
+   "p0b_reject_reason": null
+  },
+  {
+   "part": "S_45007_990d2758_8",
+   "source": "real",
+   "p0a": "exact",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "S_45116_b6b50a43_0",
+   "source": "real",
+   "p0a": "failed",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "S_48220_87941c4e_111",
+   "source": "real",
+   "p0a": "wrong",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "wrong",
+   "p0b_recogniser": "trace",
+   "p0b_reject_reason": null
+  },
+  {
+   "part": "S_48220_87941c4e_25",
+   "source": "real",
+   "p0a": "wrong",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "exact",
+   "p0b_recogniser": "trace",
+   "p0b_reject_reason": null
+  },
+  {
+   "part": "S_48724_70685a9d_3",
+   "source": "real",
+   "p0a": "failed",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "S_49218_e04c713b_62",
+   "source": "real",
+   "p0a": "failed",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": "over 80-operation cap",
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "S_49694_ffdd43fe_2",
+   "source": "real",
+   "p0a": "wrong",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "S_50024_1d529bf5_13",
+   "source": "real",
+   "p0a": "exact",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "exact",
+   "p0b_recogniser": "polygon",
+   "p0b_reject_reason": null
+  },
+  {
+   "part": "S_51018_7d2bc9bc_14",
+   "source": "real",
+   "p0a": "failed",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "S_51432_5a098ae6_4",
+   "source": "real",
+   "p0a": "exact",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "close",
+   "p0b_recogniser": "segment",
+   "p0b_reject_reason": null
+  },
+  {
+   "part": "S_51602_42da13f0_16",
+   "source": "real",
+   "p0a": "failed",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": "over 80-operation cap",
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "S_51877_0032e502_3",
+   "source": "real",
+   "p0a": "wrong",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "wrong",
+   "p0b_recogniser": "trace",
+   "p0b_reject_reason": null
+  },
+  {
+   "part": "S_52218_ea2d6bc8_2",
+   "source": "real",
+   "p0a": "failed",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": "over 80-operation cap",
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "stepped slabs"
+  },
+  {
+   "part": "S_52890_2933fcec_2",
+   "source": "real",
+   "p0a": "failed",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": "over 80-operation cap",
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "S_52890_7ae554d9_21",
+   "source": "real",
+   "p0a": "failed",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": "over 80-operation cap",
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "S_52972_6e5a5ada_18",
+   "source": "real",
+   "p0a": "failed",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": "over 80-operation cap",
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "outline not recognised"
+  },
+  {
+   "part": "S_55300_b9675d43_1",
+   "source": "real",
+   "p0a": "exact",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "exact",
+   "p0b_recogniser": "segment",
+   "p0b_reject_reason": null
+  },
+  {
+   "part": "S_55574_19c6c72e_1",
+   "source": "real",
+   "p0a": "wrong",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "exact",
+   "p0b_recogniser": "trace",
+   "p0b_reject_reason": null
+  },
+  {
+   "part": "S_56042_cb0d3907_2",
+   "source": "real",
+   "p0a": "wrong",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "S_56459_7b640aed_1",
+   "source": "real",
+   "p0a": "exact",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "exact",
+   "p0b_recogniser": "polygon",
+   "p0b_reject_reason": null
+  },
+  {
+   "part": "S_56924_9c70a720_1",
+   "source": "real",
+   "p0a": "close",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "S_63700_2159c085_0",
+   "source": "real",
+   "p0a": "failed",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": "over 80-operation cap",
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "S_68928_0d4e4a2e_14",
+   "source": "real",
+   "p0a": "failed",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": "over 80-operation cap",
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "section with holes"
+  },
+  {
+   "part": "S_73771_4ffed6d1_6",
+   "source": "real",
+   "p0a": "exact",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "section with holes"
+  },
+  {
+   "part": "S_75382_1b589ea9_3",
+   "source": "real",
+   "p0a": "failed",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "stepped slabs"
+  },
+  {
+   "part": "S_82285_e7a738e7_3",
+   "source": "real",
+   "p0a": "failed",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "S_83592_9a79eba3_1",
+   "source": "real",
+   "p0a": "exact",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "section with holes"
+  },
+  {
+   "part": "S_95434_e1d5affd_3",
+   "source": "real",
+   "p0a": "failed",
+   "p0a_from": "v14/real/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "V01_block",
+   "source": "v8",
+   "p0a": "failed",
+   "p0a_from": "v14_v8.log",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "V02_vergaser",
+   "source": "v8",
+   "p0a": "failed",
+   "p0a_from": "v14_v8.log",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "V03_zylinderkopf",
+   "source": "v8",
+   "p0a": "failed",
+   "p0a_from": "v14_v8.log",
+   "p0a_note": "over 80-operation cap",
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "V04_zylinderkopf2",
+   "source": "v8",
+   "p0a": "failed",
+   "p0a_from": "v14_v8.log",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "V05_rohr1",
+   "source": "v8",
+   "p0a": "exact",
+   "p0a_from": "v14_v8.log",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "section with holes"
+  },
+  {
+   "part": "V06_rohr2",
+   "source": "v8",
+   "p0a": "exact",
+   "p0a_from": "v14_v8.log",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "section with holes"
+  },
+  {
+   "part": "V07_kr_mmer1",
+   "source": "v8",
+   "p0a": "failed",
+   "p0a_from": "v14_v8.log",
+   "p0a_note": "over 80-operation cap",
+   "p0a_uncapped_rerun": "wrong",
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "V08_kr_mmer2",
+   "source": "v8",
+   "p0a": "failed",
+   "p0a_from": "v14_v8.log",
+   "p0a_note": "over 80-operation cap",
+   "p0a_uncapped_rerun": "wrong",
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "V09_Y_st_ck4",
+   "source": "v8",
+   "p0a": "failed",
+   "p0a_from": "v14_v8.log",
+   "p0a_note": "over 80-operation cap",
+   "p0a_uncapped_rerun": "failed",
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "V10_kr_mmer5",
+   "source": "v8",
+   "p0a": "wrong",
+   "p0a_from": "v14_v8.log",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "V11_Y_st_ck2",
+   "source": "v8",
+   "p0a": "failed",
+   "p0a_from": "v14_v8.log",
+   "p0a_note": "over 80-operation cap",
+   "p0a_uncapped_rerun": "failed",
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "V12_Y_st_ck",
+   "source": "v8",
+   "p0a": "failed",
+   "p0a_from": "v14_v8.log",
+   "p0a_note": "over 80-operation cap",
+   "p0a_uncapped_rerun": "failed",
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "V13_kr_mmer4",
+   "source": "v8",
+   "p0a": "failed",
+   "p0a_from": "v14_v8.log",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "V14_endrohr",
+   "source": "v8",
+   "p0a": "failed",
+   "p0a_from": "v14_v8.log",
+   "p0a_note": "over 80-operation cap",
+   "p0a_uncapped_rerun": "wrong",
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "V15_kr_mmer2_1",
+   "source": "v8",
+   "p0a": "failed",
+   "p0a_from": "v14_v8.log",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "V16_Y_st_ck3",
+   "source": "v8",
+   "p0a": "failed",
+   "p0a_from": "v14_v8.log",
+   "p0a_note": "over 80-operation cap",
+   "p0a_uncapped_rerun": "wrong",
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "V18_rotor",
+   "source": "v8",
+   "p0a": "failed",
+   "p0a_from": "v14_v8.log",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "V19_wellenstumpf",
+   "source": "v8",
+   "p0a": "exact",
+   "p0a_from": "v14_v8.log",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "stepped slabs"
+  },
+  {
+   "part": "V20_kolben",
+   "source": "v8",
+   "p0a": "failed",
+   "p0a_from": "v14_v8.log",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "V21_kolben_bolzen",
+   "source": "v8",
+   "p0a": "wrong",
+   "p0a_from": "v14_v8.log",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "V22_kurbelwelle",
+   "source": "v8",
+   "p0a": "failed",
+   "p0a_from": "v14_v8.log",
+   "p0a_note": "over 80-operation cap",
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "V23_pleuel",
+   "source": "v8",
+   "p0a": "failed",
+   "p0a_from": "v14_v8.log",
+   "p0a_note": "over 80-operation cap",
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "V24_ventil",
+   "source": "v8",
+   "p0a": "wrong",
+   "p0a_from": "v14_v8.log",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "V25_nockenwelle",
+   "source": "v8",
+   "p0a": "exact",
+   "p0a_from": "v14_v8.log",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "V28_Stirnzahnrad2",
+   "source": "v8",
+   "p0a": "wrong",
+   "p0a_from": "v14_v8.log",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "stepped slabs"
+  },
+  {
+   "part": "V34_Kegelrad1",
+   "source": "v8",
+   "p0a": "not run",
+   "p0a_from": null,
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "V38_Welle",
+   "source": "v8",
+   "p0a": "not run",
+   "p0a_from": null,
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "close",
+   "p0b_recogniser": "segment",
+   "p0b_reject_reason": null
+  },
+  {
+   "part": "V40_Kurvenscheibe",
+   "source": "v8",
+   "p0a": "not run",
+   "p0a_from": null,
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "SP01_body",
+   "source": "spider",
+   "p0a": "failed",
+   "p0a_from": "v14/spider/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "SP02_MG90_ldb_v2",
+   "source": "spider",
+   "p0a": "failed",
+   "p0a_from": "v14/spider/results.json",
+   "p0a_note": "over 80-operation cap",
+   "p0a_uncapped_rerun": "wrong",
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "SP03_thigh",
+   "source": "spider",
+   "p0a": "failed",
+   "p0a_from": "v14/spider/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "SP04_foot",
+   "source": "spider",
+   "p0a": "failed",
+   "p0a_from": "v14/spider/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "SP05_corno_9g_singolo",
+   "source": "spider",
+   "p0a": "failed",
+   "p0a_from": "v14/spider/results.json",
+   "p0a_note": "over 80-operation cap",
+   "p0a_uncapped_rerun": "failed",
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "SP18_batteria",
+   "source": "spider",
+   "p0a": "failed",
+   "p0a_from": "v14/spider/results.json",
+   "p0a_note": "over 80-operation cap",
+   "p0a_uncapped_rerun": "wrong",
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  },
+  {
+   "part": "SP19_piano_micro_forato",
+   "source": "spider",
+   "p0a": "wrong",
+   "p0a_from": "v14/spider/results.json",
+   "p0a_note": null,
+   "p0a_uncapped_rerun": null,
+   "p0b": "not recognised",
+   "p0b_recogniser": null,
+   "p0b_reject_reason": "not single-direction extrude"
+  }
+ ]
+}

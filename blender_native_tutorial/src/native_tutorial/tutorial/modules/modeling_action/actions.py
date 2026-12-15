@@ -201,6 +201,21 @@ def sub_actions(step,mm=None):
         return out
     if op=='mesh.spin':
         return _spin_actions(a,mm)
+    if op=='mesh.remove_doubles':
+        return [{'key':'merge_near','keycap':'M','label':'Mesh  ▸  Merge  ▸  By Distance','anchor':'Mesh',
+                 'say':('Some points now lie exactly on top of each other, for example where a whole turn comes back to where it started '
+                        'or meets the axis. With everything selected, I open the Mesh menu, go to Merge and pick By Distance: '
+                        'points that sit together become one, so the surface is closed.'),
+                 'again':'Mesh menu, Merge, By Distance.',
+                 'you':'With everything selected, open the Mesh menu, then Merge, then By Distance.',
+                 'check':{'type':'last_op','id':'MESH_OT_remove_doubles'}}]
+    if op=='mesh.normals_make_consistent':
+        return [{'key':'recalc','keycap':'Shift+N','label':'Mesh  ▸  Normals  ▸  Recalculate Outside','anchor':'Mesh',
+                 'say':('Every face has an outside. Faces we close by hand can end up facing inward, which makes the solid inside out. '
+                        'With everything selected, I open the Mesh menu, go to Normals and pick Recalculate Outside: every face now points outward.'),
+                 'again':'Mesh menu, Normals, Recalculate Outside.',
+                 'you':'With everything selected, open the Mesh menu, then Normals, then Recalculate Outside.',
+                 'check':{'type':'last_op','id':'MESH_OT_normals_make_consistent','inside':bool(a.get('inside',False))}}]
     if op=='mesh.duplicate_move':
         out.append({'key':'duplicate','keycap':'Shift+D','label':'Mesh  ▸  Duplicate  ▸  right-click','anchor':None,
                     'say':'I make a copy of the selected part. The copy follows the mouse; a right-click leaves it exactly on top of the original, ready to move.',
@@ -250,7 +265,17 @@ def _spin_actions(a,mm):
     where=[('Center X',_num(c[0])),('Y',_num(c[1])),('Z',_num(c[2])),('Axis X',_num(ax[0])),('Y',_num(ax[1])),('Z',_num(ax[2]))]
     turn=[('Angle',shown),('Steps',str(steps))]
     seen='anticlockwise' if deg<0 else 'clockwise'      # about +Z seen from above (measured: a positive angle turns clockwise)
-    off=math.hypot(c[0],c[1])
+    k=max(range(3),key=lambda i:abs(ax[i]))
+    pin={2:'straight up, so Z is 1 and X and Y are 0',
+         1:'pointing straight back, away from you in the front view, so Y is 1 and X and Z are 0',
+         0:'pointing to the right, so X is 1 and Y and Z are 0'}[k] if ax[k]>0 and sum(abs(x) for x in ax)-abs(ax[k])<1e-9 else 'as shown'
+    view='above'
+    if k!=2 or ax[2]<0:
+        # Seen from the tip of the axis a positive angle turns clockwise;
+        # the front view looks at the tip of -Y, the right view at +X.
+        if (ax[k]<0)!=(k==1):seen='clockwise' if seen=='anticlockwise' else 'anticlockwise'
+        view={1:'the front',0:'the right',2:'above'}[k]
+    off=math.sqrt(sum(c[i]*c[i] for i in range(3) if i!=k))
     out=[{'key':'spin','keycap':'Alt+E','label':'Mesh  ▸  Extrude  ▸  Spin','anchor':'Mesh',
           'say':('Spin turns the selected points or edges around a pin and keeps what they sweep, like a compass drawing an arc. '
                  'I open the Mesh menu, go to Extrude and pick Spin. Blender first does a whole turn; we set the real numbers next.'),
@@ -260,12 +285,12 @@ def _spin_actions(a,mm):
          {'key':'spin_where','keycap':'F9','fields':where,'label':'Adjust panel  ▸  '+_fields_text(where),'anchor':REDO_ANCHOR,
           'say':('First, where it turns. In the panel at the bottom left, Center is the point it turns around'
                  +(f', the middle of this arc, {_mm(off,mm)} from the centre of the part' if mm and off>1e-6 else '')
-                 +'; Axis is the direction of the pin: straight up, so Z is 1 and X and Y are 0.'),
+                 +'; Axis is the direction of the pin: '+pin+'.'),
           'again':'Center '+', '.join(v for _,v in where[:3])+'; Axis '+', '.join(v for _,v in where[3:])+'.',
           'you':'Open the panel at the bottom left and set '+_fields_text(where).replace('  ·  ',', ')+'.',
           'check':{'type':'last_op','id':SPIN_OP,'center':c,'axis':ax}},
          {'key':'spin_turn','keycap':'F9','fields':turn,'label':'Adjust panel  ▸  '+_fields_text(turn),'anchor':REDO_ANCHOR,
-          'say':(f'Then how far. Angle {shown} turns it {format(abs(deg),".3g")}°, {seen} seen from above'
+          'say':(f'Then how far. Angle {shown} turns it {format(abs(deg),".3g")}°, {seen} seen from {view}'
                  +('; the minus sign is what makes it go anticlockwise. ' if deg<0 else '. ')
                  +f'Steps {steps} is how many pieces the turn is cut into: more steps, a smoother curve.'),
           'again':f'Angle {shown}, Steps {steps}.',
@@ -291,6 +316,7 @@ def last_op_matches(spec,op,teacher_span):
     if 'angle' in spec and abs(float(op.get('angle',0))-float(spec['angle']))>math.radians(1):return False
     if 'steps' in spec and int(op.get('steps',-1))!=int(spec['steps']):return False
     if 'dupli' in spec and bool(op.get('dupli'))!=bool(spec['dupli']):return False
+    if 'inside' in spec and bool(op.get('inside'))!=bool(spec['inside']):return False
     if 'center' in spec:
         got=list(op.get('center') or ())
         if len(got)!=3 or any(abs(float(x)-float(y))>TOL_SPAN*teacher_span+1e-6 for x,y in zip(got,spec['center'])):return False
@@ -381,7 +407,7 @@ def pair_groups(subs):
     if 'boolean' in keys and 'scale_x' in keys:
         setup=[k for k in keys if k!='boolean']
         return [tuple(setup),('boolean',)]
-    first=[k for k in keys if k in ('add','duplicate','boolean','spin')]
+    first=[k for k in keys if k in ('add','duplicate','boolean','spin','recalc','merge_near')]
     rest=[k for k in keys if k not in first]
     return [tuple(g) for g in (first,rest) if g]
 

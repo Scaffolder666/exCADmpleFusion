@@ -884,7 +884,7 @@ Regression tests run / outcomes:
   - 33 recognised (25 %); 99 outside stage 1 (58 not one extrude, 22 holes, 18 stepped, 1 outline not recognised).
   - Of the 33 (both solvers): 27 exact, 3 close (thin rods: absolute arc tolerance), 3 wrong (2 traces inside-out although the shape is right, IoU ≥ 0.998; strip wrong on its only part).
   - Pattern never fired.
-- GUI playthroughs (Blender 5.3, Xvfb, simulated learner), the four P0-B tutorials rebuilt with the new compiler. V27 ran with the final harness. R_37040, S_141067 and R_56793 ran with the harness before its last change (Spin recorded like a menu click, panel redone from its own mesh copy, selection of the teacher's parts); their rerun with the final harness was still running at commit time:
+- GUI playthroughs (Blender 5.3, Xvfb, simulated learner), the four P0-B tutorials rebuilt with the new compiler. V27 ran with the final harness. R_37040, S_141067 and R_56793 first ran with the harness before its last change (Spin recorded like a menu click, panel redone from its own mesh copy, selection of the teacher's parts); their rerun with the final harness, finished after the commit, gave the same results:
   - R_37040 PASS (5 turns).
   - S_141067 PASS: the lesson ends at the PAIR level, and the learner's finished model passed the auto-check against the result.
   - R_56793 PASS: 34 turns, 0 built turns rejected (stage 1: 30 rejected and a timeout).
@@ -901,3 +901,61 @@ Known limitations:
 - The wire check compares positions, not edge order; a learner's outline with the same points but other connections can pass.
 - The simulated learner reproduces the Adjust panel by re-running Spin from its own copy of the mesh, not through the panel itself.
 - The held-out failures are reported, not fixed, as asked: a general fix for the inside-out traces (Recalculate Outside) and an arc tolerance relative to the radius are proposals awaiting approval.
+
+## Change report: Two general P0-B fixes — face direction and arc segments (2026-12-15)
+
+Request (user): fix the two general problems found by the held-out test (inside-out traced parts; too few segments on thin rods), keep the results from before and after, then go to stage 2. Also check, without implementing, whether the pipeline and the original STEP files keep what a multi-part modeling workflow needs, and compute the combined coverage of P0-A and P0-B.
+
+Target feature IDs: F04 P0-B generator (`feature_recon.py`); F10 tool catalog (verified Blender tools); F16/F15 operation actions and turn checks for the new Recalculate Outside step.
+
+Protected neighboring features:
+- Learner autonomy (F17): the new check reads Blender's record of the learner's last operation and the face winding of the learner's mesh only.
+- Recognition rules: unchanged (same 33 / 132 parts recognised). No rule was added for any particular part.
+- P0-A, P1 lessons and the generation prompt: unchanged. The prompt lists catalog tools generically; no teaching rule changed.
+
+Files changed and why:
+- `generation/feature_recon.py`:
+  - A traced outline is extruded upward and the lesson ends with Recalculate Outside, instead of relying on which way Make Face (F) points the new face.
+  - Arc segments: the allowed bow is the smaller of the old absolute value and 0.1 % of the arc's own radius.
+- `generation/computed_lesson.py`: name, shortcut and how-text for Recalculate Outside.
+- `tutorial/tool_catalog.py` / `tool_catalog.json`:
+  - The verifier's mesh signature includes face directions.
+  - Two test setups were added: one face flipped, and a stacked copy of a face. They let tools that only fix face direction, or only merge vertices, show a change.
+  - Regenerated catalog: 63 tools. Added: `flip_normals`, `normals_make_consistent`, `remove_doubles`, `fill_grid`, `extrude_manifold`, `convex_hull`. None removed, none changed.
+  - The last four came from the stacked setup, which stage 2 needs for Merge by Distance.
+- `modules/modeling_action/actions.py`: Recalculate Outside is one menu action (Mesh ▸ Normals, Shift+N), checked on the learner's own last operation (`inside` off).
+- `runtime/blender_adapter.py`:
+  - The learner signature notices face winding.
+  - A turn made only of face-direction steps passes when the learner's last operation is that tool.
+- `tests/gui_playthrough.py`: the simulated learner does Recalculate Outside.
+- `puree_ui/test_adaptive_turns.py`: `test_recalculate_outside_is_a_menu_action`.
+- `tools/feature_probe/`:
+  - `holdout_results_after_fixes.json` and a before/after table in `HOLDOUT.md`. `holdout_results.json` (before) is kept unchanged.
+  - `COVERAGE.md`, `combined_coverage.json` and `combined_coverage_after_fixes.json`: names and grades only.
+  - `MULTIPART.md`: the multi-part check.
+- `tools/decompose_bench/assembly_tree.py`: read-only assembly structure report.
+
+Regression tests run / outcomes:
+- `python3 -m pytest -q puree_ui tests/test_native_tutorial.py`: 282 passed, 9 skipped, 5 failed. These are the same pre-existing failures: 4 Phone Stand narration tests and the greeting test.
+- Held-out, same 33 recognised parts, both solvers:
+  - Before: 27 exact, 3 close, 3 wrong.
+  - After: 32 exact, 0 close, 1 wrong.
+  - The 2 inside-out traces and the 3 thin rods became exact. The strip part is still wrong.
+  - Operation counts are unchanged.
+- Combined coverage, exact on either method: 51 → 54 of 132.
+- The four development parts were rebuilt and all are still exact.
+- GUI playthroughs (Blender 5.3, Xvfb, simulated learner, extension reinstalled):
+  - R_37040 PASS (5 turns).
+  - S_141067 PASS (final check).
+  - R_56793 PASS (34 turns, including Recalculate Outside).
+  - V27 PASS (4 turns).
+  - 0 tracebacks.
+- The five P1 tutorials, same player: R_21822 PASS (5 turns), R_116762 PASS (4), S_45007 PASS (1), S_119123 PASS (5), R_37040 PASS (6); 0 tracebacks.
+- Stage-2 code (Revolve, next report) was added after these GUI runs; the GUI is rerun there.
+
+Desktop checks remaining:
+- A person finding Mesh ▸ Normals ▸ Recalculate Outside, and the arrow to the Mesh menu, on a real screen.
+
+Known limitations:
+- The face-direction turn trusts Blender's record of the last operation. It does not compare normals with the teacher's.
+- Multi-part workflow: not implemented. The split drops instance placements, tree and instance names, but the original files keep them (MULTIPART.md).

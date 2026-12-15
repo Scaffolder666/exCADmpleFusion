@@ -608,6 +608,34 @@ class SpinGuidanceTests(unittest.TestCase):
         spec={'type':'last_op','id':'MESH_OT_spin'}
         self.assertFalse(OPS['check'](spec,{'sig':1},{'sig':1,'last_op':op},4.))    # the Spin of the step before
         self.assertTrue(OPS['check'](spec,{'sig':1},{'sig':2,'last_op':op},4.))
+    def test_recalculate_outside_is_a_menu_action(self):
+        subs=OPS['sub_actions']({'operator':'mesh.normals_make_consistent','args':{},'frames':[{'vertices':[(0,0,0)],'faces':[]}]})
+        self.assertEqual([s['key'] for s in subs],['recalc']);self.assertEqual(subs[0]['anchor'],'Mesh')
+        op={'id':'MESH_OT_normals_make_consistent','inside':False}
+        self.assertTrue(OPS['check'](subs[0]['check'],{'sig':1},{'sig':1,'last_op':op},4.))   # only face directions change
+        self.assertFalse(OPS['check'](subs[0]['check'],{'sig':1},{'sig':1,'last_op':dict(op,inside=True)},4.))
+        import json
+        cat=json.loads((ROOT/'tutorial'/'tool_catalog.json').read_text(encoding='utf8'))
+        self.assertIn('mesh.normals_make_consistent',cat['tools'])
+    def test_merge_by_distance_is_a_menu_action(self):
+        subs=OPS['sub_actions']({'operator':'mesh.remove_doubles','args':{},'frames':[{'vertices':[(0,0,0)],'faces':[]}]})
+        self.assertEqual([s['key'] for s in subs],['merge_near']);self.assertEqual(subs[0]['anchor'],'Mesh')
+        self.assertIn('By Distance',subs[0]['label'])
+        self.assertTrue(OPS['check'](subs[0]['check'],{'sig':1},{'sig':2,'last_op':{'id':'MESH_OT_remove_doubles'}},4.))
+        self.assertFalse(OPS['check'](subs[0]['check'],{'sig':1},{'sig':2,'last_op':{'id':'MESH_OT_spin'}},4.))
+        import json
+        cat=json.loads((ROOT/'tutorial'/'tool_catalog.json').read_text(encoding='utf8'))
+        self.assertIn('mesh.remove_doubles',cat['tools'])
+    def test_spin_words_follow_its_axis(self):
+        import math
+        def says(axis,angle):
+            subs=OPS['sub_actions']({'operator':'mesh.spin','args':{'angle':angle,'steps':8,'axis':axis,'center':[0,0,0],'dupli':False},
+                                     'frames':[{'vertices':[(1,0,0)],'faces':[]}]})
+            return {s['key']:s['say'] for s in subs}
+        z=says([0,0,1],math.pi/2)                       # unchanged for the usual upright pin
+        self.assertIn('straight up, so Z is 1',z['spin_where']);self.assertIn('clockwise seen from above',z['spin_turn'])
+        y=says([0,1,0],math.pi/2)                       # a section drawn in the front view
+        self.assertIn('Y is 1',y['spin_where']);self.assertIn('anticlockwise seen from the front',y['spin_turn'])
     def test_player_reads_last_operation_only(self):
         src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
         fn=src[src.index('def _learner_last_op'):src.index('def _refresh_op_ref')]

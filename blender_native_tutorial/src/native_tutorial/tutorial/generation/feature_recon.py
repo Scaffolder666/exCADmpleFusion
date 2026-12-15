@@ -41,11 +41,13 @@ FORMAT = 'excadmple.native-ops.v1'
 TARGET_SPAN = 4.0
 ANG = math.radians(.5)
 SAGITTA = .001 * 4.0                # arcs become straight segments bowing at most 0.1 % of the span
+SAGITTA_REL = .001                  # ... and at most 0.1 % of their own radius (thin rods: held-out test 2026-12-15)
 
 
 def segments(r, angle=2 * math.pi):
     """How many straight pieces an arc of radius r (Blender units) needs."""
-    step = 2 * math.acos(max(-1.0, 1 - SAGITTA / max(r, 1e-9)))
+    sag = min(SAGITTA, SAGITTA_REL * r)
+    step = 2 * math.acos(max(-1.0, 1 - sag / max(r, 1e-9)))
     n = max(2, math.ceil(abs(angle) / step))
     return n if angle != 2 * math.pi else max(8, 8 * math.ceil(n / 8))
 
@@ -427,11 +429,10 @@ def pattern(L, edges, F, z0, h):
 
 
 def trace(L, edges, F, z0, h):
-    # Make Face (F) on a drawn outline points its normal away from the object
-    # origin (measured on R_56793: drawn at z<0 it faced down, at z>0 up,
-    # whichever way the outline was drawn). Extrusion must follow the normal or
-    # the solid is inside out, so: draw on the bottom cap, extrude down by the
-    # height, then move the solid up by the height into place.
+    # Make Face (F) decides on its own which way the new face points. On
+    # R_56793 it pointed away from the object origin, but that did not hold on
+    # 2 of 8 held-out traced parts (inside-out solids), so the lesson ends with
+    # Recalculate Outside instead of relying on it (see recognise()).
     return _trace(L, edges, F, z0, h)
 
 
@@ -483,9 +484,25 @@ class _Turn(Exception):
 
 
 def recognise(path, mode='constructed'):
-    """Returns (lesson, part, frame, info) or raises ValueError (not a single extrude)."""
+    """Returns (lesson, part, frame, info) or raises ValueError.
+
+    Stage 1 (Extrude) is tried first, so every part it recognised keeps
+    exactly the same lesson. Only when it fails is stage 2 (a full Revolve,
+    built with Spin) tried; the error then names both reasons."""
     part = cq.importers.importStep(path).val()
     solid = max(part.Solids(), key=lambda s: s.Volume())
+    try:
+        return _recognise_extrude(path, solid, mode)
+    except ValueError as e1:
+        if mode != 'constructed':
+            raise
+        try:
+            return _recognise_revolve(path, solid)
+        except ValueError as e2:
+            raise ValueError(f'{e1}; revolve: {e2}') from None
+
+
+def _recognise_extrude(path, solid, mode):
     d, caps = extrude_direction(solid)
     if d is None:
         raise ValueError('not a single-direction extrude: some face fits no extrude')
@@ -537,15 +554,195 @@ def recognise(path, mode='constructed'):
         if not kind:
             raise ValueError('outline shape not recognised: no learnable construction')
         if kind in ('polygon', 'strip', 'trace'):
-            L.add('extrude', 'mesh.extrude_region_move', {'distance': round(-h if kind == 'trace' else h, 5)},
+            L.add('extrude', 'mesh.extrude_region_move', {'distance': round(h, 5)},
                   'Extrude the outline', 'all_faces')
             if kind == 'trace':
-                L.add('extrude', 'transform.translate', {'value': [0.0, 0.0, round(h, 5)]}, 'Move the solid up into place', 'all_faces')
+                # Make Face (F) does not control which way the new face points
+                # (held-out test 2026-12-15: 2 of 8 traced parts came out inside
+                # out), so the faces are turned outward at the end, as one does
+                # in Blender after building faces by hand.
+                L.add('extrude', 'mesh.normals_make_consistent', {}, 'Make every face point outward', 'all_faces')
         if kind == 'segment':
             base = {'kind': 'cube'}
         info['profile'] = 'constructed'
         info['recogniser'] = kind
     lesson = {'format': FORMAT, 'title': path.rsplit('/', 1)[-1].rsplit('.', 1)[0], 'base': base,
+              'unit': f'1 Blender unit = {1 / F.f:.3g} mm', 'steps': L.steps,
+              'source_scale': {'center_mm': [round(float(x), 5) for x in F.R.T @ F.c], 'mm_per_unit': 1 / F.f,
+                               'rotation_rows': F.R.round(6).tolist()},
+              'simplified': [], 'not_removed': {'holes': 0, 'blends': 0}}
+    return lesson, solid, F, info
+
+
+# ---------------------------------------------------------------- stage 2: Revolve
+# A part is a full revolve when turning its half-section once round one axis
+# gives the part back. The test is geometric and general: candidate axes come
+# from the part's own curved faces (cylinders, cones, tori, spheres, surfaces
+# of revolution); the section is cut on a half-plane through the axis, turned
+# 360° with OpenCascade, and compared with the part by volume.
+REVOLVE_MISS = 1e-3          # symmetric-difference volume / part volume
+_CURVED = ('cylinder', 'cone', 'torus', 'sphere', 'revolution')
+
+
+def _surface_axis(f):
+    from OCP.GeomAbs import GeomAbs_Cone, GeomAbs_Torus, GeomAbs_Sphere, GeomAbs_SurfaceOfRevolution
+    s = BRepAdaptor_Surface(f.wrapped)
+    t = s.GetType()
+    g = {GeomAbs_Cylinder: s.Cylinder, GeomAbs_Cone: s.Cone, GeomAbs_Torus: s.Torus}.get(t)
+    if g is not None:
+        ax = g().Axis()
+        return _v(ax.Direction()), _v(ax.Location()), None
+    if t == GeomAbs_SurfaceOfRevolution:
+        ax = s.AxeOfRevolution()
+        return _v(ax.Direction()), _v(ax.Location()), None
+    if t == GeomAbs_Sphere:
+        return None, None, _v(s.Sphere().Location())
+    return None, None, None
+
+
+def revolve_axes(solid, span):
+    """Axes shared by curved faces, most surface area first."""
+    groups, spheres = [], []
+    for f in solid.Faces():
+        a, p, centre = _surface_axis(f)
+        if centre is not None:
+            spheres.append(centre)
+        if a is None:
+            continue
+        a = a / np.linalg.norm(a)
+        for g in groups:
+            w = p - g['p']
+            if _par(a, g['a']) and np.linalg.norm(w - np.dot(w, g['a']) * g['a']) < 1e-4 * span:
+                g['area'] += f.Area()
+                break
+        else:
+            groups.append({'a': a, 'p': p, 'area': f.Area()})
+    return sorted(groups, key=lambda g: -g['area'])
+
+
+def _volume(shape):
+    from OCP.GProp import GProp_GProps
+    from OCP.BRepGProp import BRepGProp
+    g = GProp_GProps()
+    BRepGProp.VolumeProperties_s(shape, g)
+    return abs(g.Mass())
+
+
+def half_section(solid, a, q, span):
+    """The part cut by a half-plane that starts on the axis: (faces, u), u the
+    direction across the axis in which the half-plane lies."""
+    u = np.cross(a, [1.0, 0, 0])
+    if np.linalg.norm(u) < .1:
+        u = np.cross(a, [0, 1.0, 0])
+    u /= np.linalg.norm(u)
+    L = 3 * span
+    corners = [q - a * L, q - a * L + u * L, q + a * L + u * L, q + a * L]
+    plane = cq.Face.makeFromWires(cq.Wire.makePolygon([cq.Vector(*map(float, c)) for c in corners], close=True))
+    return solid.intersect(plane).Faces(), u
+
+
+def revolve_fit(solid):
+    """(axis, point, section face, u) of the axis whose half-section, turned
+    once, gives the part back; ValueError otherwise."""
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakeRevol
+    from OCP.BRepAlgoAPI import BRepAlgoAPI_Common
+    from OCP.gp import gp_Ax1, gp_Pnt, gp_Dir
+    bb = solid.BoundingBox()
+    span = max(bb.xlen, bb.ylen, bb.zlen)
+    axes = revolve_axes(solid, span)
+    if not axes:
+        raise ValueError('no curved face, so no axis to turn about')
+    V = solid.Volume()
+    best = None
+    for g in axes[:3]:
+        a, q = g['a'], g['p']
+        faces, u = half_section(solid, a, q, span)
+        if len(faces) != 1:
+            best = best or f'the section has {len(faces)} separate pieces'
+            continue
+        turned = BRepPrimAPI_MakeRevol(faces[0].wrapped, gp_Ax1(gp_Pnt(*map(float, q)), gp_Dir(*map(float, a))), 2 * math.pi).Shape()
+        op = BRepAlgoAPI_Common(solid.wrapped, turned)
+        op.Build()
+        miss = (V + _volume(turned) - 2 * _volume(op.Shape())) / V
+        if miss < REVOLVE_MISS:
+            return a, q, faces[0], u
+        best = best or f'turning the section does not give the part back ({miss * 100:.2g} % differs)'
+    raise ValueError(f'not a full revolve: {best}')
+
+
+def _profile_chain(edges, F, span_bu):
+    """The section's outline in the Blender XZ plane, minus the edges lying
+    on the axis. Returns (chain, touches_axis): chain starts and ends on the
+    axis when the section touches it; otherwise it is a closed loop."""
+    tol = 1e-4 * span_bu
+    E = [{'kind': e['kind'], 'a': np.array(F.P(e['a'])), 'b': np.array(F.P(e['b'])),
+          **({'c': np.array(F.P(e['c'])), 'm': np.array(F.P(e['m']))} if e['kind'] == 'arc' else {})} for e in edges]
+    ax = np.array(F.axis_xy)
+    rad = lambda p: float(np.linalg.norm(p[:2] - ax))
+    on = [e['kind'] == 'line' and rad(e['a']) < tol and rad(e['b']) < tol for e in E]
+    if not any(on):
+        return E, False
+    runs = sum(1 for i in range(len(E)) if on[i] and not on[i - 1])
+    if runs != 1 and not all(on):
+        raise ValueError('the section touches the axis in more than one place')
+    k = next(i for i in range(len(E)) if on[i] and not on[(i + 1) % len(E)])
+    E = E[k + 1:] + E[:k + 1]
+    return [e for e in E if not (e['kind'] == 'line' and rad(e['a']) < tol and rad(e['b']) < tol)], True
+
+
+def _recognise_revolve(path, solid):
+    a, q, face, u = revolve_fit(solid)
+    if face.innerWires():
+        raise ValueError('the section has a hole (a hollow inside the part)')
+    raw = ordered_edges(face.outerWire())
+    if any(e['kind'] == 'other' for e in raw):
+        raise ValueError('the section has a free-form curve: not lines and arcs')
+    F = Frame(solid, a, u)                 # axis -> +Z, half-plane -> +X
+    F.axis_xy = F.P(q)[:2]
+    chain, touches = _profile_chain(raw, F, TARGET_SPAN)
+    y = F.axis_xy[1]
+    L = Lesson()
+    g = 'profile'
+    L.add(g, 'mesh.merge', {'type': 'CENTER'}, 'Merge the plane to one vertex', 'all_verts')
+    s0 = chain[0]['a']
+    L.add(g, 'transform.translate', {'value': [round(float(s0[0]), 5), round(float(y), 5), round(float(s0[2]), 5)]},
+          'Move it to the first corner of the section')
+    rmax = 0.0
+    for e in chain:
+        rmax = max(rmax, abs(e['a'][0] - F.axis_xy[0]), abs(e['b'][0] - F.axis_xy[0]))
+        if e['kind'] == 'line':
+            v = e['b'] - e['a']
+            if np.linalg.norm(v) < 1e-5:
+                continue
+            L.add(g, 'mesh.extrude_vertices_move', {}, 'Extrude the vertex')
+            L.add(g, 'transform.translate', {'value': [round(float(v[0]), 5), 0.0, round(float(v[2]), 5)]}, 'Along the edge')
+        else:
+            c = e['c']
+            ang = lambda p: math.atan2(p[2] - c[2], p[0] - c[0])
+            sw = _sweep(ang(e['a']), ang(e['m']), ang(e['b']))
+            r = float(np.linalg.norm(e['a'] - c))
+            rmax = max(rmax, abs(c[0] - F.axis_xy[0]) + r)
+            # About +Y a positive Spin angle turns from +X towards +Z (Blender's
+            # Spin turns clockwise seen from the tip of its axis).
+            L.add(g, 'mesh.spin', {'angle': round(sw, 6), 'axis': [0.0, 1.0, 0.0],
+                                   'center': [round(float(c[0]), 5) + 0.0, round(float(y), 5) + 0.0, round(float(c[2]), 5) + 0.0],
+                                   'steps': segments(r, sw), 'dupli': False},
+                  'Spin the vertex round the arc')
+    if not touches:
+        # A closed section: its last edge came back onto the first vertex.
+        L.add(g, 'mesh.remove_doubles', {}, 'Join the last vertex to the first', 'all_verts')
+    L.add('revolve', 'mesh.spin', {'angle': round(2 * math.pi, 6), 'axis': [0.0, 0.0, 1.0],
+                                   'center': [round(float(F.axis_xy[0]), 5) + 0.0, round(float(y), 5) + 0.0, 0.0],
+                                   'steps': segments(rmax), 'dupli': False},
+          'Turn the section once round the axis', 'all_verts')
+    if touches:
+        # A whole turn leaves one copy of each point on the axis per step.
+        L.add('revolve', 'mesh.remove_doubles', {}, 'Merge the points stacked on the axis', 'all_verts')
+    L.add('revolve', 'mesh.normals_make_consistent', {}, 'Make every face point outward', 'all_faces')
+    info = {'axis_mm': [round(float(x), 6) for x in a], 'profile_edges': len(raw),
+            'profile_kinds': {k: sum(1 for e in raw if e['kind'] == k) for k in ('line', 'arc', 'other')},
+            'touches_axis': touches, 'profile': 'constructed', 'recogniser': 'revolve'}
+    lesson = {'format': FORMAT, 'title': path.rsplit('/', 1)[-1].rsplit('.', 1)[0], 'base': {'kind': 'plane'},
               'unit': f'1 Blender unit = {1 / F.f:.3g} mm', 'steps': L.steps,
               'source_scale': {'center_mm': [round(float(x), 5) for x in F.R.T @ F.c], 'mm_per_unit': 1 / F.f,
                                'rotation_rows': F.R.round(6).tolist()},
