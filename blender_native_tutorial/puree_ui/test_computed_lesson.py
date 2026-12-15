@@ -161,6 +161,50 @@ class DesignerPartTests(unittest.TestCase):
         self.assertFalse(lesson['simplified'])
 
 
+@unittest.skipUnless(cq,'needs CadQuery (stepenv)')
+class RoundProfileTests(unittest.TestCase):
+    """Outer rounds (discs, bosses, round ends) are added as whole cylinders,
+    not carved with boxes; no cut takes the whole block (benchmark 2026-12-15)."""
+    def decompose(self,shape):
+        import tempfile,decompose
+        with tempfile.TemporaryDirectory() as d:
+            path=d+'/part.step';cq.exporters.export(shape,path)
+            return decompose.decompose(path)[0]
+
+    def test_cylinder_is_a_block_intersected_with_a_cylinder(self):
+        lesson=self.decompose(cq.Workplane('XY').circle(15).extrude(30))
+        ops=[s['operator'] for s in lesson['steps']]
+        self.assertLessEqual(len(ops),8)
+        self.assertEqual(ops[-2:],['mesh.primitive_cylinder_add','mesh.intersect_boolean'])   # centred: no move
+        self.assertEqual(lesson['steps'][-1]['args']['operation'],'INTERSECT')
+        self.assertFalse(lesson['simplified'])
+
+    def test_stepped_shaft_adds_its_steps(self):
+        shaft=cq.Workplane('XY').circle(15).extrude(10).faces('>Z').workplane().circle(10).extrude(20).faces('>Z').workplane().circle(5).extrude(15)
+        lesson=self.decompose(shaft)
+        unions=[s for s in lesson['steps'] if s['operator']=='mesh.intersect_boolean' and s['args']['operation']=='UNION']
+        self.assertEqual(len(unions),2)
+        self.assertLessEqual(len(lesson['steps']),20)
+
+    def test_round_boss_is_one_cylinder(self):
+        part=cq.Workplane('XY').box(60,40,8).union(cq.Workplane('XY').circle(10).extrude(20).translate((0,0,4)))
+        lesson=self.decompose(part)
+        cylinders=[s for s in lesson['steps'] if s['operator']=='mesh.primitive_cylinder_add']
+        self.assertEqual(len(cylinders),1)
+        self.assertLessEqual(len(lesson['steps']),30)
+        self.assertFalse(lesson['simplified'])
+
+    def test_no_cut_takes_the_whole_block(self):
+        import decompose
+        shaft=cq.Workplane('XY').box(40,40,6).union(cq.Workplane('XY').circle(6).extrude(30).translate((14,14,3)))
+        lesson=self.decompose(shaft)
+        scale=lesson['source_scale']['mm_per_unit']
+        self.assertLessEqual(len(lesson['steps']),decompose.__dict__.get('MAX_STEPS',80))
+        for s in lesson['steps']:
+            if s['operator']=='transform.resize' and s['group']!='stock':
+                self.assertFalse(all(v*scale>=40 for v in s['args']['value']))
+
+
 class ComputedPromptTests(unittest.TestCase):
     """The explanation prompt shares the player's teaching rules and forbids geometry edits."""
     def test_prompt(self):

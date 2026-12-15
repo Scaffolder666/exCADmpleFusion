@@ -303,6 +303,7 @@ class Builder:
         self.min_volume = 1e-5 * float(np.prod(self.hi - self.lo))
         self.steps, self.simplified, self.groups = [], [], []
         self.title = title
+        self.rounds, self.rounds_used = [], []     # full cylinders lying inside the part
 
     # normalized coordinates (Blender units)
     def P(self, p):
@@ -373,9 +374,17 @@ class Builder:
         """Exact cylinder/cone add step for a coaxial segment (not yet emitted)."""
         d = s['dir'];t0, t1, r0, r1 = s['t0'], s['t1'], s['r0'], s['r1']
         slope = (r1 - r0) / (t1 - t0)
-        if self._extend(s['loc'] + (t0 - self.eps / 2) * d, op):
+        # Probe the axis and near the rim: past a step the axis may be inside
+        # a thinner neighbour while the rim is not.
+        e1 = np.cross(d, [1., 0., 0.] if abs(d[0]) < .9 else [0., 1., 0.]);e1 /= np.linalg.norm(e1)
+        e2 = np.cross(d, e1)
+
+        def reach(t, r):
+            rim = .95 * max(r, 0.)
+            return all(self._extend(s['loc'] + t * d + rim * u, op) for u in (0 * e1, e1, -e1, e2, -e2))
+        if reach(t0 - self.eps / 2, r0):
             t0 -= self.eps;r0 -= slope * self.eps
-        if self._extend(s['loc'] + (t1 + self.eps / 2) * d, op):
+        if reach(t1 + self.eps / 2, r1):
             t1 += self.eps;r1 += slope * self.eps
         center = s['loc'] + d * (t0 + t1) / 2
         rot = [math.acos(max(-1., min(1., d[2]))), math.atan2(d[1], d[0])]
@@ -422,7 +431,12 @@ class Builder:
             for s in rev:
                 self.revolve(group, s, op)
             return
+        if op == 'UNION' and self._take_rounds(solid, group, depth):
+            return
         lo, hi = _bbox(solid)
+        if op == 'DIFFERENCE' and self._covers_stock(lo, hi):
+            self._split(solid, op, group, depth)
+            return
         planes = supporting_planes(solid)
         env = cq.Solid.makeBox(*(hi - lo), pnt=cq.Vector(*lo))
         for n, c in planes:
@@ -433,9 +447,101 @@ class Builder:
         for k, piece in enumerate(residual.Solids()):
             self.emit(piece, flip, f'{group}.{k + 1}', depth + 1)
 
+    def _take_rounds(self, solid, group, depth):
+        """Material to add back that a round of the part covers (a disc, a boss,
+        the round end of a plate): add that whole cylinder once, later, instead
+        of carving its outline with boxes. Only what the rounds leave is carved."""
+        touching = [k for k, (_, cyl) in enumerate(self.rounds)
+                    if solid.intersect(cyl).Volume() > 1e-3 * solid.Volume()]
+        if not touching:
+            return False
+        for k in touching:
+            if k not in self.rounds_used:
+                self.rounds_used.append(k)
+        rest = solid
+        for k in touching:
+            rest = rest.cut(self.rounds[k][1])
+        for j, piece in enumerate(rest.Solids()):
+            self.emit(piece, 'UNION', f'{group}.{j + 1}', depth + 1)
+        return True
+
+    def _covers_stock(self, lo, hi):
+        """A cut whose box takes the whole stock would leave an empty mesh."""
+        tol = 1e-3 * self.span
+        return bool((lo <= self.stock_lo + tol).all() and (hi >= self.stock_hi - tol).all())
+
+    def _split(self, solid, op, group, depth):
+        """Cut such a region in two halves (across its longest side) instead."""
+        lo, hi = _bbox(solid)
+        axis = int(np.argmax(hi - lo))
+        n = np.zeros(3);n[axis] = 1.
+        c = float((lo[axis] + hi[axis]) / 2)
+        for j, piece in enumerate(list(_halfspace_cut(solid, n, c).Solids()) + list(_halfspace_cut(solid, -n, -c).Solids())):
+            self.emit(piece, op, f'{group}{"ab"[min(j, 1)]}{j if j > 1 else ""}', depth)
+
+    def add_rounds(self):
+        """The rounds used by the body, one cylinder each (identical ones as copies)."""
+        used = self.rounds_used
+        prims = [self.primitive(self.rounds[k][0], 'UNION') for k in used]
+        overlap = any(self.rounds[a][1].intersect(self.rounds[b][1]).Volume() > 1e-6 * self.rounds[a][1].Volume()
+                      for i, a in enumerate(used) for b in used[i + 1:])
+        if overlap:       # one Boolean takes loose parts that must not overlap each other
+            for k, prim in enumerate(prims):
+                group = 'rounds' if len(prims) == 1 else f'round {k + 1}'
+                for st in self.placed(prim):
+                    self.add(group, st)
+                self.boolean(group, 'UNION')
+        elif prims:
+            _emit_patterns(self, prims, 'UNION', 'rounds')
+
     def bevel(self, group, edges, offset, segments):
         self.add(group, {'operator': 'mesh.bevel', 'title': 'Fillet' if segments > 1 else 'Chamfer',
                          'select': {'edges_on': edges}, 'args': {'offset': self.L(offset), 'segments': segments}})
+
+
+def inside_rounds(part, span):
+    """Convex cylinder faces whose whole cylinder (over the face's length) lies
+    inside the part: discs, bosses, round ends and big outer rounds."""
+    out = []
+    infos = [describe(f) for f in part.Faces()]
+    for s in segments(infos, [i for i, d in enumerate(infos) if d['kind'] == 'cylinder' and not d['concave']]):
+        if s['r0'] < 1e-3 * span or any(abs(abs(np.dot(s['dir'], o['dir'])) - 1) < 1e-6
+                                        and np.linalg.norm(np.cross(s['loc'] - o['loc'], o['dir'])) < 1e-4
+                                        and abs(s['r0'] - o['r0']) < 1e-4 and abs(s['t0'] - o['t0']) < 1e-4
+                                        and abs(s['t1'] - o['t1']) < 1e-4 for o, _ in out):
+            continue
+        cyl = cq.Solid.makeCylinder(s['r0'], s['t1'] - s['t0'], cq.Vector(*(s['loc'] + s['dir'] * s['t0'])), cq.Vector(*s['dir']))
+        if cyl.cut(part).Volume() <= 1e-3 * cyl.Volume():
+            out.append((s, cyl))
+    return out
+
+
+def _revolution_base(B, base):
+    """A turned part (shaft, disc, knob): size the cube around its largest
+    cylinder, Intersect with that cylinder, then add the other steps."""
+    infos = [describe(f) for f in base.Faces()]
+    if any(d['kind'] in ('cylinder', 'cone') and d['concave'] for d in infos):
+        return False
+    segs = is_revolution(base)
+    if not segs or not _axis_aligned(segs[0]['dir']):
+        return False
+    segs = sorted(segs, key=lambda s: -(max(s['r0'], s['r1']) ** 2 * (s['t1'] - s['t0'])))
+    main = segs[0]
+    d = np.abs(main['dir']);r = max(main['r0'], main['r1'])
+    a, b = main['loc'] + main['dir'] * main['t0'], main['loc'] + main['dir'] * main['t1']
+    lo = np.minimum(a, b) - (1 - d) * (r + B.eps);hi = np.maximum(a, b) + (1 - d) * (r + B.eps)
+    for st in axis_scales([round(float(x) * B.f / 2, 5) for x in hi - lo], 'Size the block', 'all_faces'):
+        B.add('turned body', st)
+    move = B.P((lo + hi) / 2)
+    if max(abs(c) for c in move) > 1e-6:
+        B.add('turned body', {'operator': 'transform.translate', 'title': 'Move into place', 'args': {'value': move}})
+    for st in B.placed(B.primitive(main, 'DIFFERENCE')):    # longer than the block: its ends come from the block
+        B.add('turned body', st)
+    B.boolean('turned body', 'INTERSECT')
+    others = [B.primitive(s, 'UNION') for s in segs[1:]]
+    if others:
+        _emit_patterns(B, others, 'UNION', 'steps')
+    return True
 
 
 def _sharp_edge(base, faces, info):
@@ -689,18 +795,24 @@ def decompose(path, title=None):
     stock = cq.Solid.makeBox(*(B.hi - B.lo), pnt=cq.Vector(*B.lo))
     removed = sorted(stock.cut(base).Solids(), key=lambda s: -s.Volume())
     B.part = base
+    B.stock_lo, B.stock_hi = B.lo, B.hi
+    B.rounds = inside_rounds(base, B.span)
     tray = _tray(B, removed, blend_edges)
     if tray:
         base_kind = 'plane'
         _build_tray(B, base, tray, blend_edges)
+        B.add_rounds()
+    elif _revolution_base(B, base):
+        base_kind = 'cube'
     else:
         base_kind = 'cube'
         # 1. stock
         for st in axis_scales([round(float(x) * B.f / 2, 5) for x in B.hi - B.lo], 'Stock block', 'all_faces'):
             B.add('stock', st)
-        # 2. body: alternating cut/add from the stock
+        # 2. body: alternating cut/add from the stock; rounds added whole at the end
         for k, piece in enumerate(removed):
             B.emit(piece, 'DIFFERENCE', f'body{k + 1}')
+        B.add_rounds()
     # 3. edge blends, grouped by size
     bevels = {}
     for kind, offset, ends in blend_edges:
