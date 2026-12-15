@@ -116,7 +116,7 @@ def grade(m):
 
 # --- one part ----------------------------------------------------------------------
 
-def run_part(step, out, blender, timeout):
+def run_part(step, out, blender, timeout, solver=None):
     name = step.stem
     lesson, ref, comp = out / f'{name}.lesson.json', out / f'{name}.ref.json', out / f'{name}.compiled.json'
     rec = {'name': name}
@@ -132,6 +132,11 @@ def run_part(step, out, blender, timeout):
         return rec
     L = json.loads(lesson.read_text())
     steps = L['steps']
+    if solver:                    # compare Blender Boolean solvers on the same plan
+        for s in steps:
+            if s['operator'] == 'mesh.intersect_boolean':
+                s['args']['solver'] = solver
+        lesson.write_text(json.dumps(L), encoding='utf8')
     rec.update(steps=len(steps), groups=list(dict.fromkeys(s['group'] for s in steps)),
                operators=dict(Counter(s['operator'] for s in steps)), base=L['base']['kind'],
                simplified=L.get('simplified', []), not_removed=L.get('not_removed', {}))
@@ -148,6 +153,8 @@ def run_part(step, out, blender, timeout):
         rec.update(status='failed', stage='compile', error=err[-2:] or ['no output'])
         return rec
     final = json.loads(comp.read_text())['steps'][-1]['frames'][-1]
+    if not final.get('triangles'):
+        rec.update(status='wrong', error='rebuilt mesh is empty');return rec
     m = compare(json.loads(ref.read_text()), final)
     rec.update(metrics=m, status=grade(m))
     return rec
@@ -183,6 +190,8 @@ def main(argv=None):
     ap.add_argument('--blender', required=True)
     ap.add_argument('--timeout', type=float, default=240)
     ap.add_argument('--only', nargs='*')
+    ap.add_argument('--solver', choices=('FLOAT', 'EXACT'),
+                    help='override the Boolean solver chosen by decompose (default: keep it)')
     a = ap.parse_args(argv)
     parts, out = Path(a.parts), Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -190,7 +199,10 @@ def main(argv=None):
     steps = sorted(p for p in parts.glob('*.st*p') if not a.only or p.stem in a.only)
     results = []
     for step in steps:
-        rec = run_part(step, out, a.blender, a.timeout)
+        try:
+            rec = run_part(step, out, a.blender, a.timeout, a.solver)
+        except Exception as exc:          # one broken part must not stop the benchmark
+            rec = {'name': step.stem, 'status': 'failed', 'stage': 'measure', 'error': repr(exc)[:120]}
         m = rec.get('metrics', {})
         print(f"{rec['name']:28s} {rec['status']:7s} dev={pct(m.get('deviation_max')):>8s} "
               f"vol={pct(m.get('volume_error')):>8s} steps={rec.get('steps', '—')} {rec.get('error', '')}", flush=True)
