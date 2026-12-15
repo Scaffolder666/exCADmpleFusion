@@ -842,7 +842,7 @@ Files changed and why:
 Regression tests run / outcomes:
 - `python3 -m pytest -q puree_ui tests/test_native_tutorial.py`: 271 passed, 9 skipped, 5 failed (the same pre-existing Phone Stand narration failures).
 - Four parts validated in Blender (both solvers), constructed section: R_37040 exact (7 ops), S_141067 exact (4), R_56793 exact (34), V27 exact (8). Imported section: all exact (1 op each). P0-A on the same parts: exact (31), wrong (72), failed (259), failed (803, no output).
-- GUI playthroughs of the P0-B tutorials: see the stage-1 report (`tools/feature_probe/STAGE1.md`).
+- GUI playthroughs (simulated learner): V27 PASS (140 s, 0 tracebacks); S_141067 FAIL only on the harness criterion (the 4-operation lesson ends before any multi-step turn is auto-checked; 0 tracebacks); R_56793 FAIL, timeout at step 30 (0 tracebacks): the player's auto-check cannot accept turns whose result is vertices/edges without faces (traced outline).
 
 Desktop checks remaining: a person following Spin with Duplicates, Merge to one vertex and Make Face in the real player (the simulated learner may skip actions that need clicks).
 

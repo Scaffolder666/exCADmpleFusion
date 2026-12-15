@@ -45,7 +45,11 @@
 | V27 | P0-B constructed | exact | 0.28% | +0.34% | 0.993 | 8 | 5 | 7 |
 | V27 | P0-B imported | exact | 0.09% | −0.39% | 0.997 | 1（另外导入 160 个顶点） | 1 | 1 |
 
-GUI 实际播放（tests/gui_playthrough.py）：V27 齿轮 PASS，没有 traceback，用时 140 秒。
+GUI 实际播放（tests/gui_playthrough.py，模拟学习者）：
+
+- V27 齿轮：PASS，没有 traceback，用时 140 秒。
+- S_141067：FAIL，原因是“没有任何 turn 被自动检查”。整个课只有 4 步，自适应播放器在结束前一直没有进入多步 turn，所以测试的检查条件没有被触发。每一步都播放了，也没有 traceback。
+- R_56793：FAIL，在第 30 步超时（455 秒），没有 traceback。描轮廓阶段的结果只有点和线、还没有面，播放器的自动检查无法确认学习者做的结果（出现 30 次“built turn not accepted”）。这是播放器的限制：它还不支持只有边、没有面的中间状态。
 
 ## 在 Blender 里发现的执行问题
 
