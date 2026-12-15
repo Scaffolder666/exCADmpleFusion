@@ -80,6 +80,74 @@ def assemble(wf, content):
     return lesson
 
 
+EDITABLE_STEP_TEXT = ('title', 'how', 'tip', 'tool_why', 'emphasis')
+
+
+def _starts(parts, n, what):
+    starts = sorted({int(p['start']) for p in parts})
+    if not starts or starts[0] != 0 or starts[-1] >= n:
+        raise ValueError(f'{what} boundaries must start at the first operation and stay inside the workflow')
+    titles = {int(p['start']): str(p.get('title') or '').strip() for p in parts}
+    return [(s, (starts[k + 1] if k + 1 < len(starts) else n) - 1, titles[s]) for k, s in enumerate(starts)]
+
+
+def apply_edits(wf, content, edits):
+    """A new content from light authoring (the pipeline viewer, 2026-12-15):
+    chapter and follow-unit boundaries and titles, and step text. Operations
+    are never touched; the result is checked against the same workflow.
+    `edits` = {'chapters': [{'start', 'title'}], 'units': [{'start', 'title'}],
+               'steps': {step_id: {field: text}}, 'workflow_operations_hash'?}"""
+    check(wf, content)
+    if edits.get('workflow_operations_hash') not in (None, content['workflow_operations_hash']):
+        raise ValueError('edits were made for a different operation sequence')
+    ids = [op['id'] for op in wf['operations']]
+    out = copy.deepcopy(content)
+    for sid, fields in (edits.get('steps') or {}).items():
+        if sid not in out['steps']:
+            raise ValueError(f'edit for unknown operation {sid}')
+        for key, value in fields.items():
+            if key not in EDITABLE_STEP_TEXT:
+                raise ValueError(f'{key} is not editable step text')
+            if key == 'emphasis' and value not in ('key', 'routine'):
+                raise ValueError('emphasis must be key or routine')
+            out['steps'][sid][key] = value
+    if edits.get('units'):
+        out['follow_units'] = [{'id': f'u{k + 1}', 'title': t or out['steps'][ids[a]]['title'], 'step_ids': ids[a:b + 1]}
+                               for k, (a, b, t) in enumerate(_starts(edits['units'], len(ids), 'turn'))]
+    if edits.get('chapters'):
+        old = {(c['step_ids'][0], c['step_ids'][-1]): c for c in content['chapters']}
+        beats = sorted((b for c in content['chapters'] for b in c['script']), key=lambda b: ids.index(b['step_id']))
+        chapters = []
+        for k, (a, b, title) in enumerate(_starts(edits['chapters'], len(ids), 'chapter')):
+            span = ids[a:b + 1]
+            same = old.get((span[0], span[-1]))
+            if same:
+                chapter = copy.deepcopy(same)
+                if title and title != same['title']:
+                    chapter['title'], chapter['source'] = title, 'author-written'
+            else:
+                title = title or 'Chapter %d' % (k + 1)
+                script = [copy.deepcopy(x) for x in beats if x['step_id'] in span]
+                if not script or script[0]['step_id'] != span[0] or script[0]['phase'] != 'TOOL':
+                    script.insert(0, {'step_id': span[0], 'phase': 'TOOL', 'target': 'overview', 'title': title,
+                                      'caption': '', 'speech': f'Next: {title}.', 'confirm': False})
+                script[0]['title'] = title
+                tools = {}
+                for i in span:
+                    tool = out['steps'][i].get('tool') or 'operation'
+                    tools[tool] = tools.get(tool, 0) + 1
+                used = ', '.join(f'{n}× {t}' for t, n in sorted(tools.items(), key=lambda x: -x[1]))
+                chapter = {'title': title, 'source': 'author-written', 'step_ids': span,
+                           'reasoning': f'{len(span)} operations: {used}.', 'script': script}
+            chapter['id'] = f'c{k + 1}'
+            chapters.append(chapter)
+        out['chapters'] = chapters
+    out['generator'] = {'name': 'rules+author', 'base': content.get('generator', {}),
+                        'edited_at': edits.get('saved_at')}
+    check(wf, out)
+    return out
+
+
 def save(content, path):
     Path(path).write_text(json.dumps(content, indent=1, ensure_ascii=False), encoding='utf8')
 

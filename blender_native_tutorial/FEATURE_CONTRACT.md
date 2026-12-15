@@ -773,3 +773,29 @@ Regression tests run / outcomes:
 Desktop checks remaining: a real Mac; a person following a rule-based tutorial.
 
 Known limitations: rules know only operator kinds, measured values and decomposition names, so chapters are build phases, not design decisions, and spoken text is generic; long carved parts become long "Shape the body" chapters; cut/add titles name the primitive, not the feature's purpose.
+
+## Change report: Pipeline viewer and light authoring of tutorial content (2026-12-15)
+
+Request (user): a separate, Blender-independent page that shows how far each part gets through the pipeline (NoteIt-style chapters/steps/notes), with light authoring; then (user, after the P1 playthroughs) verify that viewer edits are saved, read back and exported as content without changing the workflow, and explain why the GUI harness's turn count differs from the content's follow units. Reordering or changing operations is explicitly out of scope (it is workflow generation, needs re-validation).
+
+Target feature IDs: F04 (generation: a second content from authoring, bound to the same workflow). Player features are unchanged.
+
+Protected neighboring features: workflow.json, validation.json and the rule content.json are never modified (edits go to `content.<name>.json` / `lesson.<name>.json`); Gemini generation, saved tutorials, Phone Stand and the player are untouched.
+
+Files changed and why:
+- `tools/workflow/export_viewer.py` (new): packs workflow, validation runs, rule content, playthrough result, reference mesh and each step's final geometry into one JSON for the viewer.
+- `tools/workflow/viewer/index.html` (new): original part and per-step geometry (3D), both Boolean solver runs, algorithm groups vs chapters vs learner turns on one operation axis, volume vs original per step, rule notes (concise/verbose, text/text+image), and authoring of chapter/turn titles and boundaries and step title/how. Edits save to the artifact's shared store (`edits/<model id>`, with the workflow hash). Model data is not committed.
+- `generation/tutorial_content.py`: `apply_edits(wf, content, edits)`: new chapters/follow units/step text from an edits document; refuses edits for another operation sequence, non-text fields, bad emphasis or boundaries; re-checks coverage; chapter provenance `author-written` when changed; generator `rules+author`.
+- `tools/workflow/apply_edits.py` (new): FOLDER + edits JSON → `content.author.json`, `lesson.author.json`.
+- `puree_ui/test_workflow.py`: `test_viewer_edits_change_teaching_not_operations`, `test_viewer_edits_cannot_touch_operations`.
+
+Regression tests run / outcomes:
+- `python3 -m pytest -q puree_ui/test_workflow.py`: 14 passed.
+- `python3 -m pytest -q puree_ui tests/test_native_tutorial.py`: see commit message for the run on this change (pre-existing Phone Stand narration failure only).
+- Viewer page in Chromium with an in-memory store: renaming a chapter, editing a how-text, adding a turn and a chapter boundary saved one `edits/<id>` document; after reload the page showed the edited chapters. That document written to and read back from the real artifact store was identical (test document then deleted).
+- `apply_edits` on S_45007 with that document: workflow.json and content.json unchanged (sha256), schema valid, same operations hash; the player's FEATURE turns equal the edited follow units and CHAPTER turns the edited chapters; the edited lesson compiled in Blender with every step's geometry hash equal to the validated run.
+- Turn count: the GUI harness counts only multi-step turns. The player's turn size is adaptive (ACTION → PAIR → STEP → FEATURE → CHAPTER) and follow units apply at FEATURE; the simulated learner, which skips actions needing real clicks, stayed at ACTION/PAIR in all five P1 playthroughs, so follow units were not exercised there. Checked directly instead: for all five P1 lessons, `turn_bounds(FEATURE)` equals content.json's follow units and `turn_bounds(CHAPTER)` its chapters.
+
+Desktop checks remaining: the viewer's save inside claude.ai by a person (only the store write/read and the page with a stand-in store were tested); a GUI playthrough that reaches FEATURE-level turns.
+
+Known limitations: authoring cannot reorder, add or change operations; a new chapter's spoken opening is the generic "Next: <title>."; edits are keyed by model folder name.

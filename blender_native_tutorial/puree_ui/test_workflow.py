@@ -135,6 +135,41 @@ class RuleContentTests(unittest.TestCase):
         self.assertEqual(strip(a), strip(b))
         self.assertEqual(len(b['decisions']), 1)
 
+    def test_viewer_edits_change_teaching_not_operations(self):
+        import runpy
+        c = self.R.generate(self.wf)
+        ids = [op['id'] for op in self.wf['operations']]
+        edits = {'chapters': [{'start': 0, 'title': 'Make the blank'}, {'start': 1, 'title': 'Shape the body'},
+                              {'start': 3, 'title': 'New chapter'}, {'start': 7, 'title': ''}],
+                 'units': [{'start': 0, 'title': 'Block'}, {'start': 2, 'title': ''}, {'start': 5, 'title': 'Rest'}],
+                 'steps': {'s10': {'how': 'Shift+A, Cube.'}},
+                 'workflow_operations_hash': c['workflow_operations_hash']}
+        e = self.TC.apply_edits(self.wf, c, edits)
+        self.assertEqual([ch['title'] for ch in e['chapters']], ['Make the blank', 'Shape the body', 'New chapter', 'Chapter 4'])
+        self.assertEqual(e['chapters'][0]['source'], 'author-written')
+        self.assertEqual(e['chapters'][2]['script'][0]['phase'], 'TOOL')     # a new chapter still opens with a spoken line
+        self.assertEqual(e['follow_units'][1]['title'], c['steps'][ids[2]]['title'])
+        self.assertEqual(e['generator']['name'], 'rules+author')
+        self.assertEqual(c['chapters'][0]['title'], 'Start from a block')   # the rule content is not modified
+        lesson = self.TC.assemble(self.wf, e)
+        runpy.run_path(str(HERE.parent / 'src' / 'native_tutorial' / 'engine.py'))['validate_spec'](lesson)
+        self.assertTrue(W.same_operations(self.wf, lesson['steps']))
+        self.assertEqual(lesson['steps'][1]['how'], 'Shift+A, Cube.')
+        from native_tutorial.tutorial import timeline as T
+        self.assertEqual(sorted({T.turn_bounds(lesson, i, 'FEATURE') for i in range(len(ids))}),
+                         [(0, 1), (2, 4), (5, len(ids) - 1)])
+        self.assertEqual(T.turn_bounds(lesson, 4, 'CHAPTER'), (3, 6))
+
+    def test_viewer_edits_cannot_touch_operations(self):
+        c = self.R.generate(self.wf)
+        for bad in ({'steps': {'s1': {'operator': 'mesh.bevel'}}},
+                    {'steps': {'s1': {'emphasis': 'urgent'}}},
+                    {'chapters': [{'start': 2, 'title': 'x'}]},
+                    {'units': [{'start': 0}, {'start': 99}]},
+                    {'workflow_operations_hash': 'other'}):
+            with self.assertRaises(ValueError):
+                self.TC.apply_edits(self.wf, c, bad)
+
     def test_rules_are_written_down(self):
         c = self.R.generate(self.wf)
         self.assertEqual(c['generator']['rules'], self.R.RULES)
