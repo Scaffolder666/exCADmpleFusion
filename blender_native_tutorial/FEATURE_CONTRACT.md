@@ -799,3 +799,24 @@ Regression tests run / outcomes:
 Desktop checks remaining: the viewer's save inside claude.ai by a person (only the store write/read and the page with a stand-in store were tested); a GUI playthrough that reaches FEATURE-level turns.
 
 Known limitations: authoring cannot reorder, add or change operations; a new chapter's spoken opening is the generic "Next: <title>."; edits are keyed by model folder name.
+
+## Change report: No upper limit on a lesson's operations (2026-12-15)
+
+Request (user): "那个上限不应该存在的…可以很多很多的步骤" — the 80-operation limit must go; a part is rebuilt with as many operations as it needs, understood later.
+
+Target feature IDs: F04 (generation: AI prompt and draft check), lesson/compiled schema.
+
+Protected neighboring features: every other schema check (operators, selectors, frames, decisions, script) is unchanged; existing lessons are unaffected. The v14 benchmark kept running on the previous code (this change was made in a separate worktree) so its results stay as recorded.
+
+Files changed and why:
+- `tutorial/schema.py`: lessons and compiled walkthroughs need at least one operation; no maximum (`MAX_STEPS=None`).
+- `generation/worker.py`: the build prompt says "at least 1, no upper limit"; the draft step-limit check is removed. `puree_ui/test_teacher_presentation.py` (GenerationPromptTests) asserts the new prompt text.
+- `puree_ui/test_workflow.py`: `test_no_upper_limit_on_operations` (a 200+ operation lesson validates).
+
+Regression tests run / outcomes:
+- `python3 -m pytest -q puree_ui tests/test_native_tutorial.py`: 267 passed, 9 skipped, 5 failed (the same pre-existing Phone Stand narration failures).
+- Rerun of the V8 and spider parts that failed only on the limit: see the P0 report.
+
+Desktop checks remaining: playing a lesson with several hundred operations in the Blender player (HUD lists, compile time, memory).
+
+Known limitations: long decompositions are long because the method builds from primitive blocks, not because the part needs that many design steps; very long lessons may be slow to compile and tedious to follow.
