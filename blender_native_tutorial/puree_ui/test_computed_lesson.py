@@ -1,6 +1,10 @@
 """Computed steps + AI teaching (pure). The AI can never change geometry, and
 its omissions or misorderings are repaired into a valid lesson."""
 import copy
+try:
+    import numpy as np
+except ImportError:
+    np=None
 import sys
 import unittest
 from pathlib import Path
@@ -161,6 +165,67 @@ class DesignerPartTests(unittest.TestCase):
         self.assertFalse(lesson['simplified'])
 
 
+class CopyHowTests(unittest.TestCase):
+    def test_copying_every_cutter_says_to_select_them_first(self):
+        step={'operator':'mesh.duplicate_move','select':'loose_parts','args':{'value':[0.,1.,0.]}}
+        how=cl.mechanics(step,10.)[2]
+        self.assertIn('Select every cutter',how);self.assertIn('Shift+D',how);self.assertIn('Y 10',how)
+        step['select']='keep'
+        self.assertTrue(cl.mechanics(step,10.)[2].startswith('Shift+D'))
+
+
+def _D():
+    import decompose   # sets the tutorial path
+    import native_tutorial.tutorial.generation.decompose as D
+    return D
+
+
+@unittest.skipUnless(cq,'needs CadQuery (stepenv)')
+class ArrayCopyTests(unittest.TestCase):
+    """Repeated features are copied a row at a time, and a row doubles by
+    selecting every cutter so far (benchmark 2026-12-15: a 9 x 23 hole grid)."""
+    def test_doubling_takes_fewest_copies(self):
+        decompose=_D()
+        self.assertEqual(len(decompose._doubling(16)),4)          # 1 -> 2 -> 4 -> 8 -> 16
+        self.assertEqual(len(decompose._doubling(9)),4)           # 3 by hand, then 6, then 9
+        self.assertEqual(len(decompose._doubling(5)),4)           # a prime row is copied one by one
+
+    def test_hole_grid_needs_a_dozen_copies_not_206(self):
+        decompose=_D()
+        locs=sorted([[x*.13,y*.13,0.] for y in range(23) for x in range(9)])
+        firsts=[{'operator':'mesh.primitive_cylinder_add','args':{}},{'operator':'transform.translate','args':{'value':locs[0]}}]
+        plan=decompose._grid_plan(locs,firsts)
+        steps=sum(len(v) if k=='extra' else 1 for k,v in plan)
+        self.assertLessEqual(steps,20)
+        # replay: every grid place is covered exactly once
+        made=[np.array(locs[0])];new=[0]
+        for kind,v in plan:
+            if kind=='extra':
+                made.append(np.array(v[-1]['args']['value']));new=[len(made)-1];continue
+            src=range(len(made)) if kind=='all' else new
+            add=[made[i]+v for i in src];new=list(range(len(made),len(made)+len(add)));made+=add
+        self.assertEqual(sorted(map(tuple,np.round(made,4))),sorted(map(tuple,np.round(locs,4))))
+
+    def test_not_a_grid_keeps_one_copy_each(self):
+        decompose=_D()
+        self.assertIsNone(decompose._grid_plan([[0,0,0],[1,0,0],[3,0,0]],[]))
+
+    def test_identical_windows_are_one_cube_and_copies(self):
+        import tempfile,decompose
+        plate=cq.Workplane('XY').box(60,40,4)
+        for x in (-20,0,20):
+            for y in (-10,10):
+                plate=plate.cut(cq.Workplane('XY').box(8,6,10).translate((x,y,0)))
+        with tempfile.TemporaryDirectory() as d:
+            path=d+'/plate.step';cq.exporters.export(plate,path)
+            lesson=decompose.decompose(path)[0]
+        ops=[s['operator'] for s in lesson['steps']]
+        self.assertEqual(ops.count('mesh.primitive_cube_add'),1)
+        self.assertEqual(ops.count('mesh.intersect_boolean'),1)
+        self.assertLessEqual(ops.count('mesh.duplicate_move'),3)
+        self.assertEqual(lesson['steps'][-1]['select'],'loose_parts')
+
+
 @unittest.skipUnless(cq,'needs CadQuery (stepenv)')
 class RoundProfileTests(unittest.TestCase):
     """Outer rounds (discs, bosses, round ends) are added as whole cylinders,
@@ -213,7 +278,7 @@ class ComputedPromptTests(unittest.TestCase):
         self.assertIn('do NOT write steps, operators, args or selections',src)
         self.assertIn('speech_short (concise: the same idea, at most 10 words)',src.split('COMPUTED_RULES=')[1])
         rules=src.split('COMPUTED_RULES=')[1].split('def explain_computed')[0]
-        for habit in ('Inset then Extrude down','Shift+D','single Boolean','Boolean, Bevel or Inset step'):
+        for habit in ('Inset then Extrude down','Shift+D','single Boolean','Boolean, Bevel or Inset step','selecting every cutter so far'):
             self.assertIn(habit,rules)
 
 

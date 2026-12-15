@@ -16,6 +16,7 @@ Every size and position comes from the B-rep. Features below the size limit
 are listed in 'simplified', never silently dropped. The AI only groups these
 steps into design decisions and explains them.
 """
+import itertools
 import json
 import math
 import sys
@@ -361,15 +362,42 @@ class Builder:
                     bound[axis] += side * self.eps
         return lo, hi
 
-    def cube(self, group, lo, hi, title='Add cube'):
+    def cube_steps(self, lo, hi, title='Add cube'):
         size = [self.L(x) for x in hi - lo]
         add, *move = self.placed({'operator': 'mesh.primitive_cube_add', 'title': title,
                                   'args': {'size': 1.0, 'location': self.P((lo + hi) / 2)}})
-        self.add(group, add)
-        for st in axis_scales(size, 'Size the cube'):
+        return [add] + axis_scales(size, 'Size the cube') + move
+
+    def cube(self, group, lo, hi, title='Add cube'):
+        for st in self.cube_steps(lo, hi, title):
             self.add(group, st)
-        for st in move:
-            self.add(group, st)
+
+    def emit_pieces(self, pieces, op, name, after=None):
+        """Emit pieces in order; identical plain boxes (the same size, only
+        moved) are made once and copied with Shift+D, like repeated holes."""
+        same = {}
+        for piece in pieces:
+            lo, hi = _bbox(piece)
+            if piece.Volume() < .999 * float(np.prod(hi - lo)) or (op == 'DIFFERENCE' and self._covers_stock(lo, hi)):
+                continue
+            lo, hi = self._extended(lo, hi, op)
+            same.setdefault(tuple(round(self.L(x), 4) for x in hi - lo), []).append((piece, lo, hi))
+        copied = {id(m[0]): key for key, ms in same.items() if len(ms) > 1 for m in ms}
+        done, n = set(), 0
+        for piece in pieces:
+            key = copied.get(id(piece))
+            if key in done:
+                continue
+            n += 1
+            if key is None:
+                self.emit(piece, op, f'{name}{n}')
+            else:
+                done.add(key)
+                ms = sorted(same[key], key=lambda m: [round(c, 3) for c in self.P((m[1] + m[2]) / 2)])
+                self.array(f'{name}{n} copies', self.cube_steps(ms[0][1], ms[0][2]),
+                           [self.P((lo + hi) / 2) for _, lo, hi in ms], op)
+            if after:
+                after()
 
     def box(self, group, lo, hi, op, planes=()):
         lo, hi = self._extended(lo, hi, op)
@@ -421,15 +449,32 @@ class Builder:
     def array(self, group, firsts, locations, op, select='keep'):
         """Blender habit for repeated features: build ONE cutter (steps in
         `firsts`), Shift+D copies to the other places, then select all the
-        loose cutters and run a single Boolean."""
+        loose cutters and run a single Boolean. A full grid is copied a row
+        at a time, and a row doubles itself by selecting every cutter so far
+        (1 → 2 → 4 …), so 200 holes take a dozen copies, not 199."""
         for step in firsts:
             self.add(group, dict(step))
-        prev = locations[0]
-        for k, loc in enumerate(locations[1:]):
-            self.add(group, {'operator': 'mesh.duplicate_move', 'title': 'Duplicate and move',
-                             'select': select if k == 0 else 'keep',
-                             'args': {'value': [round(b - a, 5) for a, b in zip(prev, loc)]}})
-            prev = loc
+        plan = _grid_plan(locations, firsts)
+        if plan is None:
+            prev = locations[0]
+            for k, loc in enumerate(locations[1:]):
+                self.add(group, {'operator': 'mesh.duplicate_move', 'title': 'Duplicate and move',
+                                 'select': select if k == 0 else 'keep',
+                                 'args': {'value': [round(b - a, 5) for a, b in zip(prev, loc)]}})
+                prev = loc
+        else:
+            first = True
+            for kind, value in plan:
+                if kind == 'extra':
+                    for step in value:
+                        self.add(group, dict(step))
+                    continue
+                every = kind == 'all' and not first
+                self.add(group, {'operator': 'mesh.duplicate_move',
+                                 'title': 'Duplicate all cutters and move' if every else 'Duplicate and move',
+                                 'select': 'loose_parts' if every else (select if first else 'keep'),
+                                 'args': {'value': [round(v, 5) for v in value]}})
+                first = False
         self.add(group, {'operator': 'mesh.intersect_boolean', 'title': op.title(), 'select': 'loose_parts',
                          'args': {'operation': op, 'solver': 'FLOAT'}})
 
@@ -692,6 +737,17 @@ def _sharp_edge(base, faces, info):
     x = np.linalg.solve(A, rhs)
     offset = float(np.linalg.norm(x - p1))
     t = sorted(float((q - x) @ axis) for q in (a, b))
+    # Where two blends meet, each face stops short of the corner; the sharp
+    # edge on the blend-free body runs the whole way, and Bevel needs it all.
+    tol = 1e-3
+    for e in base.Edges():
+        if e.geomType() != 'LINE':
+            continue
+        ends = [np.array(v.toTuple()) for v in (e.startPoint(), e.endPoint())]
+        if all(np.linalg.norm(np.cross(q - x, axis)) < tol for q in ends):
+            u = sorted(float((q - x) @ axis) for q in ends)
+            if u[0] <= t[1] + tol and u[1] >= t[0] - tol:
+                t = [min(t[0], u[0]), max(t[1], u[1])]
     return (x + axis * t[0], x + axis * t[1]), offset
 
 
@@ -782,6 +838,78 @@ def _build_tray(B, base, t, blend_edges):
 
 def _signature(step):
     return (step['operator'], tuple(sorted((k, str(v)) for k, v in step['args'].items() if k != 'location')))
+
+
+def _grid(locations):
+    """An axis-aligned grid: evenly spaced values on each axis whose every
+    combination is one of the locations. Returns [(axis, count, pitch)] for
+    the axes with more than one value, or None."""
+    P = np.array(locations, float)
+    tol = 1e-3 * (float(np.ptp(P, axis=0).max()) or 1.0)
+    axes, corner = [], P.min(axis=0)
+    for a in range(3):
+        v = np.sort(P[:, a]);rows = [[v[0]]]
+        for x in v[1:]:
+            (rows[-1].append(x) if x - rows[-1][-1] <= tol else rows.append([x]))
+        c = np.array([np.mean(r) for r in rows])
+        if len(c) > 1:
+            d = np.diff(c)
+            if d.max() - d.min() > max(tol, .02 * d.mean()):
+                return None
+            axes.append((a, len(c), float(d.mean())))
+    if not axes or math.prod(n for _, n, _ in axes) != len(P):
+        return None
+    cells = {tuple(int(round((p[a] - corner[a]) / pitch)) for a, _, pitch in axes) for p in P}
+    if len(cells) != len(P) or np.linalg.norm(P[0] - corner) > tol:
+        return None
+    return axes
+
+
+def _doubling(count):
+    """Fewest Shift+D steps for a row of `count` copies when each step either
+    copies the newest copies again (they stay selected) or first selects
+    every cutter so far. Returns [('keep'|'all', pitches moved)]."""
+    best, todo = {(1, 1): []}, [(1, 1)]
+    while todo:
+        nxt = []
+        for t, b in todo:
+            for kind, state, move in (('keep', (t + b, b), b), ('all', (2 * t, t), t)):
+                if state[0] <= count and state not in best:
+                    best[state] = best[(t, b)] + [(kind, move)];nxt.append(state)
+        todo = nxt
+    return min((v for (t, _), v in best.items() if t == count), key=len)
+
+
+def _grid_plan(locations, firsts):
+    """Row-by-row copy plan for a full grid, cheapest axis order first.
+    Returns [('keep'|'all', offset) | ('extra', steps)] or None."""
+    axes = _grid(locations)
+    if axes is None or len(locations) < 3:
+        return None
+    moves = [i for i, st in enumerate(firsts) if st['operator'] == 'transform.translate']
+    if any(isinstance(st.get('select'), dict) for st in firsts):
+        moves = []            # edges picked by position belong to the first cutter only
+    best = None
+    for order in itertools.permutations(axes):
+        plan = []
+        for k, (a, n, pitch) in enumerate(order):
+            unit = np.eye(3)[a] * pitch
+            row = [(kind, unit * m) for kind, m in _doubling(n)]
+            if k == 0 and moves and n > 2:
+                # one more cutter added by hand can beat copying an odd row
+                shorter = [(kind, unit * m) for kind, m in _doubling(n - 1)]
+                extra = [dict(st) for st in firsts]
+                i = moves[-1]
+                extra[i] = dict(extra[i], args={'value': [round(v, 5) for v in
+                                np.array(firsts[i]['args']['value']) + unit * (n - 1)]})
+                if len(shorter) + len(extra) < len(row):
+                    row = shorter + [('extra', extra)]
+            plan += [(kind, v) if kind == 'extra' else ('all' if (k and not j) else kind, v)
+                     for j, (kind, v) in enumerate(row)]
+        cost = sum(len(v) if kind == 'extra' else 1 for kind, v in plan)
+        if best is None or cost < best[0]:
+            best = (cost, plan)
+    return best[1] if best[0] < len(locations) - 1 else None
 
 
 def _emit_patterns(B, steps, op, name, place=None):
@@ -929,19 +1057,19 @@ def decompose(path, title=None):
         base_kind = 'cube'
         blocks = _connected_order(chunks(base, B.span), B.span)
         # 1. stock: the bounding box, or for a sparse part the box of its main block
-        slo, shi = _bbox(blocks[0]) if len(blocks) > 1 else (B.lo, B.hi)
+        # (the blend-free body: a pointed end whose tip a big round cut off
+        # sticks out of the part's box, and Bevel needs that tip to round)
+        slo, shi = _bbox(blocks[0]) if len(blocks) > 1 else _bbox(base)
         for st in axis_scales([round(float(x) * B.f / 2, 5) for x in shi - slo], 'Stock block', 'all_faces'):
             B.add('stock', st)
         move = B.P((slo + shi) / 2)
         if max(abs(c) for c in move) > 1e-6:
             B.add('stock', {'operator': 'transform.translate', 'title': 'Move into place', 'args': {'value': move}})
         B.stock_lo, B.stock_hi = slo, shi
-        if len(blocks) > 1:
+        if len(blocks) > 1 or not (np.allclose(slo, B.lo) and np.allclose(shi, B.hi)):
             removed = sorted(cq.Solid.makeBox(*(shi - slo), pnt=cq.Vector(*slo)).cut(blocks[0]).Solids(), key=lambda q: -q.Volume())
         # 2. body: alternating cut/add from the stock; rounds added whole
-        for k, piece in enumerate(removed):
-            B.emit(piece, 'DIFFERENCE', f'body{k + 1}')
-            B.add_rounds()      # now, so later cuts never leave an empty mesh
+        B.emit_pieces(removed, 'DIFFERENCE', 'body', after=B.add_rounds)   # rounds now, so later cuts never leave an empty mesh
         # 3. the other blocks of a sparse part, added on
         for k, block in enumerate(blocks[1:]):
             B.emit(block, 'UNION', f'block{k + 2}')

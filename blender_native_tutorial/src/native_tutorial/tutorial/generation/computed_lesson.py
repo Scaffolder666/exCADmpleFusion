@@ -61,6 +61,8 @@ def mechanics(step, scale):
     elif op == 'mesh.duplicate_move':
         moved = ', '.join(f'{axis} {_mm(v, scale)}' for axis, v in zip('XYZ', a['value']) if abs(v) > 1e-9)
         how = f'Shift+D, then move the copy {moved} mm.'
+        if step.get('select') == 'loose_parts':
+            how = f'Select every cutter so far (L over each), Shift+D, then move the copies {moved} mm.'
     elif op == 'mesh.bisect':
         how = 'Mesh ▸ Bisect along the slanted face; enable Clear Outer and Fill.'
     elif op == 'mesh.intersect_boolean':
