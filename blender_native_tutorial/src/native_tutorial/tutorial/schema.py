@@ -31,7 +31,7 @@ ALLOWED = {
 SELECTORS = {'keep', 'linked', 'loose_parts', 'rear_top_face', 'front_top_face', 'highest_edges', 'all_faces', 'all_verts', 'all_edges', 'top_face', 'bottom_face', 'front_face', 'back_face', 'left_face', 'right_face'}
 
 
-MAX_STEPS=80
+MAX_STEPS=None   # no upper limit (user decision 2026-12-15): a part takes as many operations as it needs
 
 
 MAX_FRAMES=28
@@ -68,8 +68,8 @@ def validate_spec(data):
         if any(not isinstance(f,list) or not 3<=len(f)<=2000 or len(set(f))!=len(f) or any(type(i)!=int or not 0<=i<len(vs) for i in f) for f in fs):
             raise ValueError('Invalid starting mesh faces')
     steps=data.get('steps')
-    if not isinstance(steps,list) or not 1<=len(steps)<=MAX_STEPS:
-        raise ValueError('Lesson requires 1–80 authored native operations')
+    if not isinstance(steps,list) or not steps:
+        raise ValueError('Lesson requires at least one authored native operation')
     identifiers=set()
     for i,step in enumerate(steps):
         if not isinstance(step,dict): raise ValueError('Step must be an object')
@@ -226,7 +226,7 @@ def validate_compiled(data):
     if not isinstance(data,dict) or data.get('format')!=COMPILED_FORMAT:
         raise ValueError('Not a native Blender compiled walkthrough')
     steps=data.get('steps',[])
-    if not isinstance(steps,list) or not 1<=len(steps)<=MAX_STEPS:
+    if not isinstance(steps,list) or not steps:
         raise ValueError('Missing compiled operations')
     for step in steps:
         frames=step.get('frames',[])

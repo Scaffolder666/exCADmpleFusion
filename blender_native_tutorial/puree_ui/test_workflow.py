@@ -69,6 +69,15 @@ class WorkflowTests(unittest.TestCase):
         engine = runpy.run_path(str(HERE.parent / 'src' / 'native_tutorial' / 'engine.py'))
         engine['validate_spec'](W.to_spec(W.from_computed(computed())))
 
+    def test_no_upper_limit_on_operations(self):
+        # User decision 2026-12-15: a part takes as many operations as it needs.
+        import runpy
+        engine = runpy.run_path(str(HERE.parent / 'src' / 'native_tutorial' / 'engine.py'))
+        lesson = computed()
+        move = lesson['steps'][-1]
+        lesson['steps'] = lesson['steps'] + [dict(copy.deepcopy(move), id=f'm{i}') for i in range(200)]
+        engine['validate_spec'](W.to_spec(W.from_computed(lesson)))
+
 
 def longer():
     """A computed lesson with deep algorithm groups, edges and holes."""
