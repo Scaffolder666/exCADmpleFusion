@@ -1,0 +1,367 @@
+<title>CAD tutorial pipeline</title>
+<meta name="claude:search" content="A viewer for an automatic pipeline that turns a CAD part into a step-by-step Blender modeling tutorial without AI. Pick a part, scrub its build steps in 3D against the original, compare the algorithm groups, chapters and learner turns on one timeline, and read the rule-generated notes. Light authoring lets you rename chapters, edit step text and move chapter or turn boundaries while the modeling operations stay locked. Similar to a video-to-notes tool with chapter and step hierarchy.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#fff,#211e1b);--ink:light-dark(#141210,#ece8e2);--mute:light-dark(#6b645c,#a59d93);--line:light-dark(#d3cec6,#3a3530);--acc:#c8371e;--acc2:light-dark(#fbe3dd,#4a1f17);--ok:light-dark(#1f6b45,#6fcf97);--warn:light-dark(#9a5b00,#f2b45a);--soft:light-dark(#f3f1ed,#2a2622)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:18px;padding-left:max(3vw,16px,env(safe-area-inset-left,0px));padding-right:max(3vw,16px,env(safe-area-inset-right,0px))}
+h1{font-size:clamp(26px,3.2vw,40px);line-height:1.05;margin:0 0 6px;font-weight:700}
+h2{font-size:17px;margin:0 0 8px}h3{font-size:15px;margin:0}
+p{margin:0}.mute{color:var(--mute)}.small{font-size:13px}
+button,select,input,textarea{font:inherit;color:inherit}
+button{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;min-height:40px;cursor:pointer}
+button:hover{border-color:var(--ink)}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.top{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;justify-content:space-between}
+.models{display:flex;gap:6px;flex-wrap:wrap}
+.pipe{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;margin-top:14px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.pipe div{background:var(--panel);padding:10px 12px}
+.pipe b{display:block;font-size:12px;color:var(--mute);font-weight:500}
+.pipe span{font-weight:700}.pipe em{font-style:normal;display:block;font-size:12.5px;color:var(--mute)}
+.grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr) minmax(0,1.05fr);gap:14px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+#view{position:relative;height:clamp(300px,42vh,460px);border-radius:10px;overflow:hidden;background:var(--soft)}
+#view canvas{display:block;width:100%;height:100%}
+.tag{display:inline-block;font-size:12px;padding:1px 7px;border-radius:99px;border:1px solid var(--line);margin-right:4px;white-space:nowrap}
+.g-exact{background:#1f6b45;color:#fff;border-color:transparent}.g-close{background:#9a5b00;color:#fff;border-color:transparent}.g-wrong,.g-failed{background:var(--acc);color:#fff;border-color:transparent}
+.scrub{display:flex;gap:8px;align-items:center;margin-top:10px}
+.scrub input{flex:1;accent-color:var(--acc);height:40px}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12.5px;margin-top:8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+table{border-collapse:collapse;width:100%;font-size:13px}td,th{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line)}th{font-weight:500;color:var(--mute)}
+.wrap{overflow-x:auto}
+.lanes{display:grid;grid-template-columns:7.2em minmax(0,1fr);gap:4px 8px;align-items:center;font-size:12.5px}
+.lane{display:flex;height:26px;gap:1px;position:relative}
+.lane div{flex:1 1 0;display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap;font-size:11px;cursor:pointer;border-radius:3px}
+.lane.vol{align-items:flex-end;height:40px}.lane.vol div{border-radius:2px 2px 0 0;background:var(--line)}
+.lane .cur{outline:2px solid var(--acc);outline-offset:-2px}
+.chlist{display:flex;flex-direction:column;gap:6px;margin-top:12px}
+.ch{display:flex;gap:10px;align-items:baseline;border:1px solid var(--line);border-radius:10px;padding:9px 11px;cursor:pointer;background:var(--panel);text-align:left;width:100%}
+.ch.sel{border-color:var(--acc);box-shadow:inset 3px 0 0 var(--acc)}
+.ch .n{font-weight:700;color:var(--acc)}
+.steps{margin-top:10px;display:flex;flex-direction:column;gap:2px}
+.st{display:grid;grid-template-columns:2.4em minmax(0,1fr) auto;gap:8px;padding:5px 8px;border-radius:6px;cursor:pointer;font-size:13.5px;align-items:center}
+.st:hover{background:var(--soft)}.st.cur{background:var(--acc2)}
+.st .k{font-size:11px;color:var(--acc);font-weight:700}
+.notes{display:flex;flex-direction:column;gap:10px}
+.ctrl{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:36px;padding:6px 10px;font-size:13px}
+.unit{font-size:12.5px;color:var(--mute);margin:6px 0 2px;display:flex;gap:6px;align-items:center}
+.note{display:grid;grid-template-columns:96px minmax(0,1fr);gap:10px;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--panel)}
+.note.noimg{grid-template-columns:minmax(0,1fr)}
+.note.cur{border-color:var(--acc)}
+.note img{width:96px;height:72px;border-radius:6px;background:var(--soft);object-fit:cover}
+.note .meta{font-size:12px;color:var(--mute);margin-top:4px;overflow-wrap:anywhere}
+.ed{border:1px dashed transparent;border-radius:4px;padding:1px 3px;margin:-1px -3px;display:block;width:100%;background:transparent;resize:none}
+.ed:hover{border-color:var(--line)}.ed:focus{border-color:var(--acc);background:var(--soft)}
+input.ed{font-weight:700}
+.edited{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--acc);margin-left:4px;vertical-align:2px}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.acts button{min-height:32px;padding:3px 9px;font-size:12px}
+.script{border-left:3px solid var(--acc);padding:4px 10px;font-size:13.5px;margin:6px 0}
+.script b{font-size:11px;color:var(--mute);font-weight:500;display:block}
+.cols2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+ul{margin:6px 0 0;padding-left:18px}li{margin:3px 0}
+.save{font-size:12.5px}
+@media(min-width:1101px){.grid>.c3{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}}
+.acts button{border-style:dashed}
+@media(max-width:1100px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.grid>.c3{grid-column:1/-1}}
+@media(max-width:720px){.grid,.cols2{grid-template-columns:minmax(0,1fr)}.pipe{grid-template-columns:repeat(2,minmax(0,1fr))}.lanes{grid-template-columns:5.4em minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<header class="band">
+  <div class="top">
+    <div>
+      <h1>CAD part → follow-along tutorial, no AI</h1>
+      <p class="mute">Each part goes STEP file → decomposition → validated workflow → rule-written content → Blender player. Pick a part.</p>
+    </div>
+    <div class="models" id="models"></div>
+  </div>
+  <div class="pipe" id="pipe"></div>
+</header>
+
+<main class="band" style="padding-top:0">
+  <div class="grid">
+    <section class="card">
+      <h2>Geometry, step by step</h2>
+      <div id="view"><p class="mute small" style="padding:12px">Loading 3D view…</p></div>
+      <div class="scrub">
+        <button id="prev" aria-label="Previous step">‹</button>
+        <input type="range" id="slider" min="0" value="0" aria-label="Step">
+        <button id="next" aria-label="Next step">›</button>
+      </div>
+      <p id="steplabel" class="small"></p>
+      <div class="legend">
+        <span><i style="background:#c8371e"></i>Faces this step acts on</span>
+        <span><label><input type="checkbox" id="ghost" checked> Original part (outline)</label></span>
+        <span><label><input type="checkbox" id="orig"> Show original only</label></span>
+      </div>
+      <h2 style="margin-top:16px">Validation against the original</h2>
+      <div class="wrap"><table id="val"></table></div>
+      <p class="small mute" id="valnote" style="margin-top:6px"></p>
+    </section>
+
+    <section class="card">
+      <h2>Three groupings of the same operations</h2>
+      <p class="small mute" style="margin-bottom:10px">One column per operation, in build order. Algorithm groups come from the decomposition; chapters and learner turns are content and can be moved without changing any operation.</p>
+      <div class="lanes" id="lanes"></div>
+      <div class="chlist" id="chlist"></div>
+      <div class="steps" id="steps"></div>
+    </section>
+
+    <section class="card c3">
+      <h2 id="nh">Notes</h2>
+      <div class="ctrl">
+        <div class="seg" role="group" aria-label="Detail"><button id="d-c" class="on">Concise</button><button id="d-v">Verbose</button></div>
+        <div class="seg" role="group" aria-label="Modality"><button id="m-t">Text</button><button id="m-i" class="on">Text + image</button></div>
+        <button id="reset">Reset to rules</button>
+      </div>
+      <p class="save mute" id="save">Edits are kept in this browser until the shared store connects.</p>
+      <div class="notes" id="notes"></div>
+    </section>
+  </div>
+</main>
+
+<section class="band">
+  <div class="cols2">
+    <div class="card">
+      <h2>Made automatically by rules</h2>
+      <ul id="rules"></ul>
+    </div>
+    <div class="card">
+      <h2>Not made automatically</h2>
+      <ul>
+        <li>Design intent: why a feature exists, what it is for, how it would be made in a shop (rule R8 forbids guessing it).</li>
+        <li>Meaningful names: chapter and turn titles name the shape kind ("Add a cylinder"), not the purpose ("Mounting boss").</li>
+        <li>Teaching order: steps follow the decomposition's build order; a teacher might reorder for clarity.</li>
+        <li>Fillets and blends on freeform surfaces, and parts over 80 steps: the decomposition fails or is too long, so no tutorial is made.</li>
+        <li>Only the first solid of a multi-solid file is rebuilt.</li>
+      </ul>
+      <p class="small mute" style="margin-top:8px">Authoring here only changes text and the chapter / turn boundaries. The operations, their parameters and the validated solver stay locked to the workflow hash.</p>
+    </div>
+  </div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const NAMES={R_21822:'Rocker bearing',R_116762:'L-bracket, 8 holes',S_45007:'Plate with fillet',S_119123:'Turned body',R_37040:'Base plate (podstawa)'};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pct=x=>x==null?'–':(x*100).toFixed(x<0.01?2:1)+'%';
+const nameOf=m=>NAMES[m.id.split('_').slice(0,2).join('_')]||m.title;
+let DATA,M,cur=0,selCh=0,detail='c',img=true,edits={},db=null,saveTimer=null;
+
+/* ---------- content model: rule content + edits ---------- */
+function base(m){
+  const ids=m.operations.map(o=>o.id),c=m.content;
+  return {
+    chapters:c.chapters.map(ch=>({start:ids.indexOf(ch.step_ids[0]),title:ch.title,rid:ch.id})),
+    units:c.follow_units.map(u=>({start:ids.indexOf(u.step_ids[0]),title:u.title})),
+    steps:{}
+  };
+}
+function state(){return edits[M.id]||(edits[M.id]=base(M))}
+function ranges(list,n){return list.slice().sort((a,b)=>a.start-b.start).map((x,i,a)=>({...x,end:(a[i+1]?a[i+1].start:n)-1}))}
+function chapters(){return ranges(state().chapters,M.operations.length)}
+function units(){return ranges(state().units,M.operations.length)}
+function stepText(o){const r=M.content.steps[o.id]||{},e=state().steps[o.id]||{};return {...r,...e,_e:e}}
+function idxOf(list,i){return list.findIndex(r=>i>=r.start&&i<=r.end)}
+
+/* ---------- persistence ---------- */
+function lsKey(){return 'cadpipe-edits-v1'}
+try{edits=JSON.parse(localStorage.getItem(lsKey())||'{}')||{}}catch(e){edits={}}
+function persist(){
+  try{localStorage.setItem(lsKey(),JSON.stringify(edits))}catch(e){}
+  if(!db)return;
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(async()=>{
+    const id=M.id,body=JSON.parse(JSON.stringify(state()));
+    body.workflow_operations_hash=M.validation.operations_hash;body.saved_at=new Date().toString();
+    $('save').textContent='Saving…';
+    try{await db.doc('edits/'+id).set(body);$('save').textContent='Saved to the shared store (Claude can read these edits back into content.json).'}
+    catch(e){$('save').textContent='Could not save to the shared store ('+(e.code||'error')+'); edits stay in this browser.'}
+  },700);
+}
+async function connect(){
+  try{
+    db=await window.claude?.use?.('db');
+    if(!db){$('save').textContent='Shared store unavailable here; edits stay in this browser.';return}
+    for(const m of DATA.models){
+      try{const s=await db.doc('edits/'+m.id).get();if(s.exists&&!s.metadata.fromCache){const d={...s.data()};delete d.saved_at;delete d.workflow_operations_hash;edits[m.id]=JSON.parse(JSON.stringify(d))}}catch(e){}
+    }
+    $('save').textContent='Connected: edits save to the shared store.';
+    renderAll();
+  }catch(e){$('save').textContent='Shared store unavailable here; edits stay in this browser.'}
+}
+
+/* ---------- 3D ---------- */
+let R,S,C,CT,meshG,ghostG,thumbR;
+let bgc='#f3f1ed',bgT=0;const BG=()=>{const n=performance.now();if(n-bgT>1000){bgT=n;const el=$('view');if(el)bgc=getComputedStyle(el).backgroundColor||bgc}return bgc};
+function geo(mesh){
+  const v=mesh.v,t=mesh.t,sel=new Set(mesh.s),n=t.length/3;
+  const pos=new Float32Array(n*9),col=new Float32Array(n*9);
+  for(let k=0;k<n;k++){const hit=sel.has(k);for(let j=0;j<3;j++){const i=t[3*k+j];pos.set([v[3*i],v[3*i+1],v[3*i+2]],9*k+3*j);col.set(hit?[.78,.22,.12]:[.86,.84,.8],9*k+3*j)}}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('color',new THREE.BufferAttribute(col,3));g.computeVertexNormals();return g;
+}
+function group(mesh,ghost){
+  const g=geo(mesh),grp=new THREE.Group();
+  if(!ghost){grp.add(new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.75,metalness:.05,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1})))}
+  const e=new THREE.LineSegments(new THREE.EdgesGeometry(g,25),new THREE.LineBasicMaterial({color:ghost?0x2f6fdb:0x24201c,transparent:true,opacity:ghost?.55:.7}));
+  grp.add(e);return grp;
+}
+function init3d(){
+  if(!window.THREE){$('view').innerHTML='<p class="mute small" style="padding:12px">3D library did not load.</p>';return}
+  const el=$('view');el.innerHTML='';
+  R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));el.appendChild(R.domElement);
+  S=new THREE.Scene();C=new THREE.PerspectiveCamera(35,1,.01,200);C.up.set(0,0,1);
+  S.add(new THREE.HemisphereLight(0xffffff,0x8a857e,.75));const d=new THREE.DirectionalLight(0xffffff,.65);d.position.set(3,-4,6);S.add(d);
+  CT=new THREE.OrbitControls(C,R.domElement);CT.enableDamping=true;
+  const ro=new ResizeObserver(()=>{const w=el.clientWidth,h=el.clientHeight;R.setSize(w,h,false);C.aspect=w/h;C.updateProjectionMatrix()});ro.observe(el);
+  (function loop(){requestAnimationFrame(loop);CT.update();R.setClearColor(BG()||'#eee');R.render(S,C)})();
+}
+function fit(){
+  const v=M.reference.v,b=new THREE.Box3();for(let i=0;i<v.length;i+=3)b.expandByPoint(new THREE.Vector3(v[i],v[i+1],v[i+2]));
+  const c=b.getCenter(new THREE.Vector3()),r=b.getSize(new THREE.Vector3()).length()*.5||1;
+  CT.target.copy(c);C.position.set(c.x+r*1.9,c.y-r*2.6,c.z+r*1.7);C.near=r/50;C.far=r*40;C.updateProjectionMatrix();
+  return {c,r};
+}
+function show(){
+  if(!S)return;
+  [meshG,ghostG].forEach(g=>g&&S.remove(g));
+  const only=$('orig').checked,o=M.operations[cur];
+  meshG=group(only?M.reference:M.frames[o.id],false);S.add(meshG);
+  ghostG=null;if($('ghost').checked&&!only){ghostG=group(M.reference,true);S.add(ghostG)}
+}
+const thumbs={};
+function thumb(m,o){
+  const key=m.id+o.id;if(thumbs[key])return thumbs[key];
+  if(!window.THREE)return '';
+  if(!thumbR){thumbR=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});thumbR.setSize(192,144)}
+  const sc=new THREE.Scene();sc.add(new THREE.HemisphereLight(0xffffff,0x8a857e,.75));const d=new THREE.DirectionalLight(0xffffff,.65);d.position.set(3,-4,6);sc.add(d);
+  sc.add(group(m.frames[o.id],false));
+  const v=m.reference.v,b=new THREE.Box3();for(let i=0;i<v.length;i+=3)b.expandByPoint(new THREE.Vector3(v[i],v[i+1],v[i+2]));
+  const c=b.getCenter(new THREE.Vector3()),r=b.getSize(new THREE.Vector3()).length()*.5||1;
+  const cam=new THREE.PerspectiveCamera(35,4/3,r/50,r*40);cam.up.set(0,0,1);cam.position.set(c.x+r*2,c.y-r*2.7,c.z+r*1.8);cam.lookAt(c);
+  thumbR.setClearColor(BG()||'#eee');thumbR.render(sc,cam);return thumbs[key]=thumbR.domElement.toDataURL('image/png');
+}
+
+/* ---------- panels ---------- */
+function renderPipe(){
+  const m=M,v=m.validation,c=m.content,gs=new Set(m.operations.map(o=>o.algorithm_group));
+  const best=v.runs.find(r=>r.solver===v.solver)||{};
+  const pt=m.playthrough;
+  const cells=[
+    ['1 · CAD file',esc(m.source?.name||m.id),`${m.source?.solids??'?'} solid(s); rebuilt: ${esc(m.source?.rebuilt_solid||'')}`],
+    ['2 · Decomposition',`${m.operations.length} operations`,`${gs.size} algorithm groups · ${esc(m.generator?.name||'')}`],
+    ['3 · Validation',`<span class="tag g-${esc(v.grade)}">${esc(v.grade)}</span>${esc(v.solver)} Boolean`,`deviation ${pct(best.metrics?.deviation_max)} · ${v.reproducible?'reproducible':'not re-run'}`],
+    ['4 · Content (rules)',`${chapters().length} chapters · ${units().length} turns`,`${esc(c.generator?.version)} · ${c.generator?.rules?.length||0} rules, no AI`],
+    ['5 · Blender player',pt?(/^PASS/.test(pt)?'Played through':(/^FAIL/.test(pt)?'Playthrough failed':'Playthrough running')):'Not played yet',pt?esc(pt.replace(/^(PASS|FAIL)\s*/,'')):'lesson.json ready'],
+  ];
+  $('pipe').innerHTML=cells.map(([b,s,e])=>`<div><b>${b}</b><span>${s}</span><em>${e}</em></div>`).join('');
+}
+function renderVal(){
+  const v=M.validation,t=v.thresholds||{};
+  $('val').innerHTML='<thead><tr><th>Boolean solver</th><th>Grade</th><th>Max deviation</th><th>Volume error</th><th>Time</th></tr></thead><tbody>'+
+    v.runs.map(r=>`<tr><td>${esc(r.solver)}${r.solver===v.solver?' <span class="tag">kept</span>':''}</td><td><span class="tag g-${esc(r.grade)}">${esc(r.grade)}</span></td><td>${pct(r.metrics?.deviation_max)}</td><td>${pct(r.metrics?.volume_error)}</td><td>${r.execute_s!=null?r.execute_s.toFixed(0)+' s':'–'}</td></tr>`).join('')+'</tbody>';
+  $('valnote').textContent=`Both solvers run the same operations; the one that matches the original is saved into workflow.json and the tutorial replays exactly that. Exact ≤ ${pct(t.exact?.[0])} deviation and ≤ ${pct(t.exact?.[1])} volume; close ≤ ${pct(t.close?.[0])} and ≤ ${pct(t.close?.[1])}, relative to the part's largest dimension.`;
+}
+const PAL=['#d9d4cc','#c4bdb2'];
+function laneCells(list,label,cls){
+  return list.map((r,k)=>{const span=r.end-r.start+1;const on=cur>=r.start&&cur<=r.end;return `<div data-s="${r.start}" class="${on?'cur':''}" title="${esc(r.title)}" style="flex-grow:${span};background:${cls(k)};color:${k%2?'#141210':'#141210'}">${span>1?esc(r.title):''}</div>`}).join('');
+}
+function renderLanes(){
+  const ops=M.operations,n=ops.length;
+  const gr=[];ops.forEach((o,i)=>{const g=o.algorithm_group;if(gr.length&&gr[gr.length-1].title===g)gr[gr.length-1].end=i;else gr.push({title:g,start:i,end:i})});
+  const chs=chapters(),us=units(),refV=M.reference.volume||1;
+  const vol=ops.map((o,i)=>{const r=M.frames[o.id].volume/refV;return `<div data-s="${i}" class="${i===cur?'cur':''}" title="Step ${i+1}: volume ${r.toFixed(2)}× original" style="height:${Math.max(4,Math.min(r,2)/2*100)}%;background:${Math.abs(r-1)<.02?'var(--ok)':'var(--line)'}"></div>`}).join('');
+  $('lanes').innerHTML=
+    `<span>Algorithm group</span><div class="lane">${laneCells(gr,'',k=>PAL[k%2])}</div>`+
+    `<span><b>Chapter</b></span><div class="lane">${laneCells(chs,'',k=>k%2?'#e9a493':'#f3c7bb')}</div>`+
+    `<span>Learner turn</span><div class="lane">${laneCells(us,'',k=>k%2?'#a9c3e8':'#cddcf2')}</div>`+
+    `<span>Volume ÷ original</span><div class="lane vol">${vol}</div>`+
+    `<span></span><span class="small mute">Green = matches the original volume. Earlier bars include stock and cutters not yet applied.</span>`;
+  $('lanes').querySelectorAll('[data-s]').forEach(d=>d.onclick=()=>go(+d.dataset.s));
+}
+function renderChapters(){
+  const chs=chapters();selCh=Math.max(0,idxOf(chs,cur));
+  $('chlist').innerHTML=chs.map((c,k)=>`<button class="ch ${k===selCh?'sel':''}" data-k="${k}"><span class="n">${k+1}</span><span style="flex:1"><b>${esc(c.title)}</b><span class="small mute"> · steps ${c.start+1}–${c.end+1}</span></span></button>`).join('');
+  $('chlist').querySelectorAll('.ch').forEach(b=>b.onclick=()=>go(chs[+b.dataset.k].start));
+  const c=chs[selCh],us=units();
+  $('steps').innerHTML=M.operations.slice(c.start,c.end+1).map((o,j)=>{const i=c.start+j,t=stepText(o);return `<div class="st ${i===cur?'cur':''}" data-s="${i}"><span class="mute">${i+1}</span><span>${esc(t.title)}</span><span class="k">${t.emphasis==='key'?'KEY':''}</span></div>`}).join('');
+  $('steps').querySelectorAll('.st').forEach(d=>d.onclick=()=>go(+d.dataset.s));
+}
+function argText(o){return Object.entries(o.args||{}).map(([k,v])=>k+'='+(Array.isArray(v)?'['+v.map(x=>typeof x==='number'?+x.toFixed(3):x).join(', ')+']':typeof v==='object'?JSON.stringify(v):v)).join('; ')}
+function renderNotes(){
+  const chs=chapters(),c=chs[selCh],us=units(),st=state();
+  const orig=M.content.chapters.find(x=>x.id===c.rid&&M.operations.findIndex(o=>o.id===x.step_ids[0])===c.start);
+  const ruleTitle=orig?orig.title:null,chEd=!orig||ruleTitle!==c.title;
+  $('nh').textContent=`Notes · chapter ${selCh+1} of ${chs.length}`;
+  let h=`<div><input class="ed" id="cht" value="${esc(c.title)}" aria-label="Chapter title" style="font-size:18px">${chEd?'<span class="edited" title="Edited"></span>':''}
+    <p class="small mute" style="margin-top:4px">${orig?esc(orig.reasoning):'Chapter changed by an author; rule reasoning no longer applies.'}</p>`;
+  if(orig&&detail==='v'){h+=orig.script.map(s=>`<div class="script"><b>Spoken · ${esc(s.phase)} at ${esc(s.step_id)}</b>${esc(s.speech)}</div>`).join('')}
+  else if(orig&&orig.script[0]){h+=`<div class="script"><b>Spoken opening</b>${esc(orig.script[0].speech)}</div>`}
+  h+='</div>';
+  let lastU=-1;
+  for(let i=c.start;i<=c.end;i++){
+    const o=M.operations[i],t=stepText(o),u=idxOf(us,i);
+    if(u!==lastU){lastU=u;const U=us[u];h+=`<div class="unit">Turn ${u+1}: <input class="ed ut" data-u="${U.start}" value="${esc(U.title)}" aria-label="Turn title" style="font-weight:500;width:auto;flex:1"></div>`}
+    const e=t._e;
+    h+=`<article class="note ${img?'':'noimg'} ${i===cur?'cur':''}" data-s="${i}">${img?`<img alt="Geometry after step ${i+1}" data-th="${i}">`:''}
+      <div><div style="display:flex;gap:6px;align-items:baseline"><span class="mute small">${i+1}</span><input class="ed sf" data-f="title" data-id="${o.id}" value="${esc(t.title)}" aria-label="Step title">${e.title!=null?'<span class="edited"></span>':''}</div>
+      <div class="small" style="margin-top:2px"><span class="tag">${esc(t.tool)}${t.shortcut?' · '+esc(t.shortcut):''}</span>${t.emphasis==='key'?'<span class="tag g-wrong">key step</span>':''}</div>
+      <textarea class="ed sf" rows="2" data-f="how" data-id="${o.id}" aria-label="How-to text" style="margin-top:4px">${esc(t.how)}</textarea>${e.how!=null?'<span class="edited"></span>':''}
+      ${detail==='v'?`${t.tool_why?`<p class="small" style="margin-top:4px">${esc(t.tool_why)}</p>`:''}${t.tip?`<p class="small mute">Tip: ${esc(t.tip)}</p>`:''}<p class="meta">operator ${esc(o.operator)} · ${esc(argText(o))} · select ${esc(o.select)} · group ${esc(o.algorithm_group)}</p>`:''}
+      <div class="acts">${i>0?(st.chapters.some(x=>x.start===i)?'<button data-a="unch">Merge into previous chapter</button>':'<button data-a="ch">New chapter starts here</button>'):''}${i>0?(st.units.some(x=>x.start===i)?'<button data-a="unu">Merge with previous turn</button>':'<button data-a="u">New turn starts here</button>'):''}</div>
+      </div></article>`;
+  }
+  $('notes').innerHTML=h;
+  $('cht').onchange=e=>{const x=st.chapters.find(y=>y.start===c.start);x.title=e.target.value.trim()||x.title;persist();renderAll()};
+  $('notes').querySelectorAll('.ut').forEach(inp=>inp.onchange=e=>{const x=st.units.find(y=>y.start===+inp.dataset.u);x.title=e.target.value.trim()||x.title;persist();renderAll()});
+  $('notes').querySelectorAll('.sf').forEach(inp=>inp.onchange=()=>{const id=inp.dataset.id,f=inp.dataset.f,r=(M.content.steps[id]||{})[f];const s=st.steps[id]||(st.steps[id]={});const val=inp.value.trim();if(!val||val===r)delete s[f];else s[f]=val;if(!Object.keys(s).length)delete st.steps[id];persist();renderAll()});
+  $('notes').querySelectorAll('.note').forEach(n=>{
+    n.addEventListener('click',ev=>{if(ev.target.closest('input,textarea,button'))return;go(+n.dataset.s,true)});
+    n.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const i=+n.dataset.s,a=b.dataset.a;
+      if(a==='ch')st.chapters.push({start:i,title:'New chapter'});
+      if(a==='unch')st.chapters=st.chapters.filter(x=>x.start!==i);
+      if(a==='u')st.units.push({start:i,title:stepText(M.operations[i]).title});
+      if(a==='unu')st.units=st.units.filter(x=>x.start!==i);
+      persist();renderAll();});
+  });
+  if(img)requestAnimationFrame(()=>$('notes').querySelectorAll('img[data-th]').forEach(im=>{im.src=thumb(M,M.operations[+im.dataset.th])}));
+}
+function renderRules(){$('rules').innerHTML=(M.content.generator?.rules||[]).map(r=>`<li>${esc(r)}</li>`).join('')}
+function renderStep(){
+  const o=M.operations[cur],t=stepText(o);
+  $('slider').max=M.operations.length-1;$('slider').value=cur;
+  $('steplabel').innerHTML=`<b>Step ${cur+1} / ${M.operations.length}</b> · ${esc(t.title)} <span class="mute">(${esc(o.operator)})</span>`;
+  show();
+}
+function renderAll(){renderPipe();renderVal();renderLanes();renderChapters();renderNotes();renderRules();renderStep()}
+function go(i,keep){cur=Math.max(0,Math.min(M.operations.length-1,i));$('orig').checked=false;renderLanes();renderChapters();renderNotes();renderStep();if(!keep){const n=$('notes').querySelector('.note.cur');n&&n.scrollIntoView({block:'nearest'})}}
+function pick(k){M=DATA.models[k];cur=0;document.querySelectorAll('#models button').forEach((b,j)=>b.classList.toggle('on',j===k));if(S)fit();renderAll()}
+
+$('prev').onclick=()=>go(cur-1);$('next').onclick=()=>go(cur+1);$('slider').oninput=e=>go(+e.target.value);
+$('ghost').onchange=show;$('orig').onchange=show;
+$('d-c').onclick=()=>{detail='c';$('d-c').classList.add('on');$('d-v').classList.remove('on');renderNotes()};
+$('d-v').onclick=()=>{detail='v';$('d-v').classList.add('on');$('d-c').classList.remove('on');renderNotes()};
+$('m-t').onclick=()=>{img=false;$('m-t').classList.add('on');$('m-i').classList.remove('on');renderNotes()};
+$('m-i').onclick=()=>{img=true;$('m-i').classList.add('on');$('m-t').classList.remove('on');renderNotes()};
+$('reset').onclick=()=>{if($('reset').dataset.arm){delete $('reset').dataset.arm;$('reset').textContent='Reset to rules';edits[M.id]=base(M);persist();renderAll()}else{$('reset').dataset.arm=1;$('reset').textContent='Click again to discard edits';setTimeout(()=>{delete $('reset').dataset.arm;$('reset').textContent='Reset to rules'},3000)}};
+document.addEventListener('keydown',e=>{if(e.target.closest('input,textarea'))return;if(e.key==='ArrowRight')go(cur+1);if(e.key==='ArrowLeft')go(cur-1)});
+
+fetch('data.json').then(r=>r.json()).then(d=>{
+  DATA=d;
+  $('models').innerHTML=d.models.map((m,k)=>`<button data-k="${k}">${esc(nameOf(m))}</button>`).join('');
+  $('models').querySelectorAll('button').forEach(b=>b.onclick=()=>pick(+b.dataset.k));
+  init3d();pick(0);connect();
+}).catch(e=>{$('view').innerHTML='<p style="padding:12px">Could not load data.json.</p>'});
+}
+</script>
