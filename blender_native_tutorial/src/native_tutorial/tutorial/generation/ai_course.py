@@ -29,7 +29,7 @@ except ImportError:
     import tutorial_content as TC
     import workflow as W
 
-VERSION = 'course-ai-v1'
+VERSION = 'course-ai-v2'      # v2: one tutorial for the whole project, parts built in place (2026-12-16)
 MODEL = 'claude-opus-5-5'
 MAX_SPEECH = 260
 
@@ -49,6 +49,10 @@ The modeling operations of every part are fixed and validated; you only decide h
 Focus on procedural learning: what the learner should do, notice and remember, and how the
 skills carry over from part to part. Organise it like a hierarchical video tutorial
 (course -> sections -> parts -> chapters -> learner turns -> steps).
+It is ONE tutorial that reproduces the whole project in one Blender scene: each part is built
+where the assembly has it (the player adds it in Object Mode at its place and turns it into place),
+repeated parts are linked copies (Alt+D) typed into place, and each part is one chapter of the
+tutorial that the learner can skip to. Your part_order is the order the parts are built in.
 
 Decide:
 1. part_order and sections across parts: group parts so that each section teaches one method,

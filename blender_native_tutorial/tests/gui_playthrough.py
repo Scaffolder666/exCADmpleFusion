@@ -124,6 +124,66 @@ def do_sub(nt, step, need, obj):
         bpy.ops.transform.translate(value=[x*ROUGH for x in v])
 
 
+OBJ_DOABLE = ('mode', 'add', 'part_place', 'turn_part', 'pick', 'linked', 'move_copy')
+
+
+def find_part(nt, place):
+    """The learner's object at a placement (any name)."""
+    return next((it[0] for it in nt._scene_parts() if nt._same_place(it, place)), None)
+
+
+def object_mode():
+    if bpy.context.object is not None and bpy.context.object.mode != 'OBJECT':
+        bpy.ops.object.mode_set(mode='OBJECT')
+
+
+def activate(obj):
+    for o in tuple(bpy.context.selected_objects):o.select_set(False)
+    obj.select_set(True);bpy.context.view_layer.objects.active = obj
+
+
+def do_obj(nt, step, need):
+    """This simulated learner does one Object Mode action (actions.object_actions)
+    with ordinary operators and the sidebar's fields, as a person would."""
+    from mathutils import Matrix
+    a = step['args'];op = step['operator']
+    places = {p['id']: p for p in step.get('placements') or []}
+    object_mode()
+    if need == 'add':
+        (bpy.ops.mesh.primitive_plane_add if a['kind'] == 'plane' else bpy.ops.mesh.primitive_cube_add)()
+    elif need == 'part_place':          # the Adjust panel's Size and Location
+        obj = bpy.context.active_object
+        obj.data.transform(Matrix.Scale(float(a['size'])/2, 4));obj.data.update();obj.location = a['location']
+    elif need == 'turn_part':
+        bpy.context.active_object.rotation_euler = a['rotation']
+    elif need == 'pick':
+        src = find_part(nt, places[a['source']])
+        if src is None:
+            log('  source not found', a['source'], places[a['source']])
+            for it in nt._scene_parts():log('   scene', it[0].name, it[1], [round(x, 3) for x in it[2]], [round(x, 3) for x in it[3]])
+            raise RuntimeError('the part to copy is not in place')
+        activate(src)
+    elif need == 'linked':
+        bpy.ops.object.duplicate_move_linked(OBJECT_OT_duplicate={'linked': True}, TRANSFORM_OT_translate={'value': (0., 0., 0.)})
+    elif need == 'move_copy':
+        obj = bpy.context.active_object;obj.location = a['location'];obj.rotation_euler = a['rotation']
+    obj = bpy.context.active_object
+    log('  did', need, obj.name if obj else None, [round(x, 3) for x in obj.location] if obj else None, obj.data.users if obj else None)
+
+
+def build_object_step(nt, step):
+    """A whole Object Mode step done by this learner, unless already done."""
+    mine = next(p for p in step['placements'] if p['id'] == step['object'])
+    if find_part(nt, mine) is not None:return
+    if step['operator'] == 'object.part_add':
+        for need in ('add', 'part_place'):do_obj(nt, step, need)
+    elif step['operator'] == 'object.place':
+        do_obj(nt, step, 'turn_part')
+    else:
+        for need in ('pick', 'linked', 'move_copy'):do_obj(nt, step, need)
+    bpy.context.view_layer.update()
+
+
 def step():
     try:
         nt = importlib.import_module(NAME);S = nt.S
@@ -213,6 +273,10 @@ def step():
             need = next((it['key'] for it in turn.get('checklist') or () if not it['done']), turn['needs'][0])
             if turn['ok_at']:
                 acts['done'].update(turn['needs']);return .3
+            if step.get('mode') == 'OBJECT' and acts.get('did_need') != need and need in OBJ_DOABLE:
+                acts['did'] = time.monotonic();acts['did_need'] = need
+                with bpy.context.temp_override(window=win, area=area, region=region):do_obj(nt, step, need)
+                return .3
             if acts.get('did_need') != need and need in SUB_DOABLE:
                 acts['did'] = time.monotonic();acts['did_need'] = need
                 with bpy.context.temp_override(window=win, area=area, region=region):
@@ -267,12 +331,33 @@ def step():
             if time.monotonic()-mark['at'][0] < 1.:return .2
             if abs(S['elapsed']-mark['at'][1]) > 1e-6:return finish(False, 'turn did not hold playback')
             build_all = ENTRY != 'demo-phone-stand'     # long lessons: build every turn, so later steps start from the teacher's shape
+            if (state['turns'] == 1 or build_all) and not mark.get('built') and S['lesson'].get('project') and any(
+                    st.get('mode') == 'OBJECT' for st in S['lesson']['steps'][turn['first']:turn['last']+1]):
+                # Whole parts: add, turn and copy them with Object Mode operators.
+                # A grown turn can also hold the part's own edit steps: their
+                # result goes on the active part (the one just added) before
+                # the next Object Mode step, as in the edit-only branch below.
+                steps = S['lesson']['steps'][turn['first']:turn['last']+1]
+                with bpy.context.temp_override(window=win, area=area, region=region):
+                    for k, st in enumerate(steps):
+                        if st.get('mode') == 'OBJECT':build_object_step(nt, st);continue
+                        if k+1 < len(steps) and steps[k+1].get('mode') != 'OBJECT':continue
+                        obj = bpy.context.view_layer.objects.active
+                        if obj.mode != 'OBJECT':bpy.ops.object.mode_set(mode='OBJECT')
+                        frame = st['frames'][-1];inv = obj.matrix_world.inverted()
+                        mesh = bpy.data.meshes.new('learner built turn')
+                        mesh.from_pydata([tuple(inv @ nt.Vector(v)) for v in frame['vertices']], frame.get('wire_edges') or [], frame['faces'])
+                        mesh.update();obj.data = mesh;log('  built edit steps up to', turn['first']+k, 'on', obj.name)
+                mark['built'] = time.monotonic();return .3
             if (state['turns'] == 1 or build_all) and not mark.get('built'):
                 frame = S['lesson']['steps'][turn['last']]['frames'][-1]
                 obj = win.view_layer.objects.active
                 if obj.mode != 'OBJECT':
                     with bpy.context.temp_override(window=win, area=area, region=region):bpy.ops.object.mode_set(mode='OBJECT')
-                mesh = bpy.data.meshes.new('learner built turn');mesh.from_pydata(frame['vertices'], frame.get('wire_edges') or [], frame['faces']);mesh.update()
+                verts = frame['vertices']
+                if S['lesson'].get('project'):      # the teacher's frames are in the scene; a mesh is in its object's space
+                    inv = obj.matrix_world.inverted();verts = [tuple(inv @ nt.Vector(v)) for v in verts]
+                mesh = bpy.data.meshes.new('learner built turn');mesh.from_pydata(verts, frame.get('wire_edges') or [], frame['faces']);mesh.update()
                 chosen = {i for f in frame.get('selected_faces') or [] for i in frame['faces'][f]}   # the teacher's selection after it (e.g. a new cutter)
                 for v in mesh.vertices:v.select = v.index in chosen
                 for e in mesh.edges:e.select = all(i in chosen for i in e.vertices)

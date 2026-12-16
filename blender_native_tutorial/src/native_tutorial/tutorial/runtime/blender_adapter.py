@@ -917,7 +917,7 @@ def _draw_teacher_gesture():
     # The hand goes to the real control and clicks it, no key caps (script
     # review 2026-12-10, replacing "no cursor trip to the toolbar").
     if phase=='MODE':
-        pos,click=_toward(rest,_control_point(ctx,'mode'),pt);label='Edit Mode'
+        pos,click=_toward(rest,_control_point(ctx,'mode'),pt);label='Object Mode' if _object_step(step) else 'Edit Mode'
     elif phase in ('TOOL','TOOLPICK'):
         tid=teacher.TOOL_IDS.get(step.get('operator'))
         goal=_control_point(ctx,('tool',tid)) if tid else None
@@ -1253,6 +1253,10 @@ def _maybe_start_turn(index,now):
     if index!=last or S['elapsed']<end-1e-6 or S.get('turn_passed')==last:return
     done=_practice()['done']
     if done is not None and first<=done<last:first=done+1   # grown mid-decision: only what is new
+    if done is not None and done+1<first and S['lesson'].get('project') and level not in adapt.FINE_LEVELS:
+        # Shrunk mid-decision in a project (2026-12-16): the steps shown since
+        # the learner's last turn may add a whole part, so they join this turn.
+        first=done+1
     S['elapsed']=end-1e-4
     S['turn']={'first':first,'last':last,'since':now,'ok_at':None,'next_check':now+TURN_CHECK_INTERVAL,'state':'waiting','level':level}
     # Keep authored design context for the completed modeling turn, where it
@@ -1382,14 +1386,14 @@ def _learner_parts():
         win,_,_=_learner_window()
         obj=win.view_layer.objects.active if win else None
         if obj is None or obj.type!='MESH':return None
-        _,_,scale=obj.matrix_world.decompose()
+        _,_,scale=obj.matrix_world.decompose();at=_part_offset(obj)
         if obj.mode=='EDIT':
             import bmesh
             bm=bmesh.from_edit_mesh(obj.data);bm.verts.index_update();items=[(v.co,v.select) for v in bm.verts]
             edges=[(e.verts[0].index,e.verts[1].index) for e in bm.edges]
         else:
             items=[(v.co,v.select) for v in obj.data.vertices];edges=[tuple(e.vertices) for e in obj.data.edges]
-        pts=[((c.x*scale.x,c.y*scale.y,c.z*scale.z),sel) for c,sel in items]
+        pts=[((c.x*scale.x+at[0],c.y*scale.y+at[1],c.z*scale.z+at[2]),sel) for c,sel in items]
         if not pts:return None
         box=lambda ps:([min(p[i] for p in ps) for i in range(3)],[max(p[i] for p in ps) for i in range(3)]) if ps else (None,None)
         lo,hi=box([p for p,_ in pts]);slo,shi=box([p for p,sel in pts if sel])
@@ -1439,14 +1443,23 @@ def _sub_done(index,action):
         try:return _check_turn(index,index)[0]=='match'
         except Exception:return False
     if spec['type']=='tool':return _learner_tool_id()==spec['id']
+    if spec['type'].startswith('obj_'):
+        try:return _object_check(spec)
+        except Exception:return False
     ref=(S.get('op_ref') or {}).get(index);now=_learner_parts()
     if ref is None or now is None:return False
     return op_actions.check(spec,ref,now,_teacher_span(index))
 
 
+def _object_step(step):
+    """A whole-part operation in Object Mode (project lessons, 2026-12-16)."""
+    return (step or {}).get('mode')=='OBJECT'
+
+
 def _action_applies(step,action):
     op=step.get('operator');sel=step.get('select')
-    if action=='mode':return step.get('mode','EDIT_MESH')=='EDIT_MESH'
+    if action=='mode':return step.get('mode','EDIT_MESH') in ('EDIT_MESH','OBJECT')
+    if _object_step(step) and action in ('tool','selectmode','select'):return False
     if action=='tool':return bool(teacher.TOOL_IDS.get(op))   # Scale/Move too: their handles are dragged (2026-12-10)
     if action=='selectmode':
         return op not in blender_look.HOVER_OPERATORS and sel not in ('keep','linked','loose_parts')
@@ -1473,6 +1486,11 @@ def _learner_vert_count():
 def _action_done(index,action,turn=None):
     """Read-only: has the learner done this UI action in their own Blender?"""
     step=S['lesson']['steps'][index]
+    if _object_step(step):
+        win,_,_=_learner_window()
+        active=win.view_layer.objects.active if win else None
+        if action=='mode':return active is None or active.mode=='OBJECT'
+        return _sub_done(index,action)
     win,obj=_learner_edit_mesh()
     if action=='mode':return obj is not None
     if obj is None:return False
@@ -1498,7 +1516,7 @@ ACTION_ANCHORS={'mode':'mode','selectmode':'selectmode','select':'model'}
 def _action_text(step,action):
     sub=_sub(step,action)
     if sub:return sub['label']
-    if action=='mode':return 'Mode menu  ▸  Edit Mode'
+    if action=='mode':return 'Mode menu  ▸  '+('Object Mode' if _object_step(step) else 'Edit Mode')
     if action=='tool':return (step.get('tool') or 'Tool')+'  ·  in the toolbar'
     if action=='selectmode':
         m=blender_look.select_mode(step.get('select'))
@@ -1521,6 +1539,9 @@ def _action_explain(step,action,first):
         if first:return presented['teacher']
         if sub:return sub['again']
     if sub:return sub['say'] if first else sub['again']
+    if action=='mode' and _object_step(step):
+        return ('Object Mode works with whole parts: adding them, turning them and copying them. I switch to Object Mode up here.'
+                if first else 'Back to Object Mode.')
     if action=='mode':
         return ('Edit Mode lets us change the shape itself: its points, edges and faces. I switch to Edit Mode up here.'
                 if first else 'Back to Edit Mode.')
@@ -1549,6 +1570,7 @@ def _you_do(step,action):
     sub=_sub(step,action)
     if presented:return presented['learner'].replace('Your turn: ','').rstrip('.')
     if sub:return sub['you'].replace('Your turn: ','').rstrip('.')
+    if action=='mode' and _object_step(step):return 'switch to Object Mode in the menu at the top left'
     if action=='mode':return 'switch to Edit Mode in the menu at the top left'
     if action=='tool':
         name=step.get('tool') or blender_look.OPERATOR_TITLES.get(step.get('operator'),'the tool')
@@ -2168,10 +2190,18 @@ def _check_wire_turn(obj,first,last,t):
     return result['reason'],logic.score(result),logic.feedback(result,key,mm)
 
 
+def _part_offset(obj):
+    """Where a part sits in a project lesson's scene (its object location, as
+    the teacher's frames are in scene coordinates); zero for single-part
+    lessons, whose frames are the mesh at the origin. Reads only."""
+    if not (S.get('lesson') or {}).get('project'):return (0.,0.,0.)
+    return tuple(obj.matrix_world.translation)
+
+
 def _learner_points(obj):
     """Read-only copy of the learner's mesh in object space times object scale
     (the same placement as the target overlay). Writes nothing."""
-    _,_,scale=obj.matrix_world.decompose()
+    _,_,scale=obj.matrix_world.decompose();at=Vector(_part_offset(obj))
     if obj.mode=='EDIT':
         import bmesh
         bm=bmesh.from_edit_mesh(obj.data)
@@ -2180,7 +2210,7 @@ def _learner_points(obj):
     else:
         mesh=obj.data
         cos=[v.co for v in mesh.vertices];faces=[list(f.vertices) for f in mesh.polygons]
-    return [Vector((c.x*scale.x,c.y*scale.y,c.z*scale.z)) for c in cos],faces
+    return [Vector((c.x*scale.x,c.y*scale.y,c.z*scale.z))+at for c in cos],faces
 
 
 # Steps that leave the surface where it was (face direction, merging points
@@ -2193,6 +2223,8 @@ def _check_turn(first,last):
     """(state, feedback lines). The learner's active mesh is brought to the
     teacher's size and position, then judged on the design move, not on exact
     numbers (turn_check). Reads only."""
+    if _object_step(S['lesson']['steps'][last]):
+        return _check_objects(last)
     win,_,_=_learner_window()
     obj=win.view_layer.objects.active if win else None
     if obj is None or obj.type!='MESH':return 'no_mesh',None,[]
@@ -2243,6 +2275,78 @@ def _check_turn(first,last):
     return result['reason'],logic.score(result),logic.feedback(result,key,mm)
 
 
+OBJECT_TOL=.03     # a placed part's box: within 3 % of its own size (typed numbers, 4 digits)
+
+
+def _scene_parts():
+    """Read-only: every visible mesh object of the learner as (object, vertex
+    count, scene box lo, hi), from its mesh as last left in Object Mode."""
+    import numpy as np
+    win,_,_=_learner_window()
+    layer=win.view_layer if win else bpy.context.view_layer
+    out=[]
+    for o in layer.objects:
+        if o.type!='MESH' or not o.visible_get(view_layer=layer):continue
+        n=len(o.data.vertices)
+        if not n:continue
+        co=np.empty(n*3,dtype=np.float64);o.data.vertices.foreach_get('co',co);co=co.reshape(-1,3)
+        m=np.array(o.matrix_world,dtype=np.float64)
+        w=co@m[:3,:3].T+m[:3,3]
+        out.append((o,n,w.min(axis=0),w.max(axis=0)))
+    return out
+
+
+def _same_place(item,want):
+    import numpy as np
+    _,n,lo,hi=item       # the box only: a hand-built part may have a few more or fewer points
+    span=max(h-l for l,h in zip(want['lo'],want['hi'])) or 1.
+    tol=OBJECT_TOL*span+1e-4
+    return bool(np.all(np.abs(lo-np.array(want['lo']))<=tol) and np.all(np.abs(hi-np.array(want['hi']))<=tol))
+
+
+def _match_places(wanted,parts):
+    """Greedy one-to-one match of the parts that should be in place."""
+    free=list(parts);missing=[]
+    for want in wanted:
+        hit=next((it for it in free if _same_place(it,want)),None)
+        if hit is None:missing.append(want)
+        else:free.remove(hit)
+    return missing
+
+
+def _check_objects(last):
+    """(state, score, feedback) for whole-part turns: every part that should
+    be in the scene by now is there, with its shape and place (any object
+    name, any order). Reads only."""
+    wanted=S['lesson']['steps'][last].get('placements') or []
+    if not wanted:return 'error',None,[]
+    missing=_match_places(wanted,_scene_parts())
+    if not missing:return 'match',None,[f'All {len(wanted)} parts are in place.']
+    return 'place',None,[f'{len(wanted)-len(missing)} of {len(wanted)} parts are in place.']
+
+
+def _object_check(spec):
+    """Read-only checks of one Object Mode action (actions.py 'obj_*')."""
+    win,_,_=_learner_window()
+    active=win.view_layer.objects.active if win else None
+    if active is None or active.type!='MESH' or active.mode!='OBJECT':return False
+    item=next((it for it in _scene_parts() if it[0]==active),None)
+    if item is None:return False
+    if spec['type']=='obj_added':        # a new plane/cube is the active object
+        return item[1]==spec['count'] and len(_scene_parts())>=spec['objects']
+    # Each item stays done once done (the card ticks them in order): the part
+    # to copy is clicked, or the active object already shares its mesh (it is
+    # a linked copy of it, even after being moved).
+    src=next((it[0] for it in _scene_parts() if _same_place(it,spec['place'])),None) if 'place' in spec else None
+    if spec['type']=='obj_pick':
+        return src is not None and active.data==src.data
+    if spec['type']=='obj_linked':       # Alt+D: a linked copy of the part to copy
+        return src is not None and active.data==src.data and active.data.users>=spec['users']
+    if spec['type']=='obj_at':           # this part where it goes (typed Location / Rotation / Size)
+        return _same_place(item,spec['place'])
+    return False
+
+
 def _step_label(index):
     """The step's own name ('Make a wide, low base'); no 'Step 2 of 8' (user feedback 2026-12-10)."""
     st=S['lesson']['steps'][index]
@@ -2275,7 +2379,7 @@ def _turn_text(turn):
 
 
 _SELECT_CACHE={}
-TURN_STATUS={'waiting':'','missing':'Highlighted part not there yet','shape':'Differs from the teacher’s  ·  keep going or Ctrl+Z',
+TURN_STATUS={'waiting':'','missing':'Highlighted part not there yet','place':'Not every part is in place yet  ·  check Location and Rotation','shape':'Differs from the teacher’s  ·  keep going or Ctrl+Z',
              'bigger':'Much bigger than the teacher’s','smaller':'Much smaller than the teacher’s',
              'no_mesh':'Select your mesh','error':'Could not compare',
              'start_mode':'Back to Object Mode:  mode menu, top left','start_delete':'Delete the existing shape:  Object  ▸  Delete',

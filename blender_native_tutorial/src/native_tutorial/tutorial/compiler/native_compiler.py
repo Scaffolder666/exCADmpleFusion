@@ -15,6 +15,7 @@ from pathlib import Path
 
 import bpy
 import bmesh
+from mathutils import Euler, Vector
 from ..engine import read_spec, COMPILED_FORMAT, is_legacy_step, catalog_tools
 from ..content.phone_stand.starter import practice_mesh, REAR_Y
 
@@ -295,8 +296,13 @@ def _capture(obj, target):
     _exit_edit(obj)
     me=obj.data
     me.calc_loop_triangles()
+    # Scene coordinates: in a project lesson parts sit at their assembly
+    # places; for a single part at the origin this is the mesh as before.
+    m=obj.matrix_world
+    world=m!=m.__class__.Identity(4)
+    if world:target=m@Vector(target)
     frame={
-        'vertices':[[round(float(c),5) for c in v.co] for v in me.vertices],
+        'vertices':[[round(float(c),5) for c in (m@v.co if world else v.co)] for v in me.vertices],
         'faces':[list(poly.vertices) for poly in me.polygons],
         'triangles':[list(t.vertices) for t in me.loop_triangles],
         'triangle_faces':[int(t.polygon_index) for t in me.loop_triangles],
@@ -363,6 +369,70 @@ def _native_step(obj, step, frames_count=SAMPLES):
     return out
 
 
+OBJECT_SAMPLES=6
+
+
+def _object_only(obj):
+    if bpy.context.object is not None and bpy.context.object.mode!='OBJECT':
+        bpy.ops.object.mode_set(mode='OBJECT')
+    for o in tuple(bpy.context.selected_objects):o.select_set(False)
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active=obj
+
+
+def _placements(objects,parts):
+    """Every part placed so far: its vertex count and box in the scene."""
+    out=[]
+    for ident,obj in objects.items():
+        m=obj.matrix_world;pts=[m@v.co for v in obj.data.vertices]
+        out.append({'id':ident,'part':parts.get(ident,''),'count':len(pts),
+                    'lo':[round(min(p[i] for p in pts),5) for i in range(3)],
+                    'hi':[round(max(p[i] for p in pts),5) for i in range(3)]})
+    return out
+
+
+def _object_step(objects,step):
+    """A whole-part operation in Object Mode with Blender's own operators:
+    Add (Shift+A) at the part's place, a typed rotation, or Duplicate Linked
+    (Alt+D) moved to its place. Frames show the part moving into place."""
+    op=step['operator'];a=step['args']
+    if op=='object.part_add':
+        if bpy.context.object is not None and bpy.context.object.mode!='OBJECT':bpy.ops.object.mode_set(mode='OBJECT')
+        add=bpy.ops.mesh.primitive_plane_add if a['kind']=='plane' else bpy.ops.mesh.primitive_cube_add
+        if 'FINISHED' not in add(size=float(a['size']),location=tuple(a['location'])):raise RuntimeError('Could not add the part')
+        obj=bpy.context.active_object;objects[step['object']]=obj
+        start=(obj.matrix_world.to_translation(),obj.matrix_world.to_quaternion())
+    elif op=='object.place':
+        obj=objects[step['object']];_object_only(obj)
+        start=(obj.location.copy(),obj.rotation_euler.to_quaternion())
+    elif op=='object.duplicate_linked':
+        src=objects[a['source']];_object_only(src)
+        r=bpy.ops.object.duplicate_move_linked(OBJECT_OT_duplicate={'linked':True},TRANSFORM_OT_translate={'value':(0.,0.,0.)})
+        if 'FINISHED' not in r:raise RuntimeError('Duplicate Linked failed')
+        obj=bpy.context.active_object;objects[step['object']]=obj
+        start=(src.location.copy(),src.rotation_euler.to_quaternion())
+        source_rotation=[round(float(x),5) for x in src.rotation_euler]
+    else:
+        raise ValueError('Unsupported Object Mode operation '+op)
+    goal=(Vector(a['location']),Euler(a.get('rotation',(0.,0.,0.)),'XYZ').to_quaternion())
+    frames=[]
+    for i in range(OBJECT_SAMPLES):
+        f=i/(OBJECT_SAMPLES-1)
+        obj.location=start[0].lerp(goal[0],f)
+        obj.rotation_euler=start[1].slerp(goal[1],f).to_euler('XYZ')
+        bpy.context.view_layer.update()
+        frame=_capture(obj,obj.location)
+        frame['selected_faces']=[];frame['selected_edges']=[]
+        frames.append(frame)
+    obj.location=goal[0];obj.rotation_euler=Euler(a.get('rotation',(0.,0.,0.)),'XYZ')
+    bpy.context.view_layer.update()
+    out={key:value for key,value in step.items() if key!='frames'}
+    out['frames']=frames
+    out['provenance']='native-bpy.ops'
+    if op=='object.duplicate_linked':out['source_rotation']=source_rotation    # what Alt+D copies along
+    return obj,out
+
+
 IMAGE_MAX=640
 
 
@@ -402,8 +472,18 @@ def compile_lesson(spec_path,output_path):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     obj=_make_base(spec.get('base'))
     compiled=[]
+    objects={};parts={}           # a project lesson: every placed part, by instance id
     for i,step in enumerate(spec['steps']):
         print(f'[exCADmple] Executing native {i+1}/{len(spec["steps"])}: {step["operator"]}',flush=True)
+        if step.get('object'):
+            objects.setdefault(step['object'],obj);parts[step['object']]=step.get('part','')
+        if step.get('mode')=='OBJECT':
+            obj,out=_object_step(objects,step)
+            parts[step['object']]=step.get('part','')
+            out['placements']=_placements(objects,parts)     # what the scene holds after it (the turn check)
+            compiled.append(out)
+            continue
+        if step.get('object'):obj=objects[step['object']]
         compiled.append(_native_step(obj,step))
     result={
         'format':COMPILED_FORMAT,
@@ -420,6 +500,8 @@ def compile_lesson(spec_path,output_path):
         _prepare_illustrations(spec,spec_path)
         result['decisions']=spec['decisions']
     if 'overview' in spec:result['overview']=spec['overview']
+    if any(st.get('mode')=='OBJECT' for st in spec['steps']):
+        result['project']={'objects':len(objects)}      # parts placed in one scene
     scale=spec.get('source_scale')
     if isinstance(scale,dict) and isinstance(scale.get('mm_per_unit'),(int,float)) and scale['mm_per_unit']>0:
         # Real millimetres for the learner's turn feedback.

@@ -1,5 +1,6 @@
 """Multi-part course (P2): rule and AI contents on the same validated workflows."""
 import copy
+import math
 import json
 import sys
 import unittest
@@ -133,3 +134,116 @@ class CourseTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+# ------------------------------------------------------------ one project (2026-12-16)
+from native_tutorial.tutorial.generation import project as P, tutorial_content as TC  # noqa: E402
+from native_tutorial.tutorial import schema  # noqa: E402
+from native_tutorial.tutorial.modules.modeling_action import actions as A  # noqa: E402
+
+RX90 = [[1, 0, 0, 1], [0, 0, -1, 2], [0, 1, 0, 3], [0, 0, 0, 1]]         # turned 90° about X, at (1, 2, 3)
+RX90_B = [[1, 0, 0, 1], [0, 0, -1, 5], [0, 1, 0, 3], [0, 0, 0, 1]]
+
+
+def project_fixture():
+    wfs = {'V1_bar': workflow(155.), 'V2_rod': workflow(100.)}
+    comp = {p: {'steps': [{'id': o['id'], 'frames': [CUBE]} for o in OPS]} for p in wfs}
+    k = 1.55
+    plan = {'mm_per_unit': 100., 'unresolved': [{'id': '1/9', 'part': 'V9_block'}],
+            'actions': [{'id': '1/1', 'parent': '1', 'part': 'V1_bar', 'action': 'build',
+                         'matrix': [[k, 0, 0, 0], [0, k, 0, 0], [0, 0, k, 0], [0, 0, 0, 1]]},
+                        {'id': '1/2', 'parent': '1', 'part': 'V2_rod', 'action': 'build', 'matrix': RX90},
+                        {'id': '1/3', 'parent': '1', 'part': 'V2_rod', 'action': 'duplicate', 'source': '1/2', 'matrix': RX90_B}]}
+    return C.build('T', plan, wfs, comp), wfs
+
+
+def unscaled(op, k, at):
+    """A project operation back in its part's own units and place."""
+    out = copy.deepcopy(op)
+    for key in P.LENGTHS[op['operator']]:
+        if key in out['args']:
+            v = out['args'][key]
+            out['args'][key] = ([(x - (at[i] if key in P.POINTS else 0.)) / k for i, x in enumerate(v)]
+                                if isinstance(v, list) else v / k)
+    return out
+
+
+class ProjectTests(unittest.TestCase):
+    def test_each_part_keeps_its_operations_in_place_and_in_one_unit(self):
+        course, wfs = project_fixture()
+        wf, placed = P.build(course, wfs)
+        ops = [o for o in wf['operations'] if o['mode'] == 'EDIT_MESH']
+        self.assertEqual(len(ops), 2 * len(OPS))                    # nothing invented, nothing dropped
+        first = [o for o in ops if o['part'] == 'V1_bar']
+        self.assertEqual(first[0]['args']['value'], [round(0.16121 * 1.55, 5), round(0.16125 * 1.55, 5), 3.1])  # unit folded in
+        rod = [o for o in ops if o['part'] == 'V2_rod']
+        at = placed['1/2']['location']
+        self.assertEqual(at, [1., 2., 3.])
+        for mine, orig in zip(rod, OPS):
+            back = unscaled(mine, 1., at)
+            for key, value in orig['args'].items():
+                got = back['args'][key]
+                self.assertTrue(all(abs(a - b) < 1e-6 for a, b in zip(got, value)) if isinstance(value, list) else
+                                (got == value if isinstance(value, str) else abs(got - value) < 1e-6), key)
+        self.assertEqual(rod[2]['args']['location'], [1., 2., 3.])  # an added cylinder goes where the part is
+
+    def test_parts_are_added_turned_and_copied_linked(self):
+        course, wfs = project_fixture()
+        wf, _ = P.build(course, wfs)
+        objs = [(o['operator'], o['object']) for o in wf['operations'] if o['mode'] == 'OBJECT']
+        self.assertEqual(objs, [('object.part_add', '1/2'), ('object.place', '1/2'), ('object.duplicate_linked', '1/3')])
+        add, place, dup = [o for o in wf['operations'] if o['mode'] == 'OBJECT']
+        self.assertEqual(add['args'], {'kind': 'cube', 'size': 2.0, 'location': [1., 2., 3.]})
+        self.assertAlmostEqual(place['args']['rotation'][0], math.pi / 2, places=4)
+        self.assertEqual(dup['args']['source'], '1/2')
+        self.assertEqual(dup['args']['location'], [1., 5., 3.])
+        spec = W.to_spec(wf)
+        schema.validate_spec(spec)
+        bad = copy.deepcopy(spec)
+        next(s for s in bad['steps'] if s['operator'] == 'object.duplicate_linked')['args']['source'] = '1/7'
+        with self.assertRaises(ValueError):
+            schema.validate_spec(bad)
+
+    def test_unknown_operator_is_refused_not_guessed(self):
+        with self.assertRaises(ValueError):
+            P.scale_op({'operator': 'mesh.some_new_tool', 'args': {'width': 1.}}, 2.)
+
+    def test_round_part_copies_keep_the_plainest_rotation(self):
+        # a round part's axis tilted 135° about Y, then turned 17° about its own axis
+        axis_tilted = P._mul(P.euler_matrix([0., math.radians(135), 0.]), P._rz(math.radians(17)))
+        e = P.euler_xyz(P.simplest_rotation(axis_tilted, 72, True))
+        self.assertEqual(sum(abs(x) > 1e-6 for x in e), 1)          # one angle to type
+        self.assertTrue(P.same_up_to_spin(P.simplest_rotation(axis_tilted, 72, True), axis_tilted, True))
+
+    def test_one_tutorial_a_chapter_per_part_in_both_versions(self):
+        course, wfs = project_fixture()
+        for gen, content in (('rules', RCo.generate(course, wfs)), ('ai', AI.to_content(course, wfs, reply()))):
+            C.check(course, wfs, content)
+            wf, _ = P.build(course, wfs, order=content['part_order'])
+            pc = P.content(course, wf, wfs, content, pretty=RCo.pretty)
+            self.assertEqual(len(pc['chapters']), 2)
+            self.assertEqual([c['step_ids'][0].split(':')[0] for c in pc['chapters']], content['part_order'])
+            mode = {o['id']: o['mode'] for o in wf['operations']}
+            for u in pc['follow_units']:                             # a turn is whole parts or shape edits, never both
+                self.assertEqual(len({mode[i] for i in u['step_ids']}), 1, u)
+            lesson = TC.assemble(wf, pc)
+            schema.validate_spec(lesson)
+            self.assertTrue(W.same_operations(wf, lesson['steps']))
+        # the AI's part order differs; each part's own operations do not
+        rules_wf, _ = P.build(course, wfs, order=RCo.generate(course, wfs)['part_order'])
+        ai_wf, _ = P.build(course, wfs, order=['V2_rod', 'V1_bar'])
+        same = lambda w, p: [{k: o[k] for k in ('operator', 'select')} for o in w['operations'] if o['part'] == p and o['mode'] == 'EDIT_MESH']
+        self.assertEqual(same(rules_wf, 'V2_rod'), same(ai_wf, 'V2_rod'))
+
+    def test_object_actions_check_the_learners_parts(self):
+        place = {'id': '1/2', 'part': 'V2_rod', 'count': 8, 'lo': [0, 1, 2], 'hi': [2, 3, 4]}
+        copy_ = {'id': '1/3', 'part': 'V2_rod', 'count': 8, 'lo': [0, 4, 2], 'hi': [2, 6, 4]}
+        step = {'mode': 'OBJECT', 'operator': 'object.duplicate_linked', 'object': '1/3',
+                'args': {'source': '1/2', 'location': [1, 5, 3], 'rotation': [0, 0, 0]}, 'placements': [place, copy_]}
+        subs = A.sub_actions(step)
+        self.assertEqual([s['key'] for s in subs], ['pick', 'linked', 'move_copy'])
+        self.assertEqual(subs[1]['check'], {'type': 'obj_linked', 'users': 2, 'place': place})
+        self.assertEqual(subs[2]['check'], {'type': 'obj_at', 'place': copy_})
+        add = {'mode': 'OBJECT', 'operator': 'object.part_add', 'object': '1/2', 'placements': [place],
+               'args': {'kind': 'plane', 'size': 2, 'location': [1, 2, 3]}}
+        self.assertEqual([s['key'] for s in A.sub_actions(add)], ['add', 'part_place'])

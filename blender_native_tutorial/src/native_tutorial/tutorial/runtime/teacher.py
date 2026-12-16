@@ -316,9 +316,10 @@ class Teacher:
         if key!=self.gesture_key:
             self.gesture_key=key;self.gesture_since=time.monotonic()
             # Demonstrate Blender's own mode and select-mode switches once.
-            if self.teacher_mode!='EDIT':
-                self.teacher_mode='EDIT';self.mode_switch_key=(p['index'],'TOOL') if p['stage']=='TOOL' else None
-            wanted=blender_look.select_mode(step.get('select'))
+            want='OBJECT' if step.get('mode')=='OBJECT' else 'EDIT'    # whole parts in Object Mode (projects, 2026-12-16)
+            if self.teacher_mode!=want:
+                self.teacher_mode=want;self.mode_switch_key=(p['index'],'TOOL') if p['stage']=='TOOL' else None
+            wanted=blender_look.select_mode(step.get('select')) if want=='EDIT' else self.select_mode
             if p['stage']=='SELECT' and wanted!=self.select_mode and step['operator'] not in blender_look.HOVER_OPERATORS:
                 self.prev_select_mode=self.select_mode
                 self.select_mode=wanted;self.select_switch_key=key

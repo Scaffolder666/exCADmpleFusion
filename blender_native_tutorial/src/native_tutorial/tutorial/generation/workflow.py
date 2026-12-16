@@ -24,6 +24,7 @@ from pathlib import Path
 FORMAT = 'excample.workflow.v1'
 LESSON_FORMAT = 'excadmple.native-ops.v1'
 OP_FIELDS = ('id', 'operator', 'args', 'select', 'mode')      # what Blender executes
+EXEC_FIELDS = OP_FIELDS + ('object',)                         # 'object': which part, in a project (only there)
 SOLVERS = ('FLOAT', 'EXACT')                                   # Blender's Fast and Exact Boolean
 
 
@@ -62,7 +63,7 @@ def from_computed(lesson, source=None, generator=None):
 
 def execution_record(wf):
     """Everything that decides the geometry, and nothing else."""
-    return {'base': wf['base'], 'operations': [{k: op[k] for k in OP_FIELDS if k in op} for op in wf['operations']]}
+    return {'base': wf['base'], 'operations': [{k: op[k] for k in EXEC_FIELDS if k in op} for op in wf['operations']]}
 
 
 def operations_hash(wf):
@@ -90,8 +91,10 @@ def to_spec(wf, title=None):
     order, unchanged, with plain labels and no teaching content."""
     steps = []
     for op in wf['operations']:
-        step = {k: copy.deepcopy(op[k]) for k in OP_FIELDS if k in op}
+        step = {k: copy.deepcopy(op[k]) for k in EXEC_FIELDS if k in op}
         step.update(title=op.get('label') or op['operator'], group=op.get('algorithm_group', ''), duration=3)
+        if op.get('part'):
+            step['part'] = op['part']
         steps.append(step)
     spec = {'format': LESSON_FORMAT, 'title': title or wf.get('source', {}).get('name') or 'Part',
             'base': copy.deepcopy(wf['base']), 'unit': wf.get('unit', 'Blender units'), 'steps': steps,
@@ -106,7 +109,7 @@ def same_operations(wf, steps):
     if len(steps) != len(wf['operations']):
         return False
     for op, step in zip(wf['operations'], steps):
-        for k in OP_FIELDS:
+        for k in EXEC_FIELDS:
             if k in op and step.get(k) != op[k]:
                 return False
     return True

@@ -1093,3 +1093,38 @@ Known limitations:
 - The player plays one part per lesson; linked copies and placement are spoken in the player and shown only in the course viewer.
 - A "practice" part is one learner turn, but the player still demonstrates first.
 - The player labels 'ai-inferred' chapters "Inferred by AI from the shape".
+
+## Change report: One V8 project tutorial with object placement and linked copies (2026-12-16)
+
+Request (user): no separate course interface; build parts in their assembly positions; one complete tutorial that reproduces the project, with one hierarchy row per part. Approved 2026-12-16: "一个播放难道不是复现一个项目吗？那肯定必须要对" — the player must handle multiple objects.
+
+Target feature IDs:
+- F04 generation: `generation/project.py` joins the validated part workflows into one project workflow (unit scale, assembly location, rotation, Alt+D copies). Each part's operations are unchanged; only lengths are scaled and absolute points shifted.
+- F10/F12 player steps: new Object Mode operations `object.part_add`, `object.place`, `object.duplicate_linked` (schema, compiler, sub-actions, gestures, teacher mode).
+- F17 turn bounds, project lessons only: a turn includes every step shown since the learner's last turn.
+- F17 turn checks: `_check_objects` matches the world bounding boxes of all expected objects (3 % tolerance). It only reads the scene.
+
+Protected neighboring features:
+- Learner autonomy: object checks and `_part_offset` read the learner's scene; nothing writes learner data, selection, mode, tool or Undo history.
+- Single-part lessons: `_part_offset` and world-space capture apply only when an object is not at the identity transform, which never happens in single-part lessons. `OP_FIELDS` is unchanged; `EXEC_FIELDS` adds `object`.
+- Teaching rules: unchanged. `ai_course.py` prompt (version `course-ai-v2`) now describes one project tutorial; the existing AI reply was made with v1 and the operations do not depend on it.
+- Viewer: the existing NoteIt-style viewer gains greyed finished parts in place; no new controls. The separate course viewer was removed.
+
+Files changed:
+- `src/native_tutorial/tutorial/generation/project.py` (new), `generation/workflow.py`, `generation/ai_course.py`, `schema.py`, `compiler/native_compiler.py`, `runtime/blender_adapter.py`, `runtime/teacher.py`, `modules/modeling_action/actions.py`.
+- `tools/course/make_project.py`, `export_project_viewer.py` (new); removed `tools/course/viewer/index.html`, `export_course_viewer.py`.
+- `tools/workflow/viewer/index.html`, `tests/test_course.py` (6 project tests), `tests/gui_playthrough.py` (object steps), `tools/course/P2_V8.md`.
+
+Regression tests run / outcomes:
+- Project compile + per-instance validation (point-to-mesh both ways): rules and AI versions 46/46 instances, worst 0.0163 % of part size.
+- `python3 -m pytest -q puree_ui tests/test_native_tutorial.py tests/test_course.py`: 298 passed, 9 skipped, 5 failed (the same pre-existing failures).
+- GUI playthrough of the whole project lesson: rule version PASS (25 learner turns, 919 s), AI version PASS (9 turns, 887 s), 0 tracebacks. The only unaccepted built turns are the known Merge by Distance / Recalculate Outside steps (10, 12), judged on the learner's own last operation.
+- Found by the GUI runs and fixed: (1) the test learner built only the Object Mode steps of a grown turn; it now also builds the part's edit steps in order. (2) Player: after a Tip shrank the turn size mid-chapter, the step that added the camshaft was shown but never became a learner turn, so the learner's scene lacked the part. In project lessons only (not at the one-action levels), a turn now starts right after the learner's last turn (`_maybe_start_turn`).
+
+Desktop checks remaining:
+- A person typing Location/Rotation in the Sidebar and using Alt+D on a real screen.
+
+Known limitations:
+- 155 of 201 V8 instances (64 part types) are not reconstructed and are absent from the tutorial.
+- Rotations are typed as Euler XYZ; a few round parts need three angles (e.g. V38 38.18°, −25.9°, −60.95°).
+- The compiled project lesson is large (about 33 MB); the viewer leaves out in-between frames for object steps.

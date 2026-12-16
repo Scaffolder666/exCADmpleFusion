@@ -93,11 +93,71 @@ def _rotation_fields(base,dims):
     return {0:[('Rotation Y','90°')],1:[('Rotation X','90°')]}.get(long,[])
 
 
+def _vec(v):return ', '.join(_num(x) for x in v)
+
+
+def _deg(v):
+    import math
+    return ', '.join(format(math.degrees(float(x)),'.4g')+'°' for x in v)
+
+
+def object_actions(step,mm=None):
+    """Whole-part actions in Object Mode (project lessons, 2026-12-16): add the
+    next part where it goes, turn it into place, or copy a part with Alt+D and
+    type where the copy goes. Checked read-only on the learner's objects."""
+    op=step.get('operator');a=step.get('args') or {}
+    places={p['id']:p for p in step.get('placements') or []}
+    mine=places.get(step.get('object'))
+    if mine is None:return []
+    at={'type':'obj_at','place':mine}
+    if op=='object.part_add':
+        kind=a['kind'].title()
+        fields=[('Size',_num(a['size'])),('Location',_vec(a['location']))]
+        return [{'key':'add','keycap':'Shift+A','label':'Add  ▸  Mesh  ▸  '+kind,'anchor':'add',
+                 'say':f'The next part starts as a {kind.lower()}. In Object Mode I open the Add menu, go to Mesh and pick {kind}.',
+                 'again':f'Add menu, Mesh, {kind}.','you':f'Open the Add menu, then Mesh, then {kind}',
+                 'check':{'type':'obj_added','count':4 if a['kind']=='plane' else 8,'objects':len(places)}},
+                {'key':'part_place','keycap':'F9','fields':fields,'label':'Adjust panel  ▸  '+_fields_text(fields),'anchor':REDO_ANCHOR,
+                 'say':('In the panel at the bottom left I set its size and where it goes, so the part is built in its place in the engine: '
+                        +_fields_text(fields).replace('  ·  ',', ')+'.'),
+                 'again':'In the panel: '+_fields_text(fields).replace('  ·  ',', ')+'.',
+                 'you':'Open the panel at the bottom left and set '+_fields_text(fields).replace('  ·  ',', '),
+                 'check':at}]
+    if op=='object.place':
+        fields=[('Rotation',_deg(a['rotation']))]
+        return [{'key':'turn_part','keycap':'N','fields':fields,'label':'Sidebar (N)  ▸  Item  ▸  Rotation '+_deg(a['rotation']),'anchor':None,
+                 'say':'The part was built upright. I open the sidebar with N and, in the Item tab, type its Rotation: '+_deg(a['rotation'])+'.',
+                 'again':'Sidebar, Item, Rotation '+_deg(a['rotation'])+'.',
+                 'you':'Press N for the sidebar and type Rotation '+_deg(a['rotation'])+' in the Item tab',
+                 'check':at}]
+    if op=='object.duplicate_linked':
+        src=places.get(a['source'])
+        if src is None:return []
+        users=sum(1 for p in places.values() if p.get('part')==mine.get('part'))
+        same_turn=[round(x,4) for x in a['rotation']]==[round(x,4) for x in (step.get('source_rotation') or a['rotation'])]
+        fields=[('Location',_vec(a['location']))]+([] if same_turn else [('Rotation',_deg(a['rotation']))])
+        return [{'key':'pick','keycap':'','label':'Click the part to copy','anchor':None,
+                 'say':'I click the part to copy.','again':'Click the part to copy.','you':'Click the part to copy',
+                 'check':{'type':'obj_pick','place':src}},
+                {'key':'linked','keycap':'Alt+D','label':'Object  ▸  Duplicate Linked  ▸  right-click','anchor':None,
+                 'say':('Alt+D makes a linked copy: it shares the same mesh, so a later change to one changes them all. '
+                        'A right-click leaves the copy where it is.'),
+                 'again':'Alt+D, then right-click.','you':'Press Alt+D, then right-click so the copy stays put',
+                 'check':{'type':'obj_linked','users':users,'place':src}},
+                {'key':'move_copy','keycap':'N','fields':fields,'label':'Sidebar (N)  ▸  Item  ▸  '+_fields_text(fields),'anchor':None,
+                 'say':'In the sidebar I type where the copy goes: '+_fields_text(fields).replace('  ·  ',', ')+'.',
+                 'again':'Sidebar: '+_fields_text(fields).replace('  ·  ',', ')+'.',
+                 'you':'In the sidebar, Item tab, type '+_fields_text(fields).replace('  ·  ',', '),
+                 'check':at}]
+    return []
+
+
 def sub_actions(step,mm=None):
     """The operation's single UI actions in order, or [] when the operation is
     one action already (a drag: extrude, inset, bevel, loop cut, ...).
     Each: {'key', 'keycap', 'label', 'say', 'again', 'you', 'anchor', 'check'}."""
     op=step.get('operator');a=step.get('args') or {};frames=step.get('frames') or []
+    if step.get('mode')=='OBJECT':return object_actions(step,mm)
     if not frames:return []
     last=frames[-1]
     out=[]

@@ -70,7 +70,7 @@ def validate_spec(data):
     steps=data.get('steps')
     if not isinstance(steps,list) or not steps:
         raise ValueError('Lesson requires at least one authored native operation')
-    identifiers=set()
+    identifiers=set();identifiers_objects=set()
     for i,step in enumerate(steps):
         if not isinstance(step,dict): raise ValueError('Step must be an object')
         ident=step.get('id')
@@ -78,14 +78,20 @@ def validate_spec(data):
             raise ValueError('Nonempty unique step IDs required')
         identifiers.add(ident)
         operator=step.get('operator')
-        if not valid_selector(step.get('select')):
+        if step.get('mode')=='OBJECT':
+            _validate_object_step(step,ident)
+            if step['operator']=='object.duplicate_linked' and step['args']['source'] not in identifiers_objects:
+                raise ValueError(f'Copy of a part not built before step {ident}')
+        elif not valid_selector(step.get('select')):
             raise ValueError(f'Invalid geometric selection in step {ident}')
-        if step.get('mode')!='EDIT_MESH':
+        elif step.get('mode')!='EDIT_MESH':
             raise ValueError('MVP supports genuine native mesh-edit operators only')
-        args=step.get('args')
-        if not isinstance(args,dict):raise ValueError('Unsupported native Blender operator arguments')
-        if is_legacy_step(step):_validate_legacy_args(operator,args,ident)
-        else:validate_catalog_args(operator,args,ident)
+        else:
+            args=step.get('args')
+            if not isinstance(args,dict):raise ValueError('Unsupported native Blender operator arguments')
+            if is_legacy_step(step):_validate_legacy_args(operator,args,ident)
+            else:validate_catalog_args(operator,args,ident)
+        if isinstance(step.get('object'),str):identifiers_objects.add(step['object'])
         teaching=step.get('teaching',{})
         if not isinstance(teaching,dict) or set(teaching)-{'emphasis','focus'} or teaching.get('emphasis','key') not in ('key','routine') or teaching.get('focus','detail') not in ('detail','overview'):
             raise ValueError('Invalid teaching emphasis or focus')
@@ -101,6 +107,32 @@ def validate_spec(data):
     if 'decisions' in data:
         validate_decisions(data)
     return data
+
+
+# Whole-part operations in Object Mode (P2 project tutorial, user decision
+# 2026-12-16: a tutorial reproduces the whole project, parts in place):
+# add the next part, turn a part into place, and place a linked copy (Alt+D).
+OBJECT_OPS={'object.part_add':{'kind','size','location'},
+            'object.place':{'location','rotation'},
+            'object.duplicate_linked':{'source','location','rotation'}}
+
+
+def _vector3(v):
+    return isinstance(v,list) and len(v)==3 and all(_finite(n) and abs(n)<=10000 for n in v)
+
+
+def _validate_object_step(step,ident):
+    op=step.get('operator');args=step.get('args')
+    if op not in OBJECT_OPS or not isinstance(args,dict) or set(args)!=OBJECT_OPS[op]:
+        raise ValueError(f'Unsupported Object Mode operation in step {ident}')
+    if step.get('select')!='none' or not isinstance(step.get('object'),str) or not step['object']:
+        raise ValueError(f'Object Mode step {ident} needs its object and no mesh selection')
+    if not _vector3(args['location']) or ('rotation' in args and not _vector3(args['rotation'])):
+        raise ValueError(f'Invalid placement in step {ident}')
+    if op=='object.part_add' and (args['kind'] not in ('plane','cube') or not _finite(args['size']) or not 0<args['size']<=10000):
+        raise ValueError(f'Invalid new part in step {ident}')
+    if op=='object.duplicate_linked' and (not isinstance(args['source'],str) or not args['source']):
+        raise ValueError(f'Copy without its source in step {ident}')
 
 
 LEGACY_REQUIRED={'mesh.extrude_region_move':{'distance'},'mesh.bevel':{'offset'},'mesh.inset':{'thickness'},
