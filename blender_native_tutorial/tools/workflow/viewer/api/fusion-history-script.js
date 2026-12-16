@@ -115,8 +115,8 @@ function run() {
         const entity = item.entity;
         if (entity) {
           record.kind = String(safe(() => entity.objectType, "")).split("::").pop();
-          record.component = safe(() => entity.parentComponent.name, "");
-          record.suppressed = !!safe(() => entity.isSuppressed, false);
+          record.component = safe(() => (entity as any).parentComponent.name, "");
+          record.suppressed = !!safe(() => (entity as any).isSuppressed, false);
           if (record.kind === "Sketch") record.sketch = sketchData(entity);
         } else {
           record.kind = String(safe(() => item.objectType, "TimelineObject")).split("::").pop();
@@ -141,7 +141,7 @@ function run() {
       extracted_at: new Date().toISOString(), extraction: "Autodesk Fusion Automation API" },
     component_tree: componentTree(design), meshes: library.meshes, features,
     final_state: finalState.meshes, final_mesh_errors: finalState.errors };
-    try { writeFileSync("history.extract.json", JSON.stringify(data), "utf8"); }
+    try { writeFileSync("history.extract.json", JSON.stringify(data)); }
     finally { document.close(false); }
     adsk.log("exCAMple extracted " + features.length + " actual Fusion timeline items and " + Object.keys(library.meshes).length + " unique mesh states.");
 }
