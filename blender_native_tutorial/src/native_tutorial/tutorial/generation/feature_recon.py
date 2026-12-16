@@ -757,7 +757,7 @@ def reference_mesh(solid, F, tol=.05):
 
 # Experimental hybrid candidate: full revolve followed by planar cuts.
 # Deliberately opt-in until kernel and Blender regression tests are run.
-def recognise_hybrid_planar(path):
+def recognise_hybrid_planar(path, allow_holes=False):
     """Return a candidate in the existing lesson format, or reject it.
 
     Only subtractive planar features are supported. A candidate must contain
@@ -799,6 +799,23 @@ def recognise_hybrid_planar(path):
             continue
         planes.append((p, n))
 
+    holes = []
+    if allow_holes:
+        for f in solid.Faces():
+            surf = BRepAdaptor_Surface(f.wrapped)
+            if surf.GetType() != GeomAbs_Cylinder:
+                continue
+            cy = surf.Cylinder()
+            axis = _v(cy.Axis().Direction())
+            origin = _v(cy.Axis().Location())
+            pts = np.array([v.Center().toTuple() for v in f.Vertices()])
+            if len(pts) < 2:
+                continue
+            heights = (pts - origin) @ axis
+            lo, hi = float(heights.min()), float(heights.max())
+            if hi - lo < 1e-6 * span:
+                continue
+            holes.append((origin, axis, cy.Radius(), lo, hi))
     best = None
     for g in revolve_axes(solid, span)[:3]:
         a, q = g['a'], g['p']
@@ -847,8 +864,25 @@ def recognise_hybrid_planar(path):
                         body = candidate
                         cuts.append((p, outward))
                         break
+                drilled = []
+                for origin, axis, radius, lo, hi in holes:
+                    # Extend only a tiny amount; kernel containment rejects
+                    # cutters that would destroy a blind-hole floor.
+                    for pad in (0., 1e-5 * span):
+                        start = origin + axis * (lo - pad)
+                        depth = hi - lo + 2 * pad
+                        tool = cq.Solid.makeCylinder(radius, depth,
+                            cq.Vector(*map(float, start)), cq.Vector(*map(float, axis)))
+                        candidate = body.cut(tool)
+                        if body.Volume() - candidate.Volume() <= tol * .01:
+                            continue
+                        if V - candidate.intersect(solid).Volume() > tol:
+                            continue
+                        body = candidate
+                        drilled.append((start + axis * depth / 2, axis, radius, depth))
+                        break
                 miss = (V + body.Volume() - 2 * body.intersect(solid).Volume()) / V
-                if not cuts or miss > REVOLVE_MISS or len(body.Solids()) != 1:
+                if not (cuts or drilled) or miss > REVOLVE_MISS or len(body.Solids()) != 1:
                     continue
                 lesson, _, F, info = _recognise_revolve(path, solid, (a, q, face, u))
                 for p, n in cuts:
@@ -860,7 +894,23 @@ def recognise_hybrid_planar(path):
                         'title': 'Cut away the flat feature', 'select': 'all_faces',
                         'mode': 'EDIT_MESH', 'duration': 6,
                         'id': f"s{len(lesson['steps']) + 1}", 'group': 'planar cuts'})
-                info.update(recogniser='hybrid_planar', kernel_miss=max(0., miss),
+                for center, axis, radius, depth in drilled:
+                    d = F.R @ axis
+                    rotation = [0., math.acos(float(np.clip(d[2], -1, 1))),
+                                math.atan2(float(d[1]), float(d[0]))]
+                    for op, args, title, select in (
+                        ('mesh.primitive_cylinder_add',
+                         {'radius': F.L(radius), 'depth': F.L(depth),
+                          'location': F.P(center), 'rotation': rotation,
+                          'vertices': segments(F.L(radius))}, 'Add hole cutter', 'keep'),
+                        ('mesh.intersect_boolean', {'operation': 'DIFFERENCE', 'solver': 'EXACT'},
+                         'Cut the cylindrical hole', 'keep')):
+                        lesson['steps'].append({'operator': op, 'args': args,
+                            'title': title, 'select': select, 'mode': 'EDIT_MESH',
+                            'duration': 6, 'id': f"s{len(lesson['steps']) + 1}",
+                            'group': 'cylindrical holes'})
+                info.update(recogniser='hybrid_cylindrical' if drilled else 'hybrid_planar',
+                            cylindrical_cuts=len(drilled), kernel_miss=max(0., miss),
                             planar_cuts=len(cuts), validation='kernel_only')
                 score = (len(lesson['steps']), miss)
                 if best is None or score < best[0]:
@@ -870,3 +920,8 @@ def recognise_hybrid_planar(path):
     if best is None:
         raise ValueError('no validated revolve plus planar-cut candidate')
     return best[1]
+
+
+def recognise_hybrid(path):
+    """Experimental revolve with planar and cylindrical subtraction."""
+    return recognise_hybrid_planar(path, allow_holes=True)
