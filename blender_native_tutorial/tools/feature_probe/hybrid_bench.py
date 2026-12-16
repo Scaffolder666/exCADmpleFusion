@@ -8,8 +8,8 @@ from pathlib import Path
 
 
 def worker(path):
-    from native_tutorial.tutorial.generation.feature_recon import recognise_hybrid_planar
-    lesson, _, _, info = recognise_hybrid_planar(str(path))
+    from native_tutorial.tutorial.generation.feature_recon import recognise_hybrid
+    lesson, _, _, info = recognise_hybrid(str(path))
     return {"status": "kernel_candidate", "info": info, "lesson": lesson}
 
 
