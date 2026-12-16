@@ -22,6 +22,37 @@ test('cloud upload reports missing credentials as a setup blocker', async () => 
   }
 });
 
+test('first upload assigns a unique APS nickname automatically', async () => {
+  const originalFetch = global.fetch;
+  const calls = [];
+  global.fetch = async (url, init = {}) => {
+    calls.push({ url: String(url), method: init.method || 'GET', body: init.body });
+    if ((init.method || 'GET') === 'GET') return new Response(JSON.stringify('client-12345678'), { status: 200 });
+    return new Response('', { status: 200 });
+  };
+  try {
+    const nickname = await aps.ensureNickname('test-token', 'client-12345678');
+    assert.match(nickname, /^excample12345678[a-f0-9]{6}$/);
+    assert.equal(calls[0].method, 'GET');
+    assert.equal(calls[1].method, 'PATCH');
+    assert.equal(JSON.parse(calls[1].body).nickname, nickname);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test('existing APS nickname is reused without a write', async () => {
+  const originalFetch = global.fetch;
+  let calls = 0;
+  global.fetch = async () => { calls++; return new Response(JSON.stringify('studio-nickname'), { status: 200 }); };
+  try {
+    assert.equal(await aps.ensureNickname('test-token', 'client-12345678'), 'studio-nickname');
+    assert.equal(calls, 1);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
 test('API refuses cross-origin requests before invoking APS', async () => {
   const response = makeResponse();
   await handler({ method: 'POST', headers: { origin: 'https://attacker.example', host: 'studio.example' }, body: { action: 'begin' } }, response);
@@ -37,7 +68,7 @@ test('API gives an actionable response when APS credentials are not configured',
     const response = makeResponse();
     await handler({ method: 'POST', headers: { host: 'studio.example' }, body: { action: 'begin', filename: 'engine.f3d', bytes: 12 } }, response);
     assert.equal(response.statusCode, 503);
-    assert.match(response.body.error, /Add the APS credentials in Vercel/);
+    assert.match(response.body.error, /Add APS_CLIENT_ID and APS_CLIENT_SECRET to Vercel/);
   } finally {
     if (originalId === undefined) delete process.env.APS_CLIENT_ID; else process.env.APS_CLIENT_ID = originalId;
     if (originalSecret === undefined) delete process.env.APS_CLIENT_SECRET; else process.env.APS_CLIENT_SECRET = originalSecret;
