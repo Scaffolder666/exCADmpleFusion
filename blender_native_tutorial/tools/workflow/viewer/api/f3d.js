@@ -40,9 +40,11 @@ module.exports = async (req, res) => {
   } catch (error) {
     const status = Number.isInteger(error.status) ? error.status : 502;
     const message = status === 503
-      ? (error.message.includes('nickname')
-        ? 'Add an APS nickname to the application, then retry Fusion history extraction.'
-        : 'Cloud history extraction is not configured yet. Add the APS credentials in Vercel project settings.')
+      ? (error.message.includes('not configured')
+        ? 'Cloud history extraction is not configured yet. Add APS_CLIENT_ID and APS_CLIENT_SECRET to Vercel.'
+        : error.message.includes('nickname')
+        ? 'APS could not set up this app identity. Use a fresh Server-to-Server app with no prior Automation resources.'
+        : 'Cloud history extraction is not configured or APS denied access. Check the Vercel credentials and the app API access settings.')
       : (status >= 500 ? 'Autodesk could not complete the history request. Check the APS app scopes and try again.' : error.message);
     return res.status(status).json({ error: message });
   }
