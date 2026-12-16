@@ -106,7 +106,7 @@ function run() {
   const params = featureParameters(design);
   // Large assemblies can contain hundreds of timeline objects. Capture a
   // bounded set of geometry checkpoints while retaining every source item.
-  const snapshotInterval = Math.max(1, Math.ceil(timeline.count / 30));
+  const snapshotInterval = Math.max(1, Math.ceil(timeline.count / 8));
   try {
     for (let i = 0; i < timeline.count; i++) {
       const item = timeline.item(i);
