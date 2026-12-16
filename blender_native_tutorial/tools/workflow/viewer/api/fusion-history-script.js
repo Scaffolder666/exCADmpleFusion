@@ -104,11 +104,14 @@ function run() {
   const timeline = design.timeline, original = timeline.markerPosition;
   const features = [], library = { meshes: {}, _keys: {} };
   const params = featureParameters(design);
+  // Large assemblies can contain hundreds of timeline objects. Capture a
+  // bounded set of geometry checkpoints while retaining every source item.
+  const snapshotInterval = Math.max(1, Math.ceil(timeline.count / 30));
   try {
     for (let i = 0; i < timeline.count; i++) {
       const item = timeline.item(i);
       const record: any = { index: i, name: safe(() => item.name, ""), kind: "", component: "", suppressed: false,
-        parameters: params[i] || [], inputs: { sketches: [], features: [], unresolved: "Fusion API input-reference extraction not available for this item." },
+        parameters: params[i] || [], inputs: { sketches: [], features: [], reference_status: "not_extracted" },
         sketch: [], state: [] };
       try {
         timeline.markerPosition = i + 1;
@@ -122,9 +125,12 @@ function run() {
           record.kind = String(safe(() => item.objectType, "TimelineObject")).split("::").pop();
           record.unresolved = "Timeline item has no public Fusion API entity.";
         }
-        const state = meshSnapshot(design, library);
-        record.state = state.meshes;
-        if (state.errors.length) record.mesh_errors = state.errors;
+        const captureState = i === 0 || (i + 1) % snapshotInterval === 0 || i === timeline.count - 1;
+        if (captureState) {
+          const state = meshSnapshot(design, library);
+          record.state = state.meshes;
+          if (state.errors.length) record.mesh_errors = state.errors;
+        }
       } catch (error) {
         record.unresolved = String(error);
       }
@@ -138,7 +144,8 @@ function run() {
     const data = { format: "excadmple-extract", version: 1,
     source: { file: safe(() => JSON.parse(adsk.parameters).sourceName, "uploaded.f3d"), units: safe(() => design.unitsManager.defaultLengthUnits, "unknown"),
       coordinate_space: "Fusion API mesh coordinates converted from cm to mm", timeline_count: features.length,
-      extracted_at: new Date().toISOString(), extraction: "Autodesk Fusion Automation API" },
+      extracted_at: new Date().toISOString(), extraction: "Autodesk Fusion Automation API",
+      geometry_snapshot_interval: snapshotInterval, geometry_checkpoint_count: features.filter(feature => feature.state.length).length },
     component_tree: componentTree(design), meshes: library.meshes, features,
     final_state: finalState.meshes, final_mesh_errors: finalState.errors };
     try { writeFileSync("history.extract.json", JSON.stringify(data)); }
