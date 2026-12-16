@@ -73,6 +73,29 @@ test('existing APS nickname is reused without a write', async () => {
   }
 });
 
+test('creates the Fusion extractor activity using qualified APS activity IDs', async () => {
+  const originalFetch = global.fetch;
+  const calls = [];
+  global.fetch = async (url, init = {}) => {
+    const method = init.method || 'GET';
+    calls.push({ url: String(url), method, body: init.body });
+    if (String(url).endsWith('/forgeapps/me')) return new Response(JSON.stringify('testnick'), { status: 200 });
+    if (String(url).endsWith('/activities') && method === 'GET') return new Response(JSON.stringify({ data: [] }), { status: 200 });
+    if (String(url).endsWith('/activities') && method === 'POST') return new Response(JSON.stringify({ id: 'testnick.ExcadmpleF3dExtractor+1', version: 1 }), { status: 200 });
+    if (String(url).endsWith('/aliases/prod') && method === 'GET') return new Response('', { status: 404 });
+    if (String(url).endsWith('/aliases') && method === 'POST') return new Response('', { status: 200 });
+    throw new Error(`Unexpected APS request: ${method} ${url}`);
+  };
+  try {
+    assert.equal(await aps.ensureActivity('test-token', 'client-12345678'), 'testnick.ExcadmpleF3dExtractor+prod');
+    assert.ok(calls.some(call => call.method === 'GET' && call.url.endsWith('/activities')));
+    assert.ok(calls.some(call => call.method === 'POST' && call.url.endsWith('/activities')));
+    assert.ok(calls.some(call => call.method === 'POST' && call.url.endsWith('/activities/ExcadmpleF3dExtractor/aliases')));
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
 test('API refuses cross-origin requests before invoking APS', async () => {
   const response = makeResponse();
   await handler({ method: 'POST', headers: { origin: 'https://attacker.example', host: 'studio.example' }, body: { action: 'begin' } }, response);
