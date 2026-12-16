@@ -29,6 +29,14 @@ test('keeps nonliteral and unreferenced parameters unresolved',async()=>{
   assert.match(res.body.tasks[0].steps[0].unresolved,/missing or is not a literal/);
 });
 
+test('does not let a step cite a parameter from a different source step',async()=>{
+  const features=[{index:4,parameters:[{name:'Width',expression:'4 mm'}]},{index:5,parameters:[{name:'Depth',expression:'3 mm'}]}];
+  const plan={tasks:[{title:'Build',source_indices:[4,5],unresolved:[],steps:[{source_indices:[4],instruction:'Make the block.',tool:'Mesh',blender_operation:{kind:'create_box',parameter_sources:{width_mm:{source_index:4,parameter_name:'Width'},depth_mm:{source_index:5,parameter_name:'Depth'},height_mm:{source_index:4,parameter_name:'Width'}}}}]}]};
+  const res=await call(features,plan);assert.equal(res.code,200);
+  assert.equal(res.body.tasks[0].steps[0].blender_operation.execution_status,'unresolved');
+  assert.match(res.body.tasks[0].steps[0].unresolved,/not attached to this tutorial step/);
+});
+
 test('rejects incomplete coverage and duplicate feature indices',async()=>{
   const features=[{index:1,parameters:[]},{index:2,parameters:[]}];
   const noCoverage={tasks:[{title:'Only first',source_indices:[1],unresolved:[],steps:[{instruction:'x',tool:'y'}]}]};
