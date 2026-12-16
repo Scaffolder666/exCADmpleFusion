@@ -8,7 +8,8 @@ test('Fusion Automation script uses service API imports and typed mesh arrays', 
   assert.match(fusionScript, /@adsk\/fusion\/automation/);
   assert.match(fusionScript, /Array\.from\(mesh\.nodeCoordinatesAsDouble\) as number\[\]/);
   assert.match(fusionScript, /designProduct as adsk\.fusion\.Design/);
-  assert.match(fusionScript, /writeFileSync\("history\.extract\.json", JSON\.stringify\(data\), "utf8"\)/);
+  assert.match(fusionScript, /\(entity as any\)\.parentComponent/);
+  assert.match(fusionScript, /writeFileSync\("history\.extract\.json", JSON\.stringify\(data\)\)/);
   assert.doesNotMatch(fusionScript, /Design\.cast/);
 });
 
