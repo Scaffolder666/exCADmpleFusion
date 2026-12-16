@@ -476,7 +476,7 @@ function historyAsNote(extract, filename){
   const operations=extract.features.map((f,i)=>({id:`fusion-${i+1}`,operator:f.kind||'Unresolved Fusion feature',
     args:{...(f.parameters?.length?{parameters:f.parameters}:{}),...(f.component?{component:f.component}:{}),...(f.suppressed?{suppressed:true}:{}),...(f.inputs?{inputs:f.inputs}:{})},
     source_index:f.index,source_name:f.name||'',component:f.component||'',duration:2.4,
-    extraction_status:f.unresolved||f.mesh_errors?.length?'partial':'extracted'}));
+    extraction_status:f.extraction_error||f.unresolved||f.mesh_errors?.length?'partial':'extracted'}));
   const frames={};let carried=[];
   for(let i=0;i<extract.features.length;i++){const f=extract.features[i];if(f.state?.length)carried=f.state;frames[operations[i].id]=meshForState(f.state||[],pool)}
   let finalIds=extract.final_state?.length?extract.final_state:carried;
@@ -515,8 +515,8 @@ function historyAsNote(extract, filename){
     content.steps[o.id]={title:f.name||f.kind||`Fusion timeline item ${f.index+1}`,
       how:`Fusion recorded ${f.kind||'an untyped timeline item'}${params.length?` with ${params.join('; ')}`:''}. ${rawState?'A mesh snapshot was captured at this timeline position.':'No exact result snapshot was captured for this operation.'}`,
       tool:'Fusion timeline',tool_why:'Extracted from the source model using Autodesk Fusion Automation API.',
-      tip:f.unresolved||f.inputs?.unresolved||'The source API data records the operation; it does not record the original designer’s intent.',
-      emphasis:f.unresolved||f.mesh_errors?.length?'key':undefined};
+      tip:f.extraction_error||f.unresolved||f.inputs?.unresolved||'The source API data records the operation; it does not record the original designer’s intent.',
+      emphasis:f.extraction_error||f.unresolved||f.mesh_errors?.length?'key':undefined};
   });
   if(extract.procedural_plan?.tasks?.length){
     content.generator={name:'ai'};
@@ -536,8 +536,8 @@ function historyAsNote(extract, filename){
   const model={id:`native__${filename.toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,48)}`,title:`${filename} · Fusion history`,operations,content,frames,reference,
     validation:{grade:'Native Fusion history',solver:'source',runs:[],operations_hash:'',status:'source-history'},
     provenance:{source:sourceName,extraction:extract.source,component_tree:extract.component_tree||{},verified:geometryAvailable?'Fusion timeline order and available mesh snapshots':'Fusion timeline items and order; no mesh snapshots were captured',
-      geometry_available:geometryAvailable,unresolved_count:extract.features.filter(f=>f.unresolved||f.mesh_errors?.length).length,
-      unresolved_references_count:extract.features.filter(f=>f.inputs?.reference_status==='not_extracted').length},native:true};
+      geometry_available:geometryAvailable,unresolved_count:extract.features.filter(f=>f.extraction_error||f.unresolved||f.mesh_errors?.length).length,
+      unresolved_references_count:extract.features.filter(f=>['unresolved','partial'].includes(f.inputs?.reference_status)).length},native:true};
   DATA={format:'excample.viewer.v1',models:[model],provenance:{source:'Autodesk Fusion Automation API'}};
   currentHistoryExtract=extract;if(extract.authoring_edits)edits[model.id]=extract.authoring_edits;loadViewerPackage(DATA);$('exportNote').hidden=false;
   const unresolved=model.provenance.unresolved_count;
@@ -549,12 +549,16 @@ function historyAsNote(extract, filename){
     {label:'2 · Organize tutorial',value:content.chapters.length+' rule-based chapters · '+content.follow_units.length+' step groups',state:'warn'},
     {label:'3 · Translate and validate',value:'Blender not translated or validated',state:'pending'}
   ],geometryAvailable?checkpointCount+' source geometry checkpoints available.':'No geometry checkpoints captured. The outline is usable, but this is not a validated Blender tutorial.', 'warn');
-  $('studioStatus').textContent=`Note generated from ${operations.length} source Fusion timeline items. ${geometryAvailable?`${extract.source?.geometry_checkpoint_count||0} geometry checkpoints are available.`:'Fusion did not provide mesh snapshots; the note contains the real recorded feature sequence only.'} ${unresolved} items have extraction errors; input references were not extracted for ${model.provenance.unresolved_references_count} items. No Blender operation has been validated.`;
+  $('studioStatus').textContent=`Note generated from ${operations.length} source Fusion timeline items. ${geometryAvailable?`${extract.source?.geometry_checkpoint_count||0} geometry checkpoints are available.`:'Fusion did not provide mesh snapshots; the note contains the real recorded feature sequence only.'} ${extract.features.filter(f=>f.extraction_error).length} item-level extraction exceptions; ${model.provenance.unresolved_references_count} feature references are unresolved or partial. No Blender operation has been validated.`;
   $('studioDetails').hidden=false;
   $('studioReport').textContent=JSON.stringify({source:extract.source,component_tree:extract.component_tree,timeline_items:operations.length,
     unique_mesh_snapshots:Object.keys(pool).length,final_body_meshes:finalIds.length,geometry_available:geometryAvailable,
     geometry_checkpoint_count:extract.source?.geometry_checkpoint_count||0,unresolved_items:unresolved,
+    extraction_errors:extract.features.filter(f=>f.extraction_error).length,
+    extraction_diagnostics:extract.features.filter(f=>f.extraction_error||f.unresolved||f.mesh_errors?.length).map(f=>({index:f.index,name:f.name,kind:f.kind,component:f.component,error:f.extraction_error||f.unresolved||null,mesh_errors:f.mesh_errors||[]})),
     unresolved_references:model.provenance.unresolved_references_count,
+    reference_status_counts:extract.features.reduce((counts,f)=>{const s=f.inputs?.reference_status||'not_extracted';counts[s]=(counts[s]||0)+1;return counts;},{}),
+    reference_diagnostics:extract.features.filter(f=>['unresolved','partial'].includes(f.inputs?.reference_status)).map(f=>({index:f.index,name:f.name,kind:f.kind,component:f.component,missing_fields:f.inputs?.missing_reference_fields||[],references:f.inputs?.reference_fields||{}})),
     mesh_capture_errors:extract.features.flatMap(f=>f.mesh_errors||[]).slice(0,30),final_mesh_errors:extract.final_mesh_errors||[],
     status:'Native history note only. Blender translation/execution has not been validated.'},null,2);
 }

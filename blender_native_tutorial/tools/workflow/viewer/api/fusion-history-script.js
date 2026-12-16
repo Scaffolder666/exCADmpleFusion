@@ -92,37 +92,69 @@ function sketchData(entity) {
   return result;
 }
 // Read public API references without inferring missing geometry or dependencies.
+// Keep only references represented by actual public Fusion entities.
 function referenceInfo(value) {
   if (!value) return null;
-  return { type: safe(() => value.objectType, ""), name: safe(() => value.name, ""),
-    token: safe(() => value.entityToken, null),
-    timeline_index: safe(() => value.timelineObject.index, null),
-    sketch_index: safe(() => value.parentSketch.timelineObject.index, null),
-    body: safe(() => value.body.name, null) };
+  const type = safe(() => value.objectType, "");
+  const name = safe(() => value.name, "");
+  const token = safe(() => value.entityToken, null);
+  const timelineIndex = safe(() => value.timelineObject.index, null);
+  const sketchIndex = safe(() => value.parentSketch.timelineObject.index, null);
+  const body = safe(() => value.body.name, null);
+  if (!type && !name && !token && timelineIndex === null && sketchIndex === null && !body) {
+    const nested = safe(() => value.entity, null) || safe(() => value.sketch, null);
+    return nested ? referenceInfo(nested) : null;
+  }
+  return { type, name, token, timeline_index: timelineIndex, sketch_index: sketchIndex, body };
 }
 function references(value) {
   if (!value) return [];
+  if (Array.isArray(value)) return value.flatMap(item => references(item));
   const count = safe(() => value.count, null);
-  if (typeof count === "number" && count >= 0) {
+  if (typeof count === "number" && count >= 0 && count < 10000) {
     const result = [];
-    for (let k = 0; k < count; k++) {
-      const ref = referenceInfo(safe(() => value.item(k), null));
-      if (ref) result.push(ref);
-    }
+    for (let k = 0; k < count; k++) result.push(...references(safe(() => value.item(k), null)));
     return result;
   }
   const ref = referenceInfo(value);
   return ref ? [ref] : [];
 }
-function featureInputs(entity) {
-  const groups = {};
-  for (const key of ["profile", "profiles", "axis", "path", "inputEntities", "participantBodies", "targetBody", "toolBodies", "mirrorPlane", "faces", "edges", "startExtent", "extentOne", "extentTwo", "operation", "directionOne", "directionTwo"]) {
+function expectedReferenceFields(kind) {
+  if (kind === "Sketch") return ["referencePlane"];
+  if (kind === "ExtrudeFeature") return ["profile"];
+  if (kind === "RevolveFeature") return ["profile", "axis"];
+  if (kind === "SweepFeature") return ["profile", "path"];
+  if (kind === "LoftFeature") return ["profiles"];
+  if (kind === "PipeFeature") return ["path"];
+  if (/CircularPatternFeature/.test(kind)) return ["inputEntities", "axis"];
+  if (/RectangularPatternFeature/.test(kind)) return ["inputEntities", "directionOne"];
+  if (/MirrorFeature/.test(kind)) return ["inputEntities", "mirrorPlane"];
+  if (kind === "CombineFeature") return ["targetBody", "toolBodies"];
+  if (/FilletFeature|ChamferFeature|ShellFeature|OffsetFacesFeature|MoveFeature|SplitBodyFeature|SplitFaceFeature/.test(kind)) return ["inputEntities"];
+  return [];
+}
+function featureInputs(entity, kind) {
+  const groups = {}, referenceFields = {};
+  for (const key of ["profile", "profiles", "axis", "path", "inputEntities", "participantBodies", "targetBody",
+    "toolBodies", "mirrorPlane", "faces", "edges", "startExtent", "extentOne", "extentTwo",
+    "referencePlane", "referenceEntity", "operation", "directionOne", "directionTwo"]) {
     const value = safe(() => (entity as any)[key], null);
     if (value === null) continue;
     if (typeof value === "number" || typeof value === "string" || typeof value === "boolean") groups[key] = value;
-    else { const refs = references(value); if (refs.length) groups[key] = refs; }
+    else {
+      const refs = references(value);
+      if (refs.length) {
+        groups[key] = refs;
+        referenceFields[key] = refs;
+      }
+    }
   }
-  return { reference_status: Object.keys(groups).length ? "partial_public_api" : "not_extracted", groups };
+  const required = expectedReferenceFields(kind);
+  const missing = required.filter(key => !referenceFields[key]?.length);
+  const hasRefs = Object.keys(referenceFields).length > 0;
+  const reference_status = required.length ? (missing.length ? (hasRefs ? "partial" : "unresolved") : "resolved")
+    : hasRefs ? "partial_public_api" : "not_applicable";
+  return { reference_status, reference_fields: referenceFields, missing_reference_fields: missing, groups };
 }
 function run() {
   const app = adsk.core.Application.get();
@@ -157,11 +189,13 @@ function run() {
           record.kind = String(safe(() => entity.objectType, "")).split("::").pop();
           record.component = safe(() => (entity as any).parentComponent.name, "");
           record.suppressed = !!safe(() => (entity as any).isSuppressed, false);
-          record.inputs = safe(() => featureInputs(entity), record.inputs);
+          record.inputs = safe(() => featureInputs(entity, record.kind), record.inputs);
           if (record.kind === "Sketch") record.sketch = sketchData(entity);
         } else {
           record.kind = String(safe(() => item.objectType, "TimelineObject")).split("::").pop();
-          record.unresolved = "Timeline item has no public Fusion API entity.";
+          record.inputs.reference_status = "not_applicable";
+          record.reference_note = "This source timeline row has no single public API entity; its name and order were retained.";
+          if (!/TimelineGroup|Snapshot|Joint|MotionLink|Occurrence|TimelineObject/i.test(record.kind)) record.unresolved = "No public Fusion API entity was exposed for " + record.kind + ".";
         }
         if (captureState) {
           const state = meshSnapshot(design, library);
@@ -169,7 +203,7 @@ function run() {
           if (state.errors.length) record.mesh_errors = state.errors;
         }
       } catch (error) {
-        record.unresolved = String(error);
+        record.extraction_error = String(error);
       }
       features.push(record);
     }

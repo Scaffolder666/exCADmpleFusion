@@ -202,3 +202,15 @@ function makeResponse() {
     end() { return this; },
   };
 }
+
+
+test('Fusion extraction distinguishes missing required references from marker rows and records actionable diagnostics', () => {
+  assert.match(fusionScript, /function expectedReferenceFields\(kind\)/);
+  assert.match(fusionScript, /missing_reference_fields: missing/);
+  assert.match(fusionScript, /record\.extraction_error = String\(error\)/);
+  assert.match(fusionScript, /TimelineGroup\|Snapshot\|Joint\|MotionLink\|Occurrence/);
+  const viewer = fs.readFileSync(require.resolve('../tools/workflow/viewer/index.html'), 'utf8');
+  assert.match(viewer, /extraction_diagnostics:/);
+  assert.match(viewer, /reference_diagnostics:/);
+  assert.match(viewer, /extraction_errors:/);
+});
