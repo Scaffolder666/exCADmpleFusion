@@ -26,7 +26,7 @@ function meshSnapshot(design, library) {
     if (safe(() => body.isVisible, true) === false) continue;
     try {
       const calculator = body.meshManager.createMeshCalculator();
-      calculator.setQuality(1);
+      calculator.setQuality(adsk.fusion.TriangleMeshQualityOptions.NormalQualityTriangleMesh);
       const mesh = calculator.calculate();
       const coordinates = Array.from(mesh.nodeCoordinatesAsDouble) as number[];
       const indices = Array.from(mesh.nodeIndices) as number[];
