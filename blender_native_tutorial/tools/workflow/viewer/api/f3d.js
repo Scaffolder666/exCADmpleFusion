@@ -45,7 +45,11 @@ module.exports = async (req, res) => {
         : error.message.includes('nickname')
         ? 'APS could not initialize this app for Fusion Automation. Check the APS app API access and whether Automation resources already exist for this app.'
         : 'Cloud history extraction is not configured or APS denied access. Check the Vercel credentials and the app API access settings.')
-      : (status >= 500 ? 'Autodesk could not complete the history request. Check the APS app scopes and try again.' : error.message);
+      : (status >= 500
+        ? (error.stage
+          ? `Autodesk failed during ${error.stage} (APS HTTP ${error.upstreamStatus || status}). Check APS API access and retry.`
+          : 'Autodesk could not complete the history request. Check the APS app scopes and try again.')
+        : error.message);
     return res.status(status).json({ error: message });
   }
 };
