@@ -690,8 +690,8 @@ def _profile_chain(edges, F, span_bu):
     return [e for e in E if not (e['kind'] == 'line' and rad(e['a']) < tol and rad(e['b']) < tol)], True
 
 
-def _recognise_revolve(path, solid):
-    a, q, face, u = revolve_fit(solid)
+def _recognise_revolve(path, solid, fit=None):
+    a, q, face, u = revolve_fit(solid) if fit is None else fit
     if face.innerWires():
         raise ValueError('the section has a hole (a hollow inside the part)')
     raw = ordered_edges(face.outerWire())
@@ -753,3 +753,120 @@ def _recognise_revolve(path, solid):
 def reference_mesh(solid, F, tol=.05):
     vs, ts = solid.tessellate(tol)
     return {'vertices': [F.P((v.x, v.y, v.z)) for v in vs], 'faces': [list(t) for t in ts]}
+
+
+# Experimental hybrid candidate: full revolve followed by planar cuts.
+# Deliberately opt-in until kernel and Blender regression tests are run.
+def recognise_hybrid_planar(path):
+    """Return a candidate in the existing lesson format, or reject it.
+
+    Only subtractive planar features are supported. A candidate must contain
+    the target before cutting, and match it by symmetric difference afterward.
+    This is a kernel check, not a claim of Blender execution fidelity.
+    """
+    from OCP.BRepPrimAPI import BRepPrimAPI_MakeRevol, BRepPrimAPI_MakeHalfSpace
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace
+    from OCP.gp import gp_Ax1, gp_Pnt, gp_Dir, gp_Pln
+
+    def point(p):
+        return gp_Pnt(*map(float, p))
+
+    def direction(p):
+        return gp_Dir(*map(float, p))
+
+    part = cq.importers.importStep(path).val()
+    solids = part.Solids()
+    if len(solids) != 1:
+        raise ValueError('hybrid candidate requires one solid')
+    solid = solids[0]
+    V = solid.Volume()
+    bb = solid.BoundingBox()
+    span = max(bb.xlen, bb.ylen, bb.zlen)
+    if V <= 0 or span <= 0:
+        raise ValueError('degenerate target')
+    tol = REVOLVE_MISS * V
+    centre = np.array(solid.Center().toTuple())
+    planes = []
+    for f in solid.Faces():
+        surf = BRepAdaptor_Surface(f.wrapped)
+        if surf.GetType() != GeomAbs_Plane:
+            continue
+        pl = surf.Plane()
+        n = _v(pl.Axis().Direction())
+        p = _v(pl.Location())
+        if any(_par(n, m) and abs(np.dot(p - q, m)) < 1e-6 * span
+               for q, m in planes):
+            continue
+        planes.append((p, n))
+
+    best = None
+    for g in revolve_axes(solid, span)[:3]:
+        a, q = g['a'], g['p']
+        # Move the axis point near the target to bound the section plane.
+        q = q + a * np.dot(centre - q, a)
+        u0 = np.cross(a, np.eye(3)[int(np.argmin(np.abs(a)))])
+        u0 /= np.linalg.norm(u0)
+        v0 = np.cross(a, u0)
+        for theta in np.linspace(0, 2 * math.pi, 8, endpoint=False):
+            u = math.cos(theta) * u0 + math.sin(theta) * v0
+            L = 3 * span
+            corners = [q-a*L, q-a*L+u*L, q+a*L+u*L, q+a*L]
+            plane = cq.Face.makeFromWires(cq.Wire.makePolygon(
+                [cq.Vector(*map(float, c)) for c in corners], close=True))
+            try:
+                faces = solid.intersect(plane).Faces()
+                if len(faces) != 1 or faces[0].innerWires():
+                    continue
+                face = faces[0]
+                if any(e['kind'] == 'other' for e in ordered_edges(face.outerWire())):
+                    continue
+                raw = BRepPrimAPI_MakeRevol(face.wrapped, gp_Ax1(
+                    point(q), direction(a)), 2 * math.pi).Shape()
+                body = cq.Shape.cast(raw)
+                if len(body.Solids()) != 1:
+                    continue
+                excess = body.Volume() - V
+                if excess <= tol or excess > .25 * V:
+                    continue
+                if V - body.intersect(solid).Volume() > tol:
+                    continue
+                cuts = []
+                for p, n in planes:
+                    for sign in (1, -1):
+                        outward = sign * n
+                        boundary = BRepBuilderAPI_MakeFace(
+                            gp_Pln(point(p), direction(outward))).Face()
+                        half = cq.Shape.cast(BRepPrimAPI_MakeHalfSpace(
+                            boundary, point(p - outward * span)).Solid())
+                        candidate = body.intersect(half)
+                        removed = body.Volume() - candidate.Volume()
+                        if removed <= tol * .01:
+                            continue
+                        if V - candidate.intersect(solid).Volume() > tol:
+                            continue
+                        body = candidate
+                        cuts.append((p, outward))
+                        break
+                miss = (V + body.Volume() - 2 * body.intersect(solid).Volume()) / V
+                if not cuts or miss > REVOLVE_MISS or len(body.Solids()) != 1:
+                    continue
+                lesson, _, F, info = _recognise_revolve(path, solid, (a, q, face, u))
+                for p, n in cuts:
+                    lesson['steps'].append({
+                        'operator': 'mesh.bisect',
+                        'args': {'plane_co': F.P(p),
+                                 'plane_no': (F.R @ n).round(6).tolist(),
+                                 'clear_outer': True, 'use_fill': True},
+                        'title': 'Cut away the flat feature', 'select': 'all_faces',
+                        'mode': 'EDIT_MESH', 'duration': 6,
+                        'id': f"s{len(lesson['steps']) + 1}", 'group': 'planar cuts'})
+                info.update(recogniser='hybrid_planar', kernel_miss=max(0., miss),
+                            planar_cuts=len(cuts), validation='kernel_only')
+                score = (len(lesson['steps']), miss)
+                if best is None or score < best[0]:
+                    best = (score, (lesson, solid, F, info))
+            except (ValueError, RuntimeError):
+                continue
+    if best is None:
+        raise ValueError('no validated revolve plus planar-cut candidate')
+    return best[1]
