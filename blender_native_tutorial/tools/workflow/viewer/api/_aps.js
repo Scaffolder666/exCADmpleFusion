@@ -279,10 +279,32 @@ async function workItemStatus(workItemId, sessionId) {
   const { accessToken, clientId } = await token();
   const result = await apsFetch(`${DA}/workitems/${encodeURIComponent(workItemId)}`, accessToken, {}, 'Check Fusion extraction status');
   const status = String(result.status || 'unknown').toLowerCase();
-  if (status !== 'success') return { status, progress: result.progress || null, reportUrl: result.reportUrl || null };
+  if (status !== 'success') {
+    const diagnostic = status.startsWith('failed') && typeof result.reportUrl === 'string'
+      ? await fetchAutomationReport(result.reportUrl)
+      : null;
+    return { status, progress: result.progress || null, diagnostic };
+  }
   const key = bucketKey(clientId), outputKey = `output-${sessionId}.json`;
   const output = await signedUrl(accessToken, key, outputKey, 'read', 10);
   return { status: 'success', outputUrl: output.signedUrl };
+}
+
+async function fetchAutomationReport(reportUrl) {
+  try {
+    const url = new URL(reportUrl);
+    if (url.protocol !== 'https:' || !/^dasprod-store\.s3\.[a-z0-9-]+\.amazonaws\.com$/i.test(url.hostname) ||
+        !/^\/workItem\/[A-Za-z0-9_-]{1,80}\/[A-Za-z0-9_-]{8,160}\/report$/.test(url.pathname)) return null;
+    const response = await fetch(url, { signal: AbortSignal.timeout(8000) });
+    if (!response.ok) return null;
+    const body = await response.text();
+    return body
+      .replace(/https?:\/\/[^\s"'<>]+/g, '[URL redacted]')
+      .replace(/(?:X-Amz-[A-Za-z-]+|AWSAccessKeyId|Signature|SecurityToken)=([^&\s"']+)/gi, '[credential redacted]')
+      .slice(-8000);
+  } catch {
+    return null;
+  }
 }
 
 async function cleanup(sessionId) {
@@ -324,4 +346,4 @@ function validateUploadSession({ sessionId, objectKey, uploadKey }) {
 }
 function safeFilename(value) { return typeof value === 'string' && value.length <= 240 && /^[\w .()+-]+\.f3d$/i.test(value) ? value : ''; }
 
-module.exports = { beginUpload, completeUploadAndSubmit, workItemStatus, cleanup, allowStart, validateUpload, validateUploadSession, ensureNickname, ensureActivity, MAX_UPLOAD_BYTES };
+module.exports = { beginUpload, completeUploadAndSubmit, workItemStatus, fetchAutomationReport, cleanup, allowStart, validateUpload, validateUploadSession, ensureNickname, ensureActivity, MAX_UPLOAD_BYTES };
