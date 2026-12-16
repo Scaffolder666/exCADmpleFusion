@@ -286,8 +286,22 @@ async function workItemStatus(workItemId, sessionId) {
     return { status, progress: result.progress || null, diagnostic };
   }
   const key = bucketKey(clientId), outputKey = `output-${sessionId}.json`;
-  const output = await signedUrl(accessToken, key, outputKey, 'read', 10);
-  return { status: 'success', outputUrl: output.signedUrl };
+  // Use the direct S3 result-download API rather than sending the browser
+  // through the legacy OSS signed-resource redirect. Fall back to the latter
+  // only if APS cannot issue a direct URL.
+  let outputUrl;
+  try {
+    const direct = await apsFetch(`${API}/oss/v2/buckets/${encodeURIComponent(key)}/objects/${encodeURIComponent(outputKey)}/signeds3download?minutesExpiration=10`, accessToken, {}, 'Get extraction result download URL');
+    outputUrl = direct.url;
+  } catch (error) {
+    console.warn('[f3d] direct download URL unavailable', { status: error.status, stage: error.stage });
+  }
+  if (!outputUrl) {
+    const output = await signedUrl(accessToken, key, outputKey, 'read', 10);
+    outputUrl = output.signedUrl;
+  }
+  if (!outputUrl) throw new Error('Fusion completed but APS returned no result download URL.');
+  return { status: 'success', outputUrl };
 }
 
 async function fetchAutomationReport(reportUrl) {
