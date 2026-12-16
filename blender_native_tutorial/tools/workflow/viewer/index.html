@@ -1,6 +1,6 @@
 <title>CAD tutorial pipeline</title>
 <meta name="claude:search" content="Notes for CAD modeling tutorials generated from a CAD model, laid out like a video note-taking tool. A 3D build video with a timed transcript, a hierarchy graph with one row per chapter, and notes per section with text-only or text-and-image, printable or interactable and concise or verbose views. Includes a whole-engine project built part by part in place, with rule-written and AI-organized versions. Edit Notes renames sections and edits step text while the modeling operations stay fixed.">
-<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:viewport-fit-sides" content="cover"><meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Questrial&display=swap" rel="stylesheet">
 <style>
@@ -13,14 +13,14 @@ body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Helvetica,Aria
 button,select{font:inherit;color:inherit}
 button{cursor:pointer}
 button:focus-visible,select:focus-visible,[contenteditable]:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
-.app{display:flex;flex-direction:column;height:100%;padding:12px max(1.2vw,16px,env(safe-area-inset-right,0px)) 12px max(1.2vw,16px,env(safe-area-inset-left,0px));gap:10px}
+.app{display:flex;flex-direction:column;min-height:100vh;height:auto;padding:12px max(1.2vw,16px,env(safe-area-inset-right,0px)) 12px max(1.2vw,16px,env(safe-area-inset-left,0px));gap:10px}
 .brand{display:flex;align-items:center;gap:10px;font:400 30px Questrial,'Century Gothic',sans-serif}
 .ph h2,.tr-h,.selh{font-family:Questrial,'Century Gothic',sans-serif}
 .brand svg{width:26px;height:26px;color:var(--blue)}
-.cols{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 30px minmax(0,.8fr) minmax(0,1.35fr);gap:10px;min-height:0}
+.cols{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 30px minmax(0,.8fr) minmax(0,1.35fr);gap:10px;min-height:760px}
 .cols.nohier{grid-template-columns:minmax(0,1fr) 30px minmax(0,1.6fr)}
 .cols.nohier #hier{display:none}
-.pane{background:var(--panel);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.pane{background:var(--panel);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;min-height:0;height:max(760px,calc(100vh - 90px));overflow:hidden}
 .ph{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
 .ph h2{margin:0;font-size:17px;font-weight:500;letter-spacing:.02em;flex:1;display:flex;align-items:center;gap:8px}
 .ph h2 svg{width:18px;height:18px}
@@ -39,7 +39,7 @@ select.blue{appearance:none;padding-right:28px;background:var(--blue) url("data:
 .bar label{display:flex;gap:4px;align-items:center;white-space:nowrap}
 .note-src{font-size:12px;color:var(--mute);padding:6px 16px 0;margin:0}
 .tr-h{font-size:17px;font-weight:500;padding:14px 16px 8px;margin:0;letter-spacing:.02em}
-#trans{flex:1;border-top:1px solid var(--line)}
+#trans{flex:1;min-height:140px;border-top:1px solid var(--line)}
 .tl{display:grid;grid-template-columns:44px minmax(0,1fr) 24px;gap:10px;padding:8px 16px;font-size:13px;align-items:start;cursor:pointer}
 .tl:hover{background:var(--sub)}.tl.on{background:var(--bluebg)}
 .tl .ts{color:var(--blue);font-variant-numeric:tabular-nums}
@@ -49,6 +49,18 @@ select.blue{appearance:none;padding-right:28px;background:var(--blue) url("data:
 .hide{background:var(--panel);border:1px solid var(--line);border-radius:10px;display:flex;align-items:center;justify-content:center;writing-mode:vertical-rl;transform:rotate(180deg);font-size:12.5px;letter-spacing:.06em;font-weight:500;padding:0}
 #tree{flex:1.2;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:center;padding:8px;min-height:0}
 #tree svg{width:100%;height:auto;max-height:100%}
+#tree.native-tree{display:block;overflow:auto;min-height:180px;padding:10px 12px;flex:1.4}
+.native-tree details{margin:6px 0;border-bottom:1px solid var(--line);padding:5px 0}
+.native-tree summary{cursor:pointer;font-weight:600;font-size:13px;overflow-wrap:anywhere}
+.native-tree button{display:block;width:100%;text-align:left;border:0;background:none;padding:8px 10px;overflow-wrap:anywhere;font-size:12px;color:var(--ink);border-radius:5px}
+.native-tree button:hover,.native-tree button.on{background:var(--bluebg);color:var(--blue)}
+#stage.no-mesh{aspect-ratio:auto;min-height:105px;background:var(--sub);color:var(--ink)}
+#stage.no-mesh canvas,#stage.no-mesh .cap,#stage.no-mesh .bar{display:none}
+#noMeshMessage{padding:18px;font-size:13px;color:var(--mute)}
+.ck.text-step{padding:5px 10px;width:100%;text-align:center;overflow-wrap:anywhere}
+.ck.text-step.on{background:var(--bluebg)}
+#notes{min-height:180px}
+@media(max-width:1180px){.pane{height:auto;min-height:560px}.cols{min-height:0}#trans{max-height:420px}}
 .small-note{margin:0;padding:6px 16px;font-size:11.5px;color:var(--mute);border-bottom:1px solid var(--line)}
 .selh{font-size:13.5px;font-weight:500;letter-spacing:.04em;padding:10px 16px;border-bottom:1px solid var(--line);margin:0}
 #chain{flex:1;padding:12px 0}
@@ -116,7 +128,7 @@ select.blue{appearance:none;padding-right:28px;background:var(--blue) url("data:
       <p class="vtitle" id="vtitle">Loading…</p>
       <p class="vsub" id="vsub"></p>
       <div id="stage">
-        <div class="cap" id="cap"></div>
+        <div id="noMeshMessage" hidden><strong>3D replay not available yet</strong><br>Real Fusion history is loaded. Use the transcript or hierarchy to browse the extracted operations. To request geometry checkpoints, use Extract history + 3D.</div><div class="cap" id="cap"></div>
         <div class="bar">
           <button id="play" aria-label="Play"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg></button>
           <button id="nextb" aria-label="Next step"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5v14l10-7zM17 5h2v14h-2z"/></svg></button>
@@ -220,7 +232,7 @@ function init3d(){if(!window.THREE)return;const el=$('stage');
   const ro=new ResizeObserver(()=>{const w=el.clientWidth,h=el.clientHeight;R.setSize(w,h,false);C.aspect=w/h;C.updateProjectionMatrix()});ro.observe(el)}
 function fit(){if(!CT)return;const {c,r}=bounds(M);CT.target.copy(c);C.position.set(c.x+r*1.9,c.y-r*2.6,c.z+r*1.7);C.near=r/50;C.far=r*40;C.updateProjectionMatrix()}
 function frameAt(i,p){const o=M.operations[i],a=(M.anim&&M.anim[o.id])||[];const k=Math.floor(p*(a.length+1));return k<a.length?{mesh:a[k],key:o.id+':'+k}:{mesh:M.frames[o.id],key:o.id+':f'}}
-function showFrame(i,p){if(!S)return;const f=frameAt(i,p),key=M.id+f.key+($('ghost').checked?'g':'');if(shown===key)return;shown=key;
+function showFrame(i,p){if(!S||M.native&&!M.provenance.geometry_available)return;const f=frameAt(i,p),key=M.id+f.key+($('ghost').checked?'g':'');if(shown===key)return;shown=key;
   if(obj)S.remove(obj);obj=group(f.mesh,false);S.add(obj);if(ghost){S.remove(ghost);ghost=null}
   if(ctxObj)S.remove(ctxObj);ctxObj=ctxMesh(i);if(ctxObj)S.add(ctxObj)
   if($('ghost').checked){ghost=group(M.reference,true);S.add(ghost)}}
@@ -229,7 +241,7 @@ function thumb(mesh,w,h,ctx){if(!window.THREE)return '';
   const sc=new THREE.Scene();lights(sc);sc.add(group(mesh,false));if(ctx)sc.add(ctx.clone());const {c,r}=bounds(M);
   const cam=new THREE.PerspectiveCamera(35,w/h,r/50,r*40);cam.up.set(0,0,1);cam.position.set(c.x+r*1.45,c.y-r*1.95,c.z+r*1.3);cam.lookAt(c);
   thumbR.setClearColor(0xe9ebf1);thumbR.render(sc,cam);return thumbR.domElement.toDataURL('image/jpeg',.85)}
-function stepThumb(i,big){const k=M.id+i+(big?'b':'');return thumbs[k]||(thumbs[k]=thumb(M.frames[M.operations[i].id],big?480:192,big?360:144,ctxMesh(i)))}
+function stepThumb(i,big){if(M.native&&!M.provenance.geometry_available)return '';const k=M.id+i+(big?'b':'');return thumbs[k]||(thumbs[k]=thumb(M.frames[M.operations[i].id],big?480:192,big?360:144,ctxMesh(i)))}
 function refThumb(){const k=M.id+'ref';return thumbs[k]||(thumbs[k]=thumb(M.reference,192,144))}
 
 /* ----- timeline ----- */
@@ -266,6 +278,14 @@ function renderVideo(){const v=M.validation,best=v.runs.find(r=>r.solver===v.sol
 /* ----- (c) hierarchy: sections top to bottom; a chapter's sections side by side (NoteIt's vertical / horizontal structure) ----- */
 function renderHier(){
   const chs=chapters(),secs=sections(),W=300,rowH=78;
+  $('tree').classList.toggle('native-tree',!!M.native);
+  if(M.native){
+    const tree=$('tree'), previous=tree.scrollTop;
+    const open=new Set([...tree.querySelectorAll('details[open]')].map(d=>d.dataset.ch));
+    tree.innerHTML=chs.map((ch,k)=>'<details data-ch="'+k+'" '+(open.has(String(k))||secs[secSel]?.ch===k?'open':'')+'><summary>'+esc(ch.title)+' · '+(ch.end-ch.start+1)+' operations</summary>'+secs.map((s,g)=>({s,g})).filter(x=>x.s.ch===k).map(({s,g})=>'<button data-g="'+g+'" class="'+(g===secSel?'on':'')+'">'+(k+1)+'.'+s.j+' '+esc(s.title)+' ('+(s.end-s.start+1)+')</button>').join('')+'</details>').join('');
+    tree.querySelectorAll('button[data-g]').forEach(b=>b.onclick=()=>{secSel=+b.dataset.g;seek(T[secs[secSel].start].start+.01,true);renderHier();renderNotes()});
+    tree.scrollTop=previous;renderChain();return;
+  }
   const rows=chs.map((c,k)=>secs.map((s,g)=>({s,g})).filter(x=>x.s.ch===k));
   const H=rows.length*rowH+10;
   const pos={};rows.forEach((r,k)=>{const n=r.length,w=Math.max(16,Math.min(44,(W-12)/n-12));r.forEach((x,j)=>{pos[x.g]={x:W/2+(j-(n-1)/2)*(w+12),y:8+k*rowH,w}})});
@@ -284,6 +304,7 @@ function renderHier(){
   renderChain()}
 function secLabel(s){const n=sections().filter(x=>x.ch===s.ch).length;return n>1?`Section ${s.ch+1}.${s.j}`:`Section ${s.ch+1}`}
 function renderChain(){const s=sections()[secSel];if(!s)return;
+  if(M.native&&!M.provenance.geometry_available){$('chain').innerHTML='<div class="ck head text-step">'+esc(secLabel(s))+'</div>'+M.operations.slice(s.start,s.end+1).map((o,j)=>'<div class="ck text-step" data-i="'+(s.start+j)+'">'+(j+1)+'. '+esc(text(o).title||o.operator)+'</div>').join('');$('chain').querySelectorAll('[data-i]').forEach(e=>e.onclick=()=>seek(T[+e.dataset.i].start+.01,true));renderChainSel();return;}
   let h=`<div class="ck head"><img alt="" src="${stepThumb(s.end)}"><span>${secLabel(s)}</span></div>`;
   for(let i=s.start;i<=s.end;i++)h+=`<div class="ck" data-i="${i}"><img alt="" src="${stepThumb(i)}"><span>Step${i-s.start+1}</span></div>`;
   $('chain').innerHTML=h;$('chain').querySelectorAll('.ck[data-i]').forEach(e=>e.onclick=()=>seek(T[+e.dataset.i].start+.01,true));renderChainSel()}
@@ -304,7 +325,7 @@ function stepBlock(i,s,printable){const o=M.operations[i],t=text(o),e=t._e,ed=ed
   if(verbose)h+=`<div class="verb">Operation: ${esc(o.operator)} · ${esc(argSentence(o))}</div>`;
   if(editing&&i>0){const sb=st().units.some(u=>u.start===i),cb=st().chapters.some(c=>c.start===i);
     h+=`<div class="edact"><button data-a="${sb?'unu':'u'}" data-i="${i}">${sb?'Merge into the previous section':'Start a new section here'}</button><button data-a="${cb?'unch':'ch'}" data-i="${i}">${cb?'Merge into the previous chapter':'Start a new chapter here'}</button></div>`}
-  if(img){const sel=(M.frames[o.id].s||[]).length;
+  if(img&&(!M.native||M.provenance.geometry_available)){const sel=(M.frames[o.id].s||[]).length;
     const hints=`<div class="hc"><img alt="" src="${stepThumb(i)}"><b>Text Hints</b>: ${esc((t.tool||'').toUpperCase())}${t.shortcut?' · '+esc(t.shortcut):''}</div>
       <div class="hc"><img alt="" src="${stepThumb(i)}"><b>Graphic Hints</b>: ${sel?'The red faces are the ones this step selects and changes.':'The image shows the part right after this step.'} In the video, the blue outline is the finished part, so you can see what is still missing.</div>`;
     if(printable)h+=`<div class="vis one"><img class="main" alt="Result of step ${i-s.start+1}" src="${stepThumb(i,true)}"></div>`;
@@ -342,7 +363,7 @@ function wireNotes(){const n=$('notes');
 function renderTabsOnly(){const secs=sections();$('tabs').querySelectorAll('button').forEach((b,g)=>{const s=secs[g];if(s)b.textContent=`${secLabel(s)} ${s.title}`})}
 
 function renderAll(){buildTimeline();renderVideo();secSel=Math.max(0,Math.min(secSel,sections().length-1));renderHier();renderNotes();shown=null;seek(time)}
-function pick(k){M=DATA.models[k];time=0;cur=0;secSel=0;playing=false;setPlay();fit();renderAll();$('cap').textContent=text(M.operations[0]).how||''}
+function pick(k){M=DATA.models[k];const noMesh=!!M.native&&!M.provenance.geometry_available;$('stage').classList.toggle('no-mesh',noMesh);$('noMeshMessage').hidden=!noMesh;$('mI').disabled=noMesh;if(noMesh){img=false;$('mT').classList.add('on');$('mI').classList.remove('on')}else{img=true;$('mI').classList.add('on');$('mT').classList.remove('on')}time=0;cur=0;secSel=0;playing=false;setPlay();fit();renderAll();$('cap').textContent=text(M.operations[0]).how||''}
 
 /* ----- controls ----- */
 $('play').onclick=()=>{if(time>=TOTAL)time=0;playing=!playing;setPlay()};
@@ -372,7 +393,7 @@ function loadViewerPackage(d){
 }
 const studio=document.createElement('div');
 studio.style.cssText='display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:var(--panel);border:1px solid var(--line);border-radius:8px';
-studio.innerHTML='<label class="blue" style="cursor:pointer">Open history / tutorial JSON<input id="studioPackage" type="file" accept=".json" hidden></label><label class="blue" style="cursor:pointer">Extract F3D history<input id="studioF3d" type="file" accept=".f3d" hidden></label><label class="blue" style="cursor:pointer">Quick model check (local)<input id="studioInspect" type="file" accept=".f3d" hidden></label><button class="blue" id="resumeStudioJob" hidden>Resume extraction</button><button class="blue" id="exportNote" hidden>Export history note JSON</button><div id="studioReadiness" hidden style="flex-basis:100%;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--panel)"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><strong id="readinessTitle">Model readiness</strong><span id="readinessBadge" style="font-size:12px;font-weight:700"></span></div><div id="readinessRows" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-top:10px"></div><small id="readinessNote" style="display:block;margin-top:10px;color:var(--mute)"></small></div><span id="studioStatus" role="status" style="font-size:12px;color:var(--mute)">Upload a Fusion archive to extract its recorded timeline and build a NoteIt-style history note.</span><details id="studioDetails" hidden><summary>Technical extraction report</summary><pre id="studioReport" style="white-space:pre-wrap;max-height:220px;overflow:auto"></pre></details>';
+studio.innerHTML='<label class="blue" style="cursor:pointer">Open history / tutorial JSON<input id="studioPackage" type="file" accept=".json" hidden></label><label class="blue" style="cursor:pointer">Extract F3D history<input id="studioF3d" type="file" accept=".f3d" hidden></label><label class="blue" style="cursor:pointer">Extract history + 3D<input id="studioFull" type="file" accept=".f3d" hidden></label><label class="blue" style="cursor:pointer">Quick model check (local)<input id="studioInspect" type="file" accept=".f3d" hidden></label><button class="blue" id="resumeStudioJob" hidden>Resume extraction</button><button class="blue" id="exportNote" hidden>Export history note JSON</button><div id="studioReadiness" hidden style="flex-basis:100%;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--panel)"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><strong id="readinessTitle">Model readiness</strong><span id="readinessBadge" style="font-size:12px;font-weight:700"></span></div><div id="readinessRows" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-top:10px"></div><small id="readinessNote" style="display:block;margin-top:10px;color:var(--mute)"></small></div><span id="studioStatus" role="status" style="font-size:12px;color:var(--mute)">Upload a Fusion archive to extract its recorded timeline and build a NoteIt-style history note.</span><details id="studioDetails" hidden><summary>Technical extraction report</summary><pre id="studioReport" style="white-space:pre-wrap;max-height:220px;overflow:auto"></pre></details>';
 document.querySelector('.app').prepend(studio);
 function renderReadiness(title,badge,rows,note,tone='warn'){
   const panel=$('studioReadiness'), colors={pass:'#16794b',warn:'#9a6700',fail:'#b42318',pending:'#52606d'}, bg={pass:'#eaf7ef',warn:'#fff7df',fail:'#fff0ef',pending:'#f2f4f7'};
@@ -482,7 +503,7 @@ function saveStudioJob(job){
   $('resumeStudioJob').hidden=!job;
 }
 function setStudioBusy(busy){
-  studioBusy=busy;$('studioF3d').disabled=busy;$('studioInspect').disabled=busy;
+  studioBusy=busy;$('studioF3d').disabled=busy;$('studioFull').disabled=busy;$('studioInspect').disabled=busy;
   $('resumeStudioJob').disabled=busy;
 }
 function stageRows(source,history,historyState,organization='Not started',organizationState='pending'){
@@ -558,7 +579,7 @@ async function resumeStudioExtraction(job){
     if(terminal){saveStudioJob(null);try{await apiPost({action:'cleanup',sessionId:job.sessionId})}catch{}}
   }finally{setStudioBusy(false)}
 }
-async function generateNote(file){
+async function generateNote(file,mode='history'){
   if(studioBusy)return;
   if(pendingStudioJob){$('studioStatus').textContent='An extraction is retained. Resume it before starting another upload.';return;}
   const startedAt=Date.now();let stage='Validate F3D',session=null,submitted=false;
@@ -575,9 +596,9 @@ async function generateNote(file){
     if(!put.ok)throw Error('Autodesk upload HTTP '+put.status);
     stage='Submit Fusion Automation job';$('studioStatus').textContent=stage;
     submitted=true;
-    const job=await apiPost({action:'submit',sessionId:upload.sessionId,objectKey:upload.objectKey,uploadKey:upload.uploadKey,bucketKey:upload.bucketKey,sourceName:file.name,mode:'history'});
+    const job=await apiPost({action:'submit',sessionId:upload.sessionId,objectKey:upload.objectKey,uploadKey:upload.uploadKey,bucketKey:upload.bucketKey,sourceName:file.name,mode});
     if(!job.workItemId)throw Error('Autodesk returned no work item ID.');
-    saveStudioJob({...job,filename:file.name,startedAt,lastStatus:'submitted'});
+    saveStudioJob({...job,filename:file.name,startedAt,mode,lastStatus:'submitted'});
   }catch(error){
     studioError(stage,error,null);
     if(session&&!submitted){try{await apiPost({action:'cleanup',sessionId:session})}catch{}}
@@ -595,6 +616,7 @@ $('studioF3d').onchange=async e=>{
   }catch(err){$('studioStatus').textContent=err.message}
   finally{e.target.value=''}
 };
+$('studioFull').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)await generateNote(f,'full')};
 $('studioInspect').onchange=async e=>{
   try{
     const f=e.target.files[0];if(!f)return;
