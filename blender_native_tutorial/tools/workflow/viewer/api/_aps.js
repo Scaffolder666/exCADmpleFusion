@@ -172,7 +172,7 @@ function allowStart(ip) {
   }
 }
 
-async function completeUploadAndSubmit({ sessionId, objectKey, uploadKey, bucketKey: suppliedBucket, sourceName }) {
+async function completeUploadAndSubmit({ sessionId, objectKey, uploadKey, bucketKey: suppliedBucket, sourceName, mode }) {
   validateUploadSession({ sessionId, objectKey, uploadKey });
   const { accessToken, clientId } = await token();
   const expectedBucket = bucketKey(clientId);
@@ -200,7 +200,7 @@ async function completeUploadAndSubmit({ sessionId, objectKey, uploadKey, bucket
         InputFile: { url: input.signedUrl, verb: 'get', localName: 'source.f3d' },
         OutputFile: { url: output.signedUrl, verb: 'put', localName: 'history.extract.json' },
         TaskScript: taskScript,
-        TaskParameters: JSON.stringify({ sourceName: safeFilename(sourceName) || filenameSafeName(objectKey), outputName: 'history.extract.json' }),
+        TaskParameters: JSON.stringify({ sourceName: safeFilename(sourceName) || filenameSafeName(objectKey), outputName: 'history.extract.json', mode: mode === 'history' ? 'history' : 'full' }),
       },
     }),
   }, 'Submit Fusion history extraction');
