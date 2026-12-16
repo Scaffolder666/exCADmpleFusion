@@ -9,6 +9,8 @@ test('Fusion Automation script uses service API imports and typed mesh arrays', 
   assert.match(fusionScript, /Array\.from\(mesh\.nodeCoordinatesAsDouble\) as number\[\]/);
   assert.match(fusionScript, /designProduct as adsk\.fusion\.Design/);
   assert.match(fusionScript, /TriangleMeshQualityOptions\.NormalQualityTriangleMesh/);
+  assert.match(fusionScript, /Math\.ceil\(timeline\.count \/ 30\)/);
+  assert.match(fusionScript, /geometry_checkpoint_count/);
   assert.match(fusionScript, /\(entity as any\)\.parentComponent/);
   assert.match(fusionScript, /writeFileSync\("history\.extract\.json", JSON\.stringify\(data\)\)/);
   assert.doesNotMatch(fusionScript, /Design\.cast/);
