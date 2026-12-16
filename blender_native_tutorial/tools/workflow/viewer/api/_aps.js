@@ -291,11 +291,15 @@ async function cleanup(sessionId) {
 function isUuid(value) { return typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value); }
 function validateUploadSession({ sessionId, objectKey, uploadKey }) {
   // APS returns an opaque uploadKey. It can be standard Base64 (including '+',
-  // '/', and trailing '=' padding), so do not restrict it to URL-safe chars.
-  if (!isUuid(sessionId) || objectKey !== `input-${sessionId}.f3d` ||
-      typeof uploadKey !== 'string' || uploadKey.length < 8 || uploadKey.length > 300 ||
-      !/^[A-Za-z0-9_+\/=\-]+$/.test(uploadKey)) {
-    const error = new Error('Invalid upload session.');
+  // '/', and trailing '=' padding). Treat it as opaque printable ASCII rather
+  // than guessing an alphabet; it is sent only inside a JSON request body.
+  let message = '';
+  if (!isUuid(sessionId)) message = 'Invalid upload session ID.';
+  else if (objectKey !== `input-${sessionId}.f3d`) message = 'Upload object key does not match the session.';
+  else if (typeof uploadKey !== 'string' || uploadKey.length < 1 || uploadKey.length > 2048 ||
+      !/^[\x20-\x7e]+$/.test(uploadKey)) message = 'Invalid APS upload key.';
+  if (message) {
+    const error = new Error(message);
     error.status = 400;
     throw error;
   }
