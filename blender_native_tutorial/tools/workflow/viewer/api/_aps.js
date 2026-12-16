@@ -167,11 +167,7 @@ function allowStart(ip) {
 }
 
 async function completeUploadAndSubmit({ sessionId, objectKey, uploadKey, bucketKey: suppliedBucket, sourceName }) {
-  if (!isUuid(sessionId) || objectKey !== `input-${sessionId}.f3d` || !/^[A-Za-z0-9_-]{8,300}$/.test(uploadKey || '')) {
-    const error = new Error('Invalid upload session.');
-    error.status = 400;
-    throw error;
-  }
+  validateUploadSession({ sessionId, objectKey, uploadKey });
   const { accessToken, clientId } = await token();
   const expectedBucket = bucketKey(clientId);
   if (suppliedBucket !== expectedBucket) {
@@ -293,6 +289,17 @@ async function cleanup(sessionId) {
 }
 
 function isUuid(value) { return typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value); }
+function validateUploadSession({ sessionId, objectKey, uploadKey }) {
+  // APS returns an opaque uploadKey. It can be standard Base64 (including '+',
+  // '/', and trailing '=' padding), so do not restrict it to URL-safe chars.
+  if (!isUuid(sessionId) || objectKey !== `input-${sessionId}.f3d` ||
+      typeof uploadKey !== 'string' || uploadKey.length < 8 || uploadKey.length > 300 ||
+      !/^[A-Za-z0-9_+\/=\-]+$/.test(uploadKey)) {
+    const error = new Error('Invalid upload session.');
+    error.status = 400;
+    throw error;
+  }
+}
 function safeFilename(value) { return typeof value === 'string' && value.length <= 240 && /^[\w .()+-]+\.f3d$/i.test(value) ? value : ''; }
 
-module.exports = { beginUpload, completeUploadAndSubmit, workItemStatus, cleanup, allowStart, validateUpload, ensureNickname, MAX_UPLOAD_BYTES };
+module.exports = { beginUpload, completeUploadAndSubmit, workItemStatus, cleanup, allowStart, validateUpload, validateUploadSession, ensureNickname, MAX_UPLOAD_BYTES };
