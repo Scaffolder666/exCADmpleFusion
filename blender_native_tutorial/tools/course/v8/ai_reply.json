@@ -1,0 +1,104 @@
+{"title": "V8 engine parts",
+ "overview": "Rebuild 7 parts of the V8 engine with three methods, from the simplest to the gear. Parts that repeat a method are shorter, and one is left for you to build. The other 155 part instances are not covered yet.",
+ "sections": [
+  {"title": "A block trimmed by a cylinder", "intro": "We start with the simplest method: a block, a cylinder, and a Boolean that keeps what they share.", "parts": ["V38_Welle", "V25_nockenwelle"]},
+  {"title": "Round parts from a drawn outline", "intro": "Four parts are round. You draw half of their outline with single points, then spin it all the way round. Each part adds one new idea.", "parts": ["V05_rohr1", "V06_rohr2", "V19_wellenstumpf", "V21_kolben_bolzen"]},
+  {"title": "One shape repeated round a circle", "intro": "The gear is made from one tooth, copied round the circle.", "parts": ["V27_Stirnzahnrad1"]}
+ ],
+ "parts": {
+  "V38_Welle": {
+   "treatment": "full", "refers_to": null, "title": "Shaft (Welle)",
+   "intro": "The shaft is a long square block whose corners are cut off by a cylinder.",
+   "chapters": [
+    {"title": "A block the size of the shaft", "first_step": "s1", "speech": "Make the block 620 mm long and 50 mm square, then nudge it into place.", "beats": []},
+    {"title": "Round it with a cylinder", "first_step": "s3", "speech": "Now add a cylinder with the same width and keep only what is inside both shapes.",
+     "beats": [{"step": "s4", "speech": "The square corners are gone. Intersect kept only the space inside both the block and the cylinder."}]}
+   ],
+   "turns": [{"title": "Size the block", "first_step": "s1"}, {"title": "Trim it with a cylinder", "first_step": "s3"}],
+   "key_steps": ["s1", "s4"],
+   "tips": {"s2": "The move is tiny: type 0.0124 exactly so the two shapes line up.", "s3": "The cylinder is longer than the block, so its ends stay outside and do not cut anything."},
+   "placement": {"treatment": "brief", "speech": "The engine uses this shaft once."}
+  },
+  "V25_nockenwelle": {
+   "treatment": "guided", "refers_to": "V38_Welle", "title": "Cam disk (nockenwelle)",
+   "intro": "Same method as the shaft: block, cylinder, Intersect. New here: you scale the block along one axis at a time.",
+   "chapters": [
+    {"title": "Size the block one axis at a time", "first_step": "s1", "speech": "Press S, then the axis letter, then type the value. The block becomes a thin plate.", "beats": []},
+    {"title": "Trim it with a cylinder", "first_step": "s4", "speech": "This is the same trim as on the shaft.",
+     "beats": [{"step": "s5", "speech": "The plate is now a round disk, 24.6 mm across."}]}
+   ],
+   "turns": [{"title": "Scale the plate", "first_step": "s1"}, {"title": "Cut it round", "first_step": "s4"}],
+   "key_steps": ["s1"],
+   "tips": {"s1": "Pressing X after S locks the scale to one axis."},
+   "placement": {"treatment": "brief", "speech": "The engine uses this part once."}
+  },
+  "V05_rohr1": {
+   "treatment": "full", "refers_to": null, "title": "Large tube (rohr1)",
+   "intro": "This tube introduces the method. Its outline is a thin rectangle beside the axis.",
+   "chapters": [
+    {"title": "Start from one point", "first_step": "s1", "speech": "Shrink the plane to a single point and move it to the top outer corner of the outline.", "beats": []},
+    {"title": "Draw the outline", "first_step": "s3", "speech": "Draw the rectangle point by point: extrude a new point, then move it to the next corner.",
+     "beats": [{"step": "s4", "speech": "That first edge is the outside of the tube, 400 mm long."},
+               {"step": "s11", "speech": "The last point landed on the first one. Merge by Distance joins them, so the outline is closed."}]},
+    {"title": "Spin it into a tube", "first_step": "s12", "speech": "Now sweep the outline all the way round the Z axis.",
+     "beats": [{"step": "s12", "speech": "The flat outline became a closed tube, 90 mm across. Its wall is the 5.5 mm width of the outline."}]}
+   ],
+   "turns": [{"title": "Place the first point", "first_step": "s1"}, {"title": "Outer side and bottom", "first_step": "s3"}, {"title": "Inner side and close it", "first_step": "s7"}, {"title": "Spin and fix the faces", "first_step": "s12"}],
+   "key_steps": ["s1", "s3", "s11", "s12"],
+   "tips": {"s3": "Extrude on a single point makes a new point joined by an edge. That is how you draw with points.", "s13": "After a Spin some faces can point inward; Recalculate Outside turns them all outward."},
+   "placement": {"treatment": "demo", "speech": "The engine uses 16 of these tubes. Build it once, then make the others with Duplicate Linked, so they all share one mesh."}
+  },
+  "V06_rohr2": {
+   "treatment": "practice", "refers_to": "V05_rohr1", "title": "Small tube (rohr2)",
+   "intro": "This tube has exactly the same steps as the large one. Only the numbers change: 250 mm long, with a 2.5 mm wall. Try it yourself; the demonstration is there if you get stuck.",
+   "chapters": [{"title": "Build the small tube", "first_step": "s1", "speech": "", "beats": []}],
+   "turns": [{"title": "Build the small tube", "first_step": "s1"}],
+   "key_steps": [],
+   "tips": {},
+   "placement": {"treatment": "practice", "speech": "It is also used 16 times. Make the copies yourself with Duplicate Linked."}
+  },
+  "V19_wellenstumpf": {
+   "treatment": "guided", "refers_to": "V05_rohr1", "title": "Shaft stub (wellenstumpf)",
+   "intro": "Same method as the tube, but the outline starts on the axis and has a step. The result is a solid shaft, 100 mm across, then 50 mm.",
+   "chapters": [
+    {"title": "Draw a stepped outline from the axis", "first_step": "s1", "speech": "Start on the axis this time, then draw out, up, in, up and back to the axis.", "beats": []},
+    {"title": "Spin, then close the centre", "first_step": "s13", "speech": "Spin it as before. This time there is one more clean-up step.",
+     "beats": [{"step": "s14", "speech": "The points on the axis were spun onto themselves. Merge by Distance joins them, so both ends are closed."}]}
+   ],
+   "turns": [{"title": "The wide part", "first_step": "s1"}, {"title": "The step and the narrow end", "first_step": "s8"}, {"title": "Spin and clean up", "first_step": "s13"}],
+   "key_steps": ["s14"],
+   "tips": {"s14": "On the tube you merged before the Spin; here you merge after it, because the stacked points only appear after spinning."},
+   "placement": {"treatment": "brief", "speech": "The engine uses 2 of these. Make the second one with Duplicate Linked."}
+  },
+  "V21_kolben_bolzen": {
+   "treatment": "guided", "refers_to": "V19_wellenstumpf", "title": "Piston pin (kolben bolzen)",
+   "intro": "One new trick on the same method: Spin can also draw arcs in the outline. That gives the pin its rounded ends.",
+   "chapters": [
+    {"title": "Round the bottom end", "first_step": "s1", "speech": "Start on the axis, then draw two arcs with Spin instead of straight edges.",
+     "beats": [{"step": "s4", "speech": "Two arcs of different radius make the rounded end."}]},
+    {"title": "Straight side and top end", "first_step": "s5", "speech": "Draw the long straight side, then the same two arcs at the top, in reverse order.", "beats": []},
+    {"title": "Spin it into the pin", "first_step": "s9", "speech": "From here it is the same as the shaft stub: spin, merge, recalculate.", "beats": []}
+   ],
+   "turns": [{"title": "Start on the axis", "first_step": "s1"}, {"title": "Bottom arcs", "first_step": "s3"}, {"title": "Straight side", "first_step": "s5"}, {"title": "Top arcs", "first_step": "s7"}, {"title": "Spin and clean up", "first_step": "s9"}],
+   "key_steps": ["s3", "s4"],
+   "tips": {"s3": "Spin on a single point draws an arc, not a ring: it turns the point 13.54° round the centre you set.", "s7": "These two arcs mirror the bottom ones."},
+   "placement": {"treatment": "demo", "speech": "The engine uses 8 pins. Make 7 copies with Duplicate Linked."}
+  },
+  "V27_Stirnzahnrad1": {
+   "treatment": "full", "refers_to": null, "title": "Spur gear (Stirnzahnrad1)",
+   "intro": "You make one tooth, copy it round the circle with Spin, then join a disk in the middle.",
+   "chapters": [
+    {"title": "Draw one tooth", "first_step": "s1", "speech": "Size and place a plane where one tooth goes, cut its sides on a slant, then extrude it 20 mm.",
+     "beats": [{"step": "s3", "speech": "Bisect cut the plane along a line and threw away the outer piece. One side of the tooth is done."}]},
+    {"title": "Copy it round the circle", "first_step": "s6", "speech": "Spin with Duplicates makes separate copies instead of sweeping a solid.",
+     "beats": [{"step": "s6", "speech": "One tooth became 20, evenly spaced round the centre."}]},
+    {"title": "Fill the middle", "first_step": "s7", "speech": "Add a disk under the teeth and join everything into one solid.",
+     "beats": [{"step": "s8", "speech": "Union joined the disk and all 20 teeth into one gear, 98.6 mm across."}]}
+   ],
+   "turns": [{"title": "Place the plane", "first_step": "s1"}, {"title": "Cut the slanted sides", "first_step": "s3"}, {"title": "Extrude the tooth", "first_step": "s5"}, {"title": "Copy it round", "first_step": "s6"}, {"title": "Add and join the disk", "first_step": "s7"}],
+   "key_steps": ["s3", "s6", "s8"],
+   "tips": {"s6": "The spin stops one tooth short of a full turn, so the last copy does not land on the first one."},
+   "placement": {"treatment": "demo", "speech": "The engine uses 2 of these gears, in two different gear sets."}
+  }
+ }
+}

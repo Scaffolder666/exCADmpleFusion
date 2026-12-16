@@ -1,0 +1,214 @@
+<meta charset="utf-8">
+<title>V8 course comparison</title>
+<meta name="claude:search" content="A tutorial viewer that plays a multi-part Blender modeling course for seven parts of a V8 engine, in a rule-based and an AI-assisted version. You step through sections, parts, chapters and learner turns while a 3D view shows the shape after each operation and the parts placed in the assembly. A compare view lists both outlines side by side. Similar to a hierarchical video tutorial player.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#fff,#211e1b);--ink:light-dark(#151311,#ece8e2);--mute:light-dark(#6b655e,#a29b92);--line:light-dark(#d4cfc7,#38332e);--acc:#c8371e;--acc2:light-dark(#1f5c99,#7fb1e6);--soft:light-dark(#f3f1ed,#2a2622)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 'Schibsted Grotesk',system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1320px;margin:0 auto;padding:18px max(4vw,16px,env(safe-area-inset-left,0px)) 40px max(4vw,16px,env(safe-area-inset-right,0px))}
+header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;justify-content:space-between;margin-bottom:14px}
+h1{font-size:clamp(26px,3.4vw,40px);line-height:1.05;margin:0;font-weight:700}
+.sub{color:var(--mute);margin:6px 0 0;max-width:70ch}
+.seg{display:inline-flex;border:1px solid var(--ink);border-radius:8px;overflow:hidden}
+.seg button{font:inherit;font-weight:600;border:0;background:transparent;color:var(--ink);padding:10px 18px;min-height:44px;cursor:pointer}
+.seg button.on{background:var(--ink);color:var(--bg)}
+button:focus-visible,select:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+.grid{display:grid;grid-template-columns:290px minmax(0,1fr) 330px;gap:14px}
+@media(max-width:1100px){.grid{grid-template-columns:260px minmax(0,1fr)}.card{grid-column:1/-1}}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+.pane{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
+.tree{max-height:640px;overflow:auto;font-size:14px}
+.sec{margin:4px 0 10px}.sec>b{display:block;font-size:12px;color:var(--mute);font-weight:600;margin:6px 0 4px}
+.prt{display:flex;gap:6px;align-items:center;width:100%;text-align:left;font:inherit;font-weight:600;background:none;border:0;color:var(--ink);padding:8px 6px;border-radius:6px;cursor:pointer;min-height:40px}
+.prt.on{background:var(--soft)}
+.badge{font-size:11px;font-weight:600;border-radius:4px;padding:1px 6px;border:1px solid currentColor;white-space:nowrap}
+.b-full{color:var(--acc2)}.b-guided{color:#b7791f}.b-practice{color:var(--acc)}
+.chs{margin:0 0 4px 14px;padding:0;list-style:none;border-left:2px solid var(--line)}
+.chs li button{font:inherit;font-size:13px;width:100%;text-align:left;background:none;border:0;color:var(--ink);padding:5px 8px;cursor:pointer;border-radius:4px}
+.chs li button.on{color:var(--acc);font-weight:600}
+.turns{color:var(--mute);font-size:12px;padding-left:10px}
+#stage{position:relative;height:min(62vh,560px);border-radius:10px;overflow:hidden;background:light-dark(#f7f5f2,#0f0e0d);border:1px solid var(--line)}
+#stage canvas{display:block;width:100%;height:100%}
+.cap{position:absolute;left:12px;right:12px;bottom:12px;background:rgba(15,14,13,.86);color:#fff;border-radius:8px;padding:10px 14px;font-size:16px;line-height:1.4;min-height:0}
+.cap:empty{display:none}
+.tag{position:absolute;top:10px;left:12px;display:flex;gap:6px;flex-wrap:wrap}
+.tag span{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:3px 8px;font-size:12px;font-weight:600}
+.over{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(15,14,13,.55)}
+.over div{background:var(--panel);color:var(--ink);border-radius:10px;padding:18px 20px;max-width:420px;margin:16px}
+.over h3{margin:0 0 6px;font-size:20px}.over p{margin:0 0 12px}
+.btn{font:inherit;font-weight:600;border:1px solid var(--ink);background:var(--ink);color:var(--bg);border-radius:8px;padding:9px 16px;min-height:44px;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink)}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.bar .btn{padding:8px 12px}
+.tl{position:relative;flex:1 1 220px;height:26px;display:flex;gap:2px}
+.tl i{flex:1;background:var(--line);border-radius:3px;cursor:pointer;position:relative}
+.tl i.done{background:var(--ink)}.tl i.cur{background:var(--acc)}
+.tl i.key::after{content:'';position:absolute;left:50%;top:-5px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--acc)}
+.tl i.turn{margin-right:5px}
+.card h2{font-size:20px;margin:0 0 2px;line-height:1.2}
+.card .k{color:var(--mute);font-size:13px;margin:0 0 10px}
+.how{background:var(--soft);border-radius:8px;padding:10px;font-size:15px}
+.tip{border-left:3px solid var(--acc2);padding:4px 10px;margin-top:10px;font-size:14px}
+.script{margin-top:12px;font-size:14px}.script p{margin:6px 0}.script b{font-size:12px;color:var(--mute);display:block}
+.cmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media(max-width:760px){.cmp{grid-template-columns:minmax(0,1fr)}}
+.cmp h2{margin:0 0 4px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.stats div{background:var(--soft);border-radius:8px;padding:8px}.stats b{display:block;font-size:24px;line-height:1.1}.stats span{font-size:12px;color:var(--mute)}
+.op{border-top:1px solid var(--line);padding:10px 0}
+.op h3{margin:0;font-size:16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.op ol{margin:6px 0 0;padding-left:20px;font-size:14px}.op .say{color:var(--mute);font-size:13px;margin:4px 0 0}
+.note{font-size:12px;color:var(--mute);margin-top:12px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<div class="wrap">
+<header>
+ <div><h1>V8 engine: rules vs AI tutorial</h1>
+ <p class="sub" id="sub">Same seven validated parts, same operations, two ways of teaching them.</p></div>
+ <div class="seg" role="group" aria-label="Version"><button id="vR">Rules</button><button id="vA" class="on">AI</button><button id="vC">Compare</button></div>
+</header>
+<div id="play" class="grid">
+ <nav class="pane tree" id="tree" aria-label="Course outline"></nav>
+ <section>
+  <div id="stage"><div class="tag" id="tags"></div><div class="cap" id="cap"></div><div class="over" id="over" hidden></div></div>
+  <div class="bar">
+   <button class="btn ghost" id="prev" aria-label="Previous step">◀</button>
+   <button class="btn" id="pp">Play</button>
+   <button class="btn ghost" id="next" aria-label="Next step">▶</button>
+   <div class="tl" id="tl" aria-label="Steps of this part"></div>
+   <button class="btn ghost" id="asm">Assembly</button>
+  </div>
+ </section>
+ <aside class="pane card" id="card"></aside>
+</div>
+<div id="cmpv" class="cmp" hidden></div>
+<p class="note" id="note"></p>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+let D,V='ai',P=0,S=0,phase='before',playing=false,timer=null,view='part',demoOK={};
+const pretty=p=>p.replace(/^V\d+_/,'').replace(/_/g,' ');
+const C=()=>D.variants[V];
+const order=()=>C().part_order;
+const part=()=>order()[P];
+const pc=()=>C().parts[part()];
+const ct=()=>pc().content;
+const ids=()=>Object.keys(D.parts[part()].frames);
+function chapterOf(i){const id=ids()[i];return ct().chapters.findIndex(c=>c.step_ids.includes(id))}
+function unitOf(i){const id=ids()[i];return ct().follow_units.findIndex(u=>u.step_ids.includes(id))}
+function beats(i,ph){const id=ids()[i];return ct().chapters.flatMap(c=>c.script||[]).filter(b=>b.step_id===id&&b.phase===ph).map(b=>b.speech).filter(Boolean)}
+function words(s){return (s.match(/\S+/g)||[]).length}
+
+// ---------- 3D
+let R,SC,CAM,CT,G=new THREE.Group(),A=new THREE.Group(),cache={};
+function col(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim()}
+function init3d(){const el=$('stage');R=new THREE.WebGLRenderer({antialias:true,alpha:true});R.setPixelRatio(Math.min(2,devicePixelRatio));el.prepend(R.domElement);
+ SC=new THREE.Scene();CAM=new THREE.PerspectiveCamera(35,1,.01,1000);CT=new THREE.OrbitControls(CAM,R.domElement);CT.enableDamping=true;
+ SC.add(new THREE.HemisphereLight(0xffffff,0x555a66,.85));const d=new THREE.DirectionalLight(0xffffff,.55);d.position.set(3,-4,6);SC.add(d);SC.add(G);SC.add(A);
+ const ro=new ResizeObserver(size);ro.observe(el);size();(function loop(){requestAnimationFrame(loop);CT.update();R.render(SC,CAM)})()}
+function size(){const el=$('stage');R.setSize(el.clientWidth,el.clientHeight,false);CAM.aspect=el.clientWidth/Math.max(1,el.clientHeight);CAM.updateProjectionMatrix()}
+function geo(m){if(m._g)return m._g;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(m.v,3));
+ if(m.t.length){g.setIndex(m.t);g.computeVertexNormals()}else if(m.e.length)g.setIndex(m.e);m._g=g;return g}
+function obj(m,color,opacity){const g=geo(m);if(m.t.length){const mt=new THREE.MeshStandardMaterial({color,roughness:.55,metalness:.1,side:THREE.DoubleSide,transparent:opacity<1,opacity,flatShading:false});return new THREE.Mesh(g,mt)}
+ const gr=new THREE.Group();if(m.e.length)gr.add(new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:0xc8371e})));gr.add(new THREE.Points(g,new THREE.PointsMaterial({color:0xc8371e,size:6,sizeAttenuation:false})));return gr}
+function box(m){const b=new THREE.Box3(),v=m.v;for(let i=0;i<v.length;i+=3)b.expandByPoint(new THREE.Vector3(v[i],v[i+1],v[i+2]));return b}
+function fit(b){const c=b.getCenter(new THREE.Vector3()),r=Math.max(.05,b.getSize(new THREE.Vector3()).length()*.5);CT.target.copy(c);CAM.position.set(c.x+r*1.7,c.y-r*2.4,c.z+r*1.5);CAM.near=r/100;CAM.far=r*60;CAM.updateProjectionMatrix()}
+let fitted='';
+function draw(){if(!R)return;G.clear();A.clear();const pd=D.parts[part()],I=ids();
+ if(view==='part'){const k=phase==='before'?S-1:S;const finalM=pd.frames[I[I.length-1]];
+  const ghost=obj(finalM,0x9a948c,.12);G.add(ghost);
+  if(k>=0){const m=pd.frames[I[k]];G.add(obj(m,0x1f5c99,1))}
+  if(fitted!==part()+view){fit(box(finalM));fitted=part()+view}
+ }else{const built=new Set(order().slice(0,P));const all=new THREE.Box3();
+  for(const p of order()){const fin=D.parts[p].frames[Object.keys(D.parts[p].frames).pop()];
+   const cur=p===part(),done=built.has(p);const n=D.parts[p].instances.length;
+   D.parts[p].instances.forEach((inst,j)=>{const show=cur?(j<asmCount):true;if(!show)return;
+    const o=obj(fin,cur?0xc8371e:done?0x1f5c99:0xb9b3aa,cur||done?1:.25);const M=new THREE.Matrix4();const m=inst.m;M.set(m[0],m[1],m[2],m[3],m[4],m[5],m[6],m[7],m[8],m[9],m[10],m[11],0,0,0,1);
+    o.applyMatrix4(M);A.add(o);all.expandByObject(o)})}
+  if(fitted!=='asm'){fit(all);fitted='asm'}}
+}
+let asmCount=0;
+
+// ---------- playback
+function stepDur(i){const st=ct().steps[ids()[i]]||{};return (+st.duration||3)*1000*.6}
+function speak(list){$('cap').textContent=list.join(' ')}
+function capFor(){if(view==='asm'){speak([(pc().placement||{}).speech||''].filter(Boolean));return}
+ speak(phase==='before'?beats(S,'TOOL'):beats(S,'WHY'))}
+function holdFor(){const t=$('cap').textContent;return Math.max(1500,words(t)/2.7*1000)}
+function stop(){playing=false;clearTimeout(timer);$('pp').textContent='Play'}
+function tick(){clearTimeout(timer);if(!playing)return;
+ if(view==='asm'){const n=D.parts[part()].instances.length;if(asmCount<n){asmCount++;draw();timer=setTimeout(tick,(pc().placement||{}).treatment==='demo'?350:60);return}
+  stop();return}
+ if(phase==='before'){phase='after';render();timer=setTimeout(tick,Math.max(stepDur(S),holdFor()));return}
+ const u=unitOf(S),last=ct().follow_units[u].step_ids.slice(-1)[0]===ids()[S];
+ if(S===ids().length-1){toAsm();return}
+ if(last&&pc().treatment!=='practice'){stop();turnEnd(u);return}
+ S++;phase='before';render();timer=setTimeout(tick,Math.max(400,holdFor()))}
+function toAsm(){view='asm';asmCount=1;render();timer=setTimeout(tick,holdFor())}
+function turnEnd(u){const o=$('over');o.hidden=false;const U=ct().follow_units[u];
+ o.innerHTML=`<div><h3>Your turn</h3><p>Do “${esc(U.title)}” in Blender: ${U.step_ids.length} operation${U.step_ids.length>1?'s':''}.</p><button class="btn" id="goOn">I did it, continue</button></div>`;
+ $('goOn').onclick=()=>{o.hidden=true;S++;phase='before';playing=true;$('pp').textContent='Pause';render();timer=setTimeout(tick,holdFor())}}
+function practiceGate(){const o=$('over');if(pc().treatment!=='practice'||demoOK[V+part()]||view!=='part'||S>0||phase!=='before'){o.hidden=true;return}
+ o.hidden=false;const ref=pc().refers_to;o.innerHTML=`<div><h3>Try it yourself first</h3><p>${esc(pc().intro||'')}</p><p class="k">Same steps as ${esc(pretty(ref||''))}. ${ids().length} operations in one turn.</p><button class="btn" id="show">Show the demonstration</button></div>`;
+ $('show').onclick=()=>{demoOK[V+part()]=1;o.hidden=true;playing=true;$('pp').textContent='Pause';render();timer=setTimeout(tick,holdFor())}}
+
+// ---------- render
+function render(){draw();capFor();renderTL();renderCard();renderTree();practiceGate();
+ const p=pc(),n=D.parts[part()].instances.length;
+ $('tags').innerHTML=`<span>${P+1}/${order().length} · ${esc(ct().title)}</span><span class="badge b-${p.treatment}">${p.treatment}</span><span>×${n} in engine</span>`+(view==='asm'?`<span>assembly · ${D.unresolved} more instances not reconstructed</span>`:'');
+ $('asm').textContent=view==='asm'?'Part':'Assembly'}
+function renderTL(){const I=ids(),u=ct().follow_units;$('tl').innerHTML=I.map((id,i)=>{const st=ct().steps[id]||{};const lastU=u.some(x=>x.step_ids.slice(-1)[0]===id)&&i<I.length-1;
+ return `<i class="${i<S||(i===S&&phase==='after')?'done':''} ${i===S&&view==='part'?'cur':''} ${st.emphasis==='key'?'key':''} ${lastU?'turn':''}" data-i="${i}" title="${esc(st.title)}"></i>`}).join('');
+ $('tl').querySelectorAll('i').forEach(e=>e.onclick=()=>{stop();view='part';S=+e.dataset.i;phase='after';demoOK[V+part()]=1;render()})}
+function renderCard(){const id=ids()[S],st=ct().steps[id]||{},c=ct().chapters[chapterOf(S)],u=ct().follow_units[unitOf(S)];
+ const scr=(c.script||[]).map(b=>`<p><b>${b.phase==='TOOL'?'Chapter opening':'After '+esc(ct().steps[b.step_id]?.tool||'')}</b>${esc(b.speech)}</p>`).join('');
+ $('card').innerHTML=`<p class="k">Chapter: ${esc(c.title)} · Turn: ${esc(u.title)}</p><h2>${esc(st.tool||'')}${st.emphasis==='key'?' <span class="badge b-practice">key</span>':''}</h2>
+ <p class="k">Step ${S+1} of ${ids().length} in this part · ${esc(st.shortcut||'')}</p><div class="how">${esc(st.how||'')}</div>${st.tip?`<div class="tip">${esc(st.tip)}</div>`:''}
+ <div class="script">${scr}</div>`}
+function renderTree(){$('tree').innerHTML=C().sections.map(s=>`<div class="sec"><b>${esc(s.title)}</b>${s.parts.map(p=>{const k=order().indexOf(p),q=C().parts[p];
+ const chs=k===P?`<ul class="chs">${q.content.chapters.map((c,j)=>`<li><button data-c="${j}" class="${j===chapterOf(S)?'on':''}">${esc(c.title)} <span class="turns">${c.step_ids.length} ops</span></button></li>`).join('')}</ul><div class="turns">${q.content.follow_units.length} learner turns</div>`:'';
+ return `<button class="prt ${k===P?'on':''}" data-p="${k}">${esc(q.content.title)} <span class="badge b-${q.treatment}">${q.treatment}</span></button>${chs}`}).join('')}</div>`).join('');
+ $('tree').querySelectorAll('[data-p]').forEach(e=>e.onclick=()=>goPart(+e.dataset.p));
+ $('tree').querySelectorAll('[data-c]').forEach(e=>e.onclick=()=>{stop();view='part';const id=ct().chapters[+e.dataset.c].step_ids[0];S=ids().indexOf(id);phase='before';demoOK[V+part()]=1;render()})}
+function goPart(k){stop();P=k;S=0;phase='before';view='part';render()}
+function step(d){stop();if(view==='asm'){if(d>0&&P<order().length-1)goPart(P+1);else{view='part';render()}return}
+ if(d>0){if(phase==='before')phase='after';else if(S<ids().length-1){S++;phase='before'}else{toAsm();stop();return}}
+ else{if(phase==='after')phase='before';else if(S>0){S--;phase='after'}else if(P>0){goPart(P-1);return}}
+ demoOK[V+part()]=1;render()}
+
+// ---------- compare
+function stats(v){const c=D.variants[v];let turns=0,keys=0,w=0,t=0,ch=0;
+ for(const p of c.part_order){const q=c.parts[p],cc=q.content;ch+=cc.chapters.length;turns+=q.treatment==='practice'?1:cc.follow_units.length;
+  for(const s of Object.values(cc.steps)){keys+=s.emphasis==='key';t+=+s.duration||3}
+  for(const b of cc.chapters.flatMap(x=>x.script||[]))w+=words(b.speech||'');w+=words((q.placement||{}).speech||'')}
+ return {turns,keys,w,ch,min:Math.round((t+w/2.7)/6)/10}}
+function renderCmp(){$('cmpv').innerHTML=['rules','ai'].map(v=>{const c=D.variants[v],s=stats(v);
+ return `<section class="pane"><h2>${v==='ai'?'AI-assisted':'Rule-based'}</h2><p class="k">${esc(c.overview||'')}</p>
+ <div class="stats"><div><b>${c.sections.length}</b><span>sections</span></div><div><b>${s.ch}</b><span>chapters</span></div><div><b>${s.turns}</b><span>learner turns</span></div><div><b>${s.w}</b><span>spoken words</span></div></div>
+ ${c.sections.map(sec=>`<div class="op"><p class="k" style="margin:0">${esc(sec.title)}</p>${sec.parts.map(p=>{const q=c.parts[p];return `<h3>${esc(q.content.title)} <span class="badge b-${q.treatment}">${q.treatment}${q.refers_to?' → '+esc(pretty(q.refers_to)):''}</span></h3>
+ <ol>${q.content.chapters.map(x=>`<li>${esc(x.title)} <span class="turns">${x.step_ids.length} ops</span></li>`).join('')}</ol>
+ <p class="say">${q.content.follow_units.length} turns · placement: ${esc((q.placement||{}).treatment||'')}</p>`}).join('')}</div>`).join('')}</section>`}).join('')}
+
+function setV(v){V=v;['vR','vA','vC'].forEach(id=>$(id).classList.toggle('on',(v==='rules'&&id==='vR')||(v==='ai'&&id==='vA')||(v==='cmp'&&id==='vC')));
+ if(v==='cmp'){stop();$('play').hidden=true;$('cmpv').hidden=false;renderCmp();return}
+ $('play').hidden=false;$('cmpv').hidden=true;P=0;S=0;phase='before';view='part';fitted='';render()}
+$('vR').onclick=()=>setV('rules');$('vA').onclick=()=>setV('ai');$('vC').onclick=()=>{V='cmp';setV('cmp')};
+$('pp').onclick=()=>{if(playing){stop();return}playing=true;$('pp').textContent='Pause';if(view==='asm'&&asmCount>=D.parts[part()].instances.length)asmCount=0;tick()};
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+$('asm').onclick=()=>{stop();if(view==='asm'){view='part';fitted=''}else{view='asm';asmCount=D.parts[part()].instances.length}render()};
+document.addEventListener('keydown',e=>{if(e.target.closest('input,textarea'))return;if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1)});
+fetch('course.json').then(r=>r.json()).then(d=>{D=d;if(window.THREE)init3d();
+ const g=D.variants.ai.generator||{};$('note').textContent=`AI version: ${g.runner||g.name}. Both versions use the same validated operations and parameters; only chapters, turns, emphasis and spoken text differ.`;setV('ai')})
+ .catch(()=>{$('sub').textContent='Could not load the course data.'});
+}
+</script>

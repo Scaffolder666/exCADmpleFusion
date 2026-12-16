@@ -1,0 +1,377 @@
+{
+ "note": "Structure of the two V8 course contents (same 7 validated workflows, 46 instances, 155 unresolved). Text and numbers only, no geometry.",
+ "rules": {
+  "generator": {
+   "name": "rules",
+   "version": "course-rules-v1",
+   "rules": [
+    "C1 Part order: the order in which parts first appear in the STEP file.",
+    "C2 Sections: one section per part, titled with the part name.",
+    "C3 Every part is taught in full with the P1 rules (R1–R9); no part refers to another.",
+    "C4 The first chapter opens with a fixed sentence: part k of n, its name and how many copies the assembly uses.",
+    "C5 Placement: a part used more than once ends with a fixed sentence about linked copies (Alt+D); a part used once ends with a fixed sentence about moving it into place."
+   ]
+  },
+  "sections": [
+   [
+    "rohr1",
+    [
+     "V05_rohr1"
+    ]
+   ],
+   [
+    "rohr2",
+    [
+     "V06_rohr2"
+    ]
+   ],
+   [
+    "wellenstumpf",
+    [
+     "V19_wellenstumpf"
+    ]
+   ],
+   [
+    "kolben bolzen",
+    [
+     "V21_kolben_bolzen"
+    ]
+   ],
+   [
+    "nockenwelle",
+    [
+     "V25_nockenwelle"
+    ]
+   ],
+   [
+    "Stirnzahnrad1",
+    [
+     "V27_Stirnzahnrad1"
+    ]
+   ],
+   [
+    "Welle",
+    [
+     "V38_Welle"
+    ]
+   ]
+  ],
+  "parts": [
+   {
+    "part": "V05_rohr1",
+    "treatment": "full",
+    "refers_to": null,
+    "placement": "demo",
+    "chapters": [
+     [
+      "Shape the body",
+      13
+     ]
+    ],
+    "turns": 2,
+    "key_steps": 0,
+    "tips": 0,
+    "spoken_words": 52
+   },
+   {
+    "part": "V06_rohr2",
+    "treatment": "full",
+    "refers_to": null,
+    "placement": "demo",
+    "chapters": [
+     [
+      "Shape the body",
+      13
+     ]
+    ],
+    "turns": 2,
+    "key_steps": 0,
+    "tips": 0,
+    "spoken_words": 52
+   },
+   {
+    "part": "V19_wellenstumpf",
+    "treatment": "full",
+    "refers_to": null,
+    "placement": "demo",
+    "chapters": [
+     [
+      "Shape the body",
+      15
+     ]
+    ],
+    "turns": 2,
+    "key_steps": 0,
+    "tips": 0,
+    "spoken_words": 52
+   },
+   {
+    "part": "V21_kolben_bolzen",
+    "treatment": "full",
+    "refers_to": null,
+    "placement": "demo",
+    "chapters": [
+     [
+      "Shape the body",
+      11
+     ]
+    ],
+    "turns": 2,
+    "key_steps": 0,
+    "tips": 0,
+    "spoken_words": 53
+   },
+   {
+    "part": "V25_nockenwelle",
+    "treatment": "full",
+    "refers_to": null,
+    "placement": "brief",
+    "chapters": [
+     [
+      "Start from a block",
+      5
+     ]
+    ],
+    "turns": 1,
+    "key_steps": 1,
+    "tips": 0,
+    "spoken_words": 48
+   },
+   {
+    "part": "V27_Stirnzahnrad1",
+    "treatment": "full",
+    "refers_to": null,
+    "placement": "demo",
+    "chapters": [
+     [
+      "Draw the outline",
+      5
+     ],
+     [
+      "Repeat it round the circle",
+      1
+     ],
+     [
+      "Join into one solid",
+      2
+     ]
+    ],
+    "turns": 3,
+    "key_steps": 1,
+    "tips": 0,
+    "spoken_words": 83
+   },
+   {
+    "part": "V38_Welle",
+    "treatment": "full",
+    "refers_to": null,
+    "placement": "brief",
+    "chapters": [
+     [
+      "Start from a block",
+      4
+     ]
+    ],
+    "turns": 1,
+    "key_steps": 1,
+    "tips": 0,
+    "spoken_words": 48
+   }
+  ],
+  "totals": {
+   "turns": 13,
+   "key_steps": 3,
+   "tips": 0,
+   "spoken_words": 388,
+   "chapters": 9
+  }
+ },
+ "ai": {
+  "generator": {
+   "runner": "Claude in this Claude Code session, same prompt (no API key in the container)",
+   "name": "ai",
+   "version": "course-ai-v1"
+  },
+  "sections": [
+   [
+    "A block trimmed by a cylinder",
+    [
+     "V38_Welle",
+     "V25_nockenwelle"
+    ]
+   ],
+   [
+    "Round parts from a drawn outline",
+    [
+     "V05_rohr1",
+     "V06_rohr2",
+     "V19_wellenstumpf",
+     "V21_kolben_bolzen"
+    ]
+   ],
+   [
+    "One shape repeated round a circle",
+    [
+     "V27_Stirnzahnrad1"
+    ]
+   ]
+  ],
+  "parts": [
+   {
+    "part": "V38_Welle",
+    "treatment": "full",
+    "refers_to": null,
+    "placement": "brief",
+    "chapters": [
+     [
+      "A block the size of the shaft",
+      2
+     ],
+     [
+      "Round it with a cylinder",
+      2
+     ]
+    ],
+    "turns": 2,
+    "key_steps": 2,
+    "tips": 2,
+    "spoken_words": 87
+   },
+   {
+    "part": "V25_nockenwelle",
+    "treatment": "guided",
+    "refers_to": "V38_Welle",
+    "placement": "brief",
+    "chapters": [
+     [
+      "Size the block one axis at a time",
+      3
+     ],
+     [
+      "Trim it with a cylinder",
+      2
+     ]
+    ],
+    "turns": 2,
+    "key_steps": 1,
+    "tips": 1,
+    "spoken_words": 61
+   },
+   {
+    "part": "V05_rohr1",
+    "treatment": "full",
+    "refers_to": null,
+    "placement": "demo",
+    "chapters": [
+     [
+      "Start from one point",
+      2
+     ],
+     [
+      "Draw the outline",
+      9
+     ],
+     [
+      "Spin it into a tube",
+      2
+     ]
+    ],
+    "turns": 4,
+    "key_steps": 4,
+    "tips": 2,
+    "spoken_words": 159
+   },
+   {
+    "part": "V06_rohr2",
+    "treatment": "practice",
+    "refers_to": "V05_rohr1",
+    "placement": "practice",
+    "chapters": [
+     [
+      "Build the small tube",
+      13
+     ]
+    ],
+    "turns": 1,
+    "key_steps": 0,
+    "tips": 0,
+    "spoken_words": 47
+   },
+   {
+    "part": "V19_wellenstumpf",
+    "treatment": "guided",
+    "refers_to": "V05_rohr1",
+    "placement": "brief",
+    "chapters": [
+     [
+      "Draw a stepped outline from the axis",
+      12
+     ],
+     [
+      "Spin, then close the centre",
+      3
+     ]
+    ],
+    "turns": 3,
+    "key_steps": 1,
+    "tips": 1,
+    "spoken_words": 89
+   },
+   {
+    "part": "V21_kolben_bolzen",
+    "treatment": "guided",
+    "refers_to": "V19_wellenstumpf",
+    "placement": "demo",
+    "chapters": [
+     [
+      "Round the bottom end",
+      4
+     ],
+     [
+      "Straight side and top end",
+      4
+     ],
+     [
+      "Spin it into the pin",
+      3
+     ]
+    ],
+    "turns": 5,
+    "key_steps": 2,
+    "tips": 2,
+    "spoken_words": 85
+   },
+   {
+    "part": "V27_Stirnzahnrad1",
+    "treatment": "full",
+    "refers_to": null,
+    "placement": "demo",
+    "chapters": [
+     [
+      "Draw one tooth",
+      5
+     ],
+     [
+      "Copy it round the circle",
+      1
+     ],
+     [
+      "Fill the middle",
+      2
+     ]
+    ],
+    "turns": 5,
+    "key_steps": 3,
+    "tips": 1,
+    "spoken_words": 127
+   }
+  ],
+  "totals": {
+   "turns": 22,
+   "key_steps": 13,
+   "tips": 9,
+   "spoken_words": 655,
+   "chapters": 16
+  }
+ }
+}

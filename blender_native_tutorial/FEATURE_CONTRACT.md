@@ -1061,3 +1061,35 @@ Known limitations (structural, not fixed):
 - Section is taken from the finished part, so a hole through the axis blocks recognition.
 - Subtractive only; infinite planes and through holes only; one solid; 8 section angles; ±25 % excess.
 - The Hybrid bench is kernel-only.
+
+## Change report: P2 first step — multi-part V8 course, rule-based and AI-assisted contents (2026-12-16)
+
+Request (user): pause geometry work and start P2 on the saved V8 data: 7 reconstructed parts, 46 instances, unresolved parts kept unresolved. Build a rule-based and an AI-assisted multi-part tutorial on the same validated workflows, parameters and player, without the AI changing operations; compare them in the viewer or Blender player.
+
+Target feature IDs:
+- F04 generation: new course layer (`generation/course.py`, `rule_course.py`, `ai_course.py`) on top of the P1 workflow/content split.
+
+Protected neighboring features:
+- Player, runtime, turn checks, learner autonomy (F17): unchanged. Course lessons are ordinary single-part lessons; the player reads their follow units as before.
+- P1 rule content (`rule_content.py`) and single-part prompt (`worker.py`): unchanged. The course prompt restates the same teaching rules; `test_course.py` checks both files state them.
+- Workflows: assembled lessons must execute exactly the workflow's operations (`same_operations`), checked per part.
+
+Files changed:
+- `src/native_tutorial/tutorial/generation/course.py`, `rule_course.py`, `ai_course.py` (new).
+- `tools/course/build_course.py`, `make_course.py`, `export_course_viewer.py`, `P2_V8.md`, `v8/ai_reply.json`, `v8/comparison.json` (text and numbers only).
+- `tests/test_course.py` (8 tests).
+
+Regression tests run / outcomes:
+- `tests/test_course.py`: 8 passed. `python3 -m pytest -q puree_ui tests/test_native_tutorial.py tests/test_course.py`: 292 passed, 9 skipped, 5 failed (the same pre-existing failures).
+- GUI playthrough of the 7 rule-based course lessons: all PASS, 0 tracebacks.
+- GUI playthrough of the 7 AI-assisted lessons: all PASS, 0 tracebacks (after the two fixes below).
+- AI lessons first failed in the player with "Design decision needs provenance" (source 'ai-generated' is not an accepted value); they now use the existing 'ai-inferred'. A chapter with no speech (the practice part) had empty reasoning, which the player rejects; reasoning now falls back to the intro or title.
+
+Desktop checks remaining:
+- A person comparing both versions in the player and the viewer.
+
+Known limitations:
+- The AI reply was produced in this Claude Code session with the exact prompt (no API key in the container); `make_course.py --generator ai` calls the API when ANTHROPIC_API_KEY is set.
+- The player plays one part per lesson; linked copies and placement are spoken in the player and shown only in the course viewer.
+- A "practice" part is one learner turn, but the player still demonstrates first.
+- The player labels 'ai-inferred' chapters "Inferred by AI from the shape".
