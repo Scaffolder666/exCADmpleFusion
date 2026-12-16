@@ -91,6 +91,39 @@ function sketchData(entity) {
   }
   return result;
 }
+// Read public API references without inferring missing geometry or dependencies.
+function referenceInfo(value) {
+  if (!value) return null;
+  return { type: safe(() => value.objectType, ""), name: safe(() => value.name, ""),
+    token: safe(() => value.entityToken, null),
+    timeline_index: safe(() => value.timelineObject.index, null),
+    sketch_index: safe(() => value.parentSketch.timelineObject.index, null),
+    body: safe(() => value.body.name, null) };
+}
+function references(value) {
+  if (!value) return [];
+  const count = safe(() => value.count, null);
+  if (typeof count === "number" && count >= 0) {
+    const result = [];
+    for (let k = 0; k < count; k++) {
+      const ref = referenceInfo(safe(() => value.item(k), null));
+      if (ref) result.push(ref);
+    }
+    return result;
+  }
+  const ref = referenceInfo(value);
+  return ref ? [ref] : [];
+}
+function featureInputs(entity) {
+  const groups = {};
+  for (const key of ["profile", "profiles", "axis", "path", "inputEntities", "participantBodies", "targetBody", "toolBodies", "mirrorPlane", "faces", "edges", "startExtent", "extentOne", "extentTwo", "operation", "directionOne", "directionTwo"]) {
+    const value = safe(() => entity[key], null);
+    if (value === null) continue;
+    if (typeof value === "number" || typeof value === "string" || typeof value === "boolean") groups[key] = value;
+    else { const refs = references(value); if (refs.length) groups[key] = refs; }
+  }
+  return { reference_status: Object.keys(groups).length ? "partial_public_api" : "not_extracted", groups };
+}
 function run() {
   const app = adsk.core.Application.get();
   if (!app) throw new Error("Fusion Application API is unavailable.");
@@ -123,6 +156,7 @@ function run() {
           record.kind = String(safe(() => entity.objectType, "")).split("::").pop();
           record.component = safe(() => (entity as any).parentComponent.name, "");
           record.suppressed = !!safe(() => (entity as any).isSuppressed, false);
+          record.inputs = safe(() => featureInputs(entity), record.inputs);
           if (record.kind === "Sketch" && (historyOnly || captureState)) record.sketch = sketchData(entity);
         } else {
           record.kind = String(safe(() => item.objectType, "TimelineObject")).split("::").pop();
@@ -142,7 +176,7 @@ function run() {
     timeline.markerPosition = original;
   }
     if (!historyOnly) timeline.markerPosition = timeline.count;
-    const finalState = historyOnly ? { meshes: [], errors: [] } : meshSnapshot(design, library);
+    const finalState = historyOnly ? { meshes: [], errors: [] } : safe(() => meshSnapshot(design, library), { meshes: [], errors: [{ error: "Final geometry capture failed" }] });
     const data = { format: "excadmple-extract", version: 1,
     source: { file: safe(() => JSON.parse(adsk.parameters).sourceName, "uploaded.f3d"), units: safe(() => design.unitsManager.defaultLengthUnits, "unknown"),
       coordinate_space: "Fusion API mesh coordinates converted from cm to mm", timeline_count: features.length,
