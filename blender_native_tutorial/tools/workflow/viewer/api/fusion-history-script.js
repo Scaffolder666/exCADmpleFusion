@@ -174,7 +174,7 @@ function run() {
   const historyOnly = taskParameters.mode === "history";
   // Large assemblies can contain hundreds of timeline objects. Capture a
   // bounded set of geometry checkpoints while retaining every source item.
-  const snapshotInterval = null;
+  const snapshotInterval = historyOnly ? null : Math.max(1, Math.ceil(timeline.count / 8));
   try {
     for (let i = 0; i < timeline.count; i++) {
       const item = timeline.item(i);
@@ -182,7 +182,7 @@ function run() {
         parameters: params[i] || [], inputs: { sketches: [], features: [], reference_status: "not_extracted" },
         sketch: [], state: [] };
       try {
-        const captureState = false;
+        const captureState = !historyOnly && (i === 0 || (i + 1) % snapshotInterval === 0 || i === timeline.count - 1);
         if (captureState) timeline.markerPosition = i + 1;
         const entity = item.entity;
         if (entity) {
