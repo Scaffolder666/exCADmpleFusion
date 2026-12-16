@@ -32,7 +32,8 @@ test('first upload assigns a unique APS nickname automatically', async () => {
   };
   try {
     const nickname = await aps.ensureNickname('test-token', 'client-12345678');
-    assert.match(nickname, /^excample12345678[a-f0-9]{6}$/);
+    assert.match(nickname, /^exc12345678[a-f0-9]{8}$/);
+    assert.ok(nickname.length <= 20, 'APS app nicknames must be at most 20 characters');
     assert.equal(calls[0].method, 'GET');
     assert.equal(calls[1].method, 'PATCH');
     assert.equal(JSON.parse(calls[1].body).nickname, nickname);
