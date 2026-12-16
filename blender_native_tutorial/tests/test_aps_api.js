@@ -95,6 +95,26 @@ test('API gives an actionable response when APS credentials are not configured',
   }
 });
 
+test('API reports the APS stage and upstream status for gateway errors', async () => {
+  const originalBeginUpload = aps.beginUpload;
+  aps.beginUpload = async () => {
+    const error = new Error('upstream failure');
+    error.status = 502;
+    error.stage = 'Create temporary upload URL';
+    error.upstreamStatus = 500;
+    throw error;
+  };
+  try {
+    const response = makeResponse();
+    await handler({ method: 'POST', headers: { host: 'studio.example', 'x-forwarded-for': 'test-stage-diagnostic' }, body: { action: 'begin', filename: 'engine.f3d', bytes: 12 } }, response);
+    assert.equal(response.statusCode, 502);
+    assert.match(response.body.error, /Create temporary upload URL/);
+    assert.match(response.body.error, /APS HTTP 500/);
+  } finally {
+    aps.beginUpload = originalBeginUpload;
+  }
+});
+
 function makeResponse() {
   return {
     statusCode: 200, headers: {}, body: null,
