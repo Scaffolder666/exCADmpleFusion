@@ -118,17 +118,17 @@ select.blue{appearance:none;padding-right:28px;background:var(--blue) url("data:
 @media(max-width:1180px){html,body{height:auto}.cols,.cols.nohier{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.hide{display:none}.cols>#notesP{grid-column:1/-1}.app{height:auto}#trans,#notes,#chain{max-height:560px}#tree{min-height:240px}}
 @media(max-width:720px){.cols,.cols.nohier{grid-template-columns:minmax(0,1fr)}.vis{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-</style>
+body .source-model .bar,body .source-model .cap{display:none}#tree.native-tree .hier-row{display:flex;gap:6px;overflow-x:auto;padding:6px 0 9px}#tree.native-tree .hier-row button{flex:0 0 116px;border:1px solid var(--line);background:var(--panel);padding:6px;display:flex;flex-direction:column;gap:5px}#tree.native-tree .hier-row button.on{border:2px solid var(--blue);background:var(--bluebg)}.hier-row img,.node-no-image{width:100%;height:58px;object-fit:contain;background:var(--sub);display:grid;place-items:center;color:var(--mute)}.tl .ts{font-size:12px}#studioReadiness{display:none!important}#studioDetails{margin-left:auto}#studioStatus{flex:1;min-width:180px}</style>
 
 <div class="app">
-  <div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>CAD Notes</div>
+  <div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>exCAMple Authoring Studio</div>
   <div class="cols" id="cols">
     <section class="pane" id="videoP">
-      <div class="ph"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z" fill="currentColor"/></svg>VIDEO</h2><select class="blue" id="part" aria-label="Part"></select></div>
+      <div class="ph"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z" fill="currentColor"/></svg>CAD MODEL</h2><select class="blue" id="part" aria-label="Part"></select></div>
       <p class="vtitle" id="vtitle">Loading…</p>
       <p class="vsub" id="vsub"></p>
       <div id="stage">
-        <div id="noMeshMessage" hidden><strong>3D replay not available yet</strong><br>Real Fusion history is loaded. Use the transcript or hierarchy to browse the extracted operations. To request geometry checkpoints, use Extract history + 3D.</div><div class="cap" id="cap"></div>
+        <div id="noMeshMessage" hidden><strong>3D replay not available yet</strong><br>Real Fusion history is loaded. Use the transcript or hierarchy to browse the extracted operations. The source file did not provide a usable final mesh.</div><div class="cap" id="cap"></div>
         <div class="bar">
           <button id="play" aria-label="Play"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg></button>
           <button id="nextb" aria-label="Next step"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5v14l10-7zM17 5h2v14h-2z"/></svg></button>
@@ -138,14 +138,14 @@ select.blue{appearance:none;padding-right:28px;background:var(--blue) url("data:
         </div>
       </div>
       <p class="note-src" id="viewSourceNote">The video replays the validated Blender operations (drag to orbit). Nothing here is filmed or AI-written.</p>
-      <p class="tr-h">TRANSCRIPT</p>
+      <p class="tr-h">SOURCE TIMELINE</p>
       <div class="scroll" id="trans"></div>
     </section>
-    <button class="hide" id="hideH" aria-expanded="true">HIDE VIDEO HIERARCHY</button>
+    <button class="hide" id="hideH" aria-expanded="true">HIDE HIERARCHY</button>
     <section class="pane" id="hier">
-      <div class="ph"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="9" y="3" width="6" height="5"/><rect x="3" y="16" width="6" height="5"/><rect x="15" y="16" width="6" height="5"/><path d="M12 8v4M6 16v-4h12v4"/></svg>VIDEO HIERARCHY</h2></div>
+      <div class="ph"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="9" y="3" width="6" height="5"/><rect x="3" y="16" width="6" height="5"/><rect x="15" y="16" width="6" height="5"/><path d="M12 8v4M6 16v-4h12v4"/></svg>MODELING HIERARCHY</h2></div>
       <div id="tree"></div>
-      <p class="small-note">Arrows show the order the part is built in. Whether two sections could be swapped is not checked, so follow this order.</p>
+      <p class="small-note">Rows group related modeling tasks. Reading order follows source history; dependency independence is not yet verified.</p>
       <p class="selh">SELECTED SECTION</p>
       <div class="scroll" id="chain"></div>
     </section>
@@ -232,16 +232,16 @@ function init3d(){if(!window.THREE)return;const el=$('stage');
   const ro=new ResizeObserver(()=>{const w=el.clientWidth,h=el.clientHeight;R.setSize(w,h,false);C.aspect=w/h;C.updateProjectionMatrix()});ro.observe(el)}
 function fit(){if(!CT)return;const {c,r}=bounds(M);CT.target.copy(c);C.position.set(c.x+r*1.9,c.y-r*2.6,c.z+r*1.7);C.near=r/50;C.far=r*40;C.updateProjectionMatrix()}
 function frameAt(i,p){const o=M.operations[i],a=(M.anim&&M.anim[o.id])||[];const k=Math.floor(p*(a.length+1));return k<a.length?{mesh:a[k],key:o.id+':'+k}:{mesh:M.frames[o.id],key:o.id+':f'}}
-function showFrame(i,p){if(!S||M.native&&!M.provenance.geometry_available)return;const f=frameAt(i,p),key=M.id+f.key+($('ghost').checked?'g':'');if(shown===key)return;shown=key;
+function showFrame(i,p){if(!S||M.native&&!M.provenance.geometry_available)return;const f=M.native?{mesh:M.reference,key:'final'}:frameAt(i,p),key=M.id+f.key+(!M.native&&$('ghost').checked?'g':'');if(shown===key)return;shown=key;
   if(obj)S.remove(obj);obj=group(f.mesh,false);S.add(obj);if(ghost){S.remove(ghost);ghost=null}
   if(ctxObj)S.remove(ctxObj);ctxObj=ctxMesh(i);if(ctxObj)S.add(ctxObj)
-  if($('ghost').checked){ghost=group(M.reference,true);S.add(ghost)}}
+  if(!M.native&&$('ghost').checked){ghost=group(M.reference,true);S.add(ghost)}}
 function thumb(mesh,w,h,ctx){if(!window.THREE)return '';
   if(!thumbR)thumbR=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});thumbR.setSize(w,h);
   const sc=new THREE.Scene();lights(sc);sc.add(group(mesh,false));if(ctx)sc.add(ctx.clone());const {c,r}=bounds(M);
   const cam=new THREE.PerspectiveCamera(35,w/h,r/50,r*40);cam.up.set(0,0,1);cam.position.set(c.x+r*1.45,c.y-r*1.95,c.z+r*1.3);cam.lookAt(c);
   thumbR.setClearColor(0xe9ebf1);thumbR.render(sc,cam);return thumbR.domElement.toDataURL('image/jpeg',.85)}
-function stepThumb(i,big){if(M.native&&!M.provenance.geometry_available)return '';const k=M.id+i+(big?'b':'');return thumbs[k]||(thumbs[k]=thumb(M.frames[M.operations[i].id],big?480:192,big?360:144,ctxMesh(i)))}
+function stepThumb(i,big){if(M.native&&(!M.provenance.geometry_available||!M.frames[M.operations[i].id]?.t?.length))return '';const k=M.id+i+(big?'b':'');return thumbs[k]||(thumbs[k]=thumb(M.frames[M.operations[i].id],big?480:192,big?360:144,ctxMesh(i)))}
 function refThumb(){const k=M.id+'ref';return thumbs[k]||(thumbs[k]=thumb(M.reference,192,144))}
 
 /* ----- timeline ----- */
@@ -262,6 +262,7 @@ function setPlay(){$('play').innerHTML=playing?'<svg viewBox="0 0 24 24" fill="c
 
 /* ----- (b) video title + transcript ----- */
 function renderVideo(){const v=M.validation,best=v.runs.find(r=>r.solver===v.solver)||{};
+  if(M.native){$('vtitle').textContent=M.provenance.source;$('vsub').textContent=M.operations.length+' recorded Fusion operations';$('viewSourceNote').textContent=M.provenance.geometry_available?'Final source model · drag to orbit':'Final geometry unavailable';$('trans').innerHTML=M.operations.map((o,i)=>'<div class="tl" data-i="'+i+'"><span class="ts">'+String(i+1).padStart(3,'0')+'</span><span class="tx"><b>'+esc(o.source_name||o.operator)+'</b><br><small>'+esc(o.operator)+(o.component?' · '+esc(o.component):'')+'</small></span><span class="ic">'+ICON_NOTE+'</span></div>').join('');$('trans').querySelectorAll('.tl').forEach(e=>e.onclick=()=>seek(T[+e.dataset.i].start+.01,true));return;}
   $('viewSourceNote').textContent=M.native?(M.provenance.geometry_available?'Replay of captured Fusion timeline snapshots. Blender actions are not validated here.':'Fusion feature sequence only; this model has no captured mesh snapshots. Blender actions are not validated here.'):'The video replays the validated Blender operations (drag to orbit). Nothing here is filmed or AI-written.';
   $('vtitle').textContent=nameOf(M)+' | '+M.operations.length+(M.native?' Fusion timeline items':' Blender operations');
   const who=(M.content.generator||{}).name==='ai'?'chapters, turns and explanations organized by AI; the operations and how-to text are the rules\' ':'notes written by rules, no AI';
@@ -282,7 +283,7 @@ function renderHier(){
   if(M.native){
     const tree=$('tree'), previous=tree.scrollTop;
     const open=new Set([...tree.querySelectorAll('details[open]')].map(d=>d.dataset.ch));
-    tree.innerHTML=chs.map((ch,k)=>'<details data-ch="'+k+'" '+(open.has(String(k))||secs[secSel]?.ch===k?'open':'')+'><summary>'+esc(ch.title)+' · '+(ch.end-ch.start+1)+' operations</summary>'+secs.map((s,g)=>({s,g})).filter(x=>x.s.ch===k).map(({s,g})=>'<button data-g="'+g+'" class="'+(g===secSel?'on':'')+'">'+(k+1)+'.'+s.j+' '+esc(s.title)+' ('+(s.end-s.start+1)+')</button>').join('')+'</details>').join('');
+    tree.innerHTML=chs.map((ch,k)=>'<details data-ch="'+k+'" '+(open.has(String(k))||secs[secSel]?.ch===k?'open':'')+'><summary>'+esc(ch.title)+' · '+(ch.end-ch.start+1)+' operations</summary><div class="hier-row">'+secs.map((s,g)=>({s,g})).filter(x=>x.s.ch===k).map(({s,g})=>{const image=stepThumb(s.end);return '<button data-g="'+g+'" class="'+(g===secSel?'on':'')+'">'+(image?'<img alt="Result snapshot" src="'+image+'">':'<span class="node-no-image">'+(s.end-s.start+1)+' ops</span>')+'<span>'+ (k+1)+'.'+s.j+' '+esc(s.title)+'</span></button>'}).join('')+'</div></details>').join('');
     tree.querySelectorAll('button[data-g]').forEach(b=>b.onclick=()=>{secSel=+b.dataset.g;seek(T[secs[secSel].start].start+.01,true);renderHier();renderNotes()});
     tree.scrollTop=previous;renderChain();return;
   }
@@ -304,7 +305,7 @@ function renderHier(){
   renderChain()}
 function secLabel(s){const n=sections().filter(x=>x.ch===s.ch).length;return n>1?`Section ${s.ch+1}.${s.j}`:`Section ${s.ch+1}`}
 function renderChain(){const s=sections()[secSel];if(!s)return;
-  if(M.native&&!M.provenance.geometry_available){$('chain').innerHTML='<div class="ck head text-step">'+esc(secLabel(s))+'</div>'+M.operations.slice(s.start,s.end+1).map((o,j)=>'<div class="ck text-step" data-i="'+(s.start+j)+'">'+(j+1)+'. '+esc(text(o).title||o.operator)+'</div>').join('');$('chain').querySelectorAll('[data-i]').forEach(e=>e.onclick=()=>seek(T[+e.dataset.i].start+.01,true));renderChainSel();return;}
+  if(M.native){$('chain').innerHTML='<div class="ck head text-step">'+esc(secLabel(s))+'</div>'+M.operations.slice(s.start,s.end+1).map((o,j)=>'<div class="ck text-step" data-i="'+(s.start+j)+'">'+(j+1)+'. '+esc(text(o).title||o.operator)+'</div>').join('');$('chain').querySelectorAll('[data-i]').forEach(e=>e.onclick=()=>seek(T[+e.dataset.i].start+.01,true));renderChainSel();return;}
   let h=`<div class="ck head"><img alt="" src="${stepThumb(s.end)}"><span>${secLabel(s)}</span></div>`;
   for(let i=s.start;i<=s.end;i++)h+=`<div class="ck" data-i="${i}"><img alt="" src="${stepThumb(i)}"><span>Step${i-s.start+1}</span></div>`;
   $('chain').innerHTML=h;$('chain').querySelectorAll('.ck[data-i]').forEach(e=>e.onclick=()=>seek(T[+e.dataset.i].start+.01,true));renderChainSel()}
@@ -325,14 +326,15 @@ function stepBlock(i,s,printable){const o=M.operations[i],t=text(o),e=t._e,ed=ed
   if(verbose)h+=`<div class="verb">Operation: ${esc(o.operator)} · ${esc(argSentence(o))}</div>`;
   if(editing&&i>0){const sb=st().units.some(u=>u.start===i),cb=st().chapters.some(c=>c.start===i);
     h+=`<div class="edact"><button data-a="${sb?'unu':'u'}" data-i="${i}">${sb?'Merge into the previous section':'Start a new section here'}</button><button data-a="${cb?'unch':'ch'}" data-i="${i}">${cb?'Merge into the previous chapter':'Start a new chapter here'}</button></div>`}
-  if(img&&(!M.native||M.provenance.geometry_available)){const sel=(M.frames[o.id].s||[]).length;
+  if(img&&M.native&&!M.frames[o.id]?.t?.length)h+='<p class="verb">Result image not captured for this operation.</p>';
+  if(img&&(!M.native||M.frames[o.id]?.t?.length)){const sel=(M.frames[o.id].s||[]).length;
     const hints=`<div class="hc"><img alt="" src="${stepThumb(i)}"><b>Text Hints</b>: ${esc((t.tool||'').toUpperCase())}${t.shortcut?' · '+esc(t.shortcut):''}</div>
       <div class="hc"><img alt="" src="${stepThumb(i)}"><b>Graphic Hints</b>: ${sel?'The red faces are the ones this step selects and changes.':'The image shows the part right after this step.'} In the video, the blue outline is the finished part, so you can see what is still missing.</div>`;
     if(printable)h+=`<div class="vis one"><img class="main" alt="Result of step ${i-s.start+1}" src="${stepThumb(i,true)}"></div>`;
     else h+=`<div class="vis"><img class="main gif" alt="Step ${i-s.start+1} as it happens" data-gif="${i}" src="${stepThumb(i,true)}"><div class="hints">${verbose?hints:`<button class="showh" data-h="${i}">Show hints</button><div class="hwrap" hidden>${hints}</div>`}</div></div>`}
   return h+'</div>'}
 function section(s,printable){const t0=T[s.start].start,t1=T[s.end].end,ed=editing?'true':'false';
-  let h=`<div class="sec">${printable?`<div class="chap">${secLabel(s).toUpperCase()}</div>`:''}<div class="time">[${mmss(t0)}-${mmss(t1)}]</div><h3 contenteditable="${ed}" data-u="${s.ustart}">${esc(s.title)}</h3>`;
+  let h=`<div class="sec">${printable?`<div class="chap">${secLabel(s).toUpperCase()}</div>`:''}<div class="time">${M.native?'Source operations '+(s.start+1)+'–'+(s.end+1):'['+mmss(t0)+'-'+mmss(t1)+']'}</div><h3 contenteditable="${ed}" data-u="${s.ustart}">${esc(s.title)}</h3>`;
   for(let i=s.start;i<=s.end;i++)h+=stepBlock(i,s,printable);
   return h+'</div>'}
 let gifTimer=null;
@@ -347,7 +349,7 @@ function renderNotes(){const secs=sections(),chs=chapters();secSel=Math.max(0,Ma
   let h='';const ed=editing?'true':'false';
   if(inter){const s=secs[secSel],c=chs[s.ch];h+=`<div class="chap">${secLabel(s).toUpperCase()} · CHAPTER ${s.ch+1}: <span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span></div>`+section(s,false)}
   else chs.forEach((c,k)=>{h+=`<div class="chap big">CHAPTER ${k+1}: <span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span></div>`;secs.forEach(s=>{if(s.ch===k)h+=section(s,true)})});
-  $('notes').innerHTML=h;wireNotes();if(inter&&img)startGifs();else clearInterval(gifTimer)}
+  $('notes').innerHTML=h;wireNotes();if(inter&&img&&!M.native)startGifs();else clearInterval(gifTimer)}
 function wireNotes(){const n=$('notes');
   n.querySelectorAll('[data-seek]').forEach(e=>e.onclick=()=>seek(T[+e.dataset.seek].start+.01,true));
   n.querySelectorAll('.showh').forEach(b=>b.onclick=()=>{b.nextElementSibling.hidden=false;b.remove()});
@@ -363,14 +365,14 @@ function wireNotes(){const n=$('notes');
 function renderTabsOnly(){const secs=sections();$('tabs').querySelectorAll('button').forEach((b,g)=>{const s=secs[g];if(s)b.textContent=`${secLabel(s)} ${s.title}`})}
 
 function renderAll(){buildTimeline();renderVideo();secSel=Math.max(0,Math.min(secSel,sections().length-1));renderHier();renderNotes();shown=null;seek(time)}
-function pick(k){M=DATA.models[k];const noMesh=!!M.native&&!M.provenance.geometry_available;$('stage').classList.toggle('no-mesh',noMesh);$('noMeshMessage').hidden=!noMesh;$('mI').disabled=noMesh;if(noMesh){img=false;$('mT').classList.add('on');$('mI').classList.remove('on')}else{img=true;$('mI').classList.add('on');$('mT').classList.remove('on')}time=0;cur=0;secSel=0;playing=false;setPlay();fit();renderAll();$('cap').textContent=text(M.operations[0]).how||''}
+function pick(k){M=DATA.models[k];$('stage').classList.toggle('source-model',!!M.native);const noMesh=!!M.native&&!M.provenance.geometry_available;$('stage').classList.toggle('no-mesh',noMesh);$('noMeshMessage').hidden=!noMesh;$('mI').disabled=noMesh;if(noMesh){img=false;$('mT').classList.add('on');$('mI').classList.remove('on')}else{img=true;$('mI').classList.add('on');$('mT').classList.remove('on')}time=0;cur=0;secSel=0;playing=false;setPlay();fit();renderAll();$('cap').textContent=text(M.operations[0]).how||''}
 
 /* ----- controls ----- */
 $('play').onclick=()=>{if(time>=TOTAL)time=0;playing=!playing;setPlay()};
 $('nextb').onclick=()=>seek(T[Math.min(cur+1,T.length-1)].start+.01,true);
 $('seek').oninput=e=>seek(+e.target.value/1000*TOTAL,true);
 $('ghost').onchange=()=>{shown=null;seek(time)};
-$('hideH').onclick=()=>{const c=$('cols').classList.toggle('nohier');$('hideH').textContent=c?'SHOW VIDEO HIERARCHY':'HIDE VIDEO HIERARCHY';$('hideH').setAttribute('aria-expanded',String(!c))};
+$('hideH').onclick=()=>{const c=$('cols').classList.toggle('nohier');$('hideH').textContent=c?'SHOW HIERARCHY':'HIDE HIERARCHY';$('hideH').setAttribute('aria-expanded',String(!c))};
 $('full').onclick=()=>{const f=$('cols').classList.toggle('fullnotes');$('full').setAttribute('aria-label',f?'Back to three panels':'Expand notes')};
 $('mT').onclick=()=>{img=false;$('mT').classList.add('on');$('mI').classList.remove('on');renderNotes()};
 $('mI').onclick=()=>{img=true;$('mI').classList.add('on');$('mT').classList.remove('on');renderNotes()};
@@ -393,7 +395,7 @@ function loadViewerPackage(d){
 }
 const studio=document.createElement('div');
 studio.style.cssText='display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:var(--panel);border:1px solid var(--line);border-radius:8px';
-studio.innerHTML='<label class="blue" style="cursor:pointer">Open history / tutorial JSON<input id="studioPackage" type="file" accept=".json" hidden></label><label class="blue" style="cursor:pointer">Extract F3D history<input id="studioF3d" type="file" accept=".f3d" hidden></label><label class="blue" style="cursor:pointer">Extract history + 3D<input id="studioFull" type="file" accept=".f3d" hidden></label><label class="blue" style="cursor:pointer">Quick model check (local)<input id="studioInspect" type="file" accept=".f3d" hidden></label><button class="blue" id="resumeStudioJob" hidden>Resume extraction</button><button class="blue" id="exportNote" hidden>Export history note JSON</button><div id="studioReadiness" hidden style="flex-basis:100%;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--panel)"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><strong id="readinessTitle">Model readiness</strong><span id="readinessBadge" style="font-size:12px;font-weight:700"></span></div><div id="readinessRows" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-top:10px"></div><small id="readinessNote" style="display:block;margin-top:10px;color:var(--mute)"></small></div><span id="studioStatus" role="status" style="font-size:12px;color:var(--mute)">Upload a Fusion archive to extract its recorded timeline and build a NoteIt-style history note.</span><details id="studioDetails" hidden><summary>Technical extraction report</summary><pre id="studioReport" style="white-space:pre-wrap;max-height:220px;overflow:auto"></pre></details>';
+studio.innerHTML='<label class="blue" style="cursor:pointer">Open draft<input id="studioPackage" type="file" accept=".json" hidden></label><label class="blue" style="cursor:pointer">Upload F3D<input id="studioF3d" type="file" accept=".f3d" hidden></label><label hidden class="blue" style="cursor:pointer">Extract history + 3D<input id="studioFull" type="file" accept=".f3d" hidden></label><label hidden class="blue" style="cursor:pointer">Quick model check (local)<input id="studioInspect" type="file" accept=".f3d" hidden></label><button class="blue" id="resumeStudioJob" hidden>Resume extraction</button><button class="blue" id="exportNote" hidden>Save authoring draft</button><div id="studioReadiness" hidden style="flex-basis:100%;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--panel)"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><strong id="readinessTitle">Model readiness</strong><span id="readinessBadge" style="font-size:12px;font-weight:700"></span></div><div id="readinessRows" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-top:10px"></div><small id="readinessNote" style="display:block;margin-top:10px;color:var(--mute)"></small></div><span id="studioStatus" role="status" style="font-size:12px;color:var(--mute)">Upload a Fusion model to prepare its authoring workspace.</span><details id="studioDetails" hidden><summary>Technical extraction report</summary><pre id="studioReport" style="white-space:pre-wrap;max-height:220px;overflow:auto"></pre></details>';
 document.querySelector('.app').prepend(studio);
 function renderReadiness(title,badge,rows,note,tone='warn'){
   const panel=$('studioReadiness'), colors={pass:'#16794b',warn:'#9a6700',fail:'#b42318',pending:'#52606d'}, bg={pass:'#eaf7ef',warn:'#fff7df',fail:'#fff0ef',pending:'#f2f4f7'};
@@ -403,7 +405,7 @@ function renderReadiness(title,badge,rows,note,tone='warn'){
     const label=document.createElement('strong');label.textContent=row.label;label.style.cssText='display:block;font-size:11px;color:var(--mute)';
     const value=document.createElement('span');value.textContent=row.value;value.style.cssText=`display:block;margin-top:3px;font-size:13px;color:${colors[row.state]||colors.pending}`;
     item.append(label,value);grid.append(item)}
-  $('readinessNote').textContent=note;panel.hidden=false;
+  $('readinessNote').textContent=note;panel.hidden=tone!=='fail'&&tone!=='warn';
 }
 function formatElapsed(start){const seconds=Math.floor((Date.now()-start)/1000);return `${Math.floor(seconds/60)}m ${String(seconds%60).padStart(2,'0')}s`}
 $('studioPackage').onchange=async e=>{
@@ -424,17 +426,17 @@ function historyAsNote(extract, filename){
     throw new Error('Fusion returned no real timeline features. No tutorial note was generated.');
   const pool=extract.meshes||{}, sourceName=extract.source?.file||filename;
   const operations=extract.features.map((f,i)=>({id:`fusion-${i+1}`,operator:f.kind||'Unresolved Fusion feature',
-    args:{...(f.parameters?.length?{parameters:f.parameters}:{}),...(f.component?{component:f.component}:{}),...(f.suppressed?{suppressed:true}:{})},
+    args:{...(f.parameters?.length?{parameters:f.parameters}:{}),...(f.component?{component:f.component}:{}),...(f.suppressed?{suppressed:true}:{}),...(f.inputs?{inputs:f.inputs}:{})},
     source_index:f.index,source_name:f.name||'',component:f.component||'',duration:2.4,
     extraction_status:f.unresolved||f.mesh_errors?.length?'partial':'extracted'}));
   const frames={};let carried=[];
-  for(let i=0;i<extract.features.length;i++){const f=extract.features[i];if(f.state?.length)carried=f.state;frames[operations[i].id]=meshForState(carried,pool)}
+  for(let i=0;i<extract.features.length;i++){const f=extract.features[i];if(f.state?.length)carried=f.state;frames[operations[i].id]=meshForState(f.state||[],pool)}
   let finalIds=extract.final_state?.length?extract.final_state:carried;
   // A real Fusion timeline can be available even when Automation cannot
   // tessellate its B-rep bodies. Keep the usable, source-traceable Note rather
   // than discarding the history; the empty viewer state is reported explicitly.
-  const geometryAvailable=finalIds.length>0;
   const reference=meshForState(finalIds,pool);
+  const geometryAvailable=reference.t.length>0;
   const content={generator:{name:'rules'},steps:{},chapters:[],follow_units:[]};
   const labels=[], groupStarts=[];let lastGroup='';
   extract.features.forEach((f,i)=>{
@@ -463,7 +465,7 @@ function historyAsNote(extract, filename){
     });
     const rawState=!!f.state?.length;
     content.steps[o.id]={title:f.name||f.kind||`Fusion timeline item ${f.index+1}`,
-      how:`Fusion recorded ${f.kind||'an untyped timeline item'}${params.length?` with ${params.join('; ')}`:''}. ${rawState?'A mesh snapshot was captured at this timeline position.':geometryAvailable?'No new mesh snapshot was available; the last captured state is shown.':'No mesh snapshot was available from Fusion Automation for this model.'}`,
+      how:`Fusion recorded ${f.kind||'an untyped timeline item'}${params.length?` with ${params.join('; ')}`:''}. ${rawState?'A mesh snapshot was captured at this timeline position.':'No exact result snapshot was captured for this operation.'}`,
       tool:'Fusion timeline',tool_why:'Extracted from the source model using Autodesk Fusion Automation API.',
       tip:f.unresolved||f.inputs?.unresolved||'The source API data records the operation; it does not record the original designer’s intent.',
       emphasis:f.unresolved||f.mesh_errors?.length?'key':undefined};
@@ -474,7 +476,7 @@ function historyAsNote(extract, filename){
       geometry_available:geometryAvailable,unresolved_count:extract.features.filter(f=>f.unresolved||f.mesh_errors?.length).length,
       unresolved_references_count:extract.features.filter(f=>f.inputs?.reference_status==='not_extracted').length},native:true};
   DATA={format:'excample.viewer.v1',models:[model],provenance:{source:'Autodesk Fusion Automation API'}};
-  currentHistoryExtract=extract;loadViewerPackage(DATA);$('exportNote').hidden=false;
+  currentHistoryExtract=extract;if(extract.authoring_edits)edits[model.id]=extract.authoring_edits;loadViewerPackage(DATA);$('exportNote').hidden=false;
   const unresolved=model.provenance.unresolved_count;
   const parameterCount=extract.features.reduce((sum,f)=>sum+(f.parameters||[]).length,0);
   const componentCount=extract.component_tree?.components?.length||0, occurrenceCount=extract.component_tree?.occurrences?.length||0;
@@ -579,7 +581,7 @@ async function resumeStudioExtraction(job){
     if(terminal){saveStudioJob(null);try{await apiPost({action:'cleanup',sessionId:job.sessionId})}catch{}}
   }finally{setStudioBusy(false)}
 }
-async function generateNote(file,mode='history'){
+async function generateNote(file,mode='full'){
   if(studioBusy)return;
   if(pendingStudioJob){$('studioStatus').textContent='An extraction is retained. Resume it before starting another upload.';return;}
   const startedAt=Date.now();let stage='Validate F3D',session=null,submitted=false;
@@ -608,7 +610,7 @@ async function generateNote(file,mode='history'){
 $('resumeStudioJob').onclick=()=>{if(pendingStudioJob)resumeStudioExtraction(pendingStudioJob)};
 saveStudioJob(pendingStudioJob);
 if(pendingStudioJob)$('studioStatus').textContent='Previous Fusion extraction retained. Click Resume extraction to check its status.';
-$('exportNote').onclick=()=>{if(!currentHistoryExtract)return;const blob=new Blob([JSON.stringify(currentHistoryExtract,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='fusion-history-note.json';a.click();URL.revokeObjectURL(url)};
+$('exportNote').onclick=()=>{if(!currentHistoryExtract)return;const blob=new Blob([JSON.stringify({...currentHistoryExtract,authoring_edits:st()},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='excam-authoring-draft.json';a.click();URL.revokeObjectURL(url)};
 $('studioF3d').onchange=async e=>{
   try{
     const f=e.target.files[0];if(!f)return;
