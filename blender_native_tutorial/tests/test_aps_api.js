@@ -11,8 +11,11 @@ test('Fusion Automation script uses service API imports and typed mesh arrays', 
   assert.match(fusionScript, /designProduct as adsk\.fusion\.Design/);
   assert.match(fusionScript, /TriangleMeshQualityOptions\.NormalQualityTriangleMesh/);
   assert.match(fusionScript, /Math\.ceil\(timeline\.count \/ 8\)/);
-  assert.match(fusionScript, /geometry_checkpoint_count/);
   assert.match(fusionScript, /if \(captureState\) timeline\.markerPosition = i \+ 1/);
+  assert.match(fusionScript, /geometry_checkpoint_count/);
+  assert.match(fusionScript, /taskParameters\.mode === "history"/);
+  assert.match(fusionScript, /capture_mode: historyOnly \? "history-only"/);
+  assert.match(fusionScript, /historyOnly \? \{ meshes: \[\], errors: \[\] \} : meshSnapshot/);
   assert.match(fusionScript, /\(entity as any\)\.parentComponent/);
   assert.match(fusionScript, /writeFileSync\("history\.extract\.json", JSON\.stringify\(data\)\)/);
   assert.doesNotMatch(fusionScript, /Design\.cast/);
@@ -20,11 +23,13 @@ test('Fusion Automation script uses service API imports and typed mesh arrays', 
 
 test('viewer presents a truthful quick readiness check for the V8 benchmark', () => {
   const viewer = fs.readFileSync(require.resolve('../tools/workflow/viewer/index.html'), 'utf8');
-  assert.match(viewer, /Quick model check \\(local\\)/);
+  assert.match(viewer, /Quick model check \(local\)/);
   assert.match(viewer, /f061e7936606e73b1824abbfcdfa65f8382b330a08ee87c170bf297c976a4e2b/);
   assert.match(viewer, /Verified · 567 timeline items/);
   assert.match(viewer, /latest 8-checkpoint run unverified/);
   assert.match(viewer, /marker counts are not used as timeline counts/);
+  assert.match(viewer, /mode:'history'/);
+  assert.match(viewer, /Deferred until the history Note is ready/);
 });
 
 test('F3D upload validation rejects bad suffixes, empty files, and oversized files', () => {
