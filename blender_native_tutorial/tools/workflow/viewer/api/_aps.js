@@ -112,7 +112,10 @@ async function ensureNickname(accessToken, clientId) {
 
   const suffix = clientId.toLowerCase().replace(/[^a-z0-9]/g, '').slice(-8) || 'studio';
   for (let attempt = 0; attempt < 4; attempt++) {
-    const nickname = `excample${suffix}${randomBytes(3).toString('hex')}`;
+    // APS Automation app nicknames are limited to 20 characters. Keep a short
+    // project prefix, the client-specific suffix, and enough random bits to
+    // avoid collisions between apps.
+    const nickname = `exc${suffix}${randomBytes(4).toString('hex')}`;
     const response = await fetch(endpoint, {
       method: 'PATCH',
       headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
@@ -122,7 +125,7 @@ async function ensureNickname(accessToken, clientId) {
     if (response.ok) return nickname;
     if (response.status === 409) continue;
     const error = new Error(response.status === 400
-      ? 'APS could not assign the app nickname. Use a fresh APS app with no existing Automation resources.'
+      ? 'APS rejected the app nickname. Check the APS app API access and whether this app already has Automation resources.'
       : `Assign Autodesk app nickname failed (${response.status}).`);
     error.status = response.status >= 500 ? 502 : 503;
     error.detail = result.slice(0, 500);
