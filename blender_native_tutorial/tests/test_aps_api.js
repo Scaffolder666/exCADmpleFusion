@@ -29,6 +29,19 @@ test('upload session validation accepts opaque APS upload keys', () => {
   }), { status: 400, message: 'Upload object key does not match the session.' });
 });
 
+test('APS report diagnostics redact signed URLs and credentials', async () => {
+  const originalFetch = global.fetch;
+  global.fetch = async () => new Response('Error: failed operation https://example.com/report?X-Amz-Signature=abc123&token=private', { status: 200 });
+  try {
+    const report = await aps.fetchAutomationReport('https://dasprod-store.s3.us-east-1.amazonaws.com/workItem/excample/name12345678/report?X-Amz-Signature=private');
+    assert.match(report, /Error: failed operation/);
+    assert.doesNotMatch(report, /example\.com|abc123|private/);
+    assert.match(report, /URL redacted/);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
 test('cloud upload reports missing credentials as a setup blocker', async () => {
   const originalId = process.env.APS_CLIENT_ID, originalSecret = process.env.APS_CLIENT_SECRET;
   delete process.env.APS_CLIENT_ID;
