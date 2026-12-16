@@ -39,6 +39,10 @@ module.exports = async (req, res) => {
     return res.status(405).json({ error: 'Method not allowed.' });
   } catch (error) {
     const status = Number.isInteger(error.status) ? error.status : 502;
+    const action = typeof req.body?.action === 'string' ? req.body.action : 'status';
+    const diagnostic = String(error.message || error.name || 'Unknown error')
+      .replace(/https?:\/\/[^\s"'`]+/g, '[URL]')
+      .slice(0, 240);
     const message = status === 503
       ? (error.message.includes('not configured')
         ? 'Cloud history extraction is not configured yet. Add APS_CLIENT_ID and APS_CLIENT_SECRET to Vercel.'
@@ -48,8 +52,18 @@ module.exports = async (req, res) => {
       : (status >= 500
         ? (error.stage
           ? `Autodesk failed during ${error.stage} (APS HTTP ${error.upstreamStatus || status}). Check APS API access and retry.`
-          : 'Autodesk could not complete the history request. Check the APS app scopes and try again.')
+          : `F3D ${action} failed (${error.name || 'Error'}): ${diagnostic}`)
         : error.message);
+    if (status >= 500) {
+      console.error('[f3d] request failed', {
+        action,
+        status,
+        stage: error.stage || null,
+        upstreamStatus: error.upstreamStatus || null,
+        name: error.name || 'Error',
+        message: diagnostic,
+      });
+    }
     return res.status(status).json({ error: message });
   }
 };
