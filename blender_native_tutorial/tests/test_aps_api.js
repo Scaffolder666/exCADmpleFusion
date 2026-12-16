@@ -10,6 +10,20 @@ test('F3D upload validation rejects bad suffixes, empty files, and oversized fil
   assert.doesNotThrow(() => aps.validateUpload('engine.f3d', 12));
 });
 
+test('upload session validation accepts APS base64 upload keys with padding', () => {
+  const sessionId = 'dbd3e4d8-0dd0-4ed4-8b48-c2369ab11fb3';
+  assert.doesNotThrow(() => aps.validateUploadSession({
+    sessionId,
+    objectKey: `input-${sessionId}.f3d`,
+    uploadKey: 'UbHJ5QNz9quo=',
+  }));
+  assert.throws(() => aps.validateUploadSession({
+    sessionId,
+    objectKey: `input-${sessionId}.f3d`,
+    uploadKey: 'bad key',
+  }), { status: 400 });
+});
+
 test('cloud upload reports missing credentials as a setup blocker', async () => {
   const originalId = process.env.APS_CLIENT_ID, originalSecret = process.env.APS_CLIENT_SECRET;
   delete process.env.APS_CLIENT_ID;
