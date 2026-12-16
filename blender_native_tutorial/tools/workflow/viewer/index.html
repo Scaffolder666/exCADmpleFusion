@@ -356,10 +356,52 @@ $('det').onclick=()=>{verbose=!verbose;$('det').setAttribute('aria-checked',Stri
 $('editB').onclick=()=>{editing=!editing;$('editB').textContent=editing?'Done':'Edit Notes';if(editing){playing=false;setPlay();$('save').hidden=false;$('save').textContent='Editing: click any title or step text to change it. The steps and their order stay fixed.'}renderNotes()};
 document.addEventListener('keydown',e=>{if(e.target.closest('[contenteditable=true],input,select'))return;if(e.key===' '){e.preventDefault();$('play').click()}if(e.key==='ArrowRight')$('nextb').click();if(e.key==='ArrowLeft')seek(T[Math.max(cur-1,0)].start+.01,true)});
 
-fetch('data.json').then(r=>r.json()).then(d=>{DATA=d;
+let studioStarted=false;
+function loadViewerPackage(d){
+  if(d?.format!=='excample.viewer.v1'||!Array.isArray(d.models)||!d.models.length||
+    d.models.some(m=>!Array.isArray(m.operations)||!m.operations.length||!m.content||!m.frames||!m.reference))
+    throw new Error('Not a generated exCAMple viewer package.');
+  DATA=d;
   $('part').innerHTML=d.models.map((m,k)=>`<option value="${k}">${esc(nameOf(m))}</option>`).join('');
   $('part').onchange=e=>pick(+e.target.value);
-  init3d();pick(0);requestAnimationFrame(loop);connect()
-}).catch(()=>{$('vtitle').textContent='Could not load data.json.'});
+  if(!studioStarted){init3d();studioStarted=true;requestAnimationFrame(loop)}
+  pick(0);
+  $('studioStatus').textContent='Tutorial package loaded.';
+}
+const studio=document.createElement('div');
+studio.style.cssText='display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:var(--panel);border:1px solid var(--line);border-radius:8px';
+studio.innerHTML='<label class="blue" style="cursor:pointer">Open tutorial JSON<input id="studioPackage" type="file" accept=".json" hidden></label><label class="blue" style="cursor:pointer">Inspect F3D<input id="studioF3d" type="file" accept=".f3d" hidden></label><span id="studioStatus" role="status" style="font-size:12px;color:var(--mute)">Open a generated tutorial package, or inspect a Fusion archive locally.</span><details id="studioDetails" hidden><summary>Archive inspection</summary><pre id="studioReport" style="white-space:pre-wrap;max-height:220px;overflow:auto"></pre></details>';
+document.querySelector('.app').prepend(studio);
+$('studioPackage').onchange=async e=>{
+  try{const f=e.target.files[0];if(f)loadViewerPackage(JSON.parse(await f.text()))}
+  catch(err){$('studioStatus').textContent=err.message}
+  finally{e.target.value=''}
+};
+$('studioF3d').onchange=async e=>{
+  try{
+    const f=e.target.files[0];if(!f)return;
+    const b=new Uint8Array(await f.arrayBuffer()),v=new DataView(b.buffer);
+    let end=-1;for(let i=b.length-22;i>=Math.max(0,b.length-65557);i--){
+      if(v.getUint32(i,true)===0x06054b50 && i+22+v.getUint16(i+20,true)===b.length){end=i;break}
+    }
+    if(end<0)throw new Error('No supported ZIP archive directory found.');
+    const count=v.getUint16(end+10,true), entries=[];
+    let p=v.getUint32(end+16,true);
+    for(let i=0;i<count;i++){
+      if(p+46>b.length||v.getUint32(p,true)!==0x02014b50)throw new Error('Unsupported ZIP directory.');
+      const n=v.getUint16(p+28,true),x=v.getUint16(p+30,true),c=v.getUint16(p+32,true);
+      if(p+46+n+x+c>b.length)throw new Error('Truncated ZIP directory.');
+      entries.push({name:new TextDecoder().decode(b.subarray(p+46,p+46+n)),bytes:v.getUint32(p+24,true)});
+      p+=46+n+x+c;
+    }
+    $('studioDetails').hidden=false;
+    $('studioReport').textContent=JSON.stringify({file:f.name,bytes:f.size,archive_entries:entries,history_status:'not extracted; requires supported history provider'},null,2);
+    $('studioStatus').textContent='F3D inspected locally. Timeline extraction is not implemented yet.';
+  }catch(err){$('studioStatus').textContent=err.message}
+  finally{e.target.value=''}
+};
+fetch('data.json').then(r=>{if(!r.ok)throw new Error('No default tutorial package');return r.json()}).then(loadViewerPackage).catch(()=>{
+  $('vtitle').textContent='Open a generated tutorial JSON to begin.';
+});
 }
 </script>
