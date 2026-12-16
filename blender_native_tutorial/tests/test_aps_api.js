@@ -1,5 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const aps = require('../tools/workflow/viewer/api/_aps');
 const { script: fusionScript } = require('../tools/workflow/viewer/api/fusion-history-script');
 const handler = require('../tools/workflow/viewer/api/f3d');
@@ -15,6 +16,15 @@ test('Fusion Automation script uses service API imports and typed mesh arrays', 
   assert.match(fusionScript, /\(entity as any\)\.parentComponent/);
   assert.match(fusionScript, /writeFileSync\("history\.extract\.json", JSON\.stringify\(data\)\)/);
   assert.doesNotMatch(fusionScript, /Design\.cast/);
+});
+
+test('viewer presents a truthful quick readiness check for the V8 benchmark', () => {
+  const viewer = fs.readFileSync(require.resolve('../tools/workflow/viewer/index.html'), 'utf8');
+  assert.match(viewer, /Quick model check \\(local\\)/);
+  assert.match(viewer, /f061e7936606e73b1824abbfcdfa65f8382b330a08ee87c170bf297c976a4e2b/);
+  assert.match(viewer, /Verified · 567 timeline items/);
+  assert.match(viewer, /latest 8-checkpoint run unverified/);
+  assert.match(viewer, /marker counts are not used as timeline counts/);
 });
 
 test('F3D upload validation rejects bad suffixes, empty files, and oversized files', () => {
