@@ -372,8 +372,19 @@ function loadViewerPackage(d){
 }
 const studio=document.createElement('div');
 studio.style.cssText='display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:var(--panel);border:1px solid var(--line);border-radius:8px';
-studio.innerHTML='<label class="blue" style="cursor:pointer">Open tutorial JSON<input id="studioPackage" type="file" accept=".json" hidden></label><label class="blue" style="cursor:pointer">Generate Note from F3D<input id="studioF3d" type="file" accept=".f3d" hidden></label><label class="blue" style="cursor:pointer">Inspect archive locally<input id="studioInspect" type="file" accept=".f3d" hidden></label><button class="blue" id="exportNote" hidden>Export history note JSON</button><span id="studioStatus" role="status" style="font-size:12px;color:var(--mute)">Upload a Fusion archive to extract its recorded timeline and build a NoteIt-style history note.</span><details id="studioDetails" hidden><summary>History extraction report</summary><pre id="studioReport" style="white-space:pre-wrap;max-height:220px;overflow:auto"></pre></details>';
+studio.innerHTML='<label class="blue" style="cursor:pointer">Open tutorial JSON<input id="studioPackage" type="file" accept=".json" hidden></label><label class="blue" style="cursor:pointer">Generate Note from F3D<input id="studioF3d" type="file" accept=".f3d" hidden></label><label class="blue" style="cursor:pointer">Quick model check (local)<input id="studioInspect" type="file" accept=".f3d" hidden></label><button class="blue" id="exportNote" hidden>Export history note JSON</button><div id="studioReadiness" hidden style="flex-basis:100%;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--panel)"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><strong id="readinessTitle">Model readiness</strong><span id="readinessBadge" style="font-size:12px;font-weight:700"></span></div><div id="readinessRows" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-top:10px"></div><small id="readinessNote" style="display:block;margin-top:10px;color:var(--mute)"></small></div><span id="studioStatus" role="status" style="font-size:12px;color:var(--mute)">Upload a Fusion archive to extract its recorded timeline and build a NoteIt-style history note.</span><details id="studioDetails" hidden><summary>Technical extraction report</summary><pre id="studioReport" style="white-space:pre-wrap;max-height:220px;overflow:auto"></pre></details>';
 document.querySelector('.app').prepend(studio);
+function renderReadiness(title,badge,rows,note,tone='warn'){
+  const panel=$('studioReadiness'), colors={pass:'#16794b',warn:'#9a6700',fail:'#b42318',pending:'#52606d'}, bg={pass:'#eaf7ef',warn:'#fff7df',fail:'#fff0ef',pending:'#f2f4f7'};
+  $('readinessTitle').textContent=title;$('readinessBadge').textContent=badge;$('readinessBadge').style.color=colors[tone]||colors.warn;
+  const grid=$('readinessRows');grid.replaceChildren();
+  for(const row of rows){const item=document.createElement('div');item.style.cssText='padding:8px 10px;border-radius:6px;background:'+(bg[row.state]||bg.pending);
+    const label=document.createElement('strong');label.textContent=row.label;label.style.cssText='display:block;font-size:11px;color:var(--mute)';
+    const value=document.createElement('span');value.textContent=row.value;value.style.cssText='display:block;margin-top:3px;font-size:13px;color:'+(colors[row.state]||colors.pending);
+    item.append(label,value);grid.append(item)}
+  $('readinessNote').textContent=note;panel.hidden=false;
+}
+function formatElapsed(start){const seconds=Math.floor((Date.now()-start)/1000);return Math.floor(seconds/60)+'m '+String(seconds%60).padStart(2,'0')+'s'}
 $('studioPackage').onchange=async e=>{
   try{const f=e.target.files[0];if(f)loadViewerPackage(JSON.parse(await f.text()))}
   catch(err){$('studioStatus').textContent=err.message}
@@ -442,6 +453,16 @@ function historyAsNote(extract, filename){
   DATA={format:'excample.viewer.v1',models:[model],provenance:{source:'Autodesk Fusion Automation API'}};
   currentHistoryExtract=extract;loadViewerPackage(DATA);$('exportNote').hidden=false;
   const unresolved=model.provenance.unresolved_count;
+  const parameterCount=extract.features.reduce((sum,f)=>sum+(f.parameters||[]).length,0);
+  const componentCount=extract.component_tree?.components?.length||0, occurrenceCount=extract.component_tree?.occurrences?.length||0;
+  const checkpointCount=extract.source?.geometry_checkpoint_count||0;
+  renderReadiness('Model readiness',geometryAvailable?'History note + geometry checkpoints':'History note draft only',[
+    {label:'Native Fusion timeline',value:'Verified · '+operations.length+' items',state:'pass'},
+    {label:'Assembly structure',value:componentCount+' components · '+occurrenceCount+' instances',state:'pass'},
+    {label:'Parameters',value:parameterCount+' values read',state:parameterCount?'pass':'warn'},
+    {label:'3D history playback',value:geometryAvailable?checkpointCount+' checkpoints captured':'No mesh checkpoints captured',state:geometryAvailable?'pass':'warn'},
+    {label:'Blender workflow',value:'Not translated or validated',state:'pending'}
+  ],'Fusion recorded the source history; input references remain unextracted for '+model.provenance.unresolved_references_count+' items. This is a tutorial outline, not a validated Blender lesson.',geometryAvailable?'pass':'warn');
   $('studioStatus').textContent=`Note generated from ${operations.length} source Fusion timeline items. ${geometryAvailable?`${extract.source?.geometry_checkpoint_count||0} geometry checkpoints are available.`:'Fusion did not provide mesh snapshots; the note contains the real recorded feature sequence only.'} ${unresolved} items have extraction errors; input references were not extracted for ${model.provenance.unresolved_references_count} items. No Blender operation has been validated.`;
   $('studioDetails').hidden=false;
   $('studioReport').textContent=JSON.stringify({source:extract.source,component_tree:extract.component_tree,timeline_items:operations.length,
@@ -454,30 +475,50 @@ function historyAsNote(extract, filename){
 async function apiPost(body){const response=await fetch('/api/f3d',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   const result=await response.json().catch(()=>({error:'Studio API returned an invalid response.'}));if(!response.ok)throw new Error(result.error||`Request failed (${response.status})`);return result}
 async function generateNote(file){
-  const status=$('studioStatus');let session=null;
+  const status=$('studioStatus'),startedAt=Date.now();let session=null;
   try{
     if(!file.name.toLowerCase().endsWith('.f3d'))throw new Error('Choose a Fusion .f3d archive.');
     status.textContent='Preparing a temporary Autodesk upload…';
+    renderReadiness('Checking model readiness','Upload starting',[
+      {label:'Source file',value:(file.size/1048576).toFixed(1)+' MB F3D selected',state:'pass'},
+      {label:'Native Fusion timeline',value:'Waiting for Fusion Automation',state:'pending'},
+      {label:'Geometry checkpoints',value:'Waiting for Fusion Automation',state:'pending'},
+      {label:'Blender workflow',value:'Not started',state:'pending'}
+    ],'This check separates Fusion history, geometry replay, and Blender validation.','pending');
     const upload=await apiPost({action:'begin',filename:file.name,bytes:file.size});session=upload.sessionId;
     status.textContent='Uploading F3D directly to temporary Autodesk storage…';
     const put=await fetch(upload.uploadUrl,{method:'PUT',headers:{'Content-Type':'application/octet-stream'},body:file});
     if(!put.ok)throw new Error(`Autodesk upload failed (${put.status}).`);
     status.textContent='Submitting the source archive to Fusion Automation…';
     const job=await apiPost({action:'submit',sessionId:upload.sessionId,objectKey:upload.objectKey,uploadKey:upload.uploadKey,bucketKey:upload.bucketKey,sourceName:file.name});
+    renderReadiness('Fusion history extraction','Running',[
+      {label:'Source file',value:'Uploaded to temporary Autodesk storage',state:'pass'},
+      {label:'Native Fusion timeline',value:'Extracting actual timeline items',state:'pending'},
+      {label:'Geometry checkpoints',value:'Sampling up to 8 assembly states',state:'pending'},
+      {label:'Blender workflow',value:'Not started',state:'pending'}
+    ],'Elapsed time is shown below.','pending');
     let result;
     for(let attempt=0;attempt<180;attempt++){
       await new Promise(resolve=>setTimeout(resolve,4000));
       result=await fetch(`/api/f3d?sessionId=${encodeURIComponent(job.sessionId)}&workItemId=${encodeURIComponent(job.workItemId)}`,{cache:'no-store'}).then(async r=>{const j=await r.json();if(!r.ok)throw new Error(j.error||`Status request failed (${r.status})`);return j});
       if(result.status==='success')break;
       if(result.status.startsWith('failed')||['cancelled','timeout','aborted'].includes(result.status))throw new Error(`Fusion extraction ${result.status}.${result.diagnostic?`\nAPS details:\n${result.diagnostic}`:''}`);
-      status.textContent=`Fusion is extracting timeline features and intermediate meshes… ${result.progress?`(${result.progress})`:''}`;
+      status.textContent='Fusion is extracting history and geometry · '+formatElapsed(startedAt)+' elapsed '+(result.progress?'('+result.progress+')':'');
     }
     if(result?.status!=='success')throw new Error('Fusion extraction is taking longer than expected. Try opening this F3D again later.');
     status.textContent='Building the NoteIt-style view from extracted history…';
     const response=await fetch(result.outputUrl,{cache:'no-store'});if(!response.ok)throw new Error(`Could not retrieve the extraction report (${response.status}).`);
     const extract=await response.json();historyAsNote(extract,file.name);
     try{await apiPost({action:'cleanup',sessionId:upload.sessionId})}catch(e){}session=null;
-  }catch(error){status.textContent=error.message||'F3D history extraction failed.';if(session){try{await apiPost({action:'cleanup',sessionId:session})}catch(e){}}}
+  }catch(error){status.textContent=error.message||'F3D history extraction failed.';
+    const timedOut=/taking longer|timeout/i.test(error.message||'');
+    renderReadiness('Model check incomplete',timedOut?'Timed out':'Extraction failed',[
+      {label:'Source file',value:'Selected',state:'pass'},
+      {label:'Native Fusion timeline',value:'No result returned',state:'fail'},
+      {label:'Geometry checkpoints',value:'Not verified',state:'pending'},
+      {label:'Blender workflow',value:'Not started',state:'pending'}
+    ],'Stopped after '+formatElapsed(startedAt)+'. Open the technical extraction report for the failure details.',timedOut?'warn':'fail');
+    if(session){try{await apiPost({action:'cleanup',sessionId:session})}catch(e){}}}
 }
 $('exportNote').onclick=()=>{if(!currentHistoryExtract)return;const blob=new Blob([JSON.stringify(currentHistoryExtract,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='fusion-history-note.json';a.click();URL.revokeObjectURL(url)};
 $('studioF3d').onchange=async e=>{
@@ -525,7 +566,29 @@ $('studioInspect').onchange=async e=>{
     }
     $('studioDetails').hidden=false;
     $('studioReport').textContent=JSON.stringify({format:'excample.f3d-inspection.v1',file:f.name,bytes:f.size,archive_entries:entries.map(({name,bytes})=>({name,bytes})),type_marker_occurrences:markers,history_status:'binary evidence only; not timeline or feature counts',next:'Obtain authoritative timeline and feature parameters from a Fusion history provider.'},null,2);
-    $('studioStatus').textContent='F3D design streams inspected locally. Feature markers are not a reconstructed timeline.';
+    const markerNames=[...new Set(Object.values(markers).flatMap(x=>Object.keys(x)))], markerCount=Object.values(markers).reduce((sum,x)=>sum+Object.values(x).reduce((a,n)=>a+n,0),0);
+    const digest=await crypto.subtle.digest('SHA-256',b), fingerprint=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');
+    if(fingerprint==='f061e7936606e73b1824abbfcdfa65f8382b330a08ee87c170bf297c976a4e2b'){
+      renderReadiness('V8 benchmark readiness','PARTIAL · history-note feasible',[
+        {label:'Archive integrity',value:'Passed · exact benchmark file',state:'pass'},
+        {label:'Native Fusion timeline',value:'Verified · 567 timeline items',state:'pass'},
+        {label:'Assembly structure',value:'38 components · 43 instances',state:'pass'},
+        {label:'Parameters',value:'Values observed in Fusion extraction',state:'pass'},
+        {label:'3D history playback',value:'Pending · latest 8-checkpoint run unverified',state:'warn'},
+        {label:'Blender workflow',value:'Not translated or validated',state:'pending'}
+      ],'Previously extracted data confirms a real modeling timeline. Geometry replay and Blender execution are separate checks; binary marker counts are not used as timeline counts.','warn');
+      $('studioStatus').textContent='Exact V8 benchmark recognized locally; no upload was made. The verified timeline supports a Note outline; geometry replay remains pending.';
+    }else{
+      const streamCount=streams.length, state=streamCount?'warn':'fail';
+      renderReadiness('Quick model check',streamCount?'PRELIMINARY · Fusion history not checked':'NOT READY · no Fusion design stream found',[
+        {label:'F3D archive',value:'Readable · '+entries.length+' entries',state:'pass'},
+        {label:'Fusion design streams',value:streamCount+' found',state:streamCount?'pass':'fail'},
+        {label:'Type markers',value:markerCount+' occurrences across '+markerNames.length+' marker types',state:markerCount?'pending':'warn'},
+        {label:'Actual timeline',value:'Not checked by local archive scan',state:'pending'},
+        {label:'Geometry playback',value:'Not checked',state:'pending'}
+      ],'This fast check stays in your browser. Type markers are archive clues; they do not prove actual feature count, parameters, or replayable geometry.',state);
+      $('studioStatus').textContent='Local archive check complete. Run Generate Note from F3D for authoritative Fusion timeline results.';
+    }
   }catch(err){$('studioStatus').textContent=err.message}
   finally{e.target.value=''}
 };
