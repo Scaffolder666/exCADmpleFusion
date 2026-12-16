@@ -1,0 +1,150 @@
+// Executed by Autodesk's hosted Fusion engine. This reads a disposable
+// imported copy and never saves or changes the uploaded source archive.
+const script = String.raw`
+import { adsk } from "@adsk/fas";
+
+function items(collection) {
+  const out = [];
+  for (let i = 0; i < collection.count; i++) out.push(collection.item(i));
+  return out;
+}
+function point(p) {
+  if (!p) return null;
+  try { return [Number(p.x) * 10, Number(p.y) * 10, Number(p.z) * 10]; } catch { return null; }
+}
+function safe(getter, fallback = null) {
+  try { const value = getter(); return value === undefined ? fallback : value; } catch { return fallback; }
+}
+function meshSnapshot(design, library) {
+  const state = [], errors = [], root = design.rootComponent;
+  const bodies = items(root.bRepBodies);
+  for (const occurrence of items(root.allOccurrences)) {
+    for (const body of items(occurrence.bRepBodies)) bodies.push(body);
+  }
+  for (const body of bodies) {
+    if (safe(() => body.isVisible, true) === false) continue;
+    try {
+      const calculator = body.meshManager.createMeshCalculator();
+      calculator.setQuality(1);
+      const mesh = calculator.calculate();
+      const coordinates = Array.from(mesh.nodeCoordinatesAsDouble);
+      const indices = Array.from(mesh.nodeIndices);
+      const vertices = [];
+      for (let i = 0; i + 2 < coordinates.length; i += 3) {
+        vertices.push([+((coordinates[i] || 0) * 10).toFixed(4),
+          +((coordinates[i + 1] || 0) * 10).toFixed(4),
+          +((coordinates[i + 2] || 0) * 10).toFixed(4)]);
+      }
+      const triangles = [];
+      for (let i = 0; i + 2 < indices.length; i += 3) triangles.push([indices[i], indices[i + 1], indices[i + 2]]);
+      const geometry = { vertices, triangles };
+      // Exact serialization is used as a deduplication key; no hash collision
+      // can cause one intermediate body to be silently replaced by another.
+      const exactKey = JSON.stringify(geometry);
+      let id = library._keys[exactKey];
+      if (!id) {
+        id = "mesh-" + (Object.keys(library.meshes).length + 1);
+        library._keys[exactKey] = id;
+        library.meshes[id] = geometry;
+      }
+      state.push(id);
+    } catch (error) {
+      errors.push({ component: safe(() => body.parentComponent.name, ""), body: safe(() => body.name, ""), error: String(error) });
+    }
+  }
+  return { meshes: state, errors };
+}
+function componentTree(design) {
+  const rows = [];
+  for (const component of items(design.allComponents)) {
+    rows.push({ id: safe(() => component.entityToken, ""), name: safe(() => component.name, ""),
+      parent: safe(() => component.parentComponent.name, null), bodyCount: safe(() => component.bRepBodies.count, null) });
+  }
+  const placements = [];
+  for (const occurrence of items(design.rootComponent.allOccurrences)) {
+    placements.push({ name: safe(() => occurrence.name, ""), component: safe(() => occurrence.component.name, ""),
+      transform: safe(() => Array.from(occurrence.transform2.asArray()), null) });
+  }
+  return { components: rows, occurrences: placements };
+}
+function featureParameters(design) {
+  const grouped = {};
+  for (const parameter of items(design.allParameters)) {
+    const index = safe(() => parameter.createdBy.timelineObject.index, null);
+    if (index === null) continue;
+    (grouped[index] ||= []).push({ name: safe(() => parameter.name, ""), expression: safe(() => parameter.expression, ""),
+      value: safe(() => parameter.value, null), unit: safe(() => parameter.unit, "") });
+  }
+  return grouped;
+}
+function sketchData(entity) {
+  const result = [];
+  const curves = safe(() => entity.sketchCurves, null);
+  if (!curves) return result;
+  for (const curve of items(curves)) {
+    result.push({ type: safe(() => curve.objectType, ""),
+      start: safe(() => point(curve.startSketchPoint.worldGeometry), null),
+      end: safe(() => point(curve.endSketchPoint.worldGeometry), null),
+      center: safe(() => point(curve.centerSketchPoint.worldGeometry), null),
+      radius_mm: safe(() => Number(curve.radius) * 10, null) });
+  }
+  return result;
+}
+function run() {
+  const app = adsk.core.Application.get();
+  if (!app) throw new Error("Fusion Application API is unavailable.");
+  const importOptions = app.importManager.createFusionArchiveImportOptions("source.f3d");
+  if (!importOptions) throw new Error("Fusion could not read the uploaded .f3d archive.");
+  const document = app.importManager.importToNewDocument(importOptions);
+  if (!document) throw new Error("Fusion did not import the uploaded .f3d archive.");
+  const designProduct = document.products.itemByProductType("DesignProductType");
+  const design = adsk.fusion.Design.cast(designProduct);
+  if (!design) throw new Error("The imported archive does not expose a Fusion Design.");
+  const timeline = design.timeline, original = timeline.markerPosition;
+  const features = [], library = { meshes: {}, _keys: {} };
+  const params = featureParameters(design);
+  try {
+    for (let i = 0; i < timeline.count; i++) {
+      const item = timeline.item(i);
+      const record = { index: i, name: safe(() => item.name, ""), kind: "", component: "", suppressed: false,
+        parameters: params[i] || [], inputs: { sketches: [], features: [], unresolved: "Fusion API input-reference extraction not available for this item." },
+        sketch: [], state: [] };
+      try {
+        timeline.markerPosition = i + 1;
+        const entity = item.entity;
+        if (entity) {
+          record.kind = String(safe(() => entity.objectType, "")).split("::").pop();
+          record.component = safe(() => entity.parentComponent.name, "");
+          record.suppressed = !!safe(() => entity.isSuppressed, false);
+          if (record.kind === "Sketch") record.sketch = sketchData(entity);
+        } else {
+          record.kind = String(safe(() => item.objectType, "TimelineObject")).split("::").pop();
+          record.unresolved = "Timeline item has no public Fusion API entity.";
+        }
+        const state = meshSnapshot(design, library);
+        record.state = state.meshes;
+        if (state.errors.length) record.mesh_errors = state.errors;
+      } catch (error) {
+        record.unresolved = String(error);
+      }
+      features.push(record);
+    }
+  } finally {
+    timeline.markerPosition = original;
+  }
+    timeline.markerPosition = timeline.count;
+    const finalState = meshSnapshot(design, library);
+    const data = { format: "excadmple-extract", version: 1,
+    source: { file: safe(() => JSON.parse(adsk.parameters).sourceName, "uploaded.f3d"), units: safe(() => design.unitsManager.defaultLengthUnits, "unknown"),
+      coordinate_space: "Fusion API mesh coordinates converted from cm to mm", timeline_count: features.length,
+      extracted_at: new Date().toISOString(), extraction: "Autodesk Fusion Automation API" },
+    component_tree: componentTree(design), meshes: library.meshes, features,
+    final_state: finalState.meshes, final_mesh_errors: finalState.errors };
+    try { adsk.writeFileSync("history.extract.json", JSON.stringify(data)); }
+    finally { document.close(false); }
+    adsk.log("exCAMple extracted " + features.length + " actual Fusion timeline items and " + Object.keys(library.meshes).length + " unique mesh states.");
+}
+run();
+`;
+
+module.exports = { script };

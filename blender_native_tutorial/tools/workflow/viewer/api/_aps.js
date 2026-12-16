@@ -1,0 +1,262 @@
+const API = 'https://developer.api.autodesk.com';
+const DA = API + '/da/us-east/v3';
+const MAX_UPLOAD_BYTES = 80 * 1024 * 1024;
+const recentStarts = new Map();
+
+function credentials() {
+  const clientId = process.env.APS_CLIENT_ID;
+  const clientSecret = process.env.APS_CLIENT_SECRET;
+  if (!clientId || !clientSecret) {
+    const error = new Error('Fusion Automation is not configured. Add APS_CLIENT_ID and APS_CLIENT_SECRET to Vercel.');
+    error.status = 503;
+    throw error;
+  }
+  return { clientId, clientSecret };
+}
+
+async function responseJson(response, label) {
+  const body = await response.text();
+  let parsed;
+  try { parsed = body ? JSON.parse(body) : {}; } catch { parsed = { detail: body.slice(0, 1000) }; }
+  if (!response.ok) {
+    const error = new Error(`${label} failed (${response.status})`);
+    error.status = response.status >= 500 ? 502 : response.status;
+    error.detail = parsed?.developerMessage || parsed?.message || parsed?.detail || parsed?.error || '';
+    throw error;
+  }
+  return parsed;
+}
+
+async function token() {
+  const { clientId, clientSecret } = credentials();
+  const credentials64 = Buffer.from(`${clientId}:${clientSecret}`).toString('base64');
+  const form = new URLSearchParams({
+    grant_type: 'client_credentials',
+    scope: 'code:all data:read data:write data:create bucket:create bucket:read bucket:update bucket:delete',
+  });
+  const response = await fetch(`${API}/authentication/v2/token`, {
+    method: 'POST',
+    headers: { Authorization: `Basic ${credentials64}`, 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: form,
+  });
+  const result = await responseJson(response, 'Autodesk OAuth');
+  if (!result.access_token) throw new Error('Autodesk OAuth returned no access token');
+  return { accessToken: result.access_token, clientId };
+}
+
+async function apsFetch(url, accessToken, init = {}, label = 'Autodesk API') {
+  const response = await fetch(url, {
+    ...init,
+    headers: { Authorization: `Bearer ${accessToken}`, ...(init.headers || {}) },
+  });
+  return responseJson(response, label);
+}
+
+function bucketKey(clientId) {
+  const suffix = clientId.toLowerCase().replace(/[^a-z0-9]/g, '').slice(-18);
+  return `excamplef3d${suffix || 'studio'}`;
+}
+
+async function ensureBucket(accessToken, key) {
+  const check = await fetch(`${API}/oss/v2/buckets/${encodeURIComponent(key)}/details`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (check.ok) return;
+  if (check.status !== 404) await responseJson(check, 'Check Autodesk temporary bucket');
+  const created = await fetch(`${API}/oss/v2/buckets`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ bucketKey: key, policyKey: 'transient' }),
+  });
+  if (created.status === 409) return;
+  await responseJson(created, 'Create Autodesk temporary bucket');
+}
+
+async function signedUrl(accessToken, key, objectKey, access, minutes = 10) {
+  return apsFetch(`${API}/oss/v2/buckets/${encodeURIComponent(key)}/objects/${encodeURIComponent(objectKey)}/signed?access=${access}`,
+    accessToken,
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ minutesExpiration: minutes, singleUse: access !== 'read' }) },
+    'Create temporary Autodesk file URL');
+}
+
+async function beginUpload(filename, bytes) {
+  validateUpload(filename, bytes);
+  const { accessToken, clientId } = await token();
+  const key = bucketKey(clientId);
+  await ensureBucket(accessToken, key);
+  const sessionId = crypto.randomUUID();
+  const objectKey = `input-${sessionId}.f3d`;
+  const upload = await apsFetch(`${API}/oss/v2/buckets/${encodeURIComponent(key)}/objects/${encodeURIComponent(objectKey)}/signeds3upload?minutesExpiration=10&useAcceleration=false`,
+    accessToken,
+    { method: 'GET' },
+    'Create temporary upload URL');
+  if (!upload.urls?.[0] || !upload.uploadKey) throw new Error('Autodesk did not return an upload URL.');
+  return { sessionId, objectKey, uploadUrl: upload.urls[0], uploadKey: upload.uploadKey, bucketKey: key };
+}
+
+function validateUpload(filename, bytes) {
+  if (!Number.isSafeInteger(bytes) || bytes < 1 || bytes > MAX_UPLOAD_BYTES) {
+    const error = new Error('F3D file must be between 1 byte and 80 MB.');
+    error.status = 413;
+    throw error;
+  }
+  if (typeof filename !== 'string' || !/\.f3d$/i.test(filename) || filename.length > 240) {
+    const error = new Error('Choose a Fusion .f3d archive.');
+    error.status = 400;
+    throw error;
+  }
+}
+
+function allowStart(ip) {
+  const now = Date.now(), key = String(ip || 'unknown').slice(0, 100), windowMs = 15 * 60 * 1000;
+  const recent = (recentStarts.get(key) || []).filter(time => now - time < windowMs);
+  if (recent.length >= 4) {
+    const error = new Error('Too many extraction requests from this connection. Try again in 15 minutes.');
+    error.status = 429;
+    throw error;
+  }
+  recent.push(now);
+  recentStarts.set(key, recent);
+  if (recentStarts.size > 2000) {
+    for (const [candidate, times] of recentStarts) {
+      if (!times.some(time => now - time < windowMs)) recentStarts.delete(candidate);
+    }
+  }
+}
+
+async function completeUploadAndSubmit({ sessionId, objectKey, uploadKey, bucketKey: suppliedBucket, sourceName }) {
+  if (!isUuid(sessionId) || objectKey !== `input-${sessionId}.f3d` || !/^[A-Za-z0-9_-]{8,300}$/.test(uploadKey || '')) {
+    const error = new Error('Invalid upload session.');
+    error.status = 400;
+    throw error;
+  }
+  const { accessToken, clientId } = await token();
+  const expectedBucket = bucketKey(clientId);
+  if (suppliedBucket !== expectedBucket) {
+    const error = new Error('Invalid upload bucket.');
+    error.status = 400;
+    throw error;
+  }
+  await apsFetch(`${API}/oss/v2/buckets/${encodeURIComponent(expectedBucket)}/objects/${encodeURIComponent(objectKey)}/signeds3upload`,
+    accessToken,
+    { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-ads-meta-Content-Type': 'application/octet-stream' }, body: JSON.stringify({ uploadKey }) },
+    'Complete temporary F3D upload');
+  const input = await signedUrl(accessToken, expectedBucket, objectKey, 'read', 60);
+  const outputKey = `output-${sessionId}.json`;
+  const output = await signedUrl(accessToken, expectedBucket, outputKey, 'write', 60);
+  const activity = await ensureActivity(accessToken, clientId);
+  const taskScript = require('./fusion-history-script').script;
+  const workItem = await apsFetch(`${DA}/workitems`, accessToken, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      activityId: activity,
+      limitProcessingTimeSec: 900,
+      arguments: {
+        InputFile: { url: input.signedUrl, verb: 'get', localName: 'source.f3d' },
+        OutputFile: { url: output.signedUrl, verb: 'put', localName: 'history.extract.json' },
+        TaskScript: taskScript,
+        TaskParameters: JSON.stringify({ sourceName: safeFilename(sourceName) || filenameSafeName(objectKey), outputName: 'history.extract.json' }),
+      },
+    }),
+  }, 'Submit Fusion history extraction');
+  if (!workItem.id) throw new Error('Autodesk accepted no work item ID.');
+  return { sessionId, workItemId: workItem.id, bucketKey: expectedBucket };
+}
+
+function filenameSafeName(key) { return key.slice(6); }
+
+async function ensureActivity(accessToken, clientId) {
+  const app = await apsFetch(`${DA}/forgeapps/me`, accessToken, {}, 'Read Autodesk app identity');
+  if (!app.nickname) {
+    const error = new Error('Set an APS nickname for this application before using Fusion Automation.');
+    error.status = 503;
+    throw error;
+  }
+  const prefix = app.nickname;
+  const unqualified = 'ExcadmpleF3dExtractor';
+  const route = `${DA}/activities/${encodeURIComponent(unqualified)}`;
+  let activity;
+  const current = await fetch(route, { headers: { Authorization: `Bearer ${accessToken}` } });
+  if (current.ok) activity = await responseJson(current, 'Read Fusion extractor activity');
+  else if (current.status === 404) {
+    try {
+      activity = await apsFetch(`${DA}/activities`, accessToken, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: unqualified,
+          description: 'Read-only extraction of real Fusion F3D timeline and intermediate geometry for exCAMple.',
+          engine: 'Autodesk.Fusion+Latest',
+          commandLine: [],
+          parameters: {
+            TaskScript: { verb: 'read', description: 'Fusion TypeScript extraction script', required: true },
+            TaskParameters: { verb: 'read', description: 'Extraction metadata', required: true },
+            InputFile: { verb: 'get', description: 'User-provided Fusion archive', required: true, localName: 'source.f3d' },
+            OutputFile: { verb: 'put', description: 'Timeline and geometry extraction', required: true, localName: 'history.extract.json' },
+          },
+          appbundles: [],
+          settings: {},
+        }),
+      }, 'Create Fusion extractor activity');
+    } catch (error) {
+      if (error.status !== 409) throw error;
+      activity = await apsFetch(route, accessToken, {}, 'Read Fusion extractor activity');
+    }
+  }
+  const version = activity.version || 1;
+  const alias = await fetch(`${route}/aliases/prod`, { headers: { Authorization: `Bearer ${accessToken}` } });
+  if (alias.status === 404) {
+    try {
+      await apsFetch(`${route}/aliases`, accessToken, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: 'prod', version }),
+      }, 'Publish Fusion extractor activity');
+    } catch (error) {
+      if (error.status !== 409) throw error;
+    }
+  } else if (alias.ok) await responseJson(alias, 'Read Fusion extractor alias');
+  else await responseJson(alias, 'Read Fusion extractor alias');
+  return `${prefix}.${unqualified}+prod`;
+}
+
+async function workItemStatus(workItemId, sessionId) {
+  if (!isUuid(sessionId) || typeof workItemId !== 'string' || !/^[A-Za-z0-9:._-]{8,160}$/.test(workItemId)) {
+    const error = new Error('Invalid Fusion work item reference.');
+    error.status = 400;
+    throw error;
+  }
+  const { accessToken, clientId } = await token();
+  const result = await apsFetch(`${DA}/workitems/${encodeURIComponent(workItemId)}`, accessToken, {}, 'Check Fusion extraction status');
+  const status = String(result.status || 'unknown').toLowerCase();
+  if (status !== 'success') return { status, progress: result.progress || null, reportUrl: result.reportUrl || null };
+  const key = bucketKey(clientId), outputKey = `output-${sessionId}.json`;
+  const output = await signedUrl(accessToken, key, outputKey, 'read', 10);
+  return { status: 'success', outputUrl: output.signedUrl };
+}
+
+async function cleanup(sessionId) {
+  if (!isUuid(sessionId)) {
+    const error = new Error('Invalid upload session.');
+    error.status = 400;
+    throw error;
+  }
+  const { accessToken, clientId } = await token();
+  const key = bucketKey(clientId);
+  const settled = await Promise.allSettled([
+    `input-${sessionId}.f3d`, `output-${sessionId}.json`,
+  ].map(objectKey => fetch(`${API}/oss/v2/buckets/${encodeURIComponent(key)}/objects/${encodeURIComponent(objectKey)}`, {
+    method: 'DELETE', headers: { Authorization: `Bearer ${accessToken}` },
+  }).then(async response => {
+    if (response.status === 404) return;
+    await responseJson(response, 'Delete temporary Autodesk object');
+  })));
+  const failed = settled.find(x => x.status === 'rejected');
+  if (failed) throw failed.reason;
+  return { deleted: true };
+}
+
+function isUuid(value) { return typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value); }
+function safeFilename(value) { return typeof value === 'string' && value.length <= 240 && /^[\w .()+-]+\.f3d$/i.test(value) ? value : ''; }
+
+module.exports = { beginUpload, completeUploadAndSubmit, workItemStatus, cleanup, allowStart, validateUpload, MAX_UPLOAD_BYTES };
