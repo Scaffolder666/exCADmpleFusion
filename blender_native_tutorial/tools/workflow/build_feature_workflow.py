@@ -1,6 +1,9 @@
 """P0-B: build and validate a FEATURE-BASED workflow of a STEP part (no AI).
 
-  python build_feature_workflow.py PART.step OUT_DIR --blender /path/to/blender [--mode constructed|imported]
+  python build_feature_workflow.py PART.step OUT_DIR --blender /path/to/blender [--mode constructed|imported|hybrid]
+
+--mode hybrid is the experimental entry point (revolve, then planar cuts and
+cylindrical holes); it is not part of the default pipeline.
 
 The P0-A counterpart is build_workflow.py (Boolean decomposition); this one
 uses feature_recon.py. Same outputs, same validation, so P1's make_tutorial.py
@@ -35,7 +38,10 @@ def build(step, out, mode):
     import cadquery as cq
     out.mkdir(parents=True, exist_ok=True)
     solids = len(cq.importers.importStep(str(step)).val().Solids())
-    lesson, solid, F, info = FR.recognise(str(step), mode)
+    if mode == 'hybrid':
+        lesson, solid, F, info = FR.recognise_hybrid(str(step))
+    else:
+        lesson, solid, F, info = FR.recognise(str(step), mode)
     source = {'name': step.name, 'sha256': W.file_sha256(step), 'solids': solids,
               'rebuilt_solid': 'largest' if solids > 1 else 'only'}
     wf = W.from_computed(lesson, source, generator(mode))
@@ -50,7 +56,7 @@ def main(argv=None):
     ap.add_argument('step', type=Path)
     ap.add_argument('out', type=Path)
     ap.add_argument('--blender', required=True)
-    ap.add_argument('--mode', choices=('constructed', 'imported'), default='constructed')
+    ap.add_argument('--mode', choices=('constructed', 'imported', 'hybrid'), default='constructed')
     ap.add_argument('--timeout', type=float, default=600)
     a = ap.parse_args(argv)
     wf, info = build(a.step, a.out, a.mode)

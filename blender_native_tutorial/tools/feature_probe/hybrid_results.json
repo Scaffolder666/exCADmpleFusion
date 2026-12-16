@@ -1,0 +1,405 @@
+{
+ "note": "Validation of the experimental hybrid recogniser (revolve + planar cuts + full-length cylinder cuts), opt-in via build_feature_workflow.py --mode hybrid. Kernel bench = hybrid_bench.py, one subprocess per part. Earlier results files are unchanged. Geometry not included.",
+ "near_revolve_9": {
+  "R_25168_05818e21_0003": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate"
+  },
+  "R_36920_08b32825_0000": {
+   "status": "rejected",
+   "reason": "hybrid candidate requires one solid"
+  },
+  "R_37619_ae810a8d_0004": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate"
+  },
+  "R_40705_5ff43505_0017": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate"
+  },
+  "R_43928_6ca53538_0022": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate"
+  },
+  "R_89527_b3bf425d_0004": {
+   "status": "kernel_candidate",
+   "reason": ""
+  },
+  "S_52890_2933fcec_2": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate"
+  },
+  "S_52890_7ae554d9_21": {
+   "status": "timeout",
+   "reason": ""
+  },
+  "S_56042_cb0d3907_2": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate"
+  }
+ },
+ "other_neither_exact_64": {
+  "R_136804_72e9823d_0000": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "additive features (revolve smaller than part)"
+  },
+  "R_139155_1a724258_0000": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "additive features (revolve smaller than part)"
+  },
+  "R_139391_fd077f5c_0000": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "revolve more than 25% larger than part"
+  },
+  "R_145985_e6210d7a_0000": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "additive features (revolve smaller than part)"
+  },
+  "R_41010_212b5129_0012": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "additive features (revolve smaller than part)"
+  },
+  "R_41737_b6724677_0000": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "additive features (revolve smaller than part)"
+  },
+  "R_41902_43d78d0f_0013": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "additive features (revolve smaller than part)"
+  },
+  "R_44399_86308373_0000": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "additive features (revolve smaller than part)"
+  },
+  "R_53216_2857e8ac_0004": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "additive features (revolve smaller than part)"
+  },
+  "R_55473_64d24a1b_0000": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "no revolve axis found"
+  },
+  "R_77782_3a7b7a3e_0000": {
+   "status": "rejected",
+   "reason": "hybrid candidate requires one solid",
+   "failure_stage": "multi-solid"
+  },
+  "R_82614_a8ef3280_0000": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "additive features (revolve smaller than part)"
+  },
+  "SP01_body": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "additive features (revolve smaller than part)"
+  },
+  "SP02_MG90_ldb_v2": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "additive features (revolve smaller than part)"
+  },
+  "SP03_thigh": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "additive features (revolve smaller than part)"
+  },
+  "SP04_foot": {
+   "status": "rejected",
+   "reason": "hybrid candidate requires one solid",
+   "failure_stage": "multi-solid"
+  },
+  "SP05_corno_9g_singolo": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "additive features (revolve smaller than part)"
+  },
+  "SP18_batteria": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "additive features (revolve smaller than part)"
+  },
+  "SP19_piano_micro_forato": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "additive features (revolve smaller than part)"
+  },
+  "S_115018_630111f5_23": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "additive features (revolve smaller than part)"
+  },
+  "S_135934_d2f6bb2e_30": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "no revolve axis found"
+  },
+  "S_136804_5d0ceaa5_1": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "additive features (revolve smaller than part)"
+  },
+  "S_20959_d4905d19_7": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "additive features (revolve smaller than part)"
+  },
+  "S_21232_dae006f4_14": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "additive features (revolve smaller than part)"
+  },
+  "S_23581_fc753ff8_2": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "additive features (revolve smaller than part)"
+  },
+  "S_25284_3364996e_0": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "revolve more than 25% larger than part"
+  },
+  "S_35149_f50fea8a_0": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "additive features (revolve smaller than part)"
+  },
+  "S_39640_1bef7c32_4": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "no revolve axis found"
+  },
+  "S_41010_212b5129_4": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "additive features (revolve smaller than part)"
+  },
+  "S_41303_bd1def52_6": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "additive features (revolve smaller than part)"
+  },
+  "S_45116_b6b50a43_0": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "section unusable (bent / branched / hollow / free-form)"
+  },
+  "S_48724_70685a9d_3": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "additive features (revolve smaller than part)"
+  },
+  "S_49218_e04c713b_62": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "no revolve axis found"
+  },
+  "S_49694_ffdd43fe_2": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "additive features (revolve smaller than part)"
+  },
+  "S_51602_42da13f0_16": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "additive features (revolve smaller than part)"
+  },
+  "S_52218_ea2d6bc8_2": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "additive features (revolve smaller than part)"
+  },
+  "S_52972_6e5a5ada_18": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "revolve more than 25% larger than part"
+  },
+  "S_63700_2159c085_0": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "no revolve axis found"
+  },
+  "S_68928_0d4e4a2e_14": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "additive features (revolve smaller than part)"
+  },
+  "S_75382_1b589ea9_3": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "additive features (revolve smaller than part)"
+  },
+  "S_82285_e7a738e7_3": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "revolve more than 25% larger than part"
+  },
+  "S_95434_e1d5affd_3": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "section unusable (bent / branched / hollow / free-form)"
+  },
+  "V01_block": {
+   "status": "rejected",
+   "reason": "hybrid candidate requires one solid",
+   "failure_stage": "multi-solid"
+  },
+  "V02_vergaser": {
+   "status": "rejected",
+   "reason": "hybrid candidate requires one solid",
+   "failure_stage": "multi-solid"
+  },
+  "V03_zylinderkopf": {
+   "status": "rejected",
+   "reason": "hybrid candidate requires one solid",
+   "failure_stage": "multi-solid"
+  },
+  "V04_zylinderkopf2": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "section unusable (bent / branched / hollow / free-form)"
+  },
+  "V07_kr_mmer1": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "section unusable (bent / branched / hollow / free-form)"
+  },
+  "V08_kr_mmer2": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "section unusable (bent / branched / hollow / free-form)"
+  },
+  "V09_Y_st_ck4": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "section unusable (bent / branched / hollow / free-form)"
+  },
+  "V10_kr_mmer5": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "section unusable (bent / branched / hollow / free-form)"
+  },
+  "V11_Y_st_ck2": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "section unusable (bent / branched / hollow / free-form)"
+  },
+  "V12_Y_st_ck": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "section unusable (bent / branched / hollow / free-form)"
+  },
+  "V13_kr_mmer4": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "section unusable (bent / branched / hollow / free-form)"
+  },
+  "V14_endrohr": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "section unusable (bent / branched / hollow / free-form)"
+  },
+  "V15_kr_mmer2_1": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "section unusable (bent / branched / hollow / free-form)"
+  },
+  "V16_Y_st_ck3": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "section unusable (bent / branched / hollow / free-form)"
+  },
+  "V18_rotor": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "section unusable (bent / branched / hollow / free-form)"
+  },
+  "V20_kolben": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "section unusable (bent / branched / hollow / free-form)"
+  },
+  "V22_kurbelwelle": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "additive features (revolve smaller than part)"
+  },
+  "V23_pleuel": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "additive features (revolve smaller than part)"
+  },
+  "V24_ventil": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "section unusable (bent / branched / hollow / free-form)"
+  },
+  "V28_Stirnzahnrad2": {
+   "status": "timeout",
+   "reason": "",
+   "failure_stage": "timeout"
+  },
+  "V34_Kegelrad1": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "additive features (revolve smaller than part)"
+  },
+  "V40_Kurvenscheibe": {
+   "status": "rejected",
+   "reason": "no validated revolve plus planar-cut candidate",
+   "failure_stage": "no revolve axis found"
+  }
+ },
+ "failure_stage_counts_64": {
+  "additive features (revolve smaller than part)": 32,
+  "revolve more than 25% larger than part": 4,
+  "no revolve axis found": 6,
+  "multi-solid": 5,
+  "section unusable (bent / branched / hollow / free-form)": 16,
+  "timeout": 1
+ },
+ "blender_validated": {
+  "R_89527_b3bf425d_0004": {
+   "operations": 15,
+   "grade": "exact",
+   "deviation_max_pct": 0.02,
+   "volume_error_pct": -0.09,
+   "note": "already exact by P0-A, so no gain in combined coverage"
+  },
+  "synthetic/flat": {
+   "operations": 12,
+   "grade": "exact"
+  },
+  "synthetic/double_d": {
+   "operations": 13,
+   "grade": "exact"
+  },
+  "synthetic/flange_holes": {
+   "operations": 25,
+   "grade": "exact",
+   "note": "before the cutter-padding fix: wrong, dev 4.1-4.9%, 16 non-manifold edges"
+  },
+  "synthetic/flange_holes_flat": {
+   "operations": 26,
+   "grade": "exact"
+  }
+ },
+ "coverage": {
+  "either_exact_before": "60/132",
+  "either_exact_after": "60/132",
+  "p0b_exact_before": "51/132",
+  "p0b_exact_after_with_hybrid": "52/132",
+  "v8_either_exact": "6/28",
+  "spider_either_exact": "0/7"
+ }
+}

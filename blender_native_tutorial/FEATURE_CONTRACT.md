@@ -1023,3 +1023,41 @@ Known limitations:
 - Full turns only. Partial revolves (bent pipes) and revolves with extra features (flats, cross holes, keyways: 9 parts within 5 % of a revolve) are not handled; they need Hybrid.
 - The volume test uses the first three axes. A part whose axis comes only from small faces may be missed.
 - Thin tubes: the sampled IoU is 0.98–0.99 although the surface deviation is ≤ 0.05 %.
+
+## Change report: Validation of experimental Hybrid reconstruction and multi-part placement (2026-12-16)
+
+Request (user): validate another contributor's Hybrid (revolve + planar cuts + cylinder holes) and multi-part commits without assuming they are right and without re-implementing them. Fix small compatibility problems; record structural ones.
+
+Target feature IDs:
+- F04 P0-B generator: experimental Hybrid path only (`recognise_hybrid_planar`), opt-in.
+
+Protected neighboring features:
+- Default pipeline: Extrude and Revolve recognition are unchanged; Hybrid is not called unless `--mode hybrid` is given.
+- P0-A v14, P1 content, the player and learner autonomy (F17): no changes.
+- No teaching rule changed, so `step_worker.py` and GenerationPromptTests are unchanged.
+
+Files changed:
+- `generation/feature_recon.py` (Hybrid only):
+  - a cut that leaves nothing is skipped instead of discarding the candidate;
+  - hole length from the cylinder face's parameter range;
+  - hole cutters get 0.1 % overshoot first (a flush cutter left skins and non-manifold edges in Blender).
+- `tools/workflow/build_feature_workflow.py`: opt-in `--mode hybrid`.
+- `tools/decompose_bench/multipart_plan.py`: identity rotation for P0-A frames.
+- `tools/feature_probe/test_hybrid_planar.py`: 7 new tests (2 strict xfail for a structural limit).
+- `tools/feature_probe/HYBRID_VALIDATION.md`, `hybrid_results.json` (names and numbers only).
+
+Regression tests run / outcomes:
+- `python3 -m pytest -q puree_ui tests/test_native_tutorial.py`: 284 passed, 9 skipped, 5 failed (the same pre-existing failures).
+- `test_hybrid_planar.py`: 9 passed, 2 xfailed.
+- Default pipeline, 4 held-out parts (2 segment, 2 revolve): same operations and grades as stored.
+- Hybrid kernel bench: 9 near-revolve parts → 1 candidate (R_89527, exact in Blender, already exact by P0-A); other 64 → 0 candidates. Combined exact coverage stays 60 / 132.
+- GUI: Hybrid lessons double-D (13 turns), flange holes + flat (26), R_89527 (15) PASS; V21 and S_51018 revolves PASS; the 4 P0-B and 5 P1 tutorials PASS, 0 tracebacks.
+- Multi-part: V8 assembly regenerated identical; 212 / 212 placed solids match world solids (≤ 0.0008 mm). One-scene V8 rebuild: 46 instances from 7 meshes, 155 parts unresolved; ≤ 0.454 % surface deviation.
+
+Desktop checks remaining:
+- A person doing Bisect and Cylinder + Intersect (Boolean) in a Hybrid lesson on a real screen.
+
+Known limitations (structural, not fixed):
+- Section is taken from the finished part, so a hole through the axis blocks recognition.
+- Subtractive only; infinite planes and through holes only; one solid; 8 section angles; ±25 % excess.
+- The Hybrid bench is kernel-only.

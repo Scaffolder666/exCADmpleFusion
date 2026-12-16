@@ -1,7 +1,9 @@
 """Generate a scene placement plan, not an inferred original feature history.
 
 Usage: python multipart_plan.py assembly.json LESSON_DIR output.json
-LESSON_DIR contains <part>.json computed lessons with source_scale.
+LESSON_DIR contains <part>.json computed lessons or workflow.json files with
+a full source_scale (center_mm, mm_per_unit and, for P0-B, rotation_rows);
+compiled.json keeps only mm_per_unit and cannot be used.
 """
 import argparse
 import json
@@ -13,7 +15,8 @@ def placement(source_scale, occurrence, mm_per_unit=1.0):
     """Map normalized lesson vertices to common scene coordinates."""
     if mm_per_unit <= 0:
         raise ValueError("scene scale must be positive")
-    R = np.asarray(source_scale["rotation_rows"], dtype=float)
+    # P0-A (decompose.py) frames are never rotated and record no rotation.
+    R = np.asarray(source_scale.get("rotation_rows", np.eye(3)), dtype=float)
     c = np.asarray(source_scale["center_mm"], dtype=float)
     scale = float(source_scale["mm_per_unit"])
     if scale <= 0 or R.shape != (3, 3) or not np.allclose(R @ R.T, np.eye(3), atol=1e-5):

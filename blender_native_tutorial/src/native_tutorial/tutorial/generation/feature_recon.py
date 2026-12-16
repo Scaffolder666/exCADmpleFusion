@@ -755,6 +755,24 @@ def reference_mesh(solid, F, tol=.05):
     return {'vertices': [F.P((v.x, v.y, v.z)) for v in vs], 'faces': [list(t) for t in ts]}
 
 
+def _kept(op):
+    """Result of one Boolean trial, or None when it leaves nothing (a cut
+    on the wrong side of a cap removes the whole body; OpenCascade then
+    returns an empty shape that any later Boolean rejects)."""
+    try:
+        r = op()
+    except (ValueError, RuntimeError):
+        return None
+    return r if r.Solids() and r.Volume() > 0 else None
+
+
+def _common_volume(a, b):
+    try:
+        return a.intersect(b).Volume()
+    except (ValueError, RuntimeError):
+        return 0.0
+
+
 # Experimental hybrid candidate: full revolve followed by planar cuts.
 # Deliberately opt-in until kernel and Blender regression tests are run.
 def recognise_hybrid_planar(path, allow_holes=False):
@@ -808,11 +826,13 @@ def recognise_hybrid_planar(path, allow_holes=False):
             cy = surf.Cylinder()
             axis = _v(cy.Axis().Direction())
             origin = _v(cy.Axis().Location())
-            pts = np.array([v.Center().toTuple() for v in f.Vertices()])
-            if len(pts) < 2:
-                continue
-            heights = (pts - origin) @ axis
-            lo, hi = float(heights.min()), float(heights.max())
+            # The face's own extent along the axis: on a cylinder the V
+            # parameter is the height from the axis location. (Its corner
+            # points are not enough: a hole across a round shaft has its
+            # seam corners short of the deepest points.)
+            from OCP.BRepTools import BRepTools
+            _, _, lo, hi = BRepTools.UVBounds_s(f.wrapped)
+            lo, hi = float(lo), float(hi)
             if hi - lo < 1e-6 * span:
                 continue
             holes.append((origin, axis, cy.Radius(), lo, hi))
@@ -855,28 +875,36 @@ def recognise_hybrid_planar(path, allow_holes=False):
                             gp_Pln(point(p), direction(outward))).Face()
                         half = cq.Shape.cast(BRepPrimAPI_MakeHalfSpace(
                             boundary, point(p - outward * span)).Solid())
-                        candidate = body.intersect(half)
+                        candidate = _kept(lambda: body.intersect(half))
+                        if candidate is None:
+                            continue
                         removed = body.Volume() - candidate.Volume()
                         if removed <= tol * .01:
                             continue
-                        if V - candidate.intersect(solid).Volume() > tol:
+                        if V - _common_volume(candidate, solid) > tol:
                             continue
                         body = candidate
                         cuts.append((p, outward))
                         break
                 drilled = []
                 for origin, axis, radius, lo, hi in holes:
-                    # Extend only a tiny amount; kernel containment rejects
-                    # cutters that would destroy a blind-hole floor.
-                    for pad in (0., 1e-5 * span):
-                        start = origin + axis * (lo - pad)
-                        depth = hi - lo + 2 * pad
+                    # A cutter flush with the part's faces is fine in the
+                    # kernel but leaves thin skins in Blender's Boolean
+                    # (validation 2026-12-16), so first let it stick out at
+                    # both ends, then at one; kernel containment rejects an
+                    # end that would bite into a blind-hole floor.
+                    p = 1e-3 * span
+                    for pad_lo, pad_hi in ((p, p), (p, 0.), (0., p), (0., 0.)):
+                        start = origin + axis * (lo - pad_lo)
+                        depth = hi - lo + pad_lo + pad_hi
                         tool = cq.Solid.makeCylinder(radius, depth,
                             cq.Vector(*map(float, start)), cq.Vector(*map(float, axis)))
-                        candidate = body.cut(tool)
+                        candidate = _kept(lambda: body.cut(tool))
+                        if candidate is None:
+                            continue
                         if body.Volume() - candidate.Volume() <= tol * .01:
                             continue
-                        if V - candidate.intersect(solid).Volume() > tol:
+                        if V - _common_volume(candidate, solid) > tol:
                             continue
                         body = candidate
                         drilled.append((start + axis * depth / 2, axis, radius, depth))
