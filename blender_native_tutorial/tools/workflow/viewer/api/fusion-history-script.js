@@ -1,7 +1,8 @@
 // Executed by Autodesk's hosted Fusion engine. This reads a disposable
 // imported copy and never saves or changes the uploaded source archive.
 const script = String.raw`
-import { adsk } from "@adsk/fas";
+import { adsk } from "@adsk/fusion/automation";
+import { writeFileSync } from "fs";
 
 function items(collection) {
   const out = [];
@@ -27,8 +28,8 @@ function meshSnapshot(design, library) {
       const calculator = body.meshManager.createMeshCalculator();
       calculator.setQuality(1);
       const mesh = calculator.calculate();
-      const coordinates = Array.from(mesh.nodeCoordinatesAsDouble);
-      const indices = Array.from(mesh.nodeIndices);
+      const coordinates = Array.from(mesh.nodeCoordinatesAsDouble) as number[];
+      const indices = Array.from(mesh.nodeIndices) as number[];
       const vertices = [];
       for (let i = 0; i + 2 < coordinates.length; i += 3) {
         vertices.push([+((coordinates[i] || 0) * 10).toFixed(4),
@@ -98,7 +99,7 @@ function run() {
   const document = app.importManager.importToNewDocument(importOptions);
   if (!document) throw new Error("Fusion did not import the uploaded .f3d archive.");
   const designProduct = document.products.itemByProductType("DesignProductType");
-  const design = adsk.fusion.Design.cast(designProduct);
+  const design = designProduct as adsk.fusion.Design;
   if (!design) throw new Error("The imported archive does not expose a Fusion Design.");
   const timeline = design.timeline, original = timeline.markerPosition;
   const features = [], library = { meshes: {}, _keys: {} };
@@ -106,7 +107,7 @@ function run() {
   try {
     for (let i = 0; i < timeline.count; i++) {
       const item = timeline.item(i);
-      const record = { index: i, name: safe(() => item.name, ""), kind: "", component: "", suppressed: false,
+      const record: any = { index: i, name: safe(() => item.name, ""), kind: "", component: "", suppressed: false,
         parameters: params[i] || [], inputs: { sketches: [], features: [], unresolved: "Fusion API input-reference extraction not available for this item." },
         sketch: [], state: [] };
       try {
@@ -140,7 +141,7 @@ function run() {
       extracted_at: new Date().toISOString(), extraction: "Autodesk Fusion Automation API" },
     component_tree: componentTree(design), meshes: library.meshes, features,
     final_state: finalState.meshes, final_mesh_errors: finalState.errors };
-    try { adsk.writeFileSync("history.extract.json", JSON.stringify(data)); }
+    try { writeFileSync("history.extract.json", JSON.stringify(data), "utf8"); }
     finally { document.close(false); }
     adsk.log("exCAMple extracted " + features.length + " actual Fusion timeline items and " + Object.keys(library.meshes).length + " unique mesh states.");
 }
