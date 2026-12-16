@@ -395,7 +395,7 @@ function loadViewerPackage(d){
 }
 const studio=document.createElement('div');
 studio.style.cssText='display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:var(--panel);border:1px solid var(--line);border-radius:8px';
-studio.innerHTML='<label class="blue" style="cursor:pointer">Open draft<input id="studioPackage" type="file" accept=".json" hidden></label><label class="blue" style="cursor:pointer">Upload F3D<input id="studioF3d" type="file" accept=".f3d" hidden></label><label class="blue" style="cursor:pointer">Capture geometry (optional)<input id="studioFull" type="file" accept=".f3d" hidden></label><label hidden class="blue" style="cursor:pointer">Quick model check (local)<input id="studioInspect" type="file" accept=".f3d" hidden></label><button class="blue" id="resumeStudioJob" hidden>Resume extraction</button><button class="blue" id="exportNote" hidden>Save authoring draft</button><button class="blue" id="restoreDraft" hidden>Restore last draft</button><div id="studioReadiness" hidden style="flex-basis:100%;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--panel)"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><strong id="readinessTitle">Model readiness</strong><span id="readinessBadge" style="font-size:12px;font-weight:700"></span></div><div id="readinessRows" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-top:10px"></div><small id="readinessNote" style="display:block;margin-top:10px;color:var(--mute)"></small></div><div id="studioProgress" hidden><div class="progress-head"><strong id="progressStage"></strong><span id="progressElapsed"></span></div><div class="progress-track" role="progressbar" aria-label="Authoring preparation" id="progressTrack"><div id="progressFill"></div></div><div class="progress-labels"><span>Upload</span><span>Fusion extraction</span><span>Download</span><span>Draft</span></div><small id="progressDetail"></small></div><span id="studioStatus" role="status" style="font-size:12px;color:var(--mute)">Upload a Fusion model to prepare its authoring workspace.</span><details id="studioDetails" hidden><summary>Technical extraction report</summary><pre id="studioReport" style="white-space:pre-wrap;max-height:220px;overflow:auto"></pre></details>';
+studio.innerHTML='<label class="blue" style="cursor:pointer">Open draft<input id="studioPackage" type="file" accept=".json" hidden></label><label class="blue" style="cursor:pointer">Generate Note from F3D<input id="studioF3d" type="file" accept=".f3d" hidden></label><label hidden class="blue" style="cursor:pointer">Quick model check (local)<input id="studioInspect" type="file" accept=".f3d" hidden></label><button class="blue" id="resumeStudioJob" hidden>Resume extraction</button><button class="blue" id="exportNote" hidden>Save authoring draft</button><button class="blue" id="restoreDraft" hidden>Restore last draft</button><div id="studioReadiness" hidden style="flex-basis:100%;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--panel)"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><strong id="readinessTitle">Model readiness</strong><span id="readinessBadge" style="font-size:12px;font-weight:700"></span></div><div id="readinessRows" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-top:10px"></div><small id="readinessNote" style="display:block;margin-top:10px;color:var(--mute)"></small></div><div id="studioProgress" hidden><div class="progress-head"><strong id="progressStage"></strong><span id="progressElapsed"></span></div><div class="progress-track" role="progressbar" aria-label="Authoring preparation" id="progressTrack"><div id="progressFill"></div></div><div class="progress-labels"><span>Upload</span><span>Fusion extraction</span><span>Download</span><span>Draft</span></div><small id="progressDetail"></small></div><span id="studioStatus" role="status" style="font-size:12px;color:var(--mute)">Upload a Fusion model to prepare its authoring workspace.</span><details id="studioDetails" hidden><summary>Technical extraction report</summary><pre id="studioReport" style="white-space:pre-wrap;max-height:220px;overflow:auto"></pre></details>';
 document.querySelector('.app').prepend(studio);
 function renderReadiness(title,badge,rows,note,tone='warn'){
   const panel=$('studioReadiness'), colors={pass:'#16794b',warn:'#9a6700',fail:'#b42318',pending:'#52606d'}, bg={pass:'#eaf7ef',warn:'#fff7df',fail:'#fff0ef',pending:'#f2f4f7'};
@@ -692,7 +692,7 @@ async function resumeStudioExtraction(job){
     if(terminal){saveStudioJob(null);try{await apiPost({action:'cleanup',sessionId:job.sessionId})}catch{}}
   }finally{setStudioBusy(false)}
 }
-async function generateNote(file,mode='history'){
+async function generateNote(file,mode='full'){
   if(studioBusy)return;
   if(pendingStudioJob){$('studioStatus').textContent='An extraction is retained. Resume it before starting another upload.';return;}
   const startedAt=Date.now();let stage='Validate F3D',session=null,submitted=false;
@@ -727,11 +727,11 @@ $('exportNote').onclick=()=>{if(!currentHistoryExtract)return;const draft={...cu
 $('studioF3d').onchange=async e=>{
   try{
     const f=e.target.files[0];if(!f)return;
-    generateNote(f);return;
+    generateNote(f,'full');return;
   }catch(err){$('studioStatus').textContent=err.message}
   finally{e.target.value=''}
 };
-$('studioFull').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)await generateNote(f,'full')};
+
 $('studioInspect').onchange=async e=>{
   try{
     const f=e.target.files[0];if(!f)return;
