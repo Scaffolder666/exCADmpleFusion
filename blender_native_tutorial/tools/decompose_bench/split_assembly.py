@@ -45,7 +45,17 @@ def name_of(label):
     return attr.Get().ToExtString() if label.FindAttribute(TDataStd_Name.GetID_s(), attr) else 'part'
 
 
-def parts(tool):
+def label_key(label):
+    tags = []
+    while not label.IsNull():
+        tags.append(str(label.Tag()))
+        if label.IsRoot():
+            break
+        label = label.Father()
+    return ':'.join(reversed(tags))
+
+
+def parts(tool, with_ids=False):
     """Yield (name, shape, copies) for each simple (non-assembly) part definition."""
     uses = Counter()
     free = TDF_LabelSequence()
@@ -60,14 +70,57 @@ def parts(tool):
                 tool.GetReferredShape_s(comps.Value(i), ref)
                 walk(ref)
         else:
-            uses[label.Tag()] += 1
-            seen.setdefault(label.Tag(), label)
+            uses[label_key(label)] += 1
+            seen.setdefault(label_key(label), label)
 
     seen = {}
     for i in range(1, free.Length() + 1):
         walk(free.Value(i))
     for tag, label in seen.items():
-        yield name_of(label), tool.GetShape_s(label), uses[tag]
+        row = (name_of(label), tool.GetShape_s(label), uses[tag])
+        yield (*row, tag) if with_ids else row
+
+
+def assembly_manifest(tool, definitions):
+    """Preserve occurrence paths and accumulated parent-to-world transforms."""
+    from OCP.TopLoc import TopLoc_Location
+    roots = TDF_LabelSequence()
+    tool.GetFreeShapes(roots)
+    nodes = []
+
+    def walk(label, occurrence, parent, world, local, path, ancestors):
+        key = label_key(label)
+        if key in ancestors:
+            raise ValueError('cyclic STEP product structure')
+        is_assembly = tool.IsAssembly_s(label)
+        def matrix(location):
+            t = location.Transformation()
+            return [[t.Value(i, j) for j in range(1, 5)]
+                    for i in range(1, 4)] + [[0., 0., 0., 1.]]
+        nodes.append({'id': path, 'parent': parent, 'instance': name_of(occurrence),
+                      'product': name_of(label), 'definition_id': key,
+                      'kind': 'assembly' if is_assembly else 'part',
+                      'part': definitions.get(key), 'local_from_definition_mm': matrix(local),
+                      'world_from_definition_mm': matrix(world)})
+        if is_assembly:
+            comps = TDF_LabelSequence()
+            tool.GetComponents_s(label, comps, False)
+            for i in range(1, comps.Length() + 1):
+                c = comps.Value(i)
+                ref = TDF_Label()
+                if not tool.GetReferredShape_s(c, ref):
+                    raise ValueError('unresolved STEP component')
+                loc = tool.GetLocation_s(c)
+                walk(ref, c, path, world.Multiplied(loc), loc,
+                     f'{path}/{i}', ancestors | {key})
+
+    for i in range(1, roots.Length() + 1):
+        root = roots.Value(i)
+        identity = TopLoc_Location()
+        walk(root, root, None, identity, identity, str(i), set())
+    return {'format': 'excadmple.assembly.v1', 'units': 'mm',
+            'matrix_convention': 'row-major, column vectors',
+            'definitions': definitions, 'nodes': nodes}
 
 
 def main(argv=None):
@@ -79,7 +132,9 @@ def main(argv=None):
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     meta, used = [], Counter()
-    for k, (name, shape, copies) in enumerate(parts(read(a.assembly)), 1):
+    tool = read(a.assembly)
+    definitions = {}
+    for k, (name, shape, copies, key) in enumerate(parts(tool, with_ids=True), 1):
         solids = []
         ex = TopExp_Explorer(shape, TopAbs_SOLID)
         while ex.More():
@@ -91,6 +146,7 @@ def main(argv=None):
         safe = re.sub(r'[^A-Za-z0-9]+', '_', name).strip('_') or 'part'
         used[safe] += 1
         stem = f'{a.prefix}{k:02d}_{safe}' + (f'_{used[safe]}' if used[safe] > 1 else '')
+        definitions[key] = stem
         body = solids[0] if len(solids) == 1 else cq.Compound.makeCompound(solids)
         cq.exporters.export(cq.Workplane().add(body), str(out / f'{stem}.step'))
         b = body.BoundingBox()
@@ -102,6 +158,7 @@ def main(argv=None):
                      'valid': bool(BRepCheck_Analyzer(body.wrapped).IsValid())})
         print(stem, meta[-1]['description'], meta[-1]['face_types'], 'valid' if meta[-1]['valid'] else 'INVALID', flush=True)
     (out / 'parts.json').write_text(json.dumps(meta, indent=1), encoding='utf8')
+    (out / 'assembly.json').write_text(json.dumps(assembly_manifest(tool, definitions), indent=2), encoding='utf8')
 
 
 if __name__ == '__main__':
