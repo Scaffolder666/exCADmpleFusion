@@ -391,12 +391,31 @@ $('studioF3d').onchange=async e=>{
       if(p+46>b.length||v.getUint32(p,true)!==0x02014b50)throw new Error('Unsupported ZIP directory.');
       const n=v.getUint16(p+28,true),x=v.getUint16(p+30,true),c=v.getUint16(p+32,true);
       if(p+46+n+x+c>b.length)throw new Error('Truncated ZIP directory.');
-      entries.push({name:new TextDecoder().decode(b.subarray(p+46,p+46+n)),bytes:v.getUint32(p+24,true)});
+      entries.push({name:new TextDecoder().decode(b.subarray(p+46,p+46+n)),bytes:v.getUint32(p+24,true),compressed:v.getUint32(p+20,true),method:v.getUint16(p+10,true),offset:v.getUint32(p+42,true),flags:v.getUint16(p+8,true)});
       p+=46+n+x+c;
     }
+    const streams=entries.filter(e=>/\/Design[^/]*\/(BulkStream|MetaStream)\.dat$/i.test(e.name));
+    const markers={};
+    for(const e of streams){
+      if(e.bytes>64*1024*1024||e.flags&1)throw new Error('Unsupported design stream size or encryption.');
+      const q=e.offset;
+      if(q+30>b.length||v.getUint32(q,true)!==0x04034b50)throw new Error('Invalid local ZIP header.');
+      const start=q+30+v.getUint16(q+26,true)+v.getUint16(q+28,true);
+      if(start+e.compressed>b.length)throw new Error('Truncated stream.');
+      let raw=b.subarray(start,start+e.compressed);
+      if(e.method===8){
+        const reader=new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+        const chunks=[];let total=0;
+        try{while(true){const {done,value}=await reader.read();if(done)break;total+=value.length;if(total>e.bytes||total>64*1024*1024)throw new Error('Stream exceeds declared size.');chunks.push(value)}}finally{await reader.cancel()}
+        raw=new Uint8Array(total);let pos=0;for(const c of chunks){raw.set(c,pos);pos+=c.length}
+      }else if(e.method!==0)throw new Error('Unsupported compression.');
+      if(raw.length!==e.bytes)throw new Error('Stream size mismatch.');
+      const counts={};for(const m of new TextDecoder().decode(raw).matchAll(/Dc[A-Za-z0-9]+MetaType/g))counts[m[0]]=(counts[m[0]]||0)+1;
+      markers[e.name]=counts;
+    }
     $('studioDetails').hidden=false;
-    $('studioReport').textContent=JSON.stringify({file:f.name,bytes:f.size,archive_entries:entries,history_status:'not extracted; requires supported history provider'},null,2);
-    $('studioStatus').textContent='F3D inspected locally. Timeline extraction is not implemented yet.';
+    $('studioReport').textContent=JSON.stringify({format:'excample.f3d-inspection.v1',file:f.name,bytes:f.size,archive_entries:entries.map(({name,bytes})=>({name,bytes})),type_marker_occurrences:markers,history_status:'binary evidence only; not timeline or feature counts',next:'Obtain authoritative timeline and feature parameters from a Fusion history provider.'},null,2);
+    $('studioStatus').textContent='F3D design streams inspected locally. Feature markers are not a reconstructed timeline.';
   }catch(err){$('studioStatus').textContent=err.message}
   finally{e.target.value=''}
 };
