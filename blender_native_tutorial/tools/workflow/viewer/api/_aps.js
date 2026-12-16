@@ -214,10 +214,8 @@ async function ensureActivity(accessToken, clientId) {
   const prefix = await ensureNickname(accessToken, clientId);
   const unqualified = 'ExcadmpleF3dExtractor';
   const route = `${DA}/activities/${encodeURIComponent(unqualified)}`;
-  let activity;
-  const current = await fetch(route, { headers: { Authorization: `Bearer ${accessToken}` } });
-  if (current.ok) activity = await responseJson(current, 'Read Fusion extractor activity');
-  else if (current.status === 404) {
+  let activity = await findActivity(accessToken, prefix, unqualified);
+  if (!activity) {
     try {
       activity = await apsFetch(`${DA}/activities`, accessToken, {
         method: 'POST',
@@ -239,10 +237,11 @@ async function ensureActivity(accessToken, clientId) {
       }, 'Create Fusion extractor activity');
     } catch (error) {
       if (error.status !== 409) throw error;
-      activity = await apsFetch(route, accessToken, {}, 'Read Fusion extractor activity');
+      activity = await findActivity(accessToken, prefix, unqualified);
+      if (!activity) throw new Error('Fusion extractor activity exists but could not be read.');
     }
   }
-  const version = activity.version || 1;
+  const version = Number(activity.version) || 1;
   const alias = await fetch(`${route}/aliases/prod`, { headers: { Authorization: `Bearer ${accessToken}` } });
   if (alias.status === 404) {
     try {
@@ -256,6 +255,19 @@ async function ensureActivity(accessToken, clientId) {
   } else if (alias.ok) await responseJson(alias, 'Read Fusion extractor alias');
   else await responseJson(alias, 'Read Fusion extractor alias');
   return `${prefix}.${unqualified}+prod`;
+}
+
+async function findActivity(accessToken, owner, name) {
+  const listing = await apsFetch(`${DA}/activities`, accessToken, {}, 'List Fusion automation activities');
+  const stem = `${owner}.${name}+`;
+  const ids = (Array.isArray(listing.data) ? listing.data : [])
+    .filter(id => typeof id === 'string' && id.startsWith(stem));
+  if (!ids.length) return null;
+
+  // Activity detail GETs require a qualified ID (owner.name+alias/version).
+  const qualified = ids.find(id => id === `${stem}prod`) ||
+    ids.find(id => /^\d+$/.test(id.slice(stem.length))) || ids[0];
+  return apsFetch(`${DA}/activities/${encodeURIComponent(qualified)}`, accessToken, {}, 'Read Fusion extractor activity');
 }
 
 async function workItemStatus(workItemId, sessionId) {
@@ -312,4 +324,4 @@ function validateUploadSession({ sessionId, objectKey, uploadKey }) {
 }
 function safeFilename(value) { return typeof value === 'string' && value.length <= 240 && /^[\w .()+-]+\.f3d$/i.test(value) ? value : ''; }
 
-module.exports = { beginUpload, completeUploadAndSubmit, workItemStatus, cleanup, allowStart, validateUpload, validateUploadSession, ensureNickname, MAX_UPLOAD_BYTES };
+module.exports = { beginUpload, completeUploadAndSubmit, workItemStatus, cleanup, allowStart, validateUpload, validateUploadSession, ensureNickname, ensureActivity, MAX_UPLOAD_BYTES };
