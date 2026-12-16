@@ -1,0 +1,1449 @@
+{
+ "note": "P0-B stage 2 (full Revolve, built with Spin), tried only after Extrude fails, on the same 132 held-out parts (2026-12-16). Scan of all 132 with the stage-2 recogniser; Blender validation of the 19 parts recognised as revolves. Geometry not included.",
+ "scan": [
+  {
+   "part": "R_102293_5d04e48d_0000.step",
+   "status": "recognised",
+   "recogniser": "trace",
+   "ops": 29,
+   "edges": 16,
+   "kinds": {
+    "line": 10,
+    "arc": 6,
+    "other": 0
+   }
+  },
+  {
+   "part": "R_109761_213822a2_0000.step",
+   "status": "recognised",
+   "recogniser": "segment",
+   "ops": 4,
+   "edges": 1,
+   "kinds": {
+    "line": 0,
+    "arc": 1,
+    "other": 0
+   }
+  },
+  {
+   "part": "R_116762_7f2aee8d_0000.step",
+   "status": "rejected",
+   "reason": "section with holes: not in stage 1; revolve: not a full revolve: the section has 2 separate pieces"
+  },
+  {
+   "part": "R_136804_72e9823d_0000.step",
+   "status": "rejected",
+   "reason": "stepped extrude (3 slabs): not in stage 1; revolve: not a full revolve: turning the section does not give the part back (78 % differs)"
+  },
+  {
+   "part": "R_137189_cdfeb18a_0000.step",
+   "status": "recognised",
+   "recogniser": "segment",
+   "ops": 4,
+   "edges": 1,
+   "kinds": {
+    "line": 0,
+    "arc": 1,
+    "other": 0
+   }
+  },
+  {
+   "part": "R_139155_1a724258_0000.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: turning the section does not give the part back (99 % differs)"
+  },
+  {
+   "part": "R_139391_fd077f5c_0000.step",
+   "status": "rejected",
+   "reason": "section with holes: not in stage 1; revolve: not a full revolve: the section has 2 separate pieces"
+  },
+  {
+   "part": "R_142074_34e02b6d_0000.step",
+   "status": "recognised",
+   "recogniser": "polygon",
+   "ops": 3,
+   "edges": 4,
+   "kinds": {
+    "line": 4,
+    "arc": 0,
+    "other": 0
+   }
+  },
+  {
+   "part": "R_143293_fc5b0ff7_0025.step",
+   "status": "recognised",
+   "recogniser": "revolve",
+   "ops": 13,
+   "edges": 4,
+   "kinds": {
+    "line": 4,
+    "arc": 0,
+    "other": 0
+   }
+  },
+  {
+   "part": "R_145985_e6210d7a_0000.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: the section has 2 separate pieces"
+  },
+  {
+   "part": "R_148051_a453e5db_0000.step",
+   "status": "recognised",
+   "recogniser": "revolve",
+   "ops": 13,
+   "edges": 4,
+   "kinds": {
+    "line": 4,
+    "arc": 0,
+    "other": 0
+   }
+  },
+  {
+   "part": "R_21822_7d3db422_0007.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: the section has 3 separate pieces"
+  },
+  {
+   "part": "R_25168_05818e21_0003.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: turning the section does not give the part back (0.92 % differs)"
+  },
+  {
+   "part": "R_26566_3009b7a9_0001.step",
+   "status": "recognised",
+   "recogniser": "segment",
+   "ops": 4,
+   "edges": 1,
+   "kinds": {
+    "line": 0,
+    "arc": 1,
+    "other": 0
+   }
+  },
+  {
+   "part": "R_30384_95e72fc2_0000.step",
+   "status": "recognised",
+   "recogniser": "trace",
+   "ops": 10,
+   "edges": 6,
+   "kinds": {
+    "line": 1,
+    "arc": 5,
+    "other": 0
+   }
+  },
+  {
+   "part": "R_31277_b1263495_0005.step",
+   "status": "rejected",
+   "reason": "section with holes: not in stage 1; revolve: not a full revolve: turning the section does not give the part back (69 % differs)"
+  },
+  {
+   "part": "R_36920_08b32825_0000.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: turning the section does not give the part back (2.4 % differs)"
+  },
+  {
+   "part": "R_37619_ae810a8d_0004.step",
+   "status": "rejected",
+   "reason": "section with holes: not in stage 1; revolve: not a full revolve: turning the section does not give the part back (0.59 % differs)"
+  },
+  {
+   "part": "R_40074_4615c9d1_0011.step",
+   "status": "recognised",
+   "recogniser": "segment",
+   "ops": 4,
+   "edges": 1,
+   "kinds": {
+    "line": 0,
+    "arc": 1,
+    "other": 0
+   }
+  },
+  {
+   "part": "R_40705_5ff43505_0017.step",
+   "status": "rejected",
+   "reason": "stepped extrude (3 slabs): not in stage 1; revolve: not a full revolve: turning the section does not give the part back (4 % differs)"
+  },
+  {
+   "part": "R_41010_212b5129_0012.step",
+   "status": "rejected",
+   "reason": "section with holes: not in stage 1; revolve: not a full revolve: turning the section does not give the part back (83 % differs)"
+  },
+  {
+   "part": "R_41737_b6724677_0000.step",
+   "status": "rejected",
+   "reason": "section with holes: not in stage 1; revolve: not a full revolve: turning the section does not give the part back (50 % differs)"
+  },
+  {
+   "part": "R_41902_43d78d0f_0013.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: turning the section does not give the part back (76 % differs)"
+  },
+  {
+   "part": "R_42429_df14cc7f_0000.step",
+   "status": "recognised",
+   "recogniser": "revolve",
+   "ops": 13,
+   "edges": 4,
+   "kinds": {
+    "line": 4,
+    "arc": 0,
+    "other": 0
+   }
+  },
+  {
+   "part": "R_43928_6ca53538_0022.step",
+   "status": "rejected",
+   "reason": "stepped extrude (2 slabs): not in stage 1; revolve: not a full revolve: turning the section does not give the part back (0.66 % differs)"
+  },
+  {
+   "part": "R_44399_86308373_0000.step",
+   "status": "rejected",
+   "reason": "stepped extrude (3 slabs): not in stage 1; revolve: not a full revolve: turning the section does not give the part back (99 % differs)"
+  },
+  {
+   "part": "R_45422_51de0379_0000.step",
+   "status": "recognised",
+   "recogniser": "revolve",
+   "ops": 13,
+   "edges": 4,
+   "kinds": {
+    "line": 4,
+    "arc": 0,
+    "other": 0
+   }
+  },
+  {
+   "part": "R_50777_2934de55_0017.step",
+   "status": "recognised",
+   "recogniser": "segment",
+   "ops": 4,
+   "edges": 1,
+   "kinds": {
+    "line": 0,
+    "arc": 1,
+    "other": 0
+   }
+  },
+  {
+   "part": "R_53072_60d8a39b_0003.step",
+   "status": "recognised",
+   "recogniser": "revolve",
+   "ops": 15,
+   "edges": 6,
+   "kinds": {
+    "line": 6,
+    "arc": 0,
+    "other": 0
+   }
+  },
+  {
+   "part": "R_53216_2857e8ac_0004.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: turning the section does not give the part back (33 % differs)"
+  },
+  {
+   "part": "R_55473_64d24a1b_0000.step",
+   "status": "recognised",
+   "recogniser": "strip",
+   "ops": 11,
+   "edges": 8,
+   "kinds": {
+    "line": 8,
+    "arc": 0,
+    "other": 0
+   }
+  },
+  {
+   "part": "R_56016_7af50dfa_0000.step",
+   "status": "recognised",
+   "recogniser": "polygon",
+   "ops": 3,
+   "edges": 4,
+   "kinds": {
+    "line": 4,
+    "arc": 0,
+    "other": 0
+   }
+  },
+  {
+   "part": "R_56458_c027ed41_0004.step",
+   "status": "recognised",
+   "recogniser": "trace",
+   "ops": 11,
+   "edges": 5,
+   "kinds": {
+    "line": 3,
+    "arc": 2,
+    "other": 0
+   }
+  },
+  {
+   "part": "R_77782_3a7b7a3e_0000.step",
+   "status": "rejected",
+   "reason": "stepped extrude (2 slabs): not in stage 1; revolve: not a full revolve: turning the section does not give the part back (82 % differs)"
+  },
+  {
+   "part": "R_78422_3d6c0e4e_0004.step",
+   "status": "recognised",
+   "recogniser": "polygon",
+   "ops": 3,
+   "edges": 4,
+   "kinds": {
+    "line": 4,
+    "arc": 0,
+    "other": 0
+   }
+  },
+  {
+   "part": "R_82614_a8ef3280_0000.step",
+   "status": "rejected",
+   "reason": "stepped extrude (5 slabs): not in stage 1; revolve: not a full revolve: turning the section does not give the part back (70 % differs)"
+  },
+  {
+   "part": "R_88056_e0bff7c9_0000.step",
+   "status": "recognised",
+   "recogniser": "polygon",
+   "ops": 3,
+   "edges": 4,
+   "kinds": {
+    "line": 4,
+    "arc": 0,
+    "other": 0
+   }
+  },
+  {
+   "part": "R_89527_b3bf425d_0004.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: turning the section does not give the part back (1.6 % differs)"
+  },
+  {
+   "part": "SP01_body.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: turning the section does not give the part back (96 % differs)"
+  },
+  {
+   "part": "SP02_MG90_ldb_v2.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: turning the section does not give the part back (56 % differs)"
+  },
+  {
+   "part": "SP03_thigh.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: the section has 2 separate pieces"
+  },
+  {
+   "part": "SP04_foot.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: the section has 0 separate pieces"
+  },
+  {
+   "part": "SP05_corno_9g_singolo.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: the section has 2 separate pieces"
+  },
+  {
+   "part": "SP18_batteria.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: turning the section does not give the part back (92 % differs)"
+  },
+  {
+   "part": "SP19_piano_micro_forato.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: turning the section does not give the part back (98 % differs)"
+  },
+  {
+   "part": "S_104641_2cd02839_20.step",
+   "status": "recognised",
+   "recogniser": "polygon",
+   "ops": 3,
+   "edges": 4,
+   "kinds": {
+    "line": 4,
+    "arc": 0,
+    "other": 0
+   }
+  },
+  {
+   "part": "S_111312_e9878692_3.step",
+   "status": "rejected",
+   "reason": "stepped extrude (2 slabs): not in stage 1; revolve: not a full revolve: turning the section does not give the part back (20 % differs)"
+  },
+  {
+   "part": "S_115018_630111f5_23.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: the section has 2 separate pieces"
+  },
+  {
+   "part": "S_119123_d94de948_1.step",
+   "status": "recognised",
+   "recogniser": "revolve",
+   "ops": 19,
+   "edges": 8,
+   "kinds": {
+    "line": 8,
+    "arc": 0,
+    "other": 0
+   }
+  },
+  {
+   "part": "S_133472_33ff6773_1.step",
+   "status": "recognised",
+   "recogniser": "segment",
+   "ops": 4,
+   "edges": 1,
+   "kinds": {
+    "line": 0,
+    "arc": 1,
+    "other": 0
+   }
+  },
+  {
+   "part": "S_135934_d2f6bb2e_30.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: no curved face, so no axis to turn about"
+  },
+  {
+   "part": "S_136804_5d0ceaa5_1.step",
+   "status": "rejected",
+   "reason": "stepped extrude (4 slabs): not in stage 1; revolve: not a full revolve: turning the section does not give the part back (45 % differs)"
+  },
+  {
+   "part": "S_137741_b68ce9e8_4.step",
+   "status": "recognised",
+   "recogniser": "revolve",
+   "ops": 13,
+   "edges": 4,
+   "kinds": {
+    "line": 4,
+    "arc": 0,
+    "other": 0
+   }
+  },
+  {
+   "part": "S_139547_3f120e8d_1.step",
+   "status": "recognised",
+   "recogniser": "polygon",
+   "ops": 3,
+   "edges": 4,
+   "kinds": {
+    "line": 4,
+    "arc": 0,
+    "other": 0
+   }
+  },
+  {
+   "part": "S_20959_d4905d19_7.step",
+   "status": "rejected",
+   "reason": "section with holes: not in stage 1; revolve: not a full revolve: turning the section does not give the part back (71 % differs)"
+  },
+  {
+   "part": "S_21232_dae006f4_14.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: the section has 2 separate pieces"
+  },
+  {
+   "part": "S_21900_760d2078_3.step",
+   "status": "recognised",
+   "recogniser": "polygon",
+   "ops": 3,
+   "edges": 4,
+   "kinds": {
+    "line": 4,
+    "arc": 0,
+    "other": 0
+   }
+  },
+  {
+   "part": "S_22085_e039a7d3_14.step",
+   "status": "recognised",
+   "recogniser": "revolve",
+   "ops": 13,
+   "edges": 4,
+   "kinds": {
+    "line": 4,
+    "arc": 0,
+    "other": 0
+   }
+  },
+  {
+   "part": "S_23018_63087a41_35.step",
+   "status": "recognised",
+   "recogniser": "segment",
+   "ops": 4,
+   "edges": 1,
+   "kinds": {
+    "line": 0,
+    "arc": 1,
+    "other": 0
+   }
+  },
+  {
+   "part": "S_23226_8d1b5098_4.step",
+   "status": "recognised",
+   "recogniser": "revolve",
+   "ops": 13,
+   "edges": 6,
+   "kinds": {
+    "line": 4,
+    "arc": 2,
+    "other": 0
+   }
+  },
+  {
+   "part": "S_23252_ef165bed_5.step",
+   "status": "recognised",
+   "recogniser": "segment",
+   "ops": 4,
+   "edges": 1,
+   "kinds": {
+    "line": 0,
+    "arc": 1,
+    "other": 0
+   }
+  },
+  {
+   "part": "S_23581_fc753ff8_2.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: turning the section does not give the part back (29 % differs)"
+  },
+  {
+   "part": "S_24476_568e9ca0_13.step",
+   "status": "rejected",
+   "reason": "section with holes: not in stage 1; revolve: not a full revolve: turning the section does not give the part back (82 % differs)"
+  },
+  {
+   "part": "S_25284_3364996e_0.step",
+   "status": "rejected",
+   "reason": "stepped extrude (4 slabs): not in stage 1; revolve: not a full revolve: the section has 0 separate pieces"
+  },
+  {
+   "part": "S_31601_ec207433_7.step",
+   "status": "recognised",
+   "recogniser": "segment",
+   "ops": 4,
+   "edges": 1,
+   "kinds": {
+    "line": 0,
+    "arc": 1,
+    "other": 0
+   }
+  },
+  {
+   "part": "S_35149_f50fea8a_0.step",
+   "status": "rejected",
+   "reason": "section with holes: not in stage 1; revolve: not a full revolve: turning the section does not give the part back (76 % differs)"
+  },
+  {
+   "part": "S_35166_562b126c_7.step",
+   "status": "recognised",
+   "recogniser": "segment",
+   "ops": 4,
+   "edges": 1,
+   "kinds": {
+    "line": 0,
+    "arc": 1,
+    "other": 0
+   }
+  },
+  {
+   "part": "S_36060_1b3a7fba_3.step",
+   "status": "recognised",
+   "recogniser": "segment",
+   "ops": 4,
+   "edges": 1,
+   "kinds": {
+    "line": 0,
+    "arc": 1,
+    "other": 0
+   }
+  },
+  {
+   "part": "S_36088_1ea9c8a9_1.step",
+   "status": "recognised",
+   "recogniser": "revolve",
+   "ops": 33,
+   "edges": 14,
+   "kinds": {
+    "line": 14,
+    "arc": 0,
+    "other": 0
+   }
+  },
+  {
+   "part": "S_39640_1bef7c32_4.step",
+   "status": "rejected",
+   "reason": "stepped extrude (3 slabs): not in stage 1; revolve: no curved face, so no axis to turn about"
+  },
+  {
+   "part": "S_40513_89770261_6.step",
+   "status": "recognised",
+   "recogniser": "revolve",
+   "ops": 13,
+   "edges": 4,
+   "kinds": {
+    "line": 4,
+    "arc": 0,
+    "other": 0
+   }
+  },
+  {
+   "part": "S_41010_212b5129_4.step",
+   "status": "rejected",
+   "reason": "section with holes: not in stage 1; revolve: not a full revolve: turning the section does not give the part back (36 % differs)"
+  },
+  {
+   "part": "S_41303_bd1def52_6.step",
+   "status": "rejected",
+   "reason": "stepped extrude (7 slabs): not in stage 1; revolve: not a full revolve: the section has 2 separate pieces"
+  },
+  {
+   "part": "S_43014_63ee254d_5.step",
+   "status": "recognised",
+   "recogniser": "trace",
+   "ops": 16,
+   "edges": 7,
+   "kinds": {
+    "line": 6,
+    "arc": 1,
+    "other": 0
+   }
+  },
+  {
+   "part": "S_43529_4804941b_4.step",
+   "status": "recognised",
+   "recogniser": "revolve",
+   "ops": 26,
+   "edges": 12,
+   "kinds": {
+    "line": 9,
+    "arc": 3,
+    "other": 0
+   }
+  },
+  {
+   "part": "S_44534_94fdcce0_10.step",
+   "status": "recognised",
+   "recogniser": "segment",
+   "ops": 4,
+   "edges": 1,
+   "kinds": {
+    "line": 0,
+    "arc": 1,
+    "other": 0
+   }
+  },
+  {
+   "part": "S_45007_990d2758_8.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: turning the section does not give the part back (66 % differs)"
+  },
+  {
+   "part": "S_45116_b6b50a43_0.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: turning the section does not give the part back (92 % differs)"
+  },
+  {
+   "part": "S_48220_87941c4e_111.step",
+   "status": "recognised",
+   "recogniser": "trace",
+   "ops": 29,
+   "edges": 13,
+   "kinds": {
+    "line": 13,
+    "arc": 0,
+    "other": 0
+   }
+  },
+  {
+   "part": "S_48220_87941c4e_25.step",
+   "status": "recognised",
+   "recogniser": "trace",
+   "ops": 29,
+   "edges": 13,
+   "kinds": {
+    "line": 13,
+    "arc": 0,
+    "other": 0
+   }
+  },
+  {
+   "part": "S_48724_70685a9d_3.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: turning the section does not give the part back (29 % differs)"
+  },
+  {
+   "part": "S_49218_e04c713b_62.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: no curved face, so no axis to turn about"
+  },
+  {
+   "part": "S_49694_ffdd43fe_2.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: turning the section does not give the part back (40 % differs)"
+  },
+  {
+   "part": "S_50024_1d529bf5_13.step",
+   "status": "recognised",
+   "recogniser": "polygon",
+   "ops": 3,
+   "edges": 4,
+   "kinds": {
+    "line": 4,
+    "arc": 0,
+    "other": 0
+   }
+  },
+  {
+   "part": "S_51018_7d2bc9bc_14.step",
+   "status": "recognised",
+   "recogniser": "revolve",
+   "ops": 29,
+   "edges": 13,
+   "kinds": {
+    "line": 11,
+    "arc": 2,
+    "other": 0
+   }
+  },
+  {
+   "part": "S_51432_5a098ae6_4.step",
+   "status": "recognised",
+   "recogniser": "segment",
+   "ops": 4,
+   "edges": 1,
+   "kinds": {
+    "line": 0,
+    "arc": 1,
+    "other": 0
+   }
+  },
+  {
+   "part": "S_51602_42da13f0_16.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: turning the section does not give the part back (90 % differs)"
+  },
+  {
+   "part": "S_51877_0032e502_3.step",
+   "status": "recognised",
+   "recogniser": "trace",
+   "ops": 10,
+   "edges": 4,
+   "kinds": {
+    "line": 3,
+    "arc": 1,
+    "other": 0
+   }
+  },
+  {
+   "part": "S_52218_ea2d6bc8_2.step",
+   "status": "rejected",
+   "reason": "stepped extrude (2 slabs): not in stage 1; revolve: not a full revolve: the section has 2 separate pieces"
+  },
+  {
+   "part": "S_52890_2933fcec_2.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: turning the section does not give the part back (4.7 % differs)"
+  },
+  {
+   "part": "S_52890_7ae554d9_21.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: turning the section does not give the part back (4.7 % differs)"
+  },
+  {
+   "part": "S_52972_6e5a5ada_18.step",
+   "status": "rejected",
+   "reason": "outline shape not recognised: no learnable construction; revolve: not a full revolve: the section has 0 separate pieces"
+  },
+  {
+   "part": "S_55300_b9675d43_1.step",
+   "status": "recognised",
+   "recogniser": "segment",
+   "ops": 4,
+   "edges": 1,
+   "kinds": {
+    "line": 0,
+    "arc": 1,
+    "other": 0
+   }
+  },
+  {
+   "part": "S_55574_19c6c72e_1.step",
+   "status": "recognised",
+   "recogniser": "trace",
+   "ops": 8,
+   "edges": 3,
+   "kinds": {
+    "line": 2,
+    "arc": 1,
+    "other": 0
+   }
+  },
+  {
+   "part": "S_56042_cb0d3907_2.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: turning the section does not give the part back (0.13 % differs)"
+  },
+  {
+   "part": "S_56459_7b640aed_1.step",
+   "status": "recognised",
+   "recogniser": "polygon",
+   "ops": 3,
+   "edges": 4,
+   "kinds": {
+    "line": 4,
+    "arc": 0,
+    "other": 0
+   }
+  },
+  {
+   "part": "S_56924_9c70a720_1.step",
+   "status": "recognised",
+   "recogniser": "revolve",
+   "ops": 14,
+   "edges": 5,
+   "kinds": {
+    "line": 4,
+    "arc": 1,
+    "other": 0
+   }
+  },
+  {
+   "part": "S_63700_2159c085_0.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: no curved face, so no axis to turn about"
+  },
+  {
+   "part": "S_68928_0d4e4a2e_14.step",
+   "status": "rejected",
+   "reason": "section with holes: not in stage 1; revolve: not a full revolve: turning the section does not give the part back (62 % differs)"
+  },
+  {
+   "part": "S_73771_4ffed6d1_6.step",
+   "status": "recognised",
+   "recogniser": "revolve",
+   "ops": 13,
+   "edges": 4,
+   "kinds": {
+    "line": 4,
+    "arc": 0,
+    "other": 0
+   }
+  },
+  {
+   "part": "S_75382_1b589ea9_3.step",
+   "status": "rejected",
+   "reason": "stepped extrude (7 slabs): not in stage 1; revolve: not a full revolve: turning the section does not give the part back (4.1e+02 % differs)"
+  },
+  {
+   "part": "S_82285_e7a738e7_3.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: turning the section does not give the part back (1e+02 % differs)"
+  },
+  {
+   "part": "S_83592_9a79eba3_1.step",
+   "status": "rejected",
+   "reason": "section with holes: not in stage 1; revolve: not a full revolve: turning the section does not give the part back (94 % differs)"
+  },
+  {
+   "part": "S_95434_e1d5affd_3.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: turning the section does not give the part back (3.5e+02 % differs)"
+  },
+  {
+   "part": "V01_block.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: the section has 12 separate pieces"
+  },
+  {
+   "part": "V02_vergaser.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: the section has 2 separate pieces"
+  },
+  {
+   "part": "V03_zylinderkopf.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: the section has 33 separate pieces"
+  },
+  {
+   "part": "V04_zylinderkopf2.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: the section has 2 separate pieces"
+  },
+  {
+   "part": "V05_rohr1.step",
+   "status": "recognised",
+   "recogniser": "revolve",
+   "ops": 13,
+   "edges": 4,
+   "kinds": {
+    "line": 4,
+    "arc": 0,
+    "other": 0
+   }
+  },
+  {
+   "part": "V06_rohr2.step",
+   "status": "recognised",
+   "recogniser": "revolve",
+   "ops": 13,
+   "edges": 4,
+   "kinds": {
+    "line": 4,
+    "arc": 0,
+    "other": 0
+   }
+  },
+  {
+   "part": "V07_kr_mmer1.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: the section has 0 separate pieces"
+  },
+  {
+   "part": "V08_kr_mmer2.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: the section has 0 separate pieces"
+  },
+  {
+   "part": "V09_Y_st_ck4.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: turning the section does not give the part back (1.7e+02 % differs)"
+  },
+  {
+   "part": "V10_kr_mmer5.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: turning the section does not give the part back (37 % differs)"
+  },
+  {
+   "part": "V11_Y_st_ck2.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: turning the section does not give the part back (1.8e+02 % differs)"
+  },
+  {
+   "part": "V12_Y_st_ck.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: the section has 0 separate pieces"
+  },
+  {
+   "part": "V13_kr_mmer4.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: turning the section does not give the part back (5e+02 % differs)"
+  },
+  {
+   "part": "V14_endrohr.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: the section has 3 separate pieces"
+  },
+  {
+   "part": "V15_kr_mmer2_1.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: the section has 0 separate pieces"
+  },
+  {
+   "part": "V16_Y_st_ck3.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: the section has 0 separate pieces"
+  },
+  {
+   "part": "V18_rotor.step",
+   "status": "error",
+   "reason": "timeout 240 s"
+  },
+  {
+   "part": "V19_wellenstumpf.step",
+   "status": "recognised",
+   "recogniser": "revolve",
+   "ops": 15,
+   "edges": 6,
+   "kinds": {
+    "line": 6,
+    "arc": 0,
+    "other": 0
+   }
+  },
+  {
+   "part": "V20_kolben.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: the section has 2 separate pieces"
+  },
+  {
+   "part": "V21_kolben_bolzen.step",
+   "status": "recognised",
+   "recogniser": "revolve",
+   "ops": 11,
+   "edges": 6,
+   "kinds": {
+    "line": 2,
+    "arc": 4,
+    "other": 0
+   }
+  },
+  {
+   "part": "V22_kurbelwelle.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: the section has 2 separate pieces"
+  },
+  {
+   "part": "V23_pleuel.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: the section has 2 separate pieces"
+  },
+  {
+   "part": "V24_ventil.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: the section has 6 separate pieces"
+  },
+  {
+   "part": "V25_nockenwelle.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: the section has a free-form curve: not lines and arcs"
+  },
+  {
+   "part": "V28_Stirnzahnrad2.step",
+   "status": "rejected",
+   "reason": "stepped extrude (2 slabs): not in stage 1; revolve: not a full revolve: turning the section does not give the part back (25 % differs)"
+  },
+  {
+   "part": "V34_Kegelrad1.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: not a full revolve: turning the section does not give the part back (14 % differs)"
+  },
+  {
+   "part": "V38_Welle.step",
+   "status": "recognised",
+   "recogniser": "segment",
+   "ops": 4,
+   "edges": 1,
+   "kinds": {
+    "line": 0,
+    "arc": 1,
+    "other": 0
+   }
+  },
+  {
+   "part": "V40_Kurvenscheibe.step",
+   "status": "rejected",
+   "reason": "not a single-direction extrude: some face fits no extrude; revolve: no curved face, so no axis to turn about"
+  }
+ ],
+ "validated": {
+  "R_143293_fc5b0ff7_0025": {
+   "operations": 13,
+   "selections": 4,
+   "operator_kinds": {
+    "mesh.merge": 1,
+    "transform.translate": 5,
+    "mesh.extrude_vertices_move": 4,
+    "mesh.remove_doubles": 1,
+    "mesh.spin": 1,
+    "mesh.normals_make_consistent": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "revolve",
+   "geometry": {
+    "deviation_max": 0.00020205365948368186,
+    "deviation_p95": 0.0001668702598864877,
+    "volume_error": -0.0008551015237511122,
+    "iou": 0.998979653082048,
+    "sym_diff": 0.0010204694159313284
+   }
+  },
+  "R_148051_a453e5db_0000": {
+   "operations": 13,
+   "selections": 4,
+   "operator_kinds": {
+    "mesh.merge": 1,
+    "transform.translate": 5,
+    "mesh.extrude_vertices_move": 4,
+    "mesh.remove_doubles": 1,
+    "mesh.spin": 1,
+    "mesh.normals_make_consistent": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "revolve",
+   "geometry": {
+    "deviation_max": 0.00010081776575794317,
+    "deviation_p95": 8.689912755507685e-05,
+    "volume_error": -0.0006439732698193535,
+    "iou": 0.9835892006352568,
+    "sym_diff": 0.016550987720234916
+   }
+  },
+  "R_42429_df14cc7f_0000": {
+   "operations": 13,
+   "selections": 4,
+   "operator_kinds": {
+    "mesh.merge": 1,
+    "transform.translate": 5,
+    "mesh.extrude_vertices_move": 4,
+    "mesh.remove_doubles": 1,
+    "mesh.spin": 1,
+    "mesh.normals_make_consistent": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "revolve",
+   "geometry": {
+    "deviation_max": 0.00046664587153371836,
+    "deviation_p95": 0.00038085212726769757,
+    "volume_error": -0.0008451621186164742,
+    "iou": 0.9923664122137404,
+    "sym_diff": 0.007664670658682635
+   }
+  },
+  "R_45422_51de0379_0000": {
+   "operations": 13,
+   "selections": 4,
+   "operator_kinds": {
+    "mesh.merge": 1,
+    "transform.translate": 5,
+    "mesh.extrude_vertices_move": 4,
+    "mesh.remove_doubles": 1,
+    "mesh.spin": 1,
+    "mesh.normals_make_consistent": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "revolve",
+   "geometry": {
+    "deviation_max": 0.00046739969275304966,
+    "deviation_p95": 0.00040201229447906986,
+    "volume_error": -0.0008409359284620472,
+    "iou": 0.9839743589743589,
+    "sym_diff": 0.016166281755196306
+   }
+  },
+  "R_53072_60d8a39b_0003": {
+   "operations": 15,
+   "selections": 4,
+   "operator_kinds": {
+    "mesh.merge": 1,
+    "transform.translate": 6,
+    "mesh.extrude_vertices_move": 5,
+    "mesh.spin": 1,
+    "mesh.remove_doubles": 1,
+    "mesh.normals_make_consistent": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "revolve",
+   "geometry": {
+    "deviation_max": 0.00010348111224224273,
+    "deviation_p95": 7.18369382987665e-05,
+    "volume_error": -0.0008796702557517735,
+    "iou": 0.9993632195618951,
+    "sym_diff": 0.0006367804381049414
+   }
+  },
+  "S_119123_d94de948_1": {
+   "operations": 19,
+   "selections": 4,
+   "operator_kinds": {
+    "mesh.merge": 1,
+    "transform.translate": 8,
+    "mesh.extrude_vertices_move": 7,
+    "mesh.spin": 1,
+    "mesh.remove_doubles": 1,
+    "mesh.normals_make_consistent": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "revolve",
+   "geometry": {
+    "deviation_max": 0.00020134637287071286,
+    "deviation_p95": 0.00016541062302029166,
+    "volume_error": -0.0008595175610411622,
+    "iou": 0.9992424242424243,
+    "sym_diff": 0.000757614020910147
+   }
+  },
+  "S_137741_b68ce9e8_4": {
+   "operations": 13,
+   "selections": 4,
+   "operator_kinds": {
+    "mesh.merge": 1,
+    "transform.translate": 5,
+    "mesh.extrude_vertices_move": 4,
+    "mesh.remove_doubles": 1,
+    "mesh.spin": 1,
+    "mesh.normals_make_consistent": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "revolve",
+   "geometry": {
+    "deviation_max": 0.0004637001346227852,
+    "deviation_p95": 0.0002787021862949767,
+    "volume_error": -0.0008497770327745851,
+    "iou": 0.9988495041910919,
+    "sym_diff": 0.0011508741162930892
+   }
+  },
+  "S_22085_e039a7d3_14": {
+   "operations": 13,
+   "selections": 4,
+   "operator_kinds": {
+    "mesh.merge": 1,
+    "transform.translate": 5,
+    "mesh.extrude_vertices_move": 4,
+    "mesh.remove_doubles": 1,
+    "mesh.spin": 1,
+    "mesh.normals_make_consistent": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "revolve",
+   "geometry": {
+    "deviation_max": 8.7558541798182e-05,
+    "deviation_p95": 7.127741053577764e-05,
+    "volume_error": -0.000981590428111384,
+    "iou": 0.994573890839451,
+    "sym_diff": 0.005442612453977909
+   }
+  },
+  "S_23226_8d1b5098_4": {
+   "operations": 13,
+   "selections": 4,
+   "operator_kinds": {
+    "mesh.merge": 1,
+    "transform.translate": 4,
+    "mesh.extrude_vertices_move": 3,
+    "mesh.spin": 3,
+    "mesh.remove_doubles": 1,
+    "mesh.normals_make_consistent": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "revolve",
+   "geometry": {
+    "deviation_max": 6.96819920066239e-05,
+    "deviation_p95": 5.976068209985783e-05,
+    "volume_error": -0.0008366436470639912,
+    "iou": 0.9993165605911751,
+    "sym_diff": 0.0006834394088249114
+   }
+  },
+  "S_36088_1ea9c8a9_1": {
+   "operations": 33,
+   "selections": 4,
+   "operator_kinds": {
+    "mesh.merge": 1,
+    "transform.translate": 15,
+    "mesh.extrude_vertices_move": 14,
+    "mesh.remove_doubles": 1,
+    "mesh.spin": 1,
+    "mesh.normals_make_consistent": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "revolve",
+   "geometry": {
+    "deviation_max": 0.0004658362610903237,
+    "deviation_p95": 0.00026619321409921315,
+    "volume_error": -0.000856617796632115,
+    "iou": 0.9978078658929723,
+    "sym_diff": 0.0021932653851115987
+   }
+  },
+  "S_40513_89770261_6": {
+   "operations": 13,
+   "selections": 4,
+   "operator_kinds": {
+    "mesh.merge": 1,
+    "transform.translate": 5,
+    "mesh.extrude_vertices_move": 4,
+    "mesh.remove_doubles": 1,
+    "mesh.spin": 1,
+    "mesh.normals_make_consistent": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "revolve",
+   "geometry": {
+    "deviation_max": 0.00019624625891916407,
+    "deviation_p95": 0.0001650940449529222,
+    "volume_error": -0.0010009429702546755,
+    "iou": 0.9906753320146934,
+    "sym_diff": 0.009364358683314415
+   }
+  },
+  "S_43529_4804941b_4": {
+   "operations": 26,
+   "selections": 4,
+   "operator_kinds": {
+    "mesh.merge": 1,
+    "transform.translate": 10,
+    "mesh.extrude_vertices_move": 9,
+    "mesh.spin": 4,
+    "mesh.remove_doubles": 1,
+    "mesh.normals_make_consistent": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "revolve",
+   "geometry": {
+    "deviation_max": 0.00048604137961836234,
+    "deviation_p95": 0.00038367035337887766,
+    "volume_error": -0.0006213988783675607,
+    "iou": 0.9940941739824422,
+    "sym_diff": 0.005923791226384886
+   }
+  },
+  "S_51018_7d2bc9bc_14": {
+   "operations": 29,
+   "selections": 4,
+   "operator_kinds": {
+    "mesh.merge": 1,
+    "transform.translate": 12,
+    "mesh.extrude_vertices_move": 11,
+    "mesh.spin": 3,
+    "mesh.remove_doubles": 1,
+    "mesh.normals_make_consistent": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "revolve",
+   "geometry": {
+    "deviation_max": 0.0006300666946383957,
+    "deviation_p95": 0.0003764633204669066,
+    "volume_error": -0.0009653879192358855,
+    "iou": 0.9918710988532443,
+    "sym_diff": 0.008157319737800437
+   }
+  },
+  "S_56924_9c70a720_1": {
+   "operations": 14,
+   "selections": 4,
+   "operator_kinds": {
+    "mesh.merge": 1,
+    "transform.translate": 5,
+    "mesh.spin": 2,
+    "mesh.extrude_vertices_move": 4,
+    "mesh.remove_doubles": 1,
+    "mesh.normals_make_consistent": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "revolve",
+   "geometry": {
+    "deviation_max": 0.000491016497687821,
+    "deviation_p95": 0.000397057556783869,
+    "volume_error": -0.001121247344644875,
+    "iou": 0.9957702278619184,
+    "sym_diff": 0.004238446814328685
+   }
+  },
+  "S_73771_4ffed6d1_6": {
+   "operations": 13,
+   "selections": 4,
+   "operator_kinds": {
+    "mesh.merge": 1,
+    "transform.translate": 5,
+    "mesh.extrude_vertices_move": 4,
+    "mesh.remove_doubles": 1,
+    "mesh.spin": 1,
+    "mesh.normals_make_consistent": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "revolve",
+   "geometry": {
+    "deviation_max": 0.0004649042932271855,
+    "deviation_p95": 0.00036348133373693324,
+    "volume_error": -0.0008497954353584984,
+    "iou": 0.9964127705368887,
+    "sym_diff": 0.0035932446999640674
+   }
+  },
+  "V05_rohr1": {
+   "operations": 13,
+   "selections": 4,
+   "operator_kinds": {
+    "mesh.merge": 1,
+    "transform.translate": 5,
+    "mesh.extrude_vertices_move": 4,
+    "mesh.remove_doubles": 1,
+    "mesh.spin": 1,
+    "mesh.normals_make_consistent": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "revolve",
+   "geometry": {
+    "deviation_max": 0.0001049436167547841,
+    "deviation_p95": 8.722109392181565e-05,
+    "volume_error": -0.0008337892254510523,
+    "iou": 0.9941409941409941,
+    "sym_diff": 0.005876777251184834
+   }
+  },
+  "V06_rohr2": {
+   "operations": 13,
+   "selections": 4,
+   "operator_kinds": {
+    "mesh.merge": 1,
+    "transform.translate": 5,
+    "mesh.extrude_vertices_move": 4,
+    "mesh.remove_doubles": 1,
+    "mesh.spin": 1,
+    "mesh.normals_make_consistent": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "revolve",
+   "geometry": {
+    "deviation_max": 0.00010202579038669831,
+    "deviation_p95": 8.612398554891447e-05,
+    "volume_error": -0.0008039002859827016,
+    "iou": 0.9917334669338678,
+    "sym_diff": 0.00830188679245283
+   }
+  },
+  "V19_wellenstumpf": {
+   "operations": 15,
+   "selections": 4,
+   "operator_kinds": {
+    "mesh.merge": 1,
+    "transform.translate": 6,
+    "mesh.extrude_vertices_move": 5,
+    "mesh.spin": 1,
+    "mesh.remove_doubles": 1,
+    "mesh.normals_make_consistent": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "revolve",
+   "geometry": {
+    "deviation_max": 0.00015570847243973713,
+    "deviation_p95": 0.00013053977402906127,
+    "volume_error": -0.0008496718729700807,
+    "iou": 0.9994125186925871,
+    "sym_diff": 0.000587481307412946
+   }
+  },
+  "V21_kolben_bolzen": {
+   "operations": 11,
+   "selections": 4,
+   "operator_kinds": {
+    "mesh.merge": 1,
+    "transform.translate": 2,
+    "mesh.spin": 5,
+    "mesh.extrude_vertices_move": 1,
+    "mesh.remove_doubles": 1,
+    "mesh.normals_make_consistent": 1
+   },
+   "grade": "exact",
+   "profile": "constructed",
+   "recogniser": "revolve",
+   "geometry": {
+    "deviation_max": 0.0004053989802005474,
+    "deviation_p95": 0.0001185313744418648,
+    "volume_error": -0.0008067479214990309,
+    "iou": 0.9991287680780624,
+    "sym_diff": 0.0008713078330574191
+   }
+  }
+ }
+}

@@ -959,3 +959,67 @@ Desktop checks remaining:
 Known limitations:
 - The face-direction turn trusts Blender's record of the last operation. It does not compare normals with the teacher's.
 - Multi-part workflow: not implemented. The split drops instance placements, tree and instance names, but the original files keep them (MULTIPART.md).
+
+## Change report: P0-B stage 2 — full Revolve built with Spin (2026-12-16)
+
+Request (user): after the two general fixes, go to stage 2 (Revolve/Spin). No AI; no rules for particular parts; evaluate on the held-out parts.
+
+Target feature IDs:
+- F04 P0-B generator (`feature_recon.py`).
+- F10 tool catalog: Merge by Distance passes the verifier.
+- F16/F15 operation actions and turn checks: Merge by Distance; Spin wording for a Y axis.
+
+Protected neighboring features:
+- Stage 1: Extrude is tried first and is unchanged. All 33 stage-1 parts get the same lessons.
+- Spin about Z: action texts and how-texts are word for word the same as before (tested).
+- Learner autonomy (F17): the new check reads the learner's last operation only.
+- P0-A, P1 lessons and the generation prompt: unchanged. No teaching rule changed.
+
+Files changed and why:
+- `generation/feature_recon.py`: `recognise` tries Extrude, then a full Revolve.
+  - Revolve is decided geometrically:
+    - axes come from the part's curved faces;
+    - the half-section is cut on a half-plane through the axis;
+    - turning that section 360° in OpenCascade must give the part back within 0.1 % of its volume;
+    - the section must be one piece, have no hole, and contain only lines and arcs.
+  - The lesson:
+    - the section is drawn in the front view (E along lines, Spin about Y along arcs);
+    - a closed section is joined with Merge by Distance;
+    - then Spin 360° about Z;
+    - then Merge by Distance for the points left stacked on the axis;
+    - then Recalculate Outside.
+- `generation/computed_lesson.py`: Merge by Distance text; the Spin how-text names its axis and view. It is unchanged for Z.
+- `modules/modeling_action/actions.py`:
+  - Merge by Distance is one menu action (Mesh ▸ Merge ▸ By Distance), checked on the learner's last operation.
+  - Spin's Axis and turn words follow the axis. Z is unchanged; Y says "seen from the front".
+- `runtime/blender_adapter.py`: a turn made only of Merge by Distance is judged on the learner's last operation, like Recalculate Outside.
+- `tests/gui_playthrough.py`: the simulated learner does Merge by Distance.
+- `puree_ui/test_adaptive_turns.py`: `test_merge_by_distance_is_a_menu_action`, `test_spin_words_follow_its_axis`.
+- `tools/feature_probe/`:
+  - `STAGE2.md`;
+  - `stage2_results.json` (scan of 132 parts and metrics of the 19 revolves; names and numbers only);
+  - `combined_coverage_stage2.json`.
+
+Regression tests run / outcomes:
+- `python3 -m pytest -q puree_ui tests/test_native_tutorial.py`: 284 passed, 9 skipped, 5 failed (the same pre-existing failures).
+- Held-out, 132 parts, rules unchanged:
+  - 19 new parts recognised as full revolves; 19 / 19 exact (deviation ≤ 0.06 %).
+  - The 33 stage-1 parts are unchanged.
+  - 79 rejected with a reason, 1 timeout (V18, 240 s).
+  - Of the 19: 10 are plain tubes/washers (13 operations), 4 stepped shafts, 5 have arcs.
+  - P0-A fails or is wrong on 5 of them.
+- Combined coverage, exact:
+  - P0-B 32 → 51 of 132.
+  - Either method 54 → 60 of 132.
+- Synthetic development parts (a shaft touching the axis, a grooved ring): exact, closed mesh. GUI PASS (18 and 16 turns), all Spin, Merge by Distance and Recalculate Outside actions ticked by the player's own check.
+- GUI regression with the stage-2 code: the 4 P0-B and 5 P1 tutorials PASS, same turn counts, 0 tracebacks.
+- Two held-out revolve tutorials where P0-A fails or is wrong, full lessons in the player: V21 piston pin PASS (11 turns), S_51018 PASS (29 turns); no action skipped, 0 tracebacks.
+
+Desktop checks remaining:
+- A person drawing a section in the front view and doing Spin about Y from the Adjust panel.
+- A person using Mesh ▸ Merge ▸ By Distance on a real screen.
+
+Known limitations:
+- Full turns only. Partial revolves (bent pipes) and revolves with extra features (flats, cross holes, keyways: 9 parts within 5 % of a revolve) are not handled; they need Hybrid.
+- The volume test uses the first three axes. A part whose axis comes only from small faces may be missed.
+- Thin tubes: the sampled IoU is 0.98–0.99 although the surface deviation is ≤ 0.05 %.

@@ -81,7 +81,7 @@ GUI 实际播放（tests/gui_playthrough.py，模拟学习者）：
 | 方法 | 状态 |
 |---|---|
 | Extrude | 阶段 1 完成；两个通用问题已修复（见 HOLDOUT.md 末尾） |
-| Revolve / Spin | 阶段 2，下一步 |
+| Revolve / Spin | 阶段 2：整圈回转完成，留出集新增 19 个、全部 exact（见 STAGE2.md）；局部回转未做 |
 | Sweep / Loft | 未做 |
 | Hybrid（多种特征组合） | 未做 |
 | Boolean 分解（P0-A） | 作为兜底 |
