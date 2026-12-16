@@ -2,6 +2,7 @@ const API = 'https://developer.api.autodesk.com';
 const DA = API + '/da/us-east/v3';
 const MAX_UPLOAD_BYTES = 80 * 1024 * 1024;
 const recentStarts = new Map();
+const { randomBytes } = require('node:crypto');
 
 function credentials() {
   const clientId = process.env.APS_CLIENT_ID;
@@ -82,6 +83,7 @@ async function signedUrl(accessToken, key, objectKey, access, minutes = 10) {
 async function beginUpload(filename, bytes) {
   validateUpload(filename, bytes);
   const { accessToken, clientId } = await token();
+  await ensureNickname(accessToken, clientId);
   const key = bucketKey(clientId);
   await ensureBucket(accessToken, key);
   const sessionId = crypto.randomUUID();
@@ -92,6 +94,43 @@ async function beginUpload(filename, bytes) {
     'Create temporary upload URL');
   if (!upload.urls?.[0] || !upload.uploadKey) throw new Error('Autodesk did not return an upload URL.');
   return { sessionId, objectKey, uploadUrl: upload.urls[0], uploadKey: upload.uploadKey, bucketKey: key };
+}
+
+async function ensureNickname(accessToken, clientId) {
+  const endpoint = `${DA}/forgeapps/me`;
+  const read = await fetch(endpoint, { headers: { Authorization: `Bearer ${accessToken}` } });
+  const body = await read.text();
+  if (!read.ok) {
+    const error = new Error(`Read Autodesk app identity failed (${read.status}).`);
+    error.status = read.status >= 500 ? 502 : 503;
+    throw error;
+  }
+  let value;
+  try { value = body ? JSON.parse(body) : {}; } catch { value = body.trim(); }
+  const current = typeof value === 'string' ? value : (value.nickname || value.id || value.clientId || '');
+  if (current && current !== clientId) return current;
+
+  const suffix = clientId.toLowerCase().replace(/[^a-z0-9]/g, '').slice(-8) || 'studio';
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const nickname = `excample${suffix}${randomBytes(3).toString('hex')}`;
+    const response = await fetch(endpoint, {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nickname }),
+    });
+    const result = await response.text();
+    if (response.ok) return nickname;
+    if (response.status === 409) continue;
+    const error = new Error(response.status === 400
+      ? 'APS could not assign the app nickname. Use a fresh APS app with no existing Automation resources.'
+      : `Assign Autodesk app nickname failed (${response.status}).`);
+    error.status = response.status >= 500 ? 502 : 503;
+    error.detail = result.slice(0, 500);
+    throw error;
+  }
+  const error = new Error('Could not reserve a unique APS app nickname. Try again.');
+  error.status = 503;
+  throw error;
 }
 
 function validateUpload(filename, bytes) {
@@ -167,13 +206,7 @@ async function completeUploadAndSubmit({ sessionId, objectKey, uploadKey, bucket
 function filenameSafeName(key) { return key.slice(6); }
 
 async function ensureActivity(accessToken, clientId) {
-  const app = await apsFetch(`${DA}/forgeapps/me`, accessToken, {}, 'Read Autodesk app identity');
-  if (!app.nickname) {
-    const error = new Error('Set an APS nickname for this application before using Fusion Automation.');
-    error.status = 503;
-    throw error;
-  }
-  const prefix = app.nickname;
+  const prefix = await ensureNickname(accessToken, clientId);
   const unqualified = 'ExcadmpleF3dExtractor';
   const route = `${DA}/activities/${encodeURIComponent(unqualified)}`;
   let activity;
@@ -259,4 +292,4 @@ async function cleanup(sessionId) {
 function isUuid(value) { return typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value); }
 function safeFilename(value) { return typeof value === 'string' && value.length <= 240 && /^[\w .()+-]+\.f3d$/i.test(value) ? value : ''; }
 
-module.exports = { beginUpload, completeUploadAndSubmit, workItemStatus, cleanup, allowStart, validateUpload, MAX_UPLOAD_BYTES };
+module.exports = { beginUpload, completeUploadAndSubmit, workItemStatus, cleanup, allowStart, validateUpload, ensureNickname, MAX_UPLOAD_BYTES };
