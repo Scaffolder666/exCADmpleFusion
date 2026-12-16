@@ -114,18 +114,18 @@ function run() {
         parameters: params[i] || [], inputs: { sketches: [], features: [], reference_status: "not_extracted" },
         sketch: [], state: [] };
       try {
-        timeline.markerPosition = i + 1;
+        const captureState = i === 0 || (i + 1) % snapshotInterval === 0 || i === timeline.count - 1;
+        if (captureState) timeline.markerPosition = i + 1;
         const entity = item.entity;
         if (entity) {
           record.kind = String(safe(() => entity.objectType, "")).split("::").pop();
           record.component = safe(() => (entity as any).parentComponent.name, "");
           record.suppressed = !!safe(() => (entity as any).isSuppressed, false);
-          if (record.kind === "Sketch") record.sketch = sketchData(entity);
+          if (record.kind === "Sketch" && captureState) record.sketch = sketchData(entity);
         } else {
           record.kind = String(safe(() => item.objectType, "TimelineObject")).split("::").pop();
           record.unresolved = "Timeline item has no public Fusion API entity.";
         }
-        const captureState = i === 0 || (i + 1) % snapshotInterval === 0 || i === timeline.count - 1;
         if (captureState) {
           const state = meshSnapshot(design, library);
           record.state = state.meshes;
