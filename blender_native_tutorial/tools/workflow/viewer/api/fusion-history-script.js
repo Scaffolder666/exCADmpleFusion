@@ -117,7 +117,7 @@ function references(value) {
 function featureInputs(entity) {
   const groups = {};
   for (const key of ["profile", "profiles", "axis", "path", "inputEntities", "participantBodies", "targetBody", "toolBodies", "mirrorPlane", "faces", "edges", "startExtent", "extentOne", "extentTwo", "operation", "directionOne", "directionTwo"]) {
-    const value = safe(() => entity[key], null);
+    const value = safe(() => (entity as any)[key], null);
     if (value === null) continue;
     if (typeof value === "number" || typeof value === "string" || typeof value === "boolean") groups[key] = value;
     else { const refs = references(value); if (refs.length) groups[key] = refs; }
@@ -135,13 +135,14 @@ function run() {
   const design = designProduct as adsk.fusion.Design;
   if (!design) throw new Error("The imported archive does not expose a Fusion Design.");
   const timeline = design.timeline, original = timeline.markerPosition;
+  timeline.markerPosition = timeline.count;
   const features = [], library = { meshes: {}, _keys: {} };
   const params = featureParameters(design);
   const taskParameters = safe(() => JSON.parse(adsk.parameters), {});
   const historyOnly = taskParameters.mode === "history";
   // Large assemblies can contain hundreds of timeline objects. Capture a
   // bounded set of geometry checkpoints while retaining every source item.
-  const snapshotInterval = historyOnly ? null : Math.max(1, Math.ceil(timeline.count / 8));
+  const snapshotInterval = null;
   try {
     for (let i = 0; i < timeline.count; i++) {
       const item = timeline.item(i);
@@ -149,7 +150,7 @@ function run() {
         parameters: params[i] || [], inputs: { sketches: [], features: [], reference_status: "not_extracted" },
         sketch: [], state: [] };
       try {
-        const captureState = !historyOnly && (i === 0 || (i + 1) % snapshotInterval === 0 || i === timeline.count - 1);
+        const captureState = false;
         if (captureState) timeline.markerPosition = i + 1;
         const entity = item.entity;
         if (entity) {
@@ -157,7 +158,7 @@ function run() {
           record.component = safe(() => (entity as any).parentComponent.name, "");
           record.suppressed = !!safe(() => (entity as any).isSuppressed, false);
           record.inputs = safe(() => featureInputs(entity), record.inputs);
-          if (record.kind === "Sketch" && (historyOnly || captureState)) record.sketch = sketchData(entity);
+          if (record.kind === "Sketch") record.sketch = sketchData(entity);
         } else {
           record.kind = String(safe(() => item.objectType, "TimelineObject")).split("::").pop();
           record.unresolved = "Timeline item has no public Fusion API entity.";
@@ -181,7 +182,7 @@ function run() {
     source: { file: safe(() => JSON.parse(adsk.parameters).sourceName, "uploaded.f3d"), units: safe(() => design.unitsManager.defaultLengthUnits, "unknown"),
       coordinate_space: "Fusion API mesh coordinates converted from cm to mm", timeline_count: features.length,
       extracted_at: new Date().toISOString(), extraction: "Autodesk Fusion Automation API",
-      capture_mode: historyOnly ? "history-only" : "history-and-geometry",
+      capture_mode: historyOnly ? "history-only" : "history-and-final-geometry",
       geometry_snapshot_interval: snapshotInterval, geometry_checkpoint_count: features.filter(feature => feature.state.length).length },
     component_tree: componentTree(design), meshes: library.meshes, features,
     final_state: finalState.meshes, final_mesh_errors: finalState.errors };
