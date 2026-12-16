@@ -104,9 +104,11 @@ function run() {
   const timeline = design.timeline, original = timeline.markerPosition;
   const features = [], library = { meshes: {}, _keys: {} };
   const params = featureParameters(design);
+  const taskParameters = safe(() => JSON.parse(adsk.parameters), {});
+  const historyOnly = taskParameters.mode === "history";
   // Large assemblies can contain hundreds of timeline objects. Capture a
   // bounded set of geometry checkpoints while retaining every source item.
-  const snapshotInterval = Math.max(1, Math.ceil(timeline.count / 8));
+  const snapshotInterval = historyOnly ? null : Math.max(1, Math.ceil(timeline.count / 8));
   try {
     for (let i = 0; i < timeline.count; i++) {
       const item = timeline.item(i);
@@ -114,14 +116,14 @@ function run() {
         parameters: params[i] || [], inputs: { sketches: [], features: [], reference_status: "not_extracted" },
         sketch: [], state: [] };
       try {
-        const captureState = i === 0 || (i + 1) % snapshotInterval === 0 || i === timeline.count - 1;
+        const captureState = !historyOnly && (i === 0 || (i + 1) % snapshotInterval === 0 || i === timeline.count - 1);
         if (captureState) timeline.markerPosition = i + 1;
         const entity = item.entity;
         if (entity) {
           record.kind = String(safe(() => entity.objectType, "")).split("::").pop();
           record.component = safe(() => (entity as any).parentComponent.name, "");
           record.suppressed = !!safe(() => (entity as any).isSuppressed, false);
-          if (record.kind === "Sketch" && captureState) record.sketch = sketchData(entity);
+          if (record.kind === "Sketch" && (historyOnly || captureState)) record.sketch = sketchData(entity);
         } else {
           record.kind = String(safe(() => item.objectType, "TimelineObject")).split("::").pop();
           record.unresolved = "Timeline item has no public Fusion API entity.";
@@ -139,12 +141,13 @@ function run() {
   } finally {
     timeline.markerPosition = original;
   }
-    timeline.markerPosition = timeline.count;
-    const finalState = meshSnapshot(design, library);
+    if (!historyOnly) timeline.markerPosition = timeline.count;
+    const finalState = historyOnly ? { meshes: [], errors: [] } : meshSnapshot(design, library);
     const data = { format: "excadmple-extract", version: 1,
     source: { file: safe(() => JSON.parse(adsk.parameters).sourceName, "uploaded.f3d"), units: safe(() => design.unitsManager.defaultLengthUnits, "unknown"),
       coordinate_space: "Fusion API mesh coordinates converted from cm to mm", timeline_count: features.length,
       extracted_at: new Date().toISOString(), extraction: "Autodesk Fusion Automation API",
+      capture_mode: historyOnly ? "history-only" : "history-and-geometry",
       geometry_snapshot_interval: snapshotInterval, geometry_checkpoint_count: features.filter(feature => feature.state.length).length },
     component_tree: componentTree(design), meshes: library.meshes, features,
     final_state: finalState.meshes, final_mesh_errors: finalState.errors };
