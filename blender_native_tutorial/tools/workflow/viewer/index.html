@@ -398,7 +398,8 @@ function historyAsNote(extract, filename){
   const frames={};let carried=[];
   for(let i=0;i<extract.features.length;i++){const f=extract.features[i];if(f.state?.length)carried=f.state;frames[operations[i].id]=meshForState(carried,pool)}
   let finalIds=extract.final_state?.length?extract.final_state:carried;
-  if(!finalIds.length)throw new Error('Fusion exposed timeline items but no intermediate body mesh snapshots.');
+  // Keep source-traceable history even when Fusion Automation cannot tessellate B-rep bodies.
+  const geometryAvailable=finalIds.length>0;
   const reference=meshForState(finalIds,pool);
   const content={generator:{name:'rules'},steps:{},chapters:[],follow_units:[]};
   const labels=[], groupStarts=[];let lastGroup='';
@@ -425,22 +426,23 @@ function historyAsNote(extract, filename){
     const f=extract.features[i], params=(f.parameters||[]).map(p=>`${p.name||'Parameter'}: ${p.expression||(p.value??'value unavailable')}${p.unit?' '+p.unit:''}`);
     const rawState=!!f.state?.length;
     content.steps[o.id]={title:f.name||f.kind||`Fusion timeline item ${f.index+1}`,
-      how:`Fusion recorded ${f.kind||'an untyped timeline item'}${params.length?` with ${params.join('; ')}`:''}. ${rawState?'A mesh snapshot was captured at this timeline position.':'No new mesh snapshot was available; the last captured state is shown.'}`,
+      how:`Fusion recorded ${f.kind||'an untyped timeline item'}${params.length?` with ${params.join('; ')}`:''}. ${rawState?'A mesh snapshot was captured at this timeline position.':geometryAvailable?'No new mesh snapshot was available; the last captured state is shown.':'No mesh snapshot was available from Fusion Automation for this model.'}`,
       tool:'Fusion timeline',tool_why:'Extracted from the source model using Autodesk Fusion Automation API.',
       tip:f.unresolved||f.inputs?.unresolved||'The source API data records the operation; it does not record the original designer’s intent.',
       emphasis:f.unresolved||f.mesh_errors?.length?'key':undefined};
   });
   const model={id:`native__${filename.toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,48)}`,title:`${filename} · Fusion history`,operations,content,frames,reference,
     validation:{grade:'Native Fusion history',solver:'source',runs:[],operations_hash:'',status:'source-history'},
-    provenance:{source:sourceName,extraction:extract.source,component_tree:extract.component_tree||{},verified:'Fusion timeline order and captured mesh snapshots',
-      unresolved_count:extract.features.filter(f=>f.unresolved||f.inputs?.unresolved||f.mesh_errors?.length).length},native:true};
+    provenance:{source:sourceName,extraction:extract.source,component_tree:extract.component_tree||{},verified:geometryAvailable?'Fusion timeline order and available mesh snapshots':'Fusion timeline items and order; no mesh snapshots were captured',
+      geometry_available:geometryAvailable,unresolved_count:extract.features.filter(f=>f.unresolved||f.mesh_errors?.length||f.inputs?.unresolved).length},native:true};
   DATA={format:'excample.viewer.v1',models:[model],provenance:{source:'Autodesk Fusion Automation API'}};
   currentHistoryExtract=extract;loadViewerPackage(DATA);$('exportNote').hidden=false;
   const unresolved=model.provenance.unresolved_count;
-  $('studioStatus').textContent=`Note generated from ${operations.length} source Fusion timeline items. ${unresolved} items have unresolved references or extraction details; no Blender operation has been validated.`;
+  $('studioStatus').textContent=`Note generated from ${operations.length} source Fusion timeline items. ${geometryAvailable?'Intermediate geometry is available.':'Fusion did not provide mesh snapshots; the note contains the real recorded feature sequence only.'} ${unresolved} items have unresolved references or extraction details; no Blender operation has been validated.`;
   $('studioDetails').hidden=false;
   $('studioReport').textContent=JSON.stringify({source:extract.source,component_tree:extract.component_tree,timeline_items:operations.length,
-    unique_mesh_snapshots:Object.keys(pool).length,final_body_meshes:finalIds.length,unresolved_items:unresolved,
+    unique_mesh_snapshots:Object.keys(pool).length,final_body_meshes:finalIds.length,geometry_available:geometryAvailable,unresolved_items:unresolved,
+    mesh_capture_errors:extract.features.flatMap(f=>f.mesh_errors||[]).slice(0,30),final_mesh_errors:extract.final_mesh_errors||[],
     status:'Native history note only. Blender translation/execution has not been validated.'},null,2);
 }
 async function apiPost(body){const response=await fetch('/api/f3d',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
