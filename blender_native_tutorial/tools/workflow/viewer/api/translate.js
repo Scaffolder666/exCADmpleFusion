@@ -16,7 +16,7 @@ function parseLength(parameter){
   const value=Number(match[1])*scale;
   return Number.isFinite(value)&&Math.abs(value)<=100000?Number(value.toFixed(8)):null;
 }
-function resolveOperation(proposal, featureByIndex){
+function resolveOperation(proposal, featureByIndex, stepSourceIndices){
   if(!proposal||!Object.hasOwn(OPERATION_KEYS,proposal.kind))return null;
   const allowed=OPERATION_KEYS[proposal.kind], refs=proposal.parameter_sources;
   if(!refs||typeof refs!=='object')return {kind:proposal.kind,execution_status:'unresolved',unresolved:'Missing source parameter references.'};
@@ -27,6 +27,7 @@ function resolveOperation(proposal, featureByIndex){
     const ref=refs[key];
     if(!ref||!Number.isInteger(ref.source_index)||typeof ref.parameter_name!=='string')
       return {kind:proposal.kind,execution_status:'unresolved',unresolved:'No exact source parameter reference for '+key+'.'};
+    if(!stepSourceIndices.includes(ref.source_index))return {kind:proposal.kind,execution_status:'unresolved',unresolved:'Parameter source '+ref.source_index+' is not attached to this tutorial step.'};
     const feature=featureByIndex.get(ref.source_index);
     const parameter=(feature?.parameters||[]).find(p=>p?.name===ref.parameter_name);
     const value=parseLength(parameter);
@@ -71,9 +72,10 @@ module.exports = async (req,res) => {
         if(typeof s.instruction!=='string'||typeof s.tool!=='string')throw Error('Invalid step');
         const stepIds=Array.isArray(s.source_indices)?s.source_indices:t.source_indices;
         if(stepIds.some(i=>!ids.has(i)))throw Error('Unknown step source index');
+        if(!stepIds.length)throw Error('A step must cite at least one source feature');
         s.source_indices=stepIds;
         if(s.blender_operation){
-          const resolved=resolveOperation(s.blender_operation,featureByIndex);
+          const resolved=resolveOperation(s.blender_operation,featureByIndex,stepIds);
           s.blender_operation=resolved||{kind:String(s.blender_operation.kind||'unsupported'),execution_status:'unresolved',unresolved:'Unsupported Blender operation proposal.'};
         }
         s.execution_status=s.blender_operation?.execution_status==='ready'?'ready':'unresolved';
