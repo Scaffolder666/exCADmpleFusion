@@ -461,7 +461,7 @@ async function generateNote(file){
       await new Promise(resolve=>setTimeout(resolve,4000));
       result=await fetch(`/api/f3d?sessionId=${encodeURIComponent(job.sessionId)}&workItemId=${encodeURIComponent(job.workItemId)}`,{cache:'no-store'}).then(async r=>{const j=await r.json();if(!r.ok)throw new Error(j.error||`Status request failed (${r.status})`);return j});
       if(result.status==='success')break;
-      if(result.status.startsWith('failed')||['cancelled','timeout','aborted'].includes(result.status))throw new Error(`Fusion extraction ${result.status}.${result.reportUrl?` APS report: ${result.reportUrl}`:''}`);
+      if(result.status.startsWith('failed')||['cancelled','timeout','aborted'].includes(result.status))throw new Error(`Fusion extraction ${result.status}.${result.diagnostic?`\nAPS details:\n${result.diagnostic}`:''}`);
       status.textContent=`Fusion is extracting timeline features and intermediate meshes… ${result.progress?`(${result.progress})`:''}`;
     }
     if(result?.status!=='success')throw new Error('Fusion extraction is taking longer than expected. Try opening this F3D again later.');
