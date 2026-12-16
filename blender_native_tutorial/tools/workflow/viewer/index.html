@@ -118,7 +118,7 @@ select.blue{appearance:none;padding-right:28px;background:var(--blue) url("data:
 @media(max-width:1180px){html,body{height:auto}.cols,.cols.nohier{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.hide{display:none}.cols>#notesP{grid-column:1/-1}.app{height:auto}#trans,#notes,#chain{max-height:560px}#tree{min-height:240px}}
 @media(max-width:720px){.cols,.cols.nohier{grid-template-columns:minmax(0,1fr)}.vis{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-body .source-model .bar,body .source-model .cap{display:none}#tree.native-tree .hier-row{display:flex;gap:6px;overflow-x:auto;padding:6px 0 9px}#tree.native-tree .hier-row button{flex:0 0 116px;border:1px solid var(--line);background:var(--panel);padding:6px;display:flex;flex-direction:column;gap:5px}#tree.native-tree .hier-row button.on{border:2px solid var(--blue);background:var(--bluebg)}.hier-row img,.node-no-image{width:100%;height:58px;object-fit:contain;background:var(--sub);display:grid;place-items:center;color:var(--mute)}.tl .ts{font-size:12px}#studioReadiness{display:none!important}#studioDetails{margin-left:auto}#studioStatus{flex:1;min-width:180px}</style>
+body .source-model .bar,body .source-model .cap{display:none}#tree.native-tree .hier-row{display:flex;gap:6px;overflow-x:auto;padding:6px 0 9px}#tree.native-tree .hier-row button{flex:0 0 116px;border:1px solid var(--line);background:var(--panel);padding:6px;display:flex;flex-direction:column;gap:5px}#tree.native-tree .hier-row button.on{border:2px solid var(--blue);background:var(--bluebg)}.hier-row img,.node-no-image{width:100%;height:58px;object-fit:contain;background:var(--sub);display:grid;place-items:center;color:var(--mute)}.tl .ts{font-size:12px}#studioReadiness{display:none!important}#studioDetails{margin-left:auto}#studioStatus{flex:1;min-width:180px}#studioProgress{flex-basis:100%;padding:5px 2px 6px;min-width:0}.progress-head{display:flex;justify-content:space-between;gap:10px;font-size:13px;margin-bottom:7px}.progress-head span,#progressDetail{color:var(--mute);font-variant-numeric:tabular-nums}.progress-track{position:relative;height:7px;background:var(--sub);border-radius:10px;overflow:hidden}.progress-track #progressFill{height:100%;background:var(--blue);border-radius:10px;transition:width .25s}.progress-track.is-running:after{content:"";position:absolute;top:0;bottom:0;width:15%;left:var(--phase-start,0%);background:linear-gradient(90deg,transparent,var(--blue),transparent);animation:studioPulse 1.6s ease-in-out infinite alternate}.progress-track.is-error #progressFill{background:#b42318}.progress-track.is-paused #progressFill{background:#9a6700}.progress-labels{display:grid;grid-template-columns:repeat(4,1fr);font-size:11px;color:var(--mute);margin:5px 0 3px}.progress-labels span.active{color:var(--blue);font-weight:700}.progress-labels span.done{color:#16804a}@keyframes studioPulse{from{transform:translateX(0);opacity:.25}to{transform:translateX(65%);opacity:.9}}@media(prefers-reduced-motion:reduce){.progress-track.is-running:after{animation:none}}</style>
 
 <div class="app">
   <div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>exCAMple Authoring Studio</div>
@@ -395,7 +395,7 @@ function loadViewerPackage(d){
 }
 const studio=document.createElement('div');
 studio.style.cssText='display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:var(--panel);border:1px solid var(--line);border-radius:8px';
-studio.innerHTML='<label class="blue" style="cursor:pointer">Open draft<input id="studioPackage" type="file" accept=".json" hidden></label><label class="blue" style="cursor:pointer">Upload F3D<input id="studioF3d" type="file" accept=".f3d" hidden></label><label hidden class="blue" style="cursor:pointer">Extract history + 3D<input id="studioFull" type="file" accept=".f3d" hidden></label><label hidden class="blue" style="cursor:pointer">Quick model check (local)<input id="studioInspect" type="file" accept=".f3d" hidden></label><button class="blue" id="resumeStudioJob" hidden>Resume extraction</button><button class="blue" id="exportNote" hidden>Save authoring draft</button><div id="studioReadiness" hidden style="flex-basis:100%;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--panel)"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><strong id="readinessTitle">Model readiness</strong><span id="readinessBadge" style="font-size:12px;font-weight:700"></span></div><div id="readinessRows" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-top:10px"></div><small id="readinessNote" style="display:block;margin-top:10px;color:var(--mute)"></small></div><span id="studioStatus" role="status" style="font-size:12px;color:var(--mute)">Upload a Fusion model to prepare its authoring workspace.</span><details id="studioDetails" hidden><summary>Technical extraction report</summary><pre id="studioReport" style="white-space:pre-wrap;max-height:220px;overflow:auto"></pre></details>';
+studio.innerHTML='<label class="blue" style="cursor:pointer">Open draft<input id="studioPackage" type="file" accept=".json" hidden></label><label class="blue" style="cursor:pointer">Upload F3D<input id="studioF3d" type="file" accept=".f3d" hidden></label><label hidden class="blue" style="cursor:pointer">Extract history + 3D<input id="studioFull" type="file" accept=".f3d" hidden></label><label hidden class="blue" style="cursor:pointer">Quick model check (local)<input id="studioInspect" type="file" accept=".f3d" hidden></label><button class="blue" id="resumeStudioJob" hidden>Resume extraction</button><button class="blue" id="exportNote" hidden>Save authoring draft</button><div id="studioReadiness" hidden style="flex-basis:100%;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--panel)"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><strong id="readinessTitle">Model readiness</strong><span id="readinessBadge" style="font-size:12px;font-weight:700"></span></div><div id="readinessRows" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-top:10px"></div><small id="readinessNote" style="display:block;margin-top:10px;color:var(--mute)"></small></div><div id="studioProgress" hidden><div class="progress-head"><strong id="progressStage"></strong><span id="progressElapsed"></span></div><div class="progress-track" role="progressbar" aria-label="Authoring preparation" id="progressTrack"><div id="progressFill"></div></div><div class="progress-labels"><span>Upload</span><span>Fusion extraction</span><span>Download</span><span>Draft</span></div><small id="progressDetail"></small></div><span id="studioStatus" role="status" style="font-size:12px;color:var(--mute)">Upload a Fusion model to prepare its authoring workspace.</span><details id="studioDetails" hidden><summary>Technical extraction report</summary><pre id="studioReport" style="white-space:pre-wrap;max-height:220px;overflow:auto"></pre></details>';
 document.querySelector('.app').prepend(studio);
 function renderReadiness(title,badge,rows,note,tone='warn'){
   const panel=$('studioReadiness'), colors={pass:'#16794b',warn:'#9a6700',fail:'#b42318',pending:'#52606d'}, bg={pass:'#eaf7ef',warn:'#fff7df',fail:'#fff0ef',pending:'#f2f4f7'};
@@ -406,6 +406,45 @@ function renderReadiness(title,badge,rows,note,tone='warn'){
     const value=document.createElement('span');value.textContent=row.value;value.style.cssText=`display:block;margin-top:3px;font-size:13px;color:${colors[row.state]||colors.pending}`;
     item.append(label,value);grid.append(item)}
   $('readinessNote').textContent=note;panel.hidden=tone!=='fail'&&tone!=='warn';
+}
+let progressStart=0,progressPhase=0,progressMode='idle',progressTimer=null;
+const progressNames=['Upload F3D','Extract Fusion history and geometry','Download extraction','Prepare authoring draft'];
+function showProgress(phase,detail,mode='running',fraction=null,start=null){
+  if(start)progressStart=start;
+  if(!progressStart)progressStart=Date.now();
+  progressPhase=phase;progressMode=mode;
+  const p=$('studioProgress'),track=$('progressTrack'),fill=$('progressFill');
+  p.hidden=false;
+  const complete=mode==='done';
+  const percent=complete?100:Math.min(100,phase*25+(fraction===null?0:Math.max(0,Math.min(1,fraction))*25));
+  fill.style.width=percent+'%';
+  track.style.setProperty('--phase-start',Math.min(75,phase*25)+'%');
+  track.classList.toggle('is-running',mode==='running'&&fraction===null);
+  track.classList.toggle('is-error',mode==='error');
+  track.classList.toggle('is-paused',mode==='paused');
+  track.removeAttribute('aria-valuenow');
+  track.setAttribute('aria-valuetext',complete?'Draft ready':progressNames[phase]+': '+detail);
+  $('progressStage').textContent=complete?'Authoring draft ready':(phase+1)+' / 4 · '+progressNames[phase]+(mode==='paused'?' · Paused':mode==='error'?' · Failed':'');
+  $('progressDetail').textContent=detail;
+  document.querySelectorAll('.progress-labels span').forEach((el,i)=>{el.classList.toggle('done',complete||i<phase);el.classList.toggle('active',!complete&&i===phase)});
+  const tick=()=>{$('progressElapsed').textContent='Elapsed '+formatElapsed(progressStart)};
+  tick();clearInterval(progressTimer);if(mode==='running')progressTimer=setInterval(tick,1000);
+}
+function uploadWithProgress(url,file){
+  return new Promise((resolve,reject)=>{
+    const xhr=new XMLHttpRequest();xhr.open('PUT',url);xhr.setRequestHeader('Content-Type','application/octet-stream');xhr.timeout=180000;
+    xhr.upload.onprogress=e=>{if(e.lengthComputable&&e.total)showProgress(0,'Uploading · '+Math.round(e.loaded/e.total*100)+'%','running',e.loaded/e.total)};
+    xhr.onload=()=>xhr.status>=200&&xhr.status<300?resolve():reject(Error('Autodesk upload HTTP '+xhr.status));
+    xhr.onerror=()=>reject(Error('Upload connection interrupted'));xhr.ontimeout=()=>reject(Error('Upload timed out'));xhr.onabort=()=>reject(Error('Upload aborted'));xhr.send(file);
+  });
+}
+async function readExtraction(response){
+  const total=Number(response.headers.get('content-length'));
+  if(!response.body||!Number.isFinite(total)||total<=0||response.headers.get('content-encoding'))return response.json();
+  const reader=response.body.getReader(),chunks=[];let loaded=0;
+  try{while(true){const item=await reader.read();if(item.done)break;chunks.push(item.value);loaded+=item.value.byteLength;showProgress(2,'Downloading · '+Math.min(100,Math.round(loaded/total*100))+'%','running',Math.min(1,loaded/total));}}
+  finally{reader.releaseLock()}
+  return JSON.parse(await new Blob(chunks).text());
 }
 function formatElapsed(start){const seconds=Math.floor((Date.now()-start)/1000);return `${Math.floor(seconds/60)}m ${String(seconds%60).padStart(2,'0')}s`}
 $('studioPackage').onchange=async e=>{
@@ -519,6 +558,7 @@ const studioDelay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 function studioError(stage,error,job){
   const message=String(error?.message||error||'Unknown error').replace(/https?:\/\/[^\s]+/g,'[URL redacted]');
   const recoverable=!!job&&!error?.terminal;
+  showProgress(progressPhase,message,recoverable?'paused':'error');
   $('studioStatus').textContent=stage+': '+message;
   $('studioDetails').hidden=false;$('studioDetails').open=true;
   $('studioReport').textContent=JSON.stringify({stage,message,workItemId:job?.workItemId||null,lastStatus:job?.lastStatus||null,canResume:recoverable,elapsed:formatElapsed(job?.startedAt||Date.now())},null,2);
@@ -536,6 +576,7 @@ async function getStudioStatus(job){
 async function resumeStudioExtraction(job){
   if(studioBusy)return;
   setStudioBusy(true);let stage='Check Fusion status',terminal=false;
+  showProgress(job.lastStatus==='success'?2:1,'Checking existing Autodesk job…','running',null,job.startedAt);
   try{
     let result, failures=0;
     const deadline=Date.now()+20*60*1000;
@@ -544,11 +585,13 @@ async function resumeStudioExtraction(job){
       try { result=await getStudioStatus(job);failures=0; }
       catch(err){
         failures++;
+        showProgress(job.lastStatus==='success'?2:1,'Connection interrupted · retry '+failures+'/5','running');
         $('studioStatus').textContent='Status connection interrupted · retry '+failures+'/5 · '+formatElapsed(job.startedAt);
         if(failures>=5)throw err;
         await studioDelay(Math.min(15000,2000*failures));continue;
       }
       job.lastStatus=result.status;saveStudioJob(job);
+      showProgress(1,'Autodesk: '+result.status+(result.progress?' · '+String(typeof result.progress==='object'?JSON.stringify(result.progress):result.progress):'')+' · last checked '+new Date().toLocaleTimeString(),'running');
       if(result.status==='success')break;
       if(result.status.startsWith('failed')||['cancelled','timeout','aborted'].includes(result.status)){
         terminal=true;
@@ -560,6 +603,7 @@ async function resumeStudioExtraction(job){
     }
     if(result?.status!=='success')throw Error('Polling window ended; Autodesk completion is not confirmed.');
     stage='Download extracted history';
+    showProgress(2,'Fusion finished. Retrieving the result…');
     renderReadiness('Fusion completed','Downloading actual history',stageRows('Uploaded','Autodesk success','pass'),'The report must be downloaded and parsed before tutorial generation.','pending');
     let extract, downloadError;
     for(let attempt=0;attempt<3;attempt++){
@@ -568,12 +612,15 @@ async function resumeStudioExtraction(job){
         if(!result.outputUrl)throw Error('Autodesk returned no download URL.');
         const response=await fetch(result.outputUrl,{cache:'no-store',signal:AbortSignal.timeout(90000)});
         if(!response.ok)throw Error('Result download HTTP '+response.status);
-        extract=await response.json();break;
+        extract=await readExtraction(response);break;
       }catch(err){downloadError=err;if(attempt<2)await studioDelay(2000*(attempt+1));}
     }
     if(!extract)throw downloadError||Error('Result could not be downloaded.');
     stage='Organize extracted history';
+    showProgress(3,'Building the rule-based hierarchy and notes…');
+    await studioDelay(30);
     historyAsNote(extract,job.filename);
+    showProgress(3,extract.features.length+' source operations · '+(extract.source?.geometry_checkpoint_count||0)+' captured checkpoints · draft only, not a validated Blender tutorial','done');
     saveStudioJob(null);
     try{await apiPost({action:'cleanup',sessionId:job.sessionId})}catch{}
   }catch(error){
@@ -585,7 +632,7 @@ async function generateNote(file,mode='full'){
   if(studioBusy)return;
   if(pendingStudioJob){$('studioStatus').textContent='An extraction is retained. Resume it before starting another upload.';return;}
   const startedAt=Date.now();let stage='Validate F3D',session=null,submitted=false;
-  setStudioBusy(true);
+  setStudioBusy(true);showProgress(0,'Preparing upload…','running',null,startedAt);
   try{
     if(!file.name.toLowerCase().endsWith('.f3d'))throw Error('Choose a Fusion .f3d archive.');
     $('studioDetails').hidden=true;
@@ -594,8 +641,8 @@ async function generateNote(file,mode='full'){
     $('studioStatus').textContent=stage;
     const upload=await apiPost({action:'begin',filename:file.name,bytes:file.size});session=upload.sessionId;
     stage='Upload F3D to Autodesk storage';$('studioStatus').textContent=stage;
-    const put=await fetch(upload.uploadUrl,{method:'PUT',headers:{'Content-Type':'application/octet-stream'},body:file});
-    if(!put.ok)throw Error('Autodesk upload HTTP '+put.status);
+    await uploadWithProgress(upload.uploadUrl,file);
+    showProgress(0,'Upload complete · submitting to Fusion','running',1);
     stage='Submit Fusion Automation job';$('studioStatus').textContent=stage;
     submitted=true;
     const job=await apiPost({action:'submit',sessionId:upload.sessionId,objectKey:upload.objectKey,uploadKey:upload.uploadKey,bucketKey:upload.bucketKey,sourceName:file.name,mode});
@@ -609,7 +656,7 @@ async function generateNote(file,mode='full'){
 }
 $('resumeStudioJob').onclick=()=>{if(pendingStudioJob)resumeStudioExtraction(pendingStudioJob)};
 saveStudioJob(pendingStudioJob);
-if(pendingStudioJob)$('studioStatus').textContent='Previous Fusion extraction retained. Click Resume extraction to check its status.';
+if(pendingStudioJob){$('studioStatus').textContent='Previous Fusion extraction retained. Click Resume extraction to check its status.';showProgress(pendingStudioJob.lastStatus==='success'?2:1,'Existing job retained. Click Resume extraction.','paused',null,pendingStudioJob.startedAt);}
 $('exportNote').onclick=()=>{if(!currentHistoryExtract)return;const blob=new Blob([JSON.stringify({...currentHistoryExtract,authoring_edits:st()},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='excam-authoring-draft.json';a.click();URL.revokeObjectURL(url)};
 $('studioF3d').onchange=async e=>{
   try{
