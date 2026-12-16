@@ -21,15 +21,17 @@ test('Fusion Automation script uses service API imports and typed mesh arrays', 
   assert.doesNotMatch(fusionScript, /Design\.cast/);
 });
 
-test('viewer presents a truthful quick readiness check for the V8 benchmark', () => {
+test('viewer uses one F3D action and captures bounded geometry for the V8 benchmark', () => {
   const viewer = fs.readFileSync(require.resolve('../tools/workflow/viewer/index.html'), 'utf8');
-  assert.match(viewer, /Quick model check \(local\)/);
+  assert.match(viewer, /Generate Note from F3D/);
+  assert.doesNotMatch(viewer, /Capture geometry \(optional\)/);
   assert.match(viewer, /f061e7936606e73b1824abbfcdfa65f8382b330a08ee87c170bf297c976a4e2b/);
   assert.match(viewer, /Verified · 567 timeline items/);
   assert.match(viewer, /latest 8-checkpoint run unverified/);
   assert.match(viewer, /marker counts are not used as timeline counts/);
-  assert.match(viewer, /mode:'history'/);
-  assert.match(viewer, /Deferred until the history Note is ready/);
+  assert.match(viewer, /generateNote\(f,'full'\)/);
+  assert.match(viewer, /async function generateNote\(file,mode='full'\)/);
+  assert.match(viewer, /return 'v3:'\+mode\+'/);
 });
 
 test('F3D upload validation rejects bad suffixes, empty files, and oversized files', () => {
