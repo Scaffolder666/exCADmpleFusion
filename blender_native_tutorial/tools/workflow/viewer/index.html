@@ -518,6 +518,21 @@ function historyAsNote(extract, filename){
       tip:f.unresolved||f.inputs?.unresolved||'The source API data records the operation; it does not record the original designer’s intent.',
       emphasis:f.unresolved||f.mesh_errors?.length?'key':undefined};
   });
+  if(extract.procedural_plan?.tasks?.length){
+    content.generator={name:'ai'};
+    content.chapters=[];content.follow_units=[];
+    const seen=new Set();
+    extract.procedural_plan.tasks.forEach((task,i)=>{
+      const ids=operations.filter(o=>task.source_indices.includes(o.source_index)&&!seen.has(o.id)).map(o=>o.id);
+      ids.forEach(id=>seen.add(id));if(!ids.length)return;
+      content.chapters.push({id:'ai-chapter-'+i,title:task.title,step_ids:ids,script:[]});
+      content.follow_units.push({id:'ai-unit-'+i,title:task.title,step_ids:ids});
+      const notes=task.steps.map(s=>s.instruction).join(' • ');
+      ids.forEach(id=>{content.steps[id].how=notes||content.steps[id].how;content.steps[id].tip=(task.unresolved||[]).join('; ')||'Blender draft; execution not validated.';});
+    });
+    const rest=operations.filter(o=>!seen.has(o.id)).map(o=>o.id);
+    if(rest.length)content.chapters.push({id:'pending-source',title:'Source operations awaiting translation',step_ids:rest,script:[]});
+  }
   const model={id:`native__${filename.toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,48)}`,title:`${filename} · Fusion history`,operations,content,frames,reference,
     validation:{grade:'Native Fusion history',solver:'source',runs:[],operations_hash:'',status:'source-history'},
     provenance:{source:sourceName,extraction:extract.source,component_tree:extract.component_tree||{},verified:geometryAvailable?'Fusion timeline order and available mesh snapshots':'Fusion timeline items and order; no mesh snapshots were captured',
@@ -543,6 +558,41 @@ function historyAsNote(extract, filename){
     mesh_capture_errors:extract.features.flatMap(f=>f.mesh_errors||[]).slice(0,30),final_mesh_errors:extract.final_mesh_errors||[],
     status:'Native history note only. Blender translation/execution has not been validated.'},null,2);
 }
+
+async function translateSourceDraft(){
+  if(!currentHistoryExtract||studioBusy)return;
+  const extract=currentHistoryExtract;
+  setStudioBusy(true);
+  try{
+    const tasks=extract.procedural_plan?.tasks||[];
+    let offset=extract.procedural_plan?.next_offset||0;
+    while(offset<extract.features.length){
+      $('studioStatus').textContent='Gemini translating '+offset+' / '+extract.features.length+' source operations';
+      const response=await fetch('/api/translate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({features:extract.features.slice(offset,offset+20),context:{previous_tasks:tasks.slice(-3).map(t=>({title:t.title,source_indices:t.source_indices}))}}),signal:AbortSignal.timeout(90000)});
+      const result=await response.json();
+      if(!response.ok)throw Error(result.error||'Translation failed');
+      tasks.push(...result.tasks);offset=Math.min(offset+20,extract.features.length);
+      extract.procedural_plan={format:'excample-procedural-plan',version:1,tasks,next_offset:offset,execution_status:'unvalidated'};
+      await rememberDraft(extract,activeCacheKey);
+    }
+    historyAsNote(extract,extract.source?.file||'source.f3d');
+    $('studioStatus').textContent='Gemini draft ready · '+tasks.length+' modeling tasks · Blender execution not validated';
+  }catch(e){$('studioStatus').textContent='Translation paused: '+e.message+' · click Generate Blender draft to resume';}
+  finally{setStudioBusy(false)}
+}
+const translateButton=document.createElement('button');
+translateButton.textContent='Generate Blender draft';
+translateButton.onclick=translateSourceDraft;
+$('exportNote').after(translateButton);
+const exportPlanButton=document.createElement('button');
+exportPlanButton.textContent='Export Blender plan';
+exportPlanButton.onclick=()=>{
+  if(!currentHistoryExtract?.procedural_plan){$('studioStatus').textContent='Generate a Blender draft first.';return;}
+  const blob=new Blob([JSON.stringify({...currentHistoryExtract.procedural_plan,source:currentHistoryExtract.source,authoring_edits:typeof edits!=='undefined'?edits[M.id]:null},null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='excample-blender-plan.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+translateButton.after(exportPlanButton);
+
 async function apiPost(body){const response=await fetch('/api/f3d',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   const result=await response.json().catch(()=>({error:'Studio API returned an invalid response.'}));if(!response.ok)throw new Error(result.error||`Request failed (${response.status})`);return result}
 let studioBusy=false, pendingStudioJob=null;
