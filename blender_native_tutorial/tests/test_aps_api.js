@@ -1,7 +1,16 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const aps = require('../tools/workflow/viewer/api/_aps');
+const { script: fusionScript } = require('../tools/workflow/viewer/api/fusion-history-script');
 const handler = require('../tools/workflow/viewer/api/f3d');
+
+test('Fusion Automation script uses service API imports and typed mesh arrays', () => {
+  assert.match(fusionScript, /@adsk\/fusion\/automation/);
+  assert.match(fusionScript, /Array\.from\(mesh\.nodeCoordinatesAsDouble\) as number\[\]/);
+  assert.match(fusionScript, /designProduct as adsk\.fusion\.Design/);
+  assert.match(fusionScript, /writeFileSync\("history\.extract\.json", JSON\.stringify\(data\), "utf8"\)/);
+  assert.doesNotMatch(fusionScript, /Design\.cast/);
+});
 
 test('F3D upload validation rejects bad suffixes, empty files, and oversized files', () => {
   assert.throws(() => aps.validateUpload('engine.step', 12), { status: 400 });
