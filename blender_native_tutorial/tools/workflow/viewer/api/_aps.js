@@ -22,6 +22,8 @@ async function responseJson(response, label) {
   if (!response.ok) {
     const error = new Error(`${label} failed (${response.status})`);
     error.status = response.status >= 500 ? 502 : response.status;
+    error.stage = label;
+    error.upstreamStatus = response.status;
     error.detail = parsed?.developerMessage || parsed?.message || parsed?.detail || parsed?.error || '';
     throw error;
   }
@@ -103,6 +105,8 @@ async function ensureNickname(accessToken, clientId) {
   if (!read.ok) {
     const error = new Error(`Read Autodesk app identity failed (${read.status}).`);
     error.status = read.status >= 500 ? 502 : 503;
+    error.stage = 'Read Autodesk app identity';
+    error.upstreamStatus = read.status;
     throw error;
   }
   let value;
@@ -128,6 +132,8 @@ async function ensureNickname(accessToken, clientId) {
       ? 'APS rejected the app nickname. Check the APS app API access and whether this app already has Automation resources.'
       : `Assign Autodesk app nickname failed (${response.status}).`);
     error.status = response.status >= 500 ? 502 : 503;
+    error.stage = 'Assign Autodesk app nickname';
+    error.upstreamStatus = response.status;
     error.detail = result.slice(0, 500);
     throw error;
   }
