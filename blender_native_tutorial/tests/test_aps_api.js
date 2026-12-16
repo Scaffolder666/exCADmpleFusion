@@ -115,6 +115,19 @@ test('API reports the APS stage and upstream status for gateway errors', async (
   }
 });
 
+test('API exposes a sanitized diagnostic for unclassified gateway errors', async () => {
+  const originalBeginUpload = aps.beginUpload;
+  aps.beginUpload = async () => { throw new TypeError('fetch failed'); };
+  try {
+    const response = makeResponse();
+    await handler({ method: 'POST', headers: { host: 'studio.example', 'x-forwarded-for': 'test-unclassified-diagnostic' }, body: { action: 'begin', filename: 'engine.f3d', bytes: 12 } }, response);
+    assert.equal(response.statusCode, 502);
+    assert.match(response.body.error, /F3D begin failed \(TypeError\): fetch failed/);
+  } finally {
+    aps.beginUpload = originalBeginUpload;
+  }
+});
+
 function makeResponse() {
   return {
     statusCode: 200, headers: {}, body: null,
