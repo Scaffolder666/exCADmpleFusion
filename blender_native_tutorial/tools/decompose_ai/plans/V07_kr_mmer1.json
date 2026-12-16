@@ -1,0 +1,6 @@
+{"part": "V07_kr_mmer1",
+ "intent": "A pipe elbow: the ring-shaped end face is swept round the bend axis until it reaches the other end face.",
+ "features": [
+  {"name": "Elbow: turn the pipe end round the bend", "kind": "revolve", "op": "add", "axis_face": 1, "profile_face": 3, "to_face": 2, "evidence_faces": [0, 1, 2, 3]}
+ ],
+ "not_covered": []}

@@ -1,0 +1,18 @@
+{"part": "V20_kolben",
+ "intent": "A piston: one turned body (domed crown, ring lands, hollow skirt) made by revolving its profile, then the gudgeon-pin hole drilled across, the skirt relieved by arch cut-outs on the thrust-free sides, and the edges rounded.",
+ "features": [
+  {"name": "Turned body: crown, ring lands, hollow skirt", "kind": "revolve", "op": "add", "axis_face": 44,
+   "half_plane_faces": [28, 9], "evidence_faces": [40, 41, 42, 43, 44, 33, 34, 35, 36, 37, 38, 39, 2, 4, 32, 18, 28]},
+  {"name": "Gudgeon-pin hole across the bosses", "kind": "cylinder", "op": "cut", "face": 1, "through": true, "evidence_faces": [1, 6]},
+  {"name": "Arch cut-out under the skirt (both sides)", "kind": "cylinder", "op": "cut", "face": 16, "through": true, "evidence_faces": [16, 30]},
+  {"name": "Side relief, -Y left", "kind": "cylinder", "op": "cut", "face": 17, "evidence_faces": [17]},
+  {"name": "Side relief, -Y right", "kind": "cylinder", "op": "cut", "face": 19, "evidence_faces": [19]},
+  {"name": "Side relief, +Y right", "kind": "cylinder", "op": "cut", "face": 29, "evidence_faces": [29]},
+  {"name": "Side relief, +Y left", "kind": "cylinder", "op": "cut", "face": 31, "evidence_faces": [31]},
+  {"name": "Round the skirt's bottom edges", "kind": "fillet", "faces": [11, 15, 21, 25], "evidence_faces": [11, 15, 21, 25]}
+ ],
+ "not_covered": [
+  {"faces": [0, 3, 5, 7], "why": "free-form blends where the pin hole meets the curved walls"},
+  {"faces": [8, 9, 10, 12, 13, 14, 20, 22, 23, 24, 26, 27], "why": "free-form blends around the skirt cut-outs"},
+  {"faces": [40], "why": "the crown is a free-form (B-spline) dome; turning its section copies it, but it is not lines and arcs"}
+ ]}
