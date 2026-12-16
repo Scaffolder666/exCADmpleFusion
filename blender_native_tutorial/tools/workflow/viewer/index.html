@@ -417,7 +417,7 @@ function historyAsNote(extract, filename){
       if(i===start){lastKind=kind;continue}
       if(i>end||kind!==lastKind){
         const unitIds=operations.slice(unitStart,i).map(o=>o.id);
-        content.follow_units.push({id:`native-unit-${content.follow_units.length+1}`,title:`${lastKind} features`,step_ids:unitIds});
+        content.follow_units.push({id:`native-unit-${content.follow_units.length+1}`,title:`${lastKind} items`,step_ids:unitIds});
         unitStart=i;lastKind=kind;
       }
     }
@@ -437,14 +437,17 @@ function historyAsNote(extract, filename){
   const model={id:`native__${filename.toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,48)}`,title:`${filename} · Fusion history`,operations,content,frames,reference,
     validation:{grade:'Native Fusion history',solver:'source',runs:[],operations_hash:'',status:'source-history'},
     provenance:{source:sourceName,extraction:extract.source,component_tree:extract.component_tree||{},verified:geometryAvailable?'Fusion timeline order and available mesh snapshots':'Fusion timeline items and order; no mesh snapshots were captured',
-      geometry_available:geometryAvailable,unresolved_count:extract.features.filter(f=>f.unresolved||f.mesh_errors?.length||f.inputs?.unresolved).length},native:true};
+      geometry_available:geometryAvailable,unresolved_count:extract.features.filter(f=>f.unresolved||f.mesh_errors?.length).length,
+      unresolved_references_count:extract.features.filter(f=>f.inputs?.reference_status==='not_extracted').length},native:true};
   DATA={format:'excample.viewer.v1',models:[model],provenance:{source:'Autodesk Fusion Automation API'}};
   currentHistoryExtract=extract;loadViewerPackage(DATA);$('exportNote').hidden=false;
   const unresolved=model.provenance.unresolved_count;
-  $('studioStatus').textContent=`Note generated from ${operations.length} source Fusion timeline items. ${geometryAvailable?'Intermediate geometry is available.':'Fusion did not provide mesh snapshots; the note contains the real recorded feature sequence only.'} ${unresolved} items have unresolved references or extraction details; no Blender operation has been validated.`;
+  $('studioStatus').textContent=`Note generated from ${operations.length} source Fusion timeline items. ${geometryAvailable?`${extract.source?.geometry_checkpoint_count||0} geometry checkpoints are available.`:'Fusion did not provide mesh snapshots; the note contains the real recorded feature sequence only.'} ${unresolved} items have extraction errors; input references were not extracted for ${model.provenance.unresolved_references_count} items. No Blender operation has been validated.`;
   $('studioDetails').hidden=false;
   $('studioReport').textContent=JSON.stringify({source:extract.source,component_tree:extract.component_tree,timeline_items:operations.length,
-    unique_mesh_snapshots:Object.keys(pool).length,final_body_meshes:finalIds.length,geometry_available:geometryAvailable,unresolved_items:unresolved,
+    unique_mesh_snapshots:Object.keys(pool).length,final_body_meshes:finalIds.length,geometry_available:geometryAvailable,
+    geometry_checkpoint_count:extract.source?.geometry_checkpoint_count||0,unresolved_items:unresolved,
+    unresolved_references:model.provenance.unresolved_references_count,
     mesh_capture_errors:extract.features.flatMap(f=>f.mesh_errors||[]).slice(0,30),final_mesh_errors:extract.final_mesh_errors||[],
     status:'Native history note only. Blender translation/execution has not been validated.'},null,2);
 }
