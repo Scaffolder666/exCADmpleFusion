@@ -521,8 +521,6 @@ $('studioInspect').onchange=async e=>{
   }catch(err){$('studioStatus').textContent=err.message}
   finally{e.target.value=''}
 };
-fetch('data.json').then(r=>{if(!r.ok)throw new Error('No default tutorial package');return r.json()}).then(loadViewerPackage).catch(()=>{
-  $('vtitle').textContent='Open a generated tutorial JSON to begin.';
-});
+$('vtitle').textContent='Open a generated tutorial JSON to begin.';
 }
 </script>
