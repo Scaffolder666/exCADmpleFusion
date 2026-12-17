@@ -124,6 +124,20 @@ def do_sub(nt, step, need, obj):
         bpy.ops.transform.translate(value=[x*ROUGH for x in v])
 
 
+def learner_mesh_from_frame(obj, frame, project):
+    """Replace the learner's mesh with a teacher frame, keeping its selection."""
+    from mathutils import Vector
+    if obj.mode != 'OBJECT':bpy.ops.object.mode_set(mode='OBJECT')
+    verts = frame['vertices']
+    if project:verts = [tuple(obj.matrix_world.inverted() @ Vector(v)) for v in verts]
+    mesh = bpy.data.meshes.new('learner synced');mesh.from_pydata(verts, frame.get('wire_edges') or [], frame['faces']);mesh.update()
+    chosen = {i for f in frame.get('selected_faces') or [] for i in frame['faces'][f]}
+    for v in mesh.vertices:v.select = v.index in chosen
+    for e in mesh.edges:e.select = all(i in chosen for i in e.vertices)
+    for f in mesh.polygons:f.select = all(i in chosen for i in f.vertices)
+    obj.data = mesh;bpy.ops.object.mode_set(mode='EDIT')
+
+
 OBJ_DOABLE = ('mode', 'add', 'part_place', 'turn_part', 'pick', 'linked', 'move_copy')
 
 
@@ -241,6 +255,17 @@ def step():
             if acts['key'] != key:
                 if acts.get('did_need'):acts['done'].add(acts['did_need'])   # done by this learner (it may have ended as 'ahead')
                 log('action hold', key, turn['needs'], nt._practice_level())
+                if any(f < turn['first'] for f, _ in acts.get('skipped', ())) and acts.get('synced') != turn['first']:
+                    # An earlier action needed a real mouse (a drag or a click on
+                    # given faces) and was skipped, so this learner's mesh lacks
+                    # it: start this step from the teacher's state before it,
+                    # as a learner who did those steps would.
+                    acts['synced'] = turn['first'];acts['skipped'] = {k for k in acts['skipped'] if k[0] >= turn['first']}
+                    step = S['lesson']['steps'][turn['first']]
+                    if step.get('mode') != 'OBJECT':
+                        with bpy.context.temp_override(window=win, area=area, region=region):
+                            learner_mesh_from_frame(win.view_layer.objects.active, step['frames'][0], S['lesson'].get('project'))
+                        log('  learner mesh set to the teacher state before', turn['first'], 'after skipped mouse actions')
                 acts.update(key=key, at=(time.monotonic(), S['elapsed']), did=False, frozen=nt.TEACHER.gesture_progress());return .3
             if abs(S['elapsed']-acts['at'][1]) > 1e-6:return finish(False, 'action hold did not hold playback')
             if abs(nt.TEACHER.gesture_progress()-acts['frozen']) > .02:return finish(False, 'teacher hand did not wait at the action')
@@ -363,7 +388,16 @@ def step():
                 for v in mesh.vertices:v.select = v.index in chosen
                 for e in mesh.edges:e.select = all(i in chosen for i in e.vertices)
                 for f in mesh.polygons:f.select = all(i in chosen for i in f.vertices)
-                obj.data = mesh;mark['built'] = time.monotonic();return .3
+                obj.data = mesh;mark['built'] = time.monotonic()
+                last_op = S['lesson']['steps'][turn['last']].get('operator')
+                if last_op in nt.FACE_DIRECTION_ONLY:
+                    # These turns are judged on the learner's own last command
+                    # (nothing changes on the surface), so run it from the menu.
+                    with bpy.context.temp_override(window=win, area=area, region=region):
+                        bpy.ops.object.mode_set(mode='EDIT');bpy.ops.mesh.select_all(action='SELECT')
+                        getattr(bpy.ops.mesh, last_op.split('.')[1])('EXEC_DEFAULT', True)
+                    log('  ran', last_op, 'on the built turn')
+                return .3
             if mark.get('built') and (not state.get('checked') or build_all):
                 if turn['ok_at']:
                     if not state.get('checked'):log('auto-check accepted the learner\'s turn:', turn.get('feedback'))
