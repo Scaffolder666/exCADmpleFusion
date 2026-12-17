@@ -179,7 +179,12 @@ function run() {
   const designProduct = document.products.itemByProductType("DesignProductType");
   const design = designProduct as adsk.fusion.Design;
   if (!design) throw new Error("The imported archive does not expose a Fusion Design.");
-  const timeline = design.timeline, original = timeline.markerPosition;
+  // A direct-modeling design (for example an imported STEP) has no timeline;
+  // Fusion throws "this is not a parametric design". Report its final
+  // geometry with an explicit note instead of failing the whole job.
+  const parametric = safe(() => design.timeline.count >= 0, false) === true;
+  const timeline: any = parametric ? design.timeline : { count: 0, markerPosition: 0, item: () => null };
+  const original = timeline.markerPosition;
   progress("imported; " + timeline.count + " timeline items, " + safe(() => design.rootComponent.allOccurrences.count, "?") + " occurrences");
   timeline.markerPosition = timeline.count;
   const features = [], library = { meshes: {}, _keys: {} };
@@ -279,6 +284,7 @@ function run() {
         partial_stopped_at_index: pendingCheckpoint, geometry_checkpoints_planned: checkpoints.length,
         extracted_at: new Date().toISOString(), extraction: "Autodesk Fusion Automation API",
         capture_mode: historyOnly ? "history-only" : captureCheckpoints ? "history-final-and-intermediate-geometry" : "history-and-final-geometry",
+        parametric, history_note: parametric ? null : "This Fusion design has no parametric timeline (direct-modeling design, e.g. imported geometry); only its final geometry is available.",
         intermediate_geometry_note: captureCheckpoints || historyOnly ? null : "Intermediate geometry was not captured: rolling the Fusion timeline back hung Autodesk's hosted engine on several test files.",
         geometry_snapshot_interval: snapshotInterval, geometry_checkpoint_count: features.filter(feature => feature.state.length).length,
         timing, time_budget_reached: timing.geometry_stopped_at_index !== null || stopped !== null },

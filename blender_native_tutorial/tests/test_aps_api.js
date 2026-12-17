@@ -32,6 +32,8 @@ test('Fusion Automation script uses service API imports and typed mesh arrays', 
   assert.match(fusionScript, /const captureCheckpoints = !historyOnly && taskParameters\.checkpoints === true/);
   assert.match(fusionScript, /if \(captureCheckpoints && \(i === 0/);
   assert.match(fusionScript, /extraction failed: /);
+  // Direct-modeling designs have no timeline; report final geometry instead of failing.
+  assert.match(fusionScript, /const parametric = safe\(\(\) => design\.timeline\.count >= 0, false\) === true/);
   assert.match(fusionScript, /solidsOnly && safe\(\(\) => body\.isSolid, true\) === false/);
   assert.match(fusionScript, /\(entity as any\)\.parentComponent/);
   assert.match(fusionScript, /writeFileSync\("history\.extract\.json", JSON\.stringify\(data\)\)/);
