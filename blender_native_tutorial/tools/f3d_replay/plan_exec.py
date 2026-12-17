@@ -43,7 +43,7 @@ from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from replay import CUT, JOIN, boolean, bm_of, bbox, clean, clear_scene, edge_matches, mesh_object, remove  # noqa: E402
+from replay import CUT, JOIN, boolean, bm_of, bbox, clean, clear_scene, edge_matches, link, mesh_object, remove, volume  # noqa: E402
 
 
 class PlanError(Exception):
@@ -533,8 +533,49 @@ def run(extract, plan):
     miss, extra, mp, ep = M.difference(current)
     final = {"missing_pct": miss, "extra_pct": extra, "faces_missing": near_faces(B, mp), "faces_extra": near_faces(B, ep)}
     final["match"] = miss < 1.0 and extra < 1.0 and all(r["ok"] for r in log)
+    given = None if final["match"] else given_detail(B, current, plan)
     return {"format": "excadmple-plan-result", "version": 1, "body": B.name, "intent": plan.get("intent"),
-            "features": log, "final": final, "not_covered": plan.get("not_covered") or [], "faces": len(B.faces)}
+            "features": log, "final": final, "given": given, "not_covered": plan.get("not_covered") or [], "faces": len(B.faces)}
+
+
+def duplicate(obj, name):
+    dup = obj.copy()
+    dup.data = obj.data.copy()
+    dup.name = name
+    link(dup)
+    dup.hide_set(False)
+    return dup
+
+
+def given_detail(B, current, plan):
+    """Detail fallback: what the taught steps could not make, as one last
+    'given' step. Material still to remove (built but not in Fusion's body)
+    and to add (in the body but not built) are exact Boolean differences; the
+    body after this step is Fusion's own shape."""
+    total = max(volume(B.target), 1e-9)
+    out = {"kind": "given", "name": "Finished detail (given)",
+           "why": "; ".join(n.get("why", "") for n in plan.get("not_covered") or [] if n.get("why"))[:300]
+           or "These details cannot be made with the taught operations."}
+    pieces = {}
+    if current is None:
+        pieces["add"] = duplicate(B.target, "given_add")
+    else:
+        rem = duplicate(current, "given_remove")
+        boolean(rem, B.target, CUT)
+        add = duplicate(B.target, "given_add")
+        boolean(add, current, CUT)
+        pieces = {"remove": rem, "add": add}
+    for key, obj in pieces.items():
+        clean(obj)
+        pct = round(100 * volume(obj) / total, 3)
+        if pct >= 0.05 and obj.data.polygons:
+            out[key + "_pct"] = pct
+            out[key + "_mesh"] = mesh_dict(obj)
+        remove(obj)
+    out["whole_body"] = current is None
+    out["given_pct"] = round(out.get("remove_pct", 0) + out.get("add_pct", 0), 3)
+    out["mesh"] = mesh_dict(B.target)
+    return out
 
 
 def main():

@@ -114,14 +114,20 @@ and never gives a number. `POST /plan` builds it here with Blender operations
 (cross-section outline + extrude, half-section + spin, cylinder, Boolean,
 bevel) and returns, per feature, whether it was built and the remaining
 missing/extra volume, plus the faces near the largest differences. The page
-sends that back for up to three attempts and keeps the best one; a body still
-not matched is shown as Fusion's finished shape.
+sends that back for up to three attempts and keeps the best one (least volume
+left over). Detail fallback (user decision, 2026-12-17): what the best plan
+still cannot make becomes one last "given detail" step, the exact Boolean
+difference to Fusion's body (`given.remove_mesh` / `given.add_mesh`); the
+taught steps before it stay. Only when no step can be built is the whole body
+given.
 
     blender -b --factory-startup --python plan_exec.py -- extract.json plan.json out.json
 
 First check (bevel gear, hand-written plan): turning the half-section plus two
 holes leaves 0.3% missing and 18.8% extra; the extra is the gaps between the
-free-form gear teeth, which no plan kind can make.
+free-form gear teeth, which no plan kind can make. With the detail fallback the
+learner is taught the turned blank and the holes, and the tooth gaps (19% of
+the volume) are given as one finished step.
 
 The website needs `GEMINI_API_KEY` in its Vercel environment
 (optional `GEMINI_PLAN_MODEL`, default gemini-2.5-flash), and the service must
