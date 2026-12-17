@@ -69,6 +69,19 @@ are not translated; `Body17` is missing because its revolve axis is a face of
 a body that was moved later. The models themselves are not committed (the SDRAC
 files have no license).
 
+Four more models read with the current script (rule replay, local Blender
+5.3, 2026-12-17): none of their bodies matches. Sheet-metal flanges, mesh
+features (face groups, mesh convert), gear teeth and fillets whose edges the
+earlier steps never produced are outside the rules; these are the cases the
+AI planner below is for.
+
+| Model | Steps done / total | Final body |
+|---|---|---|
+| ramie (sheet metal) | 5 / 14 | missing (flanges) |
+| przegub2 (sheet metal) | 9 / 16 | volume 80% off |
+| bevel gear | 6 / 9 | volume 48% off |
+| flexspline (mesh features) | 9 / 24 | missing |
+
 ## Replay service (for the authoring website)
 
 `server.py` wraps `replay.py` in a small HTTP service; `Dockerfile` builds it
