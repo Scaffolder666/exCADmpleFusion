@@ -20,6 +20,10 @@ test('the AI plan is refused for unknown kinds, bad face ids or missing required
   assert.throws(() => plan.clean({ features: [{ kind: 'python', code: 'x' }] }, 5), /Unknown kind/);
   assert.throws(() => plan.clean({ features: [{ kind: 'cylinder', face: 7 }] }, 5), /Bad face id/);
   assert.throws(() => plan.clean({ features: [{ kind: 'extrude', op: 'add' }] }, 5), /needs direction_face/);
+  // one bad feature among good ones is dropped and reported, not fatal
+  const mixed = plan.clean({ features: [{ name: 'Body', kind: 'revolve', axis_face: 1 }, { name: 'Pad', kind: 'extrude', op: 'add' }] }, 5);
+  assert.strictEqual(mixed.features.length, 1);
+  assert.deepStrictEqual(mixed.rejected, [{ name: 'Pad', why: 'extrude needs direction_face' }]);
   assert.throws(() => plan.clean({ features: [] }, 5), /Empty plan/);
 });
 

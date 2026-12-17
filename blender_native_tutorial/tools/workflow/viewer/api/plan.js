@@ -50,7 +50,10 @@ Answer with JSON only:
 function clean(plan, faceCount) {
   if (!plan || !Array.isArray(plan.features)) throw Error('Missing features');
   const ok = i => Number.isInteger(i) && i >= 0 && i < faceCount;
-  const features = plan.features.slice(0, 20).map((f, k) => {
+  // A malformed feature is dropped and reported (sent back on the retry);
+  // the plan is refused only when nothing usable is left.
+  const rejected = [];
+  const features = plan.features.slice(0, 20).map((f, k) => { try {
     const spec = KINDS[f && f.kind];
     if (!spec) throw Error('Unknown kind ' + String(f && f.kind).slice(0, 20));
     const out = { name: String(f.name || 'Feature ' + (k + 1)).slice(0, 80), kind: f.kind, why: String(f.why || '').slice(0, 300) };
@@ -64,11 +67,11 @@ function clean(plan, faceCount) {
     for (const key of spec.required) if (out[key] === undefined) throw Error(f.kind + ' needs ' + key);
     out.evidence_faces = Array.isArray(f.evidence_faces) ? f.evidence_faces.filter(ok).slice(0, 200) : [];
     return out;
-  });
-  if (!features.length) throw Error('Empty plan');
+  } catch (e) { rejected.push({ name: String(f && f.name || 'Feature ' + (k + 1)).slice(0, 80), why: e.message }); return null; } }).filter(Boolean);
+  if (!features.length) throw Error(rejected.length ? 'No usable feature: ' + rejected.map(r => r.why).join('; ').slice(0, 150) : 'Empty plan');
   const notCovered = (Array.isArray(plan.not_covered) ? plan.not_covered : []).slice(0, 20).map(n => ({
     faces: Array.isArray(n && n.faces) ? n.faces.filter(ok).slice(0, 400) : [], why: String(n && n.why || '').slice(0, 300) }));
-  return { intent: String(plan.intent || '').slice(0, 300), features, not_covered: notCovered };
+  return { intent: String(plan.intent || '').slice(0, 300), features, not_covered: notCovered, rejected };
 }
 
 module.exports = async (req, res) => {

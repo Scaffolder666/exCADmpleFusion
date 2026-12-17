@@ -645,7 +645,7 @@ async function planBody(extract,b,say){
     // the best attempt leaves the least volume to give as a finished detail
     const score=(result.given?.given_pct??0)+5*result.features.filter(x=>!x.ok).length;
     if(!best||score<best.score)best={plan,result,score,attempt};
-    previous.push({attempt,plan:{intent:plan.intent,features:plan.features,not_covered:plan.not_covered},result:{features:result.features.map(({mesh,...x})=>x),final:result.final,given_pct:result.given?.given_pct}});
+    previous.push({attempt,plan:{intent:plan.intent,features:plan.features,not_covered:plan.not_covered,rejected:plan.rejected},result:{features:result.features.map(({mesh,...x})=>x),final:result.final,given_pct:result.given?.given_pct}});
     if(result.final.match)break}
   const g=best.result.given,taught=best.result.features.filter(x=>x.ok).length;
   return {body:b.body,plan:best.plan,result:best.result,best_attempt:best.attempt,attempts:previous.length,fallback:!!g,given_pct:g?g.given_pct:0,whole_body:!!g?.whole_body,
