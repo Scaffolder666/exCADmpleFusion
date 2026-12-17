@@ -622,8 +622,9 @@ async function runReplay(extract){
 // AI planner loop: for each final body the rule replay did not match, Gemini
 // (api/plan) proposes Blender-style features that name the body's faces; the
 // Blender service (/plan) builds them and measures the difference; the page
-// sends the result back for up to three attempts and keeps the best one. A body
-// still not matched falls back to Fusion's own shape, shown as a finished result.
+// sends the result back for up to three attempts and keeps the best one. What
+// the best plan still cannot make becomes one last 'given detail' step (exact
+// Blender difference to Fusion's body); the taught steps before it stay.
 let aiRunning=null;
 function aiCandidates(extract){const fc=extract.replay?.report?.final_comparison||[];
   return (extract.final_bodies||[]).filter(b=>b.faces?.length&&extract.meshes?.[b.mesh]&&fc.find(x=>x.body===b.body)?.status!=='match')}
@@ -641,12 +642,14 @@ async function planBody(extract,b,say){
     const plan=await postJson('api/plan',{body:b.body,size_mm:size,faces,history,previous},60000);
     say(b.body+': building attempt '+attempt+' in Blender…');
     const result=await postJson(REPLAY_URL.replace(/\/$/,'')+'/plan',{extract:{meshes:{[b.mesh]:extract.meshes[b.mesh]},final_bodies:[b]},plan},300000);
-    const score=result.final.missing_pct+result.final.extra_pct+10*result.features.filter(x=>!x.ok).length;
+    // the best attempt leaves the least volume to give as a finished detail
+    const score=(result.given?.given_pct??0)+5*result.features.filter(x=>!x.ok).length;
     if(!best||score<best.score)best={plan,result,score,attempt};
-    previous.push({attempt,plan:{intent:plan.intent,features:plan.features,not_covered:plan.not_covered},result:{features:result.features.map(({mesh,...x})=>x),final:result.final}});
+    previous.push({attempt,plan:{intent:plan.intent,features:plan.features,not_covered:plan.not_covered},result:{features:result.features.map(({mesh,...x})=>x),final:result.final,given_pct:result.given?.given_pct}});
     if(result.final.match)break}
-  return {body:b.body,plan:best.plan,result:best.result,best_attempt:best.attempt,attempts:previous.length,fallback:!best.result.final.match,
-    note:best.result.final.match?'Built in Blender from the AI plan':'Not matched after '+previous.length+' attempts: the closest plan is kept and Fusion\'s shape is shown as the finished result'}}
+  const g=best.result.given,taught=best.result.features.filter(x=>x.ok).length;
+  return {body:b.body,plan:best.plan,result:best.result,best_attempt:best.attempt,attempts:previous.length,fallback:!!g,given_pct:g?g.given_pct:0,whole_body:!!g?.whole_body,
+    note:!g?'Built in Blender from the AI plan':g.whole_body?'No step could be built: the whole body is given':taught+' steps taught; '+g.given_pct+'% of the volume is a given finished detail'}}
 async function runAiPlans(){
   const extract=currentHistoryExtract;if(!extract||aiRunning||!REPLAY_URL)return;
   const list=aiCandidates(extract).filter(b=>!extract.ai_plans?.[b.body]);if(!list.length)return;
@@ -658,10 +661,10 @@ async function runAiPlans(){
     if(currentHistoryExtract===extract)historyAsNote(extract,extract.source?.file||'source.f3d')}
   finally{aiRunning=null;$('aiPlan').disabled=false}}
 function aiSummary(extract){const v=Object.values(extract.ai_plans||{});
-  return v.length?`${v.filter(x=>!x.fallback).length} of ${v.length} bodies built from an AI plan; ${v.filter(x=>x.fallback).length} shown as Fusion's finished shape`:''}
+  return v.length?`${v.filter(x=>!x.fallback).length} of ${v.length} bodies fully built from an AI plan; ${v.filter(x=>x.fallback&&!x.whole_body).length} with a given detail; ${v.filter(x=>x.whole_body).length} given whole`:''}
 function aiRows(extract){return Object.values(extract.ai_plans||{}).slice(0,8).map(x=>({label:'AI · '+x.body,
-  value:x.error?x.note:(x.plan.features.map(f=>f.name).join(' → ')+' · missing '+x.result.final.missing_pct+'%, extra '+x.result.final.extra_pct+'%'+(x.fallback?' · fallback: Fusion shape':'')),
-  state:x.fallback?'warn':'pass'}))}
+  value:x.error?x.note:(x.result.features.filter(f=>f.ok).map(f=>f.name).concat(x.fallback?['given detail '+x.given_pct+'%']:[]).join(' → ')+' · '+x.note),
+  state:x.error||x.whole_body?'fail':x.fallback?'warn':'pass'}))}
 function historyAsNote(extract, filename){
   if(extract?.format!=='excadmple-extract'||!Array.isArray(extract.features)||!extract.features.length)
     throw new Error((extract?.source?.history_note?extract.source.history_note+' ':'')+'Fusion returned no real timeline features. No tutorial note was generated.');

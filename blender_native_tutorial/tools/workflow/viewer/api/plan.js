@@ -36,10 +36,12 @@ Rules:
 - Never write a number. Name faces by id; every size is read from them.
 - Name the faces each feature explains in evidence_faces.
 - List faces no kind can make (free-form surfaces, gear teeth, text, variable blends) in not_covered
-  with the reason; they will be shown to the learner as a finished result.
+  with the reason. Whatever your features cannot make is added at the end as one given finished
+  detail (the learner is told it is not taught), so teach every part you can and keep that detail small.
 - At most 20 features. Each feature gets a short learner-facing title and a one-sentence why.
-- If previous attempts are given, read which features failed and why, and where volume is still
-  missing or extra (faces_missing, faces_extra), and change the plan to fix that.
+- If previous attempts are given, read which features failed and why, where volume is still
+  missing or extra (faces_missing, faces_extra) and how much was left as a given detail (given_pct),
+  and change the plan to reduce it.
 
 Answer with JSON only:
 {"intent": "one sentence: the design logic", "features": [{"name": "...", "kind": "...", "op": "add",

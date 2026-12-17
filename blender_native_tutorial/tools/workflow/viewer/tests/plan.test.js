@@ -27,4 +27,6 @@ test('the planning prompt forbids numbers and asks for the Blender way', () => {
   assert.match(plan.PROMPT, /Never write a number/);
   assert.match(plan.PROMPT, /Do not copy\s+Fusion's steps/);
   assert.match(plan.PROMPT, /not_covered/);
+  // detail fallback: only what cannot be made is given, at the end, and the learner is told
+  assert.match(plan.PROMPT, /one given finished\s+detail/);
 });
