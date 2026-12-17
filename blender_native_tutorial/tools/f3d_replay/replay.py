@@ -128,6 +128,39 @@ def overlaps(a, b):
     return hit
 
 
+def edge_matches(e, face, size, turn, chamfer):
+    """Is mesh edge e the sharp edge that this fillet/chamfer face replaced?"""
+    lo, hi = Vector(face["bbox"][0]), Vector(face["bbox"][1])
+    pad = size * 1.5 + 1e-3
+    for v in e.verts:
+        if any(v.co[i] < lo[i] - pad or v.co[i] > hi[i] + pad for i in range(3)):
+            return False
+    tol = max(0.15 * size, 1e-3)
+    pts = [v.co for v in e.verts] + [(e.verts[0].co + e.verts[1].co) / 2]
+    gt = face.get("geometry_type")
+    if chamfer:
+        if gt != "Plane" or not face.get("normal"):
+            return False
+        n, o = Vector(face["normal"]).normalized(), Vector(face["origin"])
+        want = size * math.sin(turn / 2)
+        return all(abs(abs((p - o).dot(n)) - want) < tol for p in pts)
+    want = size / max(math.cos(turn / 2), 0.2)
+    if gt == "Cylinder" and face.get("direction"):
+        o, d = Vector(face["origin"]), Vector(face["direction"]).normalized()
+        if abs((e.verts[1].co - e.verts[0].co).normalized().dot(d)) < 0.98 and (e.verts[1].co - e.verts[0].co).length > tol:
+            return False
+        return all(abs(((p - o) - d * (p - o).dot(d)).length - want) < tol for p in pts)
+    if gt == "Torus" and face.get("direction") and face.get("major_radius_mm"):
+        o, d, R = Vector(face["origin"]), Vector(face["direction"]).normalized(), face["major_radius_mm"]
+        def to_circle(p):
+            q = p - o
+            h = q.dot(d)
+            radial = (q - d * h).length
+            return math.hypot(radial - R, h)
+        return all(abs(to_circle(p) - want) < tol for p in pts)
+    return False
+
+
 def remove(obj):
     bpy.data.objects.remove(obj, do_unlink=True)
 
@@ -253,6 +286,7 @@ class Replay:
         self.bodies = {}            # Fusion body name -> Blender object
         self.profiles = {}          # profile token -> (profile, frame)
         self.sketch_frames = {}     # sketch timeline index -> frame
+        self.tools = {}             # feature timeline index -> (tool mesh, operation), for patterns
         self.counter = 0
         self.meshes, self.mesh_keys = {}, {}
         self.touched = []           # body names, most recently created/changed last
@@ -420,6 +454,7 @@ class Replay:
             boolean(tool, other, JOIN)
             remove(other)
         op = g.get("operation", NEW_BODY)
+        self.tools[f["index"]] = (tool.data.copy(), op)
         return "extrude %s; %s" % (notes[0], self.apply_operation(f, tool, op))
 
     def RevolveFeature(self, f):
@@ -455,6 +490,7 @@ class Replay:
         for other in tools[1:]:
             boolean(tool, other, JOIN)
             remove(other)
+        self.tools[f["index"]] = (tool.data.copy(), g.get("operation", NEW_BODY))
         return "revolve %.1f deg; %s" % (math.degrees(angle), self.apply_operation(f, tool, g.get("operation", NEW_BODY)))
 
     def body_inputs(self, f):
@@ -555,6 +591,156 @@ class Replay:
             for n in tools:
                 remove(self.bodies.pop(n))
         return "combine %s %s %s" % (t, OP_NAMES[op], ", ".join(tools))
+
+    # ------------------------------------------------ fillet / chamfer
+    def edge_round(self, f, chamfer):
+        g = f.get("geometry") or {}
+        sets = g.get("edge_sets") or []
+        size = None
+        for es in sets:
+            size = es.get("distance_mm") or es.get("distanceOne_mm") if chamfer else es.get("radius_mm")
+            if size:
+                break
+        if not size:
+            raise Unsupported("%s size not recorded" % ("chamfer" if chamfer else "fillet"))
+        if any(abs((es.get("radius_mm") or es.get("distance_mm") or es.get("distanceOne_mm") or size) - size) > 1e-6
+               or (es.get("distanceTwo_mm") not in (None, es.get("distanceOne_mm"))) for es in sets):
+            raise Unsupported("edge sets with different sizes")
+        faces = [fc for fc in g.get("faces") or [] if fc.get("bbox")]
+        if not faces:
+            raise Unsupported("result faces not recorded")
+        bodies = sorted({fc.get("body") for fc in faces if fc.get("body") in self.bodies})
+        if not bodies:
+            raise Unsupported("rounded body not present in the replay")
+        total = 0
+        for name in bodies:
+            obj = self.bodies[name]
+            bm = bm_of(obj)
+            obj.matrix_world = Matrix.Identity(4)
+            picked, turns = [], []
+            for e in bm.edges:
+                if len(e.link_faces) != 2:
+                    continue
+                n1, n2 = e.link_faces[0].normal, e.link_faces[1].normal
+                turn = n1.angle(n2, 0.0)
+                if turn < math.radians(20):
+                    continue
+                if any(edge_matches(e, fc, size, turn, chamfer) for fc in faces if fc.get("body") == name):
+                    picked.append(e)
+                    turns.append(turn)
+            if not picked:
+                bm.free()
+                continue
+            turns.sort()
+            turn = turns[len(turns) // 2]
+            offset = size if chamfer else size * math.tan(turn / 2)
+            bmesh.ops.bevel(bm, geom=picked + list({v for e in picked for v in e.verts}), offset=offset,
+                            offset_type="OFFSET", segments=1 if chamfer else 6, profile=0.5,
+                            affect="EDGES", clamp_overlap=True)
+            bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+            bm.to_mesh(obj.data)
+            bm.free()
+            self.touch(name)
+            total += len(picked)
+        if not total:
+            raise Unsupported("no matching sharp edges found for the %s faces" % ("chamfer" if chamfer else "fillet"))
+        return "%s %.3f mm on %d mesh edges of %s" % ("chamfer" if chamfer else "fillet", size, total, ", ".join(bodies))
+
+    def FilletFeature(self, f):
+        return self.edge_round(f, chamfer=False)
+
+    def ChamferFeature(self, f):
+        return self.edge_round(f, chamfer=True)
+
+    # ------------------------------------------------ patterns
+    def direction_of(self, ent):
+        if not ent:
+            raise Unsupported("pattern direction not recorded")
+        if ent.get("direction"):
+            d = Vector(ent["direction"])
+        elif ent.get("start") and ent.get("end"):
+            d = Vector(ent["end"]) - Vector(ent["start"])
+            if ent.get("type", "").startswith("Sketch") and not ent.get("world"):
+                raise Unsupported("pattern direction in sketch coordinates")
+        elif ent.get("normal"):
+            d = Vector(ent["normal"])
+        else:
+            raise Unsupported("pattern direction geometry not recorded")
+        return d.normalized()
+
+    def pattern_matrices(self, f):
+        g = f.get("geometry") or {}
+        kind = f.get("kind")
+        out = []
+        if kind == "RectangularPatternFeature":
+            axes = []
+            for k, dkey in (("One", "direction_one"), ("Two", "direction_two")):
+                q = int(round(g.get("quantity" + k) or 1))
+                if q <= 1:
+                    axes.append([Vector()])
+                    continue
+                d = g.get("distance%s_mm" % k) or 0.0
+                step = d / (q - 1) if g.get("pattern_distance_type", 0) == 0 else d
+                v = self.direction_of(g.get(dkey)) * step
+                first = -(q - 1) / 2.0 if g.get("is_symmetric") else 0.0
+                axes.append([v * (first + i) for i in range(q)])
+            for a in axes[0]:
+                for b in axes[1]:
+                    t = a + b
+                    if t.length > 1e-9:
+                        out.append(Matrix.Translation(t))
+        else:
+            ax = g.get("axis") or {}
+            if not ax.get("origin") and ax.get("start"):
+                ax = dict(ax, origin=ax["start"])
+            o = Vector(ax.get("origin") or (0, 0, 0))
+            d = self.direction_of(ax)
+            q = int(round(g.get("quantity") or g.get("quantityOne") or 1))
+            total = g.get("total_angle_rad", 2 * math.pi)
+            if q <= 1:
+                return []
+            step = total / q if abs(abs(total) - 2 * math.pi) < 1e-6 else total / (q - 1)
+            first = -(q - 1) / 2.0 if g.get("is_symmetric") else 0.0
+            for i in range(q):
+                a = step * (first + i)
+                if abs(a) > 1e-9:
+                    out.append(Matrix.Translation(o) @ Matrix.Rotation(a, 4, d) @ Matrix.Translation(-o))
+        return out
+
+    def replicate(self, f, transforms):
+        g = f.get("geometry") or {}
+        ents = g.get("input_entities") or []
+        if not ents:
+            raise Unsupported("pattern inputs not recorded")
+        notes = []
+        if all(e["type"] == "BRepBody" for e in ents):
+            k = 0
+            for e in ents:
+                if e.get("body") not in self.bodies:
+                    raise Unsupported("patterned body not present in the replay")
+                for m in transforms:
+                    obj = link(bpy.data.objects.new("p", self.bodies[e["body"]].data.copy()))
+                    obj.data.transform(m)
+                    name = self.new_name(f, k)
+                    k += 1
+                    self.store(name, obj)
+            return "%d body copies" % k
+        for e in ents:
+            src = self.tools.get(e.get("timeline_index"))
+            if src is None:
+                raise Unsupported("patterned item %s (%s) has no replayed tool" % (e.get("name"), e["type"]))
+            mesh, op = src
+            for m in transforms:
+                tool = link(bpy.data.objects.new("pt", mesh.copy()))
+                tool.data.transform(m)
+                notes.append(self.apply_operation(f, tool, op))
+        return "%d feature copies (%s)" % (len(notes), notes[0] if notes else "")
+
+    def RectangularPatternFeature(self, f):
+        m = self.pattern_matrices(f)
+        return "rectangular pattern: " + self.replicate(f, m)
+
+    CircularPatternFeature = RectangularPatternFeature
 
     def no_geometry(self, f):
         return "no geometry change"
