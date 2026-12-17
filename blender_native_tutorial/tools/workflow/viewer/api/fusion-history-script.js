@@ -188,7 +188,7 @@ function run() {
   progress("imported; " + timeline.count + " timeline items, " + safe(() => design.rootComponent.allOccurrences.count, "?") + " occurrences");
   timeline.markerPosition = timeline.count;
   const features = [], library = { meshes: {}, _keys: {} };
-  const params = featureParameters(design);
+  const params = parametric ? safe(() => featureParameters(design), {}) : {};
   const taskParameters = safe(() => JSON.parse(adsk.parameters), {});
   const historyOnly = taskParameters.mode === "history";
   // Rolling the timeline marker back for intermediate geometry hung the
