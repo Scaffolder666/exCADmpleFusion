@@ -37,11 +37,23 @@ test('does not let a step cite a parameter from a different source step',async()
   assert.match(res.body.tasks[0].steps[0].unresolved,/not attached to this tutorial step/);
 });
 
-test('rejects incomplete coverage and duplicate feature indices',async()=>{
+test('marks omitted source coverage unresolved and rejects duplicate feature indices',async()=>{
   const features=[{index:1,parameters:[]},{index:2,parameters:[]}];
   const noCoverage={tasks:[{title:'Only first',source_indices:[1],unresolved:[],steps:[{instruction:'x',tool:'y'}]}]};
-  assert.equal((await call(features,noCoverage)).code,502);
+  const covered=await call(features,noCoverage);assert.equal(covered.code,200);
+  assert.deepEqual(covered.body.tasks[1].source_indices,[2]);
+  assert.equal(covered.body.tasks[1].steps[0].execution_status,'unresolved');
   const duplicate=await call([{index:1},{index:1}],{tasks:[]});assert.equal(duplicate.code,400);
+});
+
+test('keeps a Gemini tutorial when optional fields are omitted and preserves uncited inputs as unresolved',async()=>{
+  const features=[{index:20,name:'Sketch20',kind:'Sketch',parameters:[]},{index:21,name:'Extrude21',kind:'ExtrudeFeature',parameters:[]}];
+  const plan={tasks:[{title:'Build the body',source_indices:[20],steps:[{instruction:'Create the profile.'}]}]};
+  const res=await call(features,plan);assert.equal(res.code,200);
+  assert.equal(res.body.tasks.length,2);
+  assert.equal(res.body.tasks[0].steps[0].tool,'Unresolved');
+  assert.deepEqual(res.body.tasks[1].source_indices,[21]);
+  assert.match(res.body.tasks[1].steps[0].unresolved,/omitted/);
 });
 
 test('returns an explicit missing-key status without calling Gemini',async()=>{
