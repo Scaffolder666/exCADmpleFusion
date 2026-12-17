@@ -33,7 +33,13 @@ function meshSnapshot(design, library, solidsOnly = false) {
     try {
       const calculator = body.meshManager.createMeshCalculator();
       calculator.setQuality(adsk.fusion.TriangleMeshQualityOptions.NormalQualityTriangleMesh);
+      // Final bodies are the answer key: normal quality leaves chords up to
+      // ~0.09 mm off a 18.5 mm hole, so they are meshed to 0.02 mm while a
+      // vertex budget lasts (cm units).
+      const fine = !solidsOnly && library._fineBudget > 0;
+      if (fine) safe(() => { calculator.surfaceTolerance = 0.002; return true; });
       const mesh = calculator.calculate();
+      if (fine) library._fineBudget -= safe(() => Number(mesh.nodeCount), 0);
       const coordinates = Array.from(mesh.nodeCoordinatesAsDouble) as number[];
       const indices = Array.from(mesh.nodeIndices) as number[];
       const vertices = [];
@@ -475,7 +481,7 @@ function run() {
   // Occurrence placements are read once, at the end of the timeline; later
   // writes can happen while the marker is rolled back.
   const tree = componentTree(design);
-  const features = [], library: any = { meshes: {}, _keys: {}, _faceBudget: 40000 };
+  const features = [], library: any = { meshes: {}, _keys: {}, _faceBudget: 40000, _fineBudget: 600000 };
   const params = parametric ? safe(() => featureParameters(design), {}) : {};
   const taskParameters = safe(() => JSON.parse(adsk.parameters), {});
   const historyOnly = taskParameters.mode === "history";

@@ -10,6 +10,8 @@ test('Fusion Automation script uses service API imports and typed mesh arrays', 
   assert.match(fusionScript, /Array\.from\(mesh\.nodeCoordinatesAsDouble\) as number\[\]/);
   assert.match(fusionScript, /designProduct as adsk\.fusion\.Design/);
   assert.match(fusionScript, /TriangleMeshQualityOptions\.NormalQualityTriangleMesh/);
+  // The final answer-key meshes are finer (0.02 mm) within a vertex budget.
+  assert.match(fusionScript, /const fine = !solidsOnly && library\._fineBudget > 0;\n\s*if \(fine\) safe\(\(\) => \{ calculator\.surfaceTolerance = 0\.002;/);
   assert.match(fusionScript, /Math\.ceil\(timeline\.count \/ 8\)/);
   assert.match(fusionScript, /progress\("rolling marker to " \+ \(i \+ 1\)\);\n\s*timeline\.markerPosition = i \+ 1;/);
   assert.match(fusionScript, /geometry_checkpoint_count/);
