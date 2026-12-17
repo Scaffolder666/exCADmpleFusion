@@ -129,6 +129,19 @@ free-form gear teeth, which no plan kind can make. With the detail fallback the
 learner is taught the turned blank and the holes, and the tooth gaps (19% of
 the volume) are given as one finished step.
 
+Live run (2026-12-17, gemini-3.8-flash through the website's api/plan, Blender
+5.3 locally, up to three attempts; "given" = volume of the given detail):
+
+| Body | Rule replay | Best AI attempt |
+|---|---|---|
+| fusion.f3d Body17 | missing (axis) | 1 revolve, matches (attempt 1) |
+| bevel gear | 48% off | 9 steps taught, 5.5% given |
+| flexspline | missing | 2 steps taught, 18% given (teeth) |
+| fusion.f3d Body2 | 3.5% off | 14 steps, 76% given — worse than the rules |
+
+gemini-2.5-flash never chose revolve on the gear (63% given). Retries did not
+always improve the plan.
+
 The website needs `GEMINI_API_KEY` in its Vercel environment
-(optional `GEMINI_PLAN_MODEL`, default gemini-2.5-flash), and the service must
+(optional `GEMINI_PLAN_MODEL`, default gemini-3.8-flash), and the service must
 be redeployed with the command above so it includes `plan_exec.py`.
