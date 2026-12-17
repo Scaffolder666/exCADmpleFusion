@@ -58,6 +58,24 @@ test('the script sent to Autodesk stays under the size that was accepted', () =>
   assert.match(fs.readFileSync(require.resolve('../tools/workflow/viewer/api/_aps.js'), 'utf8'), /const taskScript = compactScript\(fullScript\);/);
 });
 
+// Fusion type-checks the script before running it and fails the job on a
+// type error (seen: "main.ts (213,65): Type 'unknown' cannot be used as an
+// index type"). Checked here with tsc in non-strict mode when tsc exists.
+test('the sent script has no TypeScript errors besides the stubbed adsk namespace', (t) => {
+  const { execFileSync } = require('node:child_process');
+  const os = require('node:os'), path = require('node:path');
+  try { execFileSync('tsc', ['--version'], { stdio: 'ignore' }); } catch { t.skip('tsc not installed'); return; }
+  const { compactScript } = require('../tools/workflow/viewer/api/fusion-history-script');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fhs-'));
+  fs.writeFileSync(path.join(dir, 'main.ts'), compactScript(fusionScript));
+  fs.writeFileSync(path.join(dir, 'stubs.d.ts'), 'declare module "@adsk/fusion/automation" { export const adsk: any; }\ndeclare module "fs" { export function writeFileSync(p: string, d: string): void; }\n');
+  let out = '';
+  try { execFileSync('tsc', ['--noEmit', '--strict', 'false', '--target', 'es2022', '--module', 'es2022', '--moduleResolution', 'bundler', 'main.ts', 'stubs.d.ts'], { cwd: dir, encoding: 'utf8' }); }
+  catch (error) { out = String(error.stdout || ''); }
+  const errors = out.split('\n').filter(line => /error TS/.test(line) && !/TS2503: Cannot find namespace 'adsk'/.test(line));
+  assert.deepEqual(errors, []);
+});
+
 test('viewer uses one F3D action and captures bounded geometry for the V8 benchmark', () => {
   const viewer = fs.readFileSync(require.resolve('../tools/workflow/viewer/index.html'), 'utf8');
   assert.match(viewer, /Generate Note from F3D/);

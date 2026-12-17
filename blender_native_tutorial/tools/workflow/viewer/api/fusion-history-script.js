@@ -226,7 +226,7 @@ function faceProfile(face) {
 // Names of public properties that currently hold a value; recorded once per
 // feature kind whose inputs stay unresolved, to find where Fusion keeps them.
 function liveProperties(obj) {
-  const names = new Set();
+  const names = new Set<string>();
   for (let p = obj; p && p !== Object.prototype; p = Object.getPrototypeOf(p)) {
     for (const k of Object.getOwnPropertyNames(p)) if (k !== "constructor" && !k.startsWith("_")) names.add(k);
   }
