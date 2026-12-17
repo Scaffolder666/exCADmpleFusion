@@ -124,7 +124,10 @@ def _run_op(op, step_number):
     p, kind = op["parameters"], op["kind"]
     name = str(op.get("name") or "LessonObject_%03d" % step_number)[:63]
     if kind == "create_box":
-        dims = [float(p[k]) * MM for k in ("width_mm", "depth_mm", "height_mm")]
+        # A signed Fusion extrusion extent describes direction. Blender box
+        # dimensions are lengths, so use the magnitude while retaining the
+        # signed source expression in operation provenance and the report.
+        dims = [abs(float(p[k])) * MM for k in ("width_mm", "depth_mm", "height_mm")]
         if any(d <= 0 for d in dims):
             raise ValueError("Box dimensions must be positive.")
         bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 0))
@@ -134,7 +137,7 @@ def _run_op(op, step_number):
         bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
         return obj
     if kind == "create_cylinder":
-        radius, depth = float(p["radius_mm"]) * MM, float(p["depth_mm"]) * MM
+        radius, depth = abs(float(p["radius_mm"])) * MM, abs(float(p["depth_mm"])) * MM
         if radius <= 0 or depth <= 0:
             raise ValueError("Cylinder radius and depth must be positive.")
         bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=radius, depth=depth)
@@ -237,6 +240,7 @@ def execute(plan_path, output_dir):
     _reset_scene()
     model_ops, frames, step_text, chapters, units = [], {}, {}, [], []
     report = {"source": data.get("source", {}), "executed": [], "unresolved": [], "failed": [],
+              "interpretations": [],
               "execution": "Blender native mesh operations; no source mesh imported"}
     previous_task = None
     for ordinal, (task, lesson_step, op) in enumerate(steps, 1):
@@ -249,6 +253,12 @@ def execute(plan_path, output_dir):
                     "source_indices": task.get("source_indices", []),
                     "reason": lesson_step.get("unresolved") or "No supported source-parameter-backed Blender operation was proposed."})
                 raise LookupError("unresolved")
+            if op["kind"] in {"create_box", "create_cylinder"}:
+                negative = {k: v for k, v in op["parameters"].items() if float(v) < 0}
+                if negative:
+                    report["interpretations"].append({"step": ordinal,
+                        "source_parameters": negative,
+                        "handling": "Used magnitude as a positive Blender size; Fusion sign indicates direction and was retained in source provenance."})
             obj = _run_op(op, ordinal)
             frames[identifier] = _geometry_snapshot()
             image_path = image_dir / (identifier + ".png")
