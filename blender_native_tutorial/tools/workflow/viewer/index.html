@@ -437,7 +437,7 @@ function loadViewerPackage(d){
 }
 const studio=document.createElement('div');
 studio.style.cssText='display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:var(--panel);border:1px solid var(--line);border-radius:8px';
-studio.innerHTML='<label class="blue" style="cursor:pointer">Open draft<input id="studioPackage" type="file" accept=".json" hidden></label><label class="blue" style="cursor:pointer">Generate Note from F3D<input id="studioF3d" type="file" accept=".f3d" hidden></label><label hidden class="blue" style="cursor:pointer">Quick model check (local)<input id="studioInspect" type="file" accept=".f3d" hidden></label><button class="blue" id="resumeStudioJob" hidden>Resume extraction</button><button class="blue" id="exportNote" hidden>Save authoring draft</button><button class="blue" id="restoreDraft" hidden>Restore last draft</button><div id="studioReadiness" hidden style="flex-basis:100%;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--panel)"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><strong id="readinessTitle">Model readiness</strong><span id="readinessBadge" style="font-size:12px;font-weight:700"></span></div><div id="readinessRows" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-top:10px"></div><small id="readinessNote" style="display:block;margin-top:10px;color:var(--mute)"></small></div><div id="studioProgress" hidden><div class="progress-head"><strong id="progressStage"></strong><span id="progressElapsed"></span></div><div class="progress-track" role="progressbar" aria-label="Authoring preparation" id="progressTrack"><div id="progressFill"></div></div><div class="progress-labels"><span>Upload</span><span>Fusion extraction</span><span>Download</span><span>Draft</span></div><small id="progressDetail"></small></div><span id="studioStatus" role="status" style="font-size:12px;color:var(--mute)">Upload a Fusion model to prepare its authoring workspace.</span><details id="studioDetails" hidden><summary>Technical extraction report</summary><pre id="studioReport" style="white-space:pre-wrap;max-height:220px;overflow:auto"></pre></details>';
+studio.innerHTML='<label class="blue" style="cursor:pointer">Open draft<input id="studioPackage" type="file" accept=".json" hidden></label><label class="blue" style="cursor:pointer">Generate Note from F3D<input id="studioF3d" type="file" accept=".f3d" hidden></label><label hidden class="blue" style="cursor:pointer">Quick model check (local)<input id="studioInspect" type="file" accept=".f3d" hidden></label><button class="blue" id="resumeStudioJob" hidden>Resume extraction</button><button class="blue" id="exportNote" hidden>Save authoring draft</button><button class="blue" id="restoreDraft" hidden>Restore last draft</button><button class="blue" id="aiPlan" hidden>Plan unmatched bodies with AI</button><div id="studioReadiness" hidden style="flex-basis:100%;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--panel)"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><strong id="readinessTitle">Model readiness</strong><span id="readinessBadge" style="font-size:12px;font-weight:700"></span></div><div id="readinessRows" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-top:10px"></div><small id="readinessNote" style="display:block;margin-top:10px;color:var(--mute)"></small></div><div id="studioProgress" hidden><div class="progress-head"><strong id="progressStage"></strong><span id="progressElapsed"></span></div><div class="progress-track" role="progressbar" aria-label="Authoring preparation" id="progressTrack"><div id="progressFill"></div></div><div class="progress-labels"><span>Upload</span><span>Fusion extraction</span><span>Download</span><span>Draft</span></div><small id="progressDetail"></small></div><span id="studioStatus" role="status" style="font-size:12px;color:var(--mute)">Upload a Fusion model to prepare its authoring workspace.</span><details id="studioDetails" hidden><summary>Technical extraction report</summary><pre id="studioReport" style="white-space:pre-wrap;max-height:220px;overflow:auto"></pre></details>';
 document.querySelector('.app').prepend(studio);
 function renderReadiness(title,badge,rows,note,tone='warn'){
   const panel=$('studioReadiness'), colors={pass:'#16794b',warn:'#9a6700',fail:'#b42318',pending:'#52606d'}, bg={pass:'#eaf7ef',warn:'#fff7df',fail:'#fff0ef',pending:'#f2f4f7'};
@@ -503,6 +503,7 @@ async function sourceKey(file,mode){const digest=await crypto.subtle.digest('SHA
 async function rememberDraft(extract,key){try{if(key)await cacheWrite(key,extract);await cacheWrite('last',extract);$('restoreDraft').hidden=false}catch(e){console.warn('Local draft cache unavailable',e)}}
 $('restoreDraft').onclick=async()=>{if(studioBusy)return;try{const draft=await cacheRead('last');if(draft){historyAsNote(draft,draft.source?.file||'cached.f3d');showProgress(3,'Restored local source data · no Autodesk request','done',null,Date.now())}}catch(e){$('studioStatus').textContent='Could not restore local draft: '+e.message}};
 cacheRead('last').then(d=>{$('restoreDraft').hidden=!d}).catch(()=>{});
+$('aiPlan').onclick=()=>runAiPlans();
 
 /* ----- identical parts ----- */
 // Final Fusion bodies are grouped by shape so a repeated part (a bolt used
@@ -608,7 +609,7 @@ async function runReplay(extract){
   if(!REPLAY_URL||extract.replay||replayRunning||!extract.features?.some(f=>f.sketch_geometry))return;
   // Only the final meshes are needed (for the comparison); the rest stays here.
   const finals=new Set(extract.final_state||[]),meshes={};for(const id of finals)if(extract.meshes?.[id])meshes[id]=extract.meshes[id];
-  const body=JSON.stringify({...extract,meshes,authoring_edits:undefined,procedural_plan:undefined,replay:undefined});
+  const body=JSON.stringify({...extract,meshes,authoring_edits:undefined,procedural_plan:undefined,replay:undefined,ai_plans:undefined});
   replayRunning=extract;$('studioStatus').textContent='Blender replay: executing '+extract.features.length+' steps in Blender…';
   try{let req={method:'POST',headers:{'Content-Type':'application/json'},body,signal:AbortSignal.timeout(660000)};
     if(window.CompressionStream){const gz=await new Response(new Blob([body]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();req={...req,body:gz,headers:{...req.headers,'Content-Encoding':'gzip'}}}
@@ -618,6 +619,49 @@ async function runReplay(extract){
     if(currentHistoryExtract===extract){await rememberDraft(extract,activeCacheKey);historyAsNote(extract,extract.source?.file||'source.f3d')}
   }catch(e){if(currentHistoryExtract===extract)$('studioStatus').textContent='Blender replay unavailable: '+e.message+' · '+$('studioStatus').textContent}
   finally{replayRunning=null}}
+// AI planner loop: for each final body the rule replay did not match, Gemini
+// (api/plan) proposes Blender-style features that name the body's faces; the
+// Blender service (/plan) builds them and measures the difference; the page
+// sends the result back for up to three attempts and keeps the best one. A body
+// still not matched falls back to Fusion's own shape, shown as a finished result.
+let aiRunning=null;
+function aiCandidates(extract){const fc=extract.replay?.report?.final_comparison||[];
+  return (extract.final_bodies||[]).filter(b=>b.faces?.length&&extract.meshes?.[b.mesh]&&fc.find(x=>x.body===b.body)?.status!=='match')}
+function compactFaces(faces){const r=a=>a.map(x=>+(+x).toFixed(3));
+  return faces.map(f=>{const o={id:f.id,type:f.geometry_type||'?'};if(f.normal)o.normal=r(f.normal);if(f.direction)o.axis=r(f.direction);if(f.origin)o.origin=r(f.origin);
+    for(const k of['radius_mm','major_radius_mm','minor_radius_mm','area_mm2'])if(f[k]!=null)o[k]=+(+f[k]).toFixed(3);o.adjacent=f.adjacent||[];return o})}
+async function postJson(url,data,ms){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:AbortSignal.timeout(ms)}),out=await r.json().catch(()=>({}));
+  if(!r.ok)throw Error(out.error||'HTTP '+r.status);return out}
+async function planBody(extract,b,say){
+  const vs=extract.meshes[b.mesh].vertices,size=[0,1,2].map(k=>{let lo=Infinity,hi=-Infinity;for(const p of vs){lo=Math.min(lo,p[k]);hi=Math.max(hi,p[k])}return +(hi-lo).toFixed(2)});
+  const history=extract.features.filter(f=>!['Sketch','TimelineGroup','Occurrence'].includes(f.kind)).slice(0,80).map(f=>({name:f.name,kind:f.kind}));
+  const faces=compactFaces(b.faces),previous=[];let best=null;
+  for(let attempt=1;attempt<=3;attempt++){
+    say(b.body+': AI plan attempt '+attempt+'…');
+    const plan=await postJson('api/plan',{body:b.body,size_mm:size,faces,history,previous},60000);
+    say(b.body+': building attempt '+attempt+' in Blender…');
+    const result=await postJson(REPLAY_URL.replace(/\/$/,'')+'/plan',{extract:{meshes:{[b.mesh]:extract.meshes[b.mesh]},final_bodies:[b]},plan},300000);
+    const score=result.final.missing_pct+result.final.extra_pct+10*result.features.filter(x=>!x.ok).length;
+    if(!best||score<best.score)best={plan,result,score,attempt};
+    previous.push({attempt,plan:{intent:plan.intent,features:plan.features,not_covered:plan.not_covered},result:{features:result.features.map(({mesh,...x})=>x),final:result.final}});
+    if(result.final.match)break}
+  return {body:b.body,plan:best.plan,result:best.result,best_attempt:best.attempt,attempts:previous.length,fallback:!best.result.final.match,
+    note:best.result.final.match?'Built in Blender from the AI plan':'Not matched after '+previous.length+' attempts: the closest plan is kept and Fusion\'s shape is shown as the finished result'}}
+async function runAiPlans(){
+  const extract=currentHistoryExtract;if(!extract||aiRunning||!REPLAY_URL)return;
+  const list=aiCandidates(extract).filter(b=>!extract.ai_plans?.[b.body]);if(!list.length)return;
+  aiRunning=extract;$('aiPlan').disabled=true;const say=t=>{if(currentHistoryExtract===extract)$('studioStatus').textContent=t};
+  extract.ai_plans=extract.ai_plans||{};
+  try{for(const b of list){try{extract.ai_plans[b.body]=await planBody(extract,b,say)}
+      catch(e){extract.ai_plans[b.body]={body:b.body,error:e.message,fallback:true,note:'AI planning failed: '+e.message}}
+      await rememberDraft(extract,activeCacheKey)}
+    if(currentHistoryExtract===extract)historyAsNote(extract,extract.source?.file||'source.f3d')}
+  finally{aiRunning=null;$('aiPlan').disabled=false}}
+function aiSummary(extract){const v=Object.values(extract.ai_plans||{});
+  return v.length?`${v.filter(x=>!x.fallback).length} of ${v.length} bodies built from an AI plan; ${v.filter(x=>x.fallback).length} shown as Fusion's finished shape`:''}
+function aiRows(extract){return Object.values(extract.ai_plans||{}).slice(0,8).map(x=>({label:'AI · '+x.body,
+  value:x.error?x.note:(x.plan.features.map(f=>f.name).join(' → ')+' · missing '+x.result.final.missing_pct+'%, extra '+x.result.final.extra_pct+'%'+(x.fallback?' · fallback: Fusion shape':'')),
+  state:x.fallback?'warn':'pass'}))}
 function historyAsNote(extract, filename){
   if(extract?.format!=='excadmple-extract'||!Array.isArray(extract.features)||!extract.features.length)
     throw new Error((extract?.source?.history_note?extract.source.history_note+' ':'')+'Fusion returned no real timeline features. No tutorial note was generated.');
@@ -687,13 +731,16 @@ function historyAsNote(extract, filename){
     {label:'1 · Extract source history',value:operations.length+' timeline items · '+componentCount+' components · '+parameterCount+' parameters',state:'pass'},
     {label:'2 · Organize tutorial',value:content.chapters.length+' rule-based chapters · '+content.follow_units.length+' step groups',state:'warn'},
     rp?{label:'3 · Blender replay',value:replaySummary(rp),state:rpSteps.every(x=>['done','inferred','skipped'].includes(x.status))?'pass':'warn'}
-      :{label:'3 · Translate and validate',value:REPLAY_URL?(replayRunning?'Blender replay running…':'Blender replay pending'):'Blender not translated or validated',state:'pending'}
+      :{label:'3 · Translate and validate',value:REPLAY_URL?(replayRunning?'Blender replay running…':'Blender replay pending'):'Blender not translated or validated',state:'pending'},
+    ...(rp?[extract.ai_plans?{label:'4 · AI plan (Blender way)',value:aiSummary(extract),state:Object.values(extract.ai_plans).every(x=>!x.fallback)?'pass':'warn'}
+      :{label:'4 · AI plan (Blender way)',value:aiCandidates(extract).length?aiCandidates(extract).length+' bodies not matched by the rule replay can be planned with AI':((extract.final_bodies||[]).some(b=>b.faces)?'Every body matched by the rule replay':'No face data in this extract: read the model again to plan with AI'),state:'pending'},...aiRows(extract)]:[])
   ],geometryAvailable?checkpointCount+' source geometry checkpoints available.':'No geometry checkpoints captured. The outline is usable, but this is not a validated Blender tutorial.', 'warn');
   $('studioStatus').textContent=`Note generated from ${operations.length} source Fusion timeline items. ${geometryAvailable?`${extract.source?.geometry_checkpoint_count||0} geometry checkpoints are available.`:'Fusion did not provide mesh snapshots; the note contains the real recorded feature sequence only.'} ${extract.features.filter(f=>f.extraction_error).length} item-level extraction exceptions; ${model.provenance.unresolved_references_count} feature references are unresolved or partial.${rp?'':' No Blender operation has been validated.'}${extract.source?.history_note?' '+extract.source.history_note:''}${extract.source?.intermediate_geometry_note&&!rp?' '+extract.source.intermediate_geometry_note:''}`;
   if(rp)$('studioStatus').textContent+=' Blender replay: '+replaySummary(rp)+'.';
   $('studioDetails').hidden=false;
+  $('aiPlan').hidden=!(rp&&REPLAY_URL&&aiCandidates(extract).some(b=>!extract.ai_plans?.[b.body]));
   setTimeout(()=>runReplay(extract),0);
-  $('studioReport').textContent=JSON.stringify({blender_replay:rp?{summary:replaySummary(rp),final_comparison:rp.report.final_comparison}:null,source:extract.source,component_tree:extract.component_tree,timeline_items:operations.length,
+  $('studioReport').textContent=JSON.stringify({blender_replay:rp?{summary:replaySummary(rp),final_comparison:rp.report.final_comparison}:null,ai_plans:extract.ai_plans?Object.values(extract.ai_plans).map(x=>({body:x.body,note:x.note,attempts:x.attempts,intent:x.plan?.intent,steps:x.result?.features.map(({mesh,...f})=>f),final:x.result?.final,not_covered:x.plan?.not_covered})):null,source:extract.source,component_tree:extract.component_tree,timeline_items:operations.length,
     unique_mesh_snapshots:Object.keys(pool).length,final_body_meshes:finalIds.length,geometry_available:geometryAvailable,
     geometry_checkpoint_count:extract.source?.geometry_checkpoint_count||0,unresolved_items:unresolved,
     extraction_errors:extract.features.filter(f=>f.extraction_error).length,
