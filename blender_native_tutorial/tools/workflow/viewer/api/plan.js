@@ -84,8 +84,15 @@ function clean(plan, faceCount) {
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  if (req.method !== 'POST') return res.status(405).json({ error: 'POST required' });
   const key = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
+  if (req.method === 'GET') {
+    // which Gemini models this key can use (names only)
+    if (!key) return res.status(503).json({ error: 'AI planning is not configured (GEMINI_API_KEY).' });
+    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': key } });
+    const data = await r.json().catch(() => ({}));
+    return res.json({ models: (data.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent')).map(m => m.name.replace('models/', '')) });
+  }
+  if (req.method !== 'POST') return res.status(405).json({ error: 'POST required' });
   if (!key) return res.status(503).json({ error: 'AI planning is not configured (GEMINI_API_KEY).' });
   const b = req.body || {};
   if (typeof b.body !== 'string' || !Array.isArray(b.faces) || !b.faces.length || b.faces.length > 600)
@@ -93,8 +100,8 @@ module.exports = async (req, res) => {
   const request = { body: b.body, size_mm: b.size_mm || null, faces: b.faces, fusion_history: (b.history || []).slice(0, 80),
     previous_attempts: (b.previous || []).slice(-3) };
   try {
-    // the page may ask for the stronger model; only these two are allowed
-    const model = ['gemini-2.5-flash', 'gemini-2.5-pro'].includes(b.model) ? b.model : (process.env.GEMINI_PLAN_MODEL || process.env.GEMINI_MODEL || 'gemini-2.5-flash');
+    // the page may ask for another Gemini model by name
+    const model = typeof b.model === 'string' && /^gemini-[a-z0-9.-]{1,40}$/.test(b.model) ? b.model : (process.env.GEMINI_PLAN_MODEL || process.env.GEMINI_MODEL || 'gemini-2.5-flash');
     const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
       method: 'POST', headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
       body: JSON.stringify({ systemInstruction: { parts: [{ text: PROMPT }] }, contents: [{ role: 'user', parts: [{ text: JSON.stringify(request) }] }],
