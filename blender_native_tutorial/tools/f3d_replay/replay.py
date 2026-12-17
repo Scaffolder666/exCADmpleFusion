@@ -278,6 +278,58 @@ def fusion_matrix(a):
     return m
 
 
+def _in_box(p, bbox, tol):
+    if not bbox:
+        return True
+    lo, hi = bbox
+    return all(lo[i] - tol <= p[i] <= hi[i] + tol for i in range(3))
+
+
+def match_faces(bm, fc, tol=0.05):
+    """Mesh faces of bm lying on one recorded B-rep face (mm), or None when
+    the surface type is not handled."""
+    kind = fc.get("geometry_type")
+    box = fc.get("bbox")
+    out = []
+    if kind == "Plane" and fc.get("origin") and fc.get("normal"):
+        o, n = Vector(fc["origin"]), Vector(fc["normal"]).normalized()
+        for face in bm.faces:
+            if abs(face.normal.dot(n)) < 0.999:
+                continue
+            if all(abs((v.co - o).dot(n)) < tol and _in_box(v.co, box, tol) for v in face.verts):
+                out.append(face)
+        return out
+    if kind == "Cylinder" and fc.get("origin") and fc.get("direction") and fc.get("radius_mm"):
+        o, a, r = Vector(fc["origin"]), Vector(fc["direction"]).normalized(), fc["radius_mm"]
+        for face in bm.faces:
+            if abs(face.normal.dot(a)) > 0.05:
+                continue
+            ok = True
+            for v in face.verts:
+                rel = v.co - o
+                if abs((rel - a * rel.dot(a)).length - r) > max(tol, r * 0.02) or not _in_box(v.co, box, tol):
+                    ok = False
+                    break
+            if ok:
+                out.append(face)
+        return out
+    return None
+
+
+def offset_dir(co, mesh_normal, fc):
+    """Unit direction a vertex moves for a positive offset: out of the
+    material, i.e. along the mesh face's outward normal."""
+    if fc.get("geometry_type") == "Cylinder":
+        o, a = Vector(fc["origin"]), Vector(fc["direction"]).normalized()
+        rel = co - o
+        radial = (rel - a * rel.dot(a))
+        if radial.length < 1e-9:
+            return Vector()
+        radial.normalize()
+        return radial if radial.dot(mesh_normal) >= 0 else -radial
+    return mesh_normal.normalized()
+
+
 # ---------------------------------------------------------------- names
 def _body_refs(node, comp, out):
     """(holder, key, _, component) of every body name in a feature's data."""
@@ -391,10 +443,15 @@ class Replay:
 
     def feature_profiles(self, f, key="profile"):
         refs = f["inputs"].get("groups", {}).get(key) or []
+        # A body face used as the profile carries its own outline and frame.
+        faces = {fp.get("token"): (fp, fp["frame"]) for fp in (f.get("geometry") or {}).get("face_profiles") or []
+                 if fp.get("frame") and fp.get("loops")}
         out = []
         for r in refs:
-            hit = self.profiles.get(r.get("token"))
+            hit = self.profiles.get(r.get("token")) or faces.get(r.get("token"))
             if not hit:
+                if "BRepFace" in (r.get("type") or ""):
+                    raise Unsupported("face profile outline not recorded")
                 raise Unsupported("profile token not found in a recorded sketch")
             out.append(hit)
         if not out:
@@ -589,6 +646,51 @@ class Replay:
         if g.get("operation") == JOIN:
             raise Unsupported("mirror with join")
         return "mirror %s" % ", ".join(made)
+
+    # ------------------------------------------------ offset faces
+    def OffsetFacesFeature(self, f):
+        """Move the mesh faces lying on each recorded planar or cylindrical
+        B-rep face along its outward normal by the offset distance."""
+        g = f.get("geometry") or {}
+        d = g.get("distance_mm")
+        faces = g.get("offset_faces") or []
+        if d is None:
+            raise Unsupported("offset distance not recorded")
+        if not faces:
+            raise Unsupported("offset faces not recorded")
+        moved, done = 0, []
+        for name in sorted({fc.get("body") for fc in faces}):
+            if name not in self.bodies:
+                raise Unsupported("offset body %s not present in the replay" % name)
+            obj = self.bodies[name]
+            bm = bm_of(obj)
+            obj.matrix_world = Matrix.Identity(4)
+            shift = {}
+            for fc in (x for x in faces if x.get("body") == name):
+                picked = match_faces(bm, fc)
+                if picked is None:
+                    bm.free()
+                    raise Unsupported("offset of a %s face" % fc.get("geometry_type"))
+                for face in picked:
+                    for v in face.verts:
+                        dirs = shift.setdefault(v, [])
+                        u = offset_dir(v.co, face.normal, fc)
+                        # Coplanar triangles of one face move a vertex once;
+                        # a corner of two moved faces takes both offsets.
+                        if u.length and all(u.dot(w) < 0.999 for w in dirs):
+                            dirs.append(u)
+            if not shift:
+                bm.free()
+                raise Unsupported("no mesh faces lie on the offset faces of %s" % name)
+            for v, dirs in shift.items():
+                v.co += sum(dirs, Vector()) * d
+            bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+            bm.to_mesh(obj.data)
+            bm.free()
+            self.touch(name)
+            moved += len(shift)
+            done.append(name)
+        return "offset %.3f mm: %d vertices of %s" % (d, moved, ", ".join(done))
 
     def CopyPasteBody(self, f):
         g = f.get("geometry") or {}
