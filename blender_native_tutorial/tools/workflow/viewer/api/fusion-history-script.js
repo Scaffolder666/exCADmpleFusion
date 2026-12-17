@@ -186,6 +186,12 @@ function run() {
   const params = featureParameters(design);
   const taskParameters = safe(() => JSON.parse(adsk.parameters), {});
   const historyOnly = taskParameters.mode === "history";
+  // Rolling the timeline marker back for intermediate geometry hung the
+  // hosted Fusion engine on 4 of 6 tested files (V8 and three SDRAC parts),
+  // and Autodesk then has no time left to upload anything. Intermediate
+  // checkpoints are therefore opt-in; the default reads the complete history
+  // and the final geometry without any rollback.
+  const captureCheckpoints = !historyOnly && taskParameters.checkpoints === true;
   const timing = { import_s: elapsed(), final_geometry_s: null, history_s: null, geometry_stopped_at_index: null, history_stopped_at_index: null };
   // The final model is captured first: if the budget runs out, the note still
   // has the finished geometry and the intermediate checkpoints that fit.
@@ -231,7 +237,7 @@ function run() {
       record.extraction_error = String(error);
     }
     features.push(record);
-    if (!historyOnly && (i === 0 || (i + 1) % snapshotInterval === 0 || i === timeline.count - 1)) checkpoints.push(i);
+    if (captureCheckpoints && (i === 0 || (i + 1) % snapshotInterval === 0 || i === timeline.count - 1)) checkpoints.push(i);
   }
   timing.history_s = elapsed();
   // Autodesk uploads this file even when it stops the job, so the complete
@@ -272,7 +278,8 @@ function run() {
         extraction_complete: pendingCheckpoint === null, history_complete: stopped === null,
         partial_stopped_at_index: pendingCheckpoint, geometry_checkpoints_planned: checkpoints.length,
         extracted_at: new Date().toISOString(), extraction: "Autodesk Fusion Automation API",
-        capture_mode: historyOnly ? "history-only" : "history-and-final-geometry",
+        capture_mode: historyOnly ? "history-only" : captureCheckpoints ? "history-final-and-intermediate-geometry" : "history-and-final-geometry",
+        intermediate_geometry_note: captureCheckpoints || historyOnly ? null : "Intermediate geometry was not captured: rolling the Fusion timeline back hung Autodesk's hosted engine on several test files.",
         geometry_snapshot_interval: snapshotInterval, geometry_checkpoint_count: features.filter(feature => feature.state.length).length,
         timing, time_budget_reached: timing.geometry_stopped_at_index !== null || stopped !== null },
       component_tree: componentTree(design), meshes: library.meshes, features,
@@ -281,7 +288,12 @@ function run() {
     catch (error) { progress("output write failed: " + String(error)); }
   }
 }
-run();
+try { run(); }
+catch (error) {
+  // Without this line Autodesk reports only a missing output file.
+  try { adsk.log("[exCAMple] extraction failed: " + String(error) + " " + String((error as any)?.stack || "").slice(0, 600)); } catch {}
+  throw error;
+}
 `;
 
 module.exports = { script };

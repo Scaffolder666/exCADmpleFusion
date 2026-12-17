@@ -28,6 +28,10 @@ test('Fusion Automation script uses service API imports and typed mesh arrays', 
   assert.match(fusionScript, /extraction_complete: pendingCheckpoint === null, history_complete: stopped === null/);
   assert.match(fusionScript, /writeOutput\(k \+ 1 < checkpoints\.length \? checkpoints\[k \+ 1\] : null\)/);
   assert.match(fusionScript, /const state = meshSnapshot\(design, library, true\)/);
+  // Intermediate checkpoints (marker rollback) are opt-in because they hung Fusion.
+  assert.match(fusionScript, /const captureCheckpoints = !historyOnly && taskParameters\.checkpoints === true/);
+  assert.match(fusionScript, /if \(captureCheckpoints && \(i === 0/);
+  assert.match(fusionScript, /extraction failed: /);
   assert.match(fusionScript, /solidsOnly && safe\(\(\) => body\.isSolid, true\) === false/);
   assert.match(fusionScript, /\(entity as any\)\.parentComponent/);
   assert.match(fusionScript, /writeFileSync\("history\.extract\.json", JSON\.stringify\(data\)\)/);
