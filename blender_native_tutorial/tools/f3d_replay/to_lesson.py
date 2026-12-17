@@ -43,6 +43,7 @@ except ImportError:  # pragma: no cover
     CL = None
 
 FORMAT = "excadmple.native-ops.v1"
+MAX_BEVEL_EDGES = 64    # a Bevel whose edges the learner picks one by one
 SEGMENTS = 32    # straight pieces per full turn of an arc or circle
 SMALL_SEGMENTS, SMALL_RADIUS = 12, 5.0   # a round hole under 5 mm radius: 12 sides (at most 0.17 mm off)
 EPS = 0.001     # Blender units a Boolean operand reaches past its end faces
@@ -239,7 +240,9 @@ def xf_shape(shape, m, mirror=False):
     s = dict(shape)
     s["loops"] = [{"outer": l["outer"], "curves": [(t, [m @ p for p in pts]) for t, pts in l["curves"]]}
                   for l in shape["loops"]]
-    if shape["kind"] == "extrude":
+    if shape["kind"] == "bevel":
+        s["edges"] = [[m @ Vector(a), m @ Vector(b)] for a, b in shape["edges"]]
+    elif shape["kind"] == "extrude":
         s["vec"] = r3 @ shape["vec"]
     else:
         s["origin"] = m @ shape["origin"]
@@ -448,11 +451,18 @@ class Recorder(R.Replay):
         return result
 
     def edge_round(self, f, chamfer):
+        """Rule F3c: a fillet or chamfer is a Bevel (Ctrl+B) on the same
+        edges, at the width the replay used."""
         result = super().edge_round(f, chamfer)
-        for fc in (f.get("geometry") or {}).get("faces") or []:
-            if fc.get("body") in self.bodies:
-                self.miss(fc["body"], "%s %s" % ("chamfer" if chamfer else "fillet", f.get("name", "")))
-                break
+        for r in self.rounded:
+            if len(r["edges"]) > MAX_BEVEL_EDGES:
+                self.miss(r["body"], "%s %s (%d mesh edges: too many to pick one by one)" % (
+                    "chamfer" if chamfer else "fillet", f.get("name", ""), len(r["edges"])))
+                continue
+            self.rec.setdefault(r["body"], []).append({"op": "bevel", "shape": {
+                "kind": "bevel", "loops": [], "edges": [[Vector(a), Vector(b)] for a, b in r["edges"]],
+                "offset": r["offset"], "segments": r["segments"], "chamfer": r["chamfer"], "size": r["size"],
+                "feature": "chamfer" if chamfer else "fillet"}})
         return result
 
     def replicate(self, f, transforms):
@@ -542,6 +552,7 @@ class Writer:
         self.group = ""
         self.units = []         # (first step index, title) of each learner turn
         self.outline = None     # what the last outline was: ("rect", w, h, r) / ("circle", d) / ("outline", n)
+        self.edge_mode = False  # a Bevel switched to Edge select
 
     def P(self, v):
         return [round(float(c) * self.s, 5) + 0.0 for c in v]
@@ -653,8 +664,11 @@ class Writer:
             self.add("mesh.merge", {"type": "CENTER"}, "Merge the plane to one vertex", "all_verts")
             self.add("transform.translate", {"value": self.P(p0)}, "Move it to the first corner")
         else:
+            # A Bevel leaves Edge select on; a drawn outline is made of
+            # single vertices, so Vertex select (and Select All) first.
             self.add("mesh.primitive_plane_add", {"size": 0.02, "location": self.P(p0)},
-                     "Add a small plane at the first corner")
+                     "Add a small plane at the first corner", "all_verts" if self.edge_mode else "keep")
+            self.edge_mode = False
             self.add("mesh.merge", {"type": "CENTER"}, "Merge it to one vertex")
         here = p0
         for t, pts in cs:
@@ -719,6 +733,10 @@ class Writer:
         i = 0
         while i < len(pieces):
             sh, lp, op, first = pieces[i]
+            if op == "bevel":
+                self.bevel(sh)
+                i += 1
+                continue
             moves = []
             j = i + 1
             if not first and sh["kind"] == "extrude":
@@ -735,6 +753,19 @@ class Writer:
                     j += 1
             self.piece(sh, lp, op, first, moves)
             i = j
+
+    def bevel(self, shape):
+        what = "chamfer %s mm" % _mm(shape["size"]) if shape["chamfer"] else "fillet R%s mm" % _mm(shape["size"])
+        start = len(self.steps)
+        # Joined pieces reach EPS past their ends (see piece()), so the
+        # lesson's edge can be that much longer than the replay's.
+        m = 3 * EPS / self.s
+        self.add("mesh.bevel", {"offset": round(shape["offset"] * self.s, 6), "segments": shape["segments"]},
+                 "Round the %d edge%s (Ctrl+B, %s)" % (len(shape["edges"]), "s" if len(shape["edges"]) > 1 else "", what),
+                 {"edges_on": [[self.P(a - (b - a).normalized() * m), self.P(b + (b - a).normalized() * m)]
+                               for a, b in shape["edges"]]})
+        self.units.append((start, "Round the edges (%s)" % what))
+        self.edge_mode = True
 
     def piece(self, shape, lp, this_op, first, moves=()):
         """One piece; with moves, that many more copies of its tool before one Boolean."""
@@ -835,7 +866,8 @@ def shape_points(entries):
     out = []
     for e in entries:
         sh = e["shape"]
-        out.append((e["op"], sh["kind"], tuple(len(ps) for l in sh["loops"] for _, ps in l["curves"])))
+        out.append((e["op"], sh["kind"], tuple(len(ps) for l in sh["loops"] for _, ps in l["curves"]),
+                    len(sh.get("edges") or ())))
     return out
 
 
@@ -883,6 +915,7 @@ CONTENT_RULES = [
     "F1 Operation text: tool, shortcut and how-to (exact mm) come from the operator and its arguments (computed_lesson.mechanics, the P1 rule R1).",
     "F2 Key steps: Boolean, Bevel, adding a part and copying a part are key (shown longer); the rest is routine.",
     "F3 Learner turns: one per piece of a part (its outline, its extrude or spin, its Boolean), titled by the outline and its measured size.",
+    "F3c Rounded edges: a Fusion fillet or chamfer is one Bevel (Ctrl+B) on the edges the replay rounded, at its width (6 segments for a fillet, 1 for a chamfer); more than 64 edges are left out.",
     "F3b Repeats: identical extruded holes or bosses in a row, apart from each other, are one turn: the first tool, Duplicate (Shift+D) and move for each other place, one Boolean on all.",
     "F4 Chapters: one per part, in the order of Fusion's final bodies; a copy of the part just built joins that part's chapter.",
     "F5 Spoken script: each chapter opens with a fixed sentence naming the part's place and its pieces; the first Boolean Union, Boolean Difference and Bevel in a chapter get one fixed sentence each.",
@@ -1124,6 +1157,9 @@ def write_lesson(rp, extract, mm_per_unit, title, replay_status=None):
                       "features": sorted({e["shape"].get("feature", "") for e in entries} - {""})})
         fresh, pieces = True, []
         for e in entries:
+            if e["op"] == "bevel":
+                pieces.append((e["shape"], None, "bevel", False))
+                continue
             if e["op"] == "intersect" or not e["shape"]["loops"]:
                 continue
             pieces += W.pieces(e["shape"], e["op"], fresh)

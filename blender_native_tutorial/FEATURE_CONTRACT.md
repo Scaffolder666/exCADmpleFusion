@@ -1297,3 +1297,28 @@ Desktop checks remaining:
 Known limitations:
 - Drawn outlines that are mirrored or turned copies of each other (the bracket's four corner cut-outs) are still built one by one.
 - Fillets are still not in lesson recipes; the B-rep faces now exported (adjacency, radii) are not used yet.
+
+## Change report: Fillets and chamfers taught as Bevel in Fusion lessons (2026-12-17)
+
+Request (user): after the progress figures showed fillets as the only steps not taught, teach them ("我同意", to "播完后，接着做圆角吗？").
+
+Target feature IDs:
+- F04 generation (Fusion converter): rule F3c — a Fusion fillet or chamfer is one Bevel (Ctrl+B, `mesh.bevel`) on the mesh edges the replay rounded, with an `edges_on` selection, at the replay's width (6 segments for a fillet, 1 for a chamfer). Each segment reaches 3·EPS past its ends, since joined lesson pieces stick out EPS past theirs. More than 64 edges are left out and reported ("too many to pick one by one"); `schema.valid_selector` allows at most 200. After a Bevel (Edge select), a drawn outline's first plane uses `all_verts` so the teacher switches to Vertex select first.
+- `replay.py` keeps what each edge round bevelled (`rounded`) for the recipe; replay geometry unchanged.
+- No new player operation or selector (Bevel with `edges_on` already taught on STEP lessons).
+
+Protected neighboring features:
+- Player, turns, learner autonomy, teaching prompt: unchanged. STEP lessons unchanged.
+
+Files changed:
+- `tools/f3d_replay/to_lesson.py`, `tools/f3d_replay/replay.py`, `tests/f3d_lesson_bevel_blender.py` (new).
+
+Regression tests run / outcomes:
+- `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py`: 307 passed, 9 skipped, 5 failed (the same pre-existing failures).
+- Blender: BEVEL-OK (block with an R5 fillet on one edge then a drawn cut: one Bevel step, segment past both ends, Vertex select before the outline; volume within 0.06 %), REPEATS-OK, SHEET-OK, SEARCH-OK.
+- ramie: both fillets taught; lesson 184 steps, 31 MB; lesson result vs Fusion 1.0 / 0.45 mm (was 2.1 / 1.0 mm without fillets).
+- przegub2: Fillet1 (1 edge) and Fillet2 (32 edges) taught, Fillet3 (331 edges) left out; lesson 221 steps, 39 MB; 1.5 / 3.8 mm.
+- GUI playthrough of a lesson with Bevel steps: pending at the time of this report.
+
+Known limitations:
+- Fillets along curved edges with hundreds of mesh edges (przegub2's Fillet3) are not taught; selecting them needs edge-loop selection (Alt+click), which the lessons do not teach yet.

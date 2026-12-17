@@ -1076,6 +1076,7 @@ class Replay:
 
     # ------------------------------------------------ fillet / chamfer
     def edge_round(self, f, chamfer):
+        self.rounded = []           # what was bevelled, for the lesson recipe
         g = f.get("geometry") or {}
         sets = g.get("edge_sets") or []
         size = None
@@ -1116,6 +1117,9 @@ class Replay:
             turns.sort()
             turn = turns[len(turns) // 2]
             offset = size if chamfer else size * math.tan(turn / 2)
+            self.rounded.append({"body": name, "offset": offset, "segments": 1 if chamfer else 6,
+                                 "edges": [[list(v.co) for v in e.verts] for e in picked],
+                                 "chamfer": chamfer, "size": size})
             bmesh.ops.bevel(bm, geom=picked + list({v for e in picked for v in e.verts}), offset=offset,
                             offset_type="OFFSET", segments=1 if chamfer else 6, profile=0.5,
                             affect="EDGES", clamp_overlap=True)
