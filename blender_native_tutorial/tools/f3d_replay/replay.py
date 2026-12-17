@@ -36,7 +36,11 @@ class Unsupported(Exception):
     pass
 
 
-SEARCH_BUDGET_S = 300.0     # all answer-key searches of one replay together
+# All answer-key searches of one replay together, counted in timeline items
+# replayed, so the same file always gets the same search however busy the
+# machine is; the wall-clock cap only stops a runaway search.
+SEARCH_BUDGET_ITEMS = 3000
+SEARCH_WALL_S = 1200.0
 
 
 class Ambiguous(Exception):
@@ -540,7 +544,8 @@ class Replay:
         self.final_names = {b["body"] for b in extract.get("final_bodies") or []}
         self.guesses = []           # inferences made for the current step
         self.search_log = []        # answer-key searches (Replay.search)
-        self.search_left_s = SEARCH_BUDGET_S
+        self.search_left = SEARCH_BUDGET_ITEMS
+        self.search_until = time.monotonic() + SEARCH_WALL_S
         # Length used for "through all" extents: twice the model's size.
         diag = 0.0
         for mesh in extract.get("meshes", {}).values():
@@ -1331,22 +1336,19 @@ class Replay:
         bodies; it must beat leaving the step out. Applied to f in place."""
         pos = self.features.index(f)
         snap = self.save()
-        t0 = time.monotonic()
+        cost = len(self.features) - pos            # items one trial replays
+        if cost * (1 + len(amb.options)) > self.search_left or time.monotonic() > self.search_until:
+            self.search_log.append({"index": f["index"], "what": amb.what, "skipped": "search budget",
+                                    "items_per_try": cost, "options": len(amb.options), "items_left": self.search_left})
+            raise Unsupported(amb.what + ": too many candidates to try")
         base = self.trial(pos)
-        one = time.monotonic() - t0
-        self.search_left_s -= one
-        if one * len(amb.options) > self.search_left_s:
-            self.load(snap)
-            self.search_log.append({"index": f["index"], "what": amb.what, "skipped": "time budget",
-                                    "seconds_per_try": round(one, 1), "options": len(amb.options)})
-            raise Unsupported(amb.what + ": too slow to try the candidates")
+        self.search_left -= cost
         tried = []
         for label, ov in amb.options:
             self.load(snap)
             g = dict(f.get("geometry") or {}, **ov)
-            t0 = time.monotonic()
             tried.append((self.trial(pos, dict(f, geometry=g)), label, ov))
-            self.search_left_s -= time.monotonic() - t0
+            self.search_left -= cost
         self.load(snap)
         tried.sort(key=lambda t: t[0])
         self.search_log.append({"index": f["index"], "what": amb.what, "without_step": round(base, 5),

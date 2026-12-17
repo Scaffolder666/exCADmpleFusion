@@ -33,7 +33,7 @@ def tool_after_select(step):
     to pick its edge) or steps that keep the selection."""
     from . import blender_look
     op=step.get('operator')
-    return bool(TOOL_IDS.get(op)) and op not in blender_look.HOVER_OPERATORS and step.get('select') not in (None,'keep','linked','loose_parts')
+    return bool(TOOL_IDS.get(op)) and op not in blender_look.HOVER_OPERATORS and step.get('select') not in (None,'keep','linked','loose_parts','copies')
 
 
 def learner_origin(scene,fallback=None):

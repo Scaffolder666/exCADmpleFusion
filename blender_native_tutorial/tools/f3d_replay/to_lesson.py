@@ -700,61 +700,135 @@ class Writer:
         self.add("mesh.remove_doubles", {"threshold": 0.0001}, "Join the last vertex to the first", "linked")
         return False
 
-    def shape(self, shape, op, fresh):
-        """One shape into the current object; returns False when nothing was built."""
-        loops = shape["loops"]
-        if not loops:
-            return fresh
-        built = not fresh
-        for k, lp in enumerate(loops):
+    def pieces(self, shape, op, fresh):
+        """The pieces of one shape in build order: (shape, loop, op, first)."""
+        out, built = [], not fresh
+        for k, lp in enumerate(shape["loops"]):
             this_op = op if lp["outer"] or k == 0 else ("cut" if op == "add" else "add")
             if not built and this_op == "cut":
                 continue
-            start = len(self.steps)
-            normal = shape["vec"].normalized() if shape["kind"] == "extrude" else None
-            if shape["kind"] == "revolve":
-                normal = None
-            vec = shape.get("vec")
-            if built and shape["kind"] == "extrude":
-                # A Boolean of two solids whose faces lie in one plane is
-                # unreliable (EXACT solver), so a joined or cut piece reaches
-                # EPS past both of its end faces (0.02 mm at 20 mm per unit).
-                # Cuts reach twice as far as joins, so a cut never ends in
-                # the plane a joined piece was extended to.
-                ext = normal * ((EPS if this_op == "add" else 2 * EPS) / self.s)
-                lp = {"outer": lp["outer"], "curves": [(t, [p - ext for p in pts]) for t, pts in lp["curves"]]}
-                vec = vec + 2 * ext
-            full = shape["kind"] == "revolve" and abs(abs(shape["angle"]) - 2 * math.pi) < 1e-6
-            face = self.loop(lp, not built, normal, fill=not full)
-            if shape["kind"] == "extrude":
-                if not face:
-                    self.add("mesh.edge_face_add", {}, "Close the outline into a face (F)", "linked")
-                if abs(vec.normalized().z) > 0.9999:
-                    self.add("mesh.extrude_region_move", {"distance": round(vec.z * self.s, 5)},
-                             "Extrude it %.1f mm (E)" % shape["vec"].length, "linked")
-                else:
-                    self.add("mesh.extrude_region", {}, "Extrude the face (E)", "linked")
-                    self.add("transform.translate", {"value": self.P(vec)},
-                             "Pull it %.1f mm" % shape["vec"].length)
-            else:
-                ang = shape["angle"]
-                full = abs(abs(ang) - 2 * math.pi) < 1e-6
-                if not full and not face:
-                    self.add("mesh.edge_face_add", {}, "Close the outline into a face (F)", "linked")
-                self.add("mesh.spin", {"angle": round(-ang, 6), "axis": [round(x, 6) + 0.0 for x in shape["axis"]],
-                                       "center": self.P(shape["origin"]),
-                                       "steps": max(8, int(math.ceil(abs(ang) / (2 * math.pi) * 48))), "dupli": False},
-                         "Spin the section round the axis", "linked")
-                self.add("mesh.remove_doubles", {"threshold": 0.0001}, "Merge the seam", "linked")
-            self.add("mesh.normals_make_consistent", {"inside": False}, "Make every face point outward", "linked")
-            if built:
-                self.add("mesh.intersect_boolean", {"operation": "UNION" if this_op == "add" else "DIFFERENCE",
-                                                    "solver": "EXACT"},
-                         "Join it to the part (Boolean Union)" if this_op == "add" else "Cut it away (Boolean Difference)",
-                         "linked")
-            self.units.append((start, piece_title(self.outline, shape, this_op, not built)))
+            out.append((shape, lp, this_op, not built))
             built = True
-        return False
+        return out
+
+    def build(self, pieces):
+        """Rule F3b: identical holes or bosses in a row (same outline, same
+        depth, apart from each other) are one learner turn: build the first
+        tool, Duplicate (Shift+D) and move it to each other place, then one
+        Boolean on all of them."""
+        i = 0
+        while i < len(pieces):
+            sh, lp, op, first = pieces[i]
+            moves = []
+            j = i + 1
+            if not first and sh["kind"] == "extrude":
+                boxes = [piece_box(sh, lp)]
+                while j < len(pieces):
+                    sh2, lp2, op2, first2 = pieces[j]
+                    t = loop_offset(lp, lp2) if (op2 == op and not first2 and sh2["kind"] == "extrude"
+                                                  and (sh2["vec"] - sh["vec"]).length < 1e-3) else None
+                    box = piece_box(sh2, lp2) if t is not None else None
+                    if t is None or t.length < 1e-6 or any(boxes_meet(box, b) for b in boxes):
+                        break
+                    moves.append(t)
+                    boxes.append(box)
+                    j += 1
+            self.piece(sh, lp, op, first, moves)
+            i = j
+
+    def piece(self, shape, lp, this_op, first, moves=()):
+        """One piece; with moves, that many more copies of its tool before one Boolean."""
+        built = not first
+        start = len(self.steps)
+        normal = shape["vec"].normalized() if shape["kind"] == "extrude" else None
+        if shape["kind"] == "revolve":
+            normal = None
+        vec = shape.get("vec")
+        if built and shape["kind"] == "extrude":
+            # A Boolean of two solids whose faces lie in one plane is
+            # unreliable (EXACT solver), so a joined or cut piece reaches
+            # EPS past both of its end faces (0.02 mm at 20 mm per unit).
+            # Cuts reach twice as far as joins, so a cut never ends in
+            # the plane a joined piece was extended to.
+            ext = normal * ((EPS if this_op == "add" else 2 * EPS) / self.s)
+            lp = {"outer": lp["outer"], "curves": [(t, [p - ext for p in pts]) for t, pts in lp["curves"]]}
+            vec = vec + 2 * ext
+        full = shape["kind"] == "revolve" and abs(abs(shape["angle"]) - 2 * math.pi) < 1e-6
+        face = self.loop(lp, not built, normal, fill=not full)
+        if shape["kind"] == "extrude":
+            if not face:
+                self.add("mesh.edge_face_add", {}, "Close the outline into a face (F)", "linked")
+            if abs(vec.normalized().z) > 0.9999:
+                self.add("mesh.extrude_region_move", {"distance": round(vec.z * self.s, 5)},
+                         "Extrude it %.1f mm (E)" % shape["vec"].length, "linked")
+            else:
+                self.add("mesh.extrude_region", {}, "Extrude the face (E)", "linked")
+                self.add("transform.translate", {"value": self.P(vec)},
+                         "Pull it %.1f mm" % shape["vec"].length)
+        else:
+            ang = shape["angle"]
+            full = abs(abs(ang) - 2 * math.pi) < 1e-6
+            if not full and not face:
+                self.add("mesh.edge_face_add", {}, "Close the outline into a face (F)", "linked")
+            self.add("mesh.spin", {"angle": round(-ang, 6), "axis": [round(x, 6) + 0.0 for x in shape["axis"]],
+                                   "center": self.P(shape["origin"]),
+                                   "steps": max(8, int(math.ceil(abs(ang) / (2 * math.pi) * 48))), "dupli": False},
+                     "Spin the section round the axis", "linked")
+            self.add("mesh.remove_doubles", {"threshold": 0.0001}, "Merge the seam", "linked")
+        self.add("mesh.normals_make_consistent", {"inside": False}, "Make every face point outward", "linked")
+        prev = Vector()
+        for t in moves:
+            self.add("mesh.duplicate_move", {"value": self.P(t - prev)},
+                     "Duplicate it (Shift+D) and move the copy %.1f mm" % (t - prev).length, "keep")
+            prev = t
+        if built:
+            self.add("mesh.intersect_boolean", {"operation": "UNION" if this_op == "add" else "DIFFERENCE",
+                                                "solver": "EXACT"},
+                     ("Join them to the part (Boolean Union)" if this_op == "add" else "Cut them all away (Boolean Difference)")
+                     if moves else
+                     ("Join it to the part (Boolean Union)" if this_op == "add" else "Cut it away (Boolean Difference)"),
+                     "copies" if moves else "linked")
+        title = piece_title(self.outline, shape, this_op, not built)
+        if moves:
+            title = "%s (×%d)" % (title, len(moves) + 1)
+        self.units.append((start, title))
+
+
+def loop_offset(a, b, tol=1e-3):
+    """The translation that moves outline a onto outline b, or None; b may
+    start at another of its curves."""
+    ca, cb = a["curves"], b["curves"]
+    if len(ca) != len(cb):
+        return None
+    for k in range(len(cb)):
+        t = _curves_offset(ca, cb[k:] + cb[:k], tol)
+        if t is not None:
+            return t
+    return None
+
+
+def _curves_offset(ca, cb, tol):
+    t = None
+    for (ta, pa), (tb, pb) in zip(ca, cb):
+        if ta != tb or len(pa) != len(pb):
+            return None
+        for x, y in zip(pa, pb):
+            d = y - x
+            if t is None:
+                t = d
+            elif (d - t).length > tol:
+                return None
+    return t
+
+
+def piece_box(shape, lp):
+    pts = [p for _, ps in lp["curves"] for p in ps]
+    pts += [p + shape["vec"] for p in pts]
+    return ([min(p[i] for p in pts) for i in range(3)], [max(p[i] for p in pts) for i in range(3)])
+
+
+def boxes_meet(a, b, gap=1e-4):
+    return all(a[0][i] - gap <= b[1][i] and b[0][i] - gap <= a[1][i] for i in range(3))
 
 
 def shape_points(entries):
@@ -804,11 +878,12 @@ def same_shape(a, b, tol=1e-3):
     return None
 
 
-CONTENT_VERSION = "f3d-rules-v2"
+CONTENT_VERSION = "f3d-rules-v3"
 CONTENT_RULES = [
     "F1 Operation text: tool, shortcut and how-to (exact mm) come from the operator and its arguments (computed_lesson.mechanics, the P1 rule R1).",
     "F2 Key steps: Boolean, Bevel, adding a part and copying a part are key (shown longer); the rest is routine.",
     "F3 Learner turns: one per piece of a part (its outline, its extrude or spin, its Boolean), titled by the outline and its measured size.",
+    "F3b Repeats: identical extruded holes or bosses in a row, apart from each other, are one turn: the first tool, Duplicate (Shift+D) and move for each other place, one Boolean on all.",
     "F4 Chapters: one per part, in the order of Fusion's final bodies; a copy of the part just built joins that part's chapter.",
     "F5 Spoken script: each chapter opens with a fixed sentence naming the part's place and its pieces; the first Boolean Union, Boolean Difference and Bevel in a chapter get one fixed sentence each.",
     "F6 No design intent, purpose or fabrication reason is inferred; the chapter reasoning names the Fusion features and the Blender operations used.",
@@ -1047,11 +1122,13 @@ def write_lesson(rp, extract, mm_per_unit, title, replay_status=None):
             W.steps.append(st)
         parts.append({"start": len(W.steps) - (0 if first else 1), "body": name, "copy_of": None,
                       "features": sorted({e["shape"].get("feature", "") for e in entries} - {""})})
-        fresh = True
+        fresh, pieces = True, []
         for e in entries:
-            if e["op"] == "intersect":
+            if e["op"] == "intersect" or not e["shape"]["loops"]:
                 continue
-            fresh = W.shape(e["shape"], e["op"], fresh)
+            pieces += W.pieces(e["shape"], e["op"], fresh)
+            fresh = False
+        W.build(pieces)
         first = False
         built[W.obj] = (entries, [0.0, 0.0, 0.0])
         built_names[W.obj] = name

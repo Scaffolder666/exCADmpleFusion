@@ -1264,3 +1264,36 @@ Known limitations:
 - Fillets are still not in lesson recipes (bracket corners, hinge transitions).
 - Bevel gear and flexspline remain given whole: their starting body comes from outside the timeline (gear generator, mesh file).
 - przegub2's compiled lesson is close to the 50 MB limit.
+
+## Change report: Repeated holes as one turn; finer answer key from Fusion; same search on a busy machine (2026-12-17)
+
+Request (user): do both — use more of Fusion's B-rep, and shorten the long lessons ("都做"); then rerun the three examples and show per example how far the lesson gets ("一张图来看一遍…哪一步…不能够显现的").
+
+Target feature IDs:
+- F04 generation (Fusion converter, `tools/f3d_replay/to_lesson.py`): new rule F3b — identical extruded holes or bosses in a row (same outline up to a translation, possibly starting at another curve, same depth, boxes apart) are one learner turn: the first tool (outline, extrude, Recalculate Outside), one Shift+D + move (`mesh.duplicate_move`) per other place, one Boolean on the tool and its copies. Turn title gets "(×n)". `CONTENT_VERSION` f3d-rules-v3.
+- F04/F10 new selector `copies`: the selected loose piece and every loose piece with the same vertex count and size (a tool and its Shift+D copies); the select mode is left as it is. Needed because `loose_parts` (every piece but the biggest) also took a not-yet-joined plate of the hinge and cut it away. Added to `schema.SELECTORS`, the compiler (`_select_copies`), and the two "no select-mode / tool-after-select" lists in `teacher.py` and `blender_adapter.py` next to `loose_parts`; `computed_lesson.py` how-text "Select the shape and each copy (L over each)". `loose_parts` and the STEP path are unchanged.
+- F04 replay (`tools/f3d_replay/replay.py`): the answer-key search budget is counted in timeline items replayed (3000), not seconds, so the same file gets the same search however busy the machine is (two conversions in parallel had made przegub2 skip its search and be given whole). A 1200 s wall-clock cap stays as a safety stop.
+- Website exporter (`history-based-studio`, `fusion-history-script.js`): final bodies are meshed with a 0.02 mm surface tolerance (was normal quality, chords up to ~0.09 mm on the bracket's holes and bends) within a 600k-vertex budget; checkpoints unchanged. Final bodies' B-rep faces (type, axis, radius, area, adjacency) were already exported since 05:38; the two sheet-metal exports predated that and were re-exported.
+
+Protected neighboring features:
+- Player, turns, learner autonomy, teaching prompt: unchanged (no new UI; Shift+D and Boolean already taught).
+- STEP lessons (`decompose.py`, `loose_parts`): unchanged.
+
+Files changed:
+- `tools/f3d_replay/to_lesson.py`, `tools/f3d_replay/replay.py`, `src/native_tutorial/tutorial/schema.py`, `src/native_tutorial/tutorial/compiler/native_compiler.py`, `src/native_tutorial/tutorial/runtime/teacher.py`, `src/native_tutorial/tutorial/runtime/blender_adapter.py`, `src/native_tutorial/tutorial/generation/computed_lesson.py`, `tests/f3d_lesson_repeats_blender.py` (new).
+
+Regression tests run / outcomes:
+- `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py`: 307 passed, 9 skipped, 5 failed (the same pre-existing failures).
+- Blender: REPEATS-OK (plate with three Ø10 holes and a Ø4: 2 Shift+D steps and one `copies` Boolean, the Ø4 its own turn; executed with the compiler's step runner next to a loose block that survives; volume within 0.05 %).
+- Re-exported files, converted, compiled and compared:
+  - ramie: lesson 182 steps (was 243), compiled 31 MB (was 43); replay "close", volume 0.28 %, mean gap 0.054 mm (0.082 against the old coarse answer key); lesson gaps as before (2.1 / 1.0 mm, fillets).
+  - przegub2: lesson 219 steps (was 272), compiled 38 MB (was 47.5); replay "close", volume 0.28 %, mean gap 0.081 mm (was 0.10), max 3.8 mm.
+  - fusion.f3d: lesson 247 steps (was 267), compiled 25 MB (was 29); all 11 bodies "match"; Body2's chip 7.4 mm as before.
+- GUI playthrough of the shorter lessons: not run.
+
+Desktop checks remaining:
+- A learner's turn with Shift+D copies and the "Select the shape and each copy" Boolean, on a real screen.
+
+Known limitations:
+- Drawn outlines that are mirrored or turned copies of each other (the bracket's four corner cut-outs) are still built one by one.
+- Fillets are still not in lesson recipes; the B-rep faces now exported (adjacency, radii) are not used yet.

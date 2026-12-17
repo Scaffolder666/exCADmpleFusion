@@ -55,6 +55,8 @@ def _select(obj, selector):
         selector='keep'
     if selector=='loose_parts':
         return _select_loose_parts(obj)
+    if selector=='copies':
+        return _select_copies(obj)
     if selector=='keep':
         # Keep what the previous step left selected (e.g. a just-added cutter).
         bm=bmesh.from_edit_mesh(obj.data)
@@ -128,6 +130,44 @@ def _select(obj, selector):
 
 
 EDGE_TOLERANCE=2e-3
+
+
+def _loose_pieces(bm):
+    seen=set();parts=[]
+    for v in bm.verts:
+        if v in seen:continue
+        seen.add(v);stack=[v];piece=[]
+        while stack:
+            x=stack.pop();piece.append(x)
+            for e in x.link_edges:
+                y=e.other_vert(x)
+                if y not in seen:seen.add(y);stack.append(y)
+        parts.append(piece)
+    return parts
+
+
+def _select_copies(obj):
+    """Select the selected loose piece and every loose piece shaped like it
+    (same vertex count and size): a tool and its Shift+D copies, picked with
+    L over each. Unlike loose_parts, other loose pieces of the part stay out,
+    and the select mode is left as it is."""
+    bm=bmesh.from_edit_mesh(obj.data)
+    parts=_loose_pieces(bm)
+    def sign(piece):
+        return (len(piece),tuple(round(max(v.co[i] for v in piece)-min(v.co[i] for v in piece),4) for i in range(3)))
+    ref=[p for p in parts if any(v.select for v in p)]
+    if len(ref)!=1:raise ValueError('copies: select exactly one piece first')
+    key=sign(ref[0])
+    chosen=[p for p in parts if sign(p)==key]
+    if len(chosen)<2:raise ValueError('copies: no copies of the selected piece')
+    for f in bm.faces:f.select_set(False)
+    for e in bm.edges:e.select_set(False)
+    for v in bm.verts:v.select_set(False)
+    verts=[v for p in chosen for v in p]
+    for v in verts:v.select_set(True)
+    bm.select_flush(True)
+    bmesh.update_edit_mesh(obj.data,loop_triangles=False,destructive=False)
+    return [sum(v.co[i] for v in verts)/len(verts) for i in range(3)]
 
 
 def _select_loose_parts(obj):

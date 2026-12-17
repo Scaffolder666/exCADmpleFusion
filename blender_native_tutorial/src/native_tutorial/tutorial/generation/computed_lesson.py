@@ -117,6 +117,8 @@ def mechanics(step, scale):
             how = f"With the new shape selected: Face ▸ Intersect (Boolean) ▸ {a.get('operation', 'DIFFERENCE').title()}."
         if step.get('select') == 'loose_parts':
             how = f"Select every cutter (L over each), then Face ▸ Intersect (Boolean) ▸ {a.get('operation', 'DIFFERENCE').title()}."
+        if step.get('select') == 'copies':
+            how = f"Select the shape and each copy (L over each), then Face ▸ Intersect (Boolean) ▸ {a.get('operation', 'DIFFERENCE').title()}."
         if 'cutter_size' in a:
             how = 'Shift+A ▸ Cube sized to the cutter, then Face ▸ Intersect (Boolean).'
     elif op == 'mesh.primitive_plane_add':

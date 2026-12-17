@@ -28,7 +28,7 @@ ALLOWED = {
 }
 
 
-SELECTORS = {'keep', 'linked', 'loose_parts', 'rear_top_face', 'front_top_face', 'highest_edges', 'all_faces', 'all_verts', 'all_edges', 'top_face', 'bottom_face', 'front_face', 'back_face', 'left_face', 'right_face'}
+SELECTORS = {'keep', 'linked', 'loose_parts', 'copies', 'rear_top_face', 'front_top_face', 'highest_edges', 'all_faces', 'all_verts', 'all_edges', 'top_face', 'bottom_face', 'front_face', 'back_face', 'left_face', 'right_face'}
 
 
 MAX_STEPS=None   # no upper limit (user decision 2026-12-15): a part takes as many operations as it needs

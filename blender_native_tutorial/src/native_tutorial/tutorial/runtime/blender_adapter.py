@@ -1484,7 +1484,7 @@ def _action_applies(step,action):
     if _object_step(step) and action in ('tool','selectmode','select'):return False
     if action=='tool':return bool(teacher.TOOL_IDS.get(op))   # Scale/Move too: their handles are dragged (2026-12-10)
     if action=='selectmode':
-        return op not in blender_look.HOVER_OPERATORS and sel not in ('keep','linked','loose_parts')
+        return op not in blender_look.HOVER_OPERATORS and sel not in ('keep','linked','loose_parts','copies')
     if action=='select':
         return op not in blender_look.HOVER_OPERATORS and (bool(_selection_logic().selection_target(step)) or sel in ('all_faces','all_edges','all_verts'))
     return _sub(step,action) is not None
