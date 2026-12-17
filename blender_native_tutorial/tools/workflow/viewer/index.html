@@ -686,7 +686,7 @@ async function resumeStudioExtraction(job){
     if(extract.source?.extraction_complete!==false)await rememberDraft(extract,job.cacheKey);
     historyAsNote(extract,job.filename);
     const partialAt=extract.source?.extraction_complete===false?extract.source.partial_stopped_at_index:null;
-    if(partialAt!==null&&partialAt!==undefined)$('studioStatus').textContent='Partial result: Autodesk stopped the job ('+(result.autodeskStatus||'failed')+'); items from '+partialAt+' on are listed by name only. '+$('studioStatus').textContent;
+    if(partialAt!==null&&partialAt!==undefined)$('studioStatus').textContent=(extract.source.history_complete===false?'Partial result: timeline items from '+extract.source.timing?.history_stopped_at_index+' on are listed by name only. ':'Partial result: all '+extract.features.length+' timeline items were read; intermediate geometry capture stopped at item '+partialAt+(result.autodeskStatus?' (Autodesk: '+result.autodeskStatus+')':'')+'. ')+$('studioStatus').textContent;
     showProgress(3,(partialAt!==null&&partialAt!==undefined?'Partial · ':'')+extract.features.length+' source operations · '+(extract.source?.geometry_checkpoint_count||0)+' captured checkpoints · draft only, not a validated Blender tutorial','done');
     saveStudioJob(null);
     try{await apiPost({action:'cleanup',sessionId:job.sessionId})}catch{}

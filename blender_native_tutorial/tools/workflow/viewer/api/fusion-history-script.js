@@ -196,86 +196,89 @@ function run() {
   // Large assemblies can contain hundreds of timeline objects. Capture a
   // bounded set of geometry checkpoints while retaining every source item.
   const snapshotInterval = historyOnly ? null : Math.max(1, Math.ceil(timeline.count / 8));
+  const checkpoints = [];
+  // Pass 1 reads every timeline item with the marker at the end. Rolling the
+  // marker back is what was observed to hang Fusion, so it is left to pass 2
+  // and the complete history is written before any rollback.
+  for (let i = 0; i < timeline.count; i++) {
+    if (Date.now() - started > HISTORY_BUDGET_MS) {
+      if (timing.history_stopped_at_index === null) { timing.history_stopped_at_index = i; progress("time budget reached; remaining timeline items are listed without details from index " + i); }
+      features.push({ index: i, name: safe(() => timeline.item(i).name, ""), kind: "", component: "", suppressed: false, parameters: params[i] || [],
+        inputs: { sketches: [], features: [], reference_status: "not_extracted" }, sketch: [], state: [],
+        extraction_error: "Not extracted: the Autodesk 900-second processing limit was reached before this item." });
+      continue;
+    }
+    const item = timeline.item(i);
+    progress("item " + i + " / " + timeline.count + ": " + safe(() => item.name, ""));
+    const record: any = { index: i, name: safe(() => item.name, ""), kind: "", component: "", suppressed: false,
+      parameters: params[i] || [], inputs: { sketches: [], features: [], reference_status: "not_extracted" },
+      sketch: [], state: [] };
+    try {
+      const entity = item.entity;
+      if (entity) {
+        record.kind = String(safe(() => entity.objectType, "")).split("::").pop();
+        record.component = safe(() => (entity as any).parentComponent.name, "");
+        record.suppressed = !!safe(() => (entity as any).isSuppressed, false);
+        record.inputs = safe(() => featureInputs(entity, record.kind), record.inputs);
+        if (record.kind === "Sketch") record.sketch = sketchData(entity);
+      } else {
+        record.kind = String(safe(() => item.objectType, "TimelineObject")).split("::").pop();
+        record.inputs.reference_status = "not_applicable";
+        record.reference_note = "This source timeline row has no single public API entity; its name and order were retained.";
+        if (!/TimelineGroup|Snapshot|Joint|MotionLink|Occurrence|TimelineObject/i.test(record.kind)) record.unresolved = "No public Fusion API entity was exposed for " + record.kind + ".";
+      }
+    } catch (error) {
+      record.extraction_error = String(error);
+    }
+    features.push(record);
+    if (!historyOnly && (i === 0 || (i + 1) % snapshotInterval === 0 || i === timeline.count - 1)) checkpoints.push(i);
+  }
+  timing.history_s = elapsed();
+  // Autodesk uploads this file even when it stops the job, so the complete
+  // history and final geometry survive a hang in pass 2.
+  writeOutput(checkpoints.length ? checkpoints[0] : null);
+  progress("history written (" + features.length + " items); " + checkpoints.length + " geometry checkpoints to capture");
+  // Pass 2: intermediate geometry, saved after every checkpoint.
   try {
-    for (let i = 0; i < timeline.count; i++) {
-      if (Date.now() - started > HISTORY_BUDGET_MS) {
-        if (timing.history_stopped_at_index === null) { timing.history_stopped_at_index = i; progress("time budget reached; remaining timeline items are listed without details from index " + i); }
-        features.push({ index: i, name: safe(() => timeline.item(i).name, ""), kind: "", component: "", suppressed: false, parameters: params[i] || [],
-          inputs: { sketches: [], features: [], reference_status: "not_extracted" }, sketch: [], state: [],
-          extraction_error: "Not extracted: the Autodesk 900-second processing limit was reached before this item." });
-        continue;
-      }
-      if (i % 25 === 0 && i > 0) writePartial(i);
-      const item = timeline.item(i);
-      progress("item " + i + " / " + timeline.count + ": " + safe(() => item.name, "") + " (" + Object.keys(library.meshes).length + " meshes)");
-      const record: any = { index: i, name: safe(() => item.name, ""), kind: "", component: "", suppressed: false,
-        parameters: params[i] || [], inputs: { sketches: [], features: [], reference_status: "not_extracted" },
-        sketch: [], state: [] };
+    for (let k = 0; k < checkpoints.length; k++) {
+      const i = checkpoints[k];
+      if (Date.now() - started > GEOMETRY_BUDGET_MS) { timing.geometry_stopped_at_index = i; progress("geometry budget reached at index " + i); break; }
       try {
-        let captureState = !historyOnly && (i === 0 || (i + 1) % snapshotInterval === 0 || i === timeline.count - 1);
-        if (captureState && Date.now() - started > GEOMETRY_BUDGET_MS) {
-          if (timing.geometry_stopped_at_index === null) { timing.geometry_stopped_at_index = i; progress("geometry budget reached at index " + i); }
-          captureState = false;
-        }
-        if (captureState) { progress("rolling marker to " + (i + 1)); timeline.markerPosition = i + 1; progress("marker at " + (i + 1)); }
-        const entity = item.entity;
-        if (entity) {
-          record.kind = String(safe(() => entity.objectType, "")).split("::").pop();
-          record.component = safe(() => (entity as any).parentComponent.name, "");
-          record.suppressed = !!safe(() => (entity as any).isSuppressed, false);
-          record.inputs = safe(() => featureInputs(entity, record.kind), record.inputs);
-          if (record.kind === "Sketch") record.sketch = sketchData(entity);
-        } else {
-          record.kind = String(safe(() => item.objectType, "TimelineObject")).split("::").pop();
-          record.inputs.reference_status = "not_applicable";
-          record.reference_note = "This source timeline row has no single public API entity; its name and order were retained.";
-          if (!/TimelineGroup|Snapshot|Joint|MotionLink|Occurrence|TimelineObject/i.test(record.kind)) record.unresolved = "No public Fusion API entity was exposed for " + record.kind + ".";
-        }
-        if (captureState) {
-          writePartial(i);
-          progress("meshing checkpoint " + i);
-          const state = meshSnapshot(design, library, true);
-          record.state = state.meshes;
-          if (state.errors.length) record.mesh_errors = state.errors;
-        }
+        progress("rolling marker to " + (i + 1));
+        timeline.markerPosition = i + 1;
+        progress("meshing checkpoint " + i);
+        const state = meshSnapshot(design, library, true);
+        features[i].state = state.meshes;
+        if (state.errors.length) features[i].mesh_errors = state.errors;
       } catch (error) {
-        record.extraction_error = String(error);
+        features[i].mesh_errors = [{ error: "Geometry checkpoint failed: " + String(error) }];
       }
-      features.push(record);
+      writeOutput(k + 1 < checkpoints.length ? checkpoints[k + 1] : null);
     }
   } finally {
     timeline.markerPosition = original;
   }
-    timing.history_s = elapsed();
-    progress("timeline read; writing output");
-    const data = buildData(features, null);
+  writeOutput(timing.geometry_stopped_at_index);
+  document.close(false);
+  progress("output written");
+  adsk.log("exCAMple extracted " + features.length + " actual Fusion timeline items and " + Object.keys(library.meshes).length + " unique mesh states.");
+  // pendingCheckpoint: the index of the next intermediate capture not yet
+  // done (null once all are done). The page marks such a result as partial.
+  function writeOutput(pendingCheckpoint) {
+    const stopped = timing.history_stopped_at_index;
+    const data = { format: "excadmple-extract", version: 1,
+      source: { file: safe(() => JSON.parse(adsk.parameters).sourceName, "uploaded.f3d"), units: safe(() => design.unitsManager.defaultLengthUnits, "unknown"),
+        coordinate_space: "Fusion API mesh coordinates converted from cm to mm", timeline_count: features.length,
+        extraction_complete: pendingCheckpoint === null, history_complete: stopped === null,
+        partial_stopped_at_index: pendingCheckpoint, geometry_checkpoints_planned: checkpoints.length,
+        extracted_at: new Date().toISOString(), extraction: "Autodesk Fusion Automation API",
+        capture_mode: historyOnly ? "history-only" : "history-and-final-geometry",
+        geometry_snapshot_interval: snapshotInterval, geometry_checkpoint_count: features.filter(feature => feature.state.length).length,
+        timing, time_budget_reached: timing.geometry_stopped_at_index !== null || stopped !== null },
+      component_tree: componentTree(design), meshes: library.meshes, features,
+      final_state: finalState.meshes, final_mesh_errors: finalState.errors };
     try { writeFileSync("history.extract.json", JSON.stringify(data)); }
-    finally { document.close(false); }
-    progress("output written");
-    adsk.log("exCAMple extracted " + features.length + " actual Fusion timeline items and " + Object.keys(library.meshes).length + " unique mesh states.");
-  function buildData(rows, stoppedAt) {
-    return { format: "excadmple-extract", version: 1,
-    source: { file: safe(() => JSON.parse(adsk.parameters).sourceName, "uploaded.f3d"), units: safe(() => design.unitsManager.defaultLengthUnits, "unknown"),
-      coordinate_space: "Fusion API mesh coordinates converted from cm to mm", timeline_count: rows.length,
-      extraction_complete: stoppedAt === null, partial_stopped_at_index: stoppedAt,
-      extracted_at: new Date().toISOString(), extraction: "Autodesk Fusion Automation API",
-      capture_mode: historyOnly ? "history-only" : "history-and-final-geometry",
-      geometry_snapshot_interval: snapshotInterval, geometry_checkpoint_count: rows.filter(feature => feature.state.length).length,
-      timing, time_budget_reached: timing.geometry_stopped_at_index !== null || timing.history_stopped_at_index !== null },
-    component_tree: componentTree(design), meshes: library.meshes, features: rows,
-    final_state: finalState.meshes, final_mesh_errors: finalState.errors };
-  }
-  // Autodesk can hang inside a single Fusion call, which no in-script budget
-  // can interrupt. A partial file written every 25 items is uploaded when
-  // the job is stopped, so the learner still gets the items read so far.
-  function writePartial(stoppedAt) {
-    try {
-      const rows = features.slice();
-      for (let j = stoppedAt; j < timeline.count; j++) rows.push({ index: j, name: safe(() => timeline.item(j).name, ""), kind: "", component: "", suppressed: false,
-        parameters: params[j] || [], inputs: { sketches: [], features: [], reference_status: "not_extracted" }, sketch: [], state: [],
-        extraction_error: "Not extracted: Fusion stopped responding at or after timeline item " + stoppedAt + "." });
-      writeFileSync("history.extract.json", JSON.stringify(buildData(rows, stoppedAt)));
-    } catch (error) { progress("partial write failed: " + String(error)); }
+    catch (error) { progress("output write failed: " + String(error)); }
   }
 }
 run();

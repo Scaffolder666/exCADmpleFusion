@@ -11,20 +11,23 @@ test('Fusion Automation script uses service API imports and typed mesh arrays', 
   assert.match(fusionScript, /designProduct as adsk\.fusion\.Design/);
   assert.match(fusionScript, /TriangleMeshQualityOptions\.NormalQualityTriangleMesh/);
   assert.match(fusionScript, /Math\.ceil\(timeline\.count \/ 8\)/);
-  assert.match(fusionScript, /if \(captureState\) \{ progress\("rolling marker to " \+ \(i \+ 1\)\); timeline\.markerPosition = i \+ 1;/);
+  assert.match(fusionScript, /progress\("rolling marker to " \+ \(i \+ 1\)\);\n\s*timeline\.markerPosition = i \+ 1;/);
   assert.match(fusionScript, /geometry_checkpoint_count/);
   assert.match(fusionScript, /taskParameters\.mode === "history"/);
   assert.match(fusionScript, /capture_mode: historyOnly \? "history-only"/);
   assert.match(fusionScript, /historyOnly \? \{ meshes: \[\], errors: \[\] \} : safe\(\(\) => meshSnapshot/);
+  // Rolling the marker back can hang Fusion: the full history is written before any rollback.
+  assert.ok(fusionScript.indexOf('writeOutput(checkpoints.length ? checkpoints[0] : null)') < fusionScript.indexOf('timeline.markerPosition = i + 1'),
+    'complete history is written before the first marker rollback');
   // Autodesk uploads nothing after its 900 s limit, so the script must stop itself first.
   assert.match(fusionScript, /HISTORY_BUDGET_MS = 720 \* 1000/);
   assert.match(fusionScript, /time_budget_reached/);
   assert.ok(fusionScript.indexOf('capturing final geometry') < fusionScript.indexOf('for (let i = 0; i < timeline.count; i++)'),
     'final geometry is captured before the timeline walk');
   // A hung Fusion call cannot be interrupted; a partial file is written as the walk goes.
-  assert.match(fusionScript, /if \(i % 25 === 0 && i > 0\) writePartial\(i\)/);
-  assert.match(fusionScript, /extraction_complete: stoppedAt === null/);
-  assert.match(fusionScript, /writePartial\(i\);\n\s*progress\("meshing checkpoint " \+ i\);\n\s*const state = meshSnapshot\(design, library, true\)/);
+  assert.match(fusionScript, /extraction_complete: pendingCheckpoint === null, history_complete: stopped === null/);
+  assert.match(fusionScript, /writeOutput\(k \+ 1 < checkpoints\.length \? checkpoints\[k \+ 1\] : null\)/);
+  assert.match(fusionScript, /const state = meshSnapshot\(design, library, true\)/);
   assert.match(fusionScript, /solidsOnly && safe\(\(\) => body\.isSolid, true\) === false/);
   assert.match(fusionScript, /\(entity as any\)\.parentComponent/);
   assert.match(fusionScript, /writeFileSync\("history\.extract\.json", JSON\.stringify\(data\)\)/);
@@ -49,7 +52,7 @@ test('a failed Autodesk job with an uploaded partial file is returned as partial
   assert.match(api, /status: 'partial', autodeskStatus: status, outputUrl: direct\.url/);
   const viewer = fs.readFileSync(require.resolve('../tools/workflow/viewer/index.html'), 'utf8');
   assert.match(viewer, /result\.status==='success'\|\|result\.status==='partial'/);
-  assert.match(viewer, /Partial result: Autodesk stopped the job/);
+  assert.match(viewer, /intermediate geometry capture stopped at item/);
   assert.match(viewer, /extract\.source\?\.extraction_complete!==false\)await rememberDraft/);
 });
 
