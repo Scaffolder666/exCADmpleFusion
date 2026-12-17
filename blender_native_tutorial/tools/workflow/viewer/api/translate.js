@@ -62,7 +62,19 @@ module.exports = async (req,res) => {
     const model=process.env.GEMINI_MODEL||'gemini-2.5-flash';
     const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{method:'POST',headers:{'x-goog-api-key':key,'Content-Type':'application/json'},body:JSON.stringify({systemInstruction:{parts:[{text:instructions}]},contents:[{role:'user',parts:[{text:JSON.stringify({features,context:req.body.context||null})}]}],generationConfig:{responseMimeType:'application/json'} }),signal:AbortSignal.timeout(55000)});
     if(!r.ok)return res.status(502).json({error:'Gemini HTTP '+r.status});
-    const data=await r.json(),plan=JSON.parse(data.candidates[0].content.parts.map(p=>p.text||'').join(''));
+    const data=await r.json();
+    const responseText=(data.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');
+    let plan;
+    try { plan=JSON.parse(responseText); }
+    catch {
+      // One malformed model response must not strand the remainder of a long
+      // source history. Keep this batch visible and explicitly unresolved.
+      plan={tasks:[{title:'Unresolved source operations',source_indices:features.map(f=>f.index),
+        unresolved:['Gemini returned malformed JSON; no Blender mapping was accepted for this batch.'],
+        steps:features.map(f=>({title:String(f.name||f.kind||'Fusion operation'),
+          instruction:`Review the recorded ${String(f.kind||'Fusion operation')} “${String(f.name||'') }” in the source timeline. Gemini did not provide a readable Blender plan for this step.`,
+          tool:'Unresolved',source_indices:[f.index],unresolved:'Malformed Gemini response; no Blender mapping was validated.'}))}]};
+    }
     if(!Array.isArray(plan.tasks)||!plan.tasks.length)throw Error('Gemini returned no tutorial tasks');
     // Models occasionally omit optional fields or return one malformed task.
     // Preserve its useful text, but turn malformed/uncited source items into
