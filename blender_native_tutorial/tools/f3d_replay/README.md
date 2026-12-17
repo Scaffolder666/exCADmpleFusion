@@ -91,3 +91,25 @@ gcloud run deploy excadmple-replay --source . --region us-central1 --memory 2Gi 
 ```
 
 Then set `window.EXCAMPLE_REPLAY_URL` in the viewer to the service URL.
+
+## AI planner (Blender way) — `plan_exec.py`
+
+For a body the rule replay does not match, the website asks Gemini
+(`api/plan.js` on `history-based-studio`) for a Blender-style plan. The plan
+names faces of the final Fusion body (the extract lists them per final body)
+and never gives a number. `POST /plan` builds it here with Blender operations
+(cross-section outline + extrude, half-section + spin, cylinder, Boolean,
+bevel) and returns, per feature, whether it was built and the remaining
+missing/extra volume, plus the faces near the largest differences. The page
+sends that back for up to three attempts and keeps the best one; a body still
+not matched is shown as Fusion's finished shape.
+
+    blender -b --factory-startup --python plan_exec.py -- extract.json plan.json out.json
+
+First check (bevel gear, hand-written plan): turning the half-section plus two
+holes leaves 0.3% missing and 18.8% extra; the extra is the gaps between the
+free-form gear teeth, which no plan kind can make.
+
+The website needs `GEMINI_API_KEY` in its Vercel environment
+(optional `GEMINI_PLAN_MODEL`, default gemini-2.5-flash), and the service must
+be redeployed with the command above so it includes `plan_exec.py`.

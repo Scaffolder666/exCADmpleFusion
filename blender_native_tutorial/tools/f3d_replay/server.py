@@ -4,6 +4,9 @@
 
 POST /replay   body: the website's F3D extract (JSON, optionally gzip)
                reply: {"report": replay.json, "states": replay_states.json}
+POST /plan     body: {"extract": {"meshes": {...}, "final_bodies": [the body]}, "plan": {...}}
+               reply: plan_exec.py's result (each feature built in Blender, compared
+               with the Fusion body)
 GET  /health   reply: {"ok": true, "blender": "<version line>"}
 
 Each request runs replay.py in a fresh Blender process in a temporary
@@ -54,6 +57,21 @@ def run_replay(extract_bytes):
         shutil.rmtree(work, ignore_errors=True)
 
 
+def run_plan(extract, plan):
+    work = tempfile.mkdtemp(prefix="plan-")
+    try:
+        src, pl, out = (os.path.join(work, n) for n in ("extract.json", "plan.json", "result.json"))
+        json.dump(extract, open(src, "w"))
+        json.dump(plan, open(pl, "w"))
+        proc = subprocess.run([BLENDER, "-b", "--factory-startup", "--python", os.path.join(HERE, "plan_exec.py"),
+                               "--", src, pl, out], capture_output=True, text=True, timeout=TIMEOUT)
+        if not os.path.exists(out):
+            raise RuntimeError("Blender produced no plan result. " + (proc.stdout + proc.stderr)[-1500:])
+        return json.load(open(out))
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 class Handler(BaseHTTPRequestHandler):
     def cors(self):
         origin = self.headers.get("Origin")
@@ -89,7 +107,8 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(404, {"error": "not found"})
 
     def do_POST(self):
-        if self.path.split("?")[0] != "/replay":
+        route = self.path.split("?")[0]
+        if route not in ("/replay", "/plan"):
             return self.reply(404, {"error": "not found"})
         length = int(self.headers.get("Content-Length") or 0)
         if length <= 0 or length > MAX_BODY:
@@ -97,6 +116,20 @@ class Handler(BaseHTTPRequestHandler):
         data = self.rfile.read(length)
         if (self.headers.get("Content-Encoding") or "").lower() == "gzip":
             data = gzip.decompress(data)
+        if route == "/plan":
+            try:
+                req = json.loads(data)
+                extract, plan = req["extract"], req["plan"]
+                if not isinstance(plan, dict) or not isinstance(plan.get("features"), list) or len(plan["features"]) > 40:
+                    return self.reply(400, {"error": "A plan needs 1-40 features."})
+            except (ValueError, KeyError, TypeError):
+                return self.reply(400, {"error": "Send {extract, plan} as JSON."})
+            try:
+                return self.reply(200, run_plan(extract, plan))
+            except subprocess.TimeoutExpired:
+                return self.reply(504, {"error": "Blender plan exceeded %d s." % TIMEOUT})
+            except Exception as e:
+                return self.reply(500, {"error": str(e)})
         try:
             extract = json.loads(data)
             if extract.get("format") != "excadmple-extract" or not isinstance(extract.get("features"), list):
