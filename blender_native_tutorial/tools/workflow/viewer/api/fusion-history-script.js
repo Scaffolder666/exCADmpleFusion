@@ -675,4 +675,13 @@ catch (error) {
 }
 `;
 
-module.exports = { script };
+// Autodesk refused a work item ("failedinstructions") once the inline
+// script grew past about 40 KB; a 38 KB one ran. Comment lines and
+// indentation are dropped before sending (the script has no multi-line
+// strings, so this changes no code).
+function compactScript(text) {
+  return text.split("\n").filter(line => !/^\s*\/\//.test(line)).map(line => line.trim()).filter(Boolean).join("\n");
+}
+const SCRIPT_LIMIT = 38000;
+
+module.exports = { script, compactScript, SCRIPT_LIMIT };

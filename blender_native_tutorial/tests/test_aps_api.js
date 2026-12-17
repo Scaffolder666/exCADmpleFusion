@@ -50,6 +50,14 @@ test('Fusion Automation script uses service API imports and typed mesh arrays', 
   assert.match(fusionScript, /if \(emptyValue\(g\[key\]\) && !emptyValue\(fresh\[key\]\)\)/);
 });
 
+test('the script sent to Autodesk stays under the size that was accepted', () => {
+  const { compactScript, SCRIPT_LIMIT } = require('../tools/workflow/viewer/api/fusion-history-script');
+  const sent = compactScript(fusionScript);
+  assert.ok(JSON.stringify(sent).length < SCRIPT_LIMIT, 'compacted script is ' + JSON.stringify(sent).length + ' characters');
+  assert.doesNotMatch(sent, /^\s*\/\//m);
+  assert.match(fs.readFileSync(require.resolve('../tools/workflow/viewer/api/_aps.js'), 'utf8'), /const taskScript = compactScript\(fullScript\);/);
+});
+
 test('viewer uses one F3D action and captures bounded geometry for the V8 benchmark', () => {
   const viewer = fs.readFileSync(require.resolve('../tools/workflow/viewer/index.html'), 'utf8');
   assert.match(viewer, /Generate Note from F3D/);

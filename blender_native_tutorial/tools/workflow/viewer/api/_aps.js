@@ -189,7 +189,8 @@ async function completeUploadAndSubmit({ sessionId, objectKey, uploadKey, bucket
   const outputKey = `output-${sessionId}.json`;
   const output = await signedUrl(accessToken, expectedBucket, outputKey, 'write', 60);
   const activity = await ensureActivity(accessToken, clientId);
-  const taskScript = require('./fusion-history-script').script;
+  const { script: fullScript, compactScript } = require('./fusion-history-script');
+  const taskScript = compactScript(fullScript);
   const workItem = await apsFetch(`${DA}/workitems`, accessToken, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
