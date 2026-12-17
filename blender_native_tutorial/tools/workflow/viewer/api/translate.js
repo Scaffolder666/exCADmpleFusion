@@ -62,27 +62,67 @@ module.exports = async (req,res) => {
     const model=process.env.GEMINI_MODEL||'gemini-2.5-flash';
     const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{method:'POST',headers:{'x-goog-api-key':key,'Content-Type':'application/json'},body:JSON.stringify({systemInstruction:{parts:[{text:instructions}]},contents:[{role:'user',parts:[{text:JSON.stringify({features,context:req.body.context||null})}]}],generationConfig:{responseMimeType:'application/json'} }),signal:AbortSignal.timeout(55000)});
     if(!r.ok)return res.status(502).json({error:'Gemini HTTP '+r.status});
-    const data=await r.json(),plan=JSON.parse(data.candidates[0].content.parts.map(p=>p.text||'').join(''));
-    if(!Array.isArray(plan.tasks)||!plan.tasks.length)throw Error('Missing tasks');
-    const covered=new Set();
-    for(const t of plan.tasks){
-      if(typeof t.title!=='string'||!Array.isArray(t.source_indices)||!t.source_indices.length||!Array.isArray(t.steps)||!Array.isArray(t.unresolved))throw Error('Invalid task');
-      for(const i of t.source_indices){if(!ids.has(i))throw Error('Unknown source index');covered.add(i)}
-      for(const s of t.steps){
-        if(typeof s.instruction!=='string'||typeof s.tool!=='string')throw Error('Invalid step');
-        const stepIds=Array.isArray(s.source_indices)?s.source_indices:t.source_indices;
-        if(stepIds.some(i=>!ids.has(i)))throw Error('Unknown step source index');
-        if(!stepIds.length)throw Error('A step must cite at least one source feature');
-        s.source_indices=stepIds;
+    const data=await r.json();
+    const responseText=(data.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');
+    let plan;
+    try { plan=JSON.parse(responseText); }
+    catch {
+      // One malformed model response must not strand the remainder of a long
+      // source history. Keep this batch visible and explicitly unresolved.
+      plan={tasks:[{title:'Unresolved source operations',source_indices:features.map(f=>f.index),
+        unresolved:['Gemini returned malformed JSON; no Blender mapping was accepted for this batch.'],
+        steps:features.map(f=>({title:String(f.name||f.kind||'Fusion operation'),
+          instruction:`Review the recorded ${String(f.kind||'Fusion operation')} “${String(f.name||'') }” in the source timeline. Gemini did not provide a readable Blender plan for this step.`,
+          tool:'Unresolved',source_indices:[f.index],unresolved:'Malformed Gemini response; no Blender mapping was validated.'}))}]};
+    }
+    if(!Array.isArray(plan.tasks)||!plan.tasks.length)throw Error('Gemini returned no tutorial tasks');
+    // Models occasionally omit optional fields or return one malformed task.
+    // Preserve its useful text, but turn malformed/uncited source items into
+    // explicit unresolved steps instead of failing the whole 20-feature batch.
+    const sourceByIndex=new Map(features.map(f=>[f.index,f]));
+    const covered=new Set(), normalized=[];
+    for(const raw of plan.tasks){
+      const t=raw&&typeof raw==='object'?raw:{};
+      const steps=Array.isArray(t.steps)?t.steps:[];
+      const declared=Array.isArray(t.source_indices)?t.source_indices.filter(i=>ids.has(i)):[];
+      const stepDeclared=steps.flatMap(s=>Array.isArray(s?.source_indices)?s.source_indices.filter(i=>ids.has(i)):[]);
+      const taskIds=[...new Set([...declared,...stepDeclared])];
+      const task={title:typeof t.title==='string'&&t.title.trim()?t.title.trim():'Modeling steps',
+        source_indices:taskIds,steps:[],unresolved:Array.isArray(t.unresolved)?t.unresolved:[]};
+      for(const i of taskIds)covered.add(i);
+      for(const rawStep of steps){
+        const s=rawStep&&typeof rawStep==='object'?rawStep:{};
+        const chosen=Array.isArray(s.source_indices)?s.source_indices.filter(i=>ids.has(i)):taskIds;
+        const stepIds=[...new Set(chosen)];
+        if(!stepIds.length)continue;
+        const first=sourceByIndex.get(stepIds[0]);
+        const fallback=`Review ${first?.name||first?.kind||'the recorded Fusion feature'} in the source timeline; no executable Blender mapping was validated.`;
+        const instruction=typeof s.instruction==='string'&&s.instruction.trim()?s.instruction.trim():fallback;
+        const step={...s,title:typeof s.title==='string'&&s.title.trim()?s.title.trim():instruction,
+          instruction,tool:typeof s.tool==='string'&&s.tool.trim()?s.tool.trim():'Unresolved',source_indices:stepIds};
+        for(const i of stepIds)covered.add(i);
         if(s.blender_operation){
           const resolved=resolveOperation(s.blender_operation,featureByIndex,stepIds);
-          s.blender_operation=resolved||{kind:String(s.blender_operation.kind||'unsupported'),execution_status:'unresolved',unresolved:'Unsupported Blender operation proposal.'};
+          step.blender_operation=resolved||{kind:String(s.blender_operation.kind||'unsupported'),execution_status:'unresolved',unresolved:'Unsupported Blender operation proposal.'};
         }
-        s.execution_status=s.blender_operation?.execution_status==='ready'?'ready':'unresolved';
-        if(s.execution_status==='unresolved'&&!s.unresolved)s.unresolved=s.blender_operation?.unresolved||'No validated, source-parameter-backed Blender operation was proposed.';
+        step.execution_status=step.blender_operation?.execution_status==='ready'?'ready':'unresolved';
+        if(step.execution_status==='unresolved'&&!step.unresolved)step.unresolved=step.blender_operation?.unresolved||'No validated, source-parameter-backed Blender operation was proposed.';
+        task.steps.push(step);
       }
+      if(taskIds.length&&!task.steps.length){
+        for(const i of taskIds){const f=sourceByIndex.get(i),instruction=`Review ${f?.name||f?.kind||'the recorded Fusion feature'} in the source timeline; Gemini did not provide a usable step.`;
+          task.steps.push({title:f?.name||f?.kind||'Unresolved source feature',instruction,tool:'Unresolved',source_indices:[i],execution_status:'unresolved',unresolved:'Gemini returned a task without a usable tutorial step.'})}
+      }
+      if(task.steps.length)normalized.push(task);
     }
-    if(covered.size!==ids.size)throw Error('Incomplete source coverage');
-    return res.json({format:'excample-procedural-plan',version:1,tasks:plan.tasks,execution_status:'unvalidated'});
+    const missing=[...ids].filter(i=>!covered.has(i));
+    if(missing.length){
+      const fallback={title:'Additional recorded Fusion operations',source_indices:missing,steps:[],unresolved:['Gemini omitted these source indices; listed as unresolved rather than discarded.']};
+      for(const i of missing){const f=sourceByIndex.get(i),instruction=`Review ${f?.name||f?.kind||'the recorded Fusion feature'} in the source timeline; no Blender mapping was validated.`;
+        fallback.steps.push({title:f?.name||f?.kind||'Unresolved source feature',instruction,tool:'Unresolved',source_indices:[i],execution_status:'unresolved',unresolved:'Gemini omitted this source feature from its tutorial plan.'})}
+      normalized.push(fallback);
+    }
+    if(!normalized.length)throw Error('Gemini returned no usable tutorial steps');
+    return res.json({format:'excample-procedural-plan',version:1,tasks:normalized,execution_status:'unvalidated'});
   }catch(e){return res.status(502).json({error:'Translation failed: '+String(e.message).slice(0,200)})}
 };
