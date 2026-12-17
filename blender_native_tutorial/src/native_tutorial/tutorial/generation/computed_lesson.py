@@ -31,6 +31,11 @@ TOOLS = {
     'mesh.edge_face_add': ('Make Edge/Face', 'F'),
     'mesh.normals_make_consistent': ('Recalculate Outside', 'Shift+N'),
     'mesh.remove_doubles': ('Merge by Distance', 'M'),
+    # Fusion timeline lessons (tools/f3d_replay/to_lesson.py, 2026-12-17)
+    'mesh.primitive_plane_add': ('Add Plane', 'Shift+A'),
+    'mesh.primitive_circle_add': ('Add Circle', 'Shift+A'),
+    'mesh.extrude_region': ('Extrude', 'E'),
+    'transform.rotate': ('Rotate', 'R'),
 }
 
 
@@ -114,6 +119,23 @@ def mechanics(step, scale):
             how = f"Select every cutter (L over each), then Face ▸ Intersect (Boolean) ▸ {a.get('operation', 'DIFFERENCE').title()}."
         if 'cutter_size' in a:
             how = 'Shift+A ▸ Cube sized to the cutter, then Face ▸ Intersect (Boolean).'
+    elif op == 'mesh.primitive_plane_add':
+        turned = ', Rotation ' + ' '.join(f'{n} {math.degrees(float(r)):.4g}°' for n, r in zip('XYZ', a.get('rotation', (0, 0, 0))) if abs(float(r)) > 1e-9) \
+            if any(abs(float(r)) > 1e-9 for r in a.get('rotation', (0, 0, 0))) else ''
+        at = ', '.join(_mm(v, scale) for v in a.get('location', (0, 0, 0)))
+        how = f"Shift+A ▸ Mesh ▸ Plane. In the Adjust Last Operation panel: Size {_mm(a.get('size', 2), scale)} mm, Location {at} mm{turned}."
+    elif op == 'mesh.primitive_circle_add':
+        at = ', '.join(_mm(v, scale) for v in a.get('location', (0, 0, 0)))
+        fill = 'N-Gon' if a.get('fill_type') == 'NGON' else 'Nothing'
+        how = (f"Shift+A ▸ Mesh ▸ Circle. In the Adjust Last Operation panel: Vertices {a.get('vertices', 32)}, "
+               f"Radius {_mm(a['radius'], scale)} mm, Fill Type {fill}, Location {at} mm.")
+    elif op == 'mesh.extrude_region':
+        how = 'E on the selected face, then move it (next step).'
+    elif op == 'transform.rotate':
+        how = f"R, {a.get('orient_axis', 'Z')}, then type {math.degrees(float(a['angle'])):.4g}."
+    elif op == 'mesh.bevel' and a.get('affect') == 'VERTICES':
+        how = (f"Select the corner vertices, Ctrl+Shift+B (Bevel Vertices): width {_mm(a['offset'], scale)} mm, "
+               f"{a.get('segments', 1)} segment(s).")
     elif op == 'mesh.bevel':
         n = len(step['select']['edges_on']) if isinstance(step.get('select'), dict) else 1
         how = f"Select the {n} edge(s), Ctrl+B: width {_mm(a['offset'], scale)} mm, {a.get('segments', 1)} segment(s)."

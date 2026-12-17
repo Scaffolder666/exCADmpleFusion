@@ -1,4 +1,5 @@
 # Headless Blender replay service (see server.py). Build from this folder:
+#   cp ../../src/native_tutorial/tutorial/generation/computed_lesson.py .
 #   docker build -t excadmple-replay .
 FROM ubuntu:24.04
 ARG BLENDER_URL=https://download.blender.org/release/Blender5.3/blender-5.3.0-linux-x64.tar.xz
@@ -10,7 +11,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && curl -fsSL "$BLENDER_URL" | tar -xJ -C /opt/blender --strip-components=1
 ENV BLENDER=/opt/blender/blender PORT=8080 PYTHONUNBUFFERED=1
 WORKDIR /app
-COPY replay.py plan_exec.py to_lesson.py server.py ./
+COPY replay.py plan_exec.py to_lesson.py computed_lesson.py server.py ./
 RUN useradd -m replay
 USER replay
 EXPOSE 8080

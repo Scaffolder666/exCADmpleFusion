@@ -166,11 +166,22 @@ Extrude + Move or Spin, Select Linked + Boolean Union/Difference.
 file opens it.
 
 fusion.f3d (local, compiled with the player's own compiler, compared with
-the Fusion meshes): 376 steps, 9 of 11 bodies written, 8 within 0.11 mm
-(Body15: 4.4 mm extra where a profile hole was cut after its outline).
-Not written: Body2 (its replay differs: Offset Faces is not translated; its
-lesson alone compiled to 230 MB, over the player's 50 MB limit) and Body17
-(revolve axis). Joined or cut pieces reach 0.02 mm past their end faces,
-because the EXACT Boolean is unreliable on coplanar faces. Played in the
-real Blender GUI (gui_playthrough.py): opens and plays; a full run takes
-hours at this length.
+the Fusion meshes): 125 steps, 9 of 11 bodies, all within 0.11 mm; compiled
+lesson 7.5 MB. Steps are whole tool uses: a plate is Scale + Bevel Vertices,
+a round hole is Add Circle, a body that equals one already built is an
+Alt+D copy (Body7, Body8 = Body6). Not written: Body2 (its replay differs:
+Offset Faces is not translated) and Body17 (revolve axis). Joined or cut
+pieces reach 0.02 mm past their end faces, because the EXACT Boolean is
+unreliable on coplanar faces.
+
+Teaching text is rule-made (`content_generator` f3d-rules-v1, rules F1–F6
+in the lesson): tool, shortcut and exact how-to from
+`computed_lesson.mechanics`; one chapter per part (copies join the chapter
+of their original) with a spoken opening and WHY beats for the first
+Union, Difference and Bevel. Design reasons are not yet written (planned:
+an AI step under the STEP prompt's teaching rules).
+
+Deploy: the image needs the rule module, so copy it in first (it is
+gitignored here):
+
+    cp ../../src/native_tutorial/tutorial/generation/computed_lesson.py .

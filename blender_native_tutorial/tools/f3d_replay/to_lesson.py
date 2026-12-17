@@ -35,6 +35,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import replay as R  # noqa: E402
 from replay import JOIN, CUT, INTERSECT, NEW_BODY, NEW_COMPONENT, Unsupported  # noqa: E402
 
+try:        # the repository's rule text (P1 R1); the service image carries a copy
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "src",
+                                    "native_tutorial", "tutorial", "generation"))
+    import computed_lesson as CL  # noqa: E402
+except ImportError:  # pragma: no cover
+    CL = None
+
 FORMAT = "excadmple.native-ops.v1"
 SEGMENTS = 32    # straight pieces per full turn of an arc or circle
 EPS = 0.001     # Blender units a Boolean operand reaches past its end faces
@@ -78,6 +85,85 @@ def shape_loops(profile):
     return loops
 
 
+def _same_curve(a, b, tol=1e-3):
+    (_, pa), (_, pb) = a, b
+    if len(pa) != len(pb):
+        return False
+    if all((x - y).length < tol for x, y in zip(pa, pb)):
+        return True
+    return all((x - y).length < tol for x, y in zip(pa, pb[::-1]))
+
+
+def _join_lines(curves, tol=1e-6):
+    """Consecutive straight pieces along one line become one edge."""
+    out = []
+    for t, ps in curves:
+        if out and t == "Line3D" and out[-1][0] == "Line3D":
+            a, b = out[-1][1][0], out[-1][1][-1]
+            u, v = (b - a), (ps[-1] - ps[0])
+            if u.length > 0 and v.length > 0 and u.normalized().cross(v.normalized()).length < tol:
+                out[-1] = ("Line3D", [a, ps[-1]])
+                continue
+        out.append((t, ps))
+    if len(out) > 2 and out[0][0] == "Line3D" and out[-1][0] == "Line3D":
+        a, b = out[-1][1][0], out[-1][1][-1]
+        u, v = (b - a), (out[0][1][-1] - out[0][1][0])
+        if u.length > 0 and v.length > 0 and u.normalized().cross(v.normalized()).length < tol:
+            out[0] = ("Line3D", [a, out[0][1][-1]])
+            out.pop()
+    return out
+
+
+def chain_loops(curves, tol=1e-3):
+    """Closed outlines from loose curves, end to end; None if one stays open."""
+    rest = list(curves)
+    loops = []
+    while rest:
+        loop = [rest.pop(0)]
+        while (loop[-1][1][-1] - loop[0][1][0]).length > tol:
+            tail = loop[-1][1][-1]
+            k = next((k for k, (_, ps) in enumerate(rest)
+                      if (ps[0] - tail).length < tol or (ps[-1] - tail).length < tol), None)
+            if k is None:
+                return None
+            t, ps = rest.pop(k)
+            loop.append((t, ps if (ps[0] - tail).length < tol else ps[::-1]))
+        loops.append(loop)
+    return loops
+
+
+def _box_size(loop):
+    pts = [p for _, ps in loop for p in ps]
+    return sum(max(p[i] for p in pts) - min(p[i] for p in pts) for i in range(3))
+
+
+def merge_regions(shapes):
+    """Neighbouring regions of one sketch extruded together are one outline:
+    the edges they share are dropped (Fusion splits a region wherever a
+    sketch line crosses it, and a region inside a hole fills that hole)."""
+    if len(shapes) < 2 or any((s["vec"] - shapes[0]["vec"]).length > 1e-6 for s in shapes):
+        return shapes
+    curves = [c for s in shapes for l in s["loops"] for c in l["curves"]]
+    keep = [c for i, c in enumerate(curves)
+            if not any(j != i and _same_curve(c, d) for j, d in enumerate(curves))]
+    if len(keep) == len(curves):
+        return shapes
+    loops = chain_loops(keep)
+    if not loops:
+        return shapes
+    loops.sort(key=_box_size, reverse=True)
+    outer, holes = loops[0], loops[1:]
+    # Every hole must lie inside the outer outline's box; otherwise the
+    # regions were separate pieces: keep them as they are.
+    pts = [p for _, ps in outer for p in ps]
+    lo = [min(p[i] for p in pts) - 1e-3 for i in range(3)]
+    hi = [max(p[i] for p in pts) + 1e-3 for i in range(3)]
+    if any(not all(lo[i] <= p[i] <= hi[i] for i in range(3)) for h in holes for _, ps in h for p in ps):
+        return shapes
+    return [dict(shapes[0], loops=[{"outer": True, "curves": _join_lines(outer)}] +
+                 [{"outer": False, "curves": _join_lines(h)} for h in holes])]
+
+
 def xf_shape(shape, m, mirror=False):
     r3 = m.to_3x3()
     s = dict(shape)
@@ -119,7 +205,9 @@ class Recorder(R.Replay):
             base = xf_shape({"kind": "extrude", "loops": shape_loops(prof), "vec": Vector()},
                             Matrix.Translation(n * z0))
             base["vec"] = n * (z1 - z0)
+            base["feature"] = f.get("name", "")
             shapes.append(base)
+        shapes = merge_regions(shapes)
         self.pending = shapes
         g = f.get("geometry") or {}
         self.tool_rec[f["index"]] = (shapes, g.get("operation", NEW_BODY))
@@ -148,7 +236,7 @@ class Recorder(R.Replay):
         if angle is None:
             angle = 2 * math.pi
         shapes = [{"kind": "revolve", "loops": shape_loops(p), "origin": origin, "axis": axis.normalized(),
-                   "angle": angle} for p, _ in self.feature_profiles(f)]
+                   "angle": angle, "feature": f.get("name", "")} for p, _ in self.feature_profiles(f)]
         self.pending = shapes
         self.tool_rec[f["index"]] = (shapes, g.get("operation", NEW_BODY))
         try:
@@ -283,6 +371,42 @@ class Recorder(R.Replay):
 
 
 # ---------------------------------------------------------------- lesson
+def _mm(x):
+    return "%.3g" % x
+
+
+def piece_title(outline, shape, op, first):
+    """Rule U1: a learner turn is one piece (outline + extrude/spin + Boolean),
+    titled by its outline and its measured size; no purpose is inferred."""
+    kind = outline[0] if outline else "outline"
+    if shape["kind"] == "revolve":
+        return ("Turn a section %.0f° round an axis" % math.degrees(abs(shape["angle"]))) if first or op == "add" \
+            else "Cut by turning a section round an axis"
+    L = shape["vec"].length
+    if kind == "circle":
+        d = outline[1]
+        if op == "cut":
+            return "Cut a round hole Ø%s mm" % _mm(d)
+        what = ("Cylinder Ø%s × %s mm" if L > d else "Disc Ø%s mm, %s mm thick") % (_mm(d), _mm(L))
+    elif kind == "rect":
+        w, h, r = outline[1:]
+        if op == "cut":
+            return "Cut %s opening %s × %s mm" % ("a rounded" if r else "an", _mm(w), _mm(h))
+        what = "%s %s × %s mm, %s mm thick" % ("Rounded plate" if r else "Plate", _mm(w), _mm(h), _mm(L))
+    else:
+        if op == "cut":
+            return "Cut away a drawn shape (%s mm deep)" % _mm(L)
+        what = "Drawn outline, %s mm thick" % _mm(L)
+    return what if first else "Add " + what[0].lower() + what[1:]
+
+
+def newell(pts):
+    n = Vector()
+    for a, b in zip(pts, pts[1:] + pts[:1]):
+        n += Vector(((a.y - b.y) * (a.z + b.z), (a.z - b.z) * (a.x + b.x), (a.x - b.x) * (a.y + b.y)))
+    return n.normalized() if n.length > 1e-12 else None
+
+
 def three_point_center(a, m, b):
     """Centre of the circle through a, m, b."""
     ab, am = b - a, m - a
@@ -300,6 +424,8 @@ class Writer:
         self.obj = None
         self.part = ""
         self.group = ""
+        self.units = []         # (first step index, title) of each learner turn
+        self.outline = None     # what the last outline was: ("rect", w, h, r) / ("circle", d) / ("outline", n)
 
     def P(self, v):
         return [round(float(c) * self.s, 5) + 0.0 for c in v]
@@ -311,10 +437,87 @@ class Writer:
         st.update(extra)
         self.steps.append(st)
 
+    def rectangle(self, loop, fresh, normal, fill):
+        """A rectangle, or one with four equal rounded corners, whose sides run
+        along the scene axes: Add Plane, Scale it to size (and Bevel its
+        corners). Returns False when the outline is not such a rectangle."""
+        if not fill:
+            return False
+        cs = loop["curves"]
+        pts = [p for _, ps in cs for p in ps]
+        n = normal if normal is not None else newell(pts)
+        if n is None:
+            return False
+        k = max(range(3), key=lambda i: abs(n[i]))
+        if abs(n[k]) < 0.9999:
+            return False
+        i, j = [a for a in range(3) if a != k]
+        lo = [min(p[a] for p in pts) for a in range(3)]
+        hi = [max(p[a] for p in pts) for a in range(3)]
+        size = max(hi[i] - lo[i], hi[j] - lo[j])
+        tol = 1e-4 * max(size, 1.0)
+        lines = [ps for t, ps in cs if t == "Line3D"]
+        arcs = [ps for t, ps in cs if t != "Line3D"]
+        if any(abs(ps[0][i] - ps[-1][i]) > tol and abs(ps[0][j] - ps[-1][j]) > tol for ps in lines):
+            return False
+        r = 0.0
+        if arcs:
+            if len(arcs) != 4 or len(lines) > 4 or any(t == "Circle3D" for t, _ in cs):
+                return False
+            rs = []
+            for ps in arcs:
+                c, _ = three_point_center(ps[0], ps[len(ps) // 2], ps[-1])
+                if c is None:
+                    return False
+                rs.append((ps[0] - c).length)
+                # the centre sits r inside a corner of the bounding box
+                if not any(abs(c[i] - (lo[i] + r_ if si else hi[i] - r_)) < 10 * tol and
+                           abs(c[j] - (lo[j] + r_ if sj else hi[j] - r_)) < 10 * tol
+                           for r_ in [(ps[0] - c).length] for si in (0, 1) for sj in (0, 1)):
+                    return False
+            r = sum(rs) / 4
+            if max(rs) - min(rs) > 10 * tol:
+                return False
+        elif len(lines) != 4:
+            return False
+        centre = Vector([(lo[a] + hi[a]) / 2 for a in range(3)])
+        ext = [1.0, 1.0, 1.0]
+        ext[i], ext[j] = (hi[i] - lo[i]) * self.s, (hi[j] - lo[j]) * self.s
+        mm = "%.1f × %.1f mm" % (hi[i] - lo[i], hi[j] - lo[j])
+        if fresh:
+            # The part starts as a 2 × 2 plane at the scene centre.
+            sel = "all_verts"
+            if k != 2:
+                self.add("transform.rotate", {"angle": round(math.pi / 2, 6), "orient_axis": "X" if k == 1 else "Y"},
+                         "Stand the plane up (rotate 90°)", sel)
+                sel = "keep"
+            self.add("transform.resize", {"value": [round(e / 2 if a != k else 1.0, 5) for a, e in enumerate(ext)]},
+                     "Scale the plane to %s" % mm, sel, how="S, then scale the plane to %s." % mm)
+            self.add("transform.translate", {"value": self.P(centre)}, "Move it into place")
+        else:
+            rot = [0.0, 0.0, 0.0]
+            if k == 1:
+                rot[0] = round(math.pi / 2, 6)
+            elif k == 0:
+                rot[1] = round(math.pi / 2, 6)
+            self.add("mesh.primitive_plane_add", {"size": 1.0, "location": self.P(centre), "rotation": rot},
+                     "Add a plane where the outline goes")
+            self.add("transform.resize", {"value": [round(e, 5) for e in ext]}, "Scale it to %s" % mm,
+                     how="S, then scale the plane to %s." % mm)
+        self.outline = ("rect", hi[i] - lo[i], hi[j] - lo[j], r)
+        if r > 0:
+            self.add("mesh.bevel", {"affect": "VERTICES", "offset_type": "OFFSET", "offset": round(r * self.s, 5),
+                                    "segments": max(2, SEGMENTS // 4), "profile": 0.5},
+                     "Round the corners (Bevel vertices, %.1f mm)" % r)
+        return True
+
     def loop(self, loop, fresh, normal, fill=True):
         """Draw one closed outline; returns True when it is already a face."""
         cs = loop["curves"]
         p0 = cs[0][1][0]
+        if self.rectangle(loop, fresh, normal, fill):
+            return True
+        self.outline = ("outline", len(cs))
         if not fresh and len(cs) == 1 and cs[0][0] == "Circle3D":
             # A round outline: Add > Circle at its centre, turned into its plane.
             pts = cs[0][1]
@@ -327,6 +530,7 @@ class Writer:
                           "location": self.P(c), "rotation": [round(x, 6) + 0.0 for x in rot],
                           "fill_type": "NGON" if fill else "NOTHING"},
                          "Add a circle (radius %.1f mm)" % (pts[0] - c).length)
+                self.outline = ("circle", 2 * (pts[0] - c).length)
                 return fill
         if fresh:
             self.add("mesh.merge", {"type": "CENTER"}, "Merge the plane to one vertex", "all_verts")
@@ -389,6 +593,7 @@ class Writer:
             this_op = op if lp["outer"] or k == 0 else ("cut" if op == "add" else "add")
             if not built and this_op == "cut":
                 continue
+            start = len(self.steps)
             normal = shape["vec"].normalized() if shape["kind"] == "extrude" else None
             if shape["kind"] == "revolve":
                 normal = None
@@ -407,9 +612,13 @@ class Writer:
             if shape["kind"] == "extrude":
                 if not face:
                     self.add("mesh.edge_face_add", {}, "Close the outline into a face (F)", "linked")
-                self.add("mesh.extrude_region", {}, "Extrude the face (E)", "keep")
-                self.add("transform.translate", {"value": self.P(vec)},
-                         "Pull it %.1f mm" % shape["vec"].length)
+                if abs(vec.normalized().z) > 0.9999:
+                    self.add("mesh.extrude_region_move", {"distance": round(vec.z * self.s, 5)},
+                             "Extrude it %.1f mm (E)" % shape["vec"].length, "linked")
+                else:
+                    self.add("mesh.extrude_region", {}, "Extrude the face (E)", "linked")
+                    self.add("transform.translate", {"value": self.P(vec)},
+                             "Pull it %.1f mm" % shape["vec"].length)
             else:
                 ang = shape["angle"]
                 full = abs(abs(ang) - 2 * math.pi) < 1e-6
@@ -426,8 +635,153 @@ class Writer:
                                                     "solver": "EXACT"},
                          "Join it to the part (Boolean Union)" if this_op == "add" else "Cut it away (Boolean Difference)",
                          "linked")
+            self.units.append((start, piece_title(self.outline, shape, this_op, not built)))
             built = True
         return False
+
+
+def shape_points(entries):
+    out = []
+    for e in entries:
+        sh = e["shape"]
+        out.append((e["op"], sh["kind"], tuple(len(ps) for l in sh["loops"] for _, ps in l["curves"])))
+    return out
+
+
+def copy_offset(a, b, tol=1e-3):
+    """The translation that turns body recipe a into b, or None."""
+    if shape_points(a) != shape_points(b):
+        return None
+    t = None
+    for ea, eb in zip(a, b):
+        sa, sb = ea["shape"], eb["shape"]
+        for la, lb in zip(sa["loops"], sb["loops"]):
+            for (_, pa), (_, pb) in zip(la["curves"], lb["curves"]):
+                for x, y in zip(pa, pb):
+                    d = y - x
+                    if t is None:
+                        t = d
+                    elif (d - t).length > tol:
+                        return None
+        for key in ("vec", "axis"):
+            if key in sa and (sa[key] - sb[key]).length > tol:
+                return None
+        if "angle" in sa and abs(sa["angle"] - sb["angle"]) > 1e-6:
+            return None
+    return t
+
+
+def same_shape(a, b, tol=1e-3):
+    """The translation that moves body a onto body b (their meshes), or None."""
+    va = sorted(tuple(round(c, 3) for c in v.co) for v in a.data.vertices)
+    vb = sorted(tuple(round(c, 3) for c in v.co) for v in b.data.vertices)
+    if len(va) != len(vb) or not va:
+        return None
+    ca = Vector([sum(v[i] for v in va) / len(va) for i in range(3)])
+    cb = Vector([sum(v[i] for v in vb) / len(vb) for i in range(3)])
+    t = cb - ca
+    pb = sorted(tuple(round(c - d, 2) for c, d in zip(v, t)) for v in vb)
+    pa = sorted(tuple(round(c, 2) for c in v) for v in va)
+    if all(max(abs(x - y) for x, y in zip(p, q)) <= 0.011 for p, q in zip(pa, pb)):
+        return t
+    return None
+
+
+CONTENT_VERSION = "f3d-rules-v1"
+CONTENT_RULES = [
+    "F1 Operation text: tool, shortcut and how-to (exact mm) come from the operator and its arguments (computed_lesson.mechanics, the P1 rule R1).",
+    "F2 Key steps: Boolean, Bevel, adding a part and copying a part are key (shown longer); the rest is routine.",
+    "F3 Learner turns: one per piece of a part (its outline, its extrude or spin, its Boolean), titled by the outline and its measured size.",
+    "F4 Chapters: one per part, in the order of Fusion's final bodies; a copy of the part just built joins that part's chapter.",
+    "F5 Spoken script: each chapter opens with a fixed sentence naming the part's place and its pieces; the first Boolean Union, Boolean Difference and Bevel in a chapter get one fixed sentence each.",
+    "F6 No design intent, purpose or fabrication reason is inferred; the chapter reasoning names the Fusion features and the Blender operations used.",
+]
+KEY_SPEECH = {("mesh.intersect_boolean", "UNION"): "Boolean Union joins the selected piece to the part.",
+              ("mesh.intersect_boolean", "DIFFERENCE"): "Boolean Difference cuts the selected piece out of the part.",
+              ("mesh.bevel", None): "Bevel rounds the selected corners."}
+
+
+def object_text(step, mm):
+    a = step["args"]
+    if step["operator"] == "object.part_add":
+        return {"tool": "Add  ▸  Mesh  ▸  Plane", "shortcut": "Shift+A",
+                "how": "In Object Mode, Shift+A ▸ Mesh ▸ Plane: a new part starts as a %s mm plane at the centre." % _mm(2 * mm)}
+    return {"tool": "Duplicate Linked", "shortcut": "Alt+D",
+            "how": ("Click the part to copy, press Alt+D and right-click so the copy stays put. In the sidebar (N), "
+                    "Item tab, type Location %s." % ", ".join("%.4g" % x for x in a["location"]))}
+
+
+def add_content(W, parts, mm, title):
+    """F1–F6: text, turns and chapters for the written steps (rules, no AI)."""
+    steps = W.steps
+    for st in steps:                                                             # F1, F2
+        if st["mode"] == "OBJECT":
+            st.update(object_text(st, mm))
+            key = True
+        else:
+            tool, short, how = CL.mechanics(st, mm) if CL else ("", "", "")
+            st.setdefault("tool", tool)
+            st.setdefault("shortcut", short)
+            if not st.get("how"):
+                st["how"] = how[:200]
+            key = st["operator"] in ("mesh.intersect_boolean", "mesh.bevel")
+            if st["operator"] == "mesh.bevel" and st["args"].get("affect") == "VERTICES":
+                st["tool"], st["shortcut"] = "Bevel Vertices", "Ctrl+Shift+B"
+        st["teaching"] = {"emphasis": "key" if key else "routine", "focus": "detail"}
+        st["duration"] = 6 if key else 3
+    starts = {s: t for s, t in W.units}
+    # a part's Add Plane belongs to its first piece
+    for p in parts:
+        if not p["copy_of"] and steps[p["start"]]["operator"] == "object.part_add" and p["start"] + 1 in starts:
+            starts[p["start"]] = starts.pop(p["start"] + 1)
+    starts.setdefault(0, steps[0]["title"])
+    order = sorted(starts)
+    for n, s0 in enumerate(order):                                               # F3
+        s1 = order[n + 1] if n + 1 < len(order) else len(steps)
+        for st in steps[s0:s1]:
+            st["follow_unit"], st["follow_title"] = "u%d" % (n + 1), starts[s0]
+    chapters = []
+    built = [p for p in parts if not p["copy_of"]]
+    for k, p in enumerate(parts):                                                # F4
+        if p["copy_of"] and chapters and chapters[-1]["_bodies"] and p["copy_of"] in chapters[-1]["_bodies"]:
+            chapters[-1]["_bodies"].append(p["body"])
+            continue
+        chapters.append({"_start": p["start"], "_bodies": [p["body"]], "_part": p})
+    out = []
+    for n, c in enumerate(chapters):
+        s0 = c["_start"]
+        s1 = chapters[n + 1]["_start"] if n + 1 < len(chapters) else len(steps)
+        ids = [st["id"] for st in steps[s0:s1]]
+        p = c["_part"]
+        turns = []
+        for st in steps[s0:s1]:
+            if not turns or turns[-1] != st["follow_title"]:
+                turns.append(st["follow_title"])
+        k = built.index(p) + 1 if p in built else n + 1
+        head = "Part %d of %d" % (k, len(built))
+        title_ = "%s: %s" % (head, turns[0]) if not p["copy_of"] else "Copy of %s" % p["copy_of"]
+        copies = len(c["_bodies"]) - 1
+        speech = "%s. It is built in %d piece%s: %s." % (head, len([t for t in turns if not t.startswith("Copy")]),
+                                                        "" if len(turns) == 1 else "s",
+                                                        "; then ".join(t[0].lower() + t[1:] for t in turns if not t.startswith("Copy")))
+        if copies:
+            speech += " The model uses it %d times, so we copy it with Alt+D." % (copies + 1)
+        script = [{"step_id": ids[0], "phase": "TOOL", "target": "overview", "title": title_[:120], "caption": "",
+                   "speech": speech[:600], "confirm": False}]                    # F5
+        seen = set()
+        for st in steps[s0:s1]:
+            kind = (st["operator"], st["args"].get("operation") if st["operator"] == "mesh.intersect_boolean" else None)
+            if kind in KEY_SPEECH and kind not in seen:
+                seen.add(kind)
+                script.append({"step_id": st["id"], "phase": "WHY", "target": "result", "title": st["tool"],
+                               "caption": "", "speech": KEY_SPEECH[kind], "confirm": False})
+        from collections import Counter
+        used = Counter(st.get("tool") or st["operator"] for st in steps[s0:s1])
+        reasoning = ("Fusion built this part with %s. " % ", ".join(p["features"]) if p["features"] else "") + \
+            "Blender: %d operations (%s)." % (len(ids), ", ".join("%d× %s" % (v, t.replace("  ", " ")) for t, v in used.most_common()))
+        out.append({"id": "c%d" % (n + 1), "title": title_[:120], "reasoning": reasoning[:1800],
+                    "source": "rule-generated", "step_ids": ids, "script": script})   # F6
+    W.chapters = out
 
 
 def write_lesson(rp, extract, mm_per_unit, title, replay_status=None):
@@ -435,6 +789,8 @@ def write_lesson(rp, extract, mm_per_unit, title, replay_status=None):
     report = []
     finals = [b["body"] for b in extract.get("final_bodies") or []]
     first = True
+    built, built_names = {}, {}     # object id -> (recipe, location); object id -> body
+    parts = []                      # where each part's steps start
     for k, name in enumerate(finals):
         entries = rp.rec.get(name)
         item = {"body": name, "pieces": len(entries or []), "left_out": rp.missing.get(name, [])}
@@ -448,23 +804,50 @@ def write_lesson(rp, extract, mm_per_unit, title, replay_status=None):
             item["status"] = "replay %s" % replay_status.get(name)
             continue
         W.obj, W.part, W.group = "b%d" % (k + 1), name, name
+        # The same part again somewhere else: Duplicate Linked (Alt+D).
+        same = next(((o, t) for o, (src_entries, loc) in built.items()
+                     for t in [same_shape(rp.bodies[built_names[o]], rp.bodies[name])] if t is not None), None)
+        if same and not first:
+            src, t = same
+            loc = Vector(built[src][1]) + t * W.s
+            W.steps.append({"id": "%s:copy" % W.obj, "operator": "object.duplicate_linked",
+                            "args": {"source": src, "location": [round(x, 5) + 0.0 for x in loc],
+                                     "rotation": [0.0, 0.0, 0.0]},
+                            "select": "none", "mode": "OBJECT", "object": W.obj, "part": name,
+                            "title": "Copy %s (Alt+D) and move it %.1f mm" % (built_names[src], t.length),
+                            "group": name})
+            built[W.obj] = (entries, [round(x, 5) for x in loc])
+            built_names[W.obj] = name
+            W.units.append((len(W.steps) - 1, W.steps[-1]["title"]))
+            parts.append({"start": len(W.steps) - 1, "body": name, "copy_of": built_names[src], "features": []})
+            item["status"] = "written"
+            item["copy_of"] = built_names[src]
+            continue
         if not first:
             st = {"id": "%s:add" % W.obj, "operator": "object.part_add",
                   "args": {"kind": "plane", "size": 2.0, "location": [0.0, 0.0, 0.0]},
                   "select": "none", "mode": "OBJECT", "object": W.obj, "part": name,
                   "title": "Add the next part: %s" % name, "group": name}
             W.steps.append(st)
+        parts.append({"start": len(W.steps) - (0 if first else 1), "body": name, "copy_of": None,
+                      "features": sorted({e["shape"].get("feature", "") for e in entries} - {""})})
         fresh = True
         for e in entries:
             if e["op"] == "intersect":
                 continue
             fresh = W.shape(e["shape"], e["op"], fresh)
         first = False
+        built[W.obj] = (entries, [0.0, 0.0, 0.0])
+        built_names[W.obj] = name
         item["status"] = "written"
+    if W.steps:
+        add_content(W, parts, mm_per_unit, title)
     lesson = {"format": FORMAT, "title": title, "base": {"kind": "plane"}, "unit": "Blender units",
               "source_scale": {"mm_per_unit": float(mm_per_unit)}, "steps": W.steps,
-              "overview": "Rebuild %s from its Fusion timeline, part by part, with Blender's own tools." % title,
-              "method": "fusion-replay-recipe",
+              "overview": "Rebuild %s in Blender from its Fusion timeline: %d parts, %d operations." % (
+                  title, len(parts), len(W.steps)),
+              "decisions": W.chapters, "method": "fusion-replay-recipe",
+              "content_generator": {"name": "rules", "version": CONTENT_VERSION, "rules": CONTENT_RULES},
               "project": {"name": title, "parts": len([r for r in report if r.get("status") == "written"]),
                           "generator": "fusion-replay"}}
     return lesson, report
