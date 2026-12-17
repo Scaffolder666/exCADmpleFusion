@@ -68,3 +68,26 @@ fusion.f3d: `Body2` differs by 3.5 % in volume because two Offset Faces steps
 are not translated; `Body17` is missing because its revolve axis is a face of
 a body that was moved later. The models themselves are not committed (the SDRAC
 files have no license).
+
+## Replay service (for the authoring website)
+
+`server.py` wraps `replay.py` in a small HTTP service; `Dockerfile` builds it
+with Blender 5.3 on Ubuntu 24.04. The website posts the extract to
+`POST /replay` and receives `{report, states}`; it then shows each step's
+Blender result in the hierarchy, the step notes and the 3D view. Nothing is
+stored on the service.
+
+Local test (fusion.f3d, 60 steps: about 6 s, 380 KB gzip reply):
+
+```bash
+BLENDER=/path/to/blender PORT=8765 ALLOWED_ORIGINS=http://localhost:8000 python3 server.py
+# open the viewer with ?replay=http://localhost:8765
+```
+
+Deploy (Google Cloud Run, from Cloud Shell in this folder):
+
+```bash
+gcloud run deploy excadmple-replay --source . --region us-central1 --memory 2Gi --cpu 2 --timeout 900 --concurrency 1 --max-instances 2 --allow-unauthenticated --set-env-vars ALLOWED_ORIGINS=https://excadmplefusion.vercel.app
+```
+
+Then set `window.EXCAMPLE_REPLAY_URL` in the viewer to the service URL.

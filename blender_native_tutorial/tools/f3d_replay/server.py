@@ -1,0 +1,120 @@
+"""HTTP service that replays an F3D extract in headless Blender.
+
+    BLENDER=/path/to/blender python3 server.py          # listens on $PORT (8080)
+
+POST /replay   body: the website's F3D extract (JSON, optionally gzip)
+               reply: {"report": replay.json, "states": replay_states.json}
+GET  /health   reply: {"ok": true, "blender": "<version line>"}
+
+Each request runs replay.py in a fresh Blender process in a temporary
+directory, which is deleted afterwards; nothing is stored. Browsers may call
+it only from the origins in $ALLOWED_ORIGINS (comma separated).
+"""
+import gzip
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+BLENDER = os.environ.get("BLENDER", "blender")
+ORIGINS = [o.strip() for o in os.environ.get(
+    "ALLOWED_ORIGINS", "https://excadmplefusion.vercel.app").split(",") if o.strip()]
+MAX_BODY = int(os.environ.get("MAX_BODY_MB", "30")) * 1024 * 1024
+TIMEOUT = int(os.environ.get("REPLAY_TIMEOUT_S", "600"))
+
+
+def blender_version():
+    try:
+        out = subprocess.run([BLENDER, "-b", "--factory-startup", "--version"], capture_output=True,
+                             text=True, timeout=60).stdout
+        return out.strip().splitlines()[0] if out.strip() else "unknown"
+    except Exception as e:  # reported, not raised
+        return "unavailable: %s" % e
+
+
+def run_replay(extract_bytes):
+    work = tempfile.mkdtemp(prefix="replay-")
+    try:
+        src = os.path.join(work, "extract.json")
+        with open(src, "wb") as fh:
+            fh.write(extract_bytes)
+        proc = subprocess.run([BLENDER, "-b", "--factory-startup", "--python", os.path.join(HERE, "replay.py"),
+                               "--", src, os.path.join(work, "out")], capture_output=True, text=True, timeout=TIMEOUT)
+        out = os.path.join(work, "out")
+        if not os.path.exists(os.path.join(out, "replay.json")):
+            tail = (proc.stdout + proc.stderr)[-1500:]
+            raise RuntimeError("Blender replay produced no result. " + tail)
+        report = json.load(open(os.path.join(out, "replay.json")))
+        states = json.load(open(os.path.join(out, "replay_states.json")))
+        return {"report": report, "states": states}
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+class Handler(BaseHTTPRequestHandler):
+    def cors(self):
+        origin = self.headers.get("Origin")
+        if origin and (origin in ORIGINS or "*" in ORIGINS):
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
+            self.send_header("Access-Control-Allow-Methods", "POST, GET, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type, Content-Encoding")
+            self.send_header("Access-Control-Max-Age", "3600")
+
+    def reply(self, code, payload):
+        body = json.dumps(payload).encode()
+        gz = "gzip" in (self.headers.get("Accept-Encoding") or "")
+        if gz:
+            body = gzip.compress(body, 6)
+        self.send_response(code)
+        self.cors()
+        self.send_header("Content-Type", "application/json")
+        if gz:
+            self.send_header("Content-Encoding", "gzip")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self.cors()
+        self.end_headers()
+
+    def do_GET(self):
+        if self.path.split("?")[0] == "/health":
+            return self.reply(200, {"ok": True, "blender": blender_version()})
+        self.reply(404, {"error": "not found"})
+
+    def do_POST(self):
+        if self.path.split("?")[0] != "/replay":
+            return self.reply(404, {"error": "not found"})
+        length = int(self.headers.get("Content-Length") or 0)
+        if length <= 0 or length > MAX_BODY:
+            return self.reply(413, {"error": "Extract must be between 1 byte and %d MB." % (MAX_BODY // 2 ** 20)})
+        data = self.rfile.read(length)
+        if (self.headers.get("Content-Encoding") or "").lower() == "gzip":
+            data = gzip.decompress(data)
+        try:
+            extract = json.loads(data)
+            if extract.get("format") != "excadmple-extract" or not isinstance(extract.get("features"), list):
+                return self.reply(400, {"error": "Not an exCAMple F3D extract."})
+        except ValueError:
+            return self.reply(400, {"error": "Body is not JSON."})
+        try:
+            self.reply(200, run_replay(data))
+        except subprocess.TimeoutExpired:
+            self.reply(504, {"error": "Blender replay exceeded %d s." % TIMEOUT})
+        except Exception as e:
+            self.reply(500, {"error": str(e)})
+
+    def log_message(self, fmt, *args):
+        print("%s %s" % (self.address_string(), fmt % args), flush=True)
+
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", "8080"))
+    print("replay service on :%d, Blender: %s" % (port, BLENDER), flush=True)
+    ThreadingHTTPServer(("", port), Handler).serve_forever()
