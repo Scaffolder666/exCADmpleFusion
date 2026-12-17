@@ -257,19 +257,24 @@ function thumb(mesh,w,h,ctx){if(!window.THREE)return '';
 function stepThumb(i,big){if(M.native&&(!M.provenance.geometry_available||!M.frames[M.operations[i].id]?.t?.length))return '';const k=M.id+i+(big?'b':'');return thumbs[k]||(thumbs[k]=thumb(M.frames[M.operations[i].id],big?480:192,big?360:144,ctxMesh(i)))}
 // F3D blocks: the final model with the bodies of a step range in red and the
 // rest see-through, framed on the red part. Bodies come from the feature's
-// result_bodies; older extracts fall back to the step's component.
+// result_bodies; without them, the step's component unless it spans most of the model.
 let natCache=null;
 function natSel(i0,i1){const P=M.parts;if(!P)return [];const want=[],comps=new Set();
   for(let i=i0;i<=i1;i++){const o=M.operations[i];for(const b of o.result_bodies||[])want.push(b);if(o.component)comps.add(o.component)}
   const members=P.groups.flatMap(g=>g.members),hit=want.length?members.filter(m=>want.some(b=>b.body===m.body&&(!b.component||b.component===m.component))):members.filter(m=>comps.has(m.component));
-  const s=[];for(const m of hit)for(let k=0;k<m.count;k++)s.push(m.start+k);return s}
+  const s=[];for(const m of hit)for(let k=0;k<m.count;k++)s.push(m.start+k);
+  s.guessed=!want.length;return s}
 function natThumb(i0,i1,w,h){const key=M.id+'n'+i0+'-'+i1+'-'+w;if(thumbs[key])return thumbs[key];if(!window.THREE||!M.reference?.t?.length)return '';
   if(!natCache||natCache.m!==M){const ghostG=group({...M.reference,s:[]},false);ghostG.children.forEach(c=>{c.material=c.material.clone();c.material.transparent=true;c.material.opacity=.12;c.material.depthWrite=false});natCache={m:M,ghost:ghostG,solid:group({...M.reference,s:[]},false)}}
   if(!thumbR)thumbR=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});thumbR.setSize(w,h);
   const sel=natSel(i0,i1),sc=new THREE.Scene();lights(sc);const {c:mc,r:mr}=bounds(M);let c=mc,r=mr;
   if(sel.length&&sel.length<M.reference.t.length/3){sc.add(natCache.ghost);const v=M.reference.v,t=[],b=new THREE.Box3();
     for(const k of sel)for(let j=0;j<3;j++){const i=M.reference.t[3*k+j];t.push(i);b.expandByPoint(new THREE.Vector3(v[3*i],v[3*i+1],v[3*i+2]))}
-    sc.add(group({v,t:[...t],s:sel.map((_,n)=>n)},false));c=b.getCenter(new THREE.Vector3());r=Math.max(b.getSize(new THREE.Vector3()).length()*.5,mr*.3)}
+    const sr=b.getSize(new THREE.Vector3()).length()*.5;
+    // A component guess that spans most of the model (e.g. V8's root holds the
+    // casing) says nothing about the step: show the model plain instead.
+    if(sel.guessed&&sr>mr*.6){sc.remove(natCache.ghost);sc.add(natCache.solid)}
+    else{sc.add(group({v,t:[...t],s:sel.map((_,n)=>n)},false));c=b.getCenter(new THREE.Vector3());r=Math.max(sr,mr*.3)}}
   else sc.add(natCache.solid);
   const cam=new THREE.PerspectiveCamera(35,w/h,r/50,r*400);cam.up.set(0,0,1);cam.position.set(c.x+r*1.45,c.y-r*1.95,c.z+r*1.3);cam.lookAt(c);
   thumbR.setClearColor(0xe9ebf1);thumbR.render(sc,cam);return thumbs[key]=thumbR.domElement.toDataURL('image/jpeg',.82)}
