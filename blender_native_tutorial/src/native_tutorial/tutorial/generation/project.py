@@ -315,8 +315,8 @@ def object_text(op, name, mm, first_copy=False):
         kind = a['kind'].title()
         return {'title': f'Add the {name}', 'tool': 'Add  ▸  Mesh  ▸  ' + kind, 'shortcut': 'Shift+A',
                 'how': (f"In Object Mode add a {a['kind']} where the {name} goes. In the Adjust Last Operation panel set "
-                        f"Size {format(a['size'], '.4g')} and Location {', '.join(format(x, '.4g') for x in a['location'])} "
-                        f"({_say_vec(a['location'], mm)} from the first part)."),
+                        f"Size {format(a['size'] * mm, '.4g')} mm and Location {_say_vec(a['location'], mm)} "
+                        f"(from the first part)."),
                 'emphasis': 'key', 'duration': 6}
     if op['operator'] == 'object.place':
         return {'title': f'Turn the {name} into place', 'tool': 'Sidebar  ▸  Item  ▸  Rotation', 'shortcut': 'N',
@@ -324,7 +324,7 @@ def object_text(op, name, mm, first_copy=False):
                 'emphasis': 'key', 'duration': 5}
     return {'title': f'Copy the {name}', 'tool': 'Duplicate Linked', 'shortcut': 'Alt+D',
             'how': ("Click the part to copy, press Alt+D and right-click so the copy stays put. "
-                    f"In the sidebar (N), Item tab, type Location {', '.join(format(x, '.4g') for x in a['location'])} (= {_say_vec(a['location'], mm)})"
+                    f"In the sidebar (N), Item tab, type Location {_say_vec(a['location'], mm)}"
                     + (f" and Rotation {_deg(a['rotation'])}" if first_copy else '') + '.'),
             'emphasis': 'key' if first_copy else 'routine', 'duration': 5 if first_copy else 3}
 

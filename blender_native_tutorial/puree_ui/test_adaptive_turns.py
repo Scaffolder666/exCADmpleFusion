@@ -385,8 +385,8 @@ class OperationActionTests(unittest.TestCase):
         subs=OPS['sub_actions'](_cyl_step(),22.5)
         self.assertEqual([s['key'] for s in subs],['add','size','place'])
         self.assertEqual(subs[0]['label'],'Add  ▸  Mesh  ▸  Cylinder');self.assertEqual(subs[1]['anchor'],'redo')
-        self.assertIn('Radius 0.5',subs[1]['label']);self.assertIn('Vertices 8',subs[1]['label'])
-        self.assertIn('Location X 3',subs[2]['label'])
+        self.assertIn('Radius 11.25 mm',subs[1]['label']);self.assertIn('Vertices 8',subs[1]['label'])
+        self.assertIn('Location X 67.5 mm',subs[2]['label'])
         self.assertTrue(subs[0]['say'].startswith('We need a new cylinder'))   # the teacher's voice, reason first
         self.assertNotIn('Your turn',subs[0]['you']);self.assertNotIn('Shift+A',subs[0]['say'])   # 2026-12-10
         for s in subs:self.assertNotRegex(s['say'],r'Enter|, [SG], ')

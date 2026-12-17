@@ -25,7 +25,6 @@ import bpy
 import blf
 import gpu
 import math
-import re
 import time
 from pathlib import Path
 from bpy.app.handlers import persistent
@@ -35,7 +34,7 @@ from bpy_extras.view3d_utils import location_3d_to_region_2d
 from mathutils import Matrix, Vector
 from .. import engine
 from ... import turn_check, op_actions, tutorial
-from . import viewport_hud, teacher, guidance, teaching, attention, camera, blender_look, adapt, compilation
+from . import viewport_hud, teacher, guidance, teaching, attention, camera, blender_look, adapt, compilation, scene_units
 from ..visuals import blender_draw
 TOUR=guidance.Tour()
 TEACHER=teacher.Teacher()
@@ -113,9 +112,29 @@ def _time_set(t):
 OVERVIEW_BEAT_PAUSE=.45  # a short visual beat between spoken design-orientation cues
 
 
+def _sync_units():
+    """Scene lengths in mm while a lesson with a mm scale is open (user decision
+    2026-12-17, scene_units). Display only: geometry and Undo are untouched."""
+    scene=bpy.context.scene
+    if scene is None:return
+    u=scene.unit_settings
+    current=(u.system,float(u.scale_length),u.length_unit)
+    lesson=S.get('lesson') if S.get('hud_open') else None
+    want=scene_units.target(((lesson or {}).get('source_scale') or {}).get('mm_per_unit'))
+    saved=S.get('units_saved')
+    if saved and saved[0]!=scene.as_pointer():saved=None       # another scene: never restore into it
+    write,keep=scene_units.plan(current,want,saved[1] if saved else None)
+    if write:
+        u.system=write[0];u.scale_length=write[1]
+        if write[0]!='NONE':u.length_unit=write[2]
+    S['units_saved']=(scene.as_pointer(),keep) if keep else None
+
+
 def _tick():
     was_compiling=S['worker'] is not None
     _poll_compile()
+    try:_sync_units()
+    except Exception:pass
     if was_compiling and S['worker'] is None:_redraw()
     if S.get('studio_mode'):
         return .1
@@ -949,7 +968,7 @@ def _draw_teacher_gesture():
         if sub:
             # One UI action of the operation at a time (op_actions), with the mouse.
             subs=_subs(step);n=len(subs);lt=min(1.,max(0.,t*n-subs.index(sub)))
-            label=_HAND_MM.sub('',sub['label']);key=None      # the hand's tag stays short; the card gives the mm
+            label=sub['label'];key=None
             panel=_redo_rect(ctx,p) if sub.get('fields') else None
             drag=_handle_drag(ctx,project,step,sub,lt)
             if panel:pos=Vector((panel[0]+panel[2]*.75,panel[1]+panel[3]*.45));drag_from=pos
@@ -1056,9 +1075,6 @@ def _teacher_screen_rect(ctx):
     if not pts:return None
     k=_k();x0=min(q.x for q in pts)-20*k;y0=min(q.y for q in pts)-20*k
     return (x0,y0,max(q.x for q in pts)+20*k-x0,max(q.y for q in pts)+90*k-y0)
-
-
-_HAND_MM=re.compile(r' \(= [^)]*mm\)')
 
 
 def _lesson_mm():
@@ -3921,6 +3937,7 @@ CLASSES=(EXCAD_OT_open_floating,)
 
 @persistent
 def _file_loaded(_dummy):
+    S['units_saved']=None
     TEACHER.stop_voice();TEACHER.__init__()
     TOUR.clear()
     S['studio_mode']=False
@@ -3963,6 +3980,8 @@ def unregister():
     S['hud_open']=False;S['hud_token']+=1
     if S['hud']:S['hud'].reset_input()
     S['hud']=None
+    try:_sync_units()          # the learner's own units back
+    except Exception:pass
     worker=S.get('worker')
     if worker and worker.poll() is None:
         worker.terminate()

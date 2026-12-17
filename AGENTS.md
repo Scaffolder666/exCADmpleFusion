@@ -19,6 +19,10 @@ regression checks and known limitations.
   former F17 follow-along exceptions were removed by user decision
   (2026-12-06) in favour of turn callouts with check marks; do not
   reintroduce them without explicit approval.
+  One approved exception (user decision 2026-12-17): while a lesson with
+  `source_scale.mm_per_unit` is open, the player sets the scene's length
+  units to mm (`runtime/scene_units.py`) and restores the learner's own
+  units on close; nothing else in the scene is written.
 - Preserve the STEP + optional context workflow, consistent Studio/Player HUD,
   fabrication-oriented chapters, actual native operation results, teaching
   gestures, contextual visual/audio guidance and local first-visit Next.

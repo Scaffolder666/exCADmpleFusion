@@ -70,52 +70,29 @@ def _default_dims(op,a):
 def _size_fields(op,a,mm):
     """(typed fields, printed size) for the size sub-action."""
     if op=='mesh.primitive_cube_add':
-        return [('Size',_num(a.get('size',2)))],_mm(a.get('size',2),mm)
+        return [('Size',_len(a.get('size',2),mm))],''
     if op=='mesh.primitive_cylinder_add':
         f=[('Vertices',str(int(a.get('vertices',32))))] if int(a.get('vertices',32))!=32 else []
-        return f+[('Radius',_num(a.get('radius',1))),('Depth',_num(a.get('depth',2)))],(
-            ('radius '+_mm(a.get('radius',1),mm)+', depth '+_mm(a.get('depth',2),mm)) if mm else '')
+        return f+[('Radius',_len(a.get('radius',1),mm)),('Depth',_len(a.get('depth',2),mm))],''
     if op=='mesh.primitive_cone_add':
-        return [('Radius 1',_num(a.get('radius1',1))),('Radius 2',_num(a.get('radius2',0))),('Depth',_num(a.get('depth',2)))],''
+        return [('Radius 1',_len(a.get('radius1',1),mm)),('Radius 2',_len(a.get('radius2',0),mm)),('Depth',_len(a.get('depth',2),mm))],''
     if op=='mesh.primitive_uv_sphere_add':
-        return [('Radius',_num(a.get('radius',1)))],_mm(a.get('radius',1),mm)
+        return [('Radius',_len(a.get('radius',1),mm))],''
     return [],''
 
 
-LENGTH_FIELDS=('Size','Location','Radius','Depth','Radius 1','Radius 2')
-LENGTH_GROUPS=('Location X','Center X')      # X, then Y and Z as their own fields
-
-
-def _in_mm(text,mm):
-    """'0, 0, 0.4' typed in Blender units -> '0, 0, 8 mm' (unit display, user request 2026-12-17)."""
-    try:return ', '.join(_num(float(x)*mm) for x in text.split(','))+' mm'
-    except ValueError:return ''
-
-
 def _fields_text(fields,mm=None):
-    """The typed fields as text; with the lesson's scale, each length is
-    followed by what it is in mm, because Blender itself shows these numbers
-    with an "m" (1 Blender unit = mm_per_unit mm, not a metre)."""
-    parts=[n+' '+v for n,v in fields]
-    if not mm:return '  ·  '.join(parts)
-    i=0
-    while i<len(fields):
-        n,v=fields[i]
-        if n in LENGTH_FIELDS:
-            m=_in_mm(v,mm)
-            if m:parts[i]+=' (= '+m+')'
-        elif n in LENGTH_GROUPS and [f[0] for f in fields[i+1:i+3]]==['Y','Z']:
-            m=_in_mm(', '.join(f[1] for f in fields[i:i+3]),mm)
-            if m:parts[i+2]+=' (= '+m+')'
-            i+=2
-        i+=1
-    return '  ·  '.join(parts)
+    return '  ·  '.join(n+' '+v for n,v in fields)
 
 
-def _unit_note(fields,mm):
-    """One spoken sentence on why Blender shows "m" (empty without lengths or scale)."""
-    if not mm or not any(n in LENGTH_FIELDS or n in LENGTH_GROUPS for n,_ in fields):return ''
-    return f' Blender shows these numbers with an m, but here 1 Blender unit is {_num(mm)} mm.'
+def _len(v,mm):
+    """A typed length. With the lesson's scale the scene shows mm (scene_units,
+    user decision 2026-12-17), so the learner types mm; else Blender units."""
+    return _num(float(v)*mm)+' mm' if mm else _num(v)
+
+
+def _lenvec(v,mm):
+    return (', '.join(_num(float(x)*mm) for x in v)+' mm') if mm else _vec(v)
 
 
 def _rotation_fields(base,dims):
@@ -144,7 +121,7 @@ def object_actions(step,mm=None):
     at={'type':'obj_at','place':mine}
     if op=='object.part_add':
         kind=a['kind'].title()
-        fields=[('Size',_num(a['size'])),('Location',_vec(a['location']))]
+        fields=[('Size',_len(a['size'],mm)),('Location',_lenvec(a['location'],mm))]
         return [{'key':'add','keycap':'Shift+A','label':'Add  ▸  Mesh  ▸  '+kind,'anchor':'add',
                  'say':f'The next part starts as a {kind.lower()}. In Object Mode I open the Add menu, go to Mesh and pick {kind}.',
                  'again':f'Add menu, Mesh, {kind}.','you':f'Open the Add menu, then Mesh, then {kind}',
@@ -152,7 +129,7 @@ def object_actions(step,mm=None):
                           'objects':sum(1 for p in places.values() if not p.get('given'))}},
                 {'key':'part_place','keycap':'F9','fields':fields,'label':'Adjust panel  ▸  '+_fields_text(fields,mm),'anchor':REDO_ANCHOR,
                  'say':('In the panel at the bottom left I set its size and where it goes, so the part is built in its place in the engine: '
-                        +_fields_text(fields,mm).replace('  ·  ',', ')+'.'+_unit_note(fields,mm)),
+                        +_fields_text(fields,mm).replace('  ·  ',', ')+'.'),
                  'again':'In the panel: '+_fields_text(fields,mm).replace('  ·  ',', ')+'.',
                  'you':'Open the panel at the bottom left and set '+_fields_text(fields,mm).replace('  ·  ',', '),
                  'check':at}]
@@ -168,7 +145,7 @@ def object_actions(step,mm=None):
         if src is None:return []
         users=sum(1 for p in places.values() if p.get('part')==mine.get('part'))
         same_turn=[round(x,4) for x in a['rotation']]==[round(x,4) for x in (step.get('source_rotation') or a['rotation'])]
-        fields=[('Location',_vec(a['location']))]+([] if same_turn else [('Rotation',_deg(a['rotation']))])
+        fields=[('Location',_lenvec(a['location'],mm))]+([] if same_turn else [('Rotation',_deg(a['rotation']))])
         return [{'key':'pick','keycap':'','label':'Click the part to copy','anchor':None,
                  'say':'I click the part to copy.','again':'Click the part to copy.','you':'Click the part to copy',
                  'check':{'type':'obj_pick','place':src}},
@@ -178,7 +155,7 @@ def object_actions(step,mm=None):
                  'again':'Alt+D, then right-click.','you':'Press Alt+D, then right-click so the copy stays put',
                  'check':{'type':'obj_linked','users':users,'place':src}},
                 {'key':'move_copy','keycap':'N','fields':fields,'label':'Sidebar (N)  ▸  Item  ▸  '+_fields_text(fields,mm),'anchor':None,
-                 'say':'In the sidebar I type where the copy goes: '+_fields_text(fields,mm).replace('  ·  ',', ')+'.'+_unit_note(fields,mm),
+                 'say':'In the sidebar I type where the copy goes: '+_fields_text(fields,mm).replace('  ·  ',', ')+'.',
                  'again':'Sidebar: '+_fields_text(fields,mm).replace('  ·  ',', ')+'.',
                  'you':'In the sidebar, Item tab, type '+_fields_text(fields,mm).replace('  ·  ',', '),
                  'check':at}]
@@ -207,7 +184,7 @@ def sub_actions(step,mm=None):
         if fields:
             out.append({'key':'size','keycap':'F9','fields':fields,'label':'Adjust panel  ▸  '+_fields_text(fields,mm),'anchor':REDO_ANCHOR,
                         'say':('Now its size. The small panel at the bottom left of the view holds the settings of what we just did; '
-                               f'I set {_fields_text(fields,mm).replace("  ·  ",", ")}'+(f', which is {printed} on the print.' if printed else '.')+_unit_note(fields,mm)),
+                               f'I set {_fields_text(fields,mm).replace("  ·  ",", ")}'+(f', which is {printed} on the print.' if printed else '.')),
                         'again':'In the panel: '+_fields_text(fields,mm).replace('  ·  ',', ')+'.',
                         'you':'Open the panel at the bottom left and set '+_fields_text(fields,mm).replace('  ·  ',', ')+'.',
                         'check':{'type':'sel_dims_sorted','dims':dims}})
@@ -220,9 +197,9 @@ def sub_actions(step,mm=None):
                         'you':'In the panel, set '+(_fields_text(rot).replace('  ·  ',', ') or 'the rotation')+'.',
                         'check':{'type':'sel_dims','dims':dims}})
         loc=a.get('location') or centre
-        lf=[('Location X',_num(loc[0])),('Y',_num(loc[1])),('Z',_num(loc[2]))]
+        lf=[('Location X',_len(loc[0],mm)),('Y',_len(loc[1],mm)),('Z',_len(loc[2],mm))]
         out.append({'key':'place','keycap':'F9','fields':lf,'label':'Adjust panel  ▸  '+_fields_text(lf,mm),'anchor':REDO_ANCHOR,
-                    'say':'Then where it goes: in the same panel I set its Location, '+_fields_text(lf,mm).replace('  ·  ',', ')+', so it sits exactly where the feature is.'+_unit_note(lf,mm),
+                    'say':'Then where it goes: in the same panel I set its Location, '+_fields_text(lf,mm).replace('  ·  ',', ')+', so it sits exactly where the feature is.',
                     'again':'Location: '+_fields_text(lf,mm).replace('  ·  ',', ')+'.',
                     'you':'In the panel, set '+_fields_text(lf,mm).replace('  ·  ',', ')+'.',
                     'check':{'type':'sel_centre','centre':centre}})
@@ -355,7 +332,7 @@ def _spin_actions(a,mm):
     angle=float(a.get('angle',2*math.pi));steps=int(a.get('steps',12));dupli=bool(a.get('dupli',False))
     c=[float(x) for x in a.get('center',(0,0,0))];ax=[float(x) for x in a.get('axis',(0,0,1))]
     deg=math.degrees(angle);shown=format(deg,'.4g')+'°'
-    where=[('Center X',_num(c[0])),('Y',_num(c[1])),('Z',_num(c[2])),('Axis X',_num(ax[0])),('Y',_num(ax[1])),('Z',_num(ax[2]))]
+    where=[('Center X',_len(c[0],mm)),('Y',_len(c[1],mm)),('Z',_len(c[2],mm)),('Axis X',_num(ax[0])),('Y',_num(ax[1])),('Z',_num(ax[2]))]
     turn=[('Angle',shown),('Steps',str(steps))]
     seen='anticlockwise' if deg<0 else 'clockwise'      # about +Z seen from above (measured: a positive angle turns clockwise)
     k=max(range(3),key=lambda i:abs(ax[i]))

@@ -1,0 +1,49 @@
+"""Scene length units in mm while a lesson plays (user decision 2026-12-17: "改毫米").
+
+A lesson with ``source_scale.mm_per_unit`` is modeled in Blender units of that
+many mm. While it is open, the learner's scene shows lengths in mm: Unit
+System Metric, Unit Scale mm_per_unit / 1000, Length Millimeters. Blender then
+shows 0.4 units of a 20 mm lesson as "8 mm" and reads a typed 8 as 8 mm, so the
+numbers on the cards are the numbers in Blender's fields. Geometry is not
+changed (Unit Scale is display only), and no Undo step is added.
+
+The learner's own settings are kept and put back when the lesson closes, unless
+the learner changed the units in the meantime (then theirs stay).
+Pure: works on plain tuples; the adapter reads and writes ``scene.unit_settings``.
+"""
+
+KEYS = ('system', 'scale_length', 'length_unit')
+
+
+def target(mm_per_unit):
+    """(system, scale_length, length_unit) for the lesson, or None without a scale."""
+    try:
+        mm = float(mm_per_unit or 0)
+    except (TypeError, ValueError):
+        return None
+    if mm <= 0:
+        return None
+    return ('METRIC', mm / 1000., 'MILLIMETERS')
+
+
+def same(a, b):
+    return a is not None and b is not None and a[0] == b[0] and a[2] == b[2] and abs(float(a[1]) - float(b[1])) < 1e-9
+
+
+def plan(current, want, saved):
+    """What to do now.
+
+    current: the scene's units; want: target() of the playing lesson (None when
+    no lesson with a scale is open); saved: (learner's units, units we set) or None.
+    Returns (units to write or None, new saved).
+    """
+    if want is not None:
+        if saved is None:
+            return (None if same(current, want) else want), (current, want)
+        if same(saved[1], want):
+            return None, saved                      # already ours, or the learner changed them: leave it
+        return want, (saved[0], want)               # another lesson with another scale
+    if saved is None:
+        return None, None
+    learner, ours = saved
+    return (learner if same(current, ours) and not same(current, learner) else None), None

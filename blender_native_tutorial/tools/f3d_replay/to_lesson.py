@@ -712,9 +712,7 @@ def object_text(step, mm):
                 "how": "In Object Mode, Shift+A ▸ Mesh ▸ Plane: a new part starts as a %s mm plane at the centre." % _mm(2 * mm)}
     return {"tool": "Duplicate Linked", "shortcut": "Alt+D",
             "how": ("Click the part to copy, press Alt+D and right-click so the copy stays put. In the sidebar (N), "
-                    "Item tab, type Location %s (= %s mm; Blender shows it with an m, here 1 unit is %s mm)."
-                    % (", ".join("%.4g" % x for x in a["location"]),
-                       ", ".join("%.4g" % (x * mm) for x in a["location"]), "%.4g" % mm))}
+                    "Item tab, type Location %s mm." % ", ".join("%.4g" % (x * mm) for x in a["location"]))}
 
 
 def add_content(W, parts, mm, title):
