@@ -194,6 +194,44 @@ function sketchProfiles(sketch) {
   for (const profile of safe(() => items(sketch.profiles), [])) profiles.push(profileData(profile, m));
   return { frame: sketchFrame(m), profiles };
 }
+// A body face used as an extrude profile: its boundary loops in mm and a
+// frame whose normal points out of the body, in the same shape as a sketch
+// profile so a replay can extrude it the same way.
+function faceProfile(face) {
+  const plane: any = safe(() => face.geometry, null);
+  if (String(safe(() => plane.objectType, "")).split("::").pop() !== "Plane") return null;
+  let n = vec(plane.normal), x = vec(safe(() => plane.uDirection, null));
+  if (!n) return null;
+  if (safe(() => face.isParamReversed, false)) n = n.map(v => -v);
+  if (!x) x = Math.abs(n[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
+  const d = x[0] * n[0] + x[1] * n[1] + x[2] * n[2];
+  x = [x[0] - d * n[0], x[1] - d * n[1], x[2] - d * n[2]];
+  const l = Math.hypot(x[0], x[1], x[2]) || 1; x = x.map(v => v / l);
+  const y = [n[1] * x[2] - n[2] * x[1], n[2] * x[0] - n[0] * x[2], n[0] * x[1] - n[1] * x[0]];
+  const loops = [];
+  for (const loop of safe(() => items(face.loops), [])) {
+    const curves = [];
+    for (const ce of safe(() => items(loop.coEdges), [])) {
+      let pts = safe(() => curvePoints(ce.edge.geometry), []);
+      if (safe(() => ce.isOpposedToEdge, false)) pts = pts.slice().reverse();
+      curves.push({ type: String(safe(() => ce.edge.geometry.objectType, "")).split("::").pop(), points: pts.map(p => p.map(v => +(v * 10).toFixed(4))) });
+    }
+    loops.push({ outer: !!safe(() => loop.isOuter, false), curves });
+  }
+  const o = point(safe(() => plane.origin, null)) || [0, 0, 0];
+  const area = safe(() => Number(face.area) * 100, null);
+  return { token: safe(() => face.entityToken, null), body: safe(() => face.body.name, null), area_mm2: area, loops,
+    frame: { origin: o, x, y, normal: n } };
+}
+// Names of public properties that currently hold a value; recorded once per
+// feature kind whose inputs stay unresolved, to find where Fusion keeps them.
+function liveProperties(obj) {
+  const names = new Set();
+  for (let p = obj; p && p !== Object.prototype; p = Object.getPrototypeOf(p)) {
+    for (const k of Object.getOwnPropertyNames(p)) if (k !== "constructor" && !k.startsWith("_")) names.add(k);
+  }
+  return Array.from(names).filter(k => { const v = safe(() => obj[k], null); return v !== null && v !== undefined && typeof v !== "function"; }).sort();
+}
 function entityGeometry(e) {
   if (!e) return null;
   const type = String(safe(() => e.objectType, "")).split("::").pop();
@@ -281,6 +319,17 @@ function featureGeometry(entity, kind) {
   put("outside_thickness_mm", safe(() => Number(f.outsideThickness.value) * 10, null));
   put("pattern_entity_type", safe(() => f.patternEntityType, null));
   put("result_body_names", safe(() => items(f.bodies).map(b => b.name), []));
+  if (kind === "ExtrudeFeature") {
+    const faces = asList(safe(() => f.profile, null)).filter(p => String(safe(() => p.objectType, "")).endsWith("BRepFace"));
+    put("face_profiles", faces.map(faceProfile).filter(Boolean));
+  }
+  // The faces an offset-faces step moves (Fusion exposes them before the step).
+  if (kind === "OffsetFacesFeature") {
+    for (const key of ["faces", "inputFaces", "inputEntities"]) {
+      const list = entityList(safe(() => f[key], null)).filter(e => e.type === "BRepFace");
+      if (list.length) { put("offset_faces", list); break; }
+    }
+  }
   return g;
 }
 // Read public API references without inferring missing geometry or dependencies.
@@ -362,6 +411,8 @@ function needsRepair(record) {
     if (!(g.faces || []).length) out.push("faces");
   }
   if (kind === "CopyPasteBody" && !(g.source_bodies || []).length) out.push("source_bodies");
+  if (kind === "ExtrudeFeature" && (record.inputs?.groups?.profile || []).some(r => /BRepFace/.test(r.type || "")) && !(g.face_profiles || []).length) out.push("face_profiles");
+  if (kind === "OffsetFacesFeature" && !(g.offset_faces || []).length) out.push("offset_faces");
   if (kind === "RectangularPatternFeature") {
     const d = g.direction_one;
     if (!d || !(d.direction || d.start || d.normal)) out.push("direction_one");
@@ -504,6 +555,7 @@ function run() {
     timing.repair_planned = todo.length;
     progress("re-reading " + todo.length + " features with missing inputs");
     let lastWrite = Date.now();
+    const probed = {};
     try {
       for (const i of todo) {
         if (Date.now() - started > REPAIR_BUDGET_MS) { timing.repair_stopped_at_index = i; progress("repair budget reached at index " + i); break; }
@@ -546,6 +598,7 @@ function run() {
             // Result faces only exist after the feature; everything else is read before it.
             const merged = mergeGeometry(record.geometry, before, Object.keys(before || {}).filter(k => k !== "faces"));
             record.geometry = merged.geometry; repair.filled.push(...merged.filled);
+            if (needsRepair(record).length && !probed[record.kind]) { probed[record.kind] = true; repair.live_properties = safe(() => liveProperties(entity), []); }
           }
           if (wanted.includes("faces")) {
             item.rollTo(false);
