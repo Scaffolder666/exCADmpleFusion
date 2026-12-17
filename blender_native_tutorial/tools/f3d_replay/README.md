@@ -1,0 +1,70 @@
+# F3D → Blender replay
+
+`replay.py` executes a Fusion design's real timeline as Blender operations and
+checks the result against the final geometry Fusion exported.
+
+```bash
+blender -b --factory-startup --python replay.py -- extract.json out_dir [checkpoint_extract.json]
+```
+
+- `extract.json` is the website's F3D extract (Export draft on
+  https://excadmplefusion.vercel.app/, produced by
+  `tools/workflow/viewer/api/fusion-history-script.js` on branch
+  `history-based-studio`, commit `cbc1340` or later, which records profile
+  loops, sketch frames, extents, axes, planes and transforms).
+- Output: `replay.json` (per step: status, what Blender did, body volumes;
+  final per-body comparison), `replay_states.json` (each step's body meshes as
+  Blender produced them, for step images and playback) and `replay.blend`.
+
+Fusion's meshes are used only for comparison. Nothing is copied from them into
+the replay.
+
+## Translations
+
+| Fusion | Blender |
+|---|---|
+| Sketch profile (outer loop + holes) | 2D curve, fill, convert to mesh |
+| Extrude (one side, two sides, symmetric, offset start, to a parallel plane, through all) | extrude face region along the sketch normal |
+| Revolve | `bmesh.ops.spin` |
+| Join / Cut / Intersect, Combine | Boolean modifier (Exact) |
+| Move (bodies) | mesh transform |
+| Mirror (bodies), Copy/Paste body | mirrored / duplicated mesh |
+
+A join applies to every body the tool touches and merges them into one, as
+Fusion does.
+
+## Inferred steps
+
+The extract is read with the timeline marker at the end, because rolling the
+marker back hung Autodesk's hosted Fusion engine. At the end, Fusion no longer
+exposes bodies that a later step consumed, so a Move or Combine can arrive
+without its input bodies. The replay then infers them from its own state
+(the most recently changed body; for a Combine, the temporary bodies that touch
+the target) and marks the step `inferred`. The final comparison checks the
+result, but an inferred intermediate step can be wrong even when the final
+body matches.
+
+## Not supported yet
+
+Offset faces, fillet, chamfer, shell, patterns, sweep/loft/pipe, split, face
+moves (direct edits), tapered extrudes, extents to non-parallel faces, and
+mirrors/patterns of features. Face and axis geometry is recorded at the end of
+the timeline, so an axis on a body that a later step moved is rejected.
+
+## Results (2026-12-17)
+
+Four small models, extracted on the website and replayed in Blender 5.3
+(headless). "Match" = volume within 1 % and every sampled Fusion surface point
+within 5 % of the body's size from the replay (in practice ≤ 0.23 mm).
+
+| Model | Steps | Done | Inferred | Unsupported | Final bodies matched |
+|---|---|---|---|---|---|
+| Bearing | 6 | 6 | 0 | 0 | 1 / 1 (volume error 0.04 %) |
+| Motor coupling | 7 | 7 | 0 | 0 | 1 / 1 (0.06 %) |
+| Leveler | 2 | 2 | 0 | 0 | 1 / 1 (0.11 %) |
+| fusion.f3d (small engine) | 60 | 35 | 22 | 3 | 9 / 11 |
+
+fusion.f3d: `Body2` differs by 3.5 % in volume because two Offset Faces steps
+are not translated; `Body17` is missing because its revolve axis is a face of
+a body that was moved later. The models themselves are not committed (the SDRAC
+files have no license).

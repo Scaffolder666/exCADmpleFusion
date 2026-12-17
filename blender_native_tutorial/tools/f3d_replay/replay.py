@@ -1,0 +1,702 @@
+"""Replay a Fusion timeline (exCAMple F3D extract) as Blender operations.
+
+Run inside Blender:
+    blender -b --factory-startup --python replay.py -- extract.json out_dir
+
+The extract comes from the website's Fusion Automation job
+(tools/workflow/viewer/api/fusion-history-script.js on history-based-studio).
+Each supported timeline item is executed with real Blender operations
+(curve fill + extrude, spin, Boolean modifiers, mirror, transforms). The
+result of every step is measured, and the final bodies are compared with the
+final meshes Fusion exported for the same file. Nothing is copied from the
+Fusion meshes into the replay: they are used only for comparison.
+
+Writes out_dir/replay.json (per-step status and measurements, final
+comparison), out_dir/replay_states.json (each step's body meshes, as Blender
+produced them) and out_dir/replay.blend.
+"""
+import json
+import math
+import os
+import sys
+
+import bmesh
+import bpy
+from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
+
+JOIN, CUT, INTERSECT, NEW_BODY, NEW_COMPONENT = 0, 1, 2, 3, 4
+ONE_SIDE, TWO_SIDES, SYMMETRIC = 0, 1, 2
+OP_NAMES = {JOIN: "join", CUT: "cut", INTERSECT: "intersect", NEW_BODY: "new body", NEW_COMPONENT: "new component"}
+
+
+class Unsupported(Exception):
+    pass
+
+
+# ---------------------------------------------------------------- helpers
+def clear_scene():
+    for obj in list(bpy.data.objects):
+        bpy.data.objects.remove(obj, do_unlink=True)
+    for mesh in list(bpy.data.meshes):
+        bpy.data.meshes.remove(mesh)
+    for curve in list(bpy.data.curves):
+        bpy.data.curves.remove(curve)
+
+
+def link(obj):
+    bpy.context.scene.collection.objects.link(obj)
+    return obj
+
+
+def mesh_object(name, bm):
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    return link(bpy.data.objects.new(name, mesh))
+
+
+def bm_of(obj):
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.transform(obj.matrix_world)
+    return bm
+
+
+def volume(obj):
+    bm = bm_of(obj)
+    v = abs(bm.calc_volume(signed=True))
+    bm.free()
+    return v
+
+
+def bbox(obj):
+    pts = [obj.matrix_world @ v.co for v in obj.data.vertices]
+    if not pts:
+        return None
+    return [[min(p[i] for p in pts) for i in range(3)], [max(p[i] for p in pts) for i in range(3)]]
+
+
+def clean(obj, dist=1e-4):
+    bm = bm_of(obj)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=dist)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.matrix_world = Matrix.Identity(4)
+
+
+def boolean(target, tool, operation):
+    mod = target.modifiers.new("bool", "BOOLEAN")
+    mod.operation = {JOIN: "UNION", CUT: "DIFFERENCE", INTERSECT: "INTERSECT"}[operation]
+    mod.solver = "EXACT"
+    mod.object = tool
+    bpy.context.view_layer.objects.active = target
+    for o in bpy.context.selected_objects:
+        o.select_set(False)
+    target.select_set(True)
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+
+
+def overlaps(a, b):
+    """True when two solids intersect or touch (surface contact or containment)."""
+    ba, bb = bbox(a), bbox(b)
+    if not ba or not bb or any(ba[1][i] < bb[0][i] - 1e-3 or bb[1][i] < ba[0][i] - 1e-3 for i in range(3)):
+        return False
+    ma, mb = bm_of(a), bm_of(b)
+    ma.verts.ensure_lookup_table()
+    mb.verts.ensure_lookup_table()
+    ta, tb = BVHTree.FromBMesh(ma), BVHTree.FromBMesh(mb)
+    hit = bool(ta.overlap(tb))
+    if not hit:
+        # One inside the other: a vertex of one is inside the other.
+        for (big, small, tree) in ((ma, mb, ta), (mb, ma, tb)):
+            p = small.verts[0].co if small.verts else None
+            if p is not None:
+                n, d = 0, Vector((0.5773, 0.5774, 0.5775))
+                q = p.copy()
+                for _ in range(64):
+                    loc, _no, _i, _dist = tree.ray_cast(q + d * 1e-5, d)
+                    if loc is None:
+                        break
+                    n, q = n + 1, loc
+                if n % 2 == 1:
+                    hit = True
+                    break
+    ma.free()
+    mb.free()
+    return hit
+
+
+def remove(obj):
+    bpy.data.objects.remove(obj, do_unlink=True)
+
+
+def frame_matrix(frame):
+    x, y, n, o = (Vector(frame[k]) for k in ("x", "y", "normal", "origin"))
+    m = Matrix.Identity(4)
+    for r in range(3):
+        m[r][0], m[r][1], m[r][2], m[r][3] = x[r], y[r], n[r], o[r]
+    return m
+
+
+def loop_points(loop):
+    """Concatenate a profile loop's curves into one closed polyline."""
+    curves = [list(map(Vector, c["points"])) for c in loop["curves"] if c["points"]]
+    if not curves:
+        return []
+    pts = list(curves[0])
+    rest = curves[1:]
+    while rest:
+        tail = pts[-1]
+        best, flip, dist = 0, False, float("inf")
+        for k, c in enumerate(rest):
+            for f, end in ((False, c[0]), (True, c[-1])):
+                d = (end - tail).length
+                if d < dist:
+                    best, flip, dist = k, f, d
+        c = rest.pop(best)
+        if flip:
+            c = c[::-1]
+        pts.extend(c[1:] if (c[0] - tail).length < 1e-3 else c)
+    if len(pts) > 2 and (pts[0] - pts[-1]).length < 1e-3:
+        pts.pop()
+    return pts
+
+
+def profile_object(name, profile, frame):
+    """A filled planar region (outer loop with holes) in sketch-local space."""
+    mw = frame_matrix(frame)
+    inv = mw.inverted()
+    curve = bpy.data.curves.new(name, "CURVE")
+    curve.dimensions = "2D"
+    curve.fill_mode = "BOTH"
+    curve.resolution_u = 1
+    for loop in profile["loops"]:
+        pts = loop_points(loop)
+        if len(pts) < 3:
+            continue
+        spline = curve.splines.new("POLY")
+        spline.points.add(len(pts) - 1)
+        for p, q in zip(spline.points, pts):
+            local = inv @ q
+            p.co = (local.x, local.y, 0.0, 1.0)
+        spline.use_cyclic_u = True
+    if not curve.splines:
+        raise Unsupported("profile has no closed loop")
+    obj = link(bpy.data.objects.new(name, curve))
+    obj.matrix_world = mw
+    return obj
+
+
+def to_mesh(obj):
+    bpy.context.view_layer.objects.active = obj
+    for o in bpy.context.selected_objects:
+        o.select_set(False)
+    obj.select_set(True)
+    bpy.ops.object.convert(target="MESH")
+    return bpy.context.view_layer.objects.active
+
+
+def extrude_profile(name, profile, frame, z0, z1):
+    """Solid between sketch-local heights z0 < z1 (mm along the normal)."""
+    if z1 - z0 < 1e-6:
+        raise Unsupported("zero extrusion height")
+    obj = to_mesh(profile_object(name, profile, frame))
+    bm = bm_of(obj)
+    obj.matrix_world = Matrix.Identity(4)
+    n = Vector(frame["normal"]).normalized()
+    bmesh.ops.translate(bm, verts=bm.verts, vec=n * z0)
+    faces = list(bm.faces)
+    res = bmesh.ops.extrude_face_region(bm, geom=faces)
+    verts = [g for g in res["geom"] if isinstance(g, bmesh.types.BMVert)]
+    bmesh.ops.translate(bm, verts=verts, vec=n * (z1 - z0))
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(obj.data)
+    bm.free()
+    return obj
+
+
+def revolve_profile(name, profile, frame, origin, axis, angle):
+    obj = to_mesh(profile_object(name, profile, frame))
+    bm = bm_of(obj)
+    obj.matrix_world = Matrix.Identity(4)
+    start_faces = list(bm.faces)
+    full = abs(abs(angle) - 2 * math.pi) < 1e-6
+    steps = max(8, int(math.ceil(abs(angle) / (2 * math.pi) * 96)))
+    res = bmesh.ops.spin(bm, geom=list(bm.verts) + list(bm.edges) + list(bm.faces), cent=origin,
+                         axis=axis.normalized(), angle=angle, steps=steps, use_duplicate=False)
+    if full:
+        last = [g for g in res["geom_last"] if isinstance(g, bmesh.types.BMFace)]
+        bmesh.ops.delete(bm, geom=[f for f in start_faces if f.is_valid] + last, context="FACES_ONLY")
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(obj.data)
+    bm.free()
+    return obj
+
+
+def fusion_matrix(a):
+    """Fusion Matrix3D.asArray (row-major, translation in cm) to mm."""
+    m = Matrix([a[0:4], a[4:8], a[8:12], a[12:16]])
+    for r in range(3):
+        m[r][3] *= 10.0
+    return m
+
+
+# ---------------------------------------------------------------- replay
+class Replay:
+    def __init__(self, extract):
+        self.x = extract
+        self.features = extract["features"]
+        self.bodies = {}            # Fusion body name -> Blender object
+        self.profiles = {}          # profile token -> (profile, frame)
+        self.sketch_frames = {}     # sketch timeline index -> frame
+        self.counter = 0
+        self.meshes, self.mesh_keys = {}, {}
+        self.touched = []           # body names, most recently created/changed last
+        self.final_names = {b["body"] for b in extract.get("final_bodies") or []}
+        self.guesses = []           # inferences made for the current step
+        # Length used for "through all" extents: twice the model's size.
+        diag = 0.0
+        for mesh in extract.get("meshes", {}).values():
+            vs = mesh["vertices"]
+            if vs:
+                lo = Vector([min(v[i] for v in vs) for i in range(3)])
+                hi = Vector([max(v[i] for v in vs) for i in range(3)])
+                diag = max(diag, (hi - lo).length)
+        self.diag = diag or 1000.0
+
+    def new_name(self, f, k=0):
+        g = f.get("geometry") or {}
+        names = list(g.get("result_body_names") or [])
+        # Faces of the feature's result name the body it produced.
+        for face in g.get("faces") or []:
+            if face.get("body") and face["body"] not in names:
+                names.append(face["body"])
+        free = [n for n in names if n not in self.bodies]
+        if k < len(free):
+            return free[k]
+        self.counter += 1
+        return "Body~%d" % self.counter
+
+    def store(self, name, obj):
+        clean(obj)
+        obj.name = name
+        obj.data.name = name
+        self.bodies[name] = obj
+        self.touch(name)
+
+    def touch(self, name):
+        if name in self.touched:
+            self.touched.remove(name)
+        self.touched.append(name)
+
+    def guess(self, text):
+        self.guesses.append(text)
+
+    def latest(self, exclude=(), final_only=False):
+        for n in reversed(self.touched):
+            if n in self.bodies and n not in exclude and (not final_only or n in self.final_names):
+                return n
+        return None
+
+    # Sketch: remember its profiles by token.
+    def Sketch(self, f):
+        sg = f.get("sketch_geometry")
+        if not sg or not sg.get("frame"):
+            raise Unsupported("sketch geometry was not recorded")
+        self.sketch_frames[f["index"]] = sg["frame"]
+        for p in sg["profiles"]:
+            if p.get("token"):
+                self.profiles[p["token"]] = (p, sg["frame"])
+        return "%d profiles" % len(sg["profiles"])
+
+    def feature_profiles(self, f, key="profile"):
+        refs = f["inputs"].get("groups", {}).get(key) or []
+        out = []
+        for r in refs:
+            hit = self.profiles.get(r.get("token"))
+            if not hit:
+                raise Unsupported("profile token not found in a recorded sketch")
+            out.append(hit)
+        if not out:
+            raise Unsupported("no profile reference")
+        return out
+
+    def apply_operation(self, f, tool, operation):
+        g = f.get("geometry") or {}
+        if operation in (NEW_BODY, NEW_COMPONENT):
+            name = self.new_name(f)
+            self.store(name, tool)
+            return "new body %s" % name
+        targets = [t for t in g.get("participant_bodies") or [] if t in self.bodies]
+        if not targets:
+            # Fusion applies the operation to every body the tool touches
+            # (a join merges them all into one body).
+            targets = [n for n in self.bodies if overlaps(self.bodies[n], tool)]
+        if not targets:
+            if operation == JOIN:
+                name = self.new_name(f)
+                self.store(name, tool)
+                return "join touching no body: new body %s" % name
+            remove(tool)
+            raise Unsupported("the %s tool touches no body" % OP_NAMES[operation])
+        if operation == JOIN:
+            named = [n for n in g.get("result_body_names", []) if n in targets]
+            primary = named[0] if named else targets[0]
+            boolean(self.bodies[primary], tool, JOIN)
+            for other in targets:
+                if other != primary:
+                    boolean(self.bodies[primary], self.bodies[other], JOIN)
+                    remove(self.bodies.pop(other))
+            clean(self.bodies[primary])
+            self.touch(primary)
+            remove(tool)
+            merged = [t for t in targets if t != primary]
+            return "join into %s%s" % (primary, " (merging %s)" % ", ".join(merged) if merged else "")
+        for t in targets:
+            boolean(self.bodies[t], tool, operation)
+            clean(self.bodies[t])
+            self.touch(t)
+        remove(tool)
+        return "%s into %s" % (OP_NAMES[operation], ", ".join(targets))
+
+    def extent_heights(self, f, frame):
+        g = f.get("geometry") or {}
+        n = Vector(frame["normal"]).normalized()
+        o = Vector(frame["origin"])
+        start = 0.0
+        st = g.get("start") or {}
+        if st.get("type") == "OffsetStartDefinition":
+            start = st.get("offset_mm") or 0.0
+        elif st.get("type") and st["type"] != "ProfilePlaneStartDefinition":
+            raise Unsupported("start type %s" % st["type"])
+
+        def one(e, sign):
+            if not e:
+                return None
+            t = e.get("type")
+            if t == "DistanceExtentDefinition":
+                return start + sign * e["distance_mm"]
+            if t == "ToEntityExtentDefinition":
+                to = e.get("to_entity") or {}
+                p = to.get("origin") or to.get("point_on_face")
+                if not p or (to.get("normal") and abs(Vector(to["normal"]).normalized().dot(n)) < 0.999):
+                    raise Unsupported("to-entity extent that is not a parallel plane")
+                return (Vector(p) - o).dot(n)
+            if t == "ThroughAllExtentDefinition":
+                return sign * (1 if e.get("positive", True) else -1) * self.diag * 2
+            raise Unsupported("extent type %s" % t)
+
+        et = g.get("extent_type", ONE_SIDE)
+        h1 = one(g.get("extent_one"), 1)
+        if h1 is None:
+            raise Unsupported("no extent")
+        if et == SYMMETRIC:
+            e = g["extent_one"]
+            d = abs(h1 - start)
+            # Fusion stores either the full or the half length (isFullLength);
+            # the extract does not say which, so the half length is assumed.
+            return start - d, start + d, "symmetric ±%.3f mm (half length assumed)" % d
+        if et == TWO_SIDES:
+            h2 = one(g.get("extent_two"), -1)
+            return min(h1, h2), max(h1, h2), "two sides %.3f / %.3f mm" % (h1, h2)
+        return min(start, h1), max(start, h1), "%.3f mm" % (h1 - start)
+
+    def ExtrudeFeature(self, f):
+        g = f.get("geometry") or {}
+        if abs(g.get("taper_one_rad") or 0) > 1e-9:
+            raise Unsupported("tapered extrude")
+        notes = []
+        tools = []
+        for prof, frame in self.feature_profiles(f):
+            z0, z1, note = self.extent_heights(f, frame)
+            tools.append(extrude_profile("tool", prof, frame, z0, z1))
+            notes.append(note)
+        tool = tools[0]
+        for other in tools[1:]:
+            boolean(tool, other, JOIN)
+            remove(other)
+        op = g.get("operation", NEW_BODY)
+        return "extrude %s; %s" % (notes[0], self.apply_operation(f, tool, op))
+
+    def RevolveFeature(self, f):
+        g = f.get("geometry") or {}
+        ax = g.get("axis") or {}
+        if ax.get("start") and ax.get("end"):
+            origin, axis = Vector(ax["start"]), Vector(ax["end"]) - Vector(ax["start"])
+            if ax.get("type", "").startswith("Sketch") and not ax.get("world"):
+                # Sketch-line geometry is in its sketch's coordinates.
+                ref = (f["inputs"].get("groups", {}).get("axis") or [{}])[0]
+                frame = self.sketch_frames.get(ref.get("sketch_index"))
+                if not frame:
+                    raise Unsupported("axis sketch frame not recorded")
+                mw = frame_matrix(frame)
+                end = mw @ (origin + axis)
+                origin = mw @ origin
+                axis = end - origin
+        elif ax.get("origin") and ax.get("direction"):
+            origin, axis = Vector(ax["origin"]), Vector(ax["direction"])
+        else:
+            raise Unsupported("revolve axis geometry not recorded")
+        for p, fr in self.feature_profiles(f):
+            if abs(axis.normalized().dot(Vector(fr["normal"]).normalized())) > 1e-3:
+                # Face geometry is read at the end of the timeline, after any
+                # later moves; such an axis no longer lies in the profile plane.
+                raise Unsupported("recorded axis does not lie in the profile plane (moved later?)")
+        ext = g.get("extent") or {}
+        angle = ext.get("angle_rad")
+        if angle is None:
+            angle = 2 * math.pi
+        tools = [revolve_profile("tool", p, fr, origin, axis, angle) for p, fr in self.feature_profiles(f)]
+        tool = tools[0]
+        for other in tools[1:]:
+            boolean(tool, other, JOIN)
+            remove(other)
+        return "revolve %.1f deg; %s" % (math.degrees(angle), self.apply_operation(f, tool, g.get("operation", NEW_BODY)))
+
+    def body_inputs(self, f):
+        ents = (f.get("geometry") or {}).get("input_entities") or []
+        if any(e["type"] != "BRepBody" for e in ents):
+            raise Unsupported("inputs are %s, not bodies" % sorted({e["type"] for e in ents}))
+        names = [e["body"] for e in ents if e.get("body") in self.bodies]
+        if not names:
+            # Fusion no longer exposes inputs that a later step consumed.
+            g = f.get("geometry") or {}
+            names = [n for n in g.get("result_body_names", []) if n in self.bodies][:1]
+            if not names and self.latest():
+                names = [self.latest()]
+            if not names:
+                raise Unsupported("input bodies not present in the replay")
+            self.guess("input body %s inferred" % names[0])
+        return names
+
+    def MoveFeature(self, f):
+        g = f.get("geometry") or {}
+        if not g.get("transform"):
+            raise Unsupported("move transform not recorded")
+        m = fusion_matrix(g["transform"])
+        names = self.body_inputs(f)
+        if any(e["type"] == "BRepFace" for e in g.get("input_entities") or []):
+            raise Unsupported("moves faces (direct edit), not bodies")
+        for n in names:
+            obj = self.bodies[n]
+            obj.data.transform(m)
+            self.touch(n)
+        return "move %s" % ", ".join(names)
+
+    def MirrorFeature(self, f):
+        g = f.get("geometry") or {}
+        pl = g.get("mirror_plane") or {}
+        if not (pl.get("origin") and pl.get("normal")):
+            raise Unsupported("mirror plane geometry not recorded")
+        o, n = Vector(pl["origin"]), Vector(pl["normal"]).normalized()
+        refl = Matrix.Identity(4)
+        r3 = Matrix.Identity(3) - 2 * Matrix([[n[i] * n[j] for j in range(3)] for i in range(3)])
+        for i in range(3):
+            for j in range(3):
+                refl[i][j] = r3[i][j]
+        refl = Matrix.Translation(o) @ refl @ Matrix.Translation(-o)
+        made = []
+        for k, n_ in enumerate(self.body_inputs(f)):
+            src = self.bodies[n_]
+            obj = link(bpy.data.objects.new("m", src.data.copy()))
+            obj.data.transform(refl)
+            obj.data.flip_normals()
+            name = self.new_name(f, k)
+            self.store(name, obj)
+            made.append(name)
+        if g.get("operation") == JOIN:
+            raise Unsupported("mirror with join")
+        return "mirror %s" % ", ".join(made)
+
+    def CopyPasteBody(self, f):
+        g = f.get("geometry") or {}
+        src = [n for n in g.get("source_bodies", []) if n in self.bodies]
+        if not src:
+            raise Unsupported("copied body not identified")
+        made = []
+        for k, n in enumerate(src):
+            obj = link(bpy.data.objects.new("c", self.bodies[n].data.copy()))
+            name = self.new_name(f, k)
+            self.store(name, obj)
+            made.append(name)
+        return "copy %s -> %s" % (", ".join(src), ", ".join(made))
+
+    def CombineFeature(self, f):
+        g = f.get("geometry") or {}
+        t = g.get("target_body")
+        tools = [n for n in g.get("tool_bodies", []) if n in self.bodies]
+        if t not in self.bodies:
+            owners = [face.get("body") for face in g.get("faces") or [] if face.get("body") in self.bodies]
+            t = owners[0] if owners else self.latest(final_only=True)
+            if t:
+                self.guess("target %s inferred" % t)
+        if t and not tools:
+            # Tools a combine consumed no longer exist at the end of the
+            # timeline; the replay's bodies that never reach the final model
+            # are the candidates.
+            tools = [n for n in self.touched if n in self.bodies and n != t and n not in self.final_names
+                     and overlaps(self.bodies[t], self.bodies[n])]
+            if tools:
+                self.guess("tools %s inferred" % ", ".join(tools))
+        if t not in self.bodies or not tools:
+            raise Unsupported("combine bodies not present in the replay")
+        op = g.get("operation", JOIN)
+        if op not in (JOIN, CUT, INTERSECT):
+            raise Unsupported("combine operation %s" % op)
+        for n in tools:
+            boolean(self.bodies[t], self.bodies[n], op)
+            clean(self.bodies[t])
+        self.touch(t)
+        if not g.get("keep_tool_bodies"):
+            for n in tools:
+                remove(self.bodies.pop(n))
+        return "combine %s %s %s" % (t, OP_NAMES[op], ", ".join(tools))
+
+    def no_geometry(self, f):
+        return "no geometry change"
+
+    ConstructionPlane = ConstructionAxis = ConstructionPoint = no_geometry
+    Joint = AsBuiltJoint = Snapshot = TimelineGroup = MotionLink = Occurrence = no_geometry
+
+    def snapshot(self, name, obj):
+        """Triangle mesh of one body after a step, deduplicated across steps."""
+        bm = bm_of(obj)
+        bmesh.ops.triangulate(bm, faces=bm.faces)
+        vs = [[round(c, 4) for c in v.co] for v in bm.verts]
+        bm.verts.index_update()
+        ts = [[v.index for v in f.verts] for f in bm.faces]
+        bm.free()
+        key = json.dumps([vs, ts])
+        mid = self.mesh_keys.get(key)
+        if not mid:
+            mid = "replay-%d" % (len(self.meshes) + 1)
+            self.mesh_keys[key] = mid
+            self.meshes[mid] = {"vertices": vs, "triangles": ts}
+        return {"body": name, "mesh": mid}
+
+    def run(self):
+        steps = []
+        for f in self.features:
+            kind = f.get("kind") or ""
+            entry = {"index": f["index"], "name": f.get("name", ""), "kind": kind}
+            if f.get("suppressed"):
+                entry.update(status="skipped", detail="suppressed in Fusion")
+            else:
+                handler = getattr(self, kind, None)
+                if handler is None:
+                    entry.update(status="unsupported", detail="no Blender translation for %s yet" % kind)
+                else:
+                    self.guesses = []
+                    try:
+                        entry.update(status="done", detail=handler(f))
+                        if self.guesses:
+                            entry.update(status="inferred", inferred=list(self.guesses))
+                    except Unsupported as e:
+                        entry.update(status="unsupported", detail=str(e))
+                    except Exception as e:  # keep going; report honestly
+                        entry.update(status="error", detail="%s: %s" % (type(e).__name__, e))
+            entry["bodies"] = {n: round(volume(o), 3) for n, o in sorted(self.bodies.items())}
+            entry["state"] = [self.snapshot(n, o) for n, o in sorted(self.bodies.items())]
+            steps.append(entry)
+        return steps
+
+
+def fusion_body_volume(mesh):
+    vs, ts = mesh["vertices"], mesh["triangles"]
+    total = 0.0
+    for a, b, c in ts:
+        total += Vector(vs[a]).dot(Vector(vs[b]).cross(Vector(vs[c]))) / 6.0
+    return abs(total)
+
+
+def surface_distance(mesh, obj, samples=4000):
+    """Mean and max distance (mm) from points on the Fusion mesh to the replay."""
+    bm = bm_of(obj)
+    tree = BVHTree.FromBMesh(bm)
+    bm.free()
+    vs, ts = mesh["vertices"], mesh["triangles"]
+    if not ts:
+        return None
+    step = max(1, len(ts) // samples)
+    ds = []
+    for a, b, c in ts[::step]:
+        p = (Vector(vs[a]) + Vector(vs[b]) + Vector(vs[c])) / 3
+        hit = tree.find_nearest(p)
+        if hit[0] is not None:
+            ds.append(hit[3])
+    return {"mean_mm": round(sum(ds) / len(ds), 4), "max_mm": round(max(ds), 4)} if ds else None
+
+
+def compare_final(extract, bodies):
+    meshes = extract.get("meshes", {})
+    out = []
+    for b in extract.get("final_bodies") or []:
+        mesh = meshes.get(b["mesh"])
+        if not mesh:
+            continue
+        row = {"body": b["body"], "component": b.get("component"), "fusion_volume": round(fusion_body_volume(mesh), 3)}
+        obj = bodies.get(b["body"])
+        if obj is None:
+            row["status"] = "missing in replay"
+        else:
+            rv = volume(obj)
+            row["replay_volume"] = round(rv, 3)
+            row["volume_error"] = round(abs(rv - row["fusion_volume"]) / max(row["fusion_volume"], 1e-9), 5)
+            row["distance"] = surface_distance(mesh, obj)
+            ok = row["volume_error"] < 0.01 and row["distance"] and row["distance"]["max_mm"] < 0.05 * max(1.0, math.sqrt(sum(
+                (x - y) ** 2 for x, y in zip(*bbox(obj)))) / 10)
+            row["status"] = "match" if ok else "differs"
+        out.append(row)
+    extra = sorted(set(bodies) - {b["body"] for b in extract.get("final_bodies") or []})
+    return out, extra
+
+
+def compare_checkpoints(steps, checkpoint_extract):
+    """Total body volume after a step vs. a Fusion geometry checkpoint of the
+    same file (an older extract made with intermediate geometry enabled)."""
+    meshes = checkpoint_extract.get("meshes", {})
+    by_index = {s["index"]: s for s in steps}
+    out = []
+    for f in checkpoint_extract.get("features", []):
+        if not f.get("state") or f["index"] not in by_index:
+            continue
+        fv = sum(fusion_body_volume(meshes[m]) for m in f["state"] if m in meshes)
+        rv = sum(by_index[f["index"]]["bodies"].values())
+        out.append({"index": f["index"], "name": f.get("name"), "fusion_bodies": len(f["state"]),
+                    "replay_bodies": len(by_index[f["index"]]["bodies"]), "fusion_volume": round(fv, 3),
+                    "replay_volume": round(rv, 3), "volume_error": round(abs(rv - fv) / max(fv, 1e-9), 5)})
+    return out
+
+
+def main():
+    argv = sys.argv[sys.argv.index("--") + 1:]
+    src, out_dir = argv[0], argv[1]
+    checkpoint_src = argv[2] if len(argv) > 2 else None
+    os.makedirs(out_dir, exist_ok=True)
+    extract = json.load(open(src))
+    clear_scene()
+    rp = Replay(extract)
+    steps = rp.run()
+    final, extra = compare_final(extract, rp.bodies)
+    counts = {}
+    for s in steps:
+        counts[s["status"]] = counts.get(s["status"], 0) + 1
+    report = {"source": extract.get("source", {}).get("file"), "steps": steps, "status_counts": counts,
+              "final_comparison": final, "replay_only_bodies": extra,
+              "checkpoint_comparison": compare_checkpoints(steps, json.load(open(checkpoint_src))) if checkpoint_src else None,
+              "note": "Blender executed each 'done' step; Fusion meshes were used only for the final comparison."}
+    json.dump(report, open(os.path.join(out_dir, "replay.json"), "w"), indent=1)
+    # Per-step Blender geometry, for step images and step-by-step playback.
+    json.dump({"format": "excadmple-replay-states", "version": 1, "units": "mm", "meshes": rp.meshes,
+               "steps": [{"index": s["index"], "status": s["status"], "state": s["state"]} for s in steps]},
+              open(os.path.join(out_dir, "replay_states.json"), "w"))
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out_dir, "replay.blend"))
+    print("REPLAY", json.dumps(counts), "final:", [(r["body"], r.get("status"), r.get("volume_error")) for r in final])
+
+
+if __name__ == "__main__":
+    main()
