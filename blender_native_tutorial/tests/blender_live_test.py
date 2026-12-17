@@ -25,6 +25,9 @@ with tempfile.TemporaryDirectory() as temp:
     cut=lesson['steps'][1]['frames']
     assert len(cut[-1]['faces'])==len(cut[0]['faces'])+4
     assert any(abs(v[1]-.75)<2e-3 for v in cut[-1]['vertices']) and not any(abs(v[1]-.75)<2e-3 for v in cut[0]['vertices'])
+    # Dense meshes get fewer frames (the 50 MB limit); small ones keep all 15.
+    from native_tutorial.tutorial.compiler.native_compiler import sample_count
+    assert sample_count(8)==15 and sample_count(266)==15 and sample_count(1100)==3 and sample_count(500)==8
     del lesson['steps'][:2]          # the original six follow unchanged
     for step in lesson['steps']:
         assert step['provenance']=='native-bpy.ops'

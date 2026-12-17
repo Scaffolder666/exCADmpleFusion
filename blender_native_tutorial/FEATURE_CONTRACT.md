@@ -1191,3 +1191,39 @@ Desktop checks remaining:
 Known limitations:
 - Saving the .blend while a lesson is open stores the mm settings in the file.
 - The viewport grid follows the unit scale (finer lines).
+
+## Change report: Answer-key search in the Fusion replay; fewer frames on dense meshes (2026-12-17)
+
+Request (user): the two parts of fusion.f3d that were given whole (Body2 housing, Body17 revolved part) must be built too ("对啊，这两个肯定也要改"); approved plan: fix them in code now, an AI-candidate step for V8 later ("可以可以可以。").
+
+Target feature IDs:
+- F04 generation (Fusion converter, `tools/f3d_replay/`): when Fusion's record is missing or impossible, the replay tries candidates and keeps the one whose end result matches Fusion's final bodies.
+- F10 compiler: a step keeps all 15 frames up to 4000 vertices in total (`SAMPLE_VERTEX_BUDGET`), fewer beyond (never under 3), so long lessons on dense parts stay under the player's 50 MB limit. Each frame is still a real `bpy.ops` result.
+
+What the search does (`replay.py`):
+- An unknown choice raises `Ambiguous` with options: revolve axis (sketch x/y axes through the frame origin, straight profile edges) when the recorded axis is not in the profile plane; offset faces (smooth surface regions of the body, largest first) when Fusion did not record which faces.
+- Each option is played to the end of the timeline and scored against Fusion's final bodies (relative volume and box error per body, 2 per missing body, 0.1 per extra one). The best is kept only if it beats leaving the step out; the step is then "inferred" and the report lists every try (`searches`). Total time is capped at 300 s; later choices are skipped as before.
+- The lesson converter follows the choice: an offset of a revolved part's end moves that edge of the revolve profile (`offset_revolve_end`), so the taught Spin makes the offset shape.
+
+Protected neighboring features:
+- Exports without Fusion's final bodies (older exports): no search; seven older exports replay exactly as before.
+- Learner autonomy, player, turns, teaching prompt: unchanged. The STEP generation prompt is unchanged (no teaching rule changed).
+- Meshes up to 266 vertices (Phone Stand and the STEP lessons' typical parts) keep 15 frames; first and last frames are the same as before.
+
+Files changed:
+- `tools/f3d_replay/replay.py`, `tools/f3d_replay/to_lesson.py`, `src/native_tutorial/tutorial/compiler/native_compiler.py`, `tests/f3d_replay_search_blender.py` (new), `tests/blender_live_test.py` (frame budget check).
+
+Regression tests run / outcomes:
+- `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py`: 307 passed, 9 skipped, 5 failed (the same pre-existing failures).
+- Blender: `f3d_replay_search_blender.py` SEARCH-OK (synthetic wrong axis + unrecorded offset: Z axis and the top face chosen, final shape matched); `f3d_replay_faces_blender.py` FACES-OK; frame budget check OK, Phone Stand all 15 frames. (`blender_live_test.py` already failed before this change: it expects 8 Phone Stand steps, the lesson has 9.)
+- fusion.f3d replay: all 11 bodies match Fusion (Body2 volume error 1e-5, Body17 0.0012); 50 done, 10 inferred, 0 unsupported; about 25 s.
+- Lesson: 267 steps (was 127), no given parts. Compiled with the player's compiler and compared with Fusion: Body2 volume 44.63 vs 44.73 (0.24 %), every Fusion surface point within 0.17 mm of the lesson; Body17 within 0.07 mm. Compiled file 40 MB (91 MB with 15 frames everywhere); the same shapes as with 15 frames except round-off on 4–6 seam vertices of two exact Booleans.
+- GUI playthrough (fusion lesson, 267 steps, Xvfb): PASS, stops 2 (first-visit tool stops), tips 2, turns 50, 1647 s; Body2 is now taught step by step (part 1 of 9, Spin and Merge by Distance turns shown). Before this change the player refused the lesson ("Compiled native lesson too large", 91 MB).
+
+Desktop checks remaining:
+- Smoothness of the shorter animations on dense parts (3–8 frames) on a real screen.
+
+Known limitations:
+- Body2 carries a paper-thin loose chip (5 vertices, up to 5.8 mm from Fusion's surface) where a Blender Boolean cutter grazes the plate's arc; volume is unaffected.
+- The search only knows revolve axes and offset faces; other missing references still fall back as before. Each try replays the rest of the timeline, so large models (V8) may hit the 300 s cap.
+- The 50 MB limit still applies; a much longer lesson on dense parts could exceed it.

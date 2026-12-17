@@ -15,8 +15,10 @@ Writes out_dir/replay.json (per-step status and measurements, final
 comparison), out_dir/replay_states.json (each step's body meshes, as Blender
 produced them) and out_dir/replay.blend.
 """
+import copy
 import json
 import math
+import time
 import os
 import sys
 
@@ -32,6 +34,72 @@ OP_NAMES = {JOIN: "join", CUT: "cut", INTERSECT: "intersect", NEW_BODY: "new bod
 
 class Unsupported(Exception):
     pass
+
+
+SEARCH_BUDGET_S = 300.0     # all answer-key searches of one replay together
+
+
+class Ambiguous(Exception):
+    """Fusion did not record (or recorded wrongly) something the step needs,
+    but a few candidates are possible. Replay.search tries each one, plays the
+    rest of the timeline and keeps the one whose final bodies match Fusion's
+    (the "answer key"). options: [(label, geometry override)]."""
+    def __init__(self, what, options):
+        Exception.__init__(self, what)
+        self.what, self.options = what, options
+
+
+def surface_regions(obj, name, top=8, bend=20.0):
+    """The body's smooth surfaces (neighbouring mesh faces bending less than
+    `bend` degrees join one region), largest first, as recorded-face dicts
+    for match_faces: candidates when Fusion did not record which faces moved.
+    A flat end, a cone end and a faceted round side each become one region."""
+    bm = bm_of(obj)
+    bm.faces.ensure_lookup_table()
+    lim = math.cos(math.radians(bend))
+    seen, regions = set(), []
+    for start in bm.faces:
+        if start.index in seen:
+            continue
+        seen.add(start.index)
+        stack, faces = [start], []
+        while stack:
+            face = stack.pop()
+            faces.append(face)
+            for e in face.edges:
+                for nb in e.link_faces:
+                    if nb.index not in seen and nb.normal.dot(face.normal) > lim:
+                        seen.add(nb.index)
+                        stack.append(nb)
+        area = sum(f.calc_area() for f in faces)
+        pts = [v.co.copy() for f in faces for v in f.verts]
+        regions.append({"body": name, "geometry_type": "Mesh",
+                        "centers": [list(f.calc_center_median()) for f in faces],
+                        "origin": list(sum(pts, Vector()) / len(pts)), "area_mm2": round(area, 1)})
+    bm.free()
+    return sorted(regions, key=lambda r: -r["area_mm2"])[:top]
+
+
+def axis_candidates(profiles):
+    """Lines a revolve could turn around: the sketch's own axes through its
+    origin and every straight edge of the profiles (all in the profile plane)."""
+    out = []
+    def add(o, d, label):
+        d = d.normalized()
+        for o2, d2, _ in out:
+            if abs(abs(d.dot(d2)) - 1) < 1e-6 and ((o - o2) - d2 * (o - o2).dot(d2)).length < 1e-3:
+                return
+        out.append((o, d, label))
+    for p, fr in profiles:
+        o = Vector(fr["origin"])
+        add(o, Vector(fr["x"]), "sketch x axis")
+        add(o, Vector(fr["y"]), "sketch y axis")
+        for loop in p.get("loops") or []:
+            for c in loop.get("curves") or []:
+                pts = c.get("points") or []
+                if c.get("type") == "Line3D" and len(pts) >= 2 and (Vector(pts[-1]) - Vector(pts[0])).length > 1e-6:
+                    add(Vector(pts[0]), Vector(pts[-1]) - Vector(pts[0]), "profile edge")
+    return out
 
 
 # ---------------------------------------------------------------- helpers
@@ -163,6 +231,10 @@ def edge_matches(e, face, size, turn, chamfer):
 
 def remove(obj):
     bpy.data.objects.remove(obj, do_unlink=True)
+
+
+def _r(v):
+    return "(" + ", ".join("%.1f" % x for x in v) + ")"
 
 
 def frame_matrix(frame):
@@ -299,6 +371,15 @@ def match_faces(bm, fc, tol=0.05):
             if all(abs((v.co - o).dot(n)) < tol and _in_box(v.co, box, tol) for v in face.verts):
                 out.append(face)
         return out
+    if kind == "Mesh" and fc.get("centers"):
+        # A candidate region found on the replay's own mesh (surface_regions).
+        want = [Vector(c) for c in fc["centers"]]
+        from mathutils.kdtree import KDTree
+        tree = KDTree(len(want))
+        for k, c in enumerate(want):
+            tree.insert(c, k)
+        tree.balance()
+        return [face for face in bm.faces if tree.find(face.calc_center_median())[2] < tol]
     if kind == "Cylinder" and fc.get("origin") and fc.get("direction") and fc.get("radius_mm"):
         o, a, r = Vector(fc["origin"]), Vector(fc["direction"]).normalized(), fc["radius_mm"]
         for face in bm.faces:
@@ -386,6 +467,8 @@ class Replay:
         self.touched = []           # body names, most recently created/changed last
         self.final_names = {b["body"] for b in extract.get("final_bodies") or []}
         self.guesses = []           # inferences made for the current step
+        self.search_log = []        # answer-key searches (Replay.search)
+        self.search_left_s = SEARCH_BUDGET_S
         # Length used for "through all" extents: twice the model's size.
         diag = 0.0
         for mesh in extract.get("meshes", {}).values():
@@ -579,7 +662,11 @@ class Replay:
             if abs(axis.normalized().dot(Vector(fr["normal"]).normalized())) > 1e-3:
                 # Face geometry is read at the end of the timeline, after any
                 # later moves; such an axis no longer lies in the profile plane.
-                raise Unsupported("recorded axis does not lie in the profile plane (moved later?)")
+                cands = axis_candidates(self.feature_profiles(f))
+                raise Ambiguous("revolve axis (recorded axis does not lie in the profile plane)",
+                                [("%s through %s along %s" % (lab, _r(o), _r(d)),
+                                  {"axis": {"origin": list(o), "direction": list(d), "chosen_by": "final shape"}})
+                                 for o, d, lab in cands])
         ext = g.get("extent") or {}
         angle = ext.get("angle_rad")
         if angle is None:
@@ -657,7 +744,15 @@ class Replay:
         if d is None:
             raise Unsupported("offset distance not recorded")
         if not faces:
-            raise Unsupported("offset faces not recorded")
+            names = [n for n in g.get("result_body_names") or [] if n in self.bodies]
+            if not names and self.latest():
+                names = [self.latest()]         # the body the previous steps worked on
+            if not names:
+                raise Unsupported("offset faces not recorded")
+            raise Ambiguous("offset faces (Fusion did not record which faces)",
+                            [("surface of %s, %.0f mm² around %s" % (fc["body"], fc["area_mm2"], _r(fc["origin"])),
+                              {"offset_faces": [fc]})
+                             for n in names for fc in surface_regions(self.bodies[n], n)])
         moved, done = 0, []
         for name in sorted({fc.get("body") for fc in faces}):
             if name not in self.bodies:
@@ -908,9 +1003,103 @@ class Replay:
             self.meshes[mid] = {"vertices": vs, "triangles": ts}
         return {"body": name, "mesh": mid}
 
-    def run(self):
+    # ------------------------------------------------ answer-key search
+    SEARCH_STATE = ()       # extra attributes a subclass keeps per body (restored after each trial)
+
+    def save(self):
+        return {"extra": {k: copy.deepcopy(getattr(self, k)) for k in self.SEARCH_STATE if hasattr(self, k)},
+                "keys": set(self.__dict__),
+                "bodies": {n: (o.data.copy(), o.matrix_world.copy()) for n, o in self.bodies.items()},
+                "touched": list(self.touched), "counter": self.counter, "tools": dict(self.tools),
+                "profiles": dict(self.profiles), "sketch_frames": dict(self.sketch_frames)}
+
+    def load(self, snap):
+        for obj in list(bpy.context.scene.objects):
+            remove(obj)
+        self.bodies = {}
+        for n, (mesh, m) in snap["bodies"].items():
+            obj = link(bpy.data.objects.new(n, mesh.copy()))
+            obj.matrix_world = m
+            obj.name = n
+            self.bodies[n] = obj
+        self.touched, self.counter = list(snap["touched"]), snap["counter"]
+        self.tools, self.profiles = dict(snap["tools"]), dict(snap["profiles"])
+        self.sketch_frames = dict(snap["sketch_frames"])
+        for k in set(self.__dict__) - snap["keys"]:
+            delattr(self, k)        # e.g. a pattern's temporary apply_operation left by a failed trial
+        for k, v in snap["extra"].items():
+            setattr(self, k, copy.deepcopy(v))
+
+    def score(self):
+        """How far the replay's bodies are from Fusion's final bodies:
+        relative volume error plus bounding-box error, per body (0 = same)."""
+        meshes = self.x.get("meshes", {})
+        total = 0.0
+        for b in self.x.get("final_bodies") or []:
+            mesh = meshes.get(b["mesh"])
+            if not mesh:
+                continue
+            obj = self.bodies.get(b["body"])
+            if obj is None:
+                total += 2.0
+                continue
+            fv = fusion_body_volume(mesh)
+            total += min(1.0, abs(volume(obj) - fv) / max(fv, 1e-9))
+            vs = mesh["vertices"]
+            lo = [min(v[i] for v in vs) for i in range(3)]
+            hi = [max(v[i] for v in vs) for i in range(3)]
+            rb = bbox(obj) or [lo, hi]
+            size = max(1e-6, math.sqrt(sum((h - l) ** 2 for l, h in zip(lo, hi))))
+            total += min(1.0, sum(abs(a - c) + abs(b2 - d) for a, b2, c, d in zip(rb[0], rb[1], lo, hi)) / size)
+        total += 0.1 * len(set(self.bodies) - {b["body"] for b in self.x.get("final_bodies") or []})
+        return total
+
+    def trial(self, pos, f=None):
+        """Play the step (if given) and the rest of the timeline; the score."""
+        try:
+            if f is not None:
+                getattr(self, f["kind"])(f)
+            self.run(pos + 1, trial=True)
+            return self.score()
+        except Exception:
+            return float("inf")
+
+    def search(self, f, amb):
+        """Pick the candidate whose replay ends closest to Fusion's final
+        bodies; it must beat leaving the step out. Applied to f in place."""
+        pos = self.features.index(f)
+        snap = self.save()
+        t0 = time.monotonic()
+        base = self.trial(pos)
+        one = time.monotonic() - t0
+        self.search_left_s -= one
+        if one * len(amb.options) > self.search_left_s:
+            self.load(snap)
+            self.search_log.append({"index": f["index"], "what": amb.what, "skipped": "time budget",
+                                    "seconds_per_try": round(one, 1), "options": len(amb.options)})
+            raise Unsupported(amb.what + ": too slow to try the candidates")
+        tried = []
+        for label, ov in amb.options:
+            self.load(snap)
+            g = dict(f.get("geometry") or {}, **ov)
+            t0 = time.monotonic()
+            tried.append((self.trial(pos, dict(f, geometry=g)), label, ov))
+            self.search_left_s -= time.monotonic() - t0
+        self.load(snap)
+        tried.sort(key=lambda t: t[0])
+        self.search_log.append({"index": f["index"], "what": amb.what, "without_step": round(base, 5),
+                                "tried": [{"label": l, "score": round(sc, 5)} for sc, l, _ in tried]})
+        if not tried or not tried[0][0] < base - 1e-4:
+            raise Unsupported(amb.what + ": no candidate brought the result closer to Fusion's final shape")
+        sc, label, ov = tried[0]
+        f.setdefault("geometry", {}).update(ov)
+        detail = getattr(self, f["kind"])(f)
+        self.guess("%s: %s (closest to Fusion's final shape, score %.4f; without it %.4f)" % (amb.what, label, sc, base))
+        return detail
+
+    def run(self, start=0, trial=False):
         steps = []
-        for f in self.features:
+        for f in self.features[start:]:
             kind = f.get("kind") or ""
             entry = {"index": f["index"], "name": f.get("name", ""), "kind": kind}
             if f.get("suppressed"):
@@ -922,13 +1111,21 @@ class Replay:
                 else:
                     self.guesses = []
                     try:
-                        entry.update(status="done", detail=handler(f))
+                        try:
+                            detail = handler(f)
+                        except Ambiguous as amb:
+                            if trial:
+                                raise Unsupported(amb.what)
+                            detail = self.search(f, amb)
+                        entry.update(status="done", detail=detail)
                         if self.guesses:
                             entry.update(status="inferred", inferred=list(self.guesses))
                     except Unsupported as e:
                         entry.update(status="unsupported", detail=str(e))
                     except Exception as e:  # keep going; report honestly
                         entry.update(status="error", detail="%s: %s" % (type(e).__name__, e))
+            if trial:
+                continue
             entry["bodies"] = {n: round(volume(o), 3) for n, o in sorted(self.bodies.items())}
             entry["state"] = [self.snapshot(n, o) for n, o in sorted(self.bodies.items())]
             steps.append(entry)
@@ -1051,7 +1248,7 @@ def main():
     for s in steps:
         counts[s["status"]] = counts.get(s["status"], 0) + 1
     report = {"source": extract.get("source", {}).get("file"), "steps": steps, "status_counts": counts,
-              "final_comparison": final, "replay_only_bodies": extra,
+              "final_comparison": final, "replay_only_bodies": extra, "searches": rp.search_log,
               "checkpoint_comparison": compare_checkpoints(steps, json.load(open(checkpoint_src))) if checkpoint_src else None,
               "note": "Blender executed each 'done' step; Fusion meshes were used only for the final comparison."}
     json.dump(report, open(os.path.join(out_dir, "replay.json"), "w"), indent=1)

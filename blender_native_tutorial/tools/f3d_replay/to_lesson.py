@@ -75,6 +75,74 @@ def ordered_curves(loop):
     return out
 
 
+def offset_revolve_end(shape, centers, d, tol_share=0.03):
+    """A revolve's surface swept by one straight profile edge, moved outward by
+    d (Fusion Offset Faces): the same as moving that edge by d in the profile
+    plane and stretching its neighbours to meet it. Returns a new shape, or
+    None when the region is not swept by one straight edge."""
+    o, u = Vector(shape["origin"]), Vector(shape["axis"]).normalized()
+    outer = next((l for l in shape["loops"] if l["outer"]), None)
+    if not outer:
+        return None
+    pts = [p for _, ps in outer["curves"] for p in ps]
+    radial = next(((p - o) - u * (p - o).dot(u) for p in pts if ((p - o) - u * (p - o).dot(u)).length > 1e-6), None)
+    if radial is None:
+        return None
+    ey = radial.normalized()
+
+    def ar(p):                       # (along the axis, from the axis): the profile's own 2D coordinates
+        rel = Vector(p) - o
+        a = rel.dot(u)
+        return Vector((a, (rel - u * a).length))
+
+    cs = [ar(c) for c in centers]
+    size = max(1e-6, max((ar(p) - ar(q)).length for p in pts for q in pts))
+    best, err = None, float("inf")
+    for k, (t, ps) in enumerate(outer["curves"]):
+        if t != "Line3D":
+            continue
+        a, b = ar(ps[0]), ar(ps[-1])
+        ab = b - a
+        e = 0.0
+        for c in cs:
+            h = max(0.0, min(1.0, (c - a).dot(ab) / max(ab.length_squared, 1e-12)))
+            e += (a + ab * h - c).length
+        e /= len(cs)
+        if e < err:
+            best, err = k, e
+    if best is None or err > tol_share * size:
+        return None
+    curves = [(t, [ar(p) for p in ps]) for t, ps in outer["curves"]]
+    t, (a, b) = curves[best][0], (curves[best][1][0], curves[best][1][-1])
+    mid = sum((p for _, ps in curves for p in ps), Vector((0, 0))) / sum(len(ps) for _, ps in curves)
+    n = Vector((-(b - a).y, (b - a).x)).normalized()
+    if n.dot((a + b) / 2 - mid) < 0:
+        n = -n
+    a2, b2 = a + n * d, b + n * d
+
+    def meet(p_fixed, p_shared, q):
+        """Where the neighbour line (p_fixed -> p_shared) meets the moved edge line through q."""
+        v, w = p_shared - p_fixed, b2 - a2
+        den = v.x * w.y - v.y * w.x
+        if abs(den) < 1e-12:
+            return p_shared + n * d
+        s_ = ((q - p_fixed).x * w.y - (q - p_fixed).y * w.x) / den
+        return p_fixed + v * s_
+
+    m = len(curves)
+    prev, nxt = curves[(best - 1) % m], curves[(best + 1) % m]
+    if prev[0] == "Line3D":
+        a2 = meet(prev[1][0], prev[1][-1], a2)
+    if nxt[0] == "Line3D":
+        b2 = meet(nxt[1][-1], nxt[1][0], a2)
+    prev[1][-1], nxt[1][0] = a2, b2
+    curves[best] = (t, [a2, b2])
+    back = lambda q: o + u * q.x + ey * q.y
+    new_outer = {"outer": True, "curves": [(t_, [back(q) for q in ps]) for t_, ps in curves]}
+    out = dict(shape, loops=[new_outer] + [l for l in shape["loops"] if l is not outer])
+    return out
+
+
 def shape_loops(profile):
     loops = []
     for lp in profile["loops"]:
@@ -185,6 +253,7 @@ def xf_entries(entries, m, mirror=False):
 
 class Recorder(R.Replay):
     """replay.Replay that also keeps each body's recipe."""
+    SEARCH_STATE = ("rec", "missing", "tool_rec", "pending", "_pattern")
 
     def __init__(self, extract):
         super().__init__(extract)
@@ -243,6 +312,22 @@ class Recorder(R.Replay):
             return super().RevolveFeature(f)
         finally:
             self.pending = None
+
+    def OffsetFacesFeature(self, f):
+        result = super().OffsetFacesFeature(f)
+        g = f.get("geometry") or {}
+        for fc in g.get("offset_faces") or []:
+            name = fc.get("body")
+            entries = self.rec.get(name) or []
+            done = False
+            if fc.get("centers") and len(entries) == 1 and entries[0]["shape"].get("kind") == "revolve":
+                moved = offset_revolve_end(entries[0]["shape"], fc["centers"], g["distance_mm"])
+                if moved is not None:
+                    self.rec[name] = [dict(entries[0], shape=moved)]
+                    done = True
+            if not done:
+                self.miss(name, "offset faces of %s" % f.get("name", ""))
+        return result
 
     def apply_operation(self, f, tool, operation):
         before = dict((n, o) for n, o in self.bodies.items())

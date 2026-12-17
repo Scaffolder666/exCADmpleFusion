@@ -20,6 +20,15 @@ from ..engine import read_spec, COMPILED_FORMAT, is_legacy_step, catalog_tools
 from ..content.phone_stand.starter import practice_mesh, REAR_Y
 
 SAMPLES=15
+# Every frame stores the whole mesh, so a long lesson on a dense part (a
+# Fusion replay: 126 steps of ~1000 vertices) outgrows the player's 50 MB
+# limit. A step keeps all 15 frames up to this many vertices in total and
+# fewer, never under 3, beyond it; small meshes are unchanged.
+SAMPLE_VERTEX_BUDGET=4000
+
+
+def sample_count(vertices):
+    return max(3,min(SAMPLES,SAMPLE_VERTEX_BUDGET//max(1,int(vertices))))
 
 
 def _enter_edit(obj):
@@ -339,13 +348,14 @@ def _make_base(base=None):
     return obj
 
 
-def _native_step(obj, step, frames_count=SAMPLES):
+def _native_step(obj, step, frames_count=None):
     """Compile all frames by applying the specified builtin to the same
     pre-operation mesh, then apply it once at full strength to advance the
     author's source state. Each sample is a real bpy.ops execution.
     """
     _exit_edit(obj)
     previous=obj.data.copy()
+    if frames_count is None:frames_count=sample_count(len(previous.vertices))
     result=[]
     for sample in range(frames_count):
         _exit_edit(obj)
