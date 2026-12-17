@@ -175,7 +175,10 @@ function entityGeometry(e) {
   const body = safe(() => e.body.name, null); if (body) out.body = body;
   if (type === "BRepBody") out.body = out.name;
   const ti = safe(() => e.timelineObject.index, null); if (ti !== null) out.timeline_index = ti;
-  const g: any = safe(() => e.geometry, null) || safe(() => e.worldGeometry, null);
+  // Sketch entities: worldGeometry is in model space, geometry in sketch space.
+  const world: any = safe(() => e.worldGeometry, null);
+  const g: any = world || safe(() => e.geometry, null);
+  if (world) out.world = true;
   if (g) {
     const gt = String(safe(() => g.objectType, "")).split("::").pop(); out.geometry_type = gt;
     const origin = point(safe(() => g.origin, null)); if (origin) out.origin = origin;
