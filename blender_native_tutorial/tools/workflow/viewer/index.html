@@ -241,7 +241,7 @@ function init3d(){if(!window.THREE)return;const el=$('stage');
   const ro=new ResizeObserver(()=>{const w=el.clientWidth,h=el.clientHeight;R.setSize(w,h,false);C.aspect=w/h;C.updateProjectionMatrix()});ro.observe(el)}
 function fit(){if(!CT)return;const {c,r}=bounds(M);CT.target.copy(c);C.position.set(c.x+r*1.9,c.y-r*2.6,c.z+r*1.7);C.near=r/50;C.far=r*40;C.updateProjectionMatrix()}
 function frameAt(i,p){const o=M.operations[i],a=(M.anim&&M.anim[o.id])||[];const k=Math.floor(p*(a.length+1));return k<a.length?{mesh:a[k],key:o.id+':'+k}:{mesh:M.frames[o.id],key:o.id+':f'}}
-function showFrame(i,p){if(!S||M.native&&!M.provenance.geometry_available)return;const f=M.native?{mesh:M.reference,key:'final'}:frameAt(i,p),key=M.id+f.key+(!M.native&&$('ghost').checked?'g':'');if(shown===key)return;shown=key;
+function showFrame(i,p){if(!S||M.native&&!M.provenance.geometry_available)return;const f=M.native&&!(M.replay&&partSel<0)?{mesh:M.reference,key:'final'}:frameAt(i,p),key=M.id+f.key+(!M.native&&$('ghost').checked?'g':'');if(shown===key)return;shown=key;
   if(obj)S.remove(obj);obj=group(f.mesh,false);S.add(obj);
   // A selected group of identical parts: the rest turns see-through so parts
   // inside a casing stay visible, and the selection is drawn solid on top.
@@ -266,6 +266,8 @@ function natSel(i0,i1){const P=M.parts;if(!P)return [];const want=[],comps=new S
   const s=[];for(const m of hit)for(let k=0;k<m.count;k++)s.push(m.start+k);
   s.guessed=!want.length;return s}
 function natThumb(i0,i1,w,h){const key=M.id+'n'+i0+'-'+i1+'-'+w;if(thumbs[key])return thumbs[key];if(!window.THREE||!M.reference?.t?.length)return '';
+  // With the Blender replay: the model as Blender left it after the range, the range's changes in red.
+  if(M.replay){const f=replayFrame(M.replay.rp,M.replay.states,i1,i0);return thumbs[key]=f.t.length?thumb(f,w,h):''}
   if(!natCache||natCache.m!==M){const ghostG=group({...M.reference,s:[]},false);ghostG.children.forEach(c=>{c.material=c.material.clone();c.material.transparent=true;c.material.opacity=.12;c.material.depthWrite=false});natCache={m:M,ghost:ghostG,solid:group({...M.reference,s:[]},false)}}
   if(!thumbR)thumbR=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});thumbR.setSize(w,h);
   const sel=natSel(i0,i1),sc=new THREE.Scene();lights(sc);const {c:mc,r:mr}=bounds(M);let c=mc,r=mr;
@@ -304,7 +306,7 @@ function setPlay(){$('play').innerHTML=playing?'<svg viewBox="0 0 24 24" fill="c
 /* ----- (b) video title + transcript ----- */
 function renderVideo(){const v=M.validation,best=v.runs.find(r=>r.solver===v.solver)||{};
   if(renderParts.model!==M){renderParts.model=M;partSel=-1;if(M.native&&M.reference)M.reference.s=[]}
-  if(M.native){$('vtitle').textContent=M.provenance.source;$('vsub').textContent=M.operations.length+' recorded Fusion operations';$('viewSourceNote').textContent=M.provenance.geometry_available?'Final source model · drag to orbit':'Final geometry unavailable';$('trans').innerHTML=M.operations.map((o,i)=>'<div class="tl" data-i="'+i+'"><span class="ts">'+String(i+1).padStart(3,'0')+'</span><span class="tx"><b>'+esc(o.source_name||o.operator)+'</b><br><small>'+esc(o.operator)+(o.component?' · '+esc(o.component):'')+'</small></span><span class="ic">'+ICON_NOTE+'</span></div>').join('');$('trans').querySelectorAll('.tl').forEach(e=>e.onclick=()=>seek(T[+e.dataset.i].start+.01,true));renderParts();return;}
+  if(M.native){$('vtitle').textContent=M.provenance.source;$('vsub').textContent=M.operations.length+' recorded Fusion operations';$('viewSourceNote').textContent=M.replay?'Blender result of the selected step · red = changed in this step · drag to orbit':M.provenance.geometry_available?'Final source model · drag to orbit':'Final geometry unavailable';$('trans').innerHTML=M.operations.map((o,i)=>'<div class="tl" data-i="'+i+'"><span class="ts">'+String(i+1).padStart(3,'0')+'</span><span class="tx"><b>'+esc(o.source_name||o.operator)+'</b><br><small>'+esc(o.operator)+(o.component?' · '+esc(o.component):'')+'</small></span><span class="ic">'+ICON_NOTE+'</span></div>').join('');$('trans').querySelectorAll('.tl').forEach(e=>e.onclick=()=>seek(T[+e.dataset.i].start+.01,true));renderParts();return;}
   $('viewSourceNote').textContent=M.native?(M.provenance.geometry_available?'Replay of captured Fusion timeline snapshots. Blender actions are not validated here.':'Fusion feature sequence only; this model has no captured mesh snapshots. Blender actions are not validated here.'):'The video replays the validated Blender operations (drag to orbit). Nothing here is filmed or AI-written.';
   $('vtitle').textContent=nameOf(M)+' | '+M.operations.length+(M.native?' Fusion timeline items':' Blender operations');
   const who=(M.content.generator||{}).name==='ai'?'chapters, turns and explanations organized by AI; the operations and how-to text are the rules\' ':'notes written by rules, no AI';
@@ -588,6 +590,33 @@ function meshForState(ids, library){
     for(const tri of m.triangles||[])t.push(+tri[0]+offset,+tri[1]+offset,+tri[2]+offset)}
   return {v,t,s:[]};
 }
+// Blender replay (tools/f3d_replay on blender-puree-ui): a headless Blender
+// service executes the Fusion timeline and returns every step's bodies.
+// Until it is deployed the URL is empty and the page works as before; a test
+// service can be given with ?replay=<url>.
+const REPLAY_URL=new URLSearchParams(location.search).get('replay')||window.EXCAMPLE_REPLAY_URL||'';
+let replayRunning=null;
+function replayStates(rp){return (rp?.states?.steps||[]).map(s=>Object.fromEntries((s.state||[]).map(x=>[x.body,x.mesh])))}
+// One step's Blender result; triangles of bodies changed since step `from` are marked.
+function replayFrame(rp,states,i,from){const st=states[i]||{},before=from>0?states[from-1]||{}:{},pool=rp.states.meshes,v=[],t=[],s=[];
+  for(const [body,id] of Object.entries(st)){const m=pool[id];if(!m)continue;const o=v.length/3,changed=before[body]!==id;
+    for(const p of m.vertices)v.push(+p[0],+p[1],+p[2]);
+    for(const tri of m.triangles){if(changed)s.push(t.length/3);t.push(tri[0]+o,tri[1]+o,tri[2]+o)}}
+  return {v,t,s}}
+async function runReplay(extract){
+  if(!REPLAY_URL||extract.replay||replayRunning||!extract.features?.some(f=>f.sketch_geometry))return;
+  // Only the final meshes are needed (for the comparison); the rest stays here.
+  const finals=new Set(extract.final_state||[]),meshes={};for(const id of finals)if(extract.meshes?.[id])meshes[id]=extract.meshes[id];
+  const body=JSON.stringify({...extract,meshes,authoring_edits:undefined,procedural_plan:undefined,replay:undefined});
+  replayRunning=extract;$('studioStatus').textContent='Blender replay: executing '+extract.features.length+' steps in Blender…';
+  try{let req={method:'POST',headers:{'Content-Type':'application/json'},body,signal:AbortSignal.timeout(660000)};
+    if(window.CompressionStream){const gz=await new Response(new Blob([body]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();req={...req,body:gz,headers:{...req.headers,'Content-Encoding':'gzip'}}}
+    const r=await fetch(REPLAY_URL.replace(/\/$/,'')+'/replay',req),out=await r.json();
+    if(!r.ok)throw Error(out.error||'HTTP '+r.status);
+    extract.replay={...out,service:REPLAY_URL,received_at:new Date().toISOString()};
+    if(currentHistoryExtract===extract){await rememberDraft(extract,activeCacheKey);historyAsNote(extract,extract.source?.file||'source.f3d')}
+  }catch(e){if(currentHistoryExtract===extract)$('studioStatus').textContent='Blender replay unavailable: '+e.message+' · '+$('studioStatus').textContent}
+  finally{replayRunning=null}}
 function historyAsNote(extract, filename){
   if(extract?.format!=='excadmple-extract'||!Array.isArray(extract.features)||!extract.features.length)
     throw new Error((extract?.source?.history_note?extract.source.history_note+' ':'')+'Fusion returned no real timeline features. No tutorial note was generated.');
@@ -598,6 +627,9 @@ function historyAsNote(extract, filename){
     extraction_status:f.extraction_error||f.unresolved||f.mesh_errors?.length?'partial':'extracted'}));
   const frames={};let carried=[];
   for(let i=0;i<extract.features.length;i++){const f=extract.features[i];if(f.state?.length)carried=f.state;frames[operations[i].id]=meshForState(f.state||[],pool)}
+  const rp=extract.replay,rpStates=rp?replayStates(rp):null,rpSteps=rp?.report?.steps||[];
+  // Blender results replace the (usually absent) Fusion snapshots, built on demand.
+  if(rp&&rpStates.length===operations.length)operations.forEach((o,i)=>{let c=null;Object.defineProperty(frames,o.id,{enumerable:true,get:()=>c||(c=replayFrame(rp,rpStates,i,i))})});
   let finalIds=extract.final_state?.length?extract.final_state:carried;
   // A real Fusion timeline can be available even when Automation cannot
   // tessellate its B-rep bodies. Keep the usable, source-traceable Note rather
@@ -614,12 +646,13 @@ function historyAsNote(extract, filename){
       const value=String(p.expression||(p.value??'value unavailable'));
       return `${p.name||'Parameter'}: ${value}${p.unit&&!value.trim().endsWith(p.unit)?' '+p.unit:''}`;
     });
-    const rawState=!!f.state?.length;
+    const rawState=!!f.state?.length,b=rpSteps[i];
+    const blender=b?(b.status==='done'?` Blender: ${b.detail}.`:b.status==='inferred'?` Blender: ${b.detail} (${(b.inferred||[]).join('; ')}).`:` Blender could not do this step: ${b.detail}.`):'';
     content.steps[o.id]={title:f.name||f.kind||`Fusion timeline item ${f.index+1}`,
-      how:`Fusion recorded ${f.kind||'an untyped timeline item'}${params.length?` with ${params.join('; ')}`:''}. ${rawState?'A mesh snapshot was captured at this timeline position.':'No exact result snapshot was captured for this operation.'}`,
+      how:`Fusion recorded ${f.kind||'an untyped timeline item'}${params.length?` with ${params.join('; ')}`:''}.${blender||(rawState?' A mesh snapshot was captured at this timeline position.':' No exact result snapshot was captured for this operation.')}`,
       tool:'Fusion timeline',tool_why:'Extracted from the source model using Autodesk Fusion Automation API.',
       tip:f.extraction_error||f.unresolved||f.inputs?.unresolved||'The source API data records the operation; it does not record the original designer’s intent.',
-      emphasis:f.extraction_error||f.unresolved||f.mesh_errors?.length?'key':undefined};
+      emphasis:f.extraction_error||f.unresolved||f.mesh_errors?.length||(b&&!['done','inferred'].includes(b.status))?'key':undefined};
   });
   if(extract.procedural_plan?.tasks?.length){
     content.generator={name:'ai'};
@@ -636,7 +669,9 @@ function historyAsNote(extract, filename){
     const rest=operations.filter(o=>!seen.has(o.id)).map(o=>o.id);
     if(rest.length)content.chapters.push({id:'pending-source',title:'Source operations awaiting translation',step_ids:rest,script:[]});
   }
-  const model={id:`native__${filename.toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,48)}`,title:`${filename} · Fusion history`,operations,content,frames,reference,parts,
+  const replayOk=!!(rp&&rpStates.length===operations.length);
+  const model={id:`native__${filename.toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,48)}${replayOk?'-r':''}`,title:`${filename} · Fusion history`,operations,content,frames,reference,parts,
+    replay:replayOk?{rp,states:rpStates}:null,
     validation:{grade:'Native Fusion history',solver:'source',runs:[],operations_hash:'',status:'source-history'},
     provenance:{source:sourceName,extraction:extract.source,component_tree:extract.component_tree||{},verified:geometryAvailable?'Fusion timeline order and available mesh snapshots':'Fusion timeline items and order; no mesh snapshots were captured',
       geometry_available:geometryAvailable,unresolved_count:extract.features.filter(f=>f.extraction_error||f.unresolved||f.mesh_errors?.length).length,
@@ -650,11 +685,14 @@ function historyAsNote(extract, filename){
   renderReadiness('Model readiness',geometryAvailable?'History + geometry available':'History outline available',[
     {label:'1 · Extract source history',value:operations.length+' timeline items · '+componentCount+' components · '+parameterCount+' parameters',state:'pass'},
     {label:'2 · Organize tutorial',value:content.chapters.length+' rule-based chapters · '+content.follow_units.length+' step groups',state:'warn'},
-    {label:'3 · Translate and validate',value:'Blender not translated or validated',state:'pending'}
+    rp?{label:'3 · Blender replay',value:replaySummary(rp),state:rpSteps.every(x=>['done','inferred','skipped'].includes(x.status))?'pass':'warn'}
+      :{label:'3 · Translate and validate',value:REPLAY_URL?(replayRunning?'Blender replay running…':'Blender replay pending'):'Blender not translated or validated',state:'pending'}
   ],geometryAvailable?checkpointCount+' source geometry checkpoints available.':'No geometry checkpoints captured. The outline is usable, but this is not a validated Blender tutorial.', 'warn');
   $('studioStatus').textContent=`Note generated from ${operations.length} source Fusion timeline items. ${geometryAvailable?`${extract.source?.geometry_checkpoint_count||0} geometry checkpoints are available.`:'Fusion did not provide mesh snapshots; the note contains the real recorded feature sequence only.'} ${extract.features.filter(f=>f.extraction_error).length} item-level extraction exceptions; ${model.provenance.unresolved_references_count} feature references are unresolved or partial. No Blender operation has been validated.${extract.source?.history_note?' '+extract.source.history_note:''}${extract.source?.intermediate_geometry_note?' '+extract.source.intermediate_geometry_note:''}`;
+  if(rp)$('studioStatus').textContent+=' Blender replay: '+replaySummary(rp)+'.';
   $('studioDetails').hidden=false;
-  $('studioReport').textContent=JSON.stringify({source:extract.source,component_tree:extract.component_tree,timeline_items:operations.length,
+  setTimeout(()=>runReplay(extract),0);
+  $('studioReport').textContent=JSON.stringify({blender_replay:rp?{summary:replaySummary(rp),final_comparison:rp.report.final_comparison}:null,source:extract.source,component_tree:extract.component_tree,timeline_items:operations.length,
     unique_mesh_snapshots:Object.keys(pool).length,final_body_meshes:finalIds.length,geometry_available:geometryAvailable,
     geometry_checkpoint_count:extract.source?.geometry_checkpoint_count||0,unresolved_items:unresolved,
     extraction_errors:extract.features.filter(f=>f.extraction_error).length,
@@ -666,6 +704,8 @@ function historyAsNote(extract, filename){
     status:'Native history note only. Blender translation/execution has not been validated.'},null,2);
 }
 
+function replaySummary(rp){const c=rp.report.status_counts||{},f=rp.report.final_comparison||[];
+  return `${(c.done||0)+(c.inferred||0)} of ${rp.report.steps.length} steps executed in Blender (${c.inferred||0} with inferred bodies, ${(c.unsupported||0)+(c.error||0)} not translated); final bodies matching Fusion ${f.filter(x=>x.status==='match').length} of ${f.length}`}
 async function translateSourceDraft(){
   if(!currentHistoryExtract||studioBusy)return;
   const extract=currentHistoryExtract;
