@@ -24,6 +24,8 @@ test('Fusion Automation script uses service API imports and typed mesh arrays', 
   // A hung Fusion call cannot be interrupted; a partial file is written as the walk goes.
   assert.match(fusionScript, /if \(i % 25 === 0 && i > 0\) writePartial\(i\)/);
   assert.match(fusionScript, /extraction_complete: stoppedAt === null/);
+  assert.match(fusionScript, /writePartial\(i\);\n\s*progress\("meshing checkpoint " \+ i\);\n\s*const state = meshSnapshot\(design, library, true\)/);
+  assert.match(fusionScript, /solidsOnly && safe\(\(\) => body\.isSolid, true\) === false/);
   assert.match(fusionScript, /\(entity as any\)\.parentComponent/);
   assert.match(fusionScript, /writeFileSync\("history\.extract\.json", JSON\.stringify\(data\)\)/);
   assert.doesNotMatch(fusionScript, /Design\.cast/);

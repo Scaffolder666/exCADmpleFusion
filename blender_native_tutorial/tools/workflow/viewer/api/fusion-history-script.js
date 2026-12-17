@@ -16,7 +16,7 @@ function point(p) {
 function safe(getter, fallback = null) {
   try { const value = getter(); return value === undefined ? fallback : value; } catch { return fallback; }
 }
-function meshSnapshot(design, library) {
+function meshSnapshot(design, library, solidsOnly = false) {
   const state = [], errors = [], root = design.rootComponent;
   const bodies = items(root.bRepBodies);
   for (const occurrence of items(root.allOccurrences)) {
@@ -24,6 +24,12 @@ function meshSnapshot(design, library) {
   }
   for (const body of bodies) {
     if (safe(() => body.isVisible, true) === false) continue;
+    // Fusion's mesher was observed to hang on an intermediate surface body;
+    // intermediate checkpoints therefore mesh solids only and say so.
+    if (solidsOnly && safe(() => body.isSolid, true) === false) {
+      errors.push({ component: safe(() => body.parentComponent.name, ""), body: safe(() => body.name, ""), error: "Surface body not meshed at an intermediate checkpoint." });
+      continue;
+    }
     try {
       const calculator = body.meshManager.createMeshCalculator();
       calculator.setQuality(adsk.fusion.TriangleMeshQualityOptions.NormalQualityTriangleMesh);
@@ -226,8 +232,9 @@ function run() {
           if (!/TimelineGroup|Snapshot|Joint|MotionLink|Occurrence|TimelineObject/i.test(record.kind)) record.unresolved = "No public Fusion API entity was exposed for " + record.kind + ".";
         }
         if (captureState) {
+          writePartial(i);
           progress("meshing checkpoint " + i);
-          const state = meshSnapshot(design, library);
+          const state = meshSnapshot(design, library, true);
           record.state = state.meshes;
           if (state.errors.length) record.mesh_errors = state.errors;
         }
