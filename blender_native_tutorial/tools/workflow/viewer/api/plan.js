@@ -43,6 +43,14 @@ Rules:
   missing or extra (faces_missing, faces_extra) and how much was left as a given detail (given_pct),
   and change the plan to reduce it.
 
+Examples of complete features (face ids are placeholders):
+{"name": "Turn the main body", "kind": "revolve", "op": "add", "axis_face": 12, "half_plane_face": 7, "why": "...", "evidence_faces": [12, 7, 3]}
+{"name": "Pad the plate", "kind": "extrude", "op": "add", "direction_face": 4, "from_face": 4, "to_face": 9, "why": "...", "evidence_faces": [4, 9]}
+{"name": "Pocket", "kind": "extrude", "op": "cut", "direction_face": 4, "from_face": 15, "to_face": 9, "within_faces": [15, 16, 17], "why": "...", "evidence_faces": [15, 16, 17]}
+{"name": "Bore", "kind": "cylinder", "op": "cut", "face": 21, "through": true, "why": "...", "evidence_faces": [21]}
+{"name": "Round the rim", "kind": "fillet", "faces": [30, 31], "why": "...", "evidence_faces": [30, 31]}
+A part whose faces are mostly cylinders, cones and tori sharing one axis is a turned part: start with revolve.
+
 Answer with JSON only:
 {"intent": "one sentence: the design logic", "features": [{"name": "...", "kind": "...", "op": "add",
  "why": "...", ..., "evidence_faces": [...]}], "not_covered": [{"faces": [...], "why": "..."}]}`;
@@ -85,12 +93,13 @@ module.exports = async (req, res) => {
   const request = { body: b.body, size_mm: b.size_mm || null, faces: b.faces, fusion_history: (b.history || []).slice(0, 80),
     previous_attempts: (b.previous || []).slice(-3) };
   try {
-    const model = process.env.GEMINI_PLAN_MODEL || process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+    // the page may ask for the stronger model; only these two are allowed
+    const model = ['gemini-2.5-flash', 'gemini-2.5-pro'].includes(b.model) ? b.model : (process.env.GEMINI_PLAN_MODEL || process.env.GEMINI_MODEL || 'gemini-2.5-flash');
     const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
       method: 'POST', headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
       body: JSON.stringify({ systemInstruction: { parts: [{ text: PROMPT }] }, contents: [{ role: 'user', parts: [{ text: JSON.stringify(request) }] }],
         generationConfig: { responseMimeType: 'application/json', temperature: 0.4 } }),
-      signal: AbortSignal.timeout(55000) });
+      signal: AbortSignal.timeout(58000) });
     if (!r.ok) return res.status(502).json({ error: 'Gemini HTTP ' + r.status });
     const data = await r.json();
     const plan = clean(JSON.parse(data.candidates[0].content.parts.map(p => p.text || '').join('')), b.faces.length);
