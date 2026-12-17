@@ -44,7 +44,9 @@ except ImportError:  # pragma: no cover
 
 FORMAT = "excadmple.native-ops.v1"
 SEGMENTS = 32    # straight pieces per full turn of an arc or circle
+SMALL_SEGMENTS, SMALL_RADIUS = 12, 5.0   # a round hole under 5 mm radius: 12 sides (at most 0.17 mm off)
 EPS = 0.001     # Blender units a Boolean operand reaches past its end faces
+TAUGHT = ("match", "close")    # replay statuses whose bodies are taught
 
 
 # ---------------------------------------------------------------- recipes
@@ -329,6 +331,35 @@ class Recorder(R.Replay):
                 self.miss(name, "offset faces of %s" % f.get("name", ""))
         return result
 
+    def use_plan(self, plan):
+        """A flange plan as recipe pieces: sheet regions are extrusions, a bend
+        is a quarter Spin of the sheet's end, the straight part an extrusion."""
+        shapes = []
+        for piece in plan:
+            if piece[0] == "extrude":
+                _, prof, frame, z0, z1 = piece
+                n = Vector(frame["normal"]).normalized()
+                sh = xf_shape({"kind": "extrude", "loops": shape_loops(prof), "vec": Vector()},
+                              Matrix.Translation(n * z0))
+                sh["vec"] = n * (z1 - z0)
+            else:
+                pts = piece[1]
+                loop = {"outer": True, "curves": [("Line3D", [pts[k], pts[(k + 1) % 4]]) for k in range(4)]}
+                if piece[0] == "bend":
+                    sh = {"kind": "revolve", "loops": [loop], "origin": piece[2], "axis": piece[3],
+                          "angle": math.pi / 2}
+                else:                 # the straight part, or the square a bend clears
+                    sh = {"kind": "extrude", "loops": [loop], "vec": piece[2]}
+            sh["feature"] = "flange"
+            shapes.append(sh)
+        self.pending = shapes
+
+    def FlangeFeature(self, f):
+        try:
+            return super().FlangeFeature(f)
+        finally:
+            self.pending = None
+
     def apply_operation(self, f, tool, operation):
         before = dict((n, o) for n, o in self.bodies.items())
         shapes = self.pending or []
@@ -611,7 +642,8 @@ class Writer:
                 n = normal if normal is not None else n
                 rot = Vector((0, 0, 1)).rotation_difference(n).to_euler()
                 self.add("mesh.primitive_circle_add",
-                         {"vertices": SEGMENTS, "radius": round((pts[0] - c).length * self.s, 5),
+                         {"vertices": SMALL_SEGMENTS if (pts[0] - c).length < SMALL_RADIUS else SEGMENTS,
+                          "radius": round((pts[0] - c).length * self.s, 5),
                           "location": self.P(c), "rotation": [round(x, 6) + 0.0 for x in rot],
                           "fill_type": "NGON" if fill else "NOTHING"},
                          "Add a circle (radius %.1f mm)" % (pts[0] - c).length)
@@ -946,7 +978,7 @@ def write_lesson(rp, extract, mm_per_unit, title, replay_status=None):
     # Given detail (user decision 2026-12-17): a body the lesson cannot build
     # is shown as Fusion has it, whole. Its size budget is shared by all.
     def teachable(name):
-        return rp.rec.get(name) and name in rp.bodies and not (replay_status and replay_status.get(name) != "match")
+        return rp.rec.get(name) and name in rp.bodies and not (replay_status and replay_status.get(name) not in TAUGHT)
     given_total = sum(len((meshes.get(b.get("mesh")) or {}).get("vertices") or []) for b in fbodies
                       if not teachable(b["body"]))
     ratio = min(1.0, GIVEN_BUDGET / given_total) if given_total else 1.0
@@ -978,9 +1010,9 @@ def write_lesson(rp, extract, mm_per_unit, title, replay_status=None):
             item["status"] = "no recipe"
             give(k, name, item)
             continue
-        if replay_status and replay_status.get(name) != "match":
-            # Only bodies the Blender replay rebuilt as Fusion has them are
-            # taught; the others are given as Fusion has them.
+        if replay_status and replay_status.get(name) not in TAUGHT:
+            # Only bodies the Blender replay rebuilt as Fusion has them (or
+            # close: a local deviation only) are taught; the others are given.
             item["status"] = "replay %s" % replay_status.get(name)
             give(k, name, item)
             continue

@@ -1227,3 +1227,40 @@ Known limitations:
 - Body2 carries a paper-thin loose chip (5 vertices, up to 5.8 mm from Fusion's surface) where a Blender Boolean cutter grazes the plate's arc; volume is unaffected.
 - The search only knows revolve axes and offset faces; other missing references still fall back as before. Each try replays the rest of the timeline, so large models (V8) may hit the 300 s cap.
 - The 50 MB limit still applies; a much longer lesson on dense parts could exceed it.
+
+## Change report: Sheet metal flanges in the Fusion replay; "close" bodies taught (2026-12-17)
+
+Request (user): make the Fusion path stable by code before harder models ("现在把现在这个做好…做的稳定一点，我们再到下一个更难的 model"); of the next fixes, the order was left to me ("听你的"). Of four other Fusion files, two (ramie bracket, przegub2 hinge) stopped at sheet-metal flanges.
+
+Target feature IDs:
+- F04 generation (Fusion converter, `tools/f3d_replay/`): `FlangeFeature` translated. Fusion records only the faces each flange made (read at the end of the timeline):
+  - Face flange: the sketch regions on the sheet, extruded through its thickness (from the faces' box); a round region matching a hole's cylinder is left out; regions are merged by cancelling shared curves; which regions Fusion used is found by the answer-key search (all combinations up to 4 regions, else all / all but one / all but two).
+  - Edge flange (90° only): the bend's inner and outer quarter cylinders give centre, radius and thickness; the square of the sheet the bend takes is cleared (Fusion shortens the sheet), then the bend (a quarter Spin of the sheet's end) and the straight part (Extrude) out to the faces' far end. Pieces overlap by 0.01 mm and slivers under 0.02 mm are welded, so no Boolean meets touching solids.
+  - The lesson recipe gets the same pieces (extrude, cut, quarter revolve, extrude); no new player operation.
+- F04 answer-key score: adds the two-way mean surface gap (Fusion → replay and replay → Fusion), so a choice with the right volume but material in the wrong place loses.
+- F04 replay status: new "close" (volume within 1 %, mean gap under 0.2 % of the diagonal, largest gap above the "match" limit); such bodies are taught, not given whole.
+- F04 lesson text: round holes under 5 mm radius are added with 12 vertices instead of 32 (at most 0.17 mm off).
+- F10 compiler: vertex budget per step 2500 (was 4000): 15 frames up to 166 vertices, at least 3.
+
+Protected neighboring features:
+- fusion.f3d: replay still matches all 11 bodies, lesson 267 steps, none given; compiled 29 MB; deviations as before (Body2's chip 7.4 mm now, volume unaffected).
+- Player, turns, learner autonomy, teaching prompt: unchanged. Phone Stand keeps 15 frames per step.
+
+Files changed:
+- `tools/f3d_replay/replay.py`, `tools/f3d_replay/to_lesson.py`, `src/native_tutorial/tutorial/compiler/native_compiler.py`, `tests/f3d_replay_sheet_blender.py` (new), `tests/blender_live_test.py`.
+
+Regression tests run / outcomes:
+- `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py`: 307 passed, 9 skipped, 5 failed (the same pre-existing failures).
+- Blender: SHEET-OK (synthetic sheet with a hole, a slot decoy and a 90° flange: the two sheet regions chosen, not the slot; final shape within 0.01 mm), SEARCH-OK, FACES-OK; frame budget check, Phone Stand 15 frames.
+- ramie: replay 13 done + 1 inferred, volume 0.18 %, mean gap 0.08 mm ("close"); lesson 243 steps, compiled 43 MB; lesson result within 1.0 mm of Fusion except the bottom corner fillets (not taught).
+- przegub2: replay 15 done + 1 inferred, volume 0.41 %, mean gap 0.10 mm, max 3.6 mm ("close"); lesson 272 steps, compiled 47.5 MB.
+- GUI playthrough (ramie lesson, 243 steps, Xvfb): PASS — 2 first-visit stops, 2 tips, 8 turns, 1067 cues, 1230 s, no traceback. Live desktop behaviour with a real learner is not verified.
+
+Desktop checks remaining:
+- How the quarter Spin of a sheet end reads to a learner on a real screen.
+
+Known limitations:
+- Edge flanges other than 90°, flanges with reliefs or miters, hems, and flanges whose bend faces are not recorded are not translated.
+- Fillets are still not in lesson recipes (bracket corners, hinge transitions).
+- Bevel gear and flexspline remain given whole: their starting body comes from outside the timeline (gear generator, mesh file).
+- przegub2's compiled lesson is close to the 50 MB limit.

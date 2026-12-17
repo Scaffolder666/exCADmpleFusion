@@ -453,6 +453,78 @@ def qualify_bodies(extract):
 
 
 # ---------------------------------------------------------------- replay
+OVERLAP = 0.01   # mm a flange piece reaches into the solid it joins
+
+
+def weld(obj, dist):
+    """Collapse faces thinner than dist (left where solids overlapped by less)."""
+    bm = bm_of(obj)
+    bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=dist)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=dist)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(obj.data)
+    bm.free()
+
+
+def merge_profiles(profiles, tol=0.01):
+    """Several adjacent sketch regions as one region: a curve two regions
+    share (a common edge, or one's hole that is the other's outline) cancels
+    out, and what is left is chained into closed loops again."""
+    def q(p):
+        return (round(p[0] / tol), round(p[1] / tol), round(p[2] / tol))
+
+    curves = [c for pr in profiles for lp in pr["loops"] for c in lp["curves"] if len(c["points"]) >= 2]
+    keys = [frozenset(q(p) for p in c["points"]) for c in curves]
+    left = [c for c, k in zip(curves, keys) if keys.count(k) == 1]
+    loops = []
+    while left:
+        cur = left.pop(0)
+        chain = [cur]
+        start, tail = q(cur["points"][0]), q(cur["points"][-1])
+        while tail != start and cur["type"] != "Circle3D":
+            nxt = next((c for c in left if tail in (q(c["points"][0]), q(c["points"][-1]))), None)
+            if nxt is None:
+                break
+            left.remove(nxt)
+            if q(nxt["points"][0]) != tail:
+                nxt = dict(nxt, points=nxt["points"][::-1])
+            chain.append(nxt)
+            tail = q(nxt["points"][-1])
+        loops.append({"curves": chain})
+
+    def box(lp):
+        pts = [p for c in lp["curves"] for p in c["points"]]
+        return [min(p[i] for p in pts) for i in range(3)], [max(p[i] for p in pts) for i in range(3)]
+    boxes = [box(lp) for lp in loops]
+    for lp, (lo, hi) in zip(loops, boxes):
+        lp["outer"] = not any(all(o_lo[i] <= lo[i] + 1e-6 and hi[i] <= o_hi[i] + 1e-6 for i in range(3))
+                              and (o_lo, o_hi) != (lo, hi) for o_lo, o_hi in boxes)
+    return {"loops": loops}
+
+
+def plan_tool(piece):
+    """The solid of one flange plan piece."""
+    if piece[0] == "extrude":
+        _, prof, frame, z0, z1 = piece
+        return extrude_profile("tool", prof, frame, z0, z1)
+    bm = bmesh.new()
+    pts = piece[1]
+    face = bm.faces.new([bm.verts.new(p) for p in pts])
+    if piece[0] == "trim":
+        res = bmesh.ops.extrude_face_region(bm, geom=[face])
+        bmesh.ops.translate(bm, verts=[g for g in res["geom"] if isinstance(g, bmesh.types.BMVert)], vec=piece[2])
+    elif piece[0] == "bend":
+        _, _, c, axis, _, _ = piece
+        bmesh.ops.spin(bm, geom=list(bm.verts) + list(bm.edges) + [face], cent=c, axis=axis,
+                       angle=math.pi / 2, steps=24, use_duplicate=False)
+    else:
+        res = bmesh.ops.extrude_face_region(bm, geom=[face])
+        bmesh.ops.translate(bm, verts=[g for g in res["geom"] if isinstance(g, bmesh.types.BMVert)], vec=piece[2])
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return mesh_object("tool", bm)
+
+
 class Replay:
     def __init__(self, extract):
         qualify_bodies(extract)
@@ -678,6 +750,172 @@ class Replay:
             remove(other)
         self.tools[f["index"]] = (tool.data.copy(), g.get("operation", NEW_BODY))
         return "revolve %.1f deg; %s" % (math.degrees(angle), self.apply_operation(f, tool, g.get("operation", NEW_BODY)))
+
+    # -- sheet metal: Fusion records the faces each flange made (read at the
+    # end of the timeline); the flange is rebuilt from them.
+    def use_plan(self, plan):
+        """Hook: the lesson recorder turns a flange plan into recipe pieces."""
+
+    def FlangeFeature(self, f):
+        g = f.get("geometry") or {}
+        faces = g.get("faces") or []
+        if not faces:
+            raise Unsupported("flange faces not recorded")
+        bent = any((p.get("unit") == "deg") for p in f.get("parameters") or [])
+        plan = self.edge_flange_plan(f, faces) if bent else self.face_flange_plan(f, faces)
+        trims = [p for p in plan if p[0] == "trim"]
+        plan = [p for p in plan if p[0] != "trim"]
+        for piece in trims:
+            self.use_plan([piece])
+            try:
+                self.apply_operation(f, plan_tool(piece), CUT)
+            except Unsupported:
+                pass                          # nothing reached into the bend
+        tool = None
+        for piece in plan:
+            t = plan_tool(piece)
+            if tool is None:
+                tool = t
+            else:
+                boolean(tool, t, JOIN)
+                remove(t)
+        self.use_plan(plan)
+        self.tools[f["index"]] = (tool.data.copy(), JOIN)
+        before = set(self.bodies)
+        if bent:
+            what = "edge flange: bend radius %.1f mm, thickness %.1f mm, straight %.1f mm" % (
+                plan[0][4], plan[0][5], plan[1][2].length if len(plan) > 1 else 0.0)
+        else:
+            what = "face flange %.2f mm thick from %d sketch region(s)" % (plan[0][4] - plan[0][3], len(plan))
+        result = self.apply_operation(f, tool, JOIN)
+        for name in set(self.bodies) - before or [n for n in self.touched if n in self.bodies][-1:]:
+            weld(self.bodies[name], 2 * OVERLAP)   # the overlaps' slivers
+        return "%s; %s" % (what, result)
+
+    def face_flange_plan(self, f, faces):
+        """A flat sheet: sketch regions inside the faces' box, extruded through
+        the sheet thickness; round regions that match a hole are left out."""
+        lo = Vector([min(fc["bbox"][0][i] for fc in faces) for i in range(3)])
+        hi = Vector([max(fc["bbox"][1][i] for fc in faces) for i in range(3)])
+        size = hi - lo
+        thin = min(range(3), key=lambda i: size[i])
+        holes = [fc["bbox"] for fc in faces if fc.get("geometry_type") == "Cylinder"]
+        chosen = (f.get("geometry") or {}).get("flange_profiles")
+        regions = []
+        for token, (prof, frame) in self.profiles.items():
+            n = Vector(frame["normal"]).normalized()
+            if abs(abs(n[thin]) - 1) > 1e-3:
+                continue
+            h = [(c - Vector(frame["origin"])).dot(n) for c in (lo, hi)]
+            if min(h) > 0.05 or max(h) < -0.05:
+                continue                      # the sketch plane is not on the sheet
+            pts = [Vector(q) for lp in prof["loops"] for c in lp["curves"] for q in c["points"]]
+            if not pts:
+                continue
+            plo = [min(q[i] for q in pts) for i in range(3)]
+            phi = [max(q[i] for q in pts) for i in range(3)]
+            # Later edge flanges trim the sheet's ends for their bends, so a
+            # sheet region may reach past the faces; most of it must lie on them.
+            share = 1.0
+            for i in range(3):
+                if i != thin:
+                    span = max(phi[i] - plo[i], 1e-6)
+                    share *= max(0.0, min(phi[i], hi[i]) - max(plo[i], lo[i])) / span
+            if share < 0.5:
+                continue
+            round_ = len(prof["loops"]) == 1 and [c["type"] for c in prof["loops"][0]["curves"]] == ["Circle3D"]
+            if round_ and any(all(abs(b[0][i] - plo[i]) < 0.05 and abs(b[1][i] - phi[i]) < 0.05
+                                  for i in range(3) if i != thin) for b in holes):
+                continue                      # a hole of the sheet
+            regions.append((token, prof, frame, min(h), max(h)))
+        if chosen is not None:
+            regions = [r for r in regions if r[0] in chosen]
+        elif len(regions) > 1:
+            if len(regions) <= 4:             # every combination (at most 15 tries)
+                subsets = [[r for k, r in enumerate(regions) if mask >> k & 1] for mask in range(1, 2 ** len(regions))]
+                subsets.sort(key=len, reverse=True)
+            else:                             # all of them, or all but one or two
+                n = len(regions)
+                subsets = [regions] + [[r for m, r in enumerate(regions) if m != k] for k in range(n)]
+                if n <= 8:
+                    subsets += [[r for m, r in enumerate(regions) if m not in (k, q)]
+                                for k in range(n) for q in range(k + 1, n)]
+            raise Ambiguous("face flange regions (Fusion did not record which sketch regions)",
+                            [("%d region(s): %s" % (len(sub), ", ".join(r[0][-8:] for r in sub)),
+                              {"flange_profiles": [r[0] for r in sub]}) for sub in subsets])
+        if not regions:
+            raise Unsupported("face flange: no sketch region on the sheet")
+        return [("extrude", merge_profiles([r[1] for r in regions]), regions[0][2],
+                 min(r[3] for r in regions), max(r[4] for r in regions))]
+
+    def edge_flange_plan(self, f, faces):
+        """A 90-degree bend (inner and outer quarter cylinders) on the end of
+        the sheet, then the straight part out to the faces' far end."""
+        angle = next((p["value"] for p in f.get("parameters") or [] if p.get("unit") == "deg"), None)
+        if angle is None or abs(abs(angle) - math.pi / 2) > 1e-3:
+            raise Unsupported("edge flange angle other than 90 degrees")
+        cyl = [fc["bbox"] for fc in faces if fc.get("geometry_type") == "Cylinder"]
+        best = None
+        for a in cyl:
+            for b in cyl:
+                ea = [a[1][i] - a[0][i] for i in range(3)]
+                eb = [b[1][i] - b[0][i] for i in range(3)]
+                k = max(range(3), key=lambda i: ea[i])
+                i, j = [x for x in range(3) if x != k]
+                if not (eb[i] < ea[i] - 1e-3 and abs(ea[i] - ea[j]) < 0.05 and abs(eb[i] - eb[j]) < 0.05
+                        and abs(a[0][k] - b[0][k]) < 0.05 and abs(a[1][k] - b[1][k]) < 0.05):
+                    continue
+                for ci in (a[0][i], a[1][i]):
+                    for cj in (a[0][j], a[1][j]):
+                        if min(abs(ci - b[0][i]), abs(ci - b[1][i])) < 0.05 and \
+                                min(abs(cj - b[0][j]), abs(cj - b[1][j])) < 0.05:
+                            best = (a, b, k, i, j, ci, cj)
+        if best is None:
+            raise Unsupported("edge flange: bend faces not recognised")
+        a, b, k, i, j, ci, cj = best
+        r_out, r_in = a[1][i] - a[0][i], b[1][i] - b[0][i]
+        e = [Vector([1.0 if m == x else 0.0 for m in range(3)]) for x in range(3)]
+        du = e[i] * (1 if abs(a[1][i] - ci) > abs(a[0][i] - ci) else -1)
+        dv = e[j] * (1 if abs(a[1][j] - cj) > abs(a[0][j] - cj) else -1)
+        c = Vector((0, 0, 0))
+        c[i], c[j], c[k] = ci, cj, a[0][k]
+        w = e[k] * (a[1][k] - a[0][k])
+        t = r_out - r_in
+
+        def rect(d):
+            return [c + d * r_in, c + d * r_out, c + d * r_out + w, c + d * r_in + w]
+
+        body = self.bodies.get(((f.get("geometry") or {}).get("result_body_names") or [""])[0]) or self.latest()
+        if body is None:
+            raise Unsupported("edge flange: no sheet to bend")
+
+        def gap(p):
+            ok, q, _, _ = body.closest_point_on_mesh(body.matrix_world.inverted() @ p)
+            return (body.matrix_world @ q - p).length if ok else float("inf")
+
+        mid = w * 0.5
+        on_u = gap(c + du * (r_in + t / 2) - dv * (t / 2) + mid)
+        on_v = gap(c + dv * (r_in + t / 2) - du * (t / 2) + mid)
+        base, free = (du, dv) if on_u <= on_v else (dv, du)
+        axis = base.cross(free).normalized()
+        out = -base
+        corners = [Vector((x, y, z)) for fc in faces for x in (fc["bbox"][0][0], fc["bbox"][1][0])
+                   for y in (fc["bbox"][0][1], fc["bbox"][1][1]) for z in (fc["bbox"][0][2], fc["bbox"][1][2])]
+        length = max([(q - c).dot(out) for q in corners] + [0.0])
+        # The bend takes the square the sheet's end reached into (Fusion
+        # shortens the sheet by the bend): cleared first, then bend + straight.
+        # The sheet is kept OVERLAP past the bend's start and the straight part
+        # starts OVERLAP inside the bend, so no two solids only touch (a
+        # Boolean of touching solids leaves open edges).
+        o = OVERLAP
+        b0, b1, f0, f1 = c + base * -0.05, c + base * (r_out + 0.05), free * (o / 2), free * (r_out + 0.05)
+        sq = [b0 + f0, b1 + f0, b1 + f1, b0 + f1]
+        lo_w, wide = -e[k] * 0.05, w + e[k] * 0.1
+        plan = [("trim", [q + lo_w for q in sq], wide), ("bend", rect(base), c, axis, r_in, t)]
+        if length > 1e-3:
+            # ... and ends OVERLAP past its end, where a next flange may start.
+            plan.append(("straight", [q - out * o for q in rect(free)], out * (length + 2 * o)))
+        return plan
 
     def body_inputs(self, f):
         ents = (f.get("geometry") or {}).get("input_entities") or []
@@ -1051,8 +1289,32 @@ class Replay:
             rb = bbox(obj) or [lo, hi]
             size = max(1e-6, math.sqrt(sum((h - l) ** 2 for l, h in zip(lo, hi))))
             total += min(1.0, sum(abs(a - c) + abs(b2 - d) for a, b2, c, d in zip(rb[0], rb[1], lo, hi)) / size)
+            # Shape, both ways: material missing and material in excess
+            # (equal volumes can hide one region traded for another).
+            total += min(1.0, self.shape_gap(b["mesh"], mesh, obj) / (0.02 * size))
         total += 0.1 * len(set(self.bodies) - {b["body"] for b in self.x.get("final_bodies") or []})
         return total
+
+    def shape_gap(self, key, mesh, obj, samples=1500):
+        """Mean distance (mm) Fusion -> replay plus replay -> Fusion."""
+        cache = self.__dict__.setdefault("_fusion_trees", {})
+        if key not in cache:
+            cache[key] = BVHTree.FromPolygons([Vector(v) for v in mesh["vertices"]], mesh["triangles"])
+        fusion = cache[key]
+        bm = bm_of(obj)
+        bm.faces.ensure_lookup_table()
+        ours = BVHTree.FromBMesh(bm)
+        centers = [f.calc_center_median() for f in bm.faces]
+        bm.free()
+        vs, ts = mesh["vertices"], mesh["triangles"]
+        if not ts or not centers:
+            return float("inf")
+
+        def mean(tree, pts):
+            ds = [h[3] for h in (tree.find_nearest(p) for p in pts) if h[0] is not None]
+            return sum(ds) / len(ds) if ds else float("inf")
+        theirs = [(Vector(vs[a]) + Vector(vs[b]) + Vector(vs[c])) / 3 for a, b, c in ts[::max(1, len(ts) // samples)]]
+        return mean(ours, theirs) + mean(fusion, centers[::max(1, len(centers) // samples)])
 
     def trial(self, pos, f=None):
         """Play the step (if given) and the rest of the timeline; the score."""
@@ -1206,9 +1468,13 @@ def compare_final(extract, bodies):
             row["replay_volume"] = round(rv, 3)
             row["volume_error"] = round(abs(rv - row["fusion_volume"]) / max(row["fusion_volume"], 1e-9), 5)
             row["distance"] = surface_distance(mesh, obj)
-            ok = row["volume_error"] < 0.01 and row["distance"] and row["distance"]["max_mm"] < 0.05 * max(1.0, math.sqrt(sum(
-                (x - y) ** 2 for x, y in zip(*bbox(obj)))) / 10)
-            row["status"] = "match" if ok else "differs"
+            diag = math.sqrt(sum((x - y) ** 2 for x, y in zip(*bbox(obj))))
+            d = row["distance"]
+            ok = row["volume_error"] < 0.01 and d and d["max_mm"] < 0.05 * max(1.0, diag) / 10
+            # Close: the right shape with a local deviation somewhere (the mean
+            # is small, the largest gap is not); such a body is still taught.
+            close = row["volume_error"] < 0.01 and d and d["mean_mm"] < 0.002 * diag
+            row["status"] = "match" if ok else "close" if close else "differs"
             if m is not None:
                 row["placed"] = True
                 bpy.data.objects.remove(tmp)

@@ -24,7 +24,7 @@ SAMPLES=15
 # Fusion replay: 126 steps of ~1000 vertices) outgrows the player's 50 MB
 # limit. A step keeps all 15 frames up to this many vertices in total and
 # fewer, never under 3, beyond it; small meshes are unchanged.
-SAMPLE_VERTEX_BUDGET=4000
+SAMPLE_VERTEX_BUDGET=2500
 
 
 def sample_count(vertices):
