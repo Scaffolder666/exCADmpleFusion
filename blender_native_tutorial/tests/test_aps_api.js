@@ -85,6 +85,29 @@ test('identical final parts are grouped by shape and can be highlighted', () => 
   assert.deepEqual(r.groups[0].members.map(m => m.start), [0, 4]);
 });
 
+test('F3D hierarchy uses the NoteIt block tree with merged sections', () => {
+  const viewer = fs.readFileSync(require.resolve('../tools/workflow/viewer/index.html'), 'utf8');
+  assert.match(fusionScript, /record\.result_bodies = resultBodies\.map/);
+  // The text-card branch is gone: F3D results draw the same SVG block tree.
+  assert.doesNotMatch(viewer, /<details data-ch=/);
+  assert.match(viewer, /data-nt="\$\{s\.start\},\$\{s\.end\},96,72"/);
+  const src = viewer.slice(viewer.indexOf('function kindLabel('), viewer.indexOf('function meshForState('));
+  const { nativeGroups } = new Function(src + '; return { nativeGroups };')();
+  // Alternating one-item component runs merge; sketch + features form one section.
+  const F = [];
+  for (let n = 0; n < 6; n++) F.push({ kind: 'Sketch', component: n % 2 ? 'A' : 'B' }, { kind: 'ExtrudeFeature', component: n % 2 ? 'A' : 'B' });
+  const g = nativeGroups(F);
+  assert.equal(g.chapters.length, 1);
+  assert.equal(g.chapters[0].title, 'B & A');
+  assert.equal(g.units.length, 6);
+  assert.equal(g.units[0].title, 'Sketch → Extrude');
+  // More than 8 sections are split into parts of one chapter.
+  const many = Array.from({ length: 20 }, () => [{ kind: 'Sketch', component: 'C' }, { kind: 'FilletFeature', component: 'C' }]).flat();
+  const h = nativeGroups(many);
+  assert.deepEqual(h.chapters.map(c => c.title), ['C · part 1 of 3', 'C · part 2 of 3', 'C · part 3 of 3']);
+  assert.equal(h.units.length, 20);
+});
+
 test('F3D upload validation rejects bad suffixes, empty files, and oversized files', () => {
   assert.throws(() => aps.validateUpload('engine.step', 12), { status: 400 });
   assert.throws(() => aps.validateUpload('engine.f3d', 0), { status: 413 });

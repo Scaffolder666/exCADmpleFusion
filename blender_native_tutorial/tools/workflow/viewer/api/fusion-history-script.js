@@ -234,6 +234,10 @@ function run() {
         record.suppressed = !!safe(() => (entity as any).isSuppressed, false);
         record.inputs = safe(() => featureInputs(entity, record.kind), record.inputs);
         if (record.kind === "Sketch") record.sketch = sketchData(entity);
+        // Bodies this feature created or changed, read at the end of the
+        // timeline; the page highlights them on the final model.
+        const resultBodies = safe(() => items((entity as any).bodies), []);
+        if (resultBodies.length) record.result_bodies = resultBodies.map(b => ({ body: safe(() => b.name, ""), component: safe(() => b.parentComponent.name, "") }));
       } else {
         record.kind = String(safe(() => item.objectType, "TimelineObject")).split("::").pop();
         record.inputs.reference_status = "not_applicable";

@@ -50,6 +50,7 @@ select.blue{appearance:none;padding-right:28px;background:var(--blue) url("data:
 #tree{flex:1.2;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:center;padding:8px;min-height:0}
 #tree svg{width:100%;height:auto;max-height:100%}
 #tree.native-tree{display:block;overflow:auto;min-height:180px;padding:10px 12px;flex:1.4}
+#tree.native-tree svg{max-height:none}
 .native-tree details{margin:6px 0;border-bottom:1px solid var(--line);padding:5px 0}
 .native-tree summary{cursor:pointer;font-weight:600;font-size:13px;overflow-wrap:anywhere}
 .native-tree button{display:block;width:100%;text-align:left;border:0;background:none;padding:8px 10px;overflow-wrap:anywhere;font-size:12px;color:var(--ink);border-radius:5px}
@@ -254,6 +255,28 @@ function thumb(mesh,w,h,ctx){if(!window.THREE)return '';
   const cam=new THREE.PerspectiveCamera(35,w/h,r/50,r*40);cam.up.set(0,0,1);cam.position.set(c.x+r*1.45,c.y-r*1.95,c.z+r*1.3);cam.lookAt(c);
   thumbR.setClearColor(0xe9ebf1);thumbR.render(sc,cam);return thumbR.domElement.toDataURL('image/jpeg',.85)}
 function stepThumb(i,big){if(M.native&&(!M.provenance.geometry_available||!M.frames[M.operations[i].id]?.t?.length))return '';const k=M.id+i+(big?'b':'');return thumbs[k]||(thumbs[k]=thumb(M.frames[M.operations[i].id],big?480:192,big?360:144,ctxMesh(i)))}
+// F3D blocks: the final model with the bodies of a step range in red and the
+// rest see-through, framed on the red part. Bodies come from the feature's
+// result_bodies; older extracts fall back to the step's component.
+let natCache=null;
+function natSel(i0,i1){const P=M.parts;if(!P)return [];const want=[],comps=new Set();
+  for(let i=i0;i<=i1;i++){const o=M.operations[i];for(const b of o.result_bodies||[])want.push(b);if(o.component)comps.add(o.component)}
+  const members=P.groups.flatMap(g=>g.members),hit=want.length?members.filter(m=>want.some(b=>b.body===m.body&&(!b.component||b.component===m.component))):members.filter(m=>comps.has(m.component));
+  const s=[];for(const m of hit)for(let k=0;k<m.count;k++)s.push(m.start+k);return s}
+function natThumb(i0,i1,w,h){const key=M.id+'n'+i0+'-'+i1+'-'+w;if(thumbs[key])return thumbs[key];if(!window.THREE||!M.reference?.t?.length)return '';
+  if(!natCache||natCache.m!==M){const ghostG=group({...M.reference,s:[]},false);ghostG.children.forEach(c=>{c.material=c.material.clone();c.material.transparent=true;c.material.opacity=.12;c.material.depthWrite=false});natCache={m:M,ghost:ghostG,solid:group({...M.reference,s:[]},false)}}
+  if(!thumbR)thumbR=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});thumbR.setSize(w,h);
+  const sel=natSel(i0,i1),sc=new THREE.Scene();lights(sc);const {c:mc,r:mr}=bounds(M);let c=mc,r=mr;
+  if(sel.length&&sel.length<M.reference.t.length/3){sc.add(natCache.ghost);const v=M.reference.v,t=[],b=new THREE.Box3();
+    for(const k of sel)for(let j=0;j<3;j++){const i=M.reference.t[3*k+j];t.push(i);b.expandByPoint(new THREE.Vector3(v[3*i],v[3*i+1],v[3*i+2]))}
+    sc.add(group({v,t:[...t],s:sel.map((_,n)=>n)},false));c=b.getCenter(new THREE.Vector3());r=Math.max(b.getSize(new THREE.Vector3()).length()*.5,mr*.3)}
+  else sc.add(natCache.solid);
+  const cam=new THREE.PerspectiveCamera(35,w/h,r/50,r*400);cam.up.set(0,0,1);cam.position.set(c.x+r*1.45,c.y-r*1.95,c.z+r*1.3);cam.lookAt(c);
+  thumbR.setClearColor(0xe9ebf1);thumbR.render(sc,cam);return thumbs[key]=thumbR.domElement.toDataURL('image/jpeg',.82)}
+// Fill <img>/<image> placeholders a few per frame so a 150-block tree stays responsive.
+function fillNatThumbs(root){const id=root._nt=(root._nt||0)+1,els=[...root.querySelectorAll('[data-nt]')];
+  const step=()=>{if(id!==root._nt)return;for(const e of els.splice(0,4)){const [a,b,w,h]=e.dataset.nt.split(',').map(Number),u=natThumb(a,b,w,h);if(u){e.setAttribute(e.tagName==='img'||e.tagName==='IMG'?'src':'href',u)}}if(els.length)requestAnimationFrame(step)};
+  requestAnimationFrame(step)}
 function refThumb(){const k=M.id+'ref';return thumbs[k]||(thumbs[k]=thumb(M.reference,192,144))}
 
 /* ----- timeline ----- */
@@ -293,13 +316,6 @@ function renderVideo(){const v=M.validation,best=v.runs.find(r=>r.solver===v.sol
 function renderHier(){
   const chs=chapters(),secs=sections(),W=300,rowH=78;
   $('tree').classList.toggle('native-tree',!!M.native);
-  if(M.native){
-    const tree=$('tree'), previous=tree.scrollTop;
-    const open=new Set([...tree.querySelectorAll('details[open]')].map(d=>d.dataset.ch));
-    tree.innerHTML=chs.map((ch,k)=>'<details data-ch="'+k+'" '+(open.has(String(k))||secs[secSel]?.ch===k?'open':'')+'><summary>'+esc(ch.title)+' · '+(ch.end-ch.start+1)+' operations</summary><div class="hier-row">'+secs.map((s,g)=>({s,g})).filter(x=>x.s.ch===k).map(({s,g})=>{const image=stepThumb(s.end);return '<button data-g="'+g+'" class="'+(g===secSel?'on':'')+'">'+(image?'<img alt="Result snapshot" src="'+image+'">':'<span class="node-no-image">'+(s.end-s.start+1)+' ops</span>')+'<span>'+ (k+1)+'.'+s.j+' '+esc(s.title)+'</span></button>'}).join('')+'</div></details>').join('');
-    tree.querySelectorAll('button[data-g]').forEach(b=>b.onclick=()=>{secSel=+b.dataset.g;seek(T[secs[secSel].start].start+.01,true);renderHier();renderNotes()});
-    tree.scrollTop=previous;renderChain();return;
-  }
   const rows=chs.map((c,k)=>secs.map((s,g)=>({s,g})).filter(x=>x.s.ch===k));
   const H=rows.length*rowH+10;
   const pos={};rows.forEach((r,k)=>{const n=r.length,w=Math.max(16,Math.min(44,(W-12)/n-12));r.forEach((x,j)=>{pos[x.g]={x:W/2+(j-(n-1)/2)*(w+12),y:8+k*rowH,w}})});
@@ -312,13 +328,17 @@ function renderHier(){
     else{const y1=p.y+p.w*.75+13,y2=q.y-2;e+=`<path d="M${p.x} ${y1} C ${p.x} ${(y1+y2)/2}, ${q.x} ${(y1+y2)/2}, ${q.x} ${y2}" fill="none" stroke="var(--mute)" stroke-width=".8" marker-end="url(#ah)"/>`}}
   e='<defs><marker id="ah" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L6 3L0 6z" fill="var(--mute)"/></marker></defs>'+e;
   rows.forEach(r=>r.forEach(({s,g})=>{const p=pos[g],on=g===secSel,label=r.length>1?`Section ${s.ch+1}.${s.j}`:`Section ${s.ch+1}`;
-    nodes+=`<g class="nd" data-g="${g}" style="cursor:pointer"><title>${esc(s.title)}</title><image href="${stepThumb(s.end)}" x="${p.x-p.w/2}" y="${p.y}" width="${p.w}" height="${p.w*.75}" preserveAspectRatio="xMidYMid slice"/><rect x="${p.x-p.w/2}" y="${p.y}" width="${p.w}" height="${p.w*.75}" fill="none" stroke="${on?'var(--blue)':'#9aa0b2'}" stroke-width="${on?2.5:.8}"/><text x="${p.x}" y="${p.y+p.w*.75+10}" font-size="${r.length>6?6:7.5}" text-anchor="middle" fill="${on?'var(--blue)':'var(--mute)'}">${label}</text></g>`}));
+    nodes+=`<g class="nd" data-g="${g}" style="cursor:pointer"><title>${esc(s.title)}</title><image href="${M.native?'':stepThumb(s.end)}"${M.native?` data-nt="${s.start},${s.end},96,72"`:''} x="${p.x-p.w/2}" y="${p.y}" width="${p.w}" height="${p.w*.75}" preserveAspectRatio="xMidYMid slice"/><rect x="${p.x-p.w/2}" y="${p.y}" width="${p.w}" height="${p.w*.75}" fill="none" stroke="${on?'var(--blue)':'#9aa0b2'}" stroke-width="${on?2.5:.8}"/><text x="${p.x}" y="${p.y+p.w*.75+10}" font-size="${r.length>6?6:7.5}" text-anchor="middle" fill="${on?'var(--blue)':'var(--mute)'}">${label}</text></g>`}));
   $('tree').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Section hierarchy">${e}${nodes}</svg>`;
   $('tree').querySelectorAll('.nd').forEach(n=>n.onclick=()=>{secSel=+n.dataset.g;seek(T[secs[secSel].start].start+.01,true);renderHier();renderNotes()});
+  if(M.native){fillNatThumbs($('tree'));const on=$('tree').querySelector('.nd[data-g="'+secSel+'"]');if(on&&$('tree').scrollHeight>$('tree').clientHeight){const y=on.getBoundingClientRect().top-$('tree').getBoundingClientRect().top;if(y<0||y>$('tree').clientHeight-60)$('tree').scrollTop+=y-40}}
   renderChain()}
 function secLabel(s){const n=sections().filter(x=>x.ch===s.ch).length;return n>1?`Section ${s.ch+1}.${s.j}`:`Section ${s.ch+1}`}
 function renderChain(){const s=sections()[secSel];if(!s)return;
-  if(M.native){$('chain').innerHTML='<div class="ck head text-step">'+esc(secLabel(s))+'</div>'+M.operations.slice(s.start,s.end+1).map((o,j)=>'<div class="ck text-step" data-i="'+(s.start+j)+'">'+(j+1)+'. '+esc(text(o).title||o.operator)+'</div>').join('');$('chain').querySelectorAll('[data-i]').forEach(e=>e.onclick=()=>seek(T[+e.dataset.i].start+.01,true));renderChainSel();return;}
+  if(M.native){let h=`<div class="ck head"><img alt="" data-nt="${s.start},${s.end},92,68"><span>${esc(secLabel(s))}</span></div>`;
+    for(let i=s.start;i<=s.end;i++)h+=`<div class="ck" data-i="${i}" title="${esc(text(M.operations[i]).title||'')}"><img alt="" data-nt="${i},${i},92,68"><span>Step${i-s.start+1}</span></div>`;
+    $('chain').innerHTML=h;$('chain').querySelectorAll('.ck[data-i]').forEach(e=>e.onclick=()=>seek(T[+e.dataset.i].start+.01,true));renderChainSel();
+    fillNatThumbs($('chain'));return}
   let h=`<div class="ck head"><img alt="" src="${stepThumb(s.end)}"><span>${secLabel(s)}</span></div>`;
   for(let i=s.start;i<=s.end;i++)h+=`<div class="ck" data-i="${i}"><img alt="" src="${stepThumb(i)}"><span>Step${i-s.start+1}</span></div>`;
   $('chain').innerHTML=h;$('chain').querySelectorAll('.ck[data-i]').forEach(e=>e.onclick=()=>seek(T[+e.dataset.i].start+.01,true));renderChainSel()}
@@ -531,6 +551,30 @@ function selectPart(i){partSel=partSel===i?-1:i;const g=M.parts?.groups[partSel]
   for(const k of s)for(let j=0;j<3;j++){const i=t[3*k+j];b.expandByPoint(new THREE.Vector3(v[3*i],v[3*i+1],v[3*i+2]))}
   const c=b.getCenter(new THREE.Vector3()),r=Math.max(b.getSize(new THREE.Vector3()).length()*.5,bounds(M).r*.04);
   CT.target.copy(c);C.position.set(c.x+r*1.9,c.y-r*2.6,c.z+r*1.7);C.near=r/50;C.far=r*400;C.updateProjectionMatrix()}
+/* ----- F3D hierarchy grouping ----- */
+// The raw Fusion timeline switches component every few items (V8: 210
+// one-component runs). Keeping the source order, short neighbouring runs are
+// merged into chapters of at least 12 items; a section is the sketches plus
+// the features that follow them (at most 6 items); a chapter with more than
+// 8 sections is split so a hierarchy row stays readable (NoteIt layout).
+function kindLabel(k){return String(k||'Item').replace(/Feature$/,'').replace(/([a-z])([A-Z])/g,'$1 $2')}
+function nativeGroups(F,{minChapter=12,maxUnit=6,maxSections=8}={}){
+  const runs=[];F.forEach((f,i)=>{const c=f.component||'Root component';if(!runs.length||runs[runs.length-1].c!==c)runs.push({c,start:i,end:i});else runs[runs.length-1].end=i});
+  const merged=[];for(const r of runs){const last=merged[merged.length-1],n=r.end-r.start+1;
+    if(last&&last.end-last.start+1<minChapter&&n<minChapter){last.end=r.end;if(!last.comps.includes(r.c))last.comps.push(r.c)}
+    else merged.push({start:r.start,end:r.end,comps:[r.c]})}
+  const chapters=[],units=[];
+  for(const c of merged){
+    const title=c.comps.length===1?c.comps[0]:c.comps.length===2?c.comps.join(' & '):c.comps[0]+' + '+(c.comps.length-1)+' more';
+    const own=[];let u=null;
+    for(let i=c.start;i<=c.end;i++){const k=F[i].kind||'Item',hasFeat=u&&u.kinds.some(x=>x!=='Sketch');
+      if(!u||(k==='Sketch'&&hasFeat)||u.end-u.start+1>=maxUnit){u={start:i,end:i,kinds:[k]};own.push(u)}else{u.end=i;u.kinds.push(k)}}
+    const parts=Math.ceil(own.length/maxSections);
+    for(let p=0;p<parts;p++){const slice=own.slice(p*maxSections,(p+1)*maxSections);
+      chapters.push({start:slice[0].start,end:slice[slice.length-1].end,title:title+(parts>1?` · part ${p+1} of ${parts}`:'')});units.push(...slice)}}
+  units.forEach(u=>{const seq=[];for(const k of u.kinds){const l=kindLabel(k);if(seq.length&&seq[seq.length-1].l===l)seq[seq.length-1].n++;else seq.push({l,n:1})}
+    u.title=seq.map(x=>x.l+(x.n>1?' ×'+x.n:'')).join(' → ');delete u.kinds});
+  return {chapters,units}}
 function meshForState(ids, library){
   const v=[],t=[];
   for(const id of ids||[]){const m=library[id];if(!m)continue;const offset=v.length/3;
@@ -544,7 +588,7 @@ function historyAsNote(extract, filename){
   const pool=extract.meshes||{}, sourceName=extract.source?.file||filename;
   const operations=extract.features.map((f,i)=>({id:`fusion-${i+1}`,operator:f.kind||'Unresolved Fusion feature',
     args:{...(f.parameters?.length?{parameters:f.parameters}:{}),...(f.component?{component:f.component}:{}),...(f.suppressed?{suppressed:true}:{}),...(f.inputs?{inputs:f.inputs}:{})},
-    source_index:f.index,source_name:f.name||'',component:f.component||'',duration:2.4,
+    source_index:f.index,source_name:f.name||'',component:f.component||'',result_bodies:f.result_bodies||[],duration:2.4,
     extraction_status:f.extraction_error||f.unresolved||f.mesh_errors?.length?'partial':'extracted'}));
   const frames={};let carried=[];
   for(let i=0;i<extract.features.length;i++){const f=extract.features[i];if(f.state?.length)carried=f.state;frames[operations[i].id]=meshForState(f.state||[],pool)}
@@ -556,26 +600,9 @@ function historyAsNote(extract, filename){
   const geometryAvailable=reference.t.length>0;
   const parts=partGroups(finalIds,pool,extract.final_bodies);
   const content={generator:{name:'rules'},steps:{},chapters:[],follow_units:[]};
-  const labels=[], groupStarts=[];let lastGroup='';
-  extract.features.forEach((f,i)=>{
-    const component=f.component||'Root component';
-    if(!i||component!==lastGroup){groupStarts.push(i);labels.push(component);lastGroup=component}
-  });
-  groupStarts.forEach((start,g)=>{
-    const end=(groupStarts[g+1]??operations.length)-1, ids=operations.slice(start,end+1).map(o=>o.id);
-    const chapterId=`native-chapter-${g+1}`;
-    content.chapters.push({id:chapterId,title:`${labels[g]} · recorded Fusion history`,step_ids:ids,script:[]});
-    let unitStart=start, lastKind='';
-    for(let i=start;i<=end+1;i++){
-      const kind=i<=end?(extract.features[i].kind||'Unresolved feature'):'';
-      if(i===start){lastKind=kind;continue}
-      if(i>end||kind!==lastKind){
-        const unitIds=operations.slice(unitStart,i).map(o=>o.id);
-        content.follow_units.push({id:`native-unit-${content.follow_units.length+1}`,title:`${lastKind} items`,step_ids:unitIds});
-        unitStart=i;lastKind=kind;
-      }
-    }
-  });
+  const groups=nativeGroups(extract.features);
+  groups.chapters.forEach((c,k)=>content.chapters.push({id:`native-chapter-${k+1}`,title:c.title,step_ids:operations.slice(c.start,c.end+1).map(o=>o.id),script:[]}));
+  groups.units.forEach((u,k)=>content.follow_units.push({id:`native-unit-${k+1}`,title:u.title,step_ids:operations.slice(u.start,u.end+1).map(o=>o.id)}));
   operations.forEach((o,i)=>{
     const f=extract.features[i], params=(f.parameters||[]).map(p=>{
       const value=String(p.expression||(p.value??'value unavailable'));
