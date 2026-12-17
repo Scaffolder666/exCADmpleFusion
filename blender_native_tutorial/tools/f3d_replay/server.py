@@ -3,7 +3,9 @@
     BLENDER=/path/to/blender python3 server.py          # listens on $PORT (8080)
 
 POST /replay   body: the website's F3D extract (JSON, optionally gzip)
-               reply: {"report": replay.json, "states": replay_states.json}
+               reply: {"report": replay.json, "states": replay_states.json,
+                       "lesson": the Blender player's lesson.json (to_lesson.py) or null,
+                       "lesson_report": which bodies the lesson builds, "lesson_error"?}
 POST /plan     body: {"extract": {"meshes": {...}, "final_bodies": [the body]}, "plan": {...}}
                reply: plan_exec.py's result (each feature built in Blender, compared
                with the Fusion body)
@@ -52,7 +54,21 @@ def run_replay(extract_bytes):
             raise RuntimeError("Blender replay produced no result. " + tail)
         report = json.load(open(os.path.join(out, "replay.json")))
         states = json.load(open(os.path.join(out, "replay_states.json")))
-        return {"report": report, "states": states}
+        result = {"report": report, "states": states, "lesson": None, "lesson_report": None}
+        # The same timeline as a lesson for the Blender player (the hand-off
+        # file). A separate run, so a lesson problem never changes the replay.
+        les = os.path.join(work, "lesson")
+        try:
+            proc = subprocess.run([BLENDER, "-b", "--factory-startup", "--python", os.path.join(HERE, "to_lesson.py"),
+                                   "--", src, les], capture_output=True, text=True, timeout=TIMEOUT)
+            if os.path.exists(os.path.join(les, "lesson.json")):
+                result["lesson"] = json.load(open(os.path.join(les, "lesson.json")))
+                result["lesson_report"] = json.load(open(os.path.join(les, "lesson_report.json")))
+            else:
+                result["lesson_error"] = "Blender wrote no lesson. " + (proc.stdout + proc.stderr)[-800:]
+        except subprocess.TimeoutExpired:
+            result["lesson_error"] = "The lesson took longer than %d s." % TIMEOUT
+        return result
     finally:
         shutil.rmtree(work, ignore_errors=True)
 

@@ -145,3 +145,32 @@ always improve the plan.
 The website needs `GEMINI_API_KEY` in its Vercel environment
 (optional `GEMINI_PLAN_MODEL`, default gemini-3.8-flash), and the service must
 be redeployed with the command above so it includes `plan_exec.py`.
+
+## Plan B: the replay as a Blender player lesson (2026-12-17)
+
+User decision: the website's Blender replay is handed to the Blender player
+as a lesson file, so what the site shows is what Blender plays.
+`to_lesson.py` replays the timeline (the `Replay` class, unchanged) and keeps
+each body's recipe: its sketch outlines and how each was used (extrude
+vector, spin axis, add or cut), carried through Fusion's moves, copies,
+mirrors, patterns and combines. Every final body the replay matched becomes
+one object of a project lesson (`excadmple.native-ops.v1`) built only with
+Edit Mode operations the player already teaches: one vertex, Extrude + Move
+along each edge, Spin round each arc, Add Circle for round holes, Make Face,
+Extrude + Move or Spin, Select Linked + Boolean Union/Difference.
+
+    blender -b --factory-startup --python to_lesson.py -- extract.json out_dir [mm_per_unit]
+
+`POST /replay` now also returns `lesson` and `lesson_report`; the website's
+**Download Blender lesson** button saves it, and EXCAMPLE > Library > add
+file opens it.
+
+fusion.f3d (local, compiled with the player's own compiler, compared with
+the Fusion meshes): 376 steps, 9 of 11 bodies written, 8 within 0.11 mm
+(Body15: 4.4 mm extra where a profile hole was cut after its outline).
+Not written: Body2 (its replay differs: Offset Faces is not translated; its
+lesson alone compiled to 230 MB, over the player's 50 MB limit) and Body17
+(revolve axis). Joined or cut pieces reach 0.02 mm past their end faces,
+because the EXACT Boolean is unreliable on coplanar faces. Played in the
+real Blender GUI (gui_playthrough.py): opens and plays; a full run takes
+hours at this length.
