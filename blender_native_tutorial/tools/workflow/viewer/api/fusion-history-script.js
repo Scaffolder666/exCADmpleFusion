@@ -198,6 +198,8 @@ function entityGeometry(e) {
   if (!e) return null;
   const type = String(safe(() => e.objectType, "")).split("::").pop();
   const out: any = { type, name: safe(() => e.name, "") };
+  // A pattern's directionOne is a bare Vector3D, not an entity.
+  if (type === "Vector3D") { const d = vec(e); if (d) out.direction = d; return out; }
   const body = safe(() => e.body.name, null); if (body) out.body = body;
   if (type === "BRepBody") out.body = out.name;
   const ti = safe(() => e.timelineObject.index, null); if (ti !== null) out.timeline_index = ti;
