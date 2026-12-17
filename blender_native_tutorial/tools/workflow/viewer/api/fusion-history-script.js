@@ -55,13 +55,36 @@ function meshSnapshot(design, library, solidsOnly = false) {
         library.meshes[id] = geometry;
       }
       state.push(id);
-      names.push({ mesh: id, body: safe(() => body.name, ""), component: safe(() => body.parentComponent.name, ""),
-        occurrence: safe(() => body.assemblyContext.name, null) });
+      const row: any = { mesh: id, body: safe(() => body.name, ""), component: safe(() => body.parentComponent.name, ""),
+        occurrence: safe(() => body.assemblyContext.name, null) };
+      // Final bodies also carry their B-rep faces, so a planner can name the
+      // faces a feature explains and every number is read from them.
+      if (!solidsOnly && library._faceBudget > 0) row.faces = bodyFaces(body, library);
+      names.push(row);
     } catch (error) {
       errors.push({ component: safe(() => body.parentComponent.name, ""), body: safe(() => body.name, ""), error: String(error) });
     }
   }
   return { meshes: state, errors, bodies: names };
+}
+function bodyFaces(body, library) {
+  const faces = safe(() => items(body.faces), []);
+  if (!faces.length || faces.length > 600) return null;
+  library._faceBudget -= faces.length;
+  const index = new Map();
+  faces.forEach((f, i) => index.set(safe(() => f.tempId, -1 - i), i));
+  const adjacent = faces.map(() => new Set());
+  for (const e of safe(() => items(body.edges), [])) {
+    const ids = safe(() => items(e.faces), []).map(f => index.get(safe(() => f.tempId, null))).filter(i => i !== undefined);
+    for (const a of ids) for (const b of ids) if (a !== b) adjacent[a].add(b);
+  }
+  return faces.map((f, i) => {
+    const g: any = entityGeometry(f) || {};
+    delete g.name; delete g.body; delete g.type; delete g.world;
+    const area = safe(() => Number(f.area) * 100, null); if (area !== null) g.area_mm2 = +area.toFixed(3);
+    g.id = i; g.adjacent = Array.from(adjacent[i]);
+    return g;
+  });
 }
 function componentTree(design) {
   const rows = [];
@@ -345,7 +368,7 @@ function run() {
   const original = timeline.markerPosition;
   progress("imported; " + timeline.count + " timeline items, " + safe(() => design.rootComponent.allOccurrences.count, "?") + " occurrences");
   timeline.markerPosition = timeline.count;
-  const features = [], library = { meshes: {}, _keys: {} };
+  const features = [], library: any = { meshes: {}, _keys: {}, _faceBudget: 40000 };
   const params = parametric ? safe(() => featureParameters(design), {}) : {};
   const taskParameters = safe(() => JSON.parse(adsk.parameters), {});
   const historyOnly = taskParameters.mode === "history";

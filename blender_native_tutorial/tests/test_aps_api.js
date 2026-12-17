@@ -64,7 +64,10 @@ test('a failed Autodesk job with an uploaded partial file is returned as partial
 
 test('identical final parts are grouped by shape and can be highlighted', () => {
   assert.match(fusionScript, /final_bodies: finalState\.bodies \|\| \[\]/);
-  assert.match(fusionScript, /names\.push\(\{ mesh: id, body: safe\(\(\) => body\.name, ""\)/);
+  assert.match(fusionScript, /const row: any = \{ mesh: id, body: safe\(\(\) => body\.name, ""\)/);
+  // final bodies list their B-rep faces (type, axis, radius, area, neighbours) for the AI planner
+  assert.match(fusionScript, /row\.faces = bodyFaces\(body, library\)/);
+  assert.match(fusionScript, /g\.id = i; g\.adjacent = Array\.from\(adjacent\[i\]\)/);
   const viewer = fs.readFileSync(require.resolve('../tools/workflow/viewer/index.html'), 'utf8');
   assert.match(viewer, /const parts=partGroups\(finalIds,pool,extract\.final_bodies\)/);
   assert.match(viewer, /<div class="scroll parts" id="parts" hidden><\/div>/);
