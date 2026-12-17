@@ -172,24 +172,27 @@ function curvePoints(geometry) {
   }
   return [];
 }
+function profileData(profile, m) {
+  const loops = [];
+  for (const loop of safe(() => items(profile.profileLoops), [])) {
+    const curves = [];
+    for (const pc of safe(() => items(loop.profileCurves), [])) {
+      const pts = safe(() => curvePoints(pc.geometry), []);
+      curves.push({ type: String(safe(() => pc.geometry.objectType, "")).split("::").pop(), points: m ? pts.map(p => applyMatrix(m, p).map(x => +x.toFixed(4))) : [] });
+    }
+    loops.push({ outer: !!safe(() => loop.isOuter, false), curves });
+  }
+  const area = safe(() => profile.areaProperties(adsk.fusion.CalculationAccuracy.LowCalculationAccuracy).area, null);
+  return { token: safe(() => profile.entityToken, null), area_mm2: area === null ? null : Number(area) * 100, loops };
+}
+function sketchFrame(m) {
+  return m ? { origin: [m[3] * 10, m[7] * 10, m[11] * 10], x: [m[0], m[4], m[8]], y: [m[1], m[5], m[9]], normal: [m[2], m[6], m[10]] } : null;
+}
 function sketchProfiles(sketch) {
   const m = matrix(safe(() => sketch.transform, null));
-  const frame = m ? { origin: [m[3] * 10, m[7] * 10, m[11] * 10], x: [m[0], m[4], m[8]], y: [m[1], m[5], m[9]], normal: [m[2], m[6], m[10]] } : null;
   const profiles = [];
-  for (const profile of safe(() => items(sketch.profiles), [])) {
-    const loops = [];
-    for (const loop of safe(() => items(profile.profileLoops), [])) {
-      const curves = [];
-      for (const pc of safe(() => items(loop.profileCurves), [])) {
-        const pts = safe(() => curvePoints(pc.geometry), []);
-        curves.push({ type: String(safe(() => pc.geometry.objectType, "")).split("::").pop(), points: m ? pts.map(p => applyMatrix(m, p).map(x => +x.toFixed(4))) : [] });
-      }
-      loops.push({ outer: !!safe(() => loop.isOuter, false), curves });
-    }
-    const area = safe(() => profile.areaProperties(adsk.fusion.CalculationAccuracy.LowCalculationAccuracy).area, null);
-    profiles.push({ token: safe(() => profile.entityToken, null), area_mm2: area === null ? null : Number(area) * 100, loops });
-  }
-  return { frame, profiles };
+  for (const profile of safe(() => items(sketch.profiles), [])) profiles.push(profileData(profile, m));
+  return { frame: sketchFrame(m), profiles };
 }
 function entityGeometry(e) {
   if (!e) return null;
@@ -343,10 +346,58 @@ function featureInputs(entity, kind) {
     : hasRefs ? "partial_public_api" : "not_applicable";
   return { reference_status, reference_fields: referenceFields, missing_reference_fields: missing, groups };
 }
+// With the marker at the end of the timeline Fusion no longer exposes inputs
+// that later steps consumed: a fillet's edges were rounded away, an extrude's
+// sketch profile or a copied body may be gone. Fusion's documented remedy is
+// to roll the marker to just before the feature (timelineObject.rollTo(true))
+// and read again. needsRepair lists what is missing for one record.
+function needsRepair(record) {
+  const kind = record.kind, g = record.geometry || {}, out = [];
+  if (!kind || kind === "Sketch" || record.suppressed) return out;
+  for (const key of record.inputs?.missing_reference_fields || []) out.push(key);
+  if (/FilletFeature|ChamferFeature/.test(kind)) {
+    if (!(g.edge_sets || []).some(es => (es.edges || []).length)) out.push("edge_sets");
+    if (!(g.faces || []).length) out.push("faces");
+  }
+  if (kind === "CopyPasteBody" && !(g.source_bodies || []).length) out.push("source_bodies");
+  if (kind === "RectangularPatternFeature") {
+    const d = g.direction_one;
+    if (!d || !(d.direction || d.start || d.normal)) out.push("direction_one");
+  }
+  return Array.from(new Set(out));
+}
+function asList(v) {
+  if (!v) return [];
+  const count = safe(() => v.count, null);
+  return typeof count === "number" && count >= 0 && count < 10000 ? items(v) : [v];
+}
+function emptyValue(v) {
+  return v === null || v === undefined || (Array.isArray(v) && !v.length) || (typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length);
+}
+// Fill only what the first read left empty; never overwrite a value read at the end.
+function mergeGeometry(old, fresh, keys) {
+  const g = old || {}, filled = [];
+  for (const key of Object.keys(fresh || {})) {
+    if (keys && !keys.includes(key)) continue;
+    if (key === "edge_sets") {
+      const hasEdges = (g.edge_sets || []).some(es => (es.edges || []).length);
+      const freshEdges = (fresh.edge_sets || []).some(es => (es.edges || []).length);
+      if (!hasEdges && freshEdges) { g.edge_sets = fresh.edge_sets; filled.push(key); }
+      continue;
+    }
+    if (key === "direction_one" || key === "direction_two") {
+      const d = g[key], f = fresh[key];
+      if (f && (!d || !(d.direction || d.start || d.normal)) && (f.direction || f.start || f.normal)) { g[key] = f; filled.push(key); }
+      continue;
+    }
+    if (emptyValue(g[key]) && !emptyValue(fresh[key])) { g[key] = fresh[key]; filled.push(key); }
+  }
+  return { geometry: g, filled };
+}
 // Autodesk stops the job at 900 s and then uploads nothing, so the script
 // keeps its own budget and always writes what it has before that limit.
 const started = Date.now();
-const GEOMETRY_BUDGET_MS = 540 * 1000, HISTORY_BUDGET_MS = 720 * 1000;
+const GEOMETRY_BUDGET_MS = 540 * 1000, HISTORY_BUDGET_MS = 720 * 1000, REPAIR_BUDGET_MS = 660 * 1000;
 function elapsed() { return Math.round((Date.now() - started) / 1000); }
 function progress(message) { try { adsk.log("[exCAMple " + elapsed() + "s] " + message); } catch {} }
 function run() {
@@ -368,6 +419,9 @@ function run() {
   const original = timeline.markerPosition;
   progress("imported; " + timeline.count + " timeline items, " + safe(() => design.rootComponent.allOccurrences.count, "?") + " occurrences");
   timeline.markerPosition = timeline.count;
+  // Occurrence placements are read once, at the end of the timeline; later
+  // writes can happen while the marker is rolled back.
+  const tree = componentTree(design);
   const features = [], library: any = { meshes: {}, _keys: {}, _faceBudget: 40000 };
   const params = parametric ? safe(() => featureParameters(design), {}) : {};
   const taskParameters = safe(() => JSON.parse(adsk.parameters), {});
@@ -378,7 +432,11 @@ function run() {
   // checkpoints are therefore opt-in; the default reads the complete history
   // and the final geometry without any rollback.
   const captureCheckpoints = !historyOnly && taskParameters.checkpoints === true;
-  const timing = { import_s: elapsed(), final_geometry_s: null, history_s: null, geometry_stopped_at_index: null, history_stopped_at_index: null };
+  // Targeted re-reads (one marker move per feature that lacks inputs) are on
+  // by default; { "repair": false } turns them off.
+  const repairInputs = parametric && taskParameters.repair !== false;
+  const timing = { import_s: elapsed(), final_geometry_s: null, history_s: null, geometry_stopped_at_index: null, history_stopped_at_index: null,
+    repair_s: null, repair_planned: 0, repair_done: 0, repair_filled: 0, repair_stopped_at_index: null };
   // The final model is captured first: if the budget runs out, the note still
   // has the finished geometry and the intermediate checkpoints that fit.
   progress("parameters read; capturing final geometry");
@@ -436,6 +494,78 @@ function run() {
   // history and final geometry survive a hang in pass 2.
   writeOutput(checkpoints.length ? checkpoints[0] : null);
   progress("history written (" + features.length + " items); " + checkpoints.length + " geometry checkpoints to capture");
+  // Pass 1b: re-read only the features that lack inputs, in timeline order so
+  // the marker mostly moves forward. The file is rewritten every 15 s, so a
+  // hang loses at most the last few re-reads.
+  if (repairInputs) {
+    const todo = features.filter(r => !r.extraction_error && needsRepair(r).length).map(r => r.index);
+    timing.repair_planned = todo.length;
+    progress("re-reading " + todo.length + " features with missing inputs");
+    let lastWrite = Date.now();
+    try {
+      for (const i of todo) {
+        if (Date.now() - started > REPAIR_BUDGET_MS) { timing.repair_stopped_at_index = i; progress("repair budget reached at index " + i); break; }
+        const record = features[i], wanted = needsRepair(record), t0 = Date.now();
+        const repair: any = { wanted, filled: [] };
+        try {
+          const item = timeline.item(i);
+          // Before the feature: its input edges, faces, profiles and bodies exist.
+          item.rollTo(true);
+          const entity: any = timeline.item(i).entity;
+          if (entity) {
+            const inputs = safe(() => featureInputs(entity, record.kind), null);
+            if (inputs) {
+              for (const key of Object.keys(inputs.reference_fields)) {
+                if (!record.inputs.reference_fields?.[key]?.length) {
+                  (record.inputs.reference_fields ||= {})[key] = inputs.reference_fields[key];
+                  (record.inputs.groups ||= {})[key] = inputs.groups[key];
+                  repair.filled.push("inputs." + key);
+                }
+              }
+              const missing = expectedReferenceFields(record.kind).filter(key => !record.inputs.reference_fields?.[key]?.length);
+              record.inputs.missing_reference_fields = missing;
+              if (!missing.length && expectedReferenceFields(record.kind).length) record.inputs.reference_status = "resolved";
+            }
+            // A profile whose token the sketch record lacks is added to that
+            // sketch, so a replay finds it by token as usual.
+            for (const p of asList(safe(() => entity.profiles ?? entity.profile, null))) {
+              if (!p) continue;
+              const token = safe(() => p.entityToken, null), si = safe(() => p.parentSketch.timelineObject.index, null);
+              const sketch = si !== null ? features[si] : null;
+              if (!token || !sketch || !sketch.sketch_geometry) continue;
+              if (sketch.sketch_geometry.profiles.some(q => q.token === token)) continue;
+              const m = matrix(safe(() => p.parentSketch.transform, null));
+              const data: any = profileData(p, m); data.added_by_repair = i;
+              sketch.sketch_geometry.profiles.push(data);
+              if (!sketch.sketch_geometry.frame) sketch.sketch_geometry.frame = sketchFrame(m);
+              repair.filled.push("profile@" + si);
+            }
+            const before = safe(() => featureGeometry(entity, record.kind), null);
+            // Result faces only exist after the feature; everything else is read before it.
+            const merged = mergeGeometry(record.geometry, before, Object.keys(before || {}).filter(k => k !== "faces"));
+            record.geometry = merged.geometry; repair.filled.push(...merged.filled);
+          }
+          if (wanted.includes("faces")) {
+            item.rollTo(false);
+            const after = safe(() => featureGeometry(timeline.item(i).entity, record.kind), null);
+            const merged = mergeGeometry(record.geometry, after, ["faces"]);
+            record.geometry = merged.geometry; repair.filled.push(...merged.filled);
+          }
+        } catch (error) {
+          repair.error = String(error);
+        }
+        repair.s = +((Date.now() - t0) / 1000).toFixed(2);
+        record.repair = repair;
+        timing.repair_done += 1; if (repair.filled.length) timing.repair_filled += 1;
+        if (Date.now() - lastWrite > 15000) { writeOutput(checkpoints.length ? checkpoints[0] : null); lastWrite = Date.now(); }
+      }
+    } finally {
+      timeline.markerPosition = timeline.count;
+    }
+    timing.repair_s = elapsed();
+    progress("re-read " + timing.repair_done + " of " + todo.length + "; " + timing.repair_filled + " gained data");
+    writeOutput(checkpoints.length ? checkpoints[0] : null);
+  }
   // Pass 2: intermediate geometry, saved after every checkpoint.
   try {
     for (let k = 0; k < checkpoints.length; k++) {
@@ -474,8 +604,9 @@ function run() {
         parametric, history_note: parametric ? null : "This Fusion design has no parametric timeline (direct-modeling design, e.g. imported geometry); only its final geometry is available.",
         intermediate_geometry_note: captureCheckpoints || historyOnly ? null : "Intermediate geometry was not captured: rolling the Fusion timeline back hung Autodesk's hosted engine on several test files.",
         geometry_snapshot_interval: snapshotInterval, geometry_checkpoint_count: features.filter(feature => feature.state.length).length,
-        timing, time_budget_reached: timing.geometry_stopped_at_index !== null || stopped !== null },
-      component_tree: componentTree(design), meshes: library.meshes, features,
+        input_repair: repairInputs ? "Features lacking inputs at the end of the timeline were re-read with the marker just before them (and after them for result faces); see each feature's repair field." : null,
+        timing, time_budget_reached: timing.geometry_stopped_at_index !== null || stopped !== null || timing.repair_stopped_at_index !== null },
+      component_tree: tree, meshes: library.meshes, features,
       final_state: finalState.meshes, final_bodies: finalState.bodies || [], final_mesh_errors: finalState.errors };
     try { writeFileSync("history.extract.json", JSON.stringify(data)); }
     catch (error) { progress("output write failed: " + String(error)); }

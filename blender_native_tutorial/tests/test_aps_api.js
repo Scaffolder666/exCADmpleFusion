@@ -37,7 +37,17 @@ test('Fusion Automation script uses service API imports and typed mesh arrays', 
   assert.match(fusionScript, /solidsOnly && safe\(\(\) => body\.isSolid, true\) === false/);
   assert.match(fusionScript, /\(entity as any\)\.parentComponent/);
   assert.match(fusionScript, /writeFileSync\("history\.extract\.json", JSON\.stringify\(data\)\)/);
-  assert.doesNotMatch(fusionScript, /Design\.cast/);
+  assert.doesNotMatch(fusionScript, /Design\.cast/);  // Inputs consumed by later steps are re-read with the marker just before the
+  // feature, only for features that lack them, after the history is saved.
+  assert.match(fusionScript, /const repairInputs = parametric && taskParameters\.repair !== false/);
+  assert.match(fusionScript, /item\.rollTo\(true\)/);
+  assert.ok(fusionScript.indexOf('writeOutput(checkpoints.length ? checkpoints[0] : null);\n  progress("history written') < fusionScript.indexOf('item.rollTo(true)'),
+    'complete history is written before any re-read');
+  assert.ok(fusionScript.indexOf('item.rollTo(true)') < fusionScript.indexOf('timeline.markerPosition = i + 1'),
+    're-reads run before the opt-in checkpoints');
+  assert.match(fusionScript, /REPAIR_BUDGET_MS = 660 \* 1000/);
+  assert.match(fusionScript, /\} finally \{\n\s*timeline\.markerPosition = timeline\.count;/);
+  assert.match(fusionScript, /if \(emptyValue\(g\[key\]\) && !emptyValue\(fresh\[key\]\)\)/);
 });
 
 test('viewer uses one F3D action and captures bounded geometry for the V8 benchmark', () => {
@@ -50,7 +60,8 @@ test('viewer uses one F3D action and captures bounded geometry for the V8 benchm
   assert.match(viewer, /marker counts are not used as timeline counts/);
   assert.match(viewer, /generateNote\(f,'full'\)/);
   assert.match(viewer, /async function generateNote\(file,mode='full'\)/);
-  assert.match(viewer, /return 'v3:'\+mode\+'/);
+  // v4: extracts now carry inputs re-read before each feature; older cached ones do not.
+  assert.match(viewer, /return 'v4:'\+mode\+'/);
 });
 
 test('a failed Autodesk job with an uploaded partial file is returned as partial', () => {
