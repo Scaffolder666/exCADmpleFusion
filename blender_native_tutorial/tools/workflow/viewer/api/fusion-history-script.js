@@ -186,8 +186,12 @@ function entityGeometry(e) {
     const dir = vec(safe(() => g.direction, null)) || vec(safe(() => g.axis, null)); if (dir) out.direction = dir;
     const sp = point(safe(() => g.startPoint, null)); if (sp) { out.start = sp; out.end = point(safe(() => g.endPoint, null)); }
     const radius = safe(() => Number(g.radius) * 10, null); if (radius !== null && !Number.isNaN(radius)) out.radius_mm = radius;
+    const major = safe(() => Number(g.majorRadius) * 10, null); if (major !== null && !Number.isNaN(major)) { out.major_radius_mm = major; out.minor_radius_mm = Number(g.minorRadius) * 10; }
+    const half = safe(() => Number(g.halfAngle), null); if (half !== null && !Number.isNaN(half)) out.half_angle_rad = half;
   }
   const pof = point(safe(() => e.pointOnFace, null)); if (pof) out.point_on_face = pof;
+  const bmin = point(safe(() => e.boundingBox.minPoint, null)); if (bmin && type.startsWith("BRep")) out.bbox = [bmin, point(e.boundingBox.maxPoint)];
+  if (type === "BRepEdge") { const a = point(safe(() => e.startVertex.geometry, null)); if (a) { out.start = a; out.end = point(safe(() => e.endVertex.geometry, null)); } }
   return out;
 }
 function entityList(value) {
@@ -235,6 +239,19 @@ function featureGeometry(entity, kind) {
   put("direction_two", entityGeometry(safe(() => f.directionTwo, null)));
   put("is_symmetric", safe(() => f.isSymmetric, null));
   put("faces", kind === "ExtrudeFeature" || kind === "RevolveFeature" ? null : entityList(safe(() => f.faces, null)));
+  // Fillet / chamfer edge sets: size and (when Fusion still exposes them)
+  // the input edges; the result faces above locate the rounded edges.
+  put("edge_sets", safe(() => items(f.edgeSets).map(es => {
+    const o: any = { type: String(safe(() => es.objectType, "")).split("::").pop() };
+    const r = safe(() => Number(es.radius.value) * 10, null); if (r !== null) o.radius_mm = r;
+    for (const k of ["distance", "distanceOne", "distanceTwo"]) { const d = safe(() => Number(es[k].value) * 10, null); if (d !== null) o[k + "_mm"] = d; }
+    const t = safe(() => es.isTangentChain, null); if (t !== null) o.tangent_chain = t;
+    o.edges = entityList(safe(() => es.edges, null));
+    return o;
+  }), []));
+  put("inside_thickness_mm", safe(() => Number(f.insideThickness.value) * 10, null));
+  put("outside_thickness_mm", safe(() => Number(f.outsideThickness.value) * 10, null));
+  put("pattern_entity_type", safe(() => f.patternEntityType, null));
   put("result_body_names", safe(() => items(f.bodies).map(b => b.name), []));
   return g;
 }
