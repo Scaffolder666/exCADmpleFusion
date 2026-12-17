@@ -156,33 +156,60 @@ function featureInputs(entity, kind) {
     : hasRefs ? "partial_public_api" : "not_applicable";
   return { reference_status, reference_fields: referenceFields, missing_reference_fields: missing, groups };
 }
+// Autodesk stops the job at 900 s and then uploads nothing, so the script
+// keeps its own budget and always writes what it has before that limit.
+const started = Date.now();
+const GEOMETRY_BUDGET_MS = 540 * 1000, HISTORY_BUDGET_MS = 720 * 1000;
+function elapsed() { return Math.round((Date.now() - started) / 1000); }
+function progress(message) { try { adsk.log("[exCAMple " + elapsed() + "s] " + message); } catch {} }
 function run() {
   const app = adsk.core.Application.get();
   if (!app) throw new Error("Fusion Application API is unavailable.");
   const importOptions = app.importManager.createFusionArchiveImportOptions("source.f3d");
   if (!importOptions) throw new Error("Fusion could not read the uploaded .f3d archive.");
+  progress("importing source.f3d");
   const document = app.importManager.importToNewDocument(importOptions);
   if (!document) throw new Error("Fusion did not import the uploaded .f3d archive.");
   const designProduct = document.products.itemByProductType("DesignProductType");
   const design = designProduct as adsk.fusion.Design;
   if (!design) throw new Error("The imported archive does not expose a Fusion Design.");
   const timeline = design.timeline, original = timeline.markerPosition;
+  progress("imported; " + timeline.count + " timeline items, " + safe(() => design.rootComponent.allOccurrences.count, "?") + " occurrences");
   timeline.markerPosition = timeline.count;
   const features = [], library = { meshes: {}, _keys: {} };
   const params = featureParameters(design);
   const taskParameters = safe(() => JSON.parse(adsk.parameters), {});
   const historyOnly = taskParameters.mode === "history";
+  const timing = { import_s: elapsed(), final_geometry_s: null, history_s: null, geometry_stopped_at_index: null, history_stopped_at_index: null };
+  // The final model is captured first: if the budget runs out, the note still
+  // has the finished geometry and the intermediate checkpoints that fit.
+  progress("parameters read; capturing final geometry");
+  const finalState = historyOnly ? { meshes: [], errors: [] } : safe(() => meshSnapshot(design, library), { meshes: [], errors: [{ error: "Final geometry capture failed" }] });
+  timing.final_geometry_s = elapsed();
+  progress("final geometry: " + finalState.meshes.length + " bodies");
   // Large assemblies can contain hundreds of timeline objects. Capture a
   // bounded set of geometry checkpoints while retaining every source item.
   const snapshotInterval = historyOnly ? null : Math.max(1, Math.ceil(timeline.count / 8));
   try {
     for (let i = 0; i < timeline.count; i++) {
+      if (Date.now() - started > HISTORY_BUDGET_MS) {
+        if (timing.history_stopped_at_index === null) { timing.history_stopped_at_index = i; progress("time budget reached; remaining timeline items are listed without details from index " + i); }
+        features.push({ index: i, name: safe(() => timeline.item(i).name, ""), kind: "", component: "", suppressed: false, parameters: params[i] || [],
+          inputs: { sketches: [], features: [], reference_status: "not_extracted" }, sketch: [], state: [],
+          extraction_error: "Not extracted: the Autodesk 900-second processing limit was reached before this item." });
+        continue;
+      }
+      if (i % 50 === 0) progress("timeline item " + i + " / " + timeline.count + ", " + Object.keys(library.meshes).length + " meshes");
       const item = timeline.item(i);
       const record: any = { index: i, name: safe(() => item.name, ""), kind: "", component: "", suppressed: false,
         parameters: params[i] || [], inputs: { sketches: [], features: [], reference_status: "not_extracted" },
         sketch: [], state: [] };
       try {
-        const captureState = !historyOnly && (i === 0 || (i + 1) % snapshotInterval === 0 || i === timeline.count - 1);
+        let captureState = !historyOnly && (i === 0 || (i + 1) % snapshotInterval === 0 || i === timeline.count - 1);
+        if (captureState && Date.now() - started > GEOMETRY_BUDGET_MS) {
+          if (timing.geometry_stopped_at_index === null) { timing.geometry_stopped_at_index = i; progress("geometry budget reached at index " + i); }
+          captureState = false;
+        }
         if (captureState) timeline.markerPosition = i + 1;
         const entity = item.entity;
         if (entity) {
@@ -210,18 +237,20 @@ function run() {
   } finally {
     timeline.markerPosition = original;
   }
-    if (!historyOnly) timeline.markerPosition = timeline.count;
-    const finalState = historyOnly ? { meshes: [], errors: [] } : safe(() => meshSnapshot(design, library), { meshes: [], errors: [{ error: "Final geometry capture failed" }] });
+    timing.history_s = elapsed();
+    progress("timeline read; writing output");
     const data = { format: "excadmple-extract", version: 1,
     source: { file: safe(() => JSON.parse(adsk.parameters).sourceName, "uploaded.f3d"), units: safe(() => design.unitsManager.defaultLengthUnits, "unknown"),
       coordinate_space: "Fusion API mesh coordinates converted from cm to mm", timeline_count: features.length,
       extracted_at: new Date().toISOString(), extraction: "Autodesk Fusion Automation API",
       capture_mode: historyOnly ? "history-only" : "history-and-final-geometry",
-      geometry_snapshot_interval: snapshotInterval, geometry_checkpoint_count: features.filter(feature => feature.state.length).length },
+      geometry_snapshot_interval: snapshotInterval, geometry_checkpoint_count: features.filter(feature => feature.state.length).length,
+      timing, time_budget_reached: timing.geometry_stopped_at_index !== null || timing.history_stopped_at_index !== null },
     component_tree: componentTree(design), meshes: library.meshes, features,
     final_state: finalState.meshes, final_mesh_errors: finalState.errors };
     try { writeFileSync("history.extract.json", JSON.stringify(data)); }
     finally { document.close(false); }
+    progress("output written");
     adsk.log("exCAMple extracted " + features.length + " actual Fusion timeline items and " + Object.keys(library.meshes).length + " unique mesh states.");
 }
 run();

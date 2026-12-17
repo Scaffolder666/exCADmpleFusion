@@ -15,7 +15,12 @@ test('Fusion Automation script uses service API imports and typed mesh arrays', 
   assert.match(fusionScript, /geometry_checkpoint_count/);
   assert.match(fusionScript, /taskParameters\.mode === "history"/);
   assert.match(fusionScript, /capture_mode: historyOnly \? "history-only"/);
-  assert.match(fusionScript, /historyOnly \? \{ meshes: \[\], errors: \[\] \} : meshSnapshot/);
+  assert.match(fusionScript, /historyOnly \? \{ meshes: \[\], errors: \[\] \} : safe\(\(\) => meshSnapshot/);
+  // Autodesk uploads nothing after its 900 s limit, so the script must stop itself first.
+  assert.match(fusionScript, /HISTORY_BUDGET_MS = 720 \* 1000/);
+  assert.match(fusionScript, /time_budget_reached/);
+  assert.ok(fusionScript.indexOf('capturing final geometry') < fusionScript.indexOf('for (let i = 0; i < timeline.count; i++)'),
+    'final geometry is captured before the timeline walk');
   assert.match(fusionScript, /\(entity as any\)\.parentComponent/);
   assert.match(fusionScript, /writeFileSync\("history\.extract\.json", JSON\.stringify\(data\)\)/);
   assert.doesNotMatch(fusionScript, /Design\.cast/);
