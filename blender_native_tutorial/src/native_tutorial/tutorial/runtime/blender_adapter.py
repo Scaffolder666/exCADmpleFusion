@@ -25,6 +25,7 @@ import bpy
 import blf
 import gpu
 import math
+import re
 import time
 from pathlib import Path
 from bpy.app.handlers import persistent
@@ -948,7 +949,7 @@ def _draw_teacher_gesture():
         if sub:
             # One UI action of the operation at a time (op_actions), with the mouse.
             subs=_subs(step);n=len(subs);lt=min(1.,max(0.,t*n-subs.index(sub)))
-            label=sub['label'];key=None
+            label=_HAND_MM.sub('',sub['label']);key=None      # the hand's tag stays short; the card gives the mm
             panel=_redo_rect(ctx,p) if sub.get('fields') else None
             drag=_handle_drag(ctx,project,step,sub,lt)
             if panel:pos=Vector((panel[0]+panel[2]*.75,panel[1]+panel[3]*.45));drag_from=pos
@@ -1055,6 +1056,9 @@ def _teacher_screen_rect(ctx):
     if not pts:return None
     k=_k();x0=min(q.x for q in pts)-20*k;y0=min(q.y for q in pts)-20*k
     return (x0,y0,max(q.x for q in pts)+20*k-x0,max(q.y for q in pts)+90*k-y0)
+
+
+_HAND_MM=re.compile(r' \(= [^)]*mm\)')
 
 
 def _lesson_mm():

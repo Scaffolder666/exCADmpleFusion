@@ -82,8 +82,40 @@ def _size_fields(op,a,mm):
     return [],''
 
 
-def _fields_text(fields):
-    return '  ·  '.join(n+' '+v for n,v in fields)
+LENGTH_FIELDS=('Size','Location','Radius','Depth','Radius 1','Radius 2')
+LENGTH_GROUPS=('Location X','Center X')      # X, then Y and Z as their own fields
+
+
+def _in_mm(text,mm):
+    """'0, 0, 0.4' typed in Blender units -> '0, 0, 8 mm' (unit display, user request 2026-12-17)."""
+    try:return ', '.join(_num(float(x)*mm) for x in text.split(','))+' mm'
+    except ValueError:return ''
+
+
+def _fields_text(fields,mm=None):
+    """The typed fields as text; with the lesson's scale, each length is
+    followed by what it is in mm, because Blender itself shows these numbers
+    with an "m" (1 Blender unit = mm_per_unit mm, not a metre)."""
+    parts=[n+' '+v for n,v in fields]
+    if not mm:return '  ·  '.join(parts)
+    i=0
+    while i<len(fields):
+        n,v=fields[i]
+        if n in LENGTH_FIELDS:
+            m=_in_mm(v,mm)
+            if m:parts[i]+=' (= '+m+')'
+        elif n in LENGTH_GROUPS and [f[0] for f in fields[i+1:i+3]]==['Y','Z']:
+            m=_in_mm(', '.join(f[1] for f in fields[i:i+3]),mm)
+            if m:parts[i+2]+=' (= '+m+')'
+            i+=2
+        i+=1
+    return '  ·  '.join(parts)
+
+
+def _unit_note(fields,mm):
+    """One spoken sentence on why Blender shows "m" (empty without lengths or scale)."""
+    if not mm or not any(n in LENGTH_FIELDS or n in LENGTH_GROUPS for n,_ in fields):return ''
+    return f' Blender shows these numbers with an m, but here 1 Blender unit is {_num(mm)} mm.'
 
 
 def _rotation_fields(base,dims):
@@ -118,11 +150,11 @@ def object_actions(step,mm=None):
                  'again':f'Add menu, Mesh, {kind}.','you':f'Open the Add menu, then Mesh, then {kind}',
                  'check':{'type':'obj_added','count':4 if a['kind']=='plane' else 8,
                           'objects':sum(1 for p in places.values() if not p.get('given'))}},
-                {'key':'part_place','keycap':'F9','fields':fields,'label':'Adjust panel  ▸  '+_fields_text(fields),'anchor':REDO_ANCHOR,
+                {'key':'part_place','keycap':'F9','fields':fields,'label':'Adjust panel  ▸  '+_fields_text(fields,mm),'anchor':REDO_ANCHOR,
                  'say':('In the panel at the bottom left I set its size and where it goes, so the part is built in its place in the engine: '
-                        +_fields_text(fields).replace('  ·  ',', ')+'.'),
-                 'again':'In the panel: '+_fields_text(fields).replace('  ·  ',', ')+'.',
-                 'you':'Open the panel at the bottom left and set '+_fields_text(fields).replace('  ·  ',', '),
+                        +_fields_text(fields,mm).replace('  ·  ',', ')+'.'+_unit_note(fields,mm)),
+                 'again':'In the panel: '+_fields_text(fields,mm).replace('  ·  ',', ')+'.',
+                 'you':'Open the panel at the bottom left and set '+_fields_text(fields,mm).replace('  ·  ',', '),
                  'check':at}]
     if op=='object.place':
         fields=[('Rotation',_deg(a['rotation']))]
@@ -145,10 +177,10 @@ def object_actions(step,mm=None):
                         'A right-click leaves the copy where it is.'),
                  'again':'Alt+D, then right-click.','you':'Press Alt+D, then right-click so the copy stays put',
                  'check':{'type':'obj_linked','users':users,'place':src}},
-                {'key':'move_copy','keycap':'N','fields':fields,'label':'Sidebar (N)  ▸  Item  ▸  '+_fields_text(fields),'anchor':None,
-                 'say':'In the sidebar I type where the copy goes: '+_fields_text(fields).replace('  ·  ',', ')+'.',
-                 'again':'Sidebar: '+_fields_text(fields).replace('  ·  ',', ')+'.',
-                 'you':'In the sidebar, Item tab, type '+_fields_text(fields).replace('  ·  ',', '),
+                {'key':'move_copy','keycap':'N','fields':fields,'label':'Sidebar (N)  ▸  Item  ▸  '+_fields_text(fields,mm),'anchor':None,
+                 'say':'In the sidebar I type where the copy goes: '+_fields_text(fields,mm).replace('  ·  ',', ')+'.'+_unit_note(fields,mm),
+                 'again':'Sidebar: '+_fields_text(fields,mm).replace('  ·  ',', ')+'.',
+                 'you':'In the sidebar, Item tab, type '+_fields_text(fields,mm).replace('  ·  ',', '),
                  'check':at}]
     return []
 
@@ -173,11 +205,11 @@ def sub_actions(step,mm=None):
                     'check':{'type':'count_up'}})
         fields,printed=_size_fields(op,a,mm)
         if fields:
-            out.append({'key':'size','keycap':'F9','fields':fields,'label':'Adjust panel  ▸  '+_fields_text(fields),'anchor':REDO_ANCHOR,
+            out.append({'key':'size','keycap':'F9','fields':fields,'label':'Adjust panel  ▸  '+_fields_text(fields,mm),'anchor':REDO_ANCHOR,
                         'say':('Now its size. The small panel at the bottom left of the view holds the settings of what we just did; '
-                               f'I set {_fields_text(fields).replace("  ·  ",", ")}'+(f', which is {printed} on the print.' if printed else '.')),
-                        'again':'In the panel: '+_fields_text(fields).replace('  ·  ',', ')+'.',
-                        'you':'Open the panel at the bottom left and set '+_fields_text(fields).replace('  ·  ',', ')+'.',
+                               f'I set {_fields_text(fields,mm).replace("  ·  ",", ")}'+(f', which is {printed} on the print.' if printed else '.')+_unit_note(fields,mm)),
+                        'again':'In the panel: '+_fields_text(fields,mm).replace('  ·  ',', ')+'.',
+                        'you':'Open the panel at the bottom left and set '+_fields_text(fields,mm).replace('  ·  ',', ')+'.',
                         'check':{'type':'sel_dims_sorted','dims':dims}})
         base=_default_dims(op,a)
         if base and any(abs(b-d)>.02*max(dims) for b,d in zip(base,dims)):     # lies another way than Blender adds it
@@ -189,10 +221,10 @@ def sub_actions(step,mm=None):
                         'check':{'type':'sel_dims','dims':dims}})
         loc=a.get('location') or centre
         lf=[('Location X',_num(loc[0])),('Y',_num(loc[1])),('Z',_num(loc[2]))]
-        out.append({'key':'place','keycap':'F9','fields':lf,'label':'Adjust panel  ▸  '+_fields_text(lf),'anchor':REDO_ANCHOR,
-                    'say':'Then where it goes: in the same panel I set its Location, '+_fields_text(lf).replace('  ·  ',', ')+', so it sits exactly where the feature is.',
-                    'again':'Location: '+_fields_text(lf).replace('  ·  ',', ')+'.',
-                    'you':'In the panel, set '+_fields_text(lf).replace('  ·  ',', ')+'.',
+        out.append({'key':'place','keycap':'F9','fields':lf,'label':'Adjust panel  ▸  '+_fields_text(lf,mm),'anchor':REDO_ANCHOR,
+                    'say':'Then where it goes: in the same panel I set its Location, '+_fields_text(lf,mm).replace('  ·  ',', ')+', so it sits exactly where the feature is.'+_unit_note(lf,mm),
+                    'again':'Location: '+_fields_text(lf,mm).replace('  ·  ',', ')+'.',
+                    'you':'In the panel, set '+_fields_text(lf,mm).replace('  ·  ',', ')+'.',
                     'check':{'type':'sel_centre','centre':centre}})
         return out
     if op=='mesh.intersect_boolean' and 'cutter_size' in a:
@@ -343,12 +375,12 @@ def _spin_actions(a,mm):
           'again':'Mesh menu, Extrude, Spin.',
           'you':'Open the Mesh menu at the top, then Extrude, then Spin.',
           'check':{'type':'last_op','id':SPIN_OP}},
-         {'key':'spin_where','keycap':'F9','fields':where,'label':'Adjust panel  ▸  '+_fields_text(where),'anchor':REDO_ANCHOR,
+         {'key':'spin_where','keycap':'F9','fields':where,'label':'Adjust panel  ▸  '+_fields_text(where,mm),'anchor':REDO_ANCHOR,
           'say':('First, where it turns. In the panel at the bottom left, Center is the point it turns around'
                  +(f', the middle of this arc, {_mm(off,mm)} from the centre of the part' if mm and off>1e-6 else '')
                  +'; Axis is the direction of the pin: '+pin+'.'),
           'again':'Center '+', '.join(v for _,v in where[:3])+'; Axis '+', '.join(v for _,v in where[3:])+'.',
-          'you':'Open the panel at the bottom left and set '+_fields_text(where).replace('  ·  ',', ')+'.',
+          'you':'Open the panel at the bottom left and set '+_fields_text(where,mm).replace('  ·  ',', ')+'.',
           'check':{'type':'last_op','id':SPIN_OP,'center':c,'axis':ax}},
          {'key':'spin_turn','keycap':'F9','fields':turn,'label':'Adjust panel  ▸  '+_fields_text(turn),'anchor':REDO_ANCHOR,
           'say':(f'Then how far. Angle {shown} turns it {format(abs(deg),".3g")}°, {seen} seen from {view}'

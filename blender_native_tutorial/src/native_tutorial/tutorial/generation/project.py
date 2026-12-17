@@ -324,7 +324,7 @@ def object_text(op, name, mm, first_copy=False):
                 'emphasis': 'key', 'duration': 5}
     return {'title': f'Copy the {name}', 'tool': 'Duplicate Linked', 'shortcut': 'Alt+D',
             'how': ("Click the part to copy, press Alt+D and right-click so the copy stays put. "
-                    f"In the sidebar (N), Item tab, type Location {', '.join(format(x, '.4g') for x in a['location'])}"
+                    f"In the sidebar (N), Item tab, type Location {', '.join(format(x, '.4g') for x in a['location'])} (= {_say_vec(a['location'], mm)})"
                     + (f" and Rotation {_deg(a['rotation'])}" if first_copy else '') + '.'),
             'emphasis': 'key' if first_copy else 'routine', 'duration': 5 if first_copy else 3}
 
