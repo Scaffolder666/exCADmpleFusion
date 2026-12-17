@@ -11,7 +11,7 @@ test('Fusion Automation script uses service API imports and typed mesh arrays', 
   assert.match(fusionScript, /designProduct as adsk\.fusion\.Design/);
   assert.match(fusionScript, /TriangleMeshQualityOptions\.NormalQualityTriangleMesh/);
   assert.match(fusionScript, /Math\.ceil\(timeline\.count \/ 8\)/);
-  assert.match(fusionScript, /if \(captureState\) timeline\.markerPosition = i \+ 1/);
+  assert.match(fusionScript, /if \(captureState\) \{ progress\("rolling marker to " \+ \(i \+ 1\)\); timeline\.markerPosition = i \+ 1;/);
   assert.match(fusionScript, /geometry_checkpoint_count/);
   assert.match(fusionScript, /taskParameters\.mode === "history"/);
   assert.match(fusionScript, /capture_mode: historyOnly \? "history-only"/);
@@ -21,6 +21,9 @@ test('Fusion Automation script uses service API imports and typed mesh arrays', 
   assert.match(fusionScript, /time_budget_reached/);
   assert.ok(fusionScript.indexOf('capturing final geometry') < fusionScript.indexOf('for (let i = 0; i < timeline.count; i++)'),
     'final geometry is captured before the timeline walk');
+  // A hung Fusion call cannot be interrupted; a partial file is written as the walk goes.
+  assert.match(fusionScript, /if \(i % 25 === 0 && i > 0\) writePartial\(i\)/);
+  assert.match(fusionScript, /extraction_complete: stoppedAt === null/);
   assert.match(fusionScript, /\(entity as any\)\.parentComponent/);
   assert.match(fusionScript, /writeFileSync\("history\.extract\.json", JSON\.stringify\(data\)\)/);
   assert.doesNotMatch(fusionScript, /Design\.cast/);
@@ -37,6 +40,15 @@ test('viewer uses one F3D action and captures bounded geometry for the V8 benchm
   assert.match(viewer, /generateNote\(f,'full'\)/);
   assert.match(viewer, /async function generateNote\(file,mode='full'\)/);
   assert.match(viewer, /return 'v3:'\+mode\+'/);
+});
+
+test('a failed Autodesk job with an uploaded partial file is returned as partial', () => {
+  const api = fs.readFileSync(require.resolve('../tools/workflow/viewer/api/_aps.js'), 'utf8');
+  assert.match(api, /status: 'partial', autodeskStatus: status, outputUrl: direct\.url/);
+  const viewer = fs.readFileSync(require.resolve('../tools/workflow/viewer/index.html'), 'utf8');
+  assert.match(viewer, /result\.status==='success'\|\|result\.status==='partial'/);
+  assert.match(viewer, /Partial result: Autodesk stopped the job/);
+  assert.match(viewer, /extract\.source\?\.extraction_complete!==false\)await rememberDraft/);
 });
 
 test('F3D upload validation rejects bad suffixes, empty files, and oversized files', () => {

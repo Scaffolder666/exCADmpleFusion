@@ -655,7 +655,7 @@ async function resumeStudioExtraction(job){
       }
       job.lastStatus=result.status;saveStudioJob(job);
       showProgress(1,'Autodesk: '+result.status+(result.progress?' · '+String(typeof result.progress==='object'?JSON.stringify(result.progress):result.progress):'')+' · last checked '+new Date().toLocaleTimeString(),'running');
-      if(result.status==='success')break;
+      if(result.status==='success'||result.status==='partial')break;
       if(result.status.startsWith('failed')||['cancelled','timeout','aborted'].includes(result.status)){
         terminal=true;
         const error=new Error('Autodesk job '+result.status+(result.diagnostic?'\\n'+result.diagnostic:''));error.terminal=true;throw error;
@@ -664,7 +664,7 @@ async function resumeStudioExtraction(job){
       $('studioStatus').textContent='Fusion status: '+result.status+' · '+formatElapsed(job.startedAt)+' elapsed';
       await studioDelay(5000);
     }
-    if(result?.status!=='success')throw Error('Polling window ended; Autodesk completion is not confirmed.');
+    if(!['success','partial'].includes(result?.status))throw Error('Polling window ended; Autodesk completion is not confirmed.');
     stage='Download extracted history';
     showProgress(2,'Fusion finished. Retrieving the result…');
     renderReadiness('Fusion completed','Downloading actual history',stageRows('Uploaded','Autodesk success','pass'),'The report must be downloaded and parsed before tutorial generation.','pending');
@@ -682,9 +682,12 @@ async function resumeStudioExtraction(job){
     stage='Organize extracted history';
     showProgress(3,'Building the rule-based hierarchy and notes…');
     await studioDelay(30);
-    await rememberDraft(extract,job.cacheKey);
+    // A partial result is shown but not cached, so a later upload can still get the full history.
+    if(extract.source?.extraction_complete!==false)await rememberDraft(extract,job.cacheKey);
     historyAsNote(extract,job.filename);
-    showProgress(3,extract.features.length+' source operations · '+(extract.source?.geometry_checkpoint_count||0)+' captured checkpoints · draft only, not a validated Blender tutorial','done');
+    const partialAt=extract.source?.extraction_complete===false?extract.source.partial_stopped_at_index:null;
+    if(partialAt!==null&&partialAt!==undefined)$('studioStatus').textContent='Partial result: Autodesk stopped the job ('+(result.autodeskStatus||'failed')+'); items from '+partialAt+' on are listed by name only. '+$('studioStatus').textContent;
+    showProgress(3,(partialAt!==null&&partialAt!==undefined?'Partial · ':'')+extract.features.length+' source operations · '+(extract.source?.geometry_checkpoint_count||0)+' captured checkpoints · draft only, not a validated Blender tutorial','done');
     saveStudioJob(null);
     try{await apiPost({action:'cleanup',sessionId:job.sessionId})}catch{}
   }catch(error){

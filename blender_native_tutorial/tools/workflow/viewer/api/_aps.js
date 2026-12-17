@@ -283,6 +283,16 @@ async function workItemStatus(workItemId, sessionId) {
     const diagnostic = status.startsWith('failed') && typeof result.reportUrl === 'string'
       ? await fetchAutomationReport(result.reportUrl)
       : null;
+    // The extractor writes a partial file as it goes. When Autodesk stops a
+    // job (for example at its time limit) that file may still be uploaded;
+    // return it as an explicitly partial result rather than nothing.
+    if (status.startsWith('failed')) {
+      const key = bucketKey(clientId), outputKey = `output-${sessionId}.json`;
+      try {
+        const direct = await apsFetch(`${API}/oss/v2/buckets/${encodeURIComponent(key)}/objects/${encodeURIComponent(outputKey)}/signeds3download?minutesExpiration=10`, accessToken, {}, 'Get partial extraction result');
+        if (direct.url) return { status: 'partial', autodeskStatus: status, outputUrl: direct.url, diagnostic };
+      } catch {}
+    }
     return { status, progress: result.progress || null, diagnostic };
   }
   const key = bucketKey(clientId), outputKey = `output-${sessionId}.json`;
