@@ -849,7 +849,7 @@ def write_lesson(rp, extract, mm_per_unit, title, replay_status=None):
               "source_scale": {"mm_per_unit": float(mm_per_unit)}, "steps": W.steps,
               "overview": "Rebuild %s in Blender from its Fusion timeline: %d parts, %d operations." % (
                   title, len(parts), len(W.steps)),
-              "decisions": W.chapters, "method": "fusion-replay-recipe",
+              "decisions": getattr(W, "chapters", []), "method": "fusion-replay-recipe",
               "content_generator": {"name": "rules", "version": CONTENT_VERSION, "rules": CONTENT_RULES},
               "project": {"name": title, "parts": len([r for r in report if r.get("status") == "written"]),
                           "generator": "fusion-replay"}}
