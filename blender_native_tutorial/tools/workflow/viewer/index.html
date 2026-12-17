@@ -607,7 +607,7 @@ function saveStudioJob(job){
   $('resumeStudioJob').hidden=!job;
 }
 function setStudioBusy(busy){
-  studioBusy=busy;$('studioF3d').disabled=busy;$('studioFull').disabled=busy;$('studioInspect').disabled=busy;
+  studioBusy=busy;for(const id of ['studioF3d','studioInspect']){const el=$(id);if(el)el.disabled=busy}   // studioFull was merged into studioF3d (2026-12-16)
   $('resumeStudioJob').disabled=busy;
 }
 function stageRows(source,history,historyState,organization='Not started',organizationState='pending'){
