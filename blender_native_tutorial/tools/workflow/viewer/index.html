@@ -639,7 +639,7 @@ async function planBody(extract,b,say){
   const faces=compactFaces(b.faces),previous=[];let best=null;
   for(let attempt=1;attempt<=3;attempt++){
     say(b.body+': AI plan attempt '+attempt+'…');
-    const plan=await postJson('api/plan',{body:b.body,size_mm:size,faces,history,previous},60000);
+    const plan=await postJson('api/plan',{body:b.body,size_mm:size,faces,history,previous},300000);
     say(b.body+': building attempt '+attempt+' in Blender…');
     const result=await postJson(REPLAY_URL.replace(/\/$/,'')+'/plan',{extract:{meshes:{[b.mesh]:extract.meshes[b.mesh]},final_bodies:[b]},plan},300000);
     // the best attempt leaves the least volume to give as a finished detail

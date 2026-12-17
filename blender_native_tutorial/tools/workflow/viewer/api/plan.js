@@ -101,12 +101,12 @@ module.exports = async (req, res) => {
     previous_attempts: (b.previous || []).slice(-3) };
   try {
     // the page may ask for another Gemini model by name
-    const model = typeof b.model === 'string' && /^gemini-[a-z0-9.-]{1,40}$/.test(b.model) ? b.model : (process.env.GEMINI_PLAN_MODEL || process.env.GEMINI_MODEL || 'gemini-2.5-flash');
+    const model = typeof b.model === 'string' && /^gemini-[a-z0-9.-]{1,40}$/.test(b.model) ? b.model : (process.env.GEMINI_PLAN_MODEL || 'gemini-3.8-flash');
     const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
       method: 'POST', headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
       body: JSON.stringify({ systemInstruction: { parts: [{ text: PROMPT }] }, contents: [{ role: 'user', parts: [{ text: JSON.stringify(request) }] }],
         generationConfig: { responseMimeType: 'application/json', temperature: 0.4 } }),
-      signal: AbortSignal.timeout(58000) });
+      signal: AbortSignal.timeout(280000) });
     if (!r.ok) return res.status(502).json({ error: 'Gemini HTTP ' + r.status });
     const data = await r.json();
     const plan = clean(JSON.parse(data.candidates[0].content.parts.map(p => p.text || '').join('')), b.faces.length);
