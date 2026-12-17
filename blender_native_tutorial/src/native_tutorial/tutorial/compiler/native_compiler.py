@@ -380,12 +380,13 @@ def _object_only(obj):
     bpy.context.view_layer.objects.active=obj
 
 
-def _placements(objects,parts):
-    """Every part placed so far: its vertex count and box in the scene."""
+def _placements(objects,parts,given=()):
+    """Every part placed so far: its vertex count and box in the scene.
+    Given parts are marked: the learner never builds them."""
     out=[]
     for ident,obj in objects.items():
         m=obj.matrix_world;pts=[m@v.co for v in obj.data.vertices]
-        out.append({'id':ident,'part':parts.get(ident,''),'count':len(pts),
+        out.append({'id':ident,'part':parts.get(ident,''),'count':len(pts),**({'given':True} if ident in given else {}),
                     'lo':[round(min(p[i] for p in pts),5) for i in range(3)],
                     'hi':[round(max(p[i] for p in pts),5) for i in range(3)]})
     return out
@@ -396,6 +397,23 @@ def _object_step(objects,step):
     Add (Shift+A) at the part's place, a typed rotation, or Duplicate Linked
     (Alt+D) moved to its place. Frames show the part moving into place."""
     op=step['operator'];a=step['args']
+    if op=='object.part_given':
+        # Given detail (2026-12-17): the part as the CAD file has it, shown by
+        # the teacher only; frames hold it still at its place.
+        mesh=bpy.data.meshes.new('exCADmple given part')
+        mesh.from_pydata([tuple(v) for v in a['vertices']],[],[list(f) for f in a['faces']])
+        mesh.update()
+        obj=bpy.data.objects.new('Given part',mesh)
+        bpy.context.collection.objects.link(obj)
+        obj.location=Vector(a['location']);bpy.context.view_layer.update()
+        objects[step['object']]=obj
+        frame=_capture(obj,obj.location)
+        frame['selected_faces']=[];frame['selected_edges']=[]
+        out={key:value for key,value in step.items() if key not in ('frames','args')}
+        out['args']={'location':a['location']}       # the mesh is the frame
+        out['frames']=[frame,frame,frame]           # held still (3 = the fewest a step has)
+        out['provenance']='given-cad-mesh'
+        return obj,out
     if op=='object.part_add':
         if bpy.context.object is not None and bpy.context.object.mode!='OBJECT':bpy.ops.object.mode_set(mode='OBJECT')
         add=bpy.ops.mesh.primitive_plane_add if a['kind']=='plane' else bpy.ops.mesh.primitive_cube_add
@@ -472,15 +490,22 @@ def compile_lesson(spec_path,output_path):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     obj=_make_base(spec.get('base'))
     compiled=[]
-    objects={};parts={}           # a project lesson: every placed part, by instance id
+    objects={};parts={};given=set()   # a project lesson: every placed part, by instance id
     for i,step in enumerate(spec['steps']):
         print(f'[exCADmple] Executing native {i+1}/{len(spec["steps"])}: {step["operator"]}',flush=True)
+        if step['operator']=='object.part_given':
+            # Shown, not built: the next built part still starts from the base.
+            _,out=_object_step(objects,step);given.add(step['object'])
+            parts[step['object']]=step.get('part','')
+            out['placements']=_placements(objects,parts,given)
+            compiled.append(out)
+            continue
         if step.get('object'):
             objects.setdefault(step['object'],obj);parts[step['object']]=step.get('part','')
         if step.get('mode')=='OBJECT':
             obj,out=_object_step(objects,step)
             parts[step['object']]=step.get('part','')
-            out['placements']=_placements(objects,parts)     # what the scene holds after it (the turn check)
+            out['placements']=_placements(objects,parts,given)     # what the scene holds after it (the turn check)
             compiled.append(out)
             continue
         if step.get('object'):obj=objects[step['object']]

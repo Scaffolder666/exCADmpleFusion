@@ -1251,6 +1251,8 @@ def _maybe_start_turn(index,now):
     first,last=engine.turn_bounds(S['lesson'],index,adapt.turn_level(level))
     end=engine.turn_end(S['lesson'],last)
     if index!=last or S['elapsed']<end-1e-6 or S.get('turn_passed')==last:return
+    if all(engine.is_given(st) for st in S['lesson']['steps'][first:last+1]):
+        return      # a given part (2026-12-17): shown, nothing for the learner to build
     done=_practice()['done']
     if done is not None and first<=done<last:first=done+1   # grown mid-decision: only what is new
     if done is not None and done+1<first and S['lesson'].get('project') and level not in adapt.FINE_LEVELS:
@@ -2318,8 +2320,9 @@ def _check_objects(last):
     """(state, score, feedback) for whole-part turns: every part that should
     be in the scene by now is there, with its shape and place (any object
     name, any order). Reads only."""
-    wanted=S['lesson']['steps'][last].get('placements') or []
-    if not wanted:return 'error',None,[]
+    places=S['lesson']['steps'][last].get('placements') or []
+    wanted=[p for p in places if not p.get('given')]    # given parts are the teacher's only
+    if not wanted:return ('match',None,[]) if places else ('error',None,[])
     missing=_match_places(wanted,_scene_parts())
     if not missing:return 'match',None,[f'All {len(wanted)} parts are in place.']
     return 'place',None,[f'{len(wanted)-len(missing)} of {len(wanted)} parts are in place.']
@@ -3079,6 +3082,7 @@ def _draw_3d():
             gpu.state.color_mask_set(True,True,True,True)
             gpu.state.depth_mask_set(False)
             _draw_shaded(mesh,TEACHER_SOLID,theme['light'],_trace_alpha())  # keep the teacher's lavender model visible
+            for given in _given_meshes(p):_draw_shaded(given,TEACHER_SOLID,theme['light'],_trace_alpha())
             if S.get('overview_active') and S.get('orientation_triangles'):
                 _batch('TRIS',S['orientation_triangles'],GEOMETRY_FOCUS_FILL)
                 _batch('LINES',S.get('orientation_edges') or (),GEOMETRY_FOCUS_EDGE)
@@ -3109,6 +3113,31 @@ def _draw_3d():
         except (AttributeError,ReferenceError,RuntimeError,IndexError,KeyError) as exc:S['status']='Target overlay: '+str(exc)
         return
 _MESH_CACHE={}
+_GIVEN_CACHE={}
+
+
+def _given_meshes(p):
+    """Given parts (2026-12-17) placed before this step, or all of them in the
+    overview: drawn like the teacher's model, never added to the learner's scene.
+    The step that shows a given part draws it as its own frame."""
+    import numpy as np
+    lesson=S['lesson'];steps=lesson['steps']
+    upto=len(steps) if S.get('overview_active') else p['index']
+    out=[]
+    for i in range(upto):
+        if not engine.is_given(steps[i]):continue
+        frame=steps[i]['frames'][-1]
+        key=(id(lesson),i)
+        if key not in _GIVEN_CACHE:
+            vs=np.array(frame['vertices'],dtype=np.float32)
+            tris=vs[np.array(frame.get('triangles') or [f[:3] for f in frame['faces']],dtype=np.int64).reshape(-1)]
+            tri=tris.reshape(-1,3,3)
+            normals=np.cross(tri[:,1]-tri[:,0],tri[:,2]-tri[:,0])
+            normals/=np.maximum(np.linalg.norm(normals,axis=1,keepdims=True),1e-12)
+            if len(_GIVEN_CACHE)>256:_GIVEN_CACHE.clear()
+            _GIVEN_CACHE[key]={'tris':tris,'normals':normals}
+        out.append(_GIVEN_CACHE[key])
+    return out
 _GHOST_CACHE={}
 FOCUS_YELLOW=(1.,.78,.05,1.)
 FOCUS_ARROW=(1.,.78,.05,1.)

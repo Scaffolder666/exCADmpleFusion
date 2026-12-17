@@ -1128,3 +1128,36 @@ Known limitations:
 - 155 of 201 V8 instances (64 part types) are not reconstructed and are absent from the tutorial.
 - Rotations are typed as Euler XYZ; a few round parts need three angles (e.g. V38 38.18°, −25.9°, −60.95°).
 - The compiled project lesson is large (about 33 MB); the viewer leaves out in-between frames for object steps.
+
+## Change report: Given parts in Fusion lessons (2026-12-17)
+
+Request (user): every uploaded Fusion file must give a complete tutorial; a part the converter cannot build is "given" whole ("整件给出"), shown in Blender like the Phone Stand's starting shape ("不能够解析下然后转化成blender能显示的？像是之前的phonestand"), not added through a file dialog or a button.
+
+Target feature IDs:
+- F10 player steps: new Object Mode operation `object.part_given` {vertices, faces, location} (schema `_validate_mesh`, the same limits as a starting mesh: 3–12000 vertices and faces). The compiler builds it in the isolated process as its own object; it never becomes the object the next built part starts from.
+- F13/F17 display only: `_given_meshes` draws every given part shown so far (all of them in the overview) with the teacher's shading. Nothing is added to the learner's scene.
+- F17 turns: a turn made only of given steps is skipped (`_maybe_start_turn`); placements mark given parts and `_check_objects` and the Add check count only the parts the learner builds.
+
+Protected neighboring features:
+- Learner autonomy: given parts are GPU drawing only; no learner data, selection, mode, tool or Undo change.
+- Lessons without given steps: unchanged (the new branches run only for `object.part_given`).
+- Teaching rules: the STEP generation prompt is unchanged; given parts come only from the Fusion converter (`tools/f3d_replay/to_lesson.py`, content rules f3d-rules-v2, rule F7).
+
+Files changed:
+- `src/native_tutorial/tutorial/schema.py`, `compiler/native_compiler.py`, `runtime/blender_adapter.py`, `modules/modeling_action/actions.py`.
+- `tools/f3d_replay/to_lesson.py` (given parts: Fusion's final mesh, flat regions joined, decimated to a shared 15 000-vertex budget; compact JSON).
+- `tests/test_course.py` (`test_given_part_is_shown_not_built`), `tests/gui_playthrough.py` (the test learner builds nothing for a given step).
+
+Regression tests run / outcomes:
+- `python3 -m pytest -q puree_ui tests/test_native_tutorial.py tests/test_course.py`: 299 passed, 9 skipped, 5 failed (the same pre-existing failures).
+- Converter on six Fusion files: all give valid lessons (before: five of six wrote nothing). fusion.f3d 127 steps (2 given parts), ramie, przegub2, bevelgear and flexspline one given part each (0 built). V8 not finished (its replay is slow).
+- fusion.f3d compiled with the player's compiler and compared with Fusion's meshes: given Body2 0.06 mm, Body17 0.01 mm; built parts unchanged (≤ 0.11 mm).
+- GUI (Xvfb): the given housing stays drawn while part 1 is built; no learner turn at the given step. Full playthrough not yet finished.
+
+Desktop checks remaining:
+- How a given part reads on a real screen next to the part being built (same lavender as the teacher).
+
+Known limitations:
+- A part with one untranslatable feature is given whole; its other steps are not taught.
+- The reason names fillet/chamfer when known, otherwise "its Fusion features are not taught yet".
+- A lesson made only of given parts still opens with the start turn (add a plane).

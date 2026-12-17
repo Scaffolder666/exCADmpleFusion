@@ -247,3 +247,25 @@ class ProjectTests(unittest.TestCase):
         add = {'mode': 'OBJECT', 'operator': 'object.part_add', 'object': '1/2', 'placements': [place],
                'args': {'kind': 'plane', 'size': 2, 'location': [1, 2, 3]}}
         self.assertEqual([s['key'] for s in A.sub_actions(add)], ['add', 'part_place'])
+
+    def test_given_part_is_shown_not_built(self):
+        # Given detail (2026-12-17): a part the lesson cannot build is a mesh the
+        # teacher shows; the learner gets no action for it and it is not counted.
+        given = {'id': 'g1', 'part': 'Body2', 'count': 4, 'lo': [0, 0, 0], 'hi': [1, 1, 0], 'given': True}
+        mine = {'id': 'b2', 'part': 'Body6', 'count': 4, 'lo': [2, 2, 0], 'hi': [4, 4, 0]}
+        gstep = {'mode': 'OBJECT', 'operator': 'object.part_given', 'object': 'g1', 'placements': [given],
+                 'args': {'location': [0, 0, 0]}}
+        self.assertEqual(A.sub_actions(gstep), [])
+        add = {'mode': 'OBJECT', 'operator': 'object.part_add', 'object': 'b2', 'placements': [given, mine],
+               'args': {'kind': 'plane', 'size': 2, 'location': [3, 3, 0]}}
+        self.assertEqual(A.sub_actions(add)[0]['check']['objects'], 1)
+        spec = {'format': schema.FORMAT, 'base': {'kind': 'plane'}, 'steps': [
+            {'id': 'g1:given', 'operator': 'object.part_given', 'mode': 'OBJECT', 'select': 'none', 'object': 'g1',
+             'args': {'vertices': [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]], 'faces': [[0, 1, 2, 3]],
+                      'location': [0, 0, 0]}}]}
+        schema.validate_spec(spec)
+        self.assertTrue(schema.is_given(spec['steps'][0]))
+        bad = copy.deepcopy(spec)
+        bad['steps'][0]['args']['faces'] = [[0, 1, 9]]
+        with self.assertRaises(ValueError):
+            schema.validate_spec(bad)

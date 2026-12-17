@@ -173,6 +173,7 @@ def do_obj(nt, step, need):
 
 def build_object_step(nt, step):
     """A whole Object Mode step done by this learner, unless already done."""
+    if step['operator'] == 'object.part_given':return     # the teacher shows it; nothing to build
     mine = next(p for p in step['placements'] if p['id'] == step['object'])
     if find_part(nt, mine) is not None:return
     if step['operator'] == 'object.part_add':

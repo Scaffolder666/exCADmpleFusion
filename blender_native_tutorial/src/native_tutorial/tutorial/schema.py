@@ -59,14 +59,7 @@ def validate_spec(data):
     base=data.get('base',{'kind':'phone_stand'})
     if not isinstance(base,dict) or base.get('kind') not in ('phone_stand','cube','plane','mesh'):
         raise ValueError('Unsupported lesson starting geometry')
-    if base['kind']=='mesh':
-        vs,fs=base.get('vertices'),base.get('faces')
-        if not isinstance(vs,list) or not 3<=len(vs)<=12000 or not isinstance(fs,list) or not 1<=len(fs)<=12000:
-            raise ValueError('Starting mesh needs 3–12000 vertices and 1–12000 faces')
-        if any(not isinstance(v,list) or len(v)!=3 or any(not _finite(n) or abs(n)>10000 for n in v) for v in vs):
-            raise ValueError('Invalid starting mesh vertices')
-        if any(not isinstance(f,list) or not 3<=len(f)<=2000 or len(set(f))!=len(f) or any(type(i)!=int or not 0<=i<len(vs) for i in f) for f in fs):
-            raise ValueError('Invalid starting mesh faces')
+    if base['kind']=='mesh':_validate_mesh(base,'the starting shape')
     steps=data.get('steps')
     if not isinstance(steps,list) or not steps:
         raise ValueError('Lesson requires at least one authored native operation')
@@ -109,12 +102,30 @@ def validate_spec(data):
     return data
 
 
+def _validate_mesh(data,ident):
+    vs,fs=data.get('vertices'),data.get('faces')
+    if not isinstance(vs,list) or not 3<=len(vs)<=12000 or not isinstance(fs,list) or not 1<=len(fs)<=12000:
+        raise ValueError(f'Mesh of {ident} needs 3–12000 vertices and 1–12000 faces')
+    if any(not isinstance(v,list) or len(v)!=3 or any(not _finite(n) or abs(n)>10000 for n in v) for v in vs):
+        raise ValueError(f'Invalid mesh vertices in {ident}')
+    if any(not isinstance(f,list) or not 3<=len(f)<=2000 or len(set(f))!=len(f) or any(type(i)!=int or not 0<=i<len(vs) for i in f) for f in fs):
+        raise ValueError(f'Invalid mesh faces in {ident}')
+
+
+def is_given(step):
+    return (step or {}).get('operator')=='object.part_given'
+
+
 # Whole-part operations in Object Mode (P2 project tutorial, user decision
 # 2026-12-16: a tutorial reproduces the whole project, parts in place):
 # add the next part, turn a part into place, and place a linked copy (Alt+D).
 OBJECT_OPS={'object.part_add':{'kind','size','location'},
             'object.place':{'location','rotation'},
-            'object.duplicate_linked':{'source','location','rotation'}}
+            'object.duplicate_linked':{'source','location','rotation'},
+            # A part the lesson cannot build with taught operations (user
+            # decision 2026-12-17, "given detail"): shown as teacher geometry
+            # like a starting shape; never added to the learner's scene.
+            'object.part_given':{'vertices','faces','location'}}
 
 
 def _vector3(v):
@@ -131,6 +142,7 @@ def _validate_object_step(step,ident):
         raise ValueError(f'Invalid placement in step {ident}')
     if op=='object.part_add' and (args['kind'] not in ('plane','cube') or not _finite(args['size']) or not 0<args['size']<=10000):
         raise ValueError(f'Invalid new part in step {ident}')
+    if op=='object.part_given':_validate_mesh(args,ident)
     if op=='object.duplicate_linked' and (not isinstance(args['source'],str) or not args['source']):
         raise ValueError(f'Copy without its source in step {ident}')
 

@@ -116,7 +116,8 @@ def object_actions(step,mm=None):
         return [{'key':'add','keycap':'Shift+A','label':'Add  ▸  Mesh  ▸  '+kind,'anchor':'add',
                  'say':f'The next part starts as a {kind.lower()}. In Object Mode I open the Add menu, go to Mesh and pick {kind}.',
                  'again':f'Add menu, Mesh, {kind}.','you':f'Open the Add menu, then Mesh, then {kind}',
-                 'check':{'type':'obj_added','count':4 if a['kind']=='plane' else 8,'objects':len(places)}},
+                 'check':{'type':'obj_added','count':4 if a['kind']=='plane' else 8,
+                          'objects':sum(1 for p in places.values() if not p.get('given'))}},
                 {'key':'part_place','keycap':'F9','fields':fields,'label':'Adjust panel  ▸  '+_fields_text(fields),'anchor':REDO_ANCHOR,
                  'say':('In the panel at the bottom left I set its size and where it goes, so the part is built in its place in the engine: '
                         +_fields_text(fields).replace('  ·  ',', ')+'.'),

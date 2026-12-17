@@ -687,7 +687,7 @@ def same_shape(a, b, tol=1e-3):
     return None
 
 
-CONTENT_VERSION = "f3d-rules-v1"
+CONTENT_VERSION = "f3d-rules-v2"
 CONTENT_RULES = [
     "F1 Operation text: tool, shortcut and how-to (exact mm) come from the operator and its arguments (computed_lesson.mechanics, the P1 rule R1).",
     "F2 Key steps: Boolean, Bevel, adding a part and copying a part are key (shown longer); the rest is routine.",
@@ -695,6 +695,7 @@ CONTENT_RULES = [
     "F4 Chapters: one per part, in the order of Fusion's final bodies; a copy of the part just built joins that part's chapter.",
     "F5 Spoken script: each chapter opens with a fixed sentence naming the part's place and its pieces; the first Boolean Union, Boolean Difference and Bevel in a chapter get one fixed sentence each.",
     "F6 No design intent, purpose or fabrication reason is inferred; the chapter reasoning names the Fusion features and the Blender operations used.",
+    "F7 Given detail: a part the lesson cannot build is shown whole as Fusion meshed it (object.part_given), with the reason; given parts in a row share one chapter and need no learner turn.",
 ]
 KEY_SPEECH = {("mesh.intersect_boolean", "UNION"): "Boolean Union joins the selected piece to the part.",
               ("mesh.intersect_boolean", "DIFFERENCE"): "Boolean Difference cuts the selected piece out of the part.",
@@ -703,6 +704,9 @@ KEY_SPEECH = {("mesh.intersect_boolean", "UNION"): "Boolean Union joins the sele
 
 def object_text(step, mm):
     a = step["args"]
+    if step["operator"] == "object.part_given":
+        return {"tool": "Given part", "shortcut": "",
+                "how": "Shown as Fusion made it, because %s. Nothing to build here." % step["given_reason"]}
     if step["operator"] == "object.part_add":
         return {"tool": "Add  ▸  Mesh  ▸  Plane", "shortcut": "Shift+A",
                 "how": "In Object Mode, Shift+A ▸ Mesh ▸ Plane: a new part starts as a %s mm plane at the centre." % _mm(2 * mm)}
@@ -717,7 +721,7 @@ def add_content(W, parts, mm, title):
     for st in steps:                                                             # F1, F2
         if st["mode"] == "OBJECT":
             st.update(object_text(st, mm))
-            key = True
+            key = st["operator"] != "object.part_given"
         else:
             tool, short, how = CL.mechanics(st, mm) if CL else ("", "", "")
             st.setdefault("tool", tool)
@@ -728,7 +732,7 @@ def add_content(W, parts, mm, title):
             if st["operator"] == "mesh.bevel" and st["args"].get("affect") == "VERTICES":
                 st["tool"], st["shortcut"] = "Bevel Vertices", "Ctrl+Shift+B"
         st["teaching"] = {"emphasis": "key" if key else "routine", "focus": "detail"}
-        st["duration"] = 6 if key else 3
+        st["duration"] = 6 if key else (2 if st["operator"] == "object.part_given" else 3)
     starts = {s: t for s, t in W.units}
     # a part's Add Plane belongs to its first piece
     for p in parts:
@@ -741,9 +745,12 @@ def add_content(W, parts, mm, title):
         for st in steps[s0:s1]:
             st["follow_unit"], st["follow_title"] = "u%d" % (n + 1), starts[s0]
     chapters = []
-    built = [p for p in parts if not p["copy_of"]]
+    built = [p for p in parts if not p["copy_of"] and not p.get("given")]
     for k, p in enumerate(parts):                                                # F4
         if p["copy_of"] and chapters and chapters[-1]["_bodies"] and p["copy_of"] in chapters[-1]["_bodies"]:
+            chapters[-1]["_bodies"].append(p["body"])
+            continue
+        if p.get("given") and chapters and chapters[-1]["_part"].get("given"):   # given parts in a row: one chapter
             chapters[-1]["_bodies"].append(p["body"])
             continue
         chapters.append({"_start": p["start"], "_bodies": [p["body"]], "_part": p})
@@ -753,6 +760,19 @@ def add_content(W, parts, mm, title):
         s1 = chapters[n + 1]["_start"] if n + 1 < len(chapters) else len(steps)
         ids = [st["id"] for st in steps[s0:s1]]
         p = c["_part"]
+        if p.get("given"):                                                       # F7
+            names = c["_bodies"]
+            many = len(names) > 1
+            title_ = ("Given: %d parts" % len(names)) if many else steps[s0]["title"]
+            speech = ("%s shown as Fusion made them; the lesson does not build them yet." % (
+                "These %d parts are" % len(names)) if many else
+                "This part is shown as Fusion made it: %s." % steps[s0]["given_reason"])
+            out.append({"id": "c%d" % (n + 1), "title": title_[:120],
+                        "reasoning": ("Given, not built: %s." % ", ".join(names))[:1800],
+                        "source": "rule-generated", "step_ids": [st["id"] for st in steps[s0:s1]],
+                        "script": [{"step_id": steps[s0]["id"], "phase": "TOOL", "target": "overview",
+                                    "title": title_[:120], "caption": "", "speech": speech[:600], "confirm": False}]})
+            continue
         turns = []
         for st in steps[s0:s1]:
             if not turns or turns[-1] != st["follow_title"]:
@@ -784,6 +804,51 @@ def add_content(W, parts, mm, title):
     W.chapters = out
 
 
+GIVEN_BUDGET = 15000      # vertices of all given parts together (the lesson file stays under 2 MB)
+GIVEN_MAX = 12000         # one part (the player's mesh limit)
+
+
+def given_mesh(m, s, target):
+    """A final body as Fusion meshed it, in lesson units: shared corners
+    merged, flat regions joined into n-gons, and decimated to `target`
+    vertices when larger. Returns (vertices, faces) or None."""
+    import bmesh
+    bm = bmesh.new()
+    V = [bm.verts.new([c * s for c in v]) for v in m.get("vertices") or []]
+    for t in m.get("triangles") or []:
+        try:
+            bm.faces.new([V[i] for i in t])
+        except (ValueError, IndexError):
+            pass
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
+    bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(1.0), verts=bm.verts, edges=bm.edges)
+    obj = R.mesh_object("given", bm)
+    n = len(obj.data.vertices)
+    if n > target:
+        mod = obj.modifiers.new("dec", "DECIMATE")
+        mod.ratio = max(0.01, target / n)
+        bpy.context.view_layer.objects.active = obj
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+    me = obj.data
+    vs = [[round(c, 4) + 0.0 for c in v.co] for v in me.vertices]
+    fs = [list(f.vertices) for f in me.polygons if 3 <= len(f.vertices) <= 2000]
+    bpy.data.objects.remove(obj)
+    if len(vs) < 3 or not fs or len(vs) > GIVEN_MAX or len(fs) > GIVEN_MAX:
+        return None
+    return vs, fs
+
+
+def given_reason(item):
+    kinds = []
+    for x in item.get("left_out") or []:
+        k = x.split(" ")[0]
+        if k not in kinds:
+            kinds.append(k)
+    if kinds:
+        return "its %s %s not taught yet" % (" and ".join(kinds), "is" if len(kinds) == 1 else "are")
+    return "its Fusion features are not taught yet"
+
+
 def write_lesson(rp, extract, mm_per_unit, title, replay_status=None):
     W = Writer(mm_per_unit)
     report = []
@@ -791,17 +856,48 @@ def write_lesson(rp, extract, mm_per_unit, title, replay_status=None):
     first = True
     built, built_names, part_of = {}, {}, {}     # object id -> (recipe, location); -> body; copy -> its part
     parts = []                      # where each part's steps start
+    fbodies = extract.get("final_bodies") or []
+    meshes = extract.get("meshes") or {}
+    # Given detail (user decision 2026-12-17): a body the lesson cannot build
+    # is shown as Fusion has it, whole. Its size budget is shared by all.
+    def teachable(name):
+        return rp.rec.get(name) and name in rp.bodies and not (replay_status and replay_status.get(name) != "match")
+    given_total = sum(len((meshes.get(b.get("mesh")) or {}).get("vertices") or []) for b in fbodies
+                      if not teachable(b["body"]))
+    ratio = min(1.0, GIVEN_BUDGET / given_total) if given_total else 1.0
+
+    def give(k, name, item):
+        m = meshes.get(fbodies[k].get("mesh")) if k < len(fbodies) else None
+        n = len((m or {}).get("vertices") or [])
+        got = given_mesh(m, W.s, max(60, int(n * ratio))) if m else None
+        if got is None:
+            item["status"] += ", not shown (no usable mesh)"
+            return
+        vs, fs = got
+        gid = "g%d" % (k + 1)
+        reason = given_reason(item)
+        W.steps.append({"id": "%s:given" % gid, "operator": "object.part_given",
+                        "args": {"vertices": vs, "faces": fs, "location": [0.0, 0.0, 0.0]},
+                        "select": "none", "mode": "OBJECT", "object": gid, "part": name,
+                        "title": "Given: %s (%s)" % (name, reason), "group": name, "given_reason": reason})
+        W.units.append((len(W.steps) - 1, W.steps[-1]["title"]))
+        parts.append({"start": len(W.steps) - 1, "body": name, "copy_of": None, "given": True, "features": []})
+        item["status"] += ", given"
+        item["given_vertices"] = len(vs)
+
     for k, name in enumerate(finals):
         entries = rp.rec.get(name)
         item = {"body": name, "pieces": len(entries or []), "left_out": rp.missing.get(name, [])}
         report.append(item)
         if not entries or name not in rp.bodies:
             item["status"] = "no recipe"
+            give(k, name, item)
             continue
         if replay_status and replay_status.get(name) != "match":
             # Only bodies the Blender replay rebuilt as Fusion has them are
-            # taught; the others are left for the website's given detail.
+            # taught; the others are given as Fusion has them.
             item["status"] = "replay %s" % replay_status.get(name)
+            give(k, name, item)
             continue
         W.obj, W.part, W.group = "b%d" % (k + 1), name, name
         # The same part again somewhere else: Duplicate Linked (Alt+D).
@@ -880,7 +976,7 @@ def main():
     lesson, report = write_lesson(rp, extract, mm, title, {r["body"]: r["status"] for r in final})
     unsupported = [{"index": s["index"], "kind": s["kind"], "detail": s["detail"]} for s in steps
                    if s["status"] in ("unsupported", "error")]
-    json.dump(lesson, open(os.path.join(out_dir, "lesson.json"), "w"), indent=1)
+    json.dump(lesson, open(os.path.join(out_dir, "lesson.json"), "w"), separators=(",", ":"))
     json.dump({"bodies": report, "replay_not_translated": unsupported, "steps": len(lesson["steps"])},
               open(os.path.join(out_dir, "lesson_report.json"), "w"), indent=1)
     print("LESSON", len(lesson["steps"]), "steps;", json.dumps(report))
