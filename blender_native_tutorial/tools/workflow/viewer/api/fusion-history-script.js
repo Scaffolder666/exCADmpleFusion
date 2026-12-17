@@ -99,6 +99,142 @@ function sketchData(entity) {
   }
   return result;
 }
+// Geometry needed to replay a feature elsewhere (for example in Blender):
+// profile loops, sketch frames, extents, axes, planes and transforms. Read
+// with the marker at the end of the timeline; lengths in mm, angles in rad.
+function vec(v) {
+  if (!v) return null;
+  try { return [Number(v.x), Number(v.y), Number(v.z)]; } catch { return null; }
+}
+function matrix(m) {
+  const a = safe(() => Array.from(m.asArray()) as number[], null);
+  return a && a.length === 16 ? a.map(Number) : null;
+}
+function applyMatrix(a, p) {
+  // Fusion Matrix3D.asArray is row-major; translation is in cm.
+  return [(a[0] * p[0] + a[1] * p[1] + a[2] * p[2] + a[3]) * 10,
+    (a[4] * p[0] + a[5] * p[1] + a[6] * p[2] + a[7]) * 10,
+    (a[8] * p[0] + a[9] * p[1] + a[10] * p[2] + a[11]) * 10];
+}
+function curvePoints(geometry) {
+  // Points of one sketch-space curve, in cm, in curve direction.
+  const type = String(safe(() => geometry.objectType, "")).split("::").pop();
+  const xyz = p => [Number(p.x), Number(p.y), Number(p.z)];
+  if (type === "Line3D") return [xyz(geometry.startPoint), xyz(geometry.endPoint)];
+  if (type === "Circle3D" || type === "Arc3D") {
+    const c = xyz(geometry.center), n = xyz(geometry.normal), r = Number(geometry.radius);
+    let ref = type === "Arc3D" ? xyz(geometry.referenceVector) : (Math.abs(n[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]);
+    const d = ref[0] * n[0] + ref[1] * n[1] + ref[2] * n[2];
+    ref = [ref[0] - d * n[0], ref[1] - d * n[1], ref[2] - d * n[2]];
+    const l = Math.hypot(ref[0], ref[1], ref[2]) || 1; ref = ref.map(x => x / l);
+    const side = [n[1] * ref[2] - n[2] * ref[1], n[2] * ref[0] - n[0] * ref[2], n[0] * ref[1] - n[1] * ref[0]];
+    const a0 = type === "Arc3D" ? Number(geometry.startAngle) : 0, a1 = type === "Arc3D" ? Number(geometry.endAngle) : 2 * Math.PI;
+    const steps = Math.max(4, Math.ceil(Math.abs(a1 - a0) / (2 * Math.PI) * 64)), out = [];
+    for (let k = 0; k <= steps; k++) {
+      const a = a0 + (a1 - a0) * k / steps, ca = Math.cos(a) * r, sa = Math.sin(a) * r;
+      out.push([c[0] + ca * ref[0] + sa * side[0], c[1] + ca * ref[1] + sa * side[1], c[2] + ca * ref[2] + sa * side[2]]);
+    }
+    if (type === "Circle3D") out.pop();
+    return out;
+  }
+  const ev: any = safe(() => geometry.evaluator, null);
+  if (ev) {
+    const ext: any = safe(() => ev.getParameterExtents(), null);
+    const s = safe(() => ext.startParameter ?? ext[1], null), e = safe(() => ext.endParameter ?? ext[2], null);
+    if (s !== null && e !== null) {
+      const strokes: any = safe(() => ev.getStrokes(s, e, 0.005), null);
+      const pts = safe(() => strokes.vertexCoordinates ?? strokes[1], null);
+      if (pts && pts.length) return Array.from(pts as any[]).map(p => xyz(p));
+    }
+  }
+  return [];
+}
+function sketchProfiles(sketch) {
+  const m = matrix(safe(() => sketch.transform, null));
+  const frame = m ? { origin: [m[3] * 10, m[7] * 10, m[11] * 10], x: [m[0], m[4], m[8]], y: [m[1], m[5], m[9]], normal: [m[2], m[6], m[10]] } : null;
+  const profiles = [];
+  for (const profile of safe(() => items(sketch.profiles), [])) {
+    const loops = [];
+    for (const loop of safe(() => items(profile.profileLoops), [])) {
+      const curves = [];
+      for (const pc of safe(() => items(loop.profileCurves), [])) {
+        const pts = safe(() => curvePoints(pc.geometry), []);
+        curves.push({ type: String(safe(() => pc.geometry.objectType, "")).split("::").pop(), points: m ? pts.map(p => applyMatrix(m, p).map(x => +x.toFixed(4))) : [] });
+      }
+      loops.push({ outer: !!safe(() => loop.isOuter, false), curves });
+    }
+    const area = safe(() => profile.areaProperties(adsk.fusion.CalculationAccuracy.LowCalculationAccuracy).area, null);
+    profiles.push({ token: safe(() => profile.entityToken, null), area_mm2: area === null ? null : Number(area) * 100, loops });
+  }
+  return { frame, profiles };
+}
+function entityGeometry(e) {
+  if (!e) return null;
+  const type = String(safe(() => e.objectType, "")).split("::").pop();
+  const out: any = { type, name: safe(() => e.name, "") };
+  const body = safe(() => e.body.name, null); if (body) out.body = body;
+  if (type === "BRepBody") out.body = out.name;
+  const ti = safe(() => e.timelineObject.index, null); if (ti !== null) out.timeline_index = ti;
+  const g: any = safe(() => e.geometry, null) || safe(() => e.worldGeometry, null);
+  if (g) {
+    const gt = String(safe(() => g.objectType, "")).split("::").pop(); out.geometry_type = gt;
+    const origin = point(safe(() => g.origin, null)); if (origin) out.origin = origin;
+    const normal = vec(safe(() => g.normal, null)); if (normal) out.normal = normal;
+    const dir = vec(safe(() => g.direction, null)) || vec(safe(() => g.axis, null)); if (dir) out.direction = dir;
+    const sp = point(safe(() => g.startPoint, null)); if (sp) { out.start = sp; out.end = point(safe(() => g.endPoint, null)); }
+    const radius = safe(() => Number(g.radius) * 10, null); if (radius !== null && !Number.isNaN(radius)) out.radius_mm = radius;
+  }
+  const pof = point(safe(() => e.pointOnFace, null)); if (pof) out.point_on_face = pof;
+  return out;
+}
+function entityList(value) {
+  if (!value) return [];
+  const count = safe(() => value.count, null);
+  if (typeof count === "number" && count >= 0 && count < 10000) { const r = []; for (let k = 0; k < count; k++) r.push(entityGeometry(safe(() => value.item(k), null))); return r.filter(Boolean); }
+  const one = entityGeometry(value); return one ? [one] : [];
+}
+function extentInfo(e) {
+  if (!e) return null;
+  const out: any = { type: String(safe(() => e.objectType, "")).split("::").pop() };
+  const d = safe(() => e.distance.value, null); if (d !== null) out.distance_mm = Number(d) * 10;
+  const a = safe(() => e.angle.value, null); if (a !== null) out.angle_rad = Number(a);
+  const sym = safe(() => e.isSymmetric, null); if (sym !== null) out.symmetric = sym;
+  const pos = safe(() => e.isPositiveDirection, null); if (pos !== null) out.positive = pos;
+  const off = safe(() => e.offset.value, null); if (off !== null) out.offset_mm = Number(off) * 10;
+  const to = safe(() => e.toEntity, null); if (to) out.to_entity = entityGeometry(to);
+  return out;
+}
+function featureGeometry(entity, kind) {
+  const f: any = entity, g: any = {};
+  const put = (key, value) => { if (value !== null && value !== undefined && !(Array.isArray(value) && !value.length)) g[key] = value; };
+  put("operation", safe(() => f.operation, null));
+  put("extent_type", safe(() => f.extentType, null));
+  put("start", extentInfo(safe(() => f.startExtent, null)));
+  put("extent_one", extentInfo(safe(() => f.extentOne, null)));
+  put("extent_two", extentInfo(safe(() => f.extentTwo, null)));
+  put("extent", extentInfo(safe(() => f.extentDefinition, null)));
+  put("taper_one_rad", safe(() => Number(f.taperAngleOne.value), null));
+  put("axis", entityGeometry(safe(() => f.axis, null)));
+  put("mirror_plane", entityGeometry(safe(() => f.mirrorPlane, null)));
+  put("input_entities", entityList(safe(() => f.inputEntities, null)));
+  put("participant_bodies", entityList(safe(() => f.participantBodies, null)).map(b => b.name));
+  put("target_body", safe(() => f.targetBody.name, null));
+  put("tool_bodies", entityList(safe(() => f.toolBodies, null)).map(b => b.name));
+  put("keep_tool_bodies", safe(() => f.isKeepToolBodies, null));
+  put("source_bodies", entityList(safe(() => f.sourceBody, null)).map(b => b.name));
+  put("transform", matrix(safe(() => f.transform, null)) || matrix(safe(() => f.definition.transform, null)));
+  put("distance_mm", safe(() => Number(f.distance.value) * 10, null));
+  for (const key of ["quantityOne", "quantityTwo", "quantity"]) put(key, safe(() => Number(f[key].value), null));
+  for (const key of ["distanceOne", "distanceTwo"]) put(key + "_mm", safe(() => Number(f[key].value) * 10, null));
+  put("total_angle_rad", safe(() => Number(f.totalAngle.value), null));
+  put("pattern_distance_type", safe(() => f.patternDistanceType, null));
+  put("direction_one", entityGeometry(safe(() => f.directionOne, null)));
+  put("direction_two", entityGeometry(safe(() => f.directionTwo, null)));
+  put("is_symmetric", safe(() => f.isSymmetric, null));
+  put("faces", kind === "ExtrudeFeature" || kind === "RevolveFeature" ? null : entityList(safe(() => f.faces, null)));
+  put("result_body_names", safe(() => items(f.bodies).map(b => b.name), []));
+  return g;
+}
 // Read public API references without inferring missing geometry or dependencies.
 // Keep only references represented by actual public Fusion entities.
 function referenceInfo(value) {
@@ -234,6 +370,8 @@ function run() {
         record.suppressed = !!safe(() => (entity as any).isSuppressed, false);
         record.inputs = safe(() => featureInputs(entity, record.kind), record.inputs);
         if (record.kind === "Sketch") record.sketch = sketchData(entity);
+        if (record.kind === "Sketch") record.sketch_geometry = safe(() => sketchProfiles(entity), null);
+        else record.geometry = safe(() => featureGeometry(entity, record.kind), null);
         // Bodies this feature created or changed, read at the end of the
         // timeline; the page highlights them on the final model.
         const resultBodies = safe(() => items((entity as any).bodies), []);
