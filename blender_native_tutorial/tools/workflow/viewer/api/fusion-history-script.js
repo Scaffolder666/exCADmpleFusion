@@ -17,7 +17,7 @@ function safe(getter, fallback = null) {
   try { const value = getter(); return value === undefined ? fallback : value; } catch { return fallback; }
 }
 function meshSnapshot(design, library, solidsOnly = false) {
-  const state = [], errors = [], root = design.rootComponent;
+  const state = [], errors = [], names = [], root = design.rootComponent;
   const bodies = items(root.bRepBodies);
   for (const occurrence of items(root.allOccurrences)) {
     for (const body of items(occurrence.bRepBodies)) bodies.push(body);
@@ -55,11 +55,13 @@ function meshSnapshot(design, library, solidsOnly = false) {
         library.meshes[id] = geometry;
       }
       state.push(id);
+      names.push({ mesh: id, body: safe(() => body.name, ""), component: safe(() => body.parentComponent.name, ""),
+        occurrence: safe(() => body.assemblyContext.name, null) });
     } catch (error) {
       errors.push({ component: safe(() => body.parentComponent.name, ""), body: safe(() => body.name, ""), error: String(error) });
     }
   }
-  return { meshes: state, errors };
+  return { meshes: state, errors, bodies: names };
 }
 function componentTree(design) {
   const rows = [];
@@ -289,7 +291,7 @@ function run() {
         geometry_snapshot_interval: snapshotInterval, geometry_checkpoint_count: features.filter(feature => feature.state.length).length,
         timing, time_budget_reached: timing.geometry_stopped_at_index !== null || stopped !== null },
       component_tree: componentTree(design), meshes: library.meshes, features,
-      final_state: finalState.meshes, final_mesh_errors: finalState.errors };
+      final_state: finalState.meshes, final_bodies: finalState.bodies || [], final_mesh_errors: finalState.errors };
     try { writeFileSync("history.extract.json", JSON.stringify(data)); }
     catch (error) { progress("output write failed: " + String(error)); }
   }

@@ -61,6 +61,10 @@ select.blue{appearance:none;padding-right:28px;background:var(--blue) url("data:
 .ck.text-step.on{background:var(--bluebg)}
 #notes{min-height:180px}
 @media(max-width:1180px){.pane{height:auto;min-height:560px}.cols{min-height:0}#trans{max-height:420px}}
+.parts{max-height:200px;border-bottom:1px solid var(--line)}
+.pt{display:flex;gap:10px;align-items:baseline;width:100%;min-height:36px;padding:7px 16px;border:0;background:none;font:inherit;font-size:13px;text-align:left;cursor:pointer;color:inherit}
+.pt:hover{background:rgba(42,109,244,.06)}.pt.on{background:rgba(42,109,244,.14)}.pt:focus-visible{outline:2px solid #2a6df4;outline-offset:-2px}
+.pt b{flex:none;min-width:3.4em;color:#2a6df4}.pt span{color:var(--mute);font-size:12px}
 .small-note{margin:0;padding:6px 16px;font-size:11.5px;color:var(--mute);border-bottom:1px solid var(--line)}
 .selh{font-size:13.5px;font-weight:500;letter-spacing:.04em;padding:10px 16px;border-bottom:1px solid var(--line);margin:0}
 #chain{flex:1;padding:12px 0}
@@ -138,6 +142,9 @@ body .source-model .bar,body .source-model .cap{display:none}#tree.native-tree .
         </div>
       </div>
       <p class="note-src" id="viewSourceNote">The video replays the validated Blender operations (drag to orbit). Nothing here is filmed or AI-written.</p>
+      <p class="tr-h" id="partsH" hidden>PARTS</p>
+      <p class="small-note" id="partsNote" hidden></p>
+      <div class="scroll parts" id="parts" hidden></div>
       <p class="tr-h">SOURCE TIMELINE</p>
       <div class="scroll" id="trans"></div>
     </section>
@@ -233,7 +240,12 @@ function init3d(){if(!window.THREE)return;const el=$('stage');
 function fit(){if(!CT)return;const {c,r}=bounds(M);CT.target.copy(c);C.position.set(c.x+r*1.9,c.y-r*2.6,c.z+r*1.7);C.near=r/50;C.far=r*40;C.updateProjectionMatrix()}
 function frameAt(i,p){const o=M.operations[i],a=(M.anim&&M.anim[o.id])||[];const k=Math.floor(p*(a.length+1));return k<a.length?{mesh:a[k],key:o.id+':'+k}:{mesh:M.frames[o.id],key:o.id+':f'}}
 function showFrame(i,p){if(!S||M.native&&!M.provenance.geometry_available)return;const f=M.native?{mesh:M.reference,key:'final'}:frameAt(i,p),key=M.id+f.key+(!M.native&&$('ghost').checked?'g':'');if(shown===key)return;shown=key;
-  if(obj)S.remove(obj);obj=group(f.mesh,false);S.add(obj);if(ghost){S.remove(ghost);ghost=null}
+  if(obj)S.remove(obj);obj=group(f.mesh,false);S.add(obj);
+  // A selected group of identical parts: the rest turns see-through so parts
+  // inside a casing stay visible, and the selection is drawn solid on top.
+  if(M.native&&f.mesh.s?.length){obj.children.forEach(c=>{c.material.transparent=true;c.material.opacity=.12;c.material.depthWrite=false});
+    const sel=f.mesh.s,t=[];for(const k of sel)t.push(f.mesh.t[3*k],f.mesh.t[3*k+1],f.mesh.t[3*k+2]);
+    obj.add(group({v:f.mesh.v,t,s:sel.map((_,n)=>n)},false))}if(ghost){S.remove(ghost);ghost=null}
   if(ctxObj)S.remove(ctxObj);ctxObj=ctxMesh(i);if(ctxObj)S.add(ctxObj)
   if(!M.native&&$('ghost').checked){ghost=group(M.reference,true);S.add(ghost)}}
 function thumb(mesh,w,h,ctx){if(!window.THREE)return '';
@@ -262,7 +274,8 @@ function setPlay(){$('play').innerHTML=playing?'<svg viewBox="0 0 24 24" fill="c
 
 /* ----- (b) video title + transcript ----- */
 function renderVideo(){const v=M.validation,best=v.runs.find(r=>r.solver===v.solver)||{};
-  if(M.native){$('vtitle').textContent=M.provenance.source;$('vsub').textContent=M.operations.length+' recorded Fusion operations';$('viewSourceNote').textContent=M.provenance.geometry_available?'Final source model · drag to orbit':'Final geometry unavailable';$('trans').innerHTML=M.operations.map((o,i)=>'<div class="tl" data-i="'+i+'"><span class="ts">'+String(i+1).padStart(3,'0')+'</span><span class="tx"><b>'+esc(o.source_name||o.operator)+'</b><br><small>'+esc(o.operator)+(o.component?' · '+esc(o.component):'')+'</small></span><span class="ic">'+ICON_NOTE+'</span></div>').join('');$('trans').querySelectorAll('.tl').forEach(e=>e.onclick=()=>seek(T[+e.dataset.i].start+.01,true));return;}
+  if(renderParts.model!==M){renderParts.model=M;partSel=-1;if(M.native&&M.reference)M.reference.s=[]}
+  if(M.native){$('vtitle').textContent=M.provenance.source;$('vsub').textContent=M.operations.length+' recorded Fusion operations';$('viewSourceNote').textContent=M.provenance.geometry_available?'Final source model · drag to orbit':'Final geometry unavailable';$('trans').innerHTML=M.operations.map((o,i)=>'<div class="tl" data-i="'+i+'"><span class="ts">'+String(i+1).padStart(3,'0')+'</span><span class="tx"><b>'+esc(o.source_name||o.operator)+'</b><br><small>'+esc(o.operator)+(o.component?' · '+esc(o.component):'')+'</small></span><span class="ic">'+ICON_NOTE+'</span></div>').join('');$('trans').querySelectorAll('.tl').forEach(e=>e.onclick=()=>seek(T[+e.dataset.i].start+.01,true));renderParts();return;}
   $('viewSourceNote').textContent=M.native?(M.provenance.geometry_available?'Replay of captured Fusion timeline snapshots. Blender actions are not validated here.':'Fusion feature sequence only; this model has no captured mesh snapshots. Blender actions are not validated here.'):'The video replays the validated Blender operations (drag to orbit). Nothing here is filmed or AI-written.';
   $('vtitle').textContent=nameOf(M)+' | '+M.operations.length+(M.native?' Fusion timeline items':' Blender operations');
   const who=(M.content.generator||{}).name==='ai'?'chapters, turns and explanations organized by AI; the operations and how-to text are the rules\' ':'notes written by rules, no AI';
@@ -274,7 +287,7 @@ function renderVideo(){const v=M.validation,best=v.runs.find(r=>r.solver===v.sol
     M.content.chapters.forEach(ch=>ch.script.forEach(b=>{if(b.step_id===o.id&&b.phase==='WHY')lines.push({i,say:true,tx:b.speech})}));
     lines.push({i,tx:text(o).how||text(o).title})});
   $('trans').innerHTML=lines.map(l=>`<div class="tl ${l.say?'say':''}" data-i="${l.i}"><span class="ts">${mmss(T[l.i].start)}</span><span class="tx">${esc(l.tx)}</span><span class="ic" title="Show in notes">${ICON_NOTE}</span></div>`).join('');
-  $('trans').querySelectorAll('.tl').forEach(e=>e.onclick=()=>seek(T[+e.dataset.i].start+.01,true))}
+  $('trans').querySelectorAll('.tl').forEach(e=>e.onclick=()=>seek(T[+e.dataset.i].start+.01,true));renderParts()}
 
 /* ----- (c) hierarchy: sections top to bottom; a chapter's sections side by side (NoteIt's vertical / horizontal structure) ----- */
 function renderHier(){
@@ -462,6 +475,62 @@ async function rememberDraft(extract,key){try{if(key)await cacheWrite(key,extrac
 $('restoreDraft').onclick=async()=>{if(studioBusy)return;try{const draft=await cacheRead('last');if(draft){historyAsNote(draft,draft.source?.file||'cached.f3d');showProgress(3,'Restored local source data · no Autodesk request','done',null,Date.now())}}catch(e){$('studioStatus').textContent='Could not restore local draft: '+e.message}};
 cacheRead('last').then(d=>{$('restoreDraft').hidden=!d}).catch(()=>{});
 
+/* ----- identical parts ----- */
+// Final Fusion bodies are grouped by shape so a repeated part (a bolt used
+// 56 times) is listed once. The key ignores position and rotation: triangle
+// count, surface area, volume and the spread of the surface along its three
+// principal axes. Bodies meshed differently by Fusion are not merged here.
+function eig3([xx,xy,xz,yy,yz,zz]){
+  const p1=xy*xy+xz*xz+yz*yz;if(p1<1e-18)return [xx,yy,zz].sort((a,b)=>a-b);
+  const q=(xx+yy+zz)/3,p=Math.sqrt(((xx-q)**2+(yy-q)**2+(zz-q)**2+2*p1)/6);
+  const a=(xx-q)/p,b=xy/p,c=xz/p,d=(yy-q)/p,e=yz/p,f=(zz-q)/p;
+  const r=Math.max(-1,Math.min(1,(a*(d*f-e*e)-b*(b*f-e*c)+c*(b*e-d*c))/2)),phi=Math.acos(r)/3;
+  const e1=q+2*p*Math.cos(phi),e3=q+2*p*Math.cos(phi+2*Math.PI/3);return [e3,3*q-e1-e3,e1]}
+function shapeKey(m){
+  const V=m?.vertices||[],T=m?.triangles||[];if(!T.length)return null;
+  let A=0,vol=0;const W=[],C=[];
+  for(const [i,j,k] of T){const a=V[i],b=V[j],c=V[k];if(!a||!b||!c)continue;
+    const u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],v=[c[0]-a[0],c[1]-a[1],c[2]-a[2]];
+    const w=.5*Math.hypot(u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]);
+    vol+=(a[0]*(b[1]*c[2]-b[2]*c[1])-a[1]*(b[0]*c[2]-b[2]*c[0])+a[2]*(b[0]*c[1]-b[1]*c[0]))/6;
+    A+=w;W.push(w);C.push([(a[0]+b[0]+c[0])/3,(a[1]+b[1]+c[1])/3,(a[2]+b[2]+c[2])/3])}
+  if(!(A>0))return null;
+  const mu=[0,0,0];C.forEach((c,n)=>{for(let k=0;k<3;k++)mu[k]+=c[k]*W[n]/A});
+  const cv=[0,0,0,0,0,0];C.forEach((c,n)=>{const x=c[0]-mu[0],y=c[1]-mu[1],z=c[2]-mu[2],w=W[n]/A;
+    cv[0]+=x*x*w;cv[1]+=x*y*w;cv[2]+=x*z*w;cv[3]+=y*y*w;cv[4]+=y*z*w;cv[5]+=z*z*w});
+  // Rounded in millimetres (0.1 mm² / mm³, 0.01 mm spread) so float noise from
+  // Fusion's placement of a copy does not split identical parts.
+  const r1=x=>(Math.round(x*10)/10).toFixed(1),r2=x=>(Math.round(x*100)/100).toFixed(2);
+  return [T.length,r1(A),r1(Math.abs(vol)),...eig3(cv).map(e=>r2(Math.sqrt(Math.max(e,0))))].join('|')}
+function partName(n){return String(n||'').replace(/\s*\(\d+\)$/,'').replace(/[\s:_-]*\d+$/,'').trim()}
+function partGroups(ids,library,bodies){
+  const named={};for(const b of bodies||[])(named[b.mesh]||=[]).push(b);
+  const used={},groups=new Map();let tri=0;
+  for(const id of ids||[]){const m=library[id];if(!m)continue;const n=(m.triangles||[]).length;
+    const b=(named[id]||[])[(used[id]=(used[id]||0)+1)-1]||{};
+    const key=shapeKey(m)||'empty:'+id;if(!groups.has(key))groups.set(key,{key,tris:n,members:[]});
+    groups.get(key).members.push({id,start:tri,count:n,body:b.body||'',component:b.component||''});tri+=n}
+  const list=[...groups.values()].sort((a,b)=>b.members.length-a.members.length||b.tris-a.tris);
+  list.forEach((g,i)=>{const freq={};for(const x of g.members){const k=partName(x.body)||partName(x.component);if(k)freq[k]=(freq[k]||0)+1}
+    g.label=Object.entries(freq).sort((a,b)=>b[1]-a[1])[0]?.[0]||'Shape '+(i+1)});
+  return {bodies:list.reduce((n,g)=>n+g.members.length,0),groups:list}}
+let partSel=-1;
+function renderParts(){const P=M.native&&M.provenance.geometry_available?M.parts:null,show=!!P&&P.bodies>1;
+  for(const id of ['partsH','partsNote','parts'])$(id).hidden=!show;if(!show)return;
+  $('partsH').textContent='PARTS';
+  const repeated=P.groups.filter(g=>g.members.length>1).length;
+  $('partsNote').textContent=P.bodies+' final bodies · '+P.groups.length+' distinct shapes'+(repeated?' · '+repeated+' shapes repeat':'')+'. Select a row to highlight it.';
+  $('parts').innerHTML=P.groups.map((g,i)=>'<button class="pt'+(i===partSel?' on':'')+'" data-g="'+i+'" aria-pressed="'+(i===partSel)+'"><b>'+g.members.length+' ×</b>'+esc(g.label)+'<span>'+g.tris+' triangles</span></button>').join('');
+  $('parts').querySelectorAll('.pt').forEach(e=>e.onclick=()=>selectPart(+e.dataset.g))}
+function selectPart(i){partSel=partSel===i?-1:i;const g=M.parts?.groups[partSel],s=[];
+  if(g)for(const x of g.members)for(let k=0;k<x.count;k++)s.push(x.start+k);
+  M.reference.s=s;shown=null;showFrame(cur,0);renderParts();
+  // Frame the selected parts (small repeated parts are invisible from the full view).
+  if(!CT)return;if(!g){fit();return}
+  const v=M.reference.v,t=M.reference.t,b=new THREE.Box3();
+  for(const k of s)for(let j=0;j<3;j++){const i=t[3*k+j];b.expandByPoint(new THREE.Vector3(v[3*i],v[3*i+1],v[3*i+2]))}
+  const c=b.getCenter(new THREE.Vector3()),r=Math.max(b.getSize(new THREE.Vector3()).length()*.5,bounds(M).r*.04);
+  CT.target.copy(c);C.position.set(c.x+r*1.9,c.y-r*2.6,c.z+r*1.7);C.near=r/50;C.far=r*400;C.updateProjectionMatrix()}
 function meshForState(ids, library){
   const v=[],t=[];
   for(const id of ids||[]){const m=library[id];if(!m)continue;const offset=v.length/3;
@@ -485,6 +554,7 @@ function historyAsNote(extract, filename){
   // than discarding the history; the empty viewer state is reported explicitly.
   const reference=meshForState(finalIds,pool);
   const geometryAvailable=reference.t.length>0;
+  const parts=partGroups(finalIds,pool,extract.final_bodies);
   const content={generator:{name:'rules'},steps:{},chapters:[],follow_units:[]};
   const labels=[], groupStarts=[];let lastGroup='';
   extract.features.forEach((f,i)=>{
@@ -533,7 +603,7 @@ function historyAsNote(extract, filename){
     const rest=operations.filter(o=>!seen.has(o.id)).map(o=>o.id);
     if(rest.length)content.chapters.push({id:'pending-source',title:'Source operations awaiting translation',step_ids:rest,script:[]});
   }
-  const model={id:`native__${filename.toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,48)}`,title:`${filename} · Fusion history`,operations,content,frames,reference,
+  const model={id:`native__${filename.toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,48)}`,title:`${filename} · Fusion history`,operations,content,frames,reference,parts,
     validation:{grade:'Native Fusion history',solver:'source',runs:[],operations_hash:'',status:'source-history'},
     provenance:{source:sourceName,extraction:extract.source,component_tree:extract.component_tree||{},verified:geometryAvailable?'Fusion timeline order and available mesh snapshots':'Fusion timeline items and order; no mesh snapshots were captured',
       geometry_available:geometryAvailable,unresolved_count:extract.features.filter(f=>f.extraction_error||f.unresolved||f.mesh_errors?.length).length,

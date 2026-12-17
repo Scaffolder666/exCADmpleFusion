@@ -62,6 +62,29 @@ test('a failed Autodesk job with an uploaded partial file is returned as partial
   assert.match(viewer, /extract\.source\?\.extraction_complete!==false\)await rememberDraft/);
 });
 
+test('identical final parts are grouped by shape and can be highlighted', () => {
+  assert.match(fusionScript, /final_bodies: finalState\.bodies \|\| \[\]/);
+  assert.match(fusionScript, /names\.push\(\{ mesh: id, body: safe\(\(\) => body\.name, ""\)/);
+  const viewer = fs.readFileSync(require.resolve('../tools/workflow/viewer/index.html'), 'utf8');
+  assert.match(viewer, /const parts=partGroups\(finalIds,pool,extract\.final_bodies\)/);
+  assert.match(viewer, /<div class="scroll parts" id="parts" hidden><\/div>/);
+  // The native video branch returns early; the parts list must be rendered there.
+  assert.match(viewer, /start\+\.01,true\)\);renderParts\(\);return;\}/);
+  // Run the grouping on two copies of one triangle-pair shape placed and rotated differently.
+  const src = viewer.slice(viewer.indexOf('function eig3('), viewer.indexOf('let partSel=-1;'));
+  const { partGroups } = new Function(src + '; return { partGroups };')();
+  // A closed tetrahedron (Fusion bodies are closed), once as placed and once moved and rotated 90°.
+  const quad = (o, rot) => ({ vertices: [[0,0,0],[2,0,0],[0,1,0],[0,0,1]].map(([x,y,z]) => rot ? [o[0]-y, o[1]+x, o[2]+z] : [o[0]+x, o[1]+y, o[2]+z]),
+    triangles: [[0,2,1],[0,1,3],[1,2,3],[0,3,2]] });
+  const lib = { a: quad([0,0,0], false), b: quad([10,5,3], true), c: { vertices: [[0,0,0],[1,0,0],[0,1,0]], triangles: [[0,1,2]] } };
+  const r = partGroups(['a','b','c'], lib, [{ mesh: 'a', body: 'Bolt (1)' }, { mesh: 'b', body: 'Bolt (2)' }, { mesh: 'c', body: 'Plate' }]);
+  assert.equal(r.bodies, 3);
+  assert.equal(r.groups.length, 2);
+  assert.equal(r.groups[0].members.length, 2);
+  assert.equal(r.groups[0].label, 'Bolt');
+  assert.deepEqual(r.groups[0].members.map(m => m.start), [0, 4]);
+});
+
 test('F3D upload validation rejects bad suffixes, empty files, and oversized files', () => {
   assert.throws(() => aps.validateUpload('engine.step', 12), { status: 400 });
   assert.throws(() => aps.validateUpload('engine.f3d', 0), { status: 413 });
