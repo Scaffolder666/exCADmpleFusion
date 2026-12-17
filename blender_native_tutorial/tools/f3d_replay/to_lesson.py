@@ -789,7 +789,7 @@ def write_lesson(rp, extract, mm_per_unit, title, replay_status=None):
     report = []
     finals = [b["body"] for b in extract.get("final_bodies") or []]
     first = True
-    built, built_names = {}, {}     # object id -> (recipe, location); object id -> body
+    built, built_names, part_of = {}, {}, {}     # object id -> (recipe, location); -> body; copy -> its part
     parts = []                      # where each part's steps start
     for k, name in enumerate(finals):
         entries = rp.rec.get(name)
@@ -813,11 +813,14 @@ def write_lesson(rp, extract, mm_per_unit, title, replay_status=None):
             W.steps.append({"id": "%s:copy" % W.obj, "operator": "object.duplicate_linked",
                             "args": {"source": src, "location": [round(x, 5) + 0.0 for x in loc],
                                      "rotation": [0.0, 0.0, 0.0]},
-                            "select": "none", "mode": "OBJECT", "object": W.obj, "part": name,
+                            "select": "none", "mode": "OBJECT", "object": W.obj,
+                            # the copy shares its original's part, so the player asks for Alt+D
+                            "part": part_of.get(src, built_names[src]),
                             "title": "Copy %s (Alt+D) and move it %.1f mm" % (built_names[src], t.length),
                             "group": name})
             built[W.obj] = (entries, [round(x, 5) for x in loc])
             built_names[W.obj] = name
+            part_of[W.obj] = W.steps[-1]["part"]
             W.units.append((len(W.steps) - 1, W.steps[-1]["title"]))
             parts.append({"start": len(W.steps) - 1, "body": name, "copy_of": built_names[src], "features": []})
             item["status"] = "written"
