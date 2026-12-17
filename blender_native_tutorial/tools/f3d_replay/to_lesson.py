@@ -977,7 +977,8 @@ def main():
     unsupported = [{"index": s["index"], "kind": s["kind"], "detail": s["detail"]} for s in steps
                    if s["status"] in ("unsupported", "error")]
     json.dump(lesson, open(os.path.join(out_dir, "lesson.json"), "w"), separators=(",", ":"))
-    json.dump({"bodies": report, "replay_not_translated": unsupported, "steps": len(lesson["steps"])},
+    json.dump({"bodies": report, "replay_not_translated": unsupported, "steps": len(lesson["steps"]),
+               "replay_final": final},
               open(os.path.join(out_dir, "lesson_report.json"), "w"), indent=1)
     print("LESSON", len(lesson["steps"]), "steps;", json.dumps(report))
 

@@ -185,3 +185,25 @@ Deploy: the image needs the rule module, so copy it in first (it is
 gitignored here):
 
     cp ../../src/native_tutorial/tutorial/generation/computed_lesson.py .
+
+## Body names and component placement (2026-12-17)
+
+Fusion names bodies per component, so a design such as the V8 has 31
+"Body1". `qualify_bodies` (run once when a `Replay` starts) renames every
+name used in more than one component to "component/name" throughout the
+extract; unique names are unchanged (fusion.f3d keeps Body2, Body6, ...).
+Before this, same-named bodies replaced each other and a wrong body could
+be reported as the match.
+
+Features are recorded in their component's own coordinates. `compare_final`
+now places a replayed body by its occurrence transform (cm → mm) before
+comparing it with Fusion's final mesh. Only checked roughly: V8's cam cover
+lies within 1.06 mm of Fusion after a 19 mm move; no sub-component body of
+the test files is built correctly enough to confirm it fully.
+
+V8 after the fix: 12 of 127 bodies are built (2 match, 10 differ). The rest
+are blocked by the extract (40 extrudes without a profile reference, 30
+copies without their source, 20 patterns without a direction, 16
+fillets/chamfers without their faces) and by untranslated features (37 Offset
+Faces, Shell, Pipe, Scale, Split). Its "31 Body1 with fillets" were never
+built; the name clash had hidden that.

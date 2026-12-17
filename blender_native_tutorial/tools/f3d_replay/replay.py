@@ -278,9 +278,51 @@ def fusion_matrix(a):
     return m
 
 
+# ---------------------------------------------------------------- names
+def _body_refs(node, comp, out):
+    """(holder, key, _, component) of every body name in a feature's data."""
+    if isinstance(node, dict):
+        for k, v in node.items():
+            if k == "body" and isinstance(v, str):
+                out.append((node, k, None, comp))
+            elif (k.endswith("body_names") or k == "source_bodies") and isinstance(v, list):
+                out.extend((v, i, None, comp) for i, x in enumerate(v) if isinstance(x, str))
+            elif isinstance(v, (dict, list)):
+                _body_refs(v, comp, out)
+    elif isinstance(node, list):
+        for x in node:
+            _body_refs(x, comp, out)
+    return out
+
+
+def qualify_bodies(extract):
+    """Fusion names bodies per component, so one design can hold many
+    "Body1". A name used in more than one component becomes
+    "component/name" everywhere in the extract (in place, once); unique
+    names are kept as they are."""
+    if extract.get("_qualified"):
+        return extract
+    refs = []
+    for f in extract.get("features") or []:
+        _body_refs({k: v for k, v in f.items() if k not in ("component",)}, f.get("component") or "", refs)
+    for b in extract.get("final_bodies") or []:
+        refs.append((b, "body", None, b.get("component") or ""))
+    comps = {}
+    for holder, key, _, comp in refs:
+        if comp:
+            comps.setdefault(holder[key], set()).add(comp)
+    clash = {n for n, cs in comps.items() if len(cs) > 1}
+    for holder, key, _, comp in refs:
+        if holder[key] in clash and comp:
+            holder[key] = "%s/%s" % (comp, holder[key])
+    extract["_qualified"] = True
+    return extract
+
+
 # ---------------------------------------------------------------- replay
 class Replay:
     def __init__(self, extract):
+        qualify_bodies(extract)
         self.x = extract
         self.features = extract["features"]
         self.bodies = {}            # Fusion body name -> Blender object
@@ -817,6 +859,34 @@ def surface_distance(mesh, obj, samples=4000):
     return {"mean_mm": round(sum(ds) / len(ds), 4), "max_mm": round(max(ds), 4)} if ds else None
 
 
+def occurrence_matrix(extract, name):
+    """World placement of a component occurrence (Fusion: row-major 4x4,
+    translation in cm) in mm, or None when it is not recorded or is the
+    identity. Features are recorded in their component's own coordinates."""
+    if not name:
+        return None
+    occ = next((o for o in (extract.get("component_tree") or {}).get("occurrences") or []
+                if o.get("name") == name), None)
+    t = (occ or {}).get("transform")
+    if not t or len(t) != 16:
+        return None
+    m = Matrix([t[0:4], t[4:8], t[8:12], t[12:16]])
+    for i in range(3):
+        m[i][3] *= 10.0
+    if all(abs(m[i][j] - (1.0 if i == j else 0.0)) < 1e-9 for i in range(4) for j in range(4)):
+        return None
+    return m
+
+
+def placed(obj, matrix):
+    """A temporary object showing `obj` at an occurrence's place (same mesh)."""
+    if matrix is None:
+        return obj
+    o = link(bpy.data.objects.new(obj.name + "@", obj.data))
+    o.matrix_world = matrix @ obj.matrix_world
+    return o
+
+
 def compare_final(extract, bodies):
     meshes = extract.get("meshes", {})
     out = []
@@ -824,11 +894,15 @@ def compare_final(extract, bodies):
         mesh = meshes.get(b["mesh"])
         if not mesh:
             continue
-        row = {"body": b["body"], "component": b.get("component"), "fusion_volume": round(fusion_body_volume(mesh), 3)}
+        row = {"body": b["body"], "component": b.get("component"), "occurrence": b.get("occurrence"),
+               "fusion_volume": round(fusion_body_volume(mesh), 3)}
         obj = bodies.get(b["body"])
         if obj is None:
             row["status"] = "missing in replay"
         else:
+            m = occurrence_matrix(extract, b.get("occurrence"))
+            tmp = placed(obj, m)
+            obj = tmp
             rv = volume(obj)
             row["replay_volume"] = round(rv, 3)
             row["volume_error"] = round(abs(rv - row["fusion_volume"]) / max(row["fusion_volume"], 1e-9), 5)
@@ -836,6 +910,9 @@ def compare_final(extract, bodies):
             ok = row["volume_error"] < 0.01 and row["distance"] and row["distance"]["max_mm"] < 0.05 * max(1.0, math.sqrt(sum(
                 (x - y) ** 2 for x, y in zip(*bbox(obj)))) / 10)
             row["status"] = "match" if ok else "differs"
+            if m is not None:
+                row["placed"] = True
+                bpy.data.objects.remove(tmp)
         out.append(row)
     extra = sorted(set(bodies) - {b["body"] for b in extract.get("final_bodies") or []})
     return out, extra
