@@ -279,12 +279,13 @@ const NOW=[1,.36,1],REF_FILL=0x525c7a,REF_EDGE=0xccdfff;
 function ctxIds(i){const o=M.operations[i];return (M.ctx&&M.ctx[o.id])||[]}
 function refPart(id){const k=M.id+'|'+id;if(!ctxCache[k]){const g=geo({...M.pool[id],s:[]}),grp=new THREE.Group();
     grp.add(new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:REF_FILL,transparent:true,opacity:.14,depthWrite:false,side:THREE.DoubleSide})));
-    grp.add(new THREE.LineSegments(new THREE.EdgesGeometry(g,20),new THREE.LineBasicMaterial({color:REF_EDGE,transparent:true,opacity:.95})));
+    const dash=bounds(M).r*2*.008,lines=new THREE.LineSegments(new THREE.EdgesGeometry(g,20),new THREE.LineDashedMaterial({color:REF_EDGE,transparent:true,opacity:.7,dashSize:dash,gapSize:dash}));
+    lines.computeLineDistances();grp.add(lines);   // dashed, quieter (user request 2026-12-18, as in the Blender player)
     g.computeBoundingSphere();grp.userData.c=g.boundingSphere.center;ctxCache[k]=grp}
   return ctxCache[k]}
 function ctxMesh(i,mesh){const ids=ctxIds(i);if(!ids.length)return null;const out=new THREE.Group(),span=bounds(M).r*2,c=mesh&&boundsOf(mesh).c;
   for(const id of ids){const r=refPart(id),p=r.clone(),near=!c||r.userData.c.distanceTo(c)<.3*span;   // a clone: thumbnails use their own scene
-    p.children.forEach((ch,n)=>{ch.material=ch.material.clone();ch.material.opacity=n?(near?.95:.3):(near?.14:.05)});out.add(p)}
+    p.children.forEach((ch,n)=>{ch.material=ch.material.clone();ch.material.opacity=n?(near?.7:.22):(near?.14:.05)});out.add(p)}
   return out}
 function lights(sc){sc.add(new THREE.HemisphereLight(0xffffff,0x555a66,.8));const d=new THREE.DirectionalLight(0xffffff,.6);d.position.set(3,-4,6);sc.add(d)}
 function bounds(m){return boundsOf(m.reference)}
