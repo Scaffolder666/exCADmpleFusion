@@ -293,5 +293,62 @@ class BlendToPlayerTests(unittest.TestCase):
             ring_ids = [c for c in content["chapters"] if c["title"] == "Ring"][0]["step_ids"]
             self.assertEqual(model["frames"][ring_ids[0]]["e"], [0, 1, 1, 2, 2, 0])
 
+    def test_recorded_selection_commands_are_taught(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "picked.blend"
+            output = root / "tutorial-player.json"
+            box = {"v": [x for i in range(8) for x in ((i & 1) * 20.0, (i >> 1 & 1) * 20.0, (i >> 2) * 20.0)],
+                   "t": [0, 1, 3, 0, 3, 2], "s": [0], "e": [], "hash": "a"}
+            bounds = [[0, 0, 0], [20, 20, 20]]
+            ring = {"edges": 4, "verts": 4, "faces": 0, "bounds": bounds, "box": [[0, 0, 9.5], [20, 20, 10.5]]}
+            pick = lambda op, props=None, **extra: dict({"op": op, "label": op, "props": props or {}, "object": "Box",
+                                                       "select_mode": ["EDGE"]}, **extra)
+            recording = {
+                "format": "excample.blend-recording.v1", "recording": False, "mm_per_unit": 1.0, "start": {"Box": box},
+                "steps": [
+                    {"op": "transform.resize", "label": "Resize", "props": {"value": [1.2, 1.2, 1.2]}, "object": "Box",
+                     "mode": "EDIT", "select_mode": ["EDGE"], "reselected": True, "after": dict(box, hash="b"),
+                     "before": {"verts": 4, "edges": 4, "faces": 0},
+                     "picks": [pick("view3d.select", {"deselect_all": True}),
+                               pick("mesh.loop_select", selected=ring,
+                                    active={"type": "EDGE", "center": [10, 0, 10], "dir": [1, 0, 0]})]},
+                    {"op": "transform.translate", "label": "Move", "props": {"value": [0, 0, 2.0]}, "object": "Box",
+                     "mode": "EDIT", "select_mode": ["FACE"], "reselected": True, "after": dict(box, hash="c"),
+                     "before": {"verts": 8, "edges": 12, "faces": 5},
+                     "picks": [pick("view3d.select", {"deselect_all": True}, select_mode=["FACE"],
+                                    selected={"faces": 1, "bounds": bounds},
+                                    active={"type": "FACE", "center": [10, 10, 20], "normal": [0, 0, 1]}),
+                               pick("mesh.select_more"), pick("mesh.select_more"),
+                               pick("mesh.select_all", {"action": "INVERT"}),
+                               pick("mesh.select_similar", {"type": "NORMAL"}),
+                               pick("mesh.select_linked_pick", selected={"faces": 5, "bounds": bounds,
+                                                                         "center": [2, 10, 10]})]},
+                ]}
+            make_fixture = (
+                "import bpy; bpy.ops.object.select_all(action='SELECT'); bpy.ops.object.delete(use_global=False); "
+                "u=bpy.context.scene.unit_settings; u.length_unit='MILLIMETERS'; u.scale_length=0.001; "
+                "bpy.ops.mesh.primitive_cube_add(size=20); bpy.context.object.name='Box'; "
+                f"bpy.data.texts.new('excample_recording.json').from_string({json.dumps(recording)!r}); "
+                f"bpy.ops.wm.save_as_mainfile(filepath={str(source)!r})"
+            )
+            subprocess.run([BLENDER, "--background", "--factory-startup", "--python-expr", make_fixture],
+                           check=True, capture_output=True, timeout=60)
+            subprocess.run([BLENDER, "--background", "--factory-startup", "--disable-autoexec",
+                            str(source), "--python", str(SCRIPT), "--", str(output)],
+                           check=True, capture_output=True, timeout=120)
+            model = json.loads(output.read_text(encoding="utf-8"))["models"][0]
+            steps = [model["content"]["steps"][o["id"]]["how"] for o in model["operations"]]
+            scale = next(h for h in steps if "Press S" in h)
+            # The click before the Alt+click is replaced by it, so only the loop is taught.
+            self.assertIn("In Edge select mode (2): Alt+click an edge that runs left to right (X) on the front "
+                          "to select its whole edge loop: a ring around the part, halfway up. "
+                          "You now have 4 edges selected.", scale)
+            move = next(h for h in steps if "Press G" in h)
+            for words in ("Click the top face.", "Press Ctrl+Numpad + 2 times to grow the selection ring by ring.",
+                          "Press Ctrl+I to invert the selection", "Press Shift+G ▸ Normal",
+                          "Point at the piece on the left and press L", "You now have 5 faces selected."):
+                self.assertIn(words, move)
+
 if __name__ == "__main__":
     unittest.main()

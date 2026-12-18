@@ -203,7 +203,7 @@ def _selection(obj):
             normal = [round(c, 4) for c in avg.normalized()]
     # Where the selection sits inside the object (world space), so a tutorial
     # can say "the top face on the left" when two faces point the same way.
-    center = bounds = None
+    center = bounds = box = None
     if verts and len(verts) <= MAX_SNAPSHOT_VERTICES:
         matrix = obj.matrix_world
         world = [matrix @ Vector(corner) for corner in obj.bound_box]
@@ -211,10 +211,31 @@ def _selection(obj):
                   [round(max(p[i] for p in world), 5) for i in range(3)]]
         picked = [matrix @ v.co for v in verts]
         center = [round(sum(p[i] for p in picked) / len(picked), 5) for i in range(3)]
+        box = [[round(min(p[i] for p in picked), 5) for i in range(3)],
+               [round(max(p[i] for p in picked), 5) for i in range(3)]]
     return {"selected": {"verts": len(verts), "edges": len(edges), "faces": len(faces), "normal": normal,
                          "all": len(verts) == len(items[0]) and len(verts) > 0,
-                         "center": center, "bounds": bounds},
+                         "center": center, "bounds": bounds, "box": box},
             "select_mode": select_mode}
+
+
+def _active_element(obj):
+    """The face, edge or vertex the author clicked last (Blender's active
+    element), in world space: where it is and which way it faces or runs."""
+    bm = bmesh.from_edit_mesh(obj.data)
+    item = bm.select_history.active
+    if item is None:
+        return None
+    matrix, rotation = obj.matrix_world, obj.matrix_world.to_3x3()
+    if isinstance(item, bmesh.types.BMFace):
+        n = (rotation @ item.normal).normalized()
+        return {"type": "FACE", "center": [round(c, 5) for c in matrix @ item.calc_center_median()],
+                "normal": [round(c, 4) for c in n]}
+    if isinstance(item, bmesh.types.BMEdge):
+        a, b = (matrix @ v.co for v in item.verts)
+        d = (b - a).normalized() if (b - a).length > 1e-9 else b - a
+        return {"type": "EDGE", "center": [round(c, 5) for c in (a + b) / 2], "dir": [round(c, 4) for c in d]}
+    return {"type": "VERT", "center": [round(c, 5) for c in matrix @ item.co]}
 
 
 def _all_edges(obj):
@@ -299,6 +320,14 @@ def _on_update(scene, depsgraph):
             if "select" in name.split(".", 1)[1] or name == "mesh.select_mode":
                 _state["reselected"] = True
             _remember(obj)
+            if not name.startswith(SKIP_PREFIXES) and obj is not None and obj.mode == "EDIT":
+                # How the author selected (click, Alt+click loop, L, Ctrl+Numpad +, Shift+G …),
+                # taught with the next tool.
+                now = _state["selection"].get(obj.name, {})
+                _state.setdefault("picks", []).append({
+                    "op": name, "label": op.name, "props": _changed_props(op), "object": obj.name,
+                    "selected": now.get("selected"), "select_mode": now.get("select_mode"),
+                    "active": _active_element(obj)})
             return
         record = _operator_record(op)
         before = _state["selection"].get(obj.name if obj else "", {})
@@ -318,6 +347,9 @@ def _on_update(scene, depsgraph):
                 source = _state.get("previous")
             if source:
                 record["source"] = source
+        picks = [p for p in _state.pop("picks", []) if p.get("object") == record["object"]]
+        if picks:
+            record["picks"] = picks
         if name == "object.join":
             # the objects merged into this one: their recorded steps belong to it now
             record["joined"] = [n for n in _state.get("gone", []) if n != record["object"]]
