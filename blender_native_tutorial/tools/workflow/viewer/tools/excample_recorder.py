@@ -112,6 +112,19 @@ def _operator_record(op):
     return record
 
 
+def _shown_selection(obj, tri_faces):
+    """Triangles to colour: the selected faces, or, when only edges or
+    vertices are selected (after a Loop Cut), the faces touching them, so
+    the picture shows where the tool acted."""
+    picked = [k for k, face in enumerate(tri_faces) if face.select]
+    if picked:
+        return picked
+    if obj.mode == "EDIT":
+        return [k for k, face in enumerate(tri_faces) if any(v.select for v in face.verts)]
+    selected = {v.index for v in obj.data.vertices if v.select}
+    return [k for k, face in enumerate(tri_faces) if selected.intersection(face.vertices)]
+
+
 def _snapshot(obj):
     """Base mesh (no modifiers) in world space, its triangles, the selected
     triangles and a hash of the shape."""
@@ -138,7 +151,7 @@ def _snapshot(obj):
         tri_faces = [mesh.polygons[t.polygon_index] for t in mesh.loop_triangles]
     flat = [round(c, 5) for co in coords for c in co]
     return {"v": flat, "t": [i for tri in tris for i in tri],
-            "s": [k for k, face in enumerate(tri_faces) if face.select],
+            "s": _shown_selection(obj, tri_faces),
             "hash": hashlib.md5(json.dumps([flat, tris]).encode()).hexdigest()}
 
 
@@ -275,7 +288,10 @@ def _on_undo(scene, *args):
         return
     while steps and steps[-1].get("object") == obj.name and (steps[-1].get("after") or {}).get("hash") != current:
         _state["redo"].append(steps.pop())
-    _state["last"] = _signature(bpy.context.window_manager.operators[-1]) if len(bpy.context.window_manager.operators) else None
+    # "last" is left as it was: after Undo the undone tool is still the last
+    # one in Blender's list and must not be recorded again, while a re-run
+    # from the Adjust Last Operation panel (undo, then the tool again with
+    # new settings) has a new signature and is recorded in its place.
     _remember(obj)
 
 

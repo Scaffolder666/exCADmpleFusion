@@ -5,7 +5,8 @@
 
 Blender is driven with simulated key and mouse events, as a person would:
 click the top face, E 1, I 0.2, E -0.3, S 0.5 then Undo, Redo and Undo again,
-Ctrl+B 0.05, Tab, G Z 2, Ctrl+1. The recording saved in the .blend must hold
+Ctrl+B 0.05 then Segments 3 in the Adjust Last Operation panel, a loop cut with
+two cuts (Ctrl+R, wheel, click, right-click), Tab, G Z 2, Ctrl+1. The recording saved in the .blend must hold
 exactly the finished tools, with Undo honoured. Prints RECORDER PASS or FAIL.
 Env: EXCAM_OUT (folder for recorded.blend and recorder.png; default a temp dir).
 """
@@ -58,6 +59,27 @@ def click_top_face():
     press('LEFTMOUSE')
 
 
+def point_at(co):
+    obj = bpy.context.object
+    p = view3d_utils.location_3d_to_region_2d(region, area.spaces.active.region_3d, obj.matrix_world @ Vector(co))
+    pos[:] = [region.x + int(p.x), region.y + int(p.y)]
+    win.event_simulate('MOUSEMOVE', 'NOTHING', x=pos[0], y=pos[1])
+
+
+def adjust_panel_field(row):
+    """Open the Adjust Last Operation panel (bottom left) and click the number
+    field in the given row (0 = first row under the header)."""
+    hud = next(r for r in area.regions if r.type == 'HUD')
+    if hud.height < 60:
+        pos[:] = [hud.x + 30, hud.y + hud.height - 12]
+        press('LEFTMOUSE')
+        return False
+    pos[:] = [hud.x + 205, hud.y + hud.height - 49 - 23 * row]
+    press('LEFTMOUSE')
+    press('A', ctrl=True)
+    return True
+
+
 def note(name):
     return lambda: log.__setitem__(name, [s["op"] for s in rec._recording()["steps"]])
 
@@ -76,7 +98,8 @@ def finish():
     saved = json.loads(bpy.data.texts['excample_recording.json'].as_string())
     ops = [s["op"] for s in saved["steps"]]
     extrude = "mesh.extrude_region_move"
-    want = [extrude, "mesh.inset", extrude, "mesh.bevel", "transform.translate", "object.subdivision_set"]
+    want = [extrude, "mesh.inset", extrude, "mesh.bevel", "mesh.loopcut_slide", "transform.translate",
+            "object.subdivision_set"]
     checks = {
         "steps": ops == want,
         "undo removes": log["after_undo"] == want[:3],
@@ -85,7 +108,9 @@ def finish():
         "selection kept": [s.get("reselected") for s in saved["steps"][:4]] == [True, False, False, False],
         "typed values": (saved["steps"][1]["props"].get("thickness") == 0.2
                          and saved["steps"][3]["props"].get("offset") == 0.05),
-        "object move": saved["steps"][4]["mode"] == "OBJECT" and saved["steps"][4]["props"]["value"][2] == 2.0,
+        "panel adjusts the step": saved["steps"][3]["props"].get("segments") == 3,
+        "loop cut": saved["steps"][4]["macros"][0]["props"].get("number_cuts") == 2,
+        "object move": saved["steps"][5]["mode"] == "OBJECT" and saved["steps"][5]["props"]["value"][2] == 2.0,
         "shapes": all(s["after"]["t"] for s in saved["steps"]),
     }
     print("RECORDER", "PASS" if all(checks.values()) else "FAIL", json.dumps(checks), ops, OUT, flush=True)
@@ -97,6 +122,9 @@ plan = ([key('ESC'), lambda: bpy.ops.excample.record(), key('N'), key('TAB'), ke
          key('E')] + typed('-0.3') + [key('RET'), key('S')] + typed('0.5') + [key('RET'),
          key('Z', ctrl=True), note('after_undo'), key('Z', ctrl=True, shift=True), note('after_redo'),
          key('Z', ctrl=True), key('B', ctrl=True)] + typed('0.05') + [key('RET'), screenshot,
+         lambda: adjust_panel_field(3), lambda: adjust_panel_field(3)] + typed('3') + [key('RET'),
+         lambda: point_at((1, -1, 0.2)), key('R', ctrl=True), lambda: win.event_simulate(
+             'WHEELUPMOUSE', 'PRESS', x=pos[0], y=pos[1]), key('LEFTMOUSE'), key('RIGHTMOUSE'),
          key('TAB'), key('G'), key('Z')] + typed('2') + [key('RET'), key('ONE', ctrl=True), finish])
 
 
