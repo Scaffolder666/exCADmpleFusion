@@ -1432,3 +1432,24 @@ Regression tests run / outcomes:
 Desktop checks remaining: picture legibility at 48 cards on a real screen; a full GUI playthrough of the 48-chapter lesson.
 
 Known limitations: small parts are hard to see in the whole-engine picture; the website viewer's chapter list is not changed yet.
+
+## Change report: Finished teacher parts drawn as dashed lines (2026-12-18)
+
+Request (user): "那个线本身…有没有可能是虚线啊？然后现在还有点稍微明显".
+
+Target feature IDs:
+- F13 3D teacher drawing (`runtime/blender_adapter.py`, `timeline.dashed`): finished teacher parts' feature edges are dashed (dash = gap = 0.8% of the finished model's size; both ends of each edge kept; at most 60 dashes per edge) and quieter (near 0.70, far 0.22 opacity, was 0.95 / 0.30). The current part (magenta) and the learner's parts are unchanged.
+- Website viewer (history-based-studio): the same dashes (`LineDashedMaterial`) and opacities.
+
+Protected neighboring features: draw-only; learner autonomy unchanged.
+
+Behavior changes approved by user: the request above (2026-12-18).
+
+Regression tests run / outcomes:
+- `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py`: 328 passed, 9 skipped, 0 failed (new `test_finished_parts_are_dashed`).
+- Website viewer JS tests: 9 passed; screenshot without page errors.
+- Installed player under Xvfb: chapter 20 screenshot shows dashed, quieter finished parts.
+
+Desktop checks remaining: the look on a real (Retina) screen.
+
+Known limitations: none new.

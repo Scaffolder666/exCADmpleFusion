@@ -3239,7 +3239,8 @@ _REFERENCE_CACHE={}
 TEACHER_NOW=(1.,.36,1.)          # the part being taught now: bright magenta (user-approved 2026-12-18)
 REFERENCE_FILL=(.32,.36,.48)      # the teacher's finished parts: a faint see-through fill ...
 REFERENCE_ALPHA=(.14,.05)         # (near the part being taught, far from it)
-REFERENCE_EDGE=((.80,.88,1.,.95),(.80,.88,1.,.30))   # ... and their real edges as lines
+REFERENCE_EDGE=((.80,.88,1.,.70),(.80,.88,1.,.22))   # ... and their real edges as dashed lines (2026-12-18: quieter)
+REFERENCE_DASH=.008                # dash length, share of the finished model's size
 
 
 def _part_references(p):
@@ -3288,6 +3289,21 @@ def _near(center,p):
     return sum((float(center[i])-here[i])**2 for i in range(3))**.5<.3*span
 
 
+_SPAN={}
+
+
+def _model_span():
+    """Size of the teacher's finished model (bounding-box diagonal), cached."""
+    lesson=S['lesson'];key=id(lesson)
+    if key not in _SPAN:
+        try:
+            v=_thumb_triangles(lesson,len(lesson['steps'])-1)[2]
+            _SPAN.clear();_SPAN[key]=float(((v.max(axis=0)-v.min(axis=0))**2).sum()**.5) or 1.
+        except Exception:
+            _SPAN[key]=1.
+    return _SPAN[key]
+
+
 def _draw_references(p,theme):
     import numpy as np
     shader=_shader()
@@ -3297,7 +3313,7 @@ def _draw_references(p,theme):
         _draw_shaded(ref,REFERENCE_FILL,theme['light'],REFERENCE_ALPHA[k])
         if not ref['edges']:continue
         if ref.get('line_offset')!=offset:     # built once; thousands of lines per part
-            pts=np.array(ref['edges'],dtype=np.float32)+np.array(offset,dtype=np.float32)
+            pts=engine.dashed(ref['edges'],REFERENCE_DASH*_model_span())+np.array(offset,dtype=np.float32)
             ref['lines']=batch_for_shader(shader,'LINES',{'pos':pts});ref['line_offset']=offset
         shader.bind();shader.uniform_float('color',REFERENCE_EDGE[k]);ref['lines'].draw(shader)
 

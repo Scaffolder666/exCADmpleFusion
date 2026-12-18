@@ -398,6 +398,15 @@ class RecordedLessonTests(unittest.TestCase):
         self.assertIn('latest(len(steps))', body)    # one framing: the finished model
         self.assertIn('_thumb_triangles(S[\'lesson\'],index)', src)
 
+    def test_finished_parts_are_dashed(self):
+        from native_tutorial.tutorial import engine
+        d = engine.dashed([[0, 0, 0], [1, 0, 0]], .2).reshape(-1, 2, 3)
+        self.assertEqual(len(d), 3)                       # dash, gap, dash, gap, dash
+        self.assertAlmostEqual(float(d[0, 0, 0]), 0.0)
+        self.assertAlmostEqual(float(d[-1, 1, 0]), 1.0)   # both ends kept
+        self.assertTrue(all(b[0] < c[0] for (_, b), (c, _) in zip(d[:-1], d[1:])))   # gaps between
+        self.assertEqual(len(engine.dashed([[0, 0, 0], [100, 0, 0]], .01, most=60).reshape(-1, 2, 3)), 60)
+
     def test_index_selector_is_checked(self):
         self.assertTrue(schema.valid_selector({'indices': [0, 3], 'mode': 'EDGE'}))
         self.assertFalse(schema.valid_selector({'indices': [], 'mode': 'EDGE'}))

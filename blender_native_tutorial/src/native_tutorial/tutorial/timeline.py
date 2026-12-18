@@ -122,6 +122,25 @@ def triangles(frame):
 FEATURE_ANGLE=20.   # degrees: smooth runs such as a cylinder's sides draw no lines
 
 
+def dashed(points,dash,most=60):
+    """Line pairs [a,b,a,b,...] cut into dashes of length `dash` with equal
+    gaps (user request 2026-12-18: finished teacher parts as dashed lines).
+    Each edge keeps a dash at both ends so corners still read; a long edge
+    gets longer dashes rather than more than `most` of them."""
+    import numpy as np
+    pts=np.asarray(points,dtype=np.float32).reshape(-1,2,3)
+    if not len(pts) or dash<=0:return pts.reshape(-1,3)
+    a,b=pts[:,0],pts[:,1];d=b-a;length=np.linalg.norm(d,axis=1)
+    n=np.clip(np.round((length/dash+1)/2),1,most).astype(np.int64)   # dashes per edge
+    edge=np.repeat(np.arange(len(pts)),n)
+    k=np.arange(len(edge))-np.repeat(np.cumsum(n)-n,n)                 # dash number on its edge
+    step=1/(2*n[edge]-1)                                                # dash and gap share the edge
+    t0=(2*k*step)[:,None];t1=((2*k+1)*step)[:,None]
+    out=np.empty((len(edge),2,3),dtype=np.float32)
+    out[:,0]=a[edge]+d[edge]*t0;out[:,1]=a[edge]+d[edge]*t1
+    return out.reshape(-1,3)
+
+
 def feature_edges(frame,angle=FEATURE_ANGLE):
     """The edges that shape a part: open edges and edges where the faces meet
     at more than `angle` degrees. The many edges along a smooth surface are
