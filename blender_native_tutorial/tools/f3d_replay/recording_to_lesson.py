@@ -260,8 +260,15 @@ def _edit_step(rec, base):
         # Alt+E ▸ Extrude Faces Along Normals: one flat face goes straight out along its normal
         before = rec.get("before") or {}
         value = ((macros[1].get("props") if len(macros) > 1 else {}) or {}).get("value", 0.0)
-        if before.get("faces") != 1 or not before.get("normal") or not value:
-            raise Unsupported("Alt+E on several faces")
+        if not value:
+            raise Unsupported("an Alt+E that did not move")
+        if before.get("faces") != 1 or not before.get("normal"):
+            # several faces, each pushed along its own normal: Mesh ▸ Extrude ▸ Extrude Faces Along
+            # Normals left in place, then Shrink/Fatten (Alt+S) by the typed value
+            return [{**base, "operator": "mesh.extrude_region", "args": {},
+                     "title": "Extrude the faces (Mesh ▸ Extrude ▸ Extrude Faces)"},
+                    {**base, "id": base["id"] + "b", "select": "keep", "operator": "transform.shrink_fatten",
+                     "args": {"value": _r(value)}, "title": "Push them out along their normals (Alt+S)"}]
         return {**base, "operator": "mesh.extrude_region_move",
                 "args": {"distance": _r(value), "direction": _r(before["normal"])},
                 "title": "Extrude the face %s (E)" % ("out" if value > 0 else "in"), "normal_hint": before["normal"]}
@@ -432,10 +439,11 @@ def convert(data, give=(), start=()):
                     if not steps and name != base_cube:
                         raise Unsupported("a part that does not start with Add or a copy")
                     sel = _selector(rec, prev_edit)
-                    st = _edit_step(dict(rec, _mesh=last_mesh), {**base, "select": sel, "mode": "EDIT_MESH"})
-                    st.pop("normal_hint", None)
-                    st["tool"] = TOOLS.get(st["operator"]) or rec.get("label") or st["operator"]
-                    steps.append(st)
+                    made = _edit_step(dict(rec, _mesh=last_mesh), {**base, "select": sel, "mode": "EDIT_MESH"})
+                    for st in made if isinstance(made, list) else [made]:
+                        st.pop("normal_hint", None)
+                        st["tool"] = TOOLS.get(st["operator"]) or rec.get("label") or st["operator"]
+                        steps.append(st)
                     prev_edit = True
                 else:
                     raise Unsupported("mode %s" % rec.get("mode"))
