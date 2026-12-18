@@ -110,6 +110,7 @@ def finish():
                          and saved["steps"][3]["props"].get("offset") == 0.05),
         "panel adjusts the step": saved["steps"][3]["props"].get("segments") == 3,
         "loop cut": saved["steps"][4]["macros"][0]["props"].get("number_cuts") == 2,
+        "loop cut edges kept": len(saved["steps"][4]["after"]["e"]) == 16 and not saved["steps"][4]["after"]["s"],
         "object move": saved["steps"][5]["mode"] == "OBJECT" and saved["steps"][5]["props"]["value"][2] == 2.0,
         "shapes": all(s["after"]["t"] for s in saved["steps"]),
     }

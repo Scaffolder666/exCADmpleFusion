@@ -639,6 +639,8 @@ def export_player(destination):
             ordinal += 1
             step_id = "blender-source-%04d" % ordinal
             mesh = {key: step["after"].get(key, []) for key in ("v", "t", "s")}
+            if step["after"].get("e") and not mesh["s"]:
+                mesh["e"] = step["after"]["e"]     # only edges selected (a Loop Cut): drawn as lines
             if step["op"] == "start":
                 mesh["s"] = []      # what happened to be selected before recording is not part of the lesson
             used_vertices += len(mesh["v"]) // 3

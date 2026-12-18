@@ -112,17 +112,14 @@ def _operator_record(op):
     return record
 
 
-def _shown_selection(obj, tri_faces):
-    """Triangles to colour: the selected faces, or, when only edges or
-    vertices are selected (after a Loop Cut), the faces touching them, so
-    the picture shows where the tool acted."""
-    picked = [k for k, face in enumerate(tri_faces) if face.select]
-    if picked:
-        return picked
+def _selected_edges(obj):
+    """Selected edges as vertex-index pairs, drawn as lines in the step's
+    picture (a Loop Cut's new loops lie flat on the faces and are otherwise
+    invisible there)."""
     if obj.mode == "EDIT":
-        return [k for k, face in enumerate(tri_faces) if any(v.select for v in face.verts)]
-    selected = {v.index for v in obj.data.vertices if v.select}
-    return [k for k, face in enumerate(tri_faces) if selected.intersection(face.vertices)]
+        bm = bmesh.from_edit_mesh(obj.data)
+        return [v.index for e in bm.edges if e.select for v in e.verts]
+    return [i for e in obj.data.edges if e.select for i in e.vertices]
 
 
 def _snapshot(obj):
@@ -151,7 +148,8 @@ def _snapshot(obj):
         tri_faces = [mesh.polygons[t.polygon_index] for t in mesh.loop_triangles]
     flat = [round(c, 5) for co in coords for c in co]
     return {"v": flat, "t": [i for tri in tris for i in tri],
-            "s": _shown_selection(obj, tri_faces),
+            "s": [k for k, face in enumerate(tri_faces) if face.select],
+            "e": _selected_edges(obj),
             "hash": hashlib.md5(json.dumps([flat, tris]).encode()).hexdigest()}
 
 

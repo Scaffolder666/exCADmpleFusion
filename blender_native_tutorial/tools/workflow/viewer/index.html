@@ -227,7 +227,15 @@ function geo(mesh){const v=mesh.v,t=mesh.t,sel=new Set(mesh.s),n=t.length/3,pos=
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('color',new THREE.BufferAttribute(col,3));g.computeVertexNormals();return g}
 function group(mesh,isGhost){const g=geo(mesh),grp=new THREE.Group();
   if(!isGhost)grp.add(new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.7,metalness:.05,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1})));
-  grp.add(new THREE.LineSegments(new THREE.EdgesGeometry(g,25),new THREE.LineBasicMaterial({color:isGhost?0x6fa8ff:0x0d0f14,transparent:true,opacity:isGhost?.5:.65})));return grp}
+  grp.add(new THREE.LineSegments(new THREE.EdgesGeometry(g,25),new THREE.LineBasicMaterial({color:isGhost?0x6fa8ff:0x0d0f14,transparent:true,opacity:isGhost?.5:.65})));
+  if(!isGhost&&mesh.e?.length)grp.add(edgeTubes(mesh));return grp}
+// Selected edges (a recorded Loop Cut's new loops) as thin orange tubes: flat loops are not drawn as outline edges.
+function edgeTubes(mesh){const v=mesh.v,e=mesh.e,out=new THREE.Group(),P=i=>new THREE.Vector3(v[3*i],v[3*i+1],v[3*i+2]);
+  const box=new THREE.Box3();for(let i=0;i<v.length/3;i++)box.expandByPoint(P(i));const r=box.getSize(new THREE.Vector3()).length()*.006||.01;
+  const mat=new THREE.MeshBasicMaterial({color:0xe8501e}),up=new THREE.Vector3(0,1,0);
+  for(let k=0;k<Math.min(e.length,4000);k+=2){const a=P(e[k]),b=P(e[k+1]),d=b.clone().sub(a),len=d.length();if(!len)continue;
+    const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,6,1,true),mat);m.position.copy(a).add(b).multiplyScalar(.5);m.quaternion.setFromUnitVectors(up,d.normalize());out.add(m)}
+  return out}
 // A project: the parts already finished stay in the scene, grey, in place.
 function ctxIds(i){const o=M.operations[i];return (M.ctx&&M.ctx[o.id])||[]}
 function ctxMesh(i){const ids=ctxIds(i);if(!ids.length)return null;const k=M.id+'|'+ids.join(',');

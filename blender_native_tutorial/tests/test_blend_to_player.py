@@ -137,6 +137,11 @@ class BlendToPlayerTests(unittest.TestCase):
                      "object": "Box", "mode": "EDIT", "select_mode": ["FACE"], "reselected": False,
                      "before": {"verts": 4, "edges": 4, "faces": 1, "normal": [0, 0, 1], "all": False},
                      "after": taller},
+                    {"op": "mesh.loopcut_slide", "label": "Loop Cut and Slide", "props": {},
+                     "macros": [{"op": "mesh.loopcut", "props": {"number_cuts": 2}},
+                                {"op": "transform.edge_slide", "props": {}}],
+                     "object": "Box", "mode": "EDIT", "select_mode": ["FACE"], "reselected": False,
+                     "after": dict(taller, s=[], e=[0, 1, 2, 3])},
                     {"op": "object.subdivision_set", "label": "Subdivision Set", "props": {},
                      "object": "Box", "mode": "OBJECT", "after": taller},
                 ]}
@@ -157,17 +162,21 @@ class BlendToPlayerTests(unittest.TestCase):
             steps = [model["content"]["steps"][o["id"]] for o in model["operations"]]
             # Recording start, the two recorded tools, then the Subdivision modifier
             # (its Ctrl+1 tool is taught by the modifier's own step, not twice).
-            self.assertEqual([s["title"] for s in steps][:3], ["Starting mesh", "Extrude", "Inset"])
-            self.assertEqual(len(steps), 4)
-            self.assertIn("Subdivision", steps[3]["title"])
+            self.assertEqual([s["title"] for s in steps][:4], ["Starting mesh", "Extrude", "Inset", "Loop cut"])
+            self.assertEqual(len(steps), 5)
+            self.assertIn("Subdivision", steps[4]["title"])
+            self.assertIn("scroll the wheel to 2 cuts", steps[3]["how"])
+            # Only edges selected after the loop cut: they are drawn as lines.
+            self.assertEqual(model["frames"][model["operations"][3]["id"]]["e"], [0, 1, 2, 3])
+            self.assertNotIn("e", model["frames"][model["operations"][2]["id"]])
             self.assertIn("press Tab for Edit Mode", steps[1]["how"])
             self.assertIn("click the top face", steps[1]["how"])
             self.assertIn("Press E, type 10 mm and press Enter (outward)", steps[1]["how"])
             self.assertIn("Keep the selection from the last step. Press I, type 2 mm", steps[2]["how"])
-            self.assertIn("Press Tab to go back to Object Mode", steps[2]["how"])
+            self.assertIn("Press Tab to go back to Object Mode", steps[3]["how"])
             self.assertEqual(model["frames"][model["operations"][0]["id"]]["s"], [])
             self.assertEqual(model["frames"][model["operations"][1]["id"]]["s"], [0, 1])
-            self.assertEqual(model["provenance"]["recorded_step_count"], 2)
+            self.assertEqual(model["provenance"]["recorded_step_count"], 3)
             self.assertIn("exCAMple Recorder", model["provenance"]["history_limit"])
 
 if __name__ == "__main__":
