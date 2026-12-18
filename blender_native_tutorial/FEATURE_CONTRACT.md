@@ -1289,7 +1289,7 @@ Regression tests run / outcomes:
   - ramie: lesson 182 steps (was 243), compiled 31 MB (was 43); replay "close", volume 0.28 %, mean gap 0.054 mm (0.082 against the old coarse answer key); lesson gaps as before (2.1 / 1.0 mm, fillets).
   - przegub2: lesson 219 steps (was 272), compiled 38 MB (was 47.5); replay "close", volume 0.28 %, mean gap 0.081 mm (was 0.10), max 3.8 mm.
   - fusion.f3d: lesson 247 steps (was 267), compiled 25 MB (was 29); all 11 bodies "match"; Body2's chip 7.4 mm as before.
-- GUI playthrough of the shorter lessons: not run.
+- GUI playthrough of the shorter lessons (2026-12-18, Xvfb harness): ramie PASS (8 turns, 775 cues, 920 s), fusion.f3d PASS (40 turns, 1032 cues, 1641 s); przegub2 FAIL at its first Boolean turn — fixed in "Selection words follow the step's selector" below, then PASS.
 
 Desktop checks remaining:
 - A learner's turn with Shift+D copies and the "Select the shape and each copy" Boolean, on a real screen.
@@ -1318,7 +1318,33 @@ Regression tests run / outcomes:
 - Blender: BEVEL-OK (block with an R5 fillet on one edge then a drawn cut: one Bevel step, segment past both ends, Vertex select before the outline; volume within 0.06 %), REPEATS-OK, SHEET-OK, SEARCH-OK.
 - ramie: both fillets taught; lesson 184 steps, 31 MB; lesson result vs Fusion 1.0 / 0.45 mm (was 2.1 / 1.0 mm without fillets).
 - przegub2: Fillet1 (1 edge) and Fillet2 (32 edges) taught, Fillet3 (331 edges) left out; lesson 221 steps, 39 MB; 1.5 / 3.8 mm.
-- GUI playthrough of a lesson with Bevel steps: pending at the time of this report.
+- GUI playthrough of a lesson with Bevel steps (2026-12-18, Xvfb harness): ramie with both fillets PASS (8 turns, 795 cues, 949 s; again 925 s with stage screenshots). Steps 19 and 55 shown by the teacher: Edge select, the two corner edges highlighted, Bevel panel Width 5 mm, Segments 6. Neither fillet was a learner turn in that run.
 
 Known limitations:
 - Fillets along curved edges with hundreds of mesh edges (przegub2's Fillet3) are not taught; selecting them needs edge-loop selection (Alt+click), which the lessons do not teach yet.
+
+## Change report: Selection words follow the step's selector; Phone Stand tests follow the 2026-12-14 content (2026-12-18)
+
+Request (user): find out why five tests failed instead of calling them pre-existing ("你得要搞清楚这五个问题到底为什么失败"); then fix the tests, and fix the conversion rule behind przegub2's GUI failure so that models not seen before also work ("一个是你这边你要改，一个是可能是转换的规则").
+
+Target feature IDs:
+- F04 generation (`generation/computed_lesson.py`): how-to text for Make Edge/Face, Merge by Distance, Recalculate Outside and Extrude on a `linked` step says "Ctrl+L to select the whole new piece"; "Select all (A)" stays for whole-mesh selectors.
+- F11/F15 action language (`modules/modeling_action/actions.py`): the Recalculate Outside and Merge by Distance cards on a `linked` step say "Pick the whole new piece: Select menu, Select Linked, Linked (Ctrl+L)" instead of "With everything selected". Cause: przegub2 step 28 (a Boolean right after a cutter's Recalculate Outside) — a learner who selected everything as told left the Boolean with no tool, and nothing happened.
+- Tests only: the five Phone Stand assertions (`tests/test_native_tutorial.py`, `puree_ui/test_adaptive_turns.py`) now check the content from the 2026-12-14 commits (lip moved to the front edge, 9 steps; goal-first opening). The cube's initial selection is said in `select_say`; lesson content unchanged. The GUI learner (`tests/gui_playthrough.py`) does what the card says (Select Linked on `linked` steps) and can shoot chosen steps at every stage (`EXCAM_TEST_STAGE_SHOTS`).
+
+Protected neighboring features:
+- Operators, arguments, selectors and compiled geometry unchanged; learner autonomy unchanged (text and test harness only). Phone Stand lesson content unchanged.
+
+Files changed:
+- `src/native_tutorial/tutorial/generation/computed_lesson.py`, `src/native_tutorial/tutorial/modules/modeling_action/actions.py`, `tests/test_native_tutorial.py`, `puree_ui/test_adaptive_turns.py`, `puree_ui/test_computed_lesson.py` (new `SelectionWordsTests`), `tests/gui_playthrough.py`.
+
+Regression tests run / outcomes:
+- `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py`: 314 passed, 9 skipped, 0 failed.
+- GUI (Xvfb harness): przegub2 reconverted with these rules PASS (36 turns, 912 cues, 1383 s); at step 27 the card says Select Linked, at step 28 only the round cutter is selected and the Boolean ticks.
+
+Desktop checks remaining:
+- A real learner following the Select Linked card on a real screen.
+
+Known limitations:
+- Make Edge/Face and Extrude keep their earlier cards (no "select" wording on the card); only their how-to text changed.
+
