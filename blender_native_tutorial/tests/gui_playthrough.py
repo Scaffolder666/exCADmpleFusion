@@ -52,6 +52,7 @@ SUB_DOABLE = ('scale_tool', 'move_tool', 'add', 'size', 'turn', 'place', 'boolea
 SPIN_DONE = {}     # step id -> the Spin settings typed so far (the Adjust panel re-runs Spin with them)
 
 
+STAGE_SHOTS = {int(x) for x in os.environ.get('EXCAM_TEST_STAGE_SHOTS', '').split(',') if x.strip()}   # optional: steps shot at every stage (teacher)
 ROUGH = float(os.environ.get('EXCAM_TEST_ROUGH', '1'))   # e.g. 1.1: drags 10 % off, as by hand
 
 
@@ -226,6 +227,9 @@ def step():
         key = ('overview',) if S.get('overview_active') or not p else (p['index'], p['stage'])
         if S.get('overview_active') and S.get('lesson') and not state.get('ov_logged'):state['ov_logged'] = True;log('overview text:', nt.engine.overview_text(S['lesson']))
         if key not in state['seen']:state['seen'].add(key);log('at', key, 'mode', bpy.context.object.mode if bpy.context.object else None)
+        if key[0] in STAGE_SHOTS and ('stage', key) not in state.setdefault('shots', set()):
+            state['stage_t'] = state.get('stage_t') if state.get('stage_key') == key else time.monotonic();state['stage_key'] = key
+            if time.monotonic()-state['stage_t'] > .6:shot(win, area, region, 'stage', key)    # the teacher mid-stage
         if S.get('tip_hold'):
             if state['tip_t'] is None:state['tip_t'] = (time.monotonic(), S['elapsed']);return .3
             if time.monotonic()-state['tip_t'][0] > 2.:
