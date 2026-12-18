@@ -196,7 +196,7 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
     <button class="hide" id="hideH" aria-expanded="true">HIDE HIERARCHY</button>
     <section class="pane" id="hier">
       <div class="ph"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="9" y="3" width="6" height="5"/><rect x="3" y="16" width="6" height="5"/><rect x="15" y="16" width="6" height="5"/><path d="M12 8v4M6 16v-4h12v4"/></svg>MODELING HIERARCHY</h2>
-        <div class="seg2" role="group" aria-label="Hierarchy view"><button id="hLay" class="on">Layers</button><button id="hTree">Tree</button></div></div>
+        <div class="seg2" role="group" aria-label="Hierarchy view"><button id="hTree" class="on">Tree</button><button id="hLay">Layers</button></div></div>
       <div id="tree"></div>
       <p class="small-note">Rows group related modeling tasks. Reading order follows source history; dependency independence is not yet verified.</p>
     </section>
@@ -384,9 +384,9 @@ function renderVideo(){const v=M.validation,best=v.runs.find(r=>r.solver===v.sol
   $('trans').querySelectorAll('.tl').forEach(e=>e.onclick=()=>seek(T[+e.dataset.i].start+.01,true));renderParts()}
 
 /* ----- (c) hierarchy: sections top to bottom; a chapter's sections side by side (NoteIt's vertical / horizontal structure) ----- */
-let hierMode='layers',shut={};
-try{hierMode=localStorage.getItem('cadpipe-hier-mode')||'layers'}catch(e){}
-function setHierMode(m){hierMode=m;try{localStorage.setItem('cadpipe-hier-mode',m)}catch(e){}
+let hierMode='tree',shut={};   // Tree first (user request 2026-12-18), Layers second
+try{hierMode=localStorage.getItem('cadpipe-hier-view')||'tree'}catch(e){}
+function setHierMode(m){hierMode=m;try{localStorage.setItem('cadpipe-hier-view',m)}catch(e){}
   $('hLay').classList.toggle('on',m==='layers');$('hTree').classList.toggle('on',m==='tree');renderHier()}
 // A chapter title such as "Bores (tool for Block ▸ Bores)" or "Block (continued)": the part, and what it is.
 function partOf(title){const m=/^(.*?) \((tool for (.+?) ▸ .*|continued|\+(\d+) cop.*)\)$/.exec(title||'');
@@ -471,7 +471,9 @@ function hex(w,h){const c=h/2;return `M${-w/2+c*.55} ${-h/2}H${w/2-c*.55}L${w/2}
 function renderGraph(){const box=$('tree'),bw=box.clientWidth||300,bh=box.clientHeight||300,G=layoutGraph(graphModel(),bw-24);
   const fitv=()=>{const k=Math.min(1,(bw-24)/(G.W+28),G.wide?1:(bh-24)/G.H);return {k,x:(bw-G.W*k)/2+(G.wide?7*k:0),y:12}};
   const on=G.nodes.filter(n=>n.gs.includes(secSel)).pop();
-  if(!gview||gview.id!==M.id){gview={id:M.id,...fitv()};if(G.wide&&on)gview.y=Math.min(12,bh/3-on.y*gview.k);else if(on&&gview.k<.6){gview.k=.75;gview.x=bw/2-on.x*.75;gview.y=bh/3-on.y*.75}}
+  if(!gview||gview.id!==M.id){gview={id:M.id,...fitv()};if(G.wide&&on)gview.y=Math.min(12,bh/3-on.y*gview.k);else if(on&&gview.k<.6){   // too small to read: open on the whole branch of the current part (Tree is the first view, 2026-12-18)
+      const has=n=>n===on||n.kids.some(has),top=G.nodes[0].kids.find(has)||on,k=.75;
+      gview.k=k;gview.x=bw/2-(top.x+on.x)/2*k;gview.y=48-top.y*k}}
   else if(on){const sx=on.x*gview.k+gview.x,sy=on.y*gview.k+gview.y;if(sx<0||sx>bw||sy<0||sy>bh){gview.x=bw/2-on.x*gview.k;gview.y=bh/3-on.y*gview.k}}
   let e='',n='';
   G.edges.forEach(([a,b,bus])=>{const y1=a.y+a.h,y2=b.y,m=(y1+y2)/2;e+=`<path d="${bus||`M${a.x} ${y1}C${a.x} ${m},${b.x} ${m},${b.x} ${y2}`}" fill="none" stroke="#9aa0b2" stroke-width="1.2"/>`});
