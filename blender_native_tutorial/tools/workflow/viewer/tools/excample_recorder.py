@@ -391,6 +391,7 @@ def _on_update(scene, depsgraph):
         last = _state["last"]
         if op is None or signature == last:
             _curve_settings_step(data, obj)
+            _modifier_settings_step(data, obj)
             # While a tool is still being dragged its preview is not the
             # selection the author started from: keep the earlier one.
             if not any(getattr(w, "modal_operators", ()) and any(
@@ -439,6 +440,15 @@ def _on_update(scene, depsgraph):
             # the objects merged into this one: their recorded steps belong to it now
             record["joined"] = [n for n in _state.get("gone", []) if n != record["object"]]
         _state["gone"] = []
+        if obj is not None and hasattr(obj, "modifiers"):
+            # which modifier Add Modifier added, with the values it starts with;
+            # any tool's own modifier change (Ctrl+1, Apply) is that tool's step
+            had = _state.setdefault("mod_seen", {}).get(obj.name) or {}
+            now = _modifier_settings(obj)
+            added = [n for n in now if n not in had]
+            if name == "object.modifier_add" and added:
+                record["modifier"] = dict(now[added[-1]], name=added[-1])
+            _state["mod_seen"][obj.name] = now
         if name == "object.modifier_apply":
             modifier = record["props"].get("modifier") or getattr(op.properties, "modifier", "")
             record["modifier"] = dict(_state["modifiers"].get(obj.name, {}).get(modifier, {}), name=modifier)
@@ -460,6 +470,56 @@ def _on_update(scene, depsgraph):
         _remember(obj)
     finally:
         _busy[0] = False
+
+
+# Panel state, not the model: which modifier is active, folded, shown where.
+MODIFIER_UI_STATE = {"is_active", "show_expanded", "is_override_data_editable", "use_pin_to_last", "persistent_uid",
+                     "execution_time", "show_in_editmode", "show_on_cage", "show_render", "show_viewport"}
+
+
+def _modifier_settings_step(data, obj):
+    """A modifier's fields changed in Properties ▸ Modifiers (Count, Amount,
+    Axis, Mirror Object ...): no tool reports it, so it is stored as a step of
+    its own, like curve settings. Edits to the same modifier in a row become
+    one step. A modifier just added only sets the starting values."""
+    if obj is None or not hasattr(obj, "modifiers"):
+        return
+    now = _modifier_settings(obj)
+    seen = _state.setdefault("mod_seen", {})
+    before = seen.get(obj.name)
+    seen[obj.name] = now
+    if before is None or before == now:
+        return
+    steps = data["steps"]
+    for name, mod in now.items():
+        was = (before.get(name) or {}).get("settings")
+        if was is None:
+            # A modifier no reported tool added (some Add Modifier paths, a
+            # script): stored as its Add Modifier step with its starting values.
+            last = steps[-1] if steps else None
+            steps.append({"op": "object.modifier_add", "label": "Add Modifier", "props": {"type": mod["type"]},
+                          "macros": [], "object": obj.name, "mode": obj.mode, "modifier": dict(mod, name=name),
+                          "before_hash": (last.get("after") or {}).get("hash") if last else None,
+                          "reselected": False, "after": _snapshot(obj)})
+            continue
+        changed = {k: v for k, v in mod["settings"].items() if was.get(k) != v and k not in MODIFIER_UI_STATE}
+        if not changed:
+            continue
+        last = steps[-1] if steps else None
+        if last and last.get("op") == "modifier.settings" and last.get("object") == obj.name \
+                and last.get("modifier", {}).get("name") == name:
+            record = last
+            record["props"].update(changed)
+            record["props"] = {k: v for k, v in record["props"].items() if record["was"].get(k) != v}
+        else:
+            record = {"op": "modifier.settings", "label": "Modifier settings", "props": changed, "macros": [],
+                      "object": obj.name, "mode": obj.mode, "modifier": {"name": name, "type": mod["type"]},
+                      "was": dict(was),
+                      "before_hash": (last.get("after") or {}).get("hash") if last else None, "reselected": False}
+            steps.append(record)
+        record["after"] = _snapshot(obj)
+        if not record["props"]:
+            steps.remove(record)
 
 
 def _curve_settings_step(data, obj):

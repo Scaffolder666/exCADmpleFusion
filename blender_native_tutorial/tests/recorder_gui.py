@@ -97,9 +97,10 @@ def finish():
     bpy.ops.wm.save_as_mainfile(filepath=path)
     saved = json.loads(bpy.data.texts['excample_recording.json'].as_string())
     ops = [s["op"] for s in saved["steps"]]
+    print("RECORDED", ops, flush=True)
     extrude = "mesh.extrude_region_move"
     want = [extrude, "mesh.inset", extrude, "mesh.bevel", "mesh.loopcut_slide", "transform.translate",
-            "object.subdivision_set"]
+            "object.subdivision_set", "object.modifier_add", "modifier.settings"]
     checks = {
         "steps": ops == want,
         "undo removes": log["after_undo"] == want[:3],
@@ -118,6 +119,11 @@ def finish():
         "loop cut edges kept": len(saved["steps"][4]["after"]["e"]) == 16 and not saved["steps"][4]["after"]["s"],
         "object move": saved["steps"][5]["mode"] == "OBJECT" and saved["steps"][5]["props"]["value"][2] == 2.0,
         "shapes": all(s["after"]["t"] for s in saved["steps"]),
+        # Add Modifier ▸ Array, then Count and Relative Offset typed in its panel: one settings step
+        "modifier added": ops[7:8] == ["object.modifier_add"] and (saved["steps"][7].get("modifier") or {}).get("type") == "ARRAY",
+        "modifier fields": ops[8:9] == ["modifier.settings"]
+                           and saved["steps"][8]["props"] == {"count": 3, "relative_offset_displace": [0.0, 1.2, 0.0]}
+                           and saved["steps"][8]["modifier"]["name"] == saved["steps"][7]["modifier"]["name"],
     }
     print("RECORDER", "PASS" if all(checks.values()) else "FAIL", json.dumps(checks), ops, OUT, flush=True)
     bpy.ops.wm.quit_blender()
@@ -131,7 +137,12 @@ plan = ([key('ESC'), lambda: bpy.ops.excample.record(), key('N'), key('TAB'), ke
          lambda: adjust_panel_field(3), lambda: adjust_panel_field(3)] + typed('3') + [key('RET'),
          lambda: point_at((1, -1, 0.2)), key('R', ctrl=True), lambda: win.event_simulate(
              'WHEELUPMOUSE', 'PRESS', x=pos[0], y=pos[1]), key('LEFTMOUSE'), key('RIGHTMOUSE'),
-         key('TAB'), key('G'), key('Z')] + typed('2') + [key('RET'), key('ONE', ctrl=True), finish])
+         key('TAB'), key('G'), key('Z')] + typed('2') + [key('RET'), key('ONE', ctrl=True),
+         # Properties > Modifiers: the Add Modifier menu runs this operator; typing in the panel sets the fields
+         lambda: bpy.ops.object.modifier_add(type='ARRAY'), lambda: None,
+         lambda: setattr(bpy.context.object.modifiers[-1], 'count', 3), lambda: None,
+         lambda: setattr(bpy.context.object.modifiers[-1], 'relative_offset_displace', (0, 1.2, 0)), lambda: None,
+         finish])
 
 
 def tick():
