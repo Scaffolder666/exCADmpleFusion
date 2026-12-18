@@ -9,6 +9,10 @@ POST /replay   body: the website's F3D extract (JSON, optionally gzip)
 POST /plan     body: {"extract": {"meshes": {...}, "final_bodies": [the body]}, "plan": {...}}
                reply: plan_exec.py's result (each feature built in Blender, compared
                with the Fusion body)
+POST /blend?name=model.blend   body: a .blend file (bytes)
+               reply: blend_to_player.py's viewer package (each mesh object's
+               starting mesh, then one step per modifier). Blender opens it
+               with automatic scripts off (--disable-autoexec) and never saves it.
 GET  /health   reply: {"ok": true, "blender": "<version line>"}
 
 Each request runs replay.py in a fresh Blender process in a temporary
@@ -18,6 +22,7 @@ it only from the origins in $ALLOWED_ORIGINS (comma separated).
 import gzip
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -88,6 +93,30 @@ def run_plan(extract, plan):
         shutil.rmtree(work, ignore_errors=True)
 
 
+# A .blend starts with "BLENDER" (plain), or is gzip / Zstandard compressed.
+BLEND_MAGIC = (b"BLENDER", b"\x1f\x8b", b"\x28\xb5\x2f\xfd")
+
+
+def run_blend(data, name):
+    work = tempfile.mkdtemp(prefix="blend-")
+    try:
+        stem = re.sub(r"[^A-Za-z0-9._ -]", "_", os.path.splitext(os.path.basename(name or ""))[0])[:60].strip() or "model"
+        src, out = os.path.join(work, stem + ".blend"), os.path.join(work, "tutorial-player.json")
+        with open(src, "wb") as fh:
+            fh.write(data)
+        proc = subprocess.run([BLENDER, "-b", "--factory-startup", "--disable-autoexec", src,
+                               "--python", os.path.join(HERE, "blend_to_player.py"), "--", out],
+                              capture_output=True, text=True, timeout=TIMEOUT)
+        if not os.path.exists(out):
+            text = proc.stdout + proc.stderr
+            reason = next((line.split(":", 1)[1].strip() for line in reversed(text.splitlines())
+                           if line.startswith(("ValueError:", "RuntimeError:"))), None)
+            raise RuntimeError(reason or "Blender could not read this file. " + text[-800:])
+        return json.load(open(out))
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 class Handler(BaseHTTPRequestHandler):
     def cors(self):
         origin = self.headers.get("Origin")
@@ -124,7 +153,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         route = self.path.split("?")[0]
-        if route not in ("/replay", "/plan"):
+        if route not in ("/replay", "/plan", "/blend"):
             return self.reply(404, {"error": "not found"})
         length = int(self.headers.get("Content-Length") or 0)
         if length <= 0 or length > MAX_BODY:
@@ -132,6 +161,17 @@ class Handler(BaseHTTPRequestHandler):
         data = self.rfile.read(length)
         if (self.headers.get("Content-Encoding") or "").lower() == "gzip":
             data = gzip.decompress(data)
+        if route == "/blend":
+            if not data.startswith(BLEND_MAGIC):
+                return self.reply(400, {"error": "This is not a Blender (.blend) file."})
+            from urllib.parse import parse_qs, urlparse
+            name = (parse_qs(urlparse(self.path).query).get("name") or ["model.blend"])[0]
+            try:
+                return self.reply(200, run_blend(data, name))
+            except subprocess.TimeoutExpired:
+                return self.reply(504, {"error": "Blender took longer than %d s on this file." % TIMEOUT})
+            except Exception as e:
+                return self.reply(422, {"error": str(e)})
         if route == "/plan":
             try:
                 req = json.loads(data)

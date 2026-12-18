@@ -11,7 +11,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && curl -fsSL "$BLENDER_URL" | tar -xJ -C /opt/blender --strip-components=1
 ENV BLENDER=/opt/blender/blender PORT=8080 PYTHONUNBUFFERED=1
 WORKDIR /app
-COPY replay.py plan_exec.py to_lesson.py computed_lesson.py server.py ./
+COPY replay.py plan_exec.py to_lesson.py computed_lesson.py blend_to_player.py server.py ./
 RUN useradd -m replay
 USER replay
 EXPOSE 8080

@@ -207,3 +207,17 @@ copies without their source, 20 patterns without a direction, 16
 fillets/chamfers without their faces) and by untranslated features (37 Offset
 Faces, Shell, Pipe, Scale, Split). Its "31 Body1 with fillets" were never
 built; the name clash had hidden that.
+
+## Blender file → tutorial (`POST /blend`)
+
+`blend_to_player.py` is a copy of
+`tools/workflow/viewer/tools/blend_to_player.py` on branch
+`history-based-studio` (keep the two the same). The service runs it on an
+uploaded `.blend` with `--factory-startup --disable-autoexec`, in a temporary
+folder that is deleted afterwards, and returns the Studio viewer package:
+each mesh object's starting mesh, then one step per modifier with where to
+click and the settings that differ from a new modifier. Hand modeling done
+before the file was saved is not stored in a `.blend` and is not recovered.
+Checked 2026-12-18 on two CC0 files from OpenGameArt (Chandelier: Decimate,
+Triangulate, Array, Edge Split; CRT TV: Array along a Curve, Shade Auto
+Smooth) and on files with no modifiers (one "starting mesh" step each).
