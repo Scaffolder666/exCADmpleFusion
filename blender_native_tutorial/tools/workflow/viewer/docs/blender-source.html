@@ -16,7 +16,12 @@
   <h1>Blender file → tutorial</h1>
   <p class="muted">In Studio, choose <strong>Upload Blender file (.blend)</strong>. The exCAMple Blender service opens the file with automatic scripts turned off, reads it and sends back the tutorial; the file is deleted right after and never saved or changed (up to 30 MB). To keep a file on your computer, or for a larger one, use the steps below instead.</p>
 
-  <h2>1. Download the exporter</h2>
+  <h2>Best: record while you model</h2>
+  <p>A .blend file does not keep how a shape was modeled. Install the <strong>exCAMple Recorder</strong> add-on in Blender, press <strong>Start recording</strong> in the 3D View sidebar (N ▸ exCAMple), then model as usual. Each finished tool (Extrude, Inset, Loop Cut, Bevel, Move, Add Cube, Apply modifier…) is stored with its settings, the selection it acted on and the shape after it; Undo removes the undone step. Save the file and upload it: every recorded step becomes a tutorial step.</p>
+  <p><a class="button" href="../tools/excample_recorder.py" download>Download exCAMple Recorder</a></p>
+  <p class="muted">Install: Edit ▸ Preferences ▸ Add-ons ▸ Install from Disk, choose the downloaded file and tick it. The recorder only reads; it does not change your model, selection or Undo. The recording is saved inside the .blend as the text “excample_recording.json”; Clear recording removes it.</p>
+
+  <h2>Without uploading: 1. Download the exporter</h2>
   <p><a class="button" href="../tools/blend_to_player.py" download>Download Blender exporter</a></p>
 
   <h2>2. Run it on your .blend file</h2>
@@ -33,11 +38,12 @@
   <h2>What it can show</h2>
   <ul>
     <li>One chapter per mesh object; a hidden Boolean cutter comes just before the object it cuts.</li>
-    <li>Each object's starting mesh (size in mm), then one step per modifier in stack order.</li>
+    <li>Each object's recorded modeling steps (if it was recorded) or its starting mesh (size in mm), then one step per modifier in stack order.</li>
+    <li>Copies with the same mesh and modifiers are taught once (Duplicate Linked, Alt+D); more than ten objects without modifiers are shown together as one step.</li>
     <li>Where to click (Add Modifier ▸ Generate ▸ Bevel …) and the settings that differ from a new modifier, in mm and degrees.</li>
     <li>Evaluated geometry after each modifier, shown in the existing 3D player and Note interface.</li>
   </ul>
-  <div class="callout"><strong>History limit:</strong> a .blend file usually does not retain the order of manual mesh edits or operations applied before saving. Those actions cannot be recovered. Objects without modifiers are labeled as existing geometry; they are not presented as a reconstructed modeling sequence. Geometry Nodes are identified by node-group name and node count, but their internal graph is not converted into editable steps.</div>
+  <div class="callout"><strong>History limit:</strong> unless it was recorded with the exCAMple Recorder, a .blend file does not retain the order of manual mesh edits or operations applied before saving. Those actions cannot be recovered. Objects without modifiers are labeled as existing geometry; they are not presented as a reconstructed modeling sequence. Geometry Nodes are identified by node-group name and node count, but their internal graph is not converted into editable steps.</div>
   <p class="muted">With the steps above, the package stays on your computer until you open it in Studio. Neither way sends the file to Autodesk (APS).</p>
 </main></body>
 </html>

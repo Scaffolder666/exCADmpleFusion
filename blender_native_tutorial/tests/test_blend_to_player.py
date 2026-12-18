@@ -114,5 +114,61 @@ class BlendToPlayerTests(unittest.TestCase):
             self.assertIn("Particle System", other)
             self.assertIn("do not change the saved shape", other)
 
+    def test_recorded_steps_replace_the_starting_mesh(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "recorded.blend"
+            output = root / "tutorial-player.json"
+            box = {"v": [x for i in range(8) for x in ((i & 1) * 20.0, (i >> 1 & 1) * 20.0, (i >> 2) * 20.0)],
+                   "t": [0, 1, 3, 0, 3, 2], "s": [0, 1], "hash": "a"}
+            taller = dict(box, v=[c * (1.5 if k % 3 == 2 else 1) for k, c in enumerate(box["v"])], hash="b")
+            recording = {
+                "format": "excample.blend-recording.v1", "recording": False, "mm_per_unit": 1.0,
+                "start": {"Box": box},
+                "steps": [
+                    {"op": "mesh.extrude_region_move", "label": "Extrude Region and Move", "props": {},
+                     "macros": [{"op": "mesh.extrude_region", "props": {}},
+                                {"op": "transform.translate",
+                                 "props": {"value": [0, 0, 10.0], "orient_type": "NORMAL"}}],
+                     "object": "Box", "mode": "EDIT", "select_mode": ["FACE"], "reselected": True,
+                     "before": {"verts": 4, "edges": 4, "faces": 1, "normal": [0, 0, 1], "all": False},
+                     "after": taller},
+                    {"op": "mesh.inset", "label": "Inset Faces", "props": {"thickness": 2.0},
+                     "object": "Box", "mode": "EDIT", "select_mode": ["FACE"], "reselected": False,
+                     "before": {"verts": 4, "edges": 4, "faces": 1, "normal": [0, 0, 1], "all": False},
+                     "after": taller},
+                    {"op": "object.subdivision_set", "label": "Subdivision Set", "props": {},
+                     "object": "Box", "mode": "OBJECT", "after": taller},
+                ]}
+            make_fixture = (
+                "import bpy; bpy.ops.object.select_all(action='SELECT'); bpy.ops.object.delete(use_global=False); "
+                "u=bpy.context.scene.unit_settings; u.length_unit='MILLIMETERS'; u.scale_length=0.001; "
+                "bpy.ops.mesh.primitive_cube_add(size=20); box=bpy.context.object; box.name='Box'; "
+                "box.modifiers.new('Subdivision','SUBSURF'); "
+                f"bpy.data.texts.new('excample_recording.json').from_string({json.dumps(recording)!r}); "
+                f"bpy.ops.wm.save_as_mainfile(filepath={str(source)!r})"
+            )
+            subprocess.run([BLENDER, "--background", "--factory-startup", "--python-expr", make_fixture],
+                           check=True, capture_output=True, timeout=60)
+            subprocess.run([BLENDER, "--background", "--factory-startup", "--disable-autoexec",
+                            str(source), "--python", str(SCRIPT), "--", str(output)],
+                           check=True, capture_output=True, timeout=120)
+            model = json.loads(output.read_text(encoding="utf-8"))["models"][0]
+            steps = [model["content"]["steps"][o["id"]] for o in model["operations"]]
+            # Recording start, the two recorded tools, then the Subdivision modifier
+            # (its Ctrl+1 tool is taught by the modifier's own step, not twice).
+            self.assertEqual([s["title"] for s in steps][:3], ["Starting mesh", "Extrude", "Inset"])
+            self.assertEqual(len(steps), 4)
+            self.assertIn("Subdivision", steps[3]["title"])
+            self.assertIn("press Tab for Edit Mode", steps[1]["how"])
+            self.assertIn("click the top face", steps[1]["how"])
+            self.assertIn("Press E, type 10 mm and press Enter (outward)", steps[1]["how"])
+            self.assertIn("Keep the selection from the last step. Press I, type 2 mm", steps[2]["how"])
+            self.assertIn("Press Tab to go back to Object Mode", steps[2]["how"])
+            self.assertEqual(model["frames"][model["operations"][0]["id"]]["s"], [])
+            self.assertEqual(model["frames"][model["operations"][1]["id"]]["s"], [0, 1])
+            self.assertEqual(model["provenance"]["recorded_step_count"], 2)
+            self.assertIn("exCAMple Recorder", model["provenance"]["history_limit"])
+
 if __name__ == "__main__":
     unittest.main()

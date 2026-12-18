@@ -1,0 +1,110 @@
+"""Real-keystroke check of the exCAMple Recorder (needs a display; not run by pytest).
+
+    xvfb-run -a -s "-screen 0 1400x900x24" blender --factory-startup --enable-event-simulate \\
+        --gpu-backend opengl --python tests/recorder_gui.py
+
+Blender is driven with simulated key and mouse events, as a person would:
+click the top face, E 1, I 0.2, E -0.3, S 0.5 then Undo, Redo and Undo again,
+Ctrl+B 0.05, Tab, G Z 2, Ctrl+1. The recording saved in the .blend must hold
+exactly the finished tools, with Undo honoured. Prints RECORDER PASS or FAIL.
+Env: EXCAM_OUT (folder for recorded.blend and recorder.png; default a temp dir).
+"""
+import importlib.util
+import json
+import os
+import subprocess
+import tempfile
+from pathlib import Path
+
+import bpy
+from bpy_extras import view3d_utils
+from mathutils import Vector
+
+ADDON = Path(__file__).resolve().parents[1] / "tools" / "workflow" / "viewer" / "tools" / "excample_recorder.py"
+OUT = os.environ.get("EXCAM_OUT") or tempfile.mkdtemp(prefix="excample-recorder-")
+spec = importlib.util.spec_from_file_location("excample_recorder", ADDON)
+rec = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(rec)
+rec.register()
+win = bpy.context.window
+area = max((a for a in win.screen.areas if a.type == 'VIEW_3D'), key=lambda a: a.width * a.height)
+region = next(r for r in area.regions if r.type == 'WINDOW')
+pos = [region.x + region.width // 2, region.y + region.height // 2]
+KEYS = {'.': 'PERIOD', '-': 'MINUS', **{str(i): n for i, n in enumerate(
+    ['ZERO', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE'])}}
+log = {}
+
+
+def press(kind, ctrl=False, shift=False, text=None):
+    win.event_simulate('MOUSEMOVE', 'NOTHING', x=pos[0], y=pos[1])
+    extra = {'unicode': text} if text else {}
+    win.event_simulate(kind, 'PRESS', x=pos[0], y=pos[1], ctrl=ctrl, shift=shift, **extra)
+    win.event_simulate(kind, 'RELEASE', x=pos[0], y=pos[1], ctrl=ctrl, shift=shift)
+
+
+def typed(value):
+    return [lambda ch=ch: press(KEYS[ch], text=ch) for ch in value]
+
+
+def key(kind, **kw):
+    return lambda: press(kind, **kw)
+
+
+def click_top_face():
+    obj = bpy.context.object
+    p = view3d_utils.location_3d_to_region_2d(region, area.spaces.active.region_3d,
+                                              obj.matrix_world @ Vector((0.3, 0.3, 1)))
+    pos[:] = [region.x + int(p.x), region.y + int(p.y)]
+    press('LEFTMOUSE')
+
+
+def note(name):
+    return lambda: log.__setitem__(name, [s["op"] for s in rec._recording()["steps"]])
+
+
+def screenshot():
+    next(r for r in area.regions if r.type == 'UI').active_panel_category = 'exCAMple'
+    area.tag_redraw()
+    # Blender's own screenshot is black under Xvfb: take the X display.
+    bpy.app.timers.register(lambda: subprocess.run(['import', '-window', 'root', os.path.join(OUT, 'recorder.png')])
+                            and None, first_interval=0.5)
+
+
+def finish():
+    path = os.path.join(OUT, 'recorded.blend')
+    bpy.ops.wm.save_as_mainfile(filepath=path)
+    saved = json.loads(bpy.data.texts['excample_recording.json'].as_string())
+    ops = [s["op"] for s in saved["steps"]]
+    extrude = "mesh.extrude_region_move"
+    want = [extrude, "mesh.inset", extrude, "mesh.bevel", "transform.translate", "object.subdivision_set"]
+    checks = {
+        "steps": ops == want,
+        "undo removes": log["after_undo"] == want[:3],
+        "redo restores": log["after_redo"] == want[:3] + ["transform.resize"],
+        "first face": saved["steps"][0]["before"]["faces"] == 1 and saved["steps"][0]["before"]["normal"] == [0, 0, 1],
+        "selection kept": [s.get("reselected") for s in saved["steps"][:4]] == [True, False, False, False],
+        "typed values": (saved["steps"][1]["props"].get("thickness") == 0.2
+                         and saved["steps"][3]["props"].get("offset") == 0.05),
+        "object move": saved["steps"][4]["mode"] == "OBJECT" and saved["steps"][4]["props"]["value"][2] == 2.0,
+        "shapes": all(s["after"]["t"] for s in saved["steps"]),
+    }
+    print("RECORDER", "PASS" if all(checks.values()) else "FAIL", json.dumps(checks), ops, OUT, flush=True)
+    bpy.ops.wm.quit_blender()
+
+
+plan = ([key('ESC'), lambda: bpy.ops.excample.record(), key('N'), key('TAB'), key('THREE', text='3'),
+         click_top_face, key('E')] + typed('1') + [key('RET'), key('I')] + typed('0.2') + [key('RET'),
+         key('E')] + typed('-0.3') + [key('RET'), key('S')] + typed('0.5') + [key('RET'),
+         key('Z', ctrl=True), note('after_undo'), key('Z', ctrl=True, shift=True), note('after_redo'),
+         key('Z', ctrl=True), key('B', ctrl=True)] + typed('0.05') + [key('RET'), screenshot,
+         key('TAB'), key('G'), key('Z')] + typed('2') + [key('RET'), key('ONE', ctrl=True), finish])
+
+
+def tick():
+    if plan:
+        plan.pop(0)()
+        return 0.4
+    return None
+
+
+bpy.app.timers.register(tick, first_interval=1.5)
