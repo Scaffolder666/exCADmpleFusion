@@ -193,7 +193,8 @@ def do_obj(nt, step, need):
     elif need.startswith('obj_'):       # G / R / S, typed value, Enter
         kind = need[4:]
         o = a.get('orient', 'GLOBAL')     # G Z Z: the part's own axis
-        if kind == 'rotate':bpy.ops.transform.rotate(value=a['value'], orient_axis=a['orient_axis'], orient_type=o)
+        if kind == 'rotate':    # typed in the viewport, R Y 60 turns +60: the view's operator stores -value
+            bpy.ops.transform.rotate(value=-a['value'], orient_axis=a['orient_axis'], orient_type=o)
         else:getattr(bpy.ops.transform, kind)(value=a['value'], orient_type=o)
     elif need == 'pick_part':           # click the part this step works on
         activate(find_part(nt, step['part_switch']))
