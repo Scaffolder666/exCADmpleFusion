@@ -4,7 +4,9 @@ Install in Blender (Edit ▸ Preferences ▸ Add-ons ▸ Install from Disk), the
 the 3D View sidebar (N) open the exCAMple tab and press Start recording.
 Model as usual. Each finished tool (Extrude, Inset, Loop Cut, Bevel, Move,
 Add Cube, Apply modifier...) is stored with its settings, the selection it
-acted on and the shape after it. Undo removes the undone step. The recording
+acted on and the shape after it. Curves are recorded too: their control
+points, and the bevel or extrusion typed in Properties ▸ Object Data, which
+becomes a step of its own. Undo removes the undone step. The recording
 is saved inside the .blend file (Text "excample_recording.json") when the
 file is saved; upload that .blend to the exCAMple Studio.
 
@@ -138,9 +140,57 @@ def _selected_edges(obj):
     return [i for e in obj.data.edges if e.select for i in e.vertices]
 
 
+CURVE_SETTINGS = ("bevel_depth", "bevel_resolution", "extrude", "offset", "resolution_u", "use_fill_caps",
+                  "fill_mode", "bevel_mode", "dimensions")
+
+
+def _curve_points(obj):
+    """Control points in world space with their selection, spline by spline."""
+    matrix = obj.matrix_world
+    out = []
+    for spline in obj.data.splines:
+        points = spline.bezier_points if spline.type == "BEZIER" else spline.points
+        out.append({"type": spline.type, "cyclic": spline.use_cyclic_u, "points": [
+            [round(c, 5) for c in matrix @ Vector(p.co[:3])] +
+            [bool(p.select_control_point if spline.type == "BEZIER" else p.select)] for p in points]})
+    return out
+
+
+def _curve_settings(obj):
+    data = obj.data
+    return {key: _plain(getattr(data, key)) for key in CURVE_SETTINGS if hasattr(data, key)}
+
+
+def _curve_snapshot(obj):
+    """A curve is drawn as Blender shows it (with its bevel or extrusion), and
+    keeps its control points so a tutorial can say which point was picked."""
+    evaluated = obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    try:
+        mesh = evaluated.to_mesh()
+    except RuntimeError:
+        return None
+    try:
+        if mesh is None:
+            return None
+        if len(mesh.vertices) > MAX_SNAPSHOT_VERTICES:
+            return {"too_big": True, "vertices": len(mesh.vertices)}
+        mesh.calc_loop_triangles()
+        matrix = obj.matrix_world
+        flat = [round(c, 5) for v in mesh.vertices for c in matrix @ v.co]
+        tris = [i for t in mesh.loop_triangles for i in t.vertices]
+        edges = [] if tris else [i for e in mesh.edges for i in e.vertices]
+    finally:
+        evaluated.to_mesh_clear()
+    points, settings = _curve_points(obj), _curve_settings(obj)
+    return {"v": flat, "t": tris, "s": [], "e": edges, "curve": {"splines": points, "settings": settings},
+            "hash": hashlib.md5(json.dumps([flat, tris, edges, points, settings]).encode()).hexdigest()}
+
+
 def _snapshot(obj):
     """Base mesh (no modifiers) in world space, its triangles, the selected
     triangles and a hash of the shape."""
+    if obj is not None and obj.type == "CURVE":
+        return _curve_snapshot(obj)
     if obj is None or obj.type != "MESH":
         return None
     matrix = obj.matrix_world
@@ -185,6 +235,13 @@ def _modifier_settings(obj):
 def _selection(obj):
     """What is selected now: counts, the selected faces' average normal, and
     whether everything is selected. Cheap enough to run on every update."""
+    if obj is not None and obj.type == "CURVE":
+        splines = _curve_points(obj)
+        picked = [(s, i) for s, spline in enumerate(splines) for i, p in enumerate(spline["points"]) if p[3]]
+        total = sum(len(spline["points"]) for spline in splines)
+        return {"selected": {"points": [[s, i] for s, i in picked], "total": total,
+                             "all": total > 0 and len(picked) == total, "splines": splines},
+                "select_mode": ["POINT"]}
     if obj is None or obj.type != "MESH":
         return None
     rotation = obj.matrix_world.to_3x3()
@@ -222,6 +279,8 @@ def _selection(obj):
 def _active_element(obj):
     """The face, edge or vertex the author clicked last (Blender's active
     element), in world space: where it is and which way it faces or runs."""
+    if obj.type != "MESH":
+        return None
     bm = bmesh.from_edit_mesh(obj.data)
     item = bm.select_history.active
     if item is None:
@@ -286,6 +345,8 @@ def _remember(obj):
     if selection:
         _state["selection"][obj.name] = selection
     _state["modifiers"][obj.name] = _modifier_settings(obj)
+    if obj.type == "CURVE":
+        _state.setdefault("curve", {})[obj.name] = _curve_settings(obj)
 
 
 def _signature(op):
@@ -307,6 +368,7 @@ def _on_update(scene, depsgraph):
         signature = _signature(op) if op is not None else None
         last = _state["last"]
         if op is None or signature == last:
+            _curve_settings_step(data, obj)
             # While a tool is still being dragged its preview is not the
             # selection the author started from: keep the earlier one.
             if not any(getattr(w, "modal_operators", ()) and any(
@@ -374,6 +436,34 @@ def _on_update(scene, depsgraph):
         _remember(obj)
     finally:
         _busy[0] = False
+
+
+def _curve_settings_step(data, obj):
+    """Bevel depth, extrusion or resolution changed in Properties ▸ Object
+    Data: no tool reports it, so it is stored as a step of its own. Dragging
+    the field changes it many times; those changes become one step."""
+    if obj is None or obj.type != "CURVE":
+        return
+    now = _curve_settings(obj)
+    seen = _state.setdefault("curve", {})
+    before = seen.get(obj.name)
+    seen[obj.name] = now
+    if before is None or before == now:
+        return
+    changed = {key: value for key, value in now.items() if before.get(key) != value}
+    steps = data["steps"]
+    if steps and steps[-1].get("op") == "curve.settings" and steps[-1].get("object") == obj.name:
+        record = steps[-1]
+        record["props"].update(changed)
+        record["props"] = {k: v for k, v in record["props"].items() if record["was"].get(k) != v}
+    else:
+        record = {"op": "curve.settings", "label": "Curve settings", "props": changed, "macros": [],
+                  "object": obj.name, "mode": obj.mode, "was": {k: before.get(k) for k in now},
+                  "before_hash": (steps[-1].get("after") or {}).get("hash") if steps else None, "reselected": False}
+        steps.append(record)
+    record["after"] = _snapshot(obj)
+    if not record["props"]:
+        steps.pop()
 
 
 def _current_hash(obj):
@@ -448,7 +538,7 @@ class EXCAMPLE_OT_record(bpy.types.Operator):
         units = context.scene.unit_settings
         data["mm_per_unit"] = None if units.system == "NONE" else units.scale_length * 1000.0
         for obj in context.scene.objects:
-            if obj.type == "MESH" and obj.name not in data["start"]:
+            if obj.type in ("MESH", "CURVE") and obj.name not in data["start"]:
                 snap = _snapshot(obj)
                 if snap is not None:
                     data["start"][obj.name] = snap

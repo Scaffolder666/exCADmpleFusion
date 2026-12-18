@@ -628,8 +628,92 @@ def _picks_text(step):
     return text
 
 
+CURVE_PRIMITIVES = {"bezier_curve": "Bézier", "bezier_circle": "Circle", "nurbs_curve": "Nurbs Curve",
+                    "nurbs_circle": "Nurbs Circle", "nurbs_path": "Path"}
+# Properties ▸ Object Data fields of a curve, as the panel names them.
+CURVE_FIELDS = {"bevel_depth": ("Geometry ▸ Bevel ▸ Depth", "length"), "bevel_resolution": ("Geometry ▸ Bevel ▸ Resolution", ""),
+                "use_fill_caps": ("Geometry ▸ Bevel ▸ Fill Caps", "check"), "bevel_mode": ("Geometry ▸ Bevel", "enum"),
+                "extrude": ("Geometry ▸ Extrude", "length"), "offset": ("Geometry ▸ Offset", ""),
+                "resolution_u": ("Shape ▸ Resolution Preview U", ""), "fill_mode": ("Shape ▸ Fill Mode", "enum"),
+                "dimensions": ("Shape ▸ 2D/3D", "enum")}
+
+
+def _point_text(selected):
+    """'the end point on the right' — which control point of a curve was picked."""
+    splines = selected.get("splines") or []
+    picked = selected.get("points") or []
+    if not picked:
+        return ""
+    if selected.get("all"):
+        return "Select all points (A)."
+    every = [p[:3] for spline in splines for p in spline.get("points", [])]
+    if len(picked) > 1:
+        return f"Select these {len(picked)} points (click the first, Shift+click the others)."
+    s, i = picked[0]
+    try:
+        spline = splines[s]
+        point = spline["points"][i][:3]
+    except (IndexError, KeyError, TypeError):
+        return "Click the point to select it."
+    last = len(spline["points"]) - 1
+    name = "point" if spline.get("cyclic") else "first point" if i == 0 else "end point" if i == last else \
+        f"point {i + 1} of {last + 1}"
+    bounds = [[min(p[k] for p in every) for k in range(3)], [max(p[k] for p in every) for k in range(3)]]
+    side = _side({"center": point, "bounds": bounds})
+    return f"Click the {name}{' on the ' + side if side else ''} of the curve to select it."
+
+
+def _curve_settings_text(props, mm):
+    parts = []
+    for key, value in props.items():
+        field, kind = CURVE_FIELDS.get(key, (key.replace("_", " ").title(), ""))
+        if kind == "length":
+            parts.append(f"{field} {_length(value, mm)}")
+        elif kind == "check":
+            parts.append(f"{'tick' if value else 'untick'} {field}")
+        elif kind == "enum":
+            parts.append(f"{field} {str(value).replace('_', ' ').title()}")
+        else:
+            parts.append(f"{field} {_plain(value)}")
+    text = "Properties ▸ Object Data (the green curve icon): set " + "; ".join(parts) + "."
+    if props.get("bevel_depth"):
+        text += " The line becomes a round tube; the depth is its radius."
+    elif props.get("extrude"):
+        text += " The line becomes a ribbon of that height."
+    return text
+
+
+def _spin_text(props, mm, select):
+    import math
+    axis = props.get("axis") or [0, 0, 1]
+    main = max(range(3), key=lambda i: abs(axis[i]))
+    view, numpad = (("Right", "Numpad 3"), ("Front", "Numpad 1"), ("Top", "Numpad 7"))[main]
+    center = props.get("center") or [0, 0, 0]
+    steps = props.get("steps", 12)
+    angle = _number(round(math.degrees(props.get("angle", 2 * math.pi)), 2))
+    at_origin = all(abs(c) < 1e-6 for c in center)
+    text = (f"{select} Spin sweeps the selection around an axis, like a lathe. Look straight along that axis: "
+            f"press {numpad} for the {view} view (Spin uses the view direction). "
+            "It turns around the 3D cursor" + (", which sits at the world origin (Shift+S ▸ Cursor to World Origin "
+                                               "if you moved it)" if at_origin else "") +
+            f". Press F3, type “spin” and press Enter. In the Adjust Last Operation panel (bottom left) set Steps {steps}, "
+            f"Angle {angle}°")
+    if not at_origin:
+        text += ", Center " + ", ".join(_length(c, mm) for c in center)
+    if props.get("dupli"):
+        text += ", and tick Use Duplicates (separate copies instead of one swept surface)"
+    text += "."
+    if angle in ("360", "360.0") and props.get("use_auto_merge", True):
+        text += " A full turn closes on itself: the last ring is merged with the first."
+    return text
+
+
 def _selection_text(step):
     before = step.get("before") or {}
+    if "points" in before:              # a curve: control points, not vertices or faces
+        if step.get("reselected") is False and step.get("follows_edit"):
+            return "Keep the selection from the last step."
+        return _point_text(before)
     picked = _picks_text(step) if step.get("mode") == "EDIT" else ""
     if picked:
         return picked
@@ -709,6 +793,9 @@ def _naming_text(step, obj):
     op = step.get("op", "")
     if op.startswith("mesh.primitive_") and step.get("mode") != "EDIT":
         made = PRIMITIVES.get(op[len("mesh.primitive_"):-len("_add")], "")
+    elif op.startswith("curve.primitive_") and step.get("mode") != "EDIT":
+        made = {"bezier_curve": "BézierCurve", "bezier_circle": "BézierCircle", "nurbs_curve": "NurbsCurve",
+                "nurbs_circle": "NurbsCircle", "nurbs_path": "NurbsPath"}.get(op[len("curve.primitive_"):-len("_add")], "")
     elif op.startswith("object.duplicate"):
         made = step.get("source") or ""
     else:
@@ -733,6 +820,24 @@ def _teach(step, mm):
         return (f"Add a {shape.lower()}",
                 f"{where}, Add ▸ Mesh ▸ {shape} (Shift+A)." +
                 (f" In the Adjust Last Operation panel set {', '.join(sizes)}." if sizes else ""), "Add " + shape)
+    if group == "curve" and name.startswith("primitive_") and name.endswith("_add"):
+        shape = CURVE_PRIMITIVES.get(name[len("primitive_"):-len("_add")], label.replace("Add ", ""))
+        size = f" In the Adjust Last Operation panel set Radius {_length(props['radius'], mm)}." if "radius" in props else ""
+        return (f"Add a curve ({shape})", f"In Object Mode, Add ▸ Curve ▸ {shape} (Shift+A).{size} A curve is a line "
+                "shaped by its control points; it has no surface until you give it a bevel.", "Add Curve")
+    if op == "curve.extrude_move":
+        return ("Extrude the curve", f"{select} Press E to draw a new point on from it, "
+                f"{_move_text(_macro(step, 'transform.translate'), mm)}.", "Extrude (E)")
+    if op == "curve.settings":
+        return ("Curve shape settings", _curve_settings_text(props, mm), "Curve properties")
+    if op == "object.convert":
+        target = str(props.get("target", "MESH"))
+        return (f"Convert to {target.title()}", f"Object ▸ Convert ▸ {target.title()}. "
+                + ("The curve becomes an ordinary mesh with the same shape, so mesh tools work on it now."
+                   if target == "MESH" else "") + (" Keep Original is ticked, so the curve stays as well."
+                                                   if props.get("keep_original") else ""), "Convert")
+    if op == "mesh.spin":
+        return ("Spin", _spin_text(props, mm, select), "Spin")
     if op in ("mesh.extrude_region_move", "mesh.extrude_context_move", "view3d.edit_mesh_extrude_move_normal"):
         move = _macro(step, "transform.translate")
         return ("Extrude", f"{select} Press E, {_move_text(move, mm)}.", "Extrude (E)")
@@ -761,6 +866,9 @@ def _teach(step, mm):
                  ", then right-click to keep it centred."), "Loop Cut (Ctrl+R)")
     if op in ("transform.translate", "transform.resize", "transform.rotate", "transform.shrink_fatten"):
         what = "the selection" if step.get("mode") == "EDIT" else "the object"
+        points = (step.get("before") or {}).get("points")
+        if step.get("mode") == "EDIT" and points is not None:
+            what = "the point" if len(points) == 1 else "the points"
         if op == "transform.translate":
             return ("Move", f"{select} Press G to move {what}, {_move_text(props, mm)}.", "Move (G)")
         if op == "transform.shrink_fatten":
@@ -806,7 +914,17 @@ def _teach(step, mm):
         "mesh.separate": ("Separate", lambda: f"{select} Press P ▸ {props.get('type', 'SELECTED').title()}."),
         "mesh.flip_normals": ("Flip normals", lambda: f"{select} Mesh ▸ Normals ▸ Flip."),
         "mesh.normals_make_consistent": ("Recalculate normals", lambda: f"{select} Press Shift+N."),
-        "mesh.spin": ("Spin", lambda: f"{select} Mesh ▸ Spin, Steps {props.get('steps', 12)}."),
+        "curve.subdivide": ("Subdivide", lambda: f"{select} Right-click ▸ Subdivide" +
+                            (f", Number of Cuts {props['number_cuts']}." if 'number_cuts' in props else
+                             " (a new point between each two selected ones).")),
+        "curve.cyclic_toggle": ("Close the curve", lambda: f"{select} Press Alt+C to close the curve into a loop."),
+        "curve.make_segment": ("Make segment", lambda: f"{select} Press F to join the two selected end points."),
+        "curve.delete": ("Delete points", lambda: f"{select} Press X ▸ " +
+                         {"VERT": "Vertices", "SEGMENT": "Segments"}.get(props.get("type", "VERT"), "Vertices") + "."),
+        "curve.handle_type_set": ("Handle type", lambda: f"{select} Press V ▸ " +
+                                  str(props.get("type", "AUTOMATIC")).replace("_", " ").title() + "."),
+        "curve.switch_direction": ("Switch direction", lambda: f"{select} Segments ▸ Switch Direction."),
+        "transform.tilt": ("Tilt", lambda: f"{select} Press Ctrl+T, type {_number(round(__import__('math').degrees(props.get('value', 0)), 2))} and press Enter."),
         "object.join": ("Join", lambda: (f"Select {', '.join(step['joined'])}, then Shift+click {step['object']} last "
                                          f"so it is the active one, and press Ctrl+J: they become one object, "
                                          f"{step['object']}." if step.get("joined") else
@@ -826,7 +944,8 @@ def _teach(step, mm):
 
 
 def export_player(destination):
-    mesh_objects = [obj for obj in bpy.context.scene.objects if obj.type == "MESH"]
+    mesh_objects = [obj for obj in bpy.context.scene.objects if obj.type == "MESH" or
+                    (obj.type == "CURVE" and _mesh_snapshot(obj, len(obj.modifiers))["v"])]
     if not mesh_objects:
         raise ValueError("The Blender file has no mesh objects to inspect.")
     mesh_objects = _ordered(mesh_objects)
@@ -982,7 +1101,7 @@ def export_player(destination):
             if used_vertices > MAX_FRAME_VERTICES:
                 raise ValueError("Modifier snapshots exceed the 350,000 vertex export limit.")
             if modifier is None:
-                count = len(obj.data.vertices)
+                count = len(mesh["v"]) // 3
                 label = "Starting mesh"
                 how = (f"{obj.name} starts as a mesh of {count} vertices, {_size_text(mesh, mm)}. "
                        "How it was modeled before the file was saved is not stored in a .blend file, so this step shows the shape only.")

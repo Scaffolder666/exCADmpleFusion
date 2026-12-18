@@ -350,5 +350,61 @@ class BlendToPlayerTests(unittest.TestCase):
                           "Point at the piece on the left and press L", "You now have 5 faces selected."):
                 self.assertIn(words, move)
 
+    def test_curves_and_spin_are_taught(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "curved.blend"
+            output = root / "tutorial-player.json"
+            line = {"v": [0, 0, 0, 10, 0, 0, 20, 0, 0], "t": [], "s": [], "e": [0, 1, 1, 2], "hash": "a"}
+            tube = {"v": [0, 0, 0, 20, 0, 0, 20, 2, 0], "t": [0, 1, 2], "s": [], "e": [], "hash": "b"}
+            points = {"points": [[0, 1]], "total": 2, "all": False,
+                      "splines": [{"type": "BEZIER", "cyclic": False, "points": [[-10, 0, 0, False], [10, 0, 0, True]]}]}
+            recording = {
+                "format": "excample.blend-recording.v1", "recording": False, "mm_per_unit": 1.0, "start": {},
+                "steps": [
+                    {"op": "curve.primitive_bezier_curve_add", "label": "Add Bézier", "props": {}, "object": "Wire",
+                     "mode": "OBJECT", "after": dict(line, hash="a")},
+                    {"op": "curve.extrude_move", "label": "Extrude Curve and Move", "props": {}, "object": "Wire",
+                     "mode": "EDIT", "select_mode": ["POINT"], "reselected": True, "before": points,
+                     "macros": [{"op": "curve.extrude", "props": {}},
+                                {"op": "transform.translate", "props": {"value": [0, 5.0, 0]}}],
+                     "after": dict(line, hash="c")},
+                    {"op": "curve.settings", "label": "Curve settings", "props": {"bevel_depth": 2.0}, "object": "Wire",
+                     "mode": "OBJECT", "after": tube},
+                    {"op": "mesh.spin", "label": "Spin", "props": {"steps": 24, "angle": 3.141593, "axis": [0, 0, 1]},
+                     "object": "Ring", "mode": "EDIT", "select_mode": ["VERT"], "reselected": True,
+                     "before": {"verts": 4, "edges": 4, "faces": 1, "all": True}, "after": dict(tube, hash="d")},
+                ]}
+            make_fixture = (
+                "import bpy; bpy.ops.object.select_all(action='SELECT'); bpy.ops.object.delete(use_global=False); "
+                "u=bpy.context.scene.unit_settings; u.length_unit='MILLIMETERS'; u.scale_length=0.001; "
+                "bpy.ops.curve.primitive_bezier_curve_add(radius=10); o=bpy.context.object; o.name='Wire'; "
+                "o.data.bevel_depth=2; "
+                "bpy.ops.mesh.primitive_plane_add(size=5, location=(20, 0, 0)); bpy.context.object.name='Ring'; "
+                f"bpy.data.texts.new('excample_recording.json').from_string({json.dumps(recording)!r}); "
+                f"bpy.ops.wm.save_as_mainfile(filepath={str(source)!r})"
+            )
+            subprocess.run([BLENDER, "--background", "--factory-startup", "--python-expr", make_fixture],
+                           check=True, capture_output=True, timeout=60)
+            subprocess.run([BLENDER, "--background", "--factory-startup", "--disable-autoexec",
+                            str(source), "--python", str(SCRIPT), "--", str(output)],
+                           check=True, capture_output=True, timeout=120)
+            model = json.loads(output.read_text(encoding="utf-8"))["models"][0]
+            content = model["content"]
+            # A curve left as a curve is still taught, as its own chapter.
+            titles = [chapter["title"] for chapter in content["chapters"]]
+            self.assertIn("Wire", titles)
+            steps = [content["steps"][o["id"]]["how"] for o in model["operations"]]
+            self.assertTrue(any("Add ▸ Curve ▸ Bézier (Shift+A)" in h and "Press F2 and name it Wire" in h for h in steps))
+            extrude = next(h for h in steps if "Press E" in h)
+            self.assertIn("Click the end point on the right of the curve to select it.", extrude)
+            self.assertIn("press Y, type 5 mm and press Enter", extrude)
+            bevel = next(h for h in steps if "Object Data" in h)
+            self.assertIn("Geometry ▸ Bevel ▸ Depth 2 mm", bevel)
+            spin = next(h for h in steps if "spin" in h)
+            for words in ("Numpad 7 for the Top view", "Press F3, type “spin”", "Steps 24, Angle 180°"):
+                self.assertIn(words, spin)
+            self.assertNotIn("A full turn closes", spin)
+
 if __name__ == "__main__":
     unittest.main()
