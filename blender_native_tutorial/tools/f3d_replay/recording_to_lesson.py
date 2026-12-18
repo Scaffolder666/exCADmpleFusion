@@ -22,6 +22,7 @@ Two passes, so every taught part is proven:
 `run` does all of it and gives the parts that differ: python3 recording_to_lesson.py run X.blend OUT_DIR BLENDER
 """
 import json
+import re
 import math
 import os
 import subprocess
@@ -496,53 +497,147 @@ def scene_parts(order, present, start):
     return made + [n for n in present if n not in order and n not in start]
 
 
-def chapters(steps, sections=None):
-    """One tutorial, one chapter per part (user decision 2026-12-18: many
-    small design stages, each adding one part to the engine, so the cards'
-    pictures grow step by step). sections: [{"title", "first"}] name the
-    groups (the V8's nine recording batches); a chapter's title is
-    "<section> · <part>", and the first chapter of a section says what the
-    section builds. A part met again later (a modifier on it) stays in the
-    chapter of the moment."""
-    from collections import Counter
-    starts = {sec["first"]: sec["title"] for sec in sections or ()}
-    out, opened, section = [], set(), None
-    groups = []                               # (section title, [chapter indexes])
+# Design stages, whole model first, then detail (user decision 2026-12-18,
+# "先整体再细节", like an architect: structure and space first, then the grid,
+# then the interior). Every step keeps its order within its part and around
+# any part it reads (a copy's source, a join's pieces, a modifier's object),
+# so the shapes are the author's; only the order across parts changes.
+STAGES = [
+    ("Layout", "Block out the big volumes and where they sit, before any detail."),
+    ("Main forms", "Shape the big parts: extrude, inset and cut into them."),
+    ("Repeats and cuts", "Repeat, mirror and copy the big parts, and cut with Booleans."),
+    ("Components", "Add the smaller parts that sit on the engine."),
+    ("Details", "Finish with bevels, smoothing and the parts shown finished."),
+]
+MAJOR = 0.2          # a part at least this share of the model's size is a big volume
+DETAIL_MODIFIERS = ("BEVEL", "SUBSURF", "WEIGHTED_NORMAL", "TRIANGULATE")
+MASSING_OPS = ("object.primitive_add", "object.transform", "object.transform_apply")
+REPEAT_OPS = ("object.modifier_add", "object.modifier_set", "object.modifier_apply", "object.duplicate", "object.join")
+
+
+def _reads(st):
+    """Ids of the other parts a step uses."""
+    a = st.get("args") or {}
+    out = []
+    if st["operator"] == "object.duplicate" and a.get("source"):
+        out.append(a["source"])
+    if st["operator"] == "object.join":
+        out += list(a.get("parts") or [])
+    for v in (a.get("settings") or {}).values():
+        if isinstance(v, dict) and v.get("part"):
+            out.append(v["part"])
+    return [x for x in out if x != st.get("object")]
+
+
+def _section_of(steps, sections):
+    """Part name -> section number (the author's groups, in order)."""
+    starts = [sec["first"] for sec in sections or ()]
+    out, cur = {}, 0
     for st in steps:
         name = st["part"]
-        if not out or name not in opened:
-            opened.add(name)
-            if name in starts or (sections and section is None):
-                section = starts.get(name) or sections[0]["title"]
-                groups.append((section, []))
-            given = st["operator"] == "object.part_given"
-            label = ("Given: %s" % name) if given else name
-            title = "%s · %s" % (section, label) if section else label
-            out.append({"title": title, "part": name, "given": given, "steps": [], "section": len(groups) - 1})
-            if groups:
-                groups[-1][1].append(len(out) - 1)
-        out[-1]["steps"].append(st)
-    result = []
-    for n, c in enumerate(out):
-        if groups and groups[c["section"]][1][0] == n:
-            sec, members = groups[c["section"]]
-            built = [out[m]["part"] for m in members if not out[m]["given"]]
-            given = [out[m]["part"] for m in members if out[m]["given"]]
-            speech = "Section %d of %d: %s. " % (c["section"] + 1, len(groups), sec)
-            if built:
-                speech += "We build %s." % _listing(built)
-            if given:
-                speech += " %s shown finished." % (_listing(given) + (" is" if len(given) == 1 else " are"))
+        if name in starts and name not in out:     # a part met again later does not reopen its group
+            cur = starts.index(name)
+        out.setdefault(name, cur)
+    return out
+
+
+def design_order(steps, sizes, sections=None):
+    """Steps re-ordered into STAGES, each step marked with its stage
+    ("stage": index). sizes: object id -> share of the model's size."""
+    import heapq
+    mods, own = {}, []
+    for st in steps:
+        a, ob = st.get("args") or {}, st.get("object")
+        kind = st["operator"]
+        if kind == "object.modifier_add":
+            mods[(ob, a.get("name"))] = a.get("type")
+        if kind == "object.part_given":
+            k = 4
+        elif kind == "mesh.bevel" or (kind.startswith("object.modifier") and mods.get((ob, a.get("name"))) in DETAIL_MODIFIERS):
+            k = 4
+        elif sizes.get(ob, 0) < MAJOR:
+            k = 3
+        elif kind in MASSING_OPS or (st.get("mode") == "EDIT_MESH" and kind.startswith("transform.")
+                                     and st.get("select") == "all_verts"):
+            k = 0
+        elif kind in REPEAT_OPS:
+            k = 2
         else:
-            speech = ("%s is shown finished." if c["given"] else "Now the %s.") % c["part"]
-        used = Counter(st.get("tool") or st["operator"] for st in c["steps"])
-        result.append({"id": "c%d" % (n + 1), "title": c["title"][:120],
-                       "reasoning": ("Part: %s. Blender: %d operations (%s)." % (
-                           c["part"], len(c["steps"]),
-                           ", ".join("%d× %s" % (v, t) for t, v in used.most_common())))[:1800],
-                       "source": "rule-generated", "step_ids": [st["id"] for st in c["steps"]],
-                       "script": [{"step_id": c["steps"][0]["id"], "phase": "TOOL", "target": "overview",
-                                   "title": c["title"][:120], "caption": "", "speech": speech.strip()[:600],
+            k = 1
+        own.append(k)
+    n = len(steps)
+    before = [[] for _ in range(n)]
+    last, by_part = {}, {}
+    for i, st in enumerate(steps):
+        ob = st.get("object")
+        if ob in last:
+            before[i].append(last[ob])
+        last[ob] = i
+        by_part.setdefault(ob, []).append(i)
+    for i, st in enumerate(steps):
+        for ob in _reads(st):
+            for j in by_part.get(ob, ()):
+                if j < i:
+                    before[i].append(j)
+                elif j > i:
+                    before[j].append(i)
+    stage = list(own)
+    for i in range(n):              # every edge points forward in the author's order
+        for j in before[i]:
+            stage[i] = max(stage[i], stage[j])
+    sec = _section_of(steps, sections)
+    after = [[] for _ in range(n)]
+    need = [len(set(b)) for b in before]
+    for i in range(n):
+        for j in set(before[i]):
+            after[j].append(i)
+    heap = [(stage[i], sec.get(steps[i]["part"], 0), i) for i in range(n) if not need[i]]
+    heapq.heapify(heap)
+    out = []
+    while heap:
+        _, _, i = heapq.heappop(heap)
+        out.append(dict(steps[i], stage=stage[i], section=sec.get(steps[i]["part"], 0)))
+        for j in after[i]:
+            need[j] -= 1
+            if not need[j]:
+                heapq.heappush(heap, (stage[j], sec.get(steps[j]["part"], 0), j))
+    if len(out) != n:
+        raise ValueError("design order: a cycle between parts")
+    return out
+
+
+def stage_chapters(steps, sections=None):
+    """One chapter per run of (stage, section): "Layout · Engine block". The
+    first chapter of a stage says what the stage is for. Pops the "stage" and
+    "section" marks design_order left on the steps."""
+    from collections import Counter
+    names = [sec["title"] for sec in sections or ()]
+    runs = []
+    for st in steps:
+        key = (st.pop("stage"), st.pop("section"))
+        if not runs or runs[-1][0] != key:
+            runs.append((key, []))
+        runs[-1][1].append(st)
+    used = sorted({k for (k, _), _ in runs})
+    result, seen = [], set()
+    for n, ((k, g), sts) in enumerate(runs):
+        stage, why = STAGES[k]
+        group = names[g] if g < len(names) else ""
+        parts = list(dict.fromkeys(re.sub(r"\.\d{3}$", "", st["part"]) for st in sts))   # Fan.001 is a Fan
+        title = "%s · %s" % (stage, group) if group else stage
+        speech = ""
+        if k not in seen:
+            seen.add(k)
+            speech = "Stage %d of %d: %s. %s " % (used.index(k) + 1, len(used), stage, why)
+        speech += "%s: %s." % (group or "Now", _listing(parts))
+        tools = Counter(st.get("tool") or st["operator"] for st in sts)
+        result.append({"id": "c%d" % (n + 1), "title": title[:120],
+                       "reasoning": ("%s. Parts: %s. Blender: %d operations (%s)." % (
+                           why, ", ".join(parts), len(sts),
+                           ", ".join("%d× %s" % (v, t) for t, v in tools.most_common())))[:1800],
+                       "source": "rule-generated", "step_ids": [st["id"] for st in sts],
+                       "script": [{"step_id": sts[0]["id"], "phase": "TOOL", "target": "overview",
+                                   "title": title[:120], "caption": "", "speech": speech.strip()[:600],
                                    "confirm": False}]})
     return result
 
@@ -617,10 +712,34 @@ def write(blend_out, expect_out, give=(), sections=None):
     if mm:
         lesson["source_scale"] = {"mm_per_unit": mm}
     if steps:
-        lesson["decisions"] = chapters(steps, sections)
+        lesson["steps"] = steps = design_order(steps, sizes(expect), sections)
+        lesson["decisions"] = stage_chapters(steps, sections)
     json.dump(lesson, open(blend_out, "w"), indent=1)
     json.dump({"expect": expect, "report": report}, open(expect_out, "w"), indent=1)
     print("[recording] wrote %d steps; %s" % (len(steps), json.dumps(report)))
+
+
+def sizes(expect):
+    """Object id -> share of the whole model's size (bounding-box diagonals)."""
+    import math
+    if not expect:
+        return {}
+    lo = [min(v["lo"][i] for v in expect.values()) for i in range(3)]
+    hi = [max(v["hi"][i] for v in expect.values()) for i in range(3)]
+    whole = math.dist(lo, hi) or 1.0
+    return {k: math.dist(v["lo"], v["hi"]) / whole for k, v in expect.items()}
+
+
+def regroup(lesson_path, expect_path, sections_path, out_path):
+    """Put an already written lesson into design stages (no Blender needed;
+    compile and check the result like a new lesson)."""
+    lesson = json.load(open(lesson_path))
+    sections = json.load(open(sections_path)) if sections_path else None
+    expect = json.load(open(expect_path))["expect"]
+    lesson["steps"] = steps = design_order(lesson["steps"], sizes(expect), sections)
+    lesson["decisions"] = stage_chapters(steps, sections)
+    json.dump(lesson, open(out_path, "w"), indent=1)
+    return lesson
 
 
 # ------------------------------------------------------------- outside Blender

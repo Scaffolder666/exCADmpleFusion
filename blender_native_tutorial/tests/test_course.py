@@ -377,19 +377,25 @@ class RecordedLessonTests(unittest.TestCase):
         self.assertEqual(parts['Block'][0]['select'], 'all_verts')
         self.assertTrue(parts['Block'][0]['from_default_cube'])
 
-    def test_one_tutorial_in_sections(self):
-        st = lambda i, part, op='object.transform': {'id': i, 'part': part, 'operator': op, 'tool': 'Move'}
-        steps = [st('a1', 'Block'), st('a2', 'Block'), st('b1', 'Bores'), st('c1', 'Crank'),
-                 st('g1', 'Wire', 'object.part_given')]
-        secs = RL.chapters(steps, [{'title': 'Engine block', 'first': 'Block'},
-                                   {'title': 'Rotating assembly', 'first': 'Crank'}])
-        self.assertEqual([(c['title'], c['step_ids']) for c in secs],
-                         [('Engine block · Block', ['a1', 'a2']), ('Engine block · Bores', ['b1']),
-                          ('Rotating assembly · Crank', ['c1']), ('Rotating assembly · Given: Wire', ['g1'])])
-        self.assertIn('Section 2 of 2: Rotating assembly. We build Crank. Wire is shown finished.',
-                      secs[2]['script'][0]['speech'])
-        self.assertEqual(secs[1]['script'][0]['speech'], 'Now the Bores.')
-        self.assertEqual(len(RL.chapters(steps)), 4)          # no sections: one per part
+    def test_design_stages_whole_model_first(self):
+        def st(i, ob, op='object.transform', mode='OBJECT', **kw):
+            return dict({'id': i, 'object': ob, 'part': ob.upper(), 'operator': op, 'mode': mode, 'tool': 'T', 'args': {}}, **kw)
+        steps = [st('b1', 'b', 'object.primitive_add'), st('b2', 'b', 'mesh.extrude_region_move', 'EDIT_MESH'),
+                 st('s1', 's', 'object.primitive_add'), st('s2', 's'),                      # a small part
+                 st('h1', 'h', 'object.primitive_add'), st('h2', 'h', 'mesh.inset', 'EDIT_MESH'),
+                 st('c1', 'c', 'object.duplicate', args={'source': 'h'}),                  # a copy of h as it is now
+                 st('h3', 'h', 'mesh.bevel', 'EDIT_MESH'),
+                 st('g1', 'g', 'object.part_given')]
+        sizes = {'b': .7, 'h': .5, 'c': .5, 's': .05}
+        out = RL.design_order(steps, sizes, [{'title': 'Block', 'first': 'B'}, {'title': 'Head', 'first': 'H'}])
+        ids = [x['id'] for x in out]
+        self.assertEqual(ids, ['b1', 'h1', 'b2', 'h2', 'c1', 's1', 's2', 'h3', 'g1'])
+        self.assertLess(ids.index('c1'), ids.index('h3'))       # the copy still comes before the source's bevel
+        self.assertEqual([x['stage'] for x in out], sorted(x['stage'] for x in out))
+        chs = RL.stage_chapters(out, [{'title': 'Block', 'first': 'B'}, {'title': 'Head', 'first': 'H'}])
+        self.assertEqual([c['title'] for c in chs][:3], ['Layout · Block', 'Layout · Head', 'Main forms · Block'])
+        self.assertTrue(chs[0]['script'][0]['speech'].startswith('Stage 1 of 5: Layout.'))
+        self.assertTrue(all('stage' not in x and 'section' not in x for x in out))
 
     def test_project_card_pictures_build_up_the_whole_model(self):
         src = (Path(__file__).parent.parent / 'src/native_tutorial/tutorial/runtime/blender_adapter.py').read_text()

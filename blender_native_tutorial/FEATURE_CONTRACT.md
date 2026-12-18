@@ -1453,3 +1453,25 @@ Regression tests run / outcomes:
 Desktop checks remaining: the look on a real (Retina) screen.
 
 Known limitations: none new.
+
+## Change report: Design stages, whole model first (2026-12-18)
+
+Request (user): a card is a design stage, following a designer's logic ("你作为一个设计师…先考虑的就是结构…然后再铺柱网，然后再内饰"); chosen option: whole model first, then detail ("那先整体再细节吧").
+
+Target feature IDs:
+- F04 generation (`tools/f3d_replay/recording_to_lesson.py`, `design_order`, `stage_chapters`; replaces the one-chapter-per-part grouping of earlier today): recorded projects are re-ordered into five stages across the whole model — Layout (big parts' adding, moving, scaling), Main forms (their Edit Mode shaping), Repeats and cuts (their modifiers, copies, joins), Components (parts under 20% of the model's size), Details (bevels, Bevel/Subdivision modifiers, parts shown finished). A part's own steps keep their order (a step never moves before an earlier step of its part, so a part's stage never goes back), and a step that reads another part (copy source, join pieces, modifier object) keeps every step of that part on the same side of it. One chapter per run of (stage, author's group): "Layout · Engine block"; the first chapter of a stage says what it is for ("Stage 1 of 5: Layout. …").
+- F07 chapter pictures: every part the stage works on is in soft magenta.
+- Generation prompt (`generation/worker.py`, WHOLE FIRST, THEN DETAIL) and `GenerationPromptTests` updated together.
+
+Protected neighboring features: card look and navigation unchanged; learner autonomy unchanged.
+
+Behavior changes approved by user: the request above (2026-12-18).
+
+Regression tests run / outcomes:
+- `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py`: 328 passed, 9 skipped, 0 failed (`test_design_stages_whole_model_first` replaces the per-part sections test).
+- The recorded V8 (396 steps) re-ordered into 30 chapters, compiled in Blender and checked against the recording: every part's final shape matches (`check` → {}).
+- Installed player under Xvfb: card screenshots at chapters 4, 9, 15 and 30.
+
+Desktop checks remaining: a full GUI playthrough of the re-ordered lesson (switching between parts in Edit Mode more often than before).
+
+Known limitations: a part's step after a detail step stays in Details (e.g. an extrude after a bevel); the size threshold is a rule, not AI judgement yet; the website's .blend upload needs a Cloud Run redeploy.

@@ -2464,7 +2464,7 @@ def _thumb_triangles(lesson,index):
     teacher model so far (user feedback 2026-12-18: a rod or a block alone
     says nothing about the engine; the cards should build it up), framed on
     the finished model so every card shares one view, with the part of this
-    step in a soft magenta. Single-part lessons: that step's mesh."""
+    stage's parts in a soft magenta. Single-part lessons: that step's mesh."""
     import numpy as np
     steps=lesson['steps']
     def tris(frame):
@@ -2481,10 +2481,14 @@ def _thumb_triangles(lesson,index):
             name=steps[i].get('object')
             if name is not None and steps[i].get('frames'):last[name]=i
         return last
-    now=steps[index].get('object')
+    try:          # the parts this stage works on (a design stage spans several parts, 2026-12-18)
+        d=engine.design_decisions(lesson)[engine.decision_index(lesson,index)]
+        now={steps[i].get('object') for i in range(d['start'],d['end']+1)}
+    except Exception:
+        now={steps[index].get('object')}
     parts=[];flags=[]
     for name,i in latest(index+1).items():
-        _,tri=tris(steps[i]['frames'][-1]);parts.append(tri);flags.append(np.full(len(tri),name==now))
+        _,tri=tris(steps[i]['frames'][-1]);parts.append(tri);flags.append(np.full(len(tri),name in now))
     whole=[tris(steps[i]['frames'][-1])[0] for i in latest(len(steps)).values()]
     return np.concatenate(parts),np.concatenate(flags),np.concatenate(whole)
 
