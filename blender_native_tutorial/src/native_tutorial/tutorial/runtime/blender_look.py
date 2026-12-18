@@ -44,7 +44,7 @@ THEME={
 
 
 def select_mode(selector):
-    if isinstance(selector,dict):return 'EDGE'
+    if isinstance(selector,dict):return selector.get('mode','EDGE')      # {'indices', 'mode'} (recorded lessons) or {'edges_on'}
     if selector in ('highest_edges','all_edges'):return 'EDGE'
     if selector=='all_verts':return 'VERT'
     return 'FACE'
@@ -88,6 +88,7 @@ def header_text(step,t):
     op=step.get('operator');a=step.get('args',{});t=max(0.,min(1.,t))
     if op=='mesh.extrude_region_move':
         d=float(a['distance'])*t
+        if 'direction' in a:return f'D: {_len(d)} ({_len(d)}) along normal Z'      # E on a face (recorded lessons)
         return f'D: {_len(d)} ({_len(d)}) along global Z'
     if op=='mesh.intersect_boolean':
         # Mirrors the compiler: add the cutter cube, then cut with it.
@@ -125,7 +126,7 @@ def redo_rows(step):
     """Rows of Blender's 'Adjust Last Operation' panel for this operator."""
     op=step.get('operator');a=step.get('args',{})
     if op=='mesh.extrude_region_move':
-        return [('Move X',_len(0,'g')),('Y',_len(0,'g')),('Z',_len(a['distance'],'g')),('Orientation','Global')]
+        return [('Move X',_len(0,'g')),('Y',_len(0,'g')),('Z',_len(a['distance'],'g')),('Orientation','Normal' if 'direction' in a else 'Global')]
     if op=='mesh.bevel':
         return [('Affect','Edges'),('Width Type','Offset'),('Width',_len(a['offset'],'g')),('Segments',str(a.get('segments',1)))]
     if op=='mesh.inset':

@@ -269,3 +269,75 @@ class ProjectTests(unittest.TestCase):
         bad['steps'][0]['args']['faces'] = [[0, 1, 9]]
         with self.assertRaises(ValueError):
             schema.validate_spec(bad)
+
+
+sys.path.insert(0, str(ROOT / 'tools' / 'f3d_replay'))
+import recording_to_lesson as RL  # noqa: E402
+from native_tutorial.tutorial.modules.verification_recovery import logic as VL  # noqa: E402
+
+
+class RecordedLessonTests(unittest.TestCase):
+    """Recorded .blend lessons (2026-12-18): the author's own tools, replayed."""
+    REC = {'steps': [
+        {'op': 'mesh.primitive_cylinder_add', 'mode': 'OBJECT', 'object': 'Pulley', 'props': {'vertices': 16, 'scale': [1, 1, 1]}},
+        {'op': 'transform.resize', 'mode': 'OBJECT', 'object': 'Pulley', 'props': {'value': [0.5, 0.5, 0.1]}},
+        {'op': 'transform.resize', 'mode': 'OBJECT', 'object': 'Pulley', 'props': {}},          # left at 1: nothing
+        {'op': 'transform.rotate', 'mode': 'OBJECT', 'object': 'Pulley', 'props': {'value': 1.570796, 'orient_axis': 'X'}},
+        {'op': 'mesh.inset', 'mode': 'EDIT', 'object': 'Pulley', 'reselected': True, 'select_mode': ['FACE'],
+         'before': {'faces': 1, 'all': False}, 'before_indices': {'verts': [0, 2], 'edges': [1], 'faces': [16]},
+         'props': {'thickness': 0.05}},
+        {'op': 'mesh.extrude_region_move', 'mode': 'EDIT', 'object': 'Pulley', 'reselected': False,
+         'select_mode': ['FACE'], 'before': {'faces': 1, 'normal': [0, -1, 0]},
+         'macros': [{'op': 'mesh.extrude_region', 'props': {}},
+                    {'op': 'transform.translate', 'props': {'value': [0, 0, -0.04],
+                                                           'orient_matrix': [[1, 0, 0], [0, 0, -1], [0, 1, 0]]}}]},
+        {'op': 'curve.primitive_bezier_curve_add', 'mode': 'OBJECT', 'object': 'Wire', 'props': {}}]}
+
+    def test_recording_becomes_player_steps(self):
+        parts, report, order = RL.convert(self.REC)
+        self.assertEqual(report, {'Pulley': 'taught', 'Wire': 'given: curve.primitive_bezier_curve_add'})
+        st = parts['Pulley']
+        self.assertEqual([s['operator'] for s in st], ['object.primitive_add', 'object.transform', 'object.transform',
+                                                      'mesh.inset', 'mesh.extrude_region_move'])
+        self.assertEqual(st[0]['args']['params'], {'vertices': 16})
+        self.assertEqual(st[3]['select'], {'indices': [16], 'mode': 'FACE'})     # exactly the face the author picked
+        self.assertEqual(st[4]['select'], 'keep')
+        # E along the face: the value is typed along the face's own normal (the
+        # matrix's columns); -0.04 along an outward normal goes into the part
+        self.assertEqual(st[4]['args'], {'distance': -0.04, 'direction': [0.0, -1.0, 0.0]})
+        self.assertIn('into the part', A._tool_use('mesh.extrude_region_move', st[4]['args'])[0]['you'])
+        spec = {'format': schema.FORMAT, 'base': {'kind': 'empty'}, 'steps': st}
+        schema.validate_spec(spec)
+
+    def test_index_selector_is_checked(self):
+        self.assertTrue(schema.valid_selector({'indices': [0, 3], 'mode': 'EDGE'}))
+        self.assertFalse(schema.valid_selector({'indices': [], 'mode': 'EDGE'}))
+        self.assertFalse(schema.valid_selector({'indices': [1.5], 'mode': 'FACE'}))
+        self.assertFalse(schema.valid_selector({'indices': [1], 'mode': 'POINT'}))
+
+    def test_recorded_object_actions(self):
+        place = {'id': 'p1', 'part': 'Pulley', 'count': 32, 'lo': [0, 0, 0], 'hi': [1, 1, 1]}
+        add = {'mode': 'OBJECT', 'operator': 'object.primitive_add', 'object': 'p1', 'placements': [place],
+               'args': {'kind': 'cylinder', 'params': {'vertices': 16, 'depth': 0.2}, 'location': [0, 0, 0],
+                        'rotation': [0, 0, 0]}}
+        subs = A.sub_actions(add, 1000.0)
+        self.assertEqual([s['key'] for s in subs], ['add', 'part_place'])
+        self.assertEqual(subs[0]['check'], {'type': 'obj_added', 'count': 32, 'objects': 1})
+        self.assertEqual(subs[1]['fields'], [('Vertices', '16'), ('Depth', '200 mm')])
+        scale = {'mode': 'OBJECT', 'operator': 'object.transform', 'object': 'p1', 'placements': [place],
+                 'args': {'transform': 'resize', 'value': [1, 1, 0.1], 'orient_axis': 'Z', 'location': [0, 0, 0]}}
+        s = A.sub_actions(scale, 1000.0)[0]
+        self.assertEqual((s['keycap'], s['check']['type']), ('S', 'obj_at'))
+        self.assertIn('type Z 0.1', s['label'])
+        turn = dict(scale, args={'transform': 'rotate', 'value': math.pi / 2, 'orient_axis': 'X', 'location': [0, 0, 0]})
+        self.assertIn('type X 90', A.sub_actions(turn)[0]['label'])
+        move = dict(scale, args={'transform': 'translate', 'value': [0, -2.4, 0], 'orient_axis': 'Z', 'location': [0, 0, 0]})
+        self.assertIn('type Y -2400 mm', A.sub_actions(move, 1000.0)[0]['label'])
+
+    def test_empty_start_scene(self):
+        self.assertEqual(VL.start_state('empty', []), 'match')
+        self.assertEqual(VL.start_state('empty', [(2, 2, 2)], fresh=[False]), 'start_clear')
+        self.assertEqual(VL.start_state('empty', [(2, 2, 2)], 'EDIT'), 'start_mode')
+        schema.validate_spec({'format': schema.FORMAT, 'base': {'kind': 'empty'}, 'steps': [
+            {'id': 'a', 'operator': 'object.primitive_add', 'mode': 'OBJECT', 'select': 'none', 'object': 'p1',
+             'args': {'kind': 'cube', 'params': {}, 'location': [0, 0, 0], 'rotation': [0, 0, 0]}}]})

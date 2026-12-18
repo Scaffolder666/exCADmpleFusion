@@ -12,7 +12,9 @@ COMPILED_FORMAT = 'excadmple.native-compiled.v1'
 
 
 ALLOWED = {
-    'mesh.extrude_region_move': {'distance'},
+    # 'direction' (recorded lessons, 2026-12-18): extrude along the face's own
+    # normal, as E does, instead of straight up.
+    'mesh.extrude_region_move': {'distance', 'direction'},
     'mesh.bevel': {'offset', 'segments'},
     'mesh.inset': {'thickness', 'depth'},
     'transform.translate': {'value'},
@@ -37,10 +39,19 @@ MAX_STEPS=None   # no upper limit (user decision 2026-12-15): a part takes as ma
 MAX_FRAMES=28
 
 
+INDEX_MODES=('VERT','EDGE','FACE')
+
+
 def valid_selector(select):
     """A named selector, or {'edges_on': [[p0, p1], ...]}: the mesh edges lying
-    on these exact segments (computed from the source B-rep)."""
+    on these exact segments (computed from the source B-rep), or
+    {'indices': [...], 'mode': 'FACE'}: exactly the elements a recorded
+    author selected (recorded lessons, 2026-12-18)."""
     if isinstance(select,str):return select in SELECTORS
+    if isinstance(select,dict) and set(select)=={'indices','mode'}:
+        ids=select['indices']
+        return (select['mode'] in INDEX_MODES and isinstance(ids,list) and 1<=len(ids)<=20000
+                and all(type(i) is int and 0<=i<200000 for i in ids))
     if not isinstance(select,dict) or set(select)!={'edges_on'}:return False
     segs=select['edges_on']
     return (isinstance(segs,list) and 1<=len(segs)<=200 and all(
@@ -57,7 +68,7 @@ def validate_spec(data):
     if not isinstance(data,dict) or data.get('format')!=FORMAT:
         raise ValueError('Expected excadmple.native-ops.v1 lesson')
     base=data.get('base',{'kind':'phone_stand'})
-    if not isinstance(base,dict) or base.get('kind') not in ('phone_stand','cube','plane','mesh'):
+    if not isinstance(base,dict) or base.get('kind') not in ('phone_stand','cube','plane','mesh','empty'):
         raise ValueError('Unsupported lesson starting geometry')
     if base['kind']=='mesh':_validate_mesh(base,'the starting shape')
     steps=data.get('steps')
@@ -125,7 +136,18 @@ OBJECT_OPS={'object.part_add':{'kind','size','location'},
             # A part the lesson cannot build with taught operations (user
             # decision 2026-12-17, "given detail"): shown as teacher geometry
             # like a starting shape; never added to the learner's scene.
-            'object.part_given':{'vertices','faces','location'}}
+            'object.part_given':{'vertices','faces','location'},
+            # Recorded lessons (2026-12-18): the author's own Object Mode steps.
+            # Add a mesh shape (Shift+A) with its panel settings; Move, Rotate or
+            # Scale the whole part with typed values; Apply its scale (Ctrl+A).
+            'object.primitive_add':{'kind','params','location','rotation'},
+            'object.transform':{'transform','value','orient_axis','location'},
+            'object.transform_apply':{'scale','rotation','location'}}
+
+PRIMITIVE_KINDS=('cube','cylinder','uv_sphere','ico_sphere','cone','torus','plane','circle','grid')
+PRIMITIVE_PARAMS={'size','radius','depth','vertices','radius1','radius2','segments','ring_count','subdivisions',
+                  'major_radius','minor_radius','major_segments','minor_segments','x_subdivisions','y_subdivisions',
+                  'fill_type','end_fill_type'}
 
 
 def _vector3(v):
@@ -138,11 +160,25 @@ def _validate_object_step(step,ident):
         raise ValueError(f'Unsupported Object Mode operation in step {ident}')
     if step.get('select')!='none' or not isinstance(step.get('object'),str) or not step['object']:
         raise ValueError(f'Object Mode step {ident} needs its object and no mesh selection')
-    if not _vector3(args['location']) or ('rotation' in args and not _vector3(args['rotation'])):
+    if op!='object.transform_apply' and (not _vector3(args['location']) or ('rotation' in args and not _vector3(args['rotation']))):
         raise ValueError(f'Invalid placement in step {ident}')
     if op=='object.part_add' and (args['kind'] not in ('plane','cube') or not _finite(args['size']) or not 0<args['size']<=10000):
         raise ValueError(f'Invalid new part in step {ident}')
     if op=='object.part_given':_validate_mesh(args,ident)
+    if op=='object.primitive_add':
+        params=args['params']
+        if args['kind'] not in PRIMITIVE_KINDS or not isinstance(params,dict) or set(params)-PRIMITIVE_PARAMS or any(
+                not (_finite(v) and 0<=v<=10000) and not (isinstance(v,str) and v in ('NOTHING','NGON','TRIFAN'))
+                for v in params.values()):
+            raise ValueError(f'Invalid new shape in step {ident}')
+    if op=='object.transform':
+        if args['transform'] not in ('translate','rotate','resize') or args['orient_axis'] not in ('X','Y','Z'):
+            raise ValueError(f'Invalid transform in step {ident}')
+        value=args['value']
+        if not (_vector3(value) if args['transform']!='rotate' else _finite(value) and abs(value)<=100):
+            raise ValueError(f'Invalid transform value in step {ident}')
+    if op=='object.transform_apply' and any(type(args[k]) is not bool for k in ('scale','rotation','location')):
+        raise ValueError(f'Invalid apply in step {ident}')
     if op=='object.duplicate_linked' and (not isinstance(args['source'],str) or not args['source']):
         raise ValueError(f'Copy without its source in step {ident}')
 
@@ -176,9 +212,9 @@ def _validate_legacy_args(operator,args,ident):
               'mesh.loopcut_slide':{'axis','factor'}}[operator]
     if not required.issubset(args):raise ValueError('Missing required parameters in '+ident)
     for key,v in args.items():
-        if key in ('value','cutter_center','cutter_size') and (not isinstance(v,(list,tuple)) or len(v)!=3):
+        if key in ('value','cutter_center','cutter_size','direction') and (not isinstance(v,(list,tuple)) or len(v)!=3):
             raise ValueError('Expected a 3D vector')
-        if key not in ('value','cutter_center','cutter_size','orient_axis','axis','operation') and not _finite(v):
+        if key not in ('value','cutter_center','cutter_size','direction','orient_axis','axis','operation') and not _finite(v):
             raise ValueError('Expected a numeric parameter: '+key)
     if operator=='mesh.intersect_boolean' and (any(n<=0 or n>100 for n in args['cutter_size']) or any(abs(n)>100 for n in args['cutter_center'])):
         raise ValueError('Boolean cutter must have positive bounded dimensions')

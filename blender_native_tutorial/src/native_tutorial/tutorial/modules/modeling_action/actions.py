@@ -102,6 +102,43 @@ def _rotation_fields(base,dims):
     return {0:[('Rotation Y','90°')],1:[('Rotation X','90°')]}.get(long,[])
 
 
+PRIMITIVE_NAMES={'uv_sphere':'UV Sphere','ico_sphere':'Ico Sphere'}
+PRIMITIVE_LENGTHS=('size','radius','depth','radius1','radius2','major_radius','minor_radius')
+PRIMITIVE_LABELS={'radius1':'Radius 1','radius2':'Radius 2','ring_count':'Rings','major_radius':'Major Radius',
+                  'minor_radius':'Minor Radius','major_segments':'Major Segments','minor_segments':'Minor Segments',
+                  'x_subdivisions':'X Subdivisions','y_subdivisions':'Y Subdivisions','fill_type':'Fill Type',
+                  'end_fill_type':'Cap Fill Type'}
+FILL_NAMES={'NOTHING':'Nothing','NGON':'N-Gon','TRIFAN':'Triangle Fan'}
+
+
+def _primitive_fields(a,mm):
+    """The Adjust Last Operation fields the author changed, as Blender labels
+    them, then where the shape goes (Location, Rotation) when not at the origin."""
+    out=[]
+    for k,v in (a.get('params') or {}).items():
+        label=PRIMITIVE_LABELS.get(k,k.replace('_',' ').title())
+        if k in PRIMITIVE_LENGTHS:out.append((label,_len(v,mm)))
+        elif isinstance(v,str):out.append((label,FILL_NAMES.get(v,v)))
+        else:out.append((label,_num(v)))
+    if any(abs(float(x))>1e-6 for x in a.get('location') or ()):out.append(('Location',_lenvec(a['location'],mm)))
+    if any(abs(float(x))>1e-6 for x in a.get('rotation') or ()):out.append(('Rotation',_deg(a['rotation'])))
+    return out
+
+
+def _typed_transform(a,mm):
+    """What the learner types after G/R/S: one axis and its value when only one
+    changes (as Blender's header shows it), else every axis."""
+    import math
+    v=a['value']
+    if a['transform']=='rotate':return a['orient_axis']+' '+format(math.degrees(float(v)),'.4g')
+    rest=0. if a['transform']=='translate' else 1.
+    moved=[i for i in range(3) if abs(float(v[i])-rest)>1e-6]
+    fmt=(lambda x:_len(x,mm)) if a['transform']=='translate' else _num
+    if len(moved)==1:return 'XYZ'[moved[0]]+' '+fmt(v[moved[0]])
+    if a['transform']=='resize' and len(set(round(float(x),6) for x in v))==1:return fmt(v[0])
+    return ', '.join(fmt(x) for x in v)
+
+
 def _vec(v):return ', '.join(_num(x) for x in v)
 
 
@@ -132,6 +169,37 @@ def object_actions(step,mm=None):
                         +_fields_text(fields,mm).replace('  ·  ',', ')+'.'),
                  'again':'In the panel: '+_fields_text(fields,mm).replace('  ·  ',', ')+'.',
                  'you':'Open the panel at the bottom left and set '+_fields_text(fields,mm).replace('  ·  ',', '),
+                 'check':at}]
+    if op=='object.primitive_add':
+        # Recorded lessons: the author's own Shift+A shape and panel settings.
+        kind=PRIMITIVE_NAMES.get(a['kind'],a['kind'].replace('_',' ').title())
+        fields=_primitive_fields(a,mm)
+        out=[{'key':'add','keycap':'Shift+A','label':'Add  ▸  Mesh  ▸  '+kind,'anchor':'add',
+              'say':f'This part starts as a {kind}. In Object Mode I open the Add menu, go to Mesh and pick {kind}.',
+              'again':f'Add menu, Mesh, {kind}.','you':f'Open the Add menu, then Mesh, then {kind}',
+              'check':{'type':'obj_added','count':mine['count'],
+                       'objects':sum(1 for p in places.values() if not p.get('given'))}}]
+        if fields:
+            text=_fields_text(fields,mm)
+            out.append({'key':'part_place','keycap':'F9','fields':fields,'label':'Adjust panel  ▸  '+text,'anchor':REDO_ANCHOR,
+                        'say':'In the panel at the bottom left I set '+text.replace('  ·  ',', ')+'.',
+                        'again':'In the panel: '+text.replace('  ·  ',', ')+'.',
+                        'you':'Open the panel at the bottom left and set '+text.replace('  ·  ',', '),
+                        'check':at})
+        return out
+    if op=='object.transform':
+        key,name,verb={'translate':('G','Move','move'),'rotate':('R','Rotate','turn'),
+                       'resize':('S','Scale','scale')}[a['transform']]
+        typed=_typed_transform(a,mm)
+        return [{'key':'obj_'+a['transform'],'keycap':key,'label':f'{name} ({key})  ▸  type {typed}  ▸  Enter','anchor':None,
+                 'say':f'With the part selected in Object Mode I press {key} to {verb} it, type {typed} and press Enter.',
+                 'again':f'{key}, {typed}, Enter.','you':f'Press {key}, type {typed}, then Enter',
+                 'check':at}]
+    if op=='object.transform_apply':
+        what=' & '.join(n for n,k in (('Location','location'),('Rotation','rotation'),('Scale','scale')) if a.get(k))
+        return [{'key':'apply','keycap':'Ctrl+A','label':'Object  ▸  Apply  ▸  '+what,'anchor':None,
+                 'say':f'I press Ctrl+A and apply the {what.lower()}, so the shape keeps its size and its numbers read 1 again.',
+                 'again':f'Ctrl+A, {what}.','you':f'Press Ctrl+A and choose {what}',
                  'check':at}]
     if op=='object.place':
         fields=[('Rotation',_deg(a['rotation']))]
@@ -419,6 +487,13 @@ def _tool_use(op,a):
     """How to use the tool with the mouse, said while the teacher's hand does
     it, then the learner's turn (user feedback 2026-12-10: "how do I pull it
     up? the plus handle?"). The drag counts when the step's result matches."""
+    if op=='mesh.extrude_region_move' and 'direction' in a:
+        # Recorded lessons: along the face's own normal, out of the part or into it.
+        way='out of the part' if float(a['distance'])>=0 else 'into the part'
+        return [{'key':'use','keycap':'','label':'Drag the yellow plus handle to match the outline','anchor':None,
+                 'say':f'Now I use it. A yellow handle with a plus sign sits on the selected face. I drag the plus {way}: the face moves along its own direction and new sides grow behind it. I stop at the teacher’s outline.',
+                 'again':f'I drag the yellow plus {way}, to the teacher’s outline.',
+                 'you':f'Drag the yellow plus handle {way} until it matches the teacher’s outline, then let go.','check':{'type':'match'}}]
     if op=='mesh.extrude_region_move':
         return [{'key':'use','keycap':'','label':'Drag the yellow plus handle to match the outline','anchor':None,
                  'say':'Now I use it. A yellow handle with a plus sign sits on the selected face. I drag the plus up: the face rises and new sides grow behind it. I stop when it reaches the teacher’s outline.',

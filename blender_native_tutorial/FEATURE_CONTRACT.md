@@ -1348,3 +1348,39 @@ Desktop checks remaining:
 Known limitations:
 - Make Edge/Face and Extrude keep their earlier cards (no "select" wording on the card); only their how-to text changed.
 
+
+## Change report: Recorded .blend files play in the Blender player (2026-12-18)
+
+Request (user): "做 Blender 播放" — a .blend made with the exCAMple recorder should play as a tutorial in the Blender player, not only in the web Studio. Plan agreed with the user: record the exact selection, convert the recording into a player lesson, add the missing Object Mode operations and index selection to the player; parts the player cannot replay yet are given (shown finished).
+
+Target feature IDs:
+- F04 generation: new converter `tools/f3d_replay/recording_to_lesson.py` (recording → `excadmple.native-ops.v1`). Every taught part is proven: the lesson is compiled and each part's final vertex count and box must equal the recording's; parts that differ, or use a tool not replayed yet (curves, Join, Shift+D copies, Knife, proportional editing, local orientations), are given.
+- F10 native results (`schema.py`, `compiler/native_compiler.py`): selector `{'indices', 'mode'}` (the author's exact vertices/edges/faces); legacy Extrude takes an optional `direction` (along the face normal, signed distance); Object Mode operations `object.primitive_add` (Shift+A with the author's panel settings), `object.transform` (G/R/S typed value), `object.transform_apply` (Ctrl+A); base `{'kind': 'empty'}` (no starting object).
+- F11/F12 actions (`modules/modeling_action/actions.py`, `runtime/blender_look.py`): cards for Add ▸ Mesh ▸ kind + Adjust panel fields, "Press S, type Z 0.1, then Enter", Ctrl+A ▸ Apply; Extrude with `direction` says "out of the part" / "into the part", header "along normal Z", panel Orientation Normal; `select_mode` follows an index selector's mode.
+- F17-adjacent start turn (`runtime/blender_adapter.py`, `verification_recovery/logic.py`): with an empty base the start turn asks to clear the scene (`start_clear`: Select ▸ All, Object ▸ Delete) — the learner does it; nothing is deleted by the player.
+- Turn check in project lessons (`_learner_points`, `_learner_parts`): the learner's mesh is read in scene coordinates (full object matrix), so a part turned with R before it is edited is judged correctly. For unturned parts this is the same as before (scale + location).
+
+Protected neighboring features:
+- Learner autonomy unchanged: all new checks read only. Phone Stand, STEP and Fusion lessons unchanged (legacy Extrude without `direction`, single-part learner points, other bases).
+
+Files changed and why:
+- `src/native_tutorial/tutorial/schema.py`, `compiler/native_compiler.py`, `modules/modeling_action/actions.py`, `modules/verification_recovery/logic.py`, `runtime/blender_adapter.py`, `runtime/blender_look.py`: as above.
+- `tools/f3d_replay/recording_to_lesson.py` (new).
+- `tests/test_course.py` (`RecordedLessonTests`), `tests/gui_playthrough.py` (simulated learner does Shift+A with settings, G/R/S, Ctrl+A, clears the scene).
+- Recorder (history-based-studio branch, 87c7bf8): each edit step stores `before_indices`.
+
+Behavior changes approved by user:
+- Recorded lessons in the player; parts not replayable yet are given (2026-12-18 plan).
+
+Regression tests run / outcomes:
+- `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py`: 318 passed, 9 skipped, 0 failed.
+- Recorder GUI test (history-based-studio): 12/12 PASS, including the new face-number check.
+- Converter on a recording of V8 batches 5 and 9 (11 parts, 89 recorded tools): 9 parts taught, 2 curve parts and the starting cube given; every taught part's compiled shape equals the recording on the first attempt; lesson 73 steps.
+- GUI playthrough (Xvfb harness) of that lesson: PASS — 73 steps, 43 learner turns all auto-checked, 45 stops, 1050 s. Before the scene-coordinate fix, Inset/Extrude turns on turned parts were rejected ("shape"/"missing").
+
+Desktop checks remaining:
+- A real learner on a real screen; Extrude header/panel wording (changed after the PASS run, text only).
+
+Known limitations:
+- Modifiers are not taught yet: a taught part is its base mesh. Curves, Join, Object Mode copies and Knife parts are given.
+- The recording's numbers are typed as recorded (e.g. 2400 mm moves); no rounding to design intent yet.

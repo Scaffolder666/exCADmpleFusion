@@ -62,6 +62,8 @@ def _select(obj, selector):
         bm=bmesh.from_edit_mesh(obj.data)
         points=[tuple(v.co) for v in bm.verts if v.select] or [tuple(v.co) for v in bm.verts]
         return [sum(p[i] for p in points)/len(points) for i in range(3)]
+    if isinstance(selector,dict) and 'indices' in selector:
+        return _select_indices(obj,selector)
     if isinstance(selector,dict):
         return _select_edges_on(obj,selector['edges_on'])
     tool=bpy.context.tool_settings
@@ -127,6 +129,28 @@ def _select(obj, selector):
     bmesh.update_edit_mesh(obj.data,loop_triangles=False,destructive=False)
     center=[sum(v[i] for v in points)/len(points) for i in range(3)]
     return center
+
+
+def _select_indices(obj,selector):
+    """Exactly the vertices, edges or faces a recorded author selected: the
+    lesson re-runs the same tools on the same mesh, so the numbering is the same."""
+    mode=selector['mode']
+    tool=bpy.context.tool_settings
+    tool.mesh_select_mode=(mode=='VERT',mode=='EDGE',mode=='FACE')
+    bm=bmesh.from_edit_mesh(obj.data)
+    bm.select_mode={mode}
+    items={'VERT':bm.verts,'EDGE':bm.edges,'FACE':bm.faces}[mode]
+    items.ensure_lookup_table()
+    for group in (bm.verts,bm.edges,bm.faces):
+        for x in group:x.select_set(False)
+    if any(i>=len(items) for i in selector['indices']):
+        raise ValueError('Recorded selection does not fit this mesh')
+    picked=[items[i] for i in selector['indices']]
+    for x in picked:x.select_set(True)
+    bm.select_flush_mode()
+    bmesh.update_edit_mesh(obj.data,loop_triangles=False,destructive=False)
+    points=[tuple(v.co) for x in picked for v in (x.verts if mode!='VERT' else [x])]
+    return [sum(p[i] for p in points)/len(points) for i in range(3)]
 
 
 EDGE_TOLERANCE=2e-3
@@ -273,9 +297,10 @@ def _apply_builtin(op,args,fraction):
         return _apply_catalog(op,args,fraction)
     if op=='mesh.extrude_region_move':
         distance=float(args['distance'])*fraction
+        d=args.get('direction',(0.0,0.0,1.0))       # along the face's normal (recorded lessons)
         result=bpy.ops.mesh.extrude_region_move(
             MESH_OT_extrude_region={},
-            TRANSFORM_OT_translate={'value':(0.0,0.0,distance),
+            TRANSFORM_OT_translate={'value':tuple(float(c)*distance for c in d),
                                     'orient_type':'GLOBAL'})
     elif op=='mesh.bevel':
         offset=float(args['offset'])*fraction
@@ -372,6 +397,7 @@ def _capture(obj, target):
 
 def _make_base(base=None):
     base=base or {'kind':'phone_stand'}
+    if base['kind']=='empty':return None     # a recorded lesson adds every part itself
     if base['kind'] in ('cube','plane'):
         if base['kind']=='cube':bpy.ops.mesh.primitive_cube_add(size=2)
         else:bpy.ops.mesh.primitive_plane_add(size=2)
@@ -470,6 +496,16 @@ def _object_step(objects,step):
         if 'FINISHED' not in add(size=float(a['size']),location=tuple(a['location'])):raise RuntimeError('Could not add the part')
         obj=bpy.context.active_object;objects[step['object']]=obj
         start=(obj.matrix_world.to_translation(),obj.matrix_world.to_quaternion())
+    elif op=='object.primitive_add':
+        # Recorded lessons: Add ▸ Mesh ▸ <kind> (Shift+A) with the author's panel settings.
+        if bpy.context.object is not None and bpy.context.object.mode!='OBJECT':bpy.ops.object.mode_set(mode='OBJECT')
+        add=getattr(bpy.ops.mesh,'primitive_'+a['kind']+'_add')
+        if 'FINISHED' not in add(**a['params'],location=tuple(a['location']),rotation=tuple(a['rotation'])):
+            raise RuntimeError('Could not add the shape')
+        obj=bpy.context.active_object;objects[step['object']]=obj
+        return obj,_held(obj,step)
+    elif op in ('object.transform','object.transform_apply'):
+        return _object_transform(objects[step['object']],step)
     elif op=='object.place':
         obj=objects[step['object']];_object_only(obj)
         start=(obj.location.copy(),obj.rotation_euler.to_quaternion())
@@ -499,6 +535,41 @@ def _object_step(objects,step):
     out['provenance']='native-bpy.ops'
     if op=='object.duplicate_linked':out['source_rotation']=source_rotation    # what Alt+D copies along
     return obj,out
+
+
+def _held(obj,step,frames=None):
+    """An Object Mode step's output with its frames (the part as it is now, held)."""
+    if frames is None:
+        frame=_capture(obj,obj.location);frame['selected_faces']=[];frame['selected_edges']=[]
+        frames=[frame]*3
+    out={key:value for key,value in step.items() if key!='frames'}
+    out['frames']=frames
+    out['provenance']='native-bpy.ops'
+    return out
+
+
+def _object_transform(obj,step):
+    """Move (G), Rotate (R) or Scale (S) the whole part by a typed value, or
+    Apply its scale (Ctrl+A), with Blender's own operators; frames show the
+    part moving, turning or growing."""
+    a=step['args'];_object_only(obj)
+    if step['operator']=='object.transform_apply':
+        r=bpy.ops.object.transform_apply(location=a['location'],rotation=a['rotation'],scale=a['scale'])
+        if 'FINISHED' not in r:raise RuntimeError('Apply failed')
+        return obj,_held(obj,step)
+    kind=a['transform'];start=obj.matrix_world.copy();frames=[]
+    for i in range(OBJECT_SAMPLES):
+        f=i/(OBJECT_SAMPLES-1)
+        obj.matrix_world=start
+        bpy.context.view_layer.update()
+        if f>0:
+            if kind=='translate':r=bpy.ops.transform.translate(value=tuple(float(v)*f for v in a['value']),orient_type='GLOBAL')
+            elif kind=='rotate':r=bpy.ops.transform.rotate(value=float(a['value'])*f,orient_axis=a['orient_axis'],orient_type='GLOBAL')
+            else:r=bpy.ops.transform.resize(value=tuple(1+(float(v)-1)*f for v in a['value']),orient_type='GLOBAL')
+            if 'FINISHED' not in r:raise RuntimeError('Object '+kind+' failed')
+        frame=_capture(obj,obj.location);frame['selected_faces']=[];frame['selected_edges']=[]
+        frames.append(frame)
+    return obj,_held(obj,step,frames)
 
 
 IMAGE_MAX=640

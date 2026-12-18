@@ -1415,7 +1415,9 @@ def _learner_parts():
             edges=[(e.verts[0].index,e.verts[1].index) for e in bm.edges]
         else:
             items=[(v.co,v.select) for v in obj.data.vertices];edges=[tuple(e.vertices) for e in obj.data.edges]
-        pts=[((c.x*scale.x+at[0],c.y*scale.y+at[1],c.z*scale.z+at[2]),sel) for c,sel in items]
+        if (S.get('lesson') or {}).get('project'):      # scene coordinates (a part may be turned)
+            m=obj.matrix_world;pts=[(tuple(m@c),sel) for c,sel in items]
+        else:pts=[((c.x*scale.x+at[0],c.y*scale.y+at[1],c.z*scale.z+at[2]),sel) for c,sel in items]
         if not pts:return None
         box=lambda ps:([min(p[i] for p in ps) for i in range(3)],[max(p[i] for p in ps) for i in range(3)]) if ps else (None,None)
         lo,hi=box([p for p,_ in pts]);slo,shi=box([p for p,sel in pts if sel])
@@ -1911,6 +1913,9 @@ def _start_explain(state):
     2026-12-08), like a person (2026-12-10): with Blender's cube already
     there, we simply start shaping it."""
     base=_base_kind()
+    if base=='empty':      # a recorded lesson: every part is built from an empty scene
+        if state=='match':return 'Let’s start from an empty scene.'
+        return 'Let’s clear the scene first, then build every part ourselves.'
     if state=='match':
         return f'Let’s start from the {base}.'      # user script review 2026-12-10
     how='' if _ui_exact('add') else f' Open Add in the menu bar at the top of the view, then Mesh, then {base.title()}.'
@@ -2232,6 +2237,12 @@ def _learner_points(obj):
     else:
         mesh=obj.data
         cos=[v.co for v in mesh.vertices];faces=[list(f.vertices) for f in mesh.polygons]
+    if (S.get('lesson') or {}).get('project'):
+        # Scene coordinates, as the teacher's frames: a recorded part can be
+        # turned (R) in Object Mode before it is edited. Unturned parts: the same
+        # as scale and offset below.
+        m=obj.matrix_world
+        return [m@c for c in cos],faces
     return [Vector((c.x*scale.x,c.y*scale.y,c.z*scale.z))+at for c in cos],faces
 
 
@@ -2385,7 +2396,7 @@ def _turn_label(turn):
 def _turn_text(turn):
     """Title of the turn the learner now builds: the step, feature or decision."""
     lesson=S['lesson'];steps=lesson['steps'];level=turn.get('level','FEATURE')
-    if turn['first']==START:return 'Start from a '+_base_kind().title()
+    if turn['first']==START:return 'Start from an empty scene' if _base_kind()=='empty' else 'Start from a '+_base_kind().title()
     if turn.get('action'):
         step=steps[turn['first']]
         return '   →   '.join(_action_text(step,a) for a in turn['needs'])
@@ -2406,6 +2417,7 @@ TURN_STATUS={'waiting':'','missing':'Highlighted part not there yet','place':'No
              'bigger':'Much bigger than the teacher’s','smaller':'Much smaller than the teacher’s',
              'no_mesh':'Select your mesh','error':'Could not compare',
              'start_mode':'Back to Object Mode:  mode menu, top left','start_delete':'Delete the existing shape:  Object  ▸  Delete',
+             'start_clear':'Clear the scene:  Select  ▸  All (A), then Object  ▸  Delete (X)',
              'start_add':'Add it:  Add  ▸  Mesh  ▸  {base}'}
 
 

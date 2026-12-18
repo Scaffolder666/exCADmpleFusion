@@ -146,7 +146,8 @@ def learner_mesh_from_frame(obj, frame, project):
     obj.data = mesh;bpy.ops.object.mode_set(mode='EDIT')
 
 
-OBJ_DOABLE = ('mode', 'add', 'part_place', 'turn_part', 'pick', 'linked', 'move_copy')
+OBJ_DOABLE = ('mode', 'add', 'part_place', 'turn_part', 'pick', 'linked', 'move_copy',
+              'obj_translate', 'obj_rotate', 'obj_resize', 'apply')
 
 
 def find_part(nt, place):
@@ -171,7 +172,17 @@ def do_obj(nt, step, need):
     a = step['args'];op = step['operator']
     places = {p['id']: p for p in step.get('placements') or []}
     object_mode()
-    if need == 'add':
+    if need == 'add' and op == 'object.primitive_add':    # Shift+A > Mesh > kind, with the panel's settings
+        getattr(bpy.ops.mesh, 'primitive_%s_add' % a['kind'])(**a['params'], location=a['location'], rotation=a['rotation'])
+    elif need == 'part_place' and op == 'object.primitive_add':
+        pass                            # set in the same Add above
+    elif need.startswith('obj_'):       # G / R / S, typed value, Enter
+        kind = need[4:]
+        if kind == 'rotate':bpy.ops.transform.rotate(value=a['value'], orient_axis=a['orient_axis'], orient_type='GLOBAL')
+        else:getattr(bpy.ops.transform, kind)(value=a['value'], orient_type='GLOBAL')
+    elif need == 'apply':
+        bpy.ops.object.transform_apply(location=a['location'], rotation=a['rotation'], scale=a['scale'])
+    elif need == 'add':
         (bpy.ops.mesh.primitive_plane_add if a['kind'] == 'plane' else bpy.ops.mesh.primitive_cube_add)()
     elif need == 'part_place':          # the Adjust panel's Size and Location
         obj = bpy.context.active_object
@@ -198,8 +209,12 @@ def build_object_step(nt, step):
     if step['operator'] == 'object.part_given':return     # the teacher shows it; nothing to build
     mine = next(p for p in step['placements'] if p['id'] == step['object'])
     if find_part(nt, mine) is not None:return
-    if step['operator'] == 'object.part_add':
+    if step['operator'] in ('object.part_add', 'object.primitive_add'):
         for need in ('add', 'part_place'):do_obj(nt, step, need)
+    elif step['operator'] == 'object.transform':
+        do_obj(nt, step, 'obj_'+step['args']['transform'])
+    elif step['operator'] == 'object.transform_apply':
+        do_obj(nt, step, 'apply')
     elif step['operator'] == 'object.place':
         do_obj(nt, step, 'turn_part')
     else:
@@ -253,7 +268,7 @@ def step():
                 nt._hud_action(bpy.context, area, region, 'TURN_SKIP', None);state['started'] = True;return .3
             with bpy.context.temp_override(window=win, area=area, region=region):
                 if turn['state'] == 'start_mode':bpy.ops.object.mode_set(mode='OBJECT')
-                elif turn['state'] == 'start_delete':bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete()
+                elif turn['state'] in ('start_delete', 'start_clear'):bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete()
                 elif turn['state'] == 'start_add':
                     (bpy.ops.mesh.primitive_plane_add if nt._base_kind() == 'plane' else bpy.ops.mesh.primitive_cube_add)()
             if time.monotonic()-st['t'] > 15.:return finish(False, 'start turn not accepted: '+str(st['seen']))

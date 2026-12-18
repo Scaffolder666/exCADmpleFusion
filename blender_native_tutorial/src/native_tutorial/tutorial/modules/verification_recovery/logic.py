@@ -118,6 +118,11 @@ def start_state(base_kind, meshes, mode='OBJECT', fresh=None):
         return max(d) > 0 and min(d) <= .02 * max(d)
     def cube(d):
         return max(d) > 0 and min(d) >= .8 * max(d)
+    if base_kind == 'empty':
+        # A recorded lesson builds every part itself: begin from an empty scene.
+        if not meshes:
+            return 'match'
+        return 'start_mode' if mode != 'OBJECT' else 'start_clear'
     want = flat if base_kind == 'plane' else cube
     # fresh[i]: mesh i was added after the tutorial opened. A cube lesson
     # starts from Blender's own default cube when it is there (user feedback
