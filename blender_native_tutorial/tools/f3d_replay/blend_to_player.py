@@ -320,14 +320,14 @@ def _names(objects, limit=8):
     return ", ".join(names[:limit]) + (f" and {len(names) - limit} more" if len(names) > limit else "")
 
 
-def _plan(mesh_objects, users, mm):
+def _plan(mesh_objects, users, mm, recorded=()):
     """What to teach: one item per object, except that copies (same mesh and
     same modifier settings) are taught once, and many plain objects (no shape
     modifier, not a tool) are shown together as one step."""
     leaders, copies = [], {}
     for obj in mesh_objects:
         key = None
-        if obj.name not in users:
+        if obj.name not in users and obj.name not in recorded:
             key = (obj.data.name, tuple((m.type, tuple(_changed(m, mm)), tuple(_changed(m, mm, True)))
                                          for m in _shape_modifiers(obj)))
         if key is not None and key in copies:
@@ -338,13 +338,234 @@ def _plan(mesh_objects, users, mm):
         leaders.append((obj, copies[key] if key is not None else [obj]))
     # The copy with the plainest name (Chair before Chair.001) is the one taught.
     leaders = [(min(group, key=lambda o: o.name), sorted(group, key=lambda o: o.name)) for _, group in leaders]
-    plain = [(obj, group) for obj, group in leaders if not _shape_modifiers(obj) and obj.name not in users]
+    plain = [(obj, group) for obj, group in leaders
+             if not _shape_modifiers(obj) and obj.name not in users and obj.name not in recorded]
     if len(plain) <= PLAIN_LIMIT:
         plain = []
     items = [{"obj": obj, "copies": group[1:]} for obj, group in leaders if (obj, group) not in plain]
     if plain:
         items.append({"plain": [member for _, group in plain for member in group]})
     return items
+
+
+# ---------------------------------------------------------------------------
+# Steps recorded with the exCAMple Recorder add-on (excample_recorder.py):
+# the modeling history a .blend file does not otherwise keep.
+RECORDING_TEXT = "excample_recording.json"
+RECORDING_FORMAT = "excample.blend-recording.v1"
+# Tools that only add a modifier: the modifier's own step (from the stack) teaches it.
+MODIFIER_TOOLS = {"object.modifier_add": None, "object.subdivision_set": "SUBSURF",
+                  "object.shade_auto_smooth": "NODES", "object.shade_smooth_by_angle": "NODES"}
+PRIMITIVES = {"cube": "Cube", "cylinder": "Cylinder", "uv_sphere": "UV Sphere", "ico_sphere": "Ico Sphere",
+              "plane": "Plane", "circle": "Circle", "cone": "Cone", "torus": "Torus", "grid": "Grid",
+              "monkey": "Monkey"}
+
+
+def _load_recording():
+    text = bpy.data.texts.get(RECORDING_TEXT)
+    if text is None:
+        return None
+    try:
+        data = json.loads(text.as_string())
+    except ValueError:
+        return None
+    return data if isinstance(data, dict) and data.get("format") == RECORDING_FORMAT else None
+
+
+def _recorded_by_object(data, mesh_objects):
+    """Recorded steps per existing object, without the tools whose modifier is
+    still on the object (that modifier is taught from the stack)."""
+    names = {obj.name: obj for obj in mesh_objects}
+    out = {}
+    for step in (data or {}).get("steps", []):
+        obj = names.get(step.get("object"))
+        if obj is None:
+            continue
+        op = step.get("op")
+        if op in MODIFIER_TOOLS:
+            kind = MODIFIER_TOOLS[op] or step.get("props", {}).get("type", "SUBSURF")
+            if any(m.type == kind for m in obj.modifiers):
+                continue
+        if not (step.get("after") or {}).get("t"):
+            continue
+        out.setdefault(obj.name, []).append(step)
+    return out
+
+
+def _length(value, mm):
+    return (_number(round(value * mm, 3)) + " mm") if mm else (_number(round(value, 4)) + " units")
+
+
+def _facing(normal):
+    if not normal:
+        return None
+    for axis, (plus, minus) in ((2, ("top", "bottom")), (1, ("back", "front")), (0, ("right", "left"))):
+        if abs(normal[axis]) > 0.9:
+            return plus if normal[axis] > 0 else minus
+    return None
+
+
+def _selection_text(step):
+    before = step.get("before") or {}
+    if step.get("reselected") is False and step.get("follows_edit"):
+        return "Keep the selection from the last step."
+    mode = (step.get("select_mode") or ["VERT"])[0]
+    if before.get("all"):
+        return "Select all (A)."
+    kind, key, number = {"FACE": ("face", "faces", "3"), "EDGE": ("edge", "edges", "2"),
+                         "VERT": ("vertex", "verts", "1")}.get(mode, ("vertex", "verts", "1"))
+    count = before.get(key, 0)
+    if not count:
+        return ""
+    where = _facing(before.get("normal")) if kind == "face" else None
+    if count == 1:
+        return f"In {kind.title()} select mode ({number}), click the {where + ' ' if where else ''}{kind}."
+    plural = "vertices" if kind == "vertex" else kind + "s"
+    return (f"In {kind.title()} select mode ({number}), select {count} {plural}" +
+            (f" on the {where}" if where else "") + " (Shift+click adds to the selection).")
+
+
+def _macro(step, name):
+    return next((m.get("props", {}) for m in step.get("macros", []) if m.get("op") == name), {})
+
+
+def _move_text(props, mm, along_normal=False):
+    value = props.get("value") or [0, 0, 0]
+    if along_normal or props.get("orient_type") == "NORMAL":
+        d = value[2] if len(value) > 2 else 0
+        return f"type {_length(d, mm)} and press Enter ({'outward' if d >= 0 else 'inward'})"
+    moved = [(axis, v) for axis, v in zip("XYZ", value) if abs(v) > 1e-7]
+    if len(moved) == 1:
+        return f"press {moved[0][0]}, type {_length(moved[0][1], mm)} and press Enter"
+    if not moved:
+        return "press Enter without moving"
+    return "move it by " + ", ".join(f"{a} {_length(v, mm)}" for a, v in moved) + " (type each axis: X, value, Tab)"
+
+
+def _recorded_modifier(step, mm):
+    info = step.get("modifier") or {}
+    kind, values = info.get("type"), info.get("settings") or {}
+    fresh = _fresh(kind) if kind else None
+    if fresh is None:
+        return "", kind or "modifier"
+
+    class _Shim:
+        type = kind
+        bl_rna = fresh.bl_rna
+
+        def __getattr__(self, key):
+            if key in values:
+                value = values[key]
+                prop = fresh.bl_rna.properties.get(key)
+                if prop is not None and prop.type == "POINTER":
+                    return type("Named", (), {"name": value})() if value else None
+                if prop is not None and prop.type == "ENUM" and prop.is_enum_flag:
+                    return set(value or ())
+                return value
+            return getattr(fresh, key)
+    shim = _Shim()
+    changed = _changed(shim, mm) + _changed(shim, mm, True)
+    name = bpy.types.Modifier.bl_rna.properties["type"].enum_items[kind].name
+    return (("Set " + ", ".join(f"{a} {b}" for a, b in changed) + ". ") if changed else ""), name
+
+
+def _teach(step, mm):
+    """(title, how, tool) for one recorded step, in the words a beginner follows."""
+    op, label, props = step.get("op", ""), step.get("label") or step.get("op"), step.get("props") or {}
+    group, _, name = op.partition(".")
+    select = _selection_text(step) if step.get("mode") == "EDIT" else ""
+    if group == "mesh" and name.startswith("primitive_") and name.endswith("_add"):
+        shape = PRIMITIVES.get(name[len("primitive_"):-len("_add")], label.replace("Add ", ""))
+        sizes = [f"{key.replace('_', ' ').title()} {_length(props[key], mm)}"
+                 for key in ("size", "radius", "radius1", "radius2", "depth", "major_radius", "minor_radius")
+                 if isinstance(props.get(key), (int, float))]
+        sizes += [f"Vertices {props['vertices']}"] if "vertices" in props else []
+        where = "In Edit Mode" if step.get("mode") == "EDIT" else "In Object Mode"
+        return (f"Add a {shape.lower()}",
+                f"{where}, Add ▸ Mesh ▸ {shape} (Shift+A)." +
+                (f" In the Adjust Last Operation panel set {', '.join(sizes)}." if sizes else ""), "Add " + shape)
+    if op in ("mesh.extrude_region_move", "mesh.extrude_context_move", "view3d.edit_mesh_extrude_move_normal"):
+        move = _macro(step, "transform.translate")
+        return ("Extrude", f"{select} Press E, {_move_text(move, mm)}.", "Extrude (E)")
+    if op == "mesh.extrude_region_shrink_fatten":
+        d = _macro(step, "transform.shrink_fatten").get("value", 0)
+        return ("Extrude along normals", f"{select} Press Alt+E ▸ Extrude Faces Along Normals, type {_length(d, mm)}.",
+                "Extrude along normals")
+    if op == "mesh.inset":
+        extra = f", then press Ctrl and type depth {_length(props['depth'], mm)}" if props.get("depth") else ""
+        return ("Inset", f"{select} Press I, type {_length(props.get('thickness', 0), mm)}{extra} and press Enter.",
+                "Inset (I)")
+    if op == "mesh.bevel":
+        vertices = props.get("affect") == "VERTICES"
+        segments = props.get("segments")
+        return ("Bevel", f"{select} Press {'Ctrl+Shift+B' if vertices else 'Ctrl+B'}, type "
+                f"{_length(props.get('offset', 0), mm)}" + (f", scroll the wheel to {segments} segments" if segments else "")
+                + " and press Enter.", "Bevel (Ctrl+B)")
+    if op == "mesh.loopcut_slide":
+        cuts = _macro(step, "mesh.loopcut").get("number_cuts", 1)
+        slide = _macro(step, "transform.edge_slide").get("value", 0)
+        return ("Loop cut", "Press Ctrl+R and point at an edge across the ring you want to cut" +
+                (f", scroll the wheel to {cuts} cuts" if cuts > 1 else "") + ", click once" +
+                (f", then slide it (factor {_number(slide)}) and click." if slide else
+                 ", then right-click to keep it centred."), "Loop Cut (Ctrl+R)")
+    if op in ("transform.translate", "transform.resize", "transform.rotate", "transform.shrink_fatten"):
+        what = "the selection" if step.get("mode") == "EDIT" else "the object"
+        if op == "transform.translate":
+            return ("Move", f"{select} Press G to move {what}, {_move_text(props, mm)}.", "Move (G)")
+        if op == "transform.shrink_fatten":
+            return ("Shrink/Fatten", f"{select} Press Alt+S, type {_length(props.get('value', 0), mm)}.", "Shrink/Fatten")
+        if op == "transform.resize":
+            value = props.get("value") or [1, 1, 1]
+            if max(value) - min(value) < 1e-6:
+                return ("Scale", f"{select} Press S to scale {what}, type {_number(value[0])} and press Enter.", "Scale (S)")
+            axes = [(a, v) for a, v in zip("XYZ", value) if abs(v - 1) > 1e-6]
+            return ("Scale", f"{select} Press S, then " + "; ".join(f"{a}, type {_number(v)}" for a, v in axes) +
+                    ", and press Enter.", "Scale (S)")
+        import math as _m
+        axis = props.get("orient_axis", "Z")
+        return ("Rotate", f"{select} Press R, then {axis}, type {_number(round(_m.degrees(props.get('value', 0)), 3))} "
+                "and press Enter.", "Rotate (R)")
+    if op in ("mesh.duplicate_move", "object.duplicate_move", "object.duplicate_move_linked"):
+        key = "Alt+D" if op.endswith("linked") else "Shift+D"
+        return ("Duplicate", f"{select} Press {key}, {_move_text(_macro(step, 'transform.translate'), mm)}.",
+                f"Duplicate ({key})")
+    if op == "object.modifier_apply":
+        settings, kind = _recorded_modifier(step, mm)
+        return (f"Apply a {kind} modifier", f"Properties ▸ Modifiers (wrench) ▸ Add Modifier ▸ {kind}. {settings}"
+                "Then open the modifier's ▾ menu ▸ Apply (Ctrl+A over the panel): the result becomes the mesh.",
+                f"Apply {kind}")
+    simple = {
+        "mesh.delete": ("Delete", lambda: f"{select} Press X ▸ {props.get('type', 'VERT').title()}s."),
+        "mesh.dissolve_edges": ("Dissolve edges", lambda: f"{select} Press X ▸ Dissolve Edges."),
+        "mesh.dissolve_faces": ("Dissolve faces", lambda: f"{select} Press X ▸ Dissolve Faces."),
+        "mesh.dissolve_verts": ("Dissolve vertices", lambda: f"{select} Press X ▸ Dissolve Vertices."),
+        "mesh.dissolve_limited": ("Limited dissolve", lambda: f"{select} Press X ▸ Limited Dissolve."),
+        "mesh.merge": ("Merge", lambda: f"{select} Press M ▸ {props.get('type', 'CENTER').title()}."),
+        "mesh.remove_doubles": ("Merge by distance", lambda: f"{select} Mesh ▸ Clean Up ▸ Merge by Distance" +
+                                (f", distance {_length(props['threshold'], mm)}." if 'threshold' in props else ".")),
+        "mesh.edge_face_add": ("Fill", lambda: f"{select} Press F to fill."),
+        "mesh.fill_grid": ("Grid fill", lambda: f"{select} Face ▸ Grid Fill."),
+        "mesh.bridge_edge_loops": ("Bridge edge loops", lambda: f"{select} Edge ▸ Bridge Edge Loops."),
+        "mesh.subdivide": ("Subdivide", lambda: f"{select} Edge ▸ Subdivide" +
+                           (f", Number of Cuts {props['number_cuts']}." if 'number_cuts' in props else ".")),
+        "mesh.knife_tool": ("Knife", lambda: "Press K, click along the cut and press Enter."),
+        "mesh.separate": ("Separate", lambda: f"{select} Press P ▸ {props.get('type', 'SELECTED').title()}."),
+        "mesh.flip_normals": ("Flip normals", lambda: f"{select} Mesh ▸ Normals ▸ Flip."),
+        "mesh.normals_make_consistent": ("Recalculate normals", lambda: f"{select} Press Shift+N."),
+        "mesh.spin": ("Spin", lambda: f"{select} Mesh ▸ Spin, Steps {props.get('steps', 12)}."),
+        "object.join": ("Join", lambda: "Select the parts, the target last, and press Ctrl+J."),
+        "object.shade_smooth": ("Shade smooth", lambda: "Object ▸ Shade Smooth."),
+        "object.shade_flat": ("Shade flat", lambda: "Object ▸ Shade Flat."),
+        "object.transform_apply": ("Apply transform", lambda: "Press Ctrl+A ▸ " + ", ".join(
+            k.title() for k in ("location", "rotation", "scale") if props.get(k, k != "location")) + "."),
+    }
+    if op in simple:
+        title, text = simple[op]
+        return title, text().strip(), title
+    details = ", ".join(f"{k.replace('_', ' ')} {_plain(v)}" for k, v in props.items()
+                        if not k.startswith(("orient", "release", "use_proportional", "proportional", "snap", "mirror")))
+    return (label, f"{select} {label}: press F3 and type “{label}”." + (f" Settings: {details}." if details else ""),
+            label)
 
 
 def export_player(destination):
@@ -357,8 +578,11 @@ def export_player(destination):
     for obj in mesh_objects:
         for other, modifier in _operands(obj):
             users.setdefault(other.name, []).append((obj.name, modifier))
-    items = _plan(mesh_objects, users, mm)
-    planned = sum(1 if "plain" in item else len(_shape_modifiers(item["obj"])) + 1 for item in items)
+    recording = _load_recording()
+    recorded = _recorded_by_object(recording, mesh_objects)
+    items = _plan(mesh_objects, users, mm, recorded)
+    planned = sum(1 if "plain" in item else len(_shape_modifiers(item["obj"])) +
+                  max(1, len(recorded.get(item["obj"].name, ()))) for item in items)
     if planned > MAX_STEPS:
         raise ValueError(f"This file needs {planned} steps even after grouping copies and plain objects "
                          f"(the limit is {MAX_STEPS}); save the part you want to teach in its own .blend file.")
@@ -406,8 +630,50 @@ def export_player(destination):
             title += f" (+{len(twins)} {'copy' if len(twins) == 1 else 'copies'})"
         chapter = {"id": chapter_id, "title": title, "step_ids": [], "script": []}
         all_modifiers = list(obj.modifiers)
+        history = recorded.get(obj.name, [])
+        start = (recording or {}).get("start", {}).get(obj.name)
+        if history and start and start.get("t") and not history[0].get("op", "").startswith("mesh.primitive_"):
+            history = [{"op": "start", "after": start}] + history
+        mode = "OBJECT"
+        for step in history:
+            ordinal += 1
+            step_id = "blender-source-%04d" % ordinal
+            mesh = {key: step["after"].get(key, []) for key in ("v", "t", "s")}
+            if step["op"] == "start":
+                mesh["s"] = []      # what happened to be selected before recording is not part of the lesson
+            used_vertices += len(mesh["v"]) // 3
+            if used_vertices > MAX_FRAME_VERTICES:
+                raise ValueError("Recorded snapshots exceed the 350,000 vertex export limit.")
+            if step["op"] == "start":
+                label, tool = "Starting mesh", "Existing mesh · recorded from here"
+                how = (f"Recording started with {obj.name}: a mesh of {len(mesh['v']) // 3} vertices, "
+                       f"{_size_text(mesh, mm)}. The steps below were recorded while it was modeled.")
+            else:
+                step = dict(step, follows_edit=mode == "EDIT")
+                label, how, tool = _teach(step, mm)
+                if step.get("mode") == "EDIT" and mode != "EDIT":
+                    how = f"Select {obj.name} and press Tab for Edit Mode. " + how
+                elif step.get("mode") != "EDIT" and mode == "EDIT":
+                    how = "Press Tab to go back to Object Mode. " + how
+                mode = step.get("mode") or "OBJECT"
+                how = " ".join(how.split()) + f" Result: {_size_text(mesh, mm)}."
+            frames[step_id] = mesh
+            operations.append({"id": step_id, "operator": tool,
+                               "args": {"object": obj.name, "recorded": {k: step.get(k) for k in
+                                                                       ("op", "props", "macros", "mode", "before")
+                                                                       if step.get(k) is not None},
+                                        "settings": {}, "changed": []},
+                               "source_name": obj.name, "duration": 3, "execution_status": "recorded"})
+            step_text[step_id] = {"title": label, "how": how, "tool": tool,
+                                  "tool_why": "Recorded while the author modeled it (exCAMple Recorder).",
+                                  "tip": "Orange faces are the ones selected after this step."}
+            chapter["step_ids"].append(step_id)
+            units.append({"id": "unit-%04d" % ordinal, "title": label, "step_ids": [step_id]})
+        if history and mode == "EDIT":
+            how_tail = " Press Tab to go back to Object Mode before adding modifiers."
+            step_text[chapter["step_ids"][-1]]["how"] += how_tail
         # Stage 0 is the mesh as modeled, before any modifier; then one stage per shape modifier.
-        for modifier in [None] + _shape_modifiers(obj):
+        for modifier in ([] if history else [None]) + _shape_modifiers(obj):
             ordinal += 1
             step_id = "blender-source-%04d" % ordinal
             stage_index = 0 if modifier is None else all_modifiers.index(modifier) + 1
@@ -503,7 +769,8 @@ def export_player(destination):
                                    for obj in mesh_objects],
               "objects_with_modifiers": sum(bool(obj.modifiers) for obj in mesh_objects),
               "modifier_stages": sum(len(obj.modifiers) for obj in mesh_objects),
-              "observed_steps": len(operations), "mm_per_blender_unit": _mm_per_unit(), "manual_edit_history": "not available from a standard .blend file",
+              "observed_steps": len(operations),
+              "recorded_steps": sum(len(v) for v in recorded.values()), "mm_per_blender_unit": _mm_per_unit(), "manual_edit_history": "not available from a standard .blend file",
               "geometry": "captured at each observed modifier prefix using Blender's evaluated dependency graph"}
     model = {"id": "blender-source-" + _safe_id(Path(source_path).stem),
              "title": Path(source_path).stem or "Blender model", "operations": operations,
@@ -517,7 +784,10 @@ def export_player(destination):
                             "geometry_available": True, "unresolved_count": 0,
                             "object_count": len(mesh_objects), "object_count_with_modifiers": sum(bool(obj.modifiers) for obj in mesh_objects),
                             "modifier_stage_count": sum(len(obj.modifiers) for obj in mesh_objects),
-                            "history_limit": "The .blend modifier stack is available; prior manual edits and original action order are not stored."},
+                            "recorded_step_count": sum(len(steps) for steps in recorded.values()),
+                            "history_limit": ("Modeling steps were recorded with the exCAMple Recorder; objects modeled before "
+                                              "recording show their starting shape only." if recorded else
+                                              "The .blend modifier stack is available; prior manual edits and original action order are not stored.")},
              "native": False}
     package = {"format": PLAYER_FORMAT, "models": [model], "provenance": {"source": "Blender modifier analysis", **report}}
     output = Path(destination)
