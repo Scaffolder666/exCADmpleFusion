@@ -13,6 +13,7 @@ first-visit stop, and fails on any Python error. It needs a display; headless:
 Prints 'GUI PLAYTHROUGH PASS' and exits 0, or exits 1. Not a Metal/macOS check.
 """
 import bpy, os, sys, time, traceback, importlib
+from mathutils import Vector
 
 T0 = time.monotonic()
 state = {'phase': 'boot', 'seen': set(), 'next': 0, 'tips': 0, 'tip_t': None, 'errors': []}
@@ -147,7 +148,7 @@ def learner_mesh_from_frame(obj, frame, project):
 
 
 OBJ_DOABLE = ('mode', 'add', 'part_place', 'turn_part', 'pick', 'linked', 'move_copy',
-              'obj_translate', 'obj_rotate', 'obj_resize', 'apply')
+              'obj_translate', 'obj_rotate', 'obj_resize', 'apply', 'mod_add', 'mod_set', 'mod_apply', 'copy_move', 'join')
 
 
 def find_part(nt, place):
@@ -180,6 +181,34 @@ def do_obj(nt, step, need):
         kind = need[4:]
         if kind == 'rotate':bpy.ops.transform.rotate(value=a['value'], orient_axis=a['orient_axis'], orient_type='GLOBAL')
         else:getattr(bpy.ops.transform, kind)(value=a['value'], orient_type='GLOBAL')
+    elif need.startswith('mod_'):        # Properties > Modifiers: Add Modifier, its panel's fields, Apply
+        activate(find_part(nt, places[step['object']]))
+        if need == 'mod_add':
+            before = {m.name for m in bpy.context.active_object.modifiers}
+            bpy.ops.object.modifier_add(type=a['type'])
+            next(m for m in bpy.context.active_object.modifiers if m.name not in before).name = a['name']
+        elif need == 'mod_apply':
+            bpy.ops.object.modifier_apply(modifier=a['name'])
+        else:
+            mod = bpy.context.active_object.modifiers[a['name']]
+            for key, value in a['settings'].items():
+                if isinstance(value, dict):value = find_part(nt, places[value['part']])
+                elif isinstance(value, list):value = tuple(value)
+                setattr(mod, key, value)
+    elif need == 'copy_move':           # Shift+D / Alt+D, typed value (Z Z = the part's own axis), Enter
+        src = bpy.context.active_object
+        value = Vector(a['value'])
+        if a['orient'] == 'LOCAL':value = src.matrix_world.to_3x3().normalized() @ value
+        dup = bpy.ops.object.duplicate_move_linked if a['linked'] else bpy.ops.object.duplicate_move
+        dup(TRANSFORM_OT_translate={'value': tuple(value)})
+    elif need == 'join':                # the pieces, this part last (active), Ctrl+J
+        pieces = [find_part(nt, places[i]) for i in a['parts']]
+        object_mode()
+        for o in tuple(bpy.context.selected_objects):o.select_set(False)
+        for o in pieces:o.select_set(True)
+        main = state['join_target']
+        main.select_set(True);bpy.context.view_layer.objects.active = main
+        bpy.ops.object.join()
     elif need == 'apply':
         bpy.ops.object.transform_apply(location=a['location'], rotation=a['rotation'], scale=a['scale'])
     elif need == 'add':
@@ -204,10 +233,29 @@ def do_obj(nt, step, need):
     log('  did', need, obj.name if obj else None, [round(x, 3) for x in obj.location] if obj else None, obj.data.users if obj else None)
 
 
+def join_target(nt, step):
+    """This learner's part the pieces join into: where it was before the join."""
+    i = S_steps(nt).index(step)
+    before = next(p for p in S_steps(nt)[i - 1]['placements'] if p['id'] == step['object'])
+    return find_part(nt, before)
+
+
+def S_steps(nt):
+    return nt.S['lesson']['steps']
+
+
 def build_object_step(nt, step):
     """A whole Object Mode step done by this learner, unless already done."""
     if step['operator'] == 'object.part_given':return     # the teacher shows it; nothing to build
     mine = next(p for p in step['placements'] if p['id'] == step['object'])
+    if step['operator'].startswith('object.modifier_'):
+        obj = find_part(nt, mine)
+        mods = {m.name: m for m in obj.modifiers} if obj else {}
+        if step['operator'] == 'object.modifier_add' and step['args']['name'] not in mods:do_obj(nt, step, 'mod_add')
+        if step['operator'] == 'object.modifier_apply':
+            if step['args']['name'] in mods:do_obj(nt, step, 'mod_apply')
+        elif step['args'].get('settings'):do_obj(nt, step, 'mod_set')
+        bpy.context.view_layer.update();return
     if find_part(nt, mine) is not None:return
     if step['operator'] in ('object.part_add', 'object.primitive_add'):
         for need in ('add', 'part_place'):do_obj(nt, step, need)
@@ -217,6 +265,11 @@ def build_object_step(nt, step):
         do_obj(nt, step, 'apply')
     elif step['operator'] == 'object.place':
         do_obj(nt, step, 'turn_part')
+    elif step['operator'] == 'object.duplicate':
+        for need in ('pick', 'copy_move'):do_obj(nt, step, need)
+    elif step['operator'] == 'object.join':
+        state['join_target'] = join_target(nt, step)
+        do_obj(nt, step, 'join')
     else:
         for need in ('pick', 'linked', 'move_copy'):do_obj(nt, step, need)
     bpy.context.view_layer.update()

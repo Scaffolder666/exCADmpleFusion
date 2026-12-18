@@ -740,7 +740,7 @@ class TeacherColourTests(unittest.TestCase):
     """The teacher's model has its own colour, not the learner's (user feedback 2026-12-08)."""
     def test_own_colour(self):
         src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
-        self.assertIn("_draw_shaded(mesh,TEACHER_SOLID,theme['light'],_trace_alpha())",src)
+        self.assertIn("_draw_shaded(mesh,TEACHER_NOW if project else TEACHER_SOLID,theme['light'],_trace_alpha())",src)
         self.assertIn("GEOMETRY_FOCUS_FILL=(.87,.72,1.,.34)",src)
         self.assertIn("GEOMETRY_FOCUS_EDGE=(.91,.78,1.,.92)",src)
         self.assertIn("FOCUS_ARROW=(1.,.78,.05,1.)",src)
@@ -820,7 +820,7 @@ class VoicePaceTests(unittest.TestCase):
         self.assertIn("if focus == 'excam_panel'",arrow)
         self.assertIn('_arrow(x, top - 54 * k, x, top - 4 * k',arrow)
         self.assertIn('_arrow(left + 56 * k, y, left + 4 * k, y',arrow)
-        self.assertIn("_draw_shaded(mesh,TEACHER_SOLID,theme['light'],_trace_alpha())",src)
+        self.assertIn("_draw_shaded(mesh,TEACHER_NOW if project else TEACHER_SOLID,theme['light'],_trace_alpha())",src)
         self.assertIn("GEOMETRY_FOCUS_FILL=(.87,.72,1.,.34)",src)
         self.assertIn("FOCUS_ARROW=(1.,.78,.05,1.)",src)
         self.assertIn("FOCUS_ARROW[0],FOCUS_ARROW[1],FOCUS_ARROW[2]",src)

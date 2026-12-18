@@ -12,8 +12,8 @@ lesson the Blender player can teach and check, part by part:
   selection                   -> {'indices', 'mode'} (or all / keep)
 
 A part that uses a tool the player cannot replay yet (curves, Join, copies,
-Knife, ...) is given: shown finished, not taught.  Modifiers are not taught
-yet: the taught part is its base mesh.
+Knife, ...) is given: shown finished, not taught.  Modifiers are taught
+(Add Modifier, the fields changed in its panel, Apply) and stay live.
 
 Two passes, so every taught part is proven:
   blender -b --factory-startup --disable-autoexec X.blend --python recording_to_lesson.py -- write X.lesson.json X.expect.json [GIVE,...]
@@ -35,8 +35,7 @@ PARAMS = {"size", "radius", "depth", "vertices", "radius1", "radius2", "segments
           "major_radius", "minor_radius", "major_segments", "minor_segments", "x_subdivisions", "y_subdivisions",
           "fill_type", "end_fill_type"}
 SKIP = {"object.shade_smooth", "object.shade_flat", "object.shade_auto_smooth", "object.shade_smooth_by_angle",
-        "object.modifier_add", "object.subdivision_set", "object.modifier_apply", "object.modifier_move_to_index",
-        "object.modifier_remove", "object.material_slot_add", "view3d.snap_cursor_to_center"}
+        "object.modifier_move_to_index", "object.material_slot_add", "view3d.snap_cursor_to_center"}
 NO_PROPORTIONAL = ("use_proportional_edit", "use_proportional_connected", "use_proportional_projected")
 TOL = 2e-3
 TOOLS = {"mesh.extrude_region_move": "Extrude", "mesh.inset": "Inset Faces", "transform.translate": "Move",
@@ -46,6 +45,85 @@ TOOLS = {"mesh.extrude_region_move": "Extrude", "mesh.inset": "Inset Faces", "tr
 
 class Unsupported(Exception):
     pass
+
+
+def _modifier_keys():
+    """The modifier fields a lesson may hold: the player's schema (repo
+    layout), or a copy of schema.py next to this file (the replay service)."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    for path in (os.path.join(here, "..", "..", "src"), here):
+        if path not in sys.path:
+            sys.path.insert(0, path)
+    try:
+        from native_tutorial.tutorial.schema import MODIFIER_SETTINGS, MODIFIER_OBJECTS
+    except ImportError:
+        from schema import MODIFIER_SETTINGS, MODIFIER_OBJECTS
+    return MODIFIER_SETTINGS, MODIFIER_OBJECTS
+
+
+MODIFIER_SETTINGS, MODIFIER_OBJECTS = _modifier_keys()
+
+
+def _modifier_settings(kind, props, ids):
+    """The changed fields the player can teach; another part by its id."""
+    if kind not in MODIFIER_SETTINGS:
+        raise Unsupported("the %s modifier" % kind)
+    out = {}
+    for key, value in props.items():
+        if key not in MODIFIER_SETTINGS[kind]:
+            continue                     # display-only fields (show_in_editmode, ...)
+        if key in MODIFIER_OBJECTS:
+            if value is None:
+                continue
+            if value not in ids:
+                raise Unsupported("a modifier using %s" % value)
+            value = {"part": ids[value]}
+        elif isinstance(value, float):
+            value = _r(value)
+        elif isinstance(value, list):
+            value = [x if isinstance(x, bool) else _r(x) for x in value]
+        out[key] = value
+    return out
+
+
+def _modifier_step(rec, base, ids, mods):
+    """Add Modifier / its panel's fields / Apply; mods: name -> type on this part."""
+    op = rec["op"]
+    st = {**base, "select": "none", "mode": "OBJECT"}
+    if op == "object.subdivision_set":     # Ctrl+1 ... : a Subdivision Surface modifier
+        name = "Subdivision"
+        if name in mods:
+            raise Unsupported("Ctrl+number on a part that has Subdivision")
+        mods[name] = "SUBSURF"
+        level = int((rec.get("props") or {}).get("level", 1))
+        return {**st, "operator": "object.modifier_add", "args": {"type": "SUBSURF", "name": name,
+                "settings": {"levels": level}}, "title": "Smooth the part (Subdivision Surface)", "tool": "Subdivision Surface"}
+    mod = rec.get("modifier") or {}
+    if op == "object.modifier_add":
+        if not mod.get("name"):
+            raise Unsupported("Add Modifier without the modifier it added")
+        mods[mod["name"]] = mod["type"]
+        title = mod["type"].replace("SUBSURF", "Subdivision Surface").title()
+        return {**st, "operator": "object.modifier_add",
+                "args": {"type": mod["type"], "name": mod["name"], "settings": {}},
+                "title": "Add a %s modifier" % title, "tool": "Add Modifier"}
+    if op == "modifier.settings":
+        kind = mods.get(mod.get("name"))
+        if kind is None:
+            raise Unsupported("settings of a modifier added before recording")
+        settings = _modifier_settings(kind, rec.get("props") or {}, ids)
+        if not settings:
+            return None
+        return {**st, "operator": "object.modifier_set", "args": {"name": mod["name"], "settings": settings},
+                "title": "Set the %s modifier" % mod["name"], "tool": "Modifier"}
+    if op == "object.modifier_apply":
+        name = (rec.get("props") or {}).get("modifier") or mod.get("name")
+        if name not in mods:
+            raise Unsupported("Apply of a modifier added before recording")
+        mods.pop(name)
+        return {**st, "operator": "object.modifier_apply", "args": {"name": name},
+                "title": "Apply the %s modifier" % name, "tool": "Apply Modifier"}
+    raise Unsupported(op)
 
 
 def _identity(m):
@@ -113,13 +191,29 @@ def _edit_step(rec, base):
         return {**base, "operator": "mesh.extrude_region_move",
                 "args": {"distance": _r(d), "direction": _r(u)},
                 "title": title, "normal_hint": n}
-    if op == "mesh.inset":
+    if op == "mesh.inset" and not set(props) - {"thickness", "depth", "release_confirm"}:
         a = {"thickness": _r(props.get("thickness", 0.0))}
         if props.get("depth"):
             a["depth"] = _r(props["depth"])
-        if set(props) - {"thickness", "depth", "release_confirm"}:
-            raise Unsupported("inset settings")
         return {**base, "operator": "mesh.inset", "args": a, "title": "Inset the face (I)"}
+    if op == "mesh.loopcut_slide":
+        cut = (macros[0].get("props") if macros else {}) or {}
+        slide = (macros[1].get("props") if len(macros) > 1 else {}) or {}
+        if "edge_index" not in cut:
+            raise Unsupported("a loop cut without its edge")
+        n = int(cut.get("number_cuts", 1))
+        return {**base, "select": "keep", "operator": "mesh.loopcut_slide",
+                "args": {"edge_index": int(cut["edge_index"]), "number_cuts": n, "factor": _r(slide.get("value", 0.0))},
+                "title": "Loop cut (Ctrl+R)" if n == 1 else "Loop cut, %d cuts (Ctrl+R)" % n}
+    if op == "mesh.extrude_region_shrink_fatten":
+        # Alt+E ▸ Extrude Faces Along Normals: one flat face goes straight out along its normal
+        before = rec.get("before") or {}
+        value = ((macros[1].get("props") if len(macros) > 1 else {}) or {}).get("value", 0.0)
+        if before.get("faces") != 1 or not before.get("normal") or not value:
+            raise Unsupported("Alt+E on several faces")
+        return {**base, "operator": "mesh.extrude_region_move",
+                "args": {"distance": _r(value), "direction": _r(before["normal"])},
+                "title": "Extrude the face %s (E)" % ("out" if value > 0 else "in"), "normal_hint": before["normal"]}
     if op in ("transform.translate", "transform.rotate", "transform.resize"):
         _check_plain(props)
         if op == "transform.rotate":
@@ -139,7 +233,7 @@ def _edit_step(rec, base):
         raise Unsupported(op)
     args = {}
     for k, v in props.items():
-        if k in ("release_confirm", "use_accurate", "scale"):
+        if k in ("release_confirm", "use_accurate", "scale", "mirror"):
             continue
         if k not in cat["params"]:
             raise Unsupported("%s setting %s" % (op, k))
@@ -188,6 +282,27 @@ def _object_transform(rec, base):
             "select": "none", "mode": "OBJECT", "title": t}
 
 
+def _object_copy(rec, base, ids):
+    """Shift+D / Alt+D on a whole part, moved by the typed value."""
+    source = rec.get("source")
+    if source not in ids:
+        raise Unsupported("a copy of a part not in the recording")
+    macros = rec.get("macros") or []
+    mp = (macros[1].get("props") if len(macros) > 1 else {}) or {}
+    if any(mp.get(k) for k in NO_PROPORTIONAL):
+        raise Unsupported("proportional editing")
+    orient = "LOCAL" if mp.get("orient_type") == "LOCAL" else "GLOBAL"
+    m = mp.get("orient_matrix")
+    if orient == "GLOBAL" and m is not None and not _identity(m):
+        raise Unsupported("a copy moved along a turned view")
+    linked = rec["op"] == "object.duplicate_move_linked"
+    return {**base, "operator": "object.duplicate", "select": "none", "mode": "OBJECT",
+            "args": {"source": ids[source], "linked": linked, "value": _r(mp.get("value") or [0.0, 0.0, 0.0]),
+                     "orient": orient},
+            "title": "Copy the %s (%s)" % (source, "Alt+D" if linked else "Shift+D"),
+            "tool": "Duplicate Linked" if linked else "Duplicate"}
+
+
 def _default_cube(rec):
     """The author starts by editing Blender's default cube (2 m, at the origin)."""
     b = rec.get("before") or {}
@@ -195,34 +310,56 @@ def _default_cube(rec):
             and b.get("bounds") == [[-1.0, -1.0, -1.0], [1.0, 1.0, 1.0]])
 
 
+def part_id(order, name):
+    """A part's id in the lesson: its place in the recording (p1, p2 ...)."""
+    return "p%d" % (order.index(name) + 1)
+
+
 def convert(data, give=(), start=()):
     """(steps, report): lesson steps for every part, in the order the author
     built them; parts with a tool the player cannot replay are listed in report."""
     by_part = {}
-    for rec in data.get("steps", []):
-        by_part.setdefault(rec.get("object"), []).append(rec)
+    for seq, rec in enumerate(data.get("steps", [])):
+        by_part.setdefault(rec.get("object"), []).append(dict(rec, seq=seq))
     out, report = {}, {}
-    ids = {}
+    # every recorded object's id, taught or given, so a modifier can name another part
+    ids = {name: part_id(list(by_part), name) for name in by_part}
     first = next(iter(by_part), None)
     base_cube = first if first and _default_cube(by_part[first][0]) else None
     for name, recs in by_part.items():
         if name in give or name in start and name != base_cube:
             report[name] = "given" if name in give else "in the start scene"
             continue
-        ob_id = ids.setdefault(name, "p%d" % (len(ids) + 1))
-        steps, prev_edit = [], False
+        ob_id = ids[name]
+        steps, prev_edit, mods = [], False, {}
         try:
             for k, rec in enumerate(recs):
                 op = rec["op"]
-                base = {"id": "%s:%d" % (ob_id, k + 1), "object": ob_id, "part": name, "group": name}
+                base = {"id": "%s:%d" % (ob_id, k + 1), "object": ob_id, "part": name, "group": name, "seq": rec["seq"]}
                 if op in SKIP:
                     continue
                 if op.startswith("transform.") and "value" not in (rec.get("props") or {}):
                     continue        # a transform left at its start value changes nothing
+                if op.startswith("object.modifier_") or op in ("modifier.settings", "object.subdivision_set"):
+                    if not steps:
+                        raise Unsupported("a modifier on a part that does not start with Add")
+                    st = _modifier_step(rec, base, ids, mods)
+                    if st is not None:
+                        steps.append(st)
+                    prev_edit = False
+                    continue
                 if rec.get("mode") == "OBJECT":
                     prev_edit = False
                     if op.startswith("mesh.primitive_") and k == 0:
-                        steps.append(_primitive(rec, ob_id, name, [0.0, 0.0, 0.0]))
+                        steps.append(dict(_primitive(rec, ob_id, name, [0.0, 0.0, 0.0]), seq=rec["seq"]))
+                    elif op in ("object.duplicate_move", "object.duplicate_move_linked") and k == 0:
+                        steps.append(_object_copy(rec, base, ids))
+                    elif op == "object.join":
+                        steps.append({**base, "operator": "object.join", "select": "none", "mode": "OBJECT",
+                                      "args": {"parts": [ids[n] for n in rec.get("joined") or [] if n in ids]},
+                                      "title": "Join the pieces into the %s (Ctrl+J)" % name, "tool": "Join"})
+                        if not steps[-1]["args"]["parts"]:
+                            raise Unsupported("a join without its pieces")
                     elif op in ("transform.translate", "transform.rotate", "transform.resize"):
                         steps.append(_object_transform(rec, base))
                     elif op == "object.transform_apply":
@@ -236,7 +373,7 @@ def convert(data, give=(), start=()):
                         raise Unsupported(op)
                 elif rec.get("mode") == "EDIT":
                     if not steps and name != base_cube:
-                        raise Unsupported("a part that does not start with Add")
+                        raise Unsupported("a part that does not start with Add or a copy")
                     sel = _selector(rec, prev_edit)
                     st = _edit_step(rec, {**base, "select": sel, "mode": "EDIT_MESH"})
                     st.pop("normal_hint", None)
@@ -250,7 +387,7 @@ def convert(data, give=(), start=()):
             if name == base_cube:
                 steps[0]["from_default_cube"] = True
             for st in steps:
-                if st["mode"] == "OBJECT":
+                if st["mode"] == "OBJECT" and "tool" not in st:
                     st["tool"] = ("Add " + NAMES.get(st["args"]["kind"], st["args"]["kind"].title())
                                   if st["operator"] == "object.primitive_add" else
                                   {"translate": "Move", "rotate": "Rotate", "resize": "Scale"}[st["args"]["transform"]]
@@ -259,6 +396,12 @@ def convert(data, give=(), start=()):
             report[name] = "taught"
         except Unsupported as exc:
             report[name] = "given: " + str(exc)
+    for name, steps in list(out.items()):
+        pieces = [n for st in steps if st["operator"] == "object.join" for n in by_part
+                  if ids[n] in st["args"]["parts"]]
+        if any(n not in out for n in pieces):
+            out.pop(name)
+            report[name] = "given: a join of pieces that are not taught"
     return out, report, list(by_part)
 
 
@@ -366,12 +509,21 @@ def write(blend_out, expect_out, give=(), sections=None):
             report[name] = report.get(name, "given") + " (too big to show)"
             continue
         why = report.get(name, "not recorded")
-        steps.append({"id": "g%d:given" % (k + 1), "operator": "object.part_given",
+        ident = part_id(order, name) if name in order else "g%d" % (k + 1)
+        first = [r for r, rec in enumerate(data.get("steps", [])) if rec.get("object") == name]
+        steps.append({"id": "%s:given" % ident, "seq": first[0] if first else -1, "operator": "object.part_given",
                       "args": {"vertices": vs, "faces": fs, "location": [0.0, 0.0, 0.0]},
-                      "select": "none", "mode": "OBJECT", "object": "g%d" % (k + 1), "part": name, "group": name,
+                      "select": "none", "mode": "OBJECT", "object": ident, "part": name, "group": name,
                       "title": "Given: %s" % name, "given_reason": why})
         if name in parts:
             report[name] = "given: not a mesh"
+    # the order the author worked in: a copy comes after its source, a join after its pieces
+    last = -1
+    for st in steps:        # a step made without a record of its own follows the one before it
+        last = st.setdefault("seq", last)
+    steps.sort(key=lambda st: st["seq"])
+    for st in steps:
+        st.pop("seq", None)
     title = os.path.splitext(os.path.basename(bpy.data.filepath))[0] or "Recorded model"
     mm = float(data.get("mm_per_unit") or 0) or None
     lesson = {"format": FORMAT, "title": title, "base": {"kind": "cube" if cube else "empty"}, "unit": "Blender units",

@@ -309,6 +309,41 @@ class RecordedLessonTests(unittest.TestCase):
         spec = {'format': schema.FORMAT, 'base': {'kind': 'empty'}, 'steps': st}
         schema.validate_spec(spec)
 
+    def test_modifiers_are_taught_and_stay_live(self):
+        rec = {'steps': [
+            {'op': 'mesh.primitive_cube_add', 'mode': 'OBJECT', 'object': 'Block', 'props': {}},
+            {'op': 'mesh.primitive_cylinder_add', 'mode': 'OBJECT', 'object': 'Piston', 'props': {}},
+            {'op': 'object.modifier_add', 'mode': 'OBJECT', 'object': 'Piston', 'props': {'type': 'ARRAY'},
+             'modifier': {'name': 'Array', 'type': 'ARRAY', 'settings': {'count': 2}}},
+            {'op': 'modifier.settings', 'mode': 'OBJECT', 'object': 'Piston', 'modifier': {'name': 'Array', 'type': 'ARRAY'},
+             'props': {'count': 4, 'use_relative_offset': False, 'constant_offset_displace': [0.0, 1.0, 0.0],
+                       'show_in_editmode': False}},
+            {'op': 'object.modifier_add', 'mode': 'OBJECT', 'object': 'Piston', 'props': {'type': 'MIRROR'},
+             'modifier': {'name': 'Mirror', 'type': 'MIRROR', 'settings': {}}},
+            {'op': 'modifier.settings', 'mode': 'OBJECT', 'object': 'Piston', 'modifier': {'name': 'Mirror', 'type': 'MIRROR'},
+             'props': {'mirror_object': 'Block'}},
+            {'op': 'object.subdivision_set', 'mode': 'OBJECT', 'object': 'Block', 'props': {'level': 2}},
+            {'op': 'object.modifier_apply', 'mode': 'OBJECT', 'object': 'Piston', 'props': {'modifier': 'Mirror'}}]}
+        parts, report, _ = RL.convert(rec)
+        self.assertEqual(report, {'Block': 'taught', 'Piston': 'taught'})
+        st = parts['Piston']
+        self.assertEqual([s['operator'] for s in st], ['object.primitive_add', 'object.modifier_add', 'object.modifier_set',
+                                                      'object.modifier_add', 'object.modifier_set', 'object.modifier_apply'])
+        # only fields the player teaches; the other part by its id
+        self.assertEqual(st[2]['args']['settings'], {'count': 4, 'use_relative_offset': False,
+                                                     'constant_offset_displace': [0.0, 1.0, 0.0]})
+        self.assertEqual(st[4]['args']['settings'], {'mirror_object': {'part': 'p1'}})
+        self.assertEqual(parts['Block'][1]['args'], {'type': 'SUBSURF', 'name': 'Subdivision', 'settings': {'levels': 2}})
+        schema.validate_spec({'format': schema.FORMAT, 'base': {'kind': 'empty'}, 'steps': parts['Block'] + st})
+        # the player says what to click and what to type
+        places = [{'id': 'p1', 'part': 'Block', 'count': 8, 'lo': [-1] * 3, 'hi': [1] * 3},
+                  {'id': 'p2', 'part': 'Piston', 'count': 64, 'lo': [-1] * 3, 'hi': [1] * 3}]
+        add = A.object_actions({**st[1], 'placements': places}, mm=1000)
+        self.assertIn('Add Modifier  ▸  Generate  ▸  Array', add[0]['label'])
+        mset = A.object_actions({**st[2], 'placements': places}, mm=1000)
+        self.assertEqual(mset[0]['label'], 'Modifier panel  ▸  Count 4  ·  Relative Offset off  ·  Constant Offset Distance 0, 1000, 0 mm')
+        self.assertIn('Mirror Object Block', A.object_actions({**st[4], 'placements': places}, mm=1000)[0]['label'])
+
     def test_untouched_start_objects_are_left_out(self):
         # The default cube, there before recording and never changed, is not part of the work.
         self.assertEqual(RL.scene_parts(['Pulley'], ['Cube', 'Pulley', 'Imported'], {'Cube': {}}),
@@ -370,3 +405,22 @@ class RecordedLessonTests(unittest.TestCase):
         schema.validate_spec({'format': schema.FORMAT, 'base': {'kind': 'empty'}, 'steps': [
             {'id': 'a', 'operator': 'object.primitive_add', 'mode': 'OBJECT', 'select': 'none', 'object': 'p1',
              'args': {'kind': 'cube', 'params': {}, 'location': [0, 0, 0], 'rotation': [0, 0, 0]}}]})
+
+
+class TeacherReferenceTests(unittest.TestCase):
+    """The teacher's finished parts are drawn by their real edges (2026-12-18)."""
+
+    def test_cube_draws_all_twelve_edges(self):
+        from native_tutorial.tutorial import timeline
+        v = [[x, y, z] for x in (0, 1) for y in (0, 1) for z in (0, 1)]
+        faces = [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]]
+        self.assertEqual(len(timeline.feature_edges({'vertices': v, 'faces': faces})), 24)
+
+    def test_cylinder_sides_draw_no_lines(self):
+        from native_tutorial.tutorial import timeline
+        n = 32
+        v = [[math.cos(2 * math.pi * i / n), math.sin(2 * math.pi * i / n), z] for z in (0, 1) for i in range(n)]
+        sides = [[i, (i + 1) % n, n + (i + 1) % n, n + i] for i in range(n)]
+        faces = sides + [list(range(n))[::-1], list(range(n, 2 * n))]
+        edges = timeline.feature_edges({'vertices': v, 'faces': faces})
+        self.assertEqual(len(edges) // 2, 2 * n)      # the two rims only

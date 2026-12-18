@@ -350,6 +350,7 @@ def _loop_cut(args,fraction):
     ring by `factor` of its half length (Blender's edge-slide factor)."""
     obj=bpy.context.edit_object
     bm=bmesh.from_edit_mesh(obj.data)
+    if 'edge_index' in args:return _loop_cut_at(obj,bm,args,fraction)
     ring=[e for e in bm.edges if e.select]
     if not ring:raise ValueError('Loop Cut needs the edge ring to cut')
     axis='XYZ'.index(args['axis'])
@@ -364,6 +365,45 @@ def _loop_cut(args,fraction):
     bm.select_flush_mode();bmesh.update_edit_mesh(obj.data)
     value=[0.,0.,0.];value[axis]=float(args['factor'])*half*fraction
     return bpy.ops.transform.translate(value=tuple(value),orient_type='GLOBAL')
+
+
+def edge_ring(bm,start):
+    """The edges Ctrl+R cuts when pointing at `start`: across each four-sided
+    face to the opposite edge, both ways, until a face is not four-sided."""
+    ring=[start];seen={start}
+    for face in list(start.link_faces)[:2]:
+        edge,f=start,face
+        while f is not None and len(f.edges)==4:
+            loop=next(l for l in f.loops if l.edge==edge)
+            edge=loop.link_loop_next.link_loop_next.edge
+            if edge in seen:break
+            seen.add(edge);ring.append(edge)
+            f=next((g for g in edge.link_faces if g!=f),None)
+    return ring
+
+
+def _loop_cut_at(obj,bm,args,fraction):
+    """Recorded Ctrl+R: the ring of the edge the author pointed at, cut by native
+    Subdivide; one cut then slides by the author's factor with Edge Slide."""
+    bm.edges.ensure_lookup_table()
+    if args['edge_index']>=len(bm.edges):raise ValueError('Recorded loop cut does not fit this mesh')
+    ring=edge_ring(bm,bm.edges[args['edge_index']])
+    for group in (bm.verts,bm.edges,bm.faces):
+        for x in group:x.select_set(False)
+    for e in ring:e.select_set(True)
+    bm.select_mode={'EDGE'};bpy.context.tool_settings.mesh_select_mode=(False,True,False)
+    bm.select_flush_mode();bmesh.update_edit_mesh(obj.data)
+    old=len(bm.verts)
+    result=bpy.ops.mesh.subdivide(number_cuts=int(args.get('number_cuts',1)))
+    if 'FINISHED' not in result:return result
+    bm=bmesh.from_edit_mesh(obj.data);bm.verts.ensure_lookup_table()
+    for f in bm.faces:f.select_set(False)
+    for e in bm.edges:e.select_set(False)
+    for v in bm.verts:v.select_set(v.index>=old)       # the new loop, selected as after Ctrl+R
+    bm.select_flush_mode();bmesh.update_edit_mesh(obj.data)
+    factor=float(args['factor'])*fraction
+    if abs(factor)<1e-6 or int(args.get('number_cuts',1))!=1:return {'FINISHED'}
+    return bpy.ops.transform.edge_slide(value=factor)
 
 
 def _capture(obj, target):
@@ -392,7 +432,56 @@ def _capture(obj, target):
     if wire:frame['wire_edges']=wire
     if len(frame['vertices'])>60000 or len(frame['faces'])>60000:
         raise ValueError('Native operation produced too many GPU vertices')
+    shown=_shown(obj)
+    if shown:frame['shown']=shown
     return frame
+
+
+def _shown(obj):
+    """The part as it looks with its live modifiers (Array copies, Mirror half,
+    Bevel), in scene coordinates; only written when it has modifiers, so the
+    frame itself stays the mesh being edited."""
+    if not any(m.show_viewport for m in getattr(obj,'modifiers',())):return None
+    depsgraph=bpy.context.evaluated_depsgraph_get()
+    ev=obj.evaluated_get(depsgraph);me=ev.to_mesh()
+    try:
+        me.calc_loop_triangles();m=obj.matrix_world
+        out={'vertices':[[round(float(c),5) for c in m@v.co] for v in me.vertices],
+             'faces':[list(poly.vertices) for poly in me.polygons],
+             'triangles':[list(t.vertices) for t in me.loop_triangles],
+             'triangle_faces':[int(t.polygon_index) for t in me.loop_triangles]}
+    finally:
+        ev.to_mesh_clear()
+    if len(out['vertices'])>60000 or len(out['faces'])>60000:
+        raise ValueError('Modifiers produced too many GPU vertices')
+    return out
+
+
+def _modifier_value(objects,key,value):
+    if isinstance(value,dict):return objects[value['part']]       # another part: Mirror Object, Array Object Offset, Boolean
+    return tuple(value) if isinstance(value,list) else value
+
+
+def _modifier_step(objects,step):
+    """Properties ▸ Modifiers: Add Modifier, type its settings, or Apply it,
+    with Blender's own operators; the frames show the part before and after."""
+    obj=objects[step['object']];a=step['args'];_object_only(obj)
+    before=_capture(obj,obj.location);before['selected_faces']=[];before['selected_edges']=[]
+    op=step['operator']
+    if op=='object.modifier_add':
+        names={m.name for m in obj.modifiers}
+        if 'FINISHED' not in bpy.ops.object.modifier_add(type=a['type']):raise RuntimeError('Add Modifier failed')
+        mod=next(m for m in obj.modifiers if m.name not in names);mod.name=a['name']
+    elif op=='object.modifier_apply':
+        if 'FINISHED' not in bpy.ops.object.modifier_apply(modifier=a['name']):raise RuntimeError('Apply modifier failed')
+        mod=None
+    else:
+        mod=obj.modifiers[a['name']]
+    for key,value in (a.get('settings') or {}).items():
+        setattr(mod,key,_modifier_value(objects,key,value))
+    bpy.context.view_layer.update()
+    after=_capture(obj,obj.location);after['selected_faces']=[];after['selected_edges']=[]
+    return obj,_held(obj,step,[before,after,after])
 
 
 def _make_base(base=None):
@@ -504,6 +593,12 @@ def _object_step(objects,step):
             raise RuntimeError('Could not add the shape')
         obj=bpy.context.active_object;objects[step['object']]=obj
         return obj,_held(obj,step)
+    elif op.startswith('object.modifier_'):
+        return _modifier_step(objects,step)
+    elif op=='object.duplicate':
+        return _duplicate(objects,step)
+    elif op=='object.join':
+        return _join(objects,step)
     elif op in ('object.transform','object.transform_apply'):
         return _object_transform(objects[step['object']],step)
     elif op=='object.place':
@@ -535,6 +630,35 @@ def _object_step(objects,step):
     out['provenance']='native-bpy.ops'
     if op=='object.duplicate_linked':out['source_rotation']=source_rotation    # what Alt+D copies along
     return obj,out
+
+
+def _duplicate(objects,step):
+    """Shift+D (or Alt+D, linked) on a whole part with Blender's operator, moved
+    by the typed value; frames show the copy sliding out of the source."""
+    a=step['args'];src=objects[a['source']];_object_only(src)
+    if a['linked']:r=bpy.ops.object.duplicate_move_linked(TRANSFORM_OT_translate={'value':(0.,0.,0.)})
+    else:r=bpy.ops.object.duplicate_move(TRANSFORM_OT_translate={'value':(0.,0.,0.)})
+    if 'FINISHED' not in r:raise RuntimeError('Duplicate failed')
+    obj=bpy.context.active_object;objects[step['object']]=obj
+    value=Vector(a['value'])
+    if a['orient']=='LOCAL':value=src.matrix_world.to_3x3().normalized()@value
+    start=obj.location.copy();frames=[]
+    for i in range(OBJECT_SAMPLES):
+        obj.location=start+value*(i/(OBJECT_SAMPLES-1));bpy.context.view_layer.update()
+        frame=_capture(obj,obj.location);frame['selected_faces']=[];frame['selected_edges']=[]
+        frames.append(frame)
+    return obj,_held(obj,step,frames)
+
+
+def _join(objects,step):
+    """Ctrl+J: the listed parts become part of this one (Blender's Join)."""
+    obj=objects[step['object']];_object_only(obj)
+    for ident in step['args']['parts']:objects[ident].select_set(True)
+    before=_capture(obj,obj.location);before['selected_faces']=[];before['selected_edges']=[]
+    if 'FINISHED' not in bpy.ops.object.join():raise RuntimeError('Join failed')
+    for ident in step['args']['parts']:objects.pop(ident)
+    after=_capture(obj,obj.location);after['selected_faces']=[];after['selected_edges']=[]
+    return obj,_held(obj,step,[before,after,after])
 
 
 def _held(obj,step,frames=None):

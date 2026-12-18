@@ -42,6 +42,11 @@ SKIP_PARAMS = {'rna_type', 'release_confirm', 'use_accurate', 'mirror', 'orient_
                'use_snap_to_same_target', 'snap_face_nearest_steps', 'cursor_transform'}
 
 
+# Hidden settings a menu chooses (X ▸ Vertices / Edges / Faces): recorded
+# lessons replay the author's choice.
+MENU_PARAMS = {'mesh.delete': ('type',)}
+
+
 def _param(p):
     d = {'type': p.type.lower(), 'description': p.description[:120]}
     if p.type in ('FLOAT', 'INT'):
@@ -80,7 +85,8 @@ def describe(idname):
     rna = getattr(getattr(bpy.ops, mod), name).get_rna_type()
     params = {}
     for p in rna.properties:
-        if p.identifier in SKIP_PARAMS or p.is_hidden or p.is_readonly:continue
+        menu=p.identifier in MENU_PARAMS.get(idname,())
+        if p.identifier in SKIP_PARAMS or (p.is_hidden and not menu) or p.is_readonly:continue
         d = _param(p)
         if d:params[p.identifier] = d
     return {'title': rna.name, 'description': rna.description, 'params': params,

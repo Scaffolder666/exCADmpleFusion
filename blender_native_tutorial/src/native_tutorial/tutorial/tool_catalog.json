@@ -411,7 +411,20 @@
   "mesh.delete": {
    "description": "Delete selected vertices, edges or faces",
    "kind": "edit",
-   "params": {},
+   "params": {
+    "type": {
+     "default": "VERT",
+     "description": "Method used for deleting mesh data",
+     "items": [
+      "VERT",
+      "EDGE",
+      "FACE",
+      "EDGE_FACE",
+      "ONLY_FACE"
+     ],
+     "type": "enum"
+    }
+   },
    "title": "Delete",
    "verified_with": "top_face"
   },

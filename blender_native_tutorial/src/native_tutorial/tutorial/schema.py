@@ -26,7 +26,9 @@ ALLOWED = {
     # Loop Cut and Slide (Ctrl+R) on the selected edge ring (2026-12-08): Blender's
     # loopcut operators need a viewport region, so the compiler runs the same
     # cut as native Subdivide on the ring, then slides the new loop with Move.
-    'mesh.loopcut_slide': {'number_cuts','axis','factor'},
+    # Recorded lessons: 'edge_index' is the edge the author pointed at (the ring
+    # is found from it, as Ctrl+R does) instead of an axis.
+    'mesh.loopcut_slide': {'number_cuts','axis','factor','edge_index'},
 }
 
 
@@ -142,7 +144,31 @@ OBJECT_OPS={'object.part_add':{'kind','size','location'},
             # Scale the whole part with typed values; Apply its scale (Ctrl+A).
             'object.primitive_add':{'kind','params','location','rotation'},
             'object.transform':{'transform','value','orient_axis','location'},
-            'object.transform_apply':{'scale','rotation','location'}}
+            'object.transform_apply':{'scale','rotation','location'},
+            # Modifiers (2026-12-18): Properties ▸ Modifiers ▸ Add Modifier, its
+            # settings typed in the panel, and Apply when the author applied it.
+            # They stay live on the part unless the author applied them.
+            'object.modifier_add':{'type','name','settings'},
+            'object.modifier_set':{'name','settings'},
+            'object.modifier_apply':{'name'},
+            # Shift+D / Alt+D on a whole part, moved by a typed value (in the
+            # source's own axes when orient is LOCAL); Ctrl+J joins parts into this one.
+            'object.duplicate':{'source','linked','value','orient'},
+            'object.join':{'parts'}}
+
+MODIFIER_SETTINGS={
+    'MIRROR':{'use_axis','use_bisect_axis','use_bisect_flip_axis','mirror_object','use_clip','use_mirror_merge','merge_threshold'},
+    'ARRAY':{'count','use_relative_offset','relative_offset_displace','use_constant_offset','constant_offset_displace',
+             'use_object_offset','offset_object','use_merge_vertices','merge_threshold','fit_type','fit_length'},
+    'BEVEL':{'width','segments','limit_method','angle_limit','affect','profile','offset_type','harden_normals'},
+    'SOLIDIFY':{'thickness','offset','use_even_offset','use_rim'},
+    'SUBSURF':{'levels','render_levels','subdivision_type'},
+    'BOOLEAN':{'operation','object','solver'},
+    'SCREW':{'angle','screw_offset','steps','render_steps','axis','use_merge_vertices','iterations'},
+    'WELD':{'merge_threshold'},
+    'TRIANGULATE':set(),
+}
+MODIFIER_OBJECTS={'mirror_object','offset_object','object'}   # settings that name another part: {'part': id}
 
 PRIMITIVE_KINDS=('cube','cylinder','uv_sphere','ico_sphere','cone','torus','plane','circle','grid')
 PRIMITIVE_PARAMS={'size','radius','depth','vertices','radius1','radius2','segments','ring_count','subdivisions',
@@ -154,12 +180,43 @@ def _vector3(v):
     return isinstance(v,list) and len(v)==3 and all(_finite(n) and abs(n)<=10000 for n in v)
 
 
+def _setting_value(v):
+    if isinstance(v,bool) or isinstance(v,str) and len(v)<=40:return True
+    if _finite(v):return abs(v)<=100000
+    if isinstance(v,list) and 1<=len(v)<=3:return all(isinstance(x,bool) or _finite(x) and abs(x)<=100000 for x in v)
+    return isinstance(v,dict) and set(v)=={'part'} and isinstance(v['part'],str) and 0<len(v['part'])<=200
+
+
+def _validate_modifier(args,ident):
+    if not isinstance(args['name'],str) or not 0<len(args['name'])<=64:
+        raise ValueError(f'Modifier without its name in step {ident}')
+    settings=args.get('settings',{})
+    if 'type' in args and args['type'] not in MODIFIER_SETTINGS:
+        raise ValueError(f'Unsupported modifier in step {ident}')
+    allowed=set().union(*MODIFIER_SETTINGS.values()) if 'type' not in args else MODIFIER_SETTINGS[args['type']]
+    if not isinstance(settings,dict) or set(settings)-allowed or not all(_setting_value(v) for v in settings.values()):
+        raise ValueError(f'Invalid modifier settings in step {ident}')
+    if any(isinstance(v,dict) for k,v in settings.items() if k not in MODIFIER_OBJECTS):
+        raise ValueError(f'Invalid modifier settings in step {ident}')
+
+
 def _validate_object_step(step,ident):
     op=step.get('operator');args=step.get('args')
     if op not in OBJECT_OPS or not isinstance(args,dict) or set(args)!=OBJECT_OPS[op]:
         raise ValueError(f'Unsupported Object Mode operation in step {ident}')
     if step.get('select')!='none' or not isinstance(step.get('object'),str) or not step['object']:
         raise ValueError(f'Object Mode step {ident} needs its object and no mesh selection')
+    if op.startswith('object.modifier_'):
+        _validate_modifier(args,ident);return
+    if op=='object.duplicate':
+        if (not isinstance(args['source'],str) or not args['source'] or type(args['linked']) is not bool
+                or not _vector3(args['value']) or args['orient'] not in ('GLOBAL','LOCAL')):
+            raise ValueError(f'Invalid copy in step {ident}')
+        return
+    if op=='object.join':
+        if not isinstance(args['parts'],list) or not args['parts'] or not all(isinstance(x,str) and x for x in args['parts']):
+            raise ValueError(f'Invalid join in step {ident}')
+        return
     if op!='object.transform_apply' and (not _vector3(args['location']) or ('rotation' in args and not _vector3(args['rotation']))):
         raise ValueError(f'Invalid placement in step {ident}')
     if op=='object.part_add' and (args['kind'] not in ('plane','cube') or not _finite(args['size']) or not 0<args['size']<=10000):
@@ -186,7 +243,7 @@ def _validate_object_step(step,ident):
 LEGACY_REQUIRED={'mesh.extrude_region_move':{'distance'},'mesh.bevel':{'offset'},'mesh.inset':{'thickness'},
                  'transform.translate':{'value'},'transform.rotate':{'angle'},'transform.resize':{'value'},'mesh.duplicate_move':{'value'},
                  'mesh.subdivide':set(),'mesh.intersect_boolean':{'cutter_center','cutter_size','operation'},
-                 'mesh.loopcut_slide':{'axis','factor'}}
+                 'mesh.loopcut_slide':{'factor'}}
 
 
 def is_legacy_step(step):
@@ -198,6 +255,7 @@ def is_legacy_step(step):
 
 def _validate_legacy_args(operator,args,ident):
     for key,v in args.items():
+        if key=='edge_index':continue        # checked below
         if isinstance(v,(list,tuple)):
             if len(v)!=3 or any(not _finite(n) or abs(n)>10000 for n in v):
                 raise ValueError(f'Invalid vector for {key}')
@@ -209,8 +267,12 @@ def _validate_legacy_args(operator,args,ident):
     required={'mesh.extrude_region_move':{'distance'},'mesh.bevel':{'offset'},'mesh.inset':{'thickness'},
               'transform.translate':{'value'},'transform.rotate':{'angle'},'transform.resize':{'value'},'mesh.duplicate_move':{'value'},
               'mesh.subdivide':set(),'mesh.intersect_boolean':{'cutter_center','cutter_size','operation'},
-              'mesh.loopcut_slide':{'axis','factor'}}[operator]
+              'mesh.loopcut_slide':{'factor'}}[operator]
     if not required.issubset(args):raise ValueError('Missing required parameters in '+ident)
+    if operator=='mesh.loopcut_slide':
+        if ('axis' in args)==('edge_index' in args):raise ValueError('Loop cut needs its axis or its edge in '+ident)
+        if 'edge_index' in args and (type(args['edge_index']) is not int or not 0<=args['edge_index']<=200000):
+            raise ValueError('Invalid loop cut edge in '+ident)
     for key,v in args.items():
         if key in ('value','cutter_center','cutter_size','direction') and (not isinstance(v,(list,tuple)) or len(v)!=3):
             raise ValueError('Expected a 3D vector')
@@ -220,8 +282,8 @@ def _validate_legacy_args(operator,args,ident):
         raise ValueError('Boolean cutter must have positive bounded dimensions')
     if 'segments' in args and (type(args['segments']) is not int or not 1<=args['segments']<=16):
         raise ValueError('Bevel segments must be 1–16')
-    if 'number_cuts' in args and (type(args['number_cuts']) is not int or not 1<=args['number_cuts']<=4):
-        raise ValueError('Subdivide cuts must be 1–4')
+    if 'number_cuts' in args and (type(args['number_cuts']) is not int or not 1<=args['number_cuts']<=(32 if 'edge_index' in args else 4)):
+        raise ValueError('Too many cuts')
     if operator=='mesh.loopcut_slide' and not -1<=args['factor']<=1:
         raise ValueError('Loop cut slide factor must be -1..1')
     if operator in ('mesh.bevel','mesh.inset') and args[next(iter(required))]<=0:

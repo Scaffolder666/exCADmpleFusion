@@ -2378,7 +2378,36 @@ def _object_check(spec):
         return src is not None and active.data==src.data and active.data.users>=spec['users']
     if spec['type']=='obj_at':           # this part where it goes (typed Location / Rotation / Size)
         return _same_place(item,spec['place'])
+    if spec['type']=='mod_on':           # a modifier on this part with the taught settings
+        return _same_place(item,spec['place']) and any(_modifier_matches(m,spec) for m in active.modifiers)
+    if spec['type']=='mod_applied':      # applied: the modifier is gone, its result is the mesh
+        return all(m.name!=spec['name_hint'] for m in active.modifiers) and _same_place(item,spec['place'])
     return False
+
+
+def _modifier_matches(mod,spec):
+    """Read-only: the learner's modifier has the type and every taught setting
+    (numbers within a small tolerance; another part by where it is)."""
+    if spec.get('modifier') and mod.type!=spec['modifier']:return False
+    for key,want in (spec.get('settings') or {}).items():
+        have=getattr(mod,key,None)
+        if isinstance(want,dict):
+            place=(spec.get('parts') or {}).get(want['part'])
+            item=next((it for it in _scene_parts() if it[0]==have),None)
+            if have is None or (place is not None and (item is None or not _same_place(item,place))):return False
+            continue
+        if isinstance(want,(bool,str)):
+            if have!=want:return False
+            continue
+        try:
+            got=list(have) if isinstance(want,list) else [have];want=want if isinstance(want,list) else [want]
+            if len(got)!=len(want):return False
+            for g,w in zip(got,want):
+                if isinstance(w,bool):
+                    if bool(g)!=w:return False
+                elif abs(float(g)-float(w))>1e-3*max(1.,abs(float(w))):return False
+        except (TypeError,ValueError):return False
+    return True
 
 
 def _step_label(index):
@@ -3113,8 +3142,11 @@ def _draw_3d():
             _draw_shaded(mesh,theme['solid'],theme['light'])     # keep the nearest teacher surface only
             gpu.state.color_mask_set(True,True,True,True)
             gpu.state.depth_mask_set(False)
-            _draw_shaded(mesh,TEACHER_SOLID,theme['light'],_trace_alpha())  # keep the teacher's lavender model visible
-            for given in _given_meshes(p):_draw_shaded(given,TEACHER_SOLID,theme['light'],_trace_alpha())
+            project=bool(S['lesson'].get('project'))
+            _draw_shaded(mesh,TEACHER_NOW if project else TEACHER_SOLID,theme['light'],_trace_alpha())  # keep the teacher's model visible
+            if project:_draw_references(p,theme)
+            else:
+                for given in _given_meshes(p):_draw_shaded(given,TEACHER_SOLID,theme['light'],_trace_alpha())
             if S.get('overview_active') and S.get('orientation_triangles'):
                 _batch('TRIS',S['orientation_triangles'],GEOMETRY_FOCUS_FILL)
                 _batch('LINES',S.get('orientation_edges') or (),GEOMETRY_FOCUS_EDGE)
@@ -3170,6 +3202,73 @@ def _given_meshes(p):
             _GIVEN_CACHE[key]={'tris':tris,'normals':normals}
         out.append(_GIVEN_CACHE[key])
     return out
+_REFERENCE_CACHE={}
+TEACHER_NOW=(1.,.36,1.)          # the part being taught now: bright magenta (user-approved 2026-12-18)
+REFERENCE_FILL=(.32,.36,.48)      # the teacher's finished parts: a faint see-through fill ...
+REFERENCE_ALPHA=(.14,.05)         # (near the part being taught, far from it)
+REFERENCE_EDGE=((.80,.88,1.,.95),(.80,.88,1.,.30))   # ... and their real edges as lines
+
+
+def _part_references(p):
+    """The teacher's finished parts before this step (user decision 2026-12-18):
+    each part's latest shape so far, drawn as lines and a faint fill, never added
+    to the learner's scene. The part being taught now is not among them."""
+    import numpy as np
+    lesson=S['lesson'];steps=lesson['steps']
+    overview=bool(S.get('overview_active'))
+    upto=len(steps) if overview else p['index']
+    now=None if overview else steps[p['index']].get('object')
+    last={}
+    for i in range(upto):
+        name=steps[i].get('object')
+        if name is not None and name!=now and steps[i].get('frames'):last[name]=i
+    out=[]
+    for name,i in last.items():
+        key=(id(lesson),i)
+        if key not in _REFERENCE_CACHE:
+            frame=steps[i]['frames'][-1]
+            frame=frame.get('shown') or frame       # as Blender shows it, with live modifiers
+            vs=np.array(frame['vertices'],dtype=np.float32)
+            tris=vs[np.array(frame.get('triangles') or [t for f in frame['faces'] for t in _fan(f)],dtype=np.int64).reshape(-1)]
+            tri=tris.reshape(-1,3,3)
+            normals=np.cross(tri[:,1]-tri[:,0],tri[:,2]-tri[:,0])
+            normals/=np.maximum(np.linalg.norm(normals,axis=1,keepdims=True),1e-12)
+            if len(_REFERENCE_CACHE)>512:_REFERENCE_CACHE.clear()
+            _REFERENCE_CACHE[key]={'tris':tris,'normals':normals,'edges':engine.feature_edges(frame),
+                                   'center':vs.mean(axis=0) if len(vs) else np.zeros(3,dtype=np.float32)}
+        out.append(_REFERENCE_CACHE[key])
+    return out
+
+
+def _fan(face):
+    return [[face[0],face[j],face[j+1]] for j in range(1,len(face)-1)]
+
+
+def _near(center,p):
+    """Parts close to the one being taught stay clear; the rest fade."""
+    if S.get('overview_active'):return True
+    frame=getattr(TEACHER,'frame',None)
+    if not frame or not frame.get('vertices'):return True
+    here=[sum(v[i] for v in frame['vertices'])/len(frame['vertices']) for i in range(3)]
+    bounds=getattr(TEACHER,'lesson_bounds',None)
+    span=max(bounds[1][i]-bounds[0][i] for i in range(3)) if bounds else 4.
+    return sum((float(center[i])-here[i])**2 for i in range(3))**.5<.3*span
+
+
+def _draw_references(p,theme):
+    import numpy as np
+    shader=_shader()
+    offset=tuple(TEACHER.offset) if TEACHER.scene is not None else (0.,0.,0.)
+    for ref in _part_references(p):
+        k=0 if _near(ref['center'],p) else 1
+        _draw_shaded(ref,REFERENCE_FILL,theme['light'],REFERENCE_ALPHA[k])
+        if not ref['edges']:continue
+        if ref.get('line_offset')!=offset:     # built once; thousands of lines per part
+            pts=np.array(ref['edges'],dtype=np.float32)+np.array(offset,dtype=np.float32)
+            ref['lines']=batch_for_shader(shader,'LINES',{'pos':pts});ref['line_offset']=offset
+        shader.bind();shader.uniform_float('color',REFERENCE_EDGE[k]);ref['lines'].draw(shader)
+
+
 _GHOST_CACHE={}
 FOCUS_YELLOW=(1.,.78,.05,1.)
 FOCUS_ARROW=(1.,.78,.05,1.)
@@ -3288,7 +3387,10 @@ def _teacher_mesh(frame):
     if _MESH_CACHE.get('key')!=key:
         import numpy as np
         solid,selected,edges=engine.triangles(frame)
-        tris=np.array(solid+selected,dtype=np.float32).reshape(-1,3)
+        # With live modifiers the teacher's part is drawn as Blender shows it
+        # (all Array copies, both Mirror halves); Edit Mode lines stay the mesh's.
+        shape=engine.triangles(frame['shown'])[0] if frame.get('shown') else solid+selected
+        tris=np.array(shape,dtype=np.float32).reshape(-1,3)
         tri=tris.reshape(-1,3,3)
         normals=np.cross(tri[:,1]-tri[:,0],tri[:,2]-tri[:,0])
         normals/=np.maximum(np.linalg.norm(normals,axis=1,keepdims=True),1e-12)

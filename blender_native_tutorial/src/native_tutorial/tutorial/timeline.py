@@ -119,6 +119,35 @@ def triangles(frame):
     return regular,highlighted,[point for a,b in sorted(edges) for point in (vertices[a],vertices[b])]
 
 
+FEATURE_ANGLE=20.   # degrees: smooth runs such as a cylinder's sides draw no lines
+
+
+def feature_edges(frame,angle=FEATURE_ANGLE):
+    """The edges that shape a part: open edges and edges where the faces meet
+    at more than `angle` degrees. The many edges along a smooth surface are
+    left out so a finished part reads as its shape, not a mesh."""
+    import math
+    import numpy as np
+    verts=np.array(frame['vertices'],dtype=np.float64)
+    faces=frame['faces']
+    normals=[]
+    for face in faces:
+        pts=verts[face]
+        n=np.cross(pts-pts.mean(axis=0),np.roll(pts,-1,axis=0)-pts.mean(axis=0)).sum(axis=0)
+        length=np.linalg.norm(n)
+        normals.append(n/length if length>1e-12 else n)
+    seen={}
+    for f,face in enumerate(faces):
+        for a,b in zip(face,face[1:]+face[:1]):
+            if a!=b:seen.setdefault((min(a,b),max(a,b)),[]).append(f)
+    limit=math.cos(math.radians(angle))
+    out=[]
+    for (a,b),fs in seen.items():
+        if len(fs)!=2 or float(np.dot(normals[fs[0]],normals[fs[1]]))<limit:
+            out.extend((frame['vertices'][a],frame['vertices'][b]))
+    return out
+
+
 def narration(step,stage):
     """Single source of truth for teacher speech and the persistent transcript."""
     tool=step.get('tool') or 'Native Blender operation'

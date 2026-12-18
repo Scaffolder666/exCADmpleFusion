@@ -201,6 +201,34 @@ def object_actions(step,mm=None):
                  'say':f'I press Ctrl+A and apply the {what.lower()}, so the shape keeps its size and its numbers read 1 again.',
                  'again':f'Ctrl+A, {what}.','you':f'Press Ctrl+A and choose {what}',
                  'check':at}]
+    if op.startswith('object.modifier_'):
+        return _modifier_actions(step,a,mine,places,mm)
+    if op=='object.duplicate':
+        src=places.get(a['source'])
+        if src is None:return []
+        key,name=('Alt+D','Duplicate Linked') if a['linked'] else ('Shift+D','Duplicate')
+        typed=_typed_transform({'transform':'translate','value':a['value']},mm)
+        local=a['orient']=='LOCAL'
+        axes=typed.split(' ')[0] if typed[:1] in 'XYZ' else ''
+        keys=(f'{axes} {axes} ' if local and axes else (f'{axes} ' if axes else ''))+typed[len(axes):].strip()
+        why=('Alt+D makes a linked copy: it shares the same mesh, so a later change to one changes them all.'
+             if a['linked'] else 'Shift+D makes a separate copy we can change on its own.')
+        along=(f' Pressing {axes} twice moves it along the part\'s own {axes} axis, not the scene\'s.' if local and axes else '')
+        return [{'key':'pick','keycap':'','label':'Click the part to copy','anchor':None,
+                 'say':'I click the part to copy.','again':'Click the part to copy.','you':'Click the part to copy',
+                 'check':{'type':'obj_pick','place':src}},
+                {'key':'copy_move','keycap':key,'label':f'{name} ({key})  ▸  type {keys}  ▸  Enter','anchor':None,
+                 'say':f'{why} I press {key}, then type {keys} and press Enter.{along}',
+                 'again':f'{key}, {keys}, Enter.','you':f'Press {key}, type {keys}, then Enter',
+                 'check':at}]
+    if op=='object.join':
+        names=[(places.get(i) or {}).get('part') or 'the other parts' for i in a['parts']]
+        return [{'key':'join','keycap':'Ctrl+J','label':'Shift-click the parts, this one last  ▸  Ctrl+J','anchor':None,
+                 'say':('Now the pieces become one part. I click the pieces, Shift-click this part last so it is the active one, '
+                        'and press Ctrl+J to join them.'),
+                 'again':'Select the pieces, this part last, Ctrl+J.',
+                 'you':'Select the pieces, Shift-click this part last, then press Ctrl+J',
+                 'check':at}]
     if op=='object.place':
         fields=[('Rotation',_deg(a['rotation']))]
         return [{'key':'turn_part','keycap':'N','fields':fields,'label':'Sidebar (N)  ▸  Item  ▸  Rotation '+_deg(a['rotation']),'anchor':None,
@@ -228,6 +256,86 @@ def object_actions(step,mm=None):
                  'you':'In the sidebar, Item tab, type '+_fields_text(fields,mm).replace('  ·  ',', '),
                  'check':at}]
     return []
+
+
+# Modifiers (2026-12-18): what each one is for, said the first time it is added.
+MODIFIER_INFO={
+    'MIRROR':('Mirror','Generate','Mirror builds the other half for us: we model one side and Blender keeps the other side the same.'),
+    'ARRAY':('Array','Generate','Array repeats the part: we model one and Blender lines up the copies. Change the one and every copy follows.'),
+    'BEVEL':('Bevel','Generate','The Bevel modifier rounds the sharp edges, the way a real cast or machined part has no knife-sharp corners.'),
+    'SOLIDIFY':('Solidify','Generate','Solidify gives a thin surface a wall thickness, like sheet metal.'),
+    'SUBSURF':('Subdivision Surface','Generate','Subdivision Surface smooths the shape by splitting every face; the few points we placed still steer it.'),
+    'BOOLEAN':('Boolean','Generate','Boolean cuts one part with another: the other part is the tool, like a drill or a mould.'),
+    'SCREW':('Screw','Generate','Screw spins the profile around an axis, like a lathe turning a part.'),
+    'WELD':('Weld','Generate','Weld joins points that sit on top of each other.'),
+    'TRIANGULATE':('Triangulate','Generate','Triangulate splits every face into triangles.'),
+}
+SETTING_NAMES={'use_axis':'Axis','use_bisect_axis':'Bisect','use_bisect_flip_axis':'Flip','mirror_object':'Mirror Object',
+               'use_clip':'Clipping','use_mirror_merge':'Merge','merge_threshold':'Merge Distance','count':'Count',
+               'use_relative_offset':'Relative Offset','relative_offset_displace':'Relative Offset Factor',
+               'use_constant_offset':'Constant Offset','constant_offset_displace':'Constant Offset Distance',
+               'use_object_offset':'Object Offset','offset_object':'Offset Object','use_merge_vertices':'Merge',
+               'fit_type':'Fit Type','fit_length':'Length','width':'Amount','segments':'Segments','limit_method':'Limit Method',
+               'angle_limit':'Angle','affect':'Affect','profile':'Shape','offset_type':'Width Type','harden_normals':'Harden Normals',
+               'thickness':'Thickness','offset':'Offset','use_even_offset':'Even Thickness','use_rim':'Fill Rim',
+               'levels':'Levels Viewport','render_levels':'Render','subdivision_type':'Type','operation':'Operation',
+               'object':'Object','solver':'Solver','angle':'Angle','screw_offset':'Screw','steps':'Steps Viewport',
+               'render_steps':'Render','axis':'Axis','iterations':'Iterations'}
+SETTING_LENGTHS={'merge_threshold','constant_offset_displace','fit_length','width','thickness','screw_offset'}
+SETTING_ANGLES={'angle_limit','angle'}
+
+
+def _setting_text(key,v,places,mm):
+    import math
+    if isinstance(v,dict):
+        part=(places.get(v['part']) or {}).get('part') or 'the other part'
+        return part
+    if key in ('use_axis','use_bisect_axis','use_bisect_flip_axis') and isinstance(v,list):
+        on=''.join(a for a,b in zip('XYZ',v) if b)
+        return on or 'none'
+    if isinstance(v,bool):return 'on' if v else 'off'
+    if isinstance(v,str):return v.replace('_',' ').title()
+    if key in SETTING_ANGLES:return format(math.degrees(float(v)),'.4g')+'°'
+    if key in SETTING_LENGTHS:return _lenvec(v,mm) if isinstance(v,list) else _len(v,mm)
+    if isinstance(v,list):return _vec(v)
+    return str(int(v)) if float(v).is_integer() else _num(v)
+
+
+def _modifier_fields(settings,places,mm):
+    return [(SETTING_NAMES.get(k,k.replace('_',' ').title()),_setting_text(k,v,places,mm)) for k,v in settings.items()]
+
+
+def _modifier_actions(step,a,mine,places,mm):
+    """Properties ▸ Modifiers: add one, type its settings, or apply it.
+    Checked read-only on the learner's active part."""
+    op=step['operator'];settings=a.get('settings') or {}
+    check={'type':'mod_on','place':mine,'name_hint':a['name'],'settings':settings,
+           'parts':{k:v for k,v in places.items()}}
+    fields=_modifier_fields(settings,places,mm);text=_fields_text(fields,mm)
+    if op=='object.modifier_apply':
+        return [{'key':'mod_apply','keycap':'Ctrl+A','label':'Modifier panel  ▸  ⌄  ▸  Apply','anchor':None,
+                 'say':('Now I apply the modifier: its result becomes the real mesh, so I can edit the copies one by one. '
+                        'In its panel I open the small arrow menu and choose Apply.'),
+                 'again':'Modifier menu, Apply.','you':'In the modifier panel open the ⌄ menu and choose Apply',
+                 'check':{'type':'mod_applied','place':mine,'name_hint':a['name']}}]
+    out=[]
+    if op=='object.modifier_add':
+        name,group,why=MODIFIER_INFO.get(a['type'],(a['type'].title(),'Generate',''))
+        out.append({'key':'mod_add','keycap':'','label':f'Properties  ▸  Modifiers (wrench)  ▸  Add Modifier  ▸  {group}  ▸  {name}',
+                    'anchor':None,
+                    'say':(why+' Modifiers live in the Properties editor on the right, under the blue wrench. '
+                           f'I click Add Modifier, then {group}, then {name}.').strip(),
+                    'again':f'Wrench tab, Add Modifier, {group}, {name}.',
+                    'you':f'In Properties open the wrench tab, then Add Modifier ▸ {group} ▸ {name}',
+                    'check':dict(check,type='mod_on',modifier=a['type'],settings={})})
+        check['modifier']=a['type']
+    if fields:
+        out.append({'key':'mod_set','keycap':'','fields':fields,'label':'Modifier panel  ▸  '+text,'anchor':None,
+                    'say':'In the modifier panel I set '+text.replace('  ·  ',', ')+'. The part updates as I type, and nothing is final yet.',
+                    'again':'In the modifier panel: '+text.replace('  ·  ',', ')+'.',
+                    'you':'In the modifier panel set '+text.replace('  ·  ',', '),
+                    'check':check})
+    return out
 
 
 def sub_actions(step,mm=None):
