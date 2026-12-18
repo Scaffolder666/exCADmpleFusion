@@ -412,10 +412,31 @@ def _facing(normal):
     for axis, (plus, minus) in ((2, ("top", "bottom")), (1, ("back", "front")), (0, ("right", "left"))):
         if abs(normal[axis]) > 0.9:
             return plus if normal[axis] > 0 else minus
-    return None
+    # a tilted face: name the two directions it leans toward, e.g. "top-left slanted"
+    lean = [(plus if normal[axis] > 0 else minus) for axis, (plus, minus) in
+            ((2, ("top", "bottom")), (1, ("back", "front")), (0, ("right", "left"))) if abs(normal[axis]) > 0.35]
+    return "-".join(lean) + " slanted" if len(lean) == 2 else None
 
 
 SIDES = (("left", "right"), ("front", "back"), ("bottom", "top"))   # -X/+X, -Y/+Y, -Z/+Z
+
+
+def _no_change(step):
+    """A Move, Scale or Rotate the author confirmed without changing anything
+    (scale 1, move 0): nothing to teach."""
+    op = step.get("op")
+    if step.get("macros") or op not in ("transform.resize", "transform.translate", "transform.rotate"):
+        return False
+    value = (step.get("props") or {}).get("value")      # missing = the operator default
+    if value is None:
+        return True
+    if op == "transform.resize":
+        return all(abs(v - 1) < 1e-6 for v in value)
+    if op == "transform.translate":
+        return all(abs(v) < 1e-7 for v in value)
+    if op == "transform.rotate":
+        return abs(value) < 1e-7
+    return False
 
 
 def _side(selected, normal=None):
@@ -730,6 +751,7 @@ def export_player(destination):
         inherited = {m.name: m for m in source.modifiers} if source is not None and source is not obj else {}
         if history and start and start.get("t") and not history[0].get("op", "").startswith("mesh.primitive_"):
             history = [{"op": "start", "after": start}] + history
+        history = [step for step in history if not _no_change(step)]
         mode = "OBJECT"
         for number, step in enumerate(history):
             ordinal += 1

@@ -401,8 +401,10 @@ function graphModel(){
   const parts=[],by={},nd=o=>Object.assign({kids:[]},o);
   chs.forEach((c,k)=>{const p=partOf(c.title);let q=by[p.name];if(!q){q=by[p.name]={name:p.name,secs:[]};parts.push(q)}
     secs.forEach((x,g)=>{if(x.ch===k)q.secs.push(g)})});
-  const anyMod=secs.some((x,g)=>isMod(g));
+  const anyMod=secs.some((x,g)=>isMod(g)),fold=parts.length>8;
   parts.forEach(q=>{
+    if(fold&&!q.secs.includes(secSel)){const ops=[...new Set(q.secs.filter(isMod).map(g=>String(M.operations[secs[g].start].operator).replace(/^Blender /,'')))];
+      q.top=nd({type:'part',label:q.name,sub:ops.length?ops.join(' · '):q.secs.length+(q.secs.length>1?' sections':' section'),gs:q.secs,end:secs[q.secs.at(-1)].end});return}
     if(!anyMod){q.top=nd({type:'part',label:q.name,sub:q.secs.length+(q.secs.length>1?' sections':' section'),gs:q.secs,end:secs[q.secs.at(-1)].end,
       kids:q.secs.length>1?q.secs.map(g=>nd({type:'step',label:secs[g].title,gs:[g],end:secs[g].end})):[]});return}
     const base=q.secs.filter(g=>!isMod(g)),mods=q.secs.filter(isMod),last=base.length?base.at(-1):q.secs[0];
@@ -417,19 +419,31 @@ function graphModel(){
   parts.forEach(q=>walk(q.top,n=>{const t=n.ref&&by[n.ref];if(t&&t!==q&&!used.has(t.name)){n.kids.push(t.top);used.add(t.name)}}));
   return nd({type:'root',label:M.title||'Model',sub:parts.length+(parts.length>1?' parts':' part'),gs:[],end:M.operations.length-1,
     kids:parts.filter(q=>!used.has(q.name)).map(q=>q.top)})}
-function layoutGraph(root){const size={root:[190,64],part:[170,66],op:[132,58],step:[150,44]},GX=22,GY=58;let nodes=[],edges=[];
+function layoutGraph(root,panel=300){const size={root:[190,64],part:[170,66],op:[132,58],step:[150,44]},GX=22,GY=58;let nodes=[],edges=[];
   const width=n=>{n.w=size[n.type][0];n.h=size[n.type][1];const kw=n.kids.reduce((a,k)=>a+width(k),0)+GX*Math.max(0,n.kids.length-1);return n.span=Math.max(n.w,kw)};
   const place=(n,left,y)=>{n.x=left+n.span/2;n.y=y;nodes.push(n);let x=left+(n.span-(n.kids.reduce((a,k)=>a+k.span,0)+GX*Math.max(0,n.kids.length-1)))/2;
     n.kids.forEach(k=>{place(k,x,y+n.h+GY);edges.push([n,k]);x+=k.span+GX})};
-  width(root);place(root,0,0);return {nodes,edges,W:root.span,H:Math.max(...nodes.map(n=>n.y+n.h))}}
+  width(root);
+  const kids=root.kids,tall=n=>n.h+(n.kids.length?GY+Math.max(...n.kids.map(tall)):0);
+  if(kids.length<=8){place(root,0,0);return {nodes,edges,W:root.span,H:Math.max(...nodes.map(n=>n.y+n.h))}}
+  // Many parts: rows of parts under one bus line, shaped to the panel
+  const rowsFor=wt=>{const rows=[[]];let w=0;kids.forEach(k=>{if(rows.at(-1).length&&w+GX+k.span>wt){rows.push([]);w=0}w+=(rows.at(-1).length?GX:0)+k.span;rows.at(-1).push(k)});return rows},
+    dims=rows=>{const W=Math.max(root.w,...rows.map(r=>r.reduce((a,k)=>a+k.span,0)+GX*(r.length-1))),H=root.h+rows.reduce((a,r)=>a+GY+Math.max(...r.map(tall)),0);return [W,H]};
+  // as many parts per row as stay readable (zoom ≥ 0.7) in this panel
+  const r=rowsFor(Math.max(...kids.map(k=>k.span),panel/0.7-28)),[bW,bH]=dims(r),best={r,W:bW,H:bH};
+  const L=-14;root.x=best.W/2;root.y=0;nodes.push(root);let y=root.h+GY;
+  best.r.forEach(r=>{const bus=y-GY/2;let x=(best.W-(r.reduce((a,k)=>a+k.span,0)+GX*(r.length-1)))/2;
+    r.forEach(k=>{place(k,x,y);edges.push([root,k,`M${root.x} ${root.h}V${root.h+GY/2-6}H${L}V${bus}H${k.x}V${y}`]);x+=k.span+GX});
+    y+=GY+Math.max(...r.map(tall))});
+  return {nodes,edges,W:best.W,H:y-GY,wide:true}}
 function hex(w,h){const c=h/2;return `M${-w/2+c*.55} ${-h/2}H${w/2-c*.55}L${w/2} 0L${w/2-c*.55} ${h/2}H${-w/2+c*.55}L${-w/2} 0Z`}
-function renderGraph(){const G=layoutGraph(graphModel()),box=$('tree'),bw=box.clientWidth||300,bh=box.clientHeight||300;
-  const fitv=()=>{const k=Math.min(1,(bw-24)/G.W,(bh-24)/G.H);return {k,x:(bw-G.W*k)/2,y:12}};
+function renderGraph(){const box=$('tree'),bw=box.clientWidth||300,bh=box.clientHeight||300,G=layoutGraph(graphModel(),bw-24);
+  const fitv=()=>{const k=Math.min(1,(bw-24)/(G.W+28),G.wide?1:(bh-24)/G.H);return {k,x:(bw-G.W*k)/2+(G.wide?7*k:0),y:12}};
   const on=G.nodes.filter(n=>n.gs.includes(secSel)).pop();
-  if(!gview||gview.id!==M.id){gview={id:M.id,...fitv()};if(on&&gview.k<.6){gview.k=.75;gview.x=bw/2-on.x*.75;gview.y=bh/3-on.y*.75}}
+  if(!gview||gview.id!==M.id){gview={id:M.id,...fitv()};if(G.wide&&on)gview.y=Math.min(12,bh/3-on.y*gview.k);else if(on&&gview.k<.6){gview.k=.75;gview.x=bw/2-on.x*.75;gview.y=bh/3-on.y*.75}}
   else if(on){const sx=on.x*gview.k+gview.x,sy=on.y*gview.k+gview.y;if(sx<0||sx>bw||sy<0||sy>bh){gview.x=bw/2-on.x*gview.k;gview.y=bh/3-on.y*gview.k}}
   let e='',n='';
-  G.edges.forEach(([a,b])=>{const y1=a.y+a.h,y2=b.y,m=(y1+y2)/2;e+=`<path d="M${a.x} ${y1}C${a.x} ${m},${b.x} ${m},${b.x} ${y2}" fill="none" stroke="#9aa0b2" stroke-width="1.2"/>`});
+  G.edges.forEach(([a,b,bus])=>{const y1=a.y+a.h,y2=b.y,m=(y1+y2)/2;e+=`<path d="${bus||`M${a.x} ${y1}C${a.x} ${m},${b.x} ${m},${b.x} ${y2}`}" fill="none" stroke="#9aa0b2" stroke-width="1.2"/>`});
   G.nodes.forEach((d,i)=>{const sel=d===on,cy=d.y+d.h/2,stroke=sel?'var(--blue)':'#8b90a3',sw=sel?3:1.2;
     let body='';
     if(d.type==='op')body=`<path d="${hex(d.w,d.h)}" transform="translate(${d.x} ${cy})" fill="${OPC[d.label]||'#eceef3'}" stroke="${stroke}" stroke-width="${sw}"/>
