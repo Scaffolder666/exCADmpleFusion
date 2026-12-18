@@ -28,7 +28,7 @@ ALLOWED = {
     # cut as native Subdivide on the ring, then slides the new loop with Move.
     # Recorded lessons: 'edge_index' is the edge the author pointed at (the ring
     # is found from it, as Ctrl+R does) instead of an axis.
-    'mesh.loopcut_slide': {'number_cuts','axis','factor','edge_index'},
+    'mesh.loopcut_slide': {'number_cuts','axis','factor','edge_index','edge_center'},
 }
 
 
@@ -48,12 +48,14 @@ def valid_selector(select):
     """A named selector, or {'edges_on': [[p0, p1], ...]}: the mesh edges lying
     on these exact segments (computed from the source B-rep), or
     {'indices': [...], 'mode': 'FACE'}: exactly the elements a recorded
-    author selected (recorded lessons, 2026-12-18)."""
+    author selected (recorded lessons, 2026-12-18), with the selection's
+    scene-space centre when one element was picked."""
     if isinstance(select,str):return select in SELECTORS
-    if isinstance(select,dict) and set(select)=={'indices','mode'}:
-        ids=select['indices']
+    if isinstance(select,dict) and {'indices','mode'}<=set(select)<={'indices','mode','center'}:
+        ids=select['indices'];c=select.get('center',[0,0,0])
         return (select['mode'] in INDEX_MODES and isinstance(ids,list) and 1<=len(ids)<=20000
-                and all(type(i) is int and 0<=i<200000 for i in ids))
+                and all(type(i) is int and 0<=i<200000 for i in ids)
+                and isinstance(c,list) and len(c)==3 and all(_finite(n) and abs(n)<=10000 for n in c))
     if not isinstance(select,dict) or set(select)!={'edges_on'}:return False
     segs=select['edges_on']
     return (isinstance(segs,list) and 1<=len(segs)<=200 and all(
@@ -143,7 +145,7 @@ OBJECT_OPS={'object.part_add':{'kind','size','location'},
             # Add a mesh shape (Shift+A) with its panel settings; Move, Rotate or
             # Scale the whole part with typed values; Apply its scale (Ctrl+A).
             'object.primitive_add':{'kind','params','location','rotation'},
-            'object.transform':{'transform','value','orient_axis','location'},
+            'object.transform':{'transform','value','orient_axis','location','orient'},
             'object.transform_apply':{'scale','rotation','location'},
             # Modifiers (2026-12-18): Properties ▸ Modifiers ▸ Add Modifier, its
             # settings typed in the panel, and Apply when the author applied it.
@@ -200,9 +202,13 @@ def _validate_modifier(args,ident):
         raise ValueError(f'Invalid modifier settings in step {ident}')
 
 
+OBJECT_OPTIONAL={'object.transform':{'orient'}}     # G Z Z: the part's own axis
+
+
 def _validate_object_step(step,ident):
     op=step.get('operator');args=step.get('args')
-    if op not in OBJECT_OPS or not isinstance(args,dict) or set(args)!=OBJECT_OPS[op]:
+    if (op not in OBJECT_OPS or not isinstance(args,dict)
+            or not OBJECT_OPS[op]-OBJECT_OPTIONAL.get(op,set())<=set(args)<=OBJECT_OPS[op]):
         raise ValueError(f'Unsupported Object Mode operation in step {ident}')
     if step.get('select')!='none' or not isinstance(step.get('object'),str) or not step['object']:
         raise ValueError(f'Object Mode step {ident} needs its object and no mesh selection')
@@ -229,7 +235,8 @@ def _validate_object_step(step,ident):
                 for v in params.values()):
             raise ValueError(f'Invalid new shape in step {ident}')
     if op=='object.transform':
-        if args['transform'] not in ('translate','rotate','resize') or args['orient_axis'] not in ('X','Y','Z'):
+        if (args['transform'] not in ('translate','rotate','resize') or args['orient_axis'] not in ('X','Y','Z')
+                or args.get('orient','GLOBAL') not in ('GLOBAL','LOCAL')):
             raise ValueError(f'Invalid transform in step {ident}')
         value=args['value']
         if not (_vector3(value) if args['transform']!='rotate' else _finite(value) and abs(value)<=100):
@@ -274,9 +281,9 @@ def _validate_legacy_args(operator,args,ident):
         if 'edge_index' in args and (type(args['edge_index']) is not int or not 0<=args['edge_index']<=200000):
             raise ValueError('Invalid loop cut edge in '+ident)
     for key,v in args.items():
-        if key in ('value','cutter_center','cutter_size','direction') and (not isinstance(v,(list,tuple)) or len(v)!=3):
+        if key in ('value','cutter_center','cutter_size','direction','edge_center') and (not isinstance(v,(list,tuple)) or len(v)!=3):
             raise ValueError('Expected a 3D vector')
-        if key not in ('value','cutter_center','cutter_size','direction','orient_axis','axis','operation') and not _finite(v):
+        if key not in ('value','cutter_center','cutter_size','direction','edge_center','orient_axis','axis','operation') and not _finite(v):
             raise ValueError('Expected a numeric parameter: '+key)
     if operator=='mesh.intersect_boolean' and (any(n<=0 or n>100 for n in args['cutter_size']) or any(abs(n)>100 for n in args['cutter_center'])):
         raise ValueError('Boolean cutter must have positive bounded dimensions')

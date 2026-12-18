@@ -191,8 +191,11 @@ def object_actions(step,mm=None):
         key,name,verb={'translate':('G','Move','move'),'rotate':('R','Rotate','turn'),
                        'resize':('S','Scale','scale')}[a['transform']]
         typed=_typed_transform(a,mm)
+        local=''
+        if a.get('orient')=='LOCAL' and typed[:1] in 'XYZ':     # the axis twice: the part's own axis
+            typed=typed[0]+' '+typed;local=f' Pressing {typed[0]} twice uses the part’s own {typed[0]} axis, not the world’s.'
         return [{'key':'obj_'+a['transform'],'keycap':key,'label':f'{name} ({key})  ▸  type {typed}  ▸  Enter','anchor':None,
-                 'say':f'With the part selected in Object Mode I press {key} to {verb} it, type {typed} and press Enter.',
+                 'say':f'With the part selected in Object Mode I press {key} to {verb} it, type {typed} and press Enter.{local}',
                  'again':f'{key}, {typed}, Enter.','you':f'Press {key}, type {typed}, then Enter',
                  'check':at}]
     if op=='object.transform_apply':

@@ -179,8 +179,9 @@ def do_obj(nt, step, need):
         pass                            # set in the same Add above
     elif need.startswith('obj_'):       # G / R / S, typed value, Enter
         kind = need[4:]
-        if kind == 'rotate':bpy.ops.transform.rotate(value=a['value'], orient_axis=a['orient_axis'], orient_type='GLOBAL')
-        else:getattr(bpy.ops.transform, kind)(value=a['value'], orient_type='GLOBAL')
+        o = a.get('orient', 'GLOBAL')     # G Z Z: the part's own axis
+        if kind == 'rotate':bpy.ops.transform.rotate(value=a['value'], orient_axis=a['orient_axis'], orient_type=o)
+        else:getattr(bpy.ops.transform, kind)(value=a['value'], orient_type=o)
     elif need.startswith('mod_'):        # Properties > Modifiers: Add Modifier, its panel's fields, Apply
         activate(find_part(nt, places[step['object']]))
         if need == 'mod_add':

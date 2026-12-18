@@ -146,6 +146,15 @@ def _select_indices(obj,selector):
     if any(i>=len(items) for i in selector['indices']):
         raise ValueError('Recorded selection does not fit this mesh')
     picked=[items[i] for i in selector['indices']]
+    if 'center' in selector and len(picked)==1:
+        # one element: if this numbering moved it (Blender numbers new loops its own way), take the
+        # element that sits where the author's did
+        mw=obj.matrix_world
+        def where(x):
+            return mw@(x.calc_center_median() if mode=='FACE' else (x.verts[0].co+x.verts[1].co)/2 if mode=='EDGE' else x.co)
+        want=Vector(selector['center'])
+        if (where(picked[0])-want).length>1e-3:
+            picked=[min(items,key=lambda x:(where(x)-want).length)]
     for x in picked:x.select_set(True)
     bm.select_flush_mode()
     bmesh.update_edit_mesh(obj.data,loop_triangles=False,destructive=False)
@@ -387,7 +396,12 @@ def _loop_cut_at(obj,bm,args,fraction):
     Subdivide; one cut then slides by the author's factor with Edge Slide."""
     bm.edges.ensure_lookup_table()
     if args['edge_index']>=len(bm.edges):raise ValueError('Recorded loop cut does not fit this mesh')
-    ring=edge_ring(bm,bm.edges[args['edge_index']])
+    edge=bm.edges[args['edge_index']]
+    if 'edge_center' in args:       # Blender's start cube numbers its edges unlike a new cube: find it by place
+        mw=obj.matrix_world;want=Vector(args['edge_center'])
+        mid=lambda e:mw@((e.verts[0].co+e.verts[1].co)/2)
+        if (mid(edge)-want).length>1e-3:edge=min(bm.edges,key=lambda e:(mid(e)-want).length)
+    ring=edge_ring(bm,edge)
     for group in (bm.verts,bm.edges,bm.faces):
         for x in group:x.select_set(False)
     for e in ring:e.select_set(True)
@@ -681,15 +695,15 @@ def _object_transform(obj,step):
         r=bpy.ops.object.transform_apply(location=a['location'],rotation=a['rotation'],scale=a['scale'])
         if 'FINISHED' not in r:raise RuntimeError('Apply failed')
         return obj,_held(obj,step)
-    kind=a['transform'];start=obj.matrix_world.copy();frames=[]
+    kind=a['transform'];start=obj.matrix_world.copy();frames=[];orient=a.get('orient','GLOBAL')
     for i in range(OBJECT_SAMPLES):
         f=i/(OBJECT_SAMPLES-1)
         obj.matrix_world=start
         bpy.context.view_layer.update()
         if f>0:
-            if kind=='translate':r=bpy.ops.transform.translate(value=tuple(float(v)*f for v in a['value']),orient_type='GLOBAL')
-            elif kind=='rotate':r=bpy.ops.transform.rotate(value=float(a['value'])*f,orient_axis=a['orient_axis'],orient_type='GLOBAL')
-            else:r=bpy.ops.transform.resize(value=tuple(1+(float(v)-1)*f for v in a['value']),orient_type='GLOBAL')
+            if kind=='translate':r=bpy.ops.transform.translate(value=tuple(float(v)*f for v in a['value']),orient_type=orient)
+            elif kind=='rotate':r=bpy.ops.transform.rotate(value=float(a['value'])*f,orient_axis=a['orient_axis'],orient_type=orient)
+            else:r=bpy.ops.transform.resize(value=tuple(1+(float(v)-1)*f for v in a['value']),orient_type=orient)
             if 'FINISHED' not in r:raise RuntimeError('Object '+kind+' failed')
         frame=_capture(obj,obj.location);frame['selected_faces']=[];frame['selected_edges']=[]
         frames.append(frame)

@@ -104,9 +104,19 @@ def _modifier_step(rec, base, ids, mods):
             raise Unsupported("Add Modifier without the modifier it added")
         mods[mod["name"]] = mod["type"]
         title = mod["type"].replace("SUBSURF", "Subdivision Surface").title()
-        return {**st, "operator": "object.modifier_add",
-                "args": {"type": mod["type"], "name": mod["name"], "settings": {}},
-                "title": "Add a %s modifier" % title, "tool": "Add Modifier"}
+        add = {**st, "operator": "object.modifier_add",
+               "args": {"type": mod["type"], "name": mod["name"], "settings": {}},
+               "title": "Add a %s modifier" % title, "tool": "Add Modifier"}
+        # fields already changed when the recorder first saw the modifier: taught as a
+        # second step, the way a learner fills the panel after adding it
+        default = MODIFIER_DEFAULTS.get(mod["type"]) or {}
+        changed = {k: v for k, v in (mod.get("settings") or {}).items() if k in default and v != default[k]}
+        settings = _modifier_settings(mod["type"], changed, ids) if changed else {}
+        if not settings:
+            return add
+        return [add, {**st, "id": st["id"] + "s", "operator": "object.modifier_set",
+                      "args": {"name": mod["name"], "settings": settings},
+                      "title": "Set the %s modifier" % mod["name"], "tool": "Modifier"}]
     if op == "modifier.settings":
         kind = mods.get(mod.get("name"))
         if kind is None:
@@ -124,6 +134,31 @@ def _modifier_step(rec, base, ids, mods):
         return {**st, "operator": "object.modifier_apply", "args": {"name": name},
                 "title": "Apply the %s modifier" % name, "tool": "Apply Modifier"}
     raise Unsupported(op)
+
+
+MODIFIER_DEFAULTS = {}     # type -> {field: Blender's default}; filled by write() inside Blender
+
+
+def _read_modifier_defaults():
+    import bpy
+    me = bpy.data.meshes.new("_excam_defaults")
+    ob = bpy.data.objects.new("_excam_defaults", me)
+    try:
+        for kind in MODIFIER_SETTINGS:
+            m = ob.modifiers.new("d", kind)
+            MODIFIER_DEFAULTS[kind] = {k: _plain(getattr(m, k)) for k in MODIFIER_SETTINGS[kind] if hasattr(m, k)}
+            ob.modifiers.remove(m)
+    finally:
+        bpy.data.objects.remove(ob)
+        bpy.data.meshes.remove(me)
+
+
+def _plain(v):
+    if hasattr(v, "name") and hasattr(v, "type"):
+        return v.name
+    if hasattr(v, "__len__") and not isinstance(v, str):
+        return [_plain(x) for x in v]
+    return round(v, 6) if isinstance(v, float) else v
 
 
 def _identity(m):
@@ -155,12 +190,22 @@ def _selector(rec, prev_edit):
         raise Unsupported("a mixed selection mode")
     before = rec.get("before") or {}
     mode = modes[0]
+    if before.get("all") and not before.get("faces") and mode != "VERT":
+        # every point picked but no faces among them (a ring, or the side edges of a tube):
+        # the edges themselves say what was picked
+        edges = (rec.get("before_indices") or {}).get("edges")
+        if edges:
+            return {"indices": [int(i) for i in edges], "mode": "EDGE"}
+        return "all_verts"
     if before.get("all"):
         return {"VERT": "all_verts", "EDGE": "all_edges", "FACE": "all_faces"}[mode]
     ids = (rec.get("before_indices") or {}).get({"VERT": "verts", "EDGE": "edges", "FACE": "faces"}[mode])
     if not ids:
         raise Unsupported("a selection without its element numbers")
-    return {"indices": [int(i) for i in ids], "mode": mode}
+    sel = {"indices": [int(i) for i in ids], "mode": mode}
+    if len(ids) == 1 and before.get("center"):
+        sel["center"] = before["center"]
+    return sel
 
 
 def _edit_step(rec, base):
@@ -202,8 +247,14 @@ def _edit_step(rec, base):
         if "edge_index" not in cut:
             raise Unsupported("a loop cut without its edge")
         n = int(cut.get("number_cuts", 1))
-        return {**base, "select": "keep", "operator": "mesh.loopcut_slide",
-                "args": {"edge_index": int(cut["edge_index"]), "number_cuts": n, "factor": _r(slide.get("value", 0.0))},
+        a = {"edge_index": int(cut["edge_index"]), "number_cuts": n, "factor": _r(slide.get("value", 0.0))}
+        mesh = rec.get("_mesh") or {}
+        v, e, k = mesh.get("v") or [], mesh.get("e") or [], a["edge_index"]
+        if 2 * k + 1 < len(e):      # where the edge is, in case the player's mesh numbers its edges another way
+            i, j = e[2 * k], e[2 * k + 1]
+            if 3 * max(i, j) + 2 < len(v):
+                a["edge_center"] = [_r((v[3 * i + c] + v[3 * j + c]) / 2) for c in range(3)]
+        return {**base, "select": "keep", "operator": "mesh.loopcut_slide", "args": a,
                 "title": "Loop cut (Ctrl+R)" if n == 1 else "Loop cut, %d cuts (Ctrl+R)" % n}
     if op == "mesh.extrude_region_shrink_fatten":
         # Alt+E ▸ Extrude Faces Along Normals: one flat face goes straight out along its normal
@@ -269,7 +320,8 @@ def _primitive(rec, ob_id, part, obj_loc):
 
 def _object_transform(rec, base):
     op, props = rec["op"], rec.get("props") or {}
-    _check_plain(props)
+    local = props.get("orient_type") == "LOCAL"      # G Z Z: along the part's own axis
+    _check_plain({k: v for k, v in props.items() if not (local and k == "orient_matrix")})
     kind = op.split(".")[1]
     if kind == "rotate":
         v, axis = _r(props.get("value", 0.0)), props.get("orient_axis", "Z")
@@ -277,8 +329,10 @@ def _object_transform(rec, base):
     else:
         v, axis = _r(props.get("value")), "Z"
         t = ("Move the %s (G)" if kind == "translate" else "Scale the %s (S)") % base["part"]
-    return {**base, "operator": "object.transform",
-            "args": {"transform": kind, "value": v, "orient_axis": axis, "location": [0.0, 0.0, 0.0]},
+    args = {"transform": kind, "value": v, "orient_axis": axis, "location": [0.0, 0.0, 0.0]}
+    if local:
+        args["orient"] = "LOCAL"
+    return {**base, "operator": "object.transform", "args": args,
             "select": "none", "mode": "OBJECT", "title": t}
 
 
@@ -321,7 +375,7 @@ def convert(data, give=(), start=()):
     by_part = {}
     for seq, rec in enumerate(data.get("steps", [])):
         by_part.setdefault(rec.get("object"), []).append(dict(rec, seq=seq))
-    out, report = {}, {}
+    out, report, part_mods = {}, {}, {}
     # every recorded object's id, taught or given, so a modifier can name another part
     ids = {name: part_id(list(by_part), name) for name in by_part}
     first = next(iter(by_part), None)
@@ -333,8 +387,11 @@ def convert(data, give=(), start=()):
         ob_id = ids[name]
         steps, prev_edit, mods = [], False, {}
         try:
+            last_mesh = (data.get("start") or {}).get(name)
             for k, rec in enumerate(recs):
                 op = rec["op"]
+                if k:
+                    last_mesh = recs[k - 1].get("after") or last_mesh
                 base = {"id": "%s:%d" % (ob_id, k + 1), "object": ob_id, "part": name, "group": name, "seq": rec["seq"]}
                 if op in SKIP:
                     continue
@@ -344,8 +401,7 @@ def convert(data, give=(), start=()):
                     if not steps:
                         raise Unsupported("a modifier on a part that does not start with Add")
                     st = _modifier_step(rec, base, ids, mods)
-                    if st is not None:
-                        steps.append(st)
+                    steps += st if isinstance(st, list) else [st] if st is not None else []
                     prev_edit = False
                     continue
                 if rec.get("mode") == "OBJECT":
@@ -354,6 +410,7 @@ def convert(data, give=(), start=()):
                         steps.append(dict(_primitive(rec, ob_id, name, [0.0, 0.0, 0.0]), seq=rec["seq"]))
                     elif op in ("object.duplicate_move", "object.duplicate_move_linked") and k == 0:
                         steps.append(_object_copy(rec, base, ids))
+                        mods.update(part_mods.get(rec.get("source")) or {})     # a copy keeps its source's modifiers
                     elif op == "object.join":
                         steps.append({**base, "operator": "object.join", "select": "none", "mode": "OBJECT",
                                       "args": {"parts": [ids[n] for n in rec.get("joined") or [] if n in ids]},
@@ -375,7 +432,7 @@ def convert(data, give=(), start=()):
                     if not steps and name != base_cube:
                         raise Unsupported("a part that does not start with Add or a copy")
                     sel = _selector(rec, prev_edit)
-                    st = _edit_step(rec, {**base, "select": sel, "mode": "EDIT_MESH"})
+                    st = _edit_step(dict(rec, _mesh=last_mesh), {**base, "select": sel, "mode": "EDIT_MESH"})
                     st.pop("normal_hint", None)
                     st["tool"] = TOOLS.get(st["operator"]) or rec.get("label") or st["operator"]
                     steps.append(st)
@@ -393,6 +450,7 @@ def convert(data, give=(), start=()):
                                   {"translate": "Move", "rotate": "Rotate", "resize": "Scale"}[st["args"]["transform"]]
                                   if st["operator"] == "object.transform" else "Apply Transform")
             out[name] = steps
+            part_mods[name] = mods
             report[name] = "taught"
         except Unsupported as exc:
             report[name] = "given: " + str(exc)
@@ -484,6 +542,7 @@ def write(blend_out, expect_out, give=(), sections=None):
     if text is None:
         raise SystemExit("No exCAMple recording in this .blend")
     data = json.loads(text.as_string())
+    _read_modifier_defaults()
     parts, report, order = convert(data, set(give), set((data.get("start") or {}).keys()))
     objs = {o.name: o for o in bpy.data.objects if o.type in ("MESH", "CURVE")}
     steps, expect = [], {}
@@ -520,6 +579,10 @@ def write(blend_out, expect_out, give=(), sections=None):
                       "title": "Given: %s" % name, "given_reason": why})
         if name in parts:
             report[name] = "given: not a mesh"
+    for name in parts:      # pieces joined into another part are gone from the scene, but still built
+        if name not in objs and any(st["operator"] == "object.join" and part_id(order, name) in st["args"]["parts"]
+                                    for sts in parts.values() for st in sts):
+            steps += parts[name]
     # the order the author worked in: a copy comes after its source, a join after its pieces
     last = -1
     for st in steps:        # a step made without a record of its own follows the one before it
@@ -590,7 +653,9 @@ def run(blend, out_dir, blender, sections=""):
         if "[recording] wrote" not in w.stdout:
             print(w.stdout[-3000:], w.stderr[-3000:])
             raise SystemExit("writing the lesson failed")
-        r = subprocess.run([blender, "-b", "--factory-startup", "--python", cli, "--",
+        if os.path.exists(stem + ".compiled.json"):
+            os.remove(stem + ".compiled.json")      # never check a stale compile
+        r = subprocess.run([blender, "-b", "--factory-startup", "--python-exit-code", "1", "--python", cli, "--",
                             "--spec", stem + ".lesson.json", "--output", stem + ".compiled.json"],
                            capture_output=True, text=True)
         if r.returncode != 0 or not os.path.exists(stem + ".compiled.json"):
