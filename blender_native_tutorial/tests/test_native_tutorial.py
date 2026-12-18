@@ -177,7 +177,6 @@ class AuthoredNativeTutorialTests(unittest.TestCase):
 
     def test_native_compiler_actually_calls_bpy_ops(self):
         src=(ROOT/'src/native_tutorial/tutorial/compiler/native_compiler.py').read_text()
-        tree=ast.parse(src)
         ops=['mesh.extrude_region_move','mesh.bevel','mesh.inset',
              'transform.translate','transform.rotate','transform.resize','mesh.subdivide']
         for op in ops:self.assertIn('bpy.ops.'+op,src)

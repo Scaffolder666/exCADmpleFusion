@@ -367,7 +367,6 @@ class Recorder(R.Replay):
         before = dict((n, o) for n, o in self.bodies.items())
         shapes = self.pending or []
         entries = [{"op": "add", "shape": s} for s in shapes]
-        g = f.get("geometry") or {}
         result = super().apply_operation(f, tool, operation)
         if operation in (NEW_BODY, NEW_COMPONENT) or result.startswith("join touching no body"):
             name = [n for n in self.bodies if n not in before][0]
@@ -427,8 +426,6 @@ class Recorder(R.Replay):
         return self._copies(f, super().CopyPasteBody, None, False, src)
 
     def CombineFeature(self, f):
-        g = f.get("geometry") or {}
-        before = set(self.bodies)
         snapshot = {n: list(e) for n, e in self.rec.items()}
         result = super().CombineFeature(f)
         # "combine <target> <op> <tool, tool>"

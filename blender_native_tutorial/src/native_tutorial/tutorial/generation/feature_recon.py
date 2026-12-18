@@ -292,7 +292,7 @@ def strip(L, edges, F, z0, h):
     if sum(1 for x in widths if abs(x - w) < 1e-3 * TARGET_SPAN) < .7 * len(widths):
         return None
     # side = longest run of partnered edges in walking order
-    best, run = (0, 0), None
+    best = (0, 0)
     for s in range(n):
         if partner[s] and not partner[(s - 1) % n]:
             k = s
@@ -399,7 +399,6 @@ def pattern(L, edges, F, z0, h):
     for pts in (right, leftp):
         A = np.c_[pts[:, 1], np.ones(len(pts))]
         fits.append(np.linalg.lstsq(A, pts[:, 0], rcond=None)[0])
-    half_tip = max(abs(fits[0][0] * r_tip + fits[0][1]), abs(fits[1][0] * r_tip + fits[1][1]))
     y0 = r_root - .5 * (r_tip - r_root)           # reach well into the root disk
     half_bot = max(abs(fits[0][0] * y0 + fits[0][1]), abs(fits[1][0] * y0 + fits[1][1]))
     while math.hypot(half_bot, y0) > r_root * .999:

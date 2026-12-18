@@ -222,7 +222,6 @@ def object_actions(step,mm=None):
                  'again':f'{key}, {keys}, Enter.','you':f'Press {key}, type {keys}, then Enter',
                  'check':at}]
     if op=='object.join':
-        names=[(places.get(i) or {}).get('part') or 'the other parts' for i in a['parts']]
         return [{'key':'join','keycap':'Ctrl+J','label':'Shift-click the parts, this one last  ▸  Ctrl+J','anchor':None,
                  'say':('Now the pieces become one part. I click the pieces, Shift-click this part last so it is the active one, '
                         'and press Ctrl+J to join them.'),
@@ -490,7 +489,7 @@ def sub_actions(step,mm=None):
         if max(v)-min(v)<1e-6:
             return [{'key':'scale','keycap':'','label':'Resize the shape to match the outline','anchor':None,
                      'say':f'I drag the white circle to resize the {noun} evenly while keeping its proportions.',
-                     'again':f'The white circle, until it matches the outline.','you':f'Drag the white circle until the {noun} matches the teacher’s outline.',
+                     'again':'The white circle, until it matches the outline.','you':f'Drag the white circle until the {noun} matches the teacher’s outline.',
                      'check':{'type':'axis_factor','axis':0,'value':v[0]}}]
         for i,(n,x) in enumerate(zip('XYZ',v)):
             if abs(x-1)<1e-6:continue

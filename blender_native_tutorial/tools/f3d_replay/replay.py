@@ -688,7 +688,6 @@ class Replay:
         if h1 is None:
             raise Unsupported("no extent")
         if et == SYMMETRIC:
-            e = g["extent_one"]
             d = abs(h1 - start)
             # Fusion stores either the full or the half length (isFullLength);
             # the extract does not say which, so the half length is assumed.
