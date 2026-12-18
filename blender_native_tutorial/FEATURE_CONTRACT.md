@@ -1385,3 +1385,29 @@ Desktop checks remaining:
 Known limitations:
 - Modifiers are not taught yet: a taught part is its base mesh. Curves, Join, Object Mode copies and Knife parts are given.
 - The recording's numbers are typed as recorded (e.g. 2400 mm moves); no rounding to design intent yet.
+
+## Change report: Teacher/student layers; modifiers, copies, joins and loop cuts in recorded lessons (2026-12-18)
+
+Request (user): separate the teacher's parts from the learner's and the current part from finished ones ("老师建的都是线框…已经建完的就是线框加上稍微深一点的半透明"; "紫色…不够显眼"; "现在都是一团…几何的那种感觉就出不来了"); same look in the website player; teach modifiers when they are an important part of Blender modeling ("如果那是很重要的一 part， 那你需要教").
+
+Target feature IDs:
+- F13 3D teacher drawing (`runtime/blender_adapter.py`, `timeline.py`): in project lessons the part being taught is bright magenta (`TEACHER_NOW`); finished teacher parts are feature-edge wireframes (edges where faces meet at more than 20°, plus open edges) over a faint dark fill, faded when far (> 0.3 × model span) from the current part; parts still to come are hidden. Single-part lessons are unchanged. A part with live modifiers is drawn as its evaluated shape (`frame['shown']`).
+- F10 native results (`schema.py`, `compiler/native_compiler.py`): `object.modifier_add` / `modifier_set` / `modifier_apply` (Mirror, Array, Bevel, Solidify, Subdivision, Boolean, Screw, Weld, Triangulate; object fields refer to parts), `object.duplicate` (Shift+D / Alt+D with a typed move), `object.join` (Ctrl+J), loop cut on a recorded edge (`edge_index`, up to 32 cuts). Modifiers stay live (not applied) unless the author applied them.
+- F11/F12 actions (`modules/modeling_action/actions.py`): cards "Properties ▸ Modifiers (wrench) ▸ Add Modifier ▸ Generate ▸ Array", "Modifier panel ▸ Count 4 · …", Duplicate, Join; turn checks read the learner's modifier stack (type + settings).
+- F04 generation (`tools/f3d_replay/recording_to_lesson.py`): recorded modifiers, copies, joins, loop cuts, Alt+E on one face and Inset with extra settings become steps; steps keep the author's order.
+- Website viewer (history-based-studio 5f8dec8): the same layers in project tutorials; the blue "original" overlay is off in projects.
+
+Protected neighboring features:
+- Learner autonomy unchanged: drawing and checks only read the scene. Single-part lessons keep `TEACHER_SOLID`.
+
+Behavior changes approved by user: the layer design above (mockups 2026-12-18); modifiers taught.
+
+Regression tests run / outcomes:
+- `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py`: 324 passed, 9 skipped, 0 failed (two source-text tests updated for the project colour).
+- Recorder GUI test (history-based-studio): 15/15 PASS including modifier add and modifier fields.
+- GUI playthrough of the recorded V8 lesson (72 steps): PASS, 43 turns, 1044 s (installed build before the magenta was brightened).
+- Website viewer JS tests: 9 passed; screenshot of the V8 project package checked.
+
+Desktop checks remaining: real screen; the brightened magenta in the installed player; a full lesson with modifier steps in the GUI harness.
+
+Known limitations: Alt+E on several faces and curves stay given; fade is by distance only.
