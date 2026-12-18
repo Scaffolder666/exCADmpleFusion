@@ -1,0 +1,36 @@
+# Blender file → tutorial
+
+This is an additional local workflow. It does not change the Fusion upload or extraction path.
+
+## Make a tutorial package
+
+1. Download [blend_to_player.py](../tools/blend_to_player.py) and save it on your computer.
+2. Open Terminal and run the command below, replacing the three paths. The Blender file is opened read-only with automatic scripts disabled.
+
+```sh
+blender --background --factory-startup --disable-autoexec \
+  "/path/to/model.blend" \
+  --python "/path/to/blend_to_player.py" -- \
+  "/path/to/tutorial-player.json"
+```
+
+On macOS, if `blender` is not on your PATH, use:
+
+```sh
+"/Applications/Blender.app/Contents/MacOS/Blender" --background --factory-startup --disable-autoexec \
+  "/path/to/model.blend" \
+  --python "/path/to/blend_to_player.py" -- \
+  "/path/to/tutorial-player.json"
+```
+
+3. In exCAMple Studio, choose **Open tutorial JSON** and select `tutorial-player.json`.
+
+## What the package shows
+
+- Mesh objects and their order in the Blender scene.
+- Each object's modifier stack, selected settings, and evaluated geometry after each modifier.
+- The saved final geometry as a reference while browsing modifier steps.
+
+Each step is labeled as an observed modifier state. The `.blend` file does not normally retain the chronological sequence of manual mesh edits or modifiers that were applied before saving, so those steps cannot be reconstructed. Objects with no modifier stack are shown as existing geometry with that limitation stated. Geometry Nodes are identified by node-group name and node count; their internal graph is not translated into editable instructions. The exporter does not run Python stored in the file, modify the source file, or claim to have replayed the original modeling actions.
+
+The generated JSON stays on your computer until you choose it in the Studio. Its meshes are loaded in the browser and are not sent to APS.

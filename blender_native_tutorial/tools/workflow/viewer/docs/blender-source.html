@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blender file to tutorial · exCAMple Studio</title>
+<style>
+  :root{font:16px/1.55 system-ui,-apple-system,sans-serif;color:#20242b;background:#f4f5f8}
+  body{max-width:760px;margin:40px auto;padding:0 20px}
+  main{background:#fff;border:1px solid #d9dde5;border-radius:12px;padding:28px}
+  h1{font-size:26px;margin:0 0 8px}h2{font-size:17px;margin:26px 0 6px}
+  .muted{color:#596273}.button{display:inline-block;background:#1769e0;color:#fff;padding:10px 15px;border-radius:7px;text-decoration:none;font-weight:650;margin:8px 0}
+  pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#17191e;color:#f0f1f4;padding:15px;border-radius:8px;font-size:13px}
+  code{font-family:ui-monospace,SFMono-Regular,monospace}li{margin:6px 0}.callout{background:#f4f7ff;border-left:3px solid #1769e0;padding:10px 13px;margin-top:18px}
+</style>
+<body><main>
+  <h1>Blender file → tutorial</h1>
+  <p class="muted">An additional local workflow. Your Fusion upload and extraction workflow stays unchanged.</p>
+
+  <h2>1. Download the exporter</h2>
+  <p><a class="button" href="../tools/blend_to_player.py" download>Download Blender exporter</a></p>
+
+  <h2>2. Run it on your .blend file</h2>
+  <p>Open Terminal, replace the three paths, and run. Blender reads the model locally with automatic scripts disabled. It does not save changes to the source file.</p>
+  <pre>blender --background --factory-startup --disable-autoexec \
+  "/path/to/model.blend" \
+  --python "/path/to/blend_to_player.py" -- \
+  "/path/to/tutorial-player.json"</pre>
+  <p>On macOS, if <code>blender</code> is not found, use <code>/Applications/Blender.app/Contents/MacOS/Blender</code> in its place.</p>
+
+  <h2>3. Open the result in Studio</h2>
+  <p>Return to exCAMple Studio, choose <strong>Open tutorial JSON</strong>, and select <code>tutorial-player.json</code>.</p>
+
+  <h2>What it can show</h2>
+  <ul>
+    <li>Object hierarchy and saved transforms.</li>
+    <li>Modifier order and supported settings.</li>
+    <li>Evaluated geometry after each modifier, shown in the existing 3D player and Note interface.</li>
+  </ul>
+  <div class="callout"><strong>History limit:</strong> a .blend file usually does not retain the order of manual mesh edits or operations applied before saving. Those actions cannot be recovered. Objects without modifiers are labeled as existing geometry; they are not presented as a reconstructed modeling sequence. Geometry Nodes are identified by node-group name and node count, but their internal graph is not converted into editable steps.</div>
+  <p class="muted">The generated package remains on your computer until you open it in Studio. It is analyzed by Blender locally and is not sent to APS.</p>
+</main></body>
+</html>
