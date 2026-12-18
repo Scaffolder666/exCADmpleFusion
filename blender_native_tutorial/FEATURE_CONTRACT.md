@@ -1411,3 +1411,24 @@ Regression tests run / outcomes:
 Desktop checks remaining: real screen; the brightened magenta in the installed player; a full lesson with modifier steps in the GUI harness.
 
 Known limitations: Alt+E on several faces and curves stay given; fade is by distance only.
+
+## Change report: One stage per part; stage pictures build up the whole model (2026-12-18)
+
+Request (user): more, smaller design stages with the same card look ("样子还是原来的样子，只是步骤肯定是更多"), and stage pictures that grow into the engine instead of showing a lone rod or block ("它应该是逐渐叠加，然后越来越具体的").
+
+Target feature IDs:
+- F04 generation (`tools/f3d_replay/recording_to_lesson.py`, `chapters`): one chapter per part; the author's sections only name them ("Engine block · Bores") and the first chapter of a section speaks its intro ("Section 1 of 9: … We build …"), the others "Now the Bores."; given parts show the chip "Shown finished".
+- F07 chapter pictures (`runtime/blender_adapter.py`, `_thumb_triangles`): in project lessons a card's picture is the whole teacher model at the end of that chapter (every part's latest shape so far), framed on the finished model so all cards share one view, with the chapter's own part in a soft magenta (`THUMB_NEW`). Single-part lessons are unchanged. Card layout, navigation and controls are unchanged.
+
+Protected neighboring features:
+- F07 navigation (click a card to start or replay it, ↑/↓, timeline) and F17 learner autonomy unchanged; pictures are draw-only offscreen renders.
+
+Behavior changes approved by user: the two requests above (2026-12-18). The step-list mockup was declined.
+
+Regression tests run / outcomes:
+- `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py`: 327 passed, 9 skipped, 0 failed (sections test updated; new source test for cumulative pictures).
+- Installed player under Xvfb, V8 lesson regrouped into 48 chapters: card screenshots at chapters 1, 4, 8, 20 and 48 show the engine growing part by part.
+
+Desktop checks remaining: picture legibility at 48 cards on a real screen; a full GUI playthrough of the 48-chapter lesson.
+
+Known limitations: small parts are hard to see in the whole-engine picture; the website viewer's chapter list is not changed yet.

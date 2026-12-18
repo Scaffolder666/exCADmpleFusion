@@ -497,40 +497,48 @@ def scene_parts(order, present, start):
 
 
 def chapters(steps, sections=None):
-    """One tutorial, divided into sections (user decision 2026-12-18: the V8's
-    nine recording batches are nine sections of one tutorial, not nine
-    tutorials). sections: [{"title", "first"}] — each starts at its first part
-    and holds the parts made after it; without them, one section per part."""
-    parts = []
-    for st in steps:
-        if not parts or parts[-1][0] != st["part"]:
-            parts.append((st["part"], []))
-        parts[-1][1].append(st)
+    """One tutorial, one chapter per part (user decision 2026-12-18: many
+    small design stages, each adding one part to the engine, so the cards'
+    pictures grow step by step). sections: [{"title", "first"}] name the
+    groups (the V8's nine recording batches); a chapter's title is
+    "<section> · <part>", and the first chapter of a section says what the
+    section builds. A part met again later (a modifier on it) stays in the
+    chapter of the moment."""
+    from collections import Counter
     starts = {sec["first"]: sec["title"] for sec in sections or ()}
-    out = []
-    opened = set()
-    for name, sts in parts:      # a part met again later (a modifier on it) stays in the current section
-        if not out or (name in starts and name not in opened if sections else name not in opened):
+    out, opened, section = [], set(), None
+    groups = []                               # (section title, [chapter indexes])
+    for st in steps:
+        name = st["part"]
+        if not out or name not in opened:
             opened.add(name)
-            title = starts.get(name) or ("Given: %s" % name if sts[0]["operator"] == "object.part_given" else name)
-            out.append({"title": title, "parts": [], "steps": []})
-        if name not in out[-1]["parts"]:
-            out[-1]["parts"].append(name)
-        out[-1]["steps"] += sts
+            if name in starts or (sections and section is None):
+                section = starts.get(name) or sections[0]["title"]
+                groups.append((section, []))
+            given = st["operator"] == "object.part_given"
+            label = ("Given: %s" % name) if given else name
+            title = "%s · %s" % (section, label) if section else label
+            out.append({"title": title, "part": name, "given": given, "steps": [], "section": len(groups) - 1})
+            if groups:
+                groups[-1][1].append(len(out) - 1)
+        out[-1]["steps"].append(st)
     result = []
     for n, c in enumerate(out):
-        built = [p for p in c["parts"] if not any(st["part"] == p and st["operator"] == "object.part_given" for st in c["steps"])]
-        given = [p for p in c["parts"] if p not in built]
-        speech = "Section %d of %d: %s. " % (n + 1, len(out), c["title"])
-        if built:
-            speech += "We build %s." % _listing(built)
-        if given:
-            speech += " %s shown finished." % (_listing(given) + (" is" if len(given) == 1 else " are"))
-        from collections import Counter
+        if groups and groups[c["section"]][1][0] == n:
+            sec, members = groups[c["section"]]
+            built = [out[m]["part"] for m in members if not out[m]["given"]]
+            given = [out[m]["part"] for m in members if out[m]["given"]]
+            speech = "Section %d of %d: %s. " % (c["section"] + 1, len(groups), sec)
+            if built:
+                speech += "We build %s." % _listing(built)
+            if given:
+                speech += " %s shown finished." % (_listing(given) + (" is" if len(given) == 1 else " are"))
+        else:
+            speech = ("%s is shown finished." if c["given"] else "Now the %s.") % c["part"]
         used = Counter(st.get("tool") or st["operator"] for st in c["steps"])
         result.append({"id": "c%d" % (n + 1), "title": c["title"][:120],
-                       "reasoning": ("Parts: %s. Blender: %d operations (%s)." % (
-                           ", ".join(c["parts"]), len(c["steps"]),
+                       "reasoning": ("Part: %s. Blender: %d operations (%s)." % (
+                           c["part"], len(c["steps"]),
                            ", ".join("%d× %s" % (v, t) for t, v in used.most_common())))[:1800],
                        "source": "rule-generated", "step_ids": [st["id"] for st in c["steps"]],
                        "script": [{"step_id": c["steps"][0]["id"], "phase": "TOOL", "target": "overview",
@@ -584,7 +592,7 @@ def write(blend_out, expect_out, give=(), sections=None):
         steps.append({"id": "%s:given" % ident, "seq": first[0] if first else -1, "operator": "object.part_given",
                       "args": {"vertices": vs, "faces": fs, "location": [0.0, 0.0, 0.0]},
                       "select": "none", "mode": "OBJECT", "object": ident, "part": name, "group": name,
-                      "title": "Given: %s" % name, "given_reason": why})
+                      "title": "Given: %s" % name, "tool": "Shown finished", "given_reason": why})
         if name in parts:
             report[name] = "given: not a mesh"
     for name in parts:      # pieces joined into another part are gone from the scene, but still built

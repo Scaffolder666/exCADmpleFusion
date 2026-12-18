@@ -2455,6 +2455,40 @@ _STEP_THUMBS={}
 THUMB_PX=168     # offscreen size; drawn smaller on HiDPI-independent cards
 
 
+THUMB_NEW=(.93,.45,.93)   # the part this stage adds (project lessons), the teacher's magenta, softer
+
+
+def _thumb_triangles(lesson,index):
+    """(triangles, is-new flag per triangle, framing points) for the picture
+    at the end of step `index`. A project lesson's picture is the whole
+    teacher model so far (user feedback 2026-12-18: a rod or a block alone
+    says nothing about the engine; the cards should build it up), framed on
+    the finished model so every card shares one view, with the part of this
+    step in a soft magenta. Single-part lessons: that step's mesh."""
+    import numpy as np
+    steps=lesson['steps']
+    def tris(frame):
+        frame=frame.get('shown') or frame
+        v=np.asarray(frame['vertices'],dtype=np.float32)
+        t=np.asarray(frame.get('triangles') or [x for f in frame['faces'] for x in _fan(f)],dtype=np.int64).reshape(-1,3)
+        return v,v[t]
+    if not lesson.get('project'):
+        v,tri=tris(steps[index]['frames'][-1])
+        return tri,np.zeros(len(tri),dtype=bool),v
+    def latest(upto):
+        last={}
+        for i in range(upto):
+            name=steps[i].get('object')
+            if name is not None and steps[i].get('frames'):last[name]=i
+        return last
+    now=steps[index].get('object')
+    parts=[];flags=[]
+    for name,i in latest(index+1).items():
+        _,tri=tris(steps[i]['frames'][-1]);parts.append(tri);flags.append(np.full(len(tri),name==now))
+    whole=[tris(steps[i]['frames'][-1])[0] for i in latest(len(steps)).values()]
+    return np.concatenate(parts),np.concatenate(flags),np.concatenate(whole)
+
+
 def _step_thumb(index):
     """The teacher's model at the end of step `index`, rendered once into an
     offscreen texture (depth-tested, Blender-grey, fixed 3/4 view)."""
@@ -2463,15 +2497,13 @@ def _step_thumb(index):
     if key in _STEP_THUMBS:return _STEP_THUMBS[key]
     off=None
     try:
-        frame=S['lesson']['steps'][index]['frames'][-1]
-        v=np.asarray(frame['vertices'],dtype=np.float32)
-        t=np.asarray(frame.get('triangles') or [f[:3] for f in frame['faces']],dtype=np.int64)
-        tri=v[t]
+        tri,new,v=_thumb_triangles(S['lesson'],index)
         n=np.cross(tri[:,1]-tri[:,0],tri[:,2]-tri[:,0]);n/=np.maximum(np.linalg.norm(n,axis=1,keepdims=True),1e-12)
         eye=np.array(THUMB_EYE,dtype=np.float32);eye/=np.linalg.norm(eye)
         light=eye+np.array((-.3,.2,.6),dtype=np.float32);light/=np.linalg.norm(light)
         shade=np.clip(.30+.55*np.abs(n@light)+.15*np.abs(n@eye),0,1)
-        rgb=np.repeat(shade[:,None]*np.array((.80,.80,.80),dtype=np.float32),3,axis=0)
+        tint=np.where(new[:,None],np.array(THUMB_NEW,dtype=np.float32),np.array((.80,.80,.80),dtype=np.float32))
+        rgb=np.repeat(shade[:,None]*tint,3,axis=0)
         colors=np.concatenate([rgb,np.ones((len(rgb),1),dtype=np.float32)],axis=1)
         pos=tri.reshape(-1,3)
         lo,hi=v.min(axis=0),v.max(axis=0);c=(lo+hi)/2;r=float(np.linalg.norm(hi-lo))/2 or 1.

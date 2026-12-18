@@ -384,10 +384,19 @@ class RecordedLessonTests(unittest.TestCase):
         secs = RL.chapters(steps, [{'title': 'Engine block', 'first': 'Block'},
                                    {'title': 'Rotating assembly', 'first': 'Crank'}])
         self.assertEqual([(c['title'], c['step_ids']) for c in secs],
-                         [('Engine block', ['a1', 'a2', 'b1']), ('Rotating assembly', ['c1', 'g1'])])
+                         [('Engine block · Block', ['a1', 'a2']), ('Engine block · Bores', ['b1']),
+                          ('Rotating assembly · Crank', ['c1']), ('Rotating assembly · Given: Wire', ['g1'])])
         self.assertIn('Section 2 of 2: Rotating assembly. We build Crank. Wire is shown finished.',
-                      secs[1]['script'][0]['speech'])
+                      secs[2]['script'][0]['speech'])
+        self.assertEqual(secs[1]['script'][0]['speech'], 'Now the Bores.')
         self.assertEqual(len(RL.chapters(steps)), 4)          # no sections: one per part
+
+    def test_project_card_pictures_build_up_the_whole_model(self):
+        src = (Path(__file__).parent.parent / 'src/native_tutorial/tutorial/runtime/blender_adapter.py').read_text()
+        body = src[src.index('def _thumb_triangles'):src.index('def _step_thumb')]
+        self.assertIn('latest(index+1)', body)       # every part so far, not the step's part alone
+        self.assertIn('latest(len(steps))', body)    # one framing: the finished model
+        self.assertIn('_thumb_triangles(S[\'lesson\'],index)', src)
 
     def test_index_selector_is_checked(self):
         self.assertTrue(schema.valid_selector({'indices': [0, 3], 'mode': 'EDGE'}))
