@@ -183,5 +183,59 @@ class BlendToPlayerTests(unittest.TestCase):
             self.assertEqual(model["provenance"]["recorded_step_count"], 3)
             self.assertIn("exCAMple Recorder", model["provenance"]["history_limit"])
 
+    def test_recorded_parts_follow_the_author_and_wait_for_their_cutter(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "engine.blend"
+            output = root / "tutorial-player.json"
+            box = {"v": [x for i in range(8) for x in ((i & 1) * 20.0, (i >> 1 & 1) * 20.0, (i >> 2) * 20.0)],
+                   "t": [0, 1, 3, 0, 3, 2], "s": [], "hash": "a"}
+            def step(op, obj, mode="OBJECT", **extra):
+                return dict({"op": op, "label": op, "props": {}, "object": obj, "mode": mode, "after": box}, **extra)
+            recording = {
+                "format": "excample.blend-recording.v1", "recording": False, "mm_per_unit": 1.0,
+                "start": {"Block": box},
+                "steps": [step("transform.resize", "Block", "EDIT", props={"value": [1, 2, 1]},
+                               select_mode=["FACE"], before={"verts": 8, "all": True}),
+                          step("mesh.primitive_cylinder_add", "Cutter"),
+                          step("mesh.primitive_cube_add", "Head"),
+                          step("object.duplicate_move", "Cover", source="Head",
+                               macros=[{"op": "transform.translate", "props": {"value": [0, 0, 5.0]}}])]}
+            make_fixture = (
+                "import bpy; bpy.ops.object.select_all(action='SELECT'); bpy.ops.object.delete(use_global=False); "
+                "u=bpy.context.scene.unit_settings; u.length_unit='MILLIMETERS'; u.scale_length=0.001; "
+                "bpy.ops.mesh.primitive_cube_add(size=20); block=bpy.context.object; block.name='Block'; "
+                "bpy.ops.mesh.primitive_cylinder_add(radius=3, depth=40); cutter=bpy.context.object; cutter.name='Cutter'; "
+                "m=block.modifiers.new('Cut','BOOLEAN'); m.object=cutter; cutter.hide_set(True); "
+                "bpy.ops.mesh.primitive_cube_add(size=8, location=(0,0,15)); head=bpy.context.object; head.name='Head'; "
+                "b=head.modifiers.new('Bevel','BEVEL'); b.width=1; "
+                "m=head.modifiers.new('Mirror','MIRROR'); "
+                "cover=head.copy(); cover.data=head.data.copy(); cover.name='Cover'; bpy.context.collection.objects.link(cover); "
+                "cover.modifiers['Bevel'].width=2; "
+                f"bpy.data.texts.new('excample_recording.json').from_string({json.dumps(recording)!r}); "
+                f"bpy.ops.wm.save_as_mainfile(filepath={str(source)!r})"
+            )
+            subprocess.run([BLENDER, "--background", "--factory-startup", "--python-expr", make_fixture],
+                           check=True, capture_output=True, timeout=60)
+            subprocess.run([BLENDER, "--background", "--factory-startup", "--disable-autoexec",
+                            str(source), "--python", str(SCRIPT), "--", str(output)],
+                           check=True, capture_output=True, timeout=120)
+            model = json.loads(output.read_text(encoding="utf-8"))["models"][0]
+            content = model["content"]
+            titles = [chapter["title"] for chapter in content["chapters"]]
+            # The order the author worked in; the Boolean waits until its cutter is made.
+            self.assertEqual([t.split(" (")[0] for t in titles], ["Block", "Cutter", "Block", "Head", "Cover"])
+            self.assertEqual(titles[2], "Block (continued)")
+            text = {t: [content["steps"][i]["how"] for i in c["step_ids"]] for t, c in zip(titles, content["chapters"])}
+            self.assertIn("Press F2 and name it Cutter.", text[titles[1]][0])
+            self.assertIn("Then select Cutter and press H to hide it", text["Block (continued)"][0])
+            cover = text["Cover"]
+            self.assertIn("Select Head. Press Shift+D", cover[0])
+            self.assertIn("Press F2 and name it Cover.", cover[0])
+            self.assertIn("The copy keeps Head's Bevel and Mirror modifiers.", cover[0])
+            # The unchanged Mirror came with the copy: no step adds it again.
+            self.assertEqual(len(cover), 2)
+            self.assertIn("the Bevel modifier came with the copy of Head: set Width 2 mm", cover[1])
+
 if __name__ == "__main__":
     unittest.main()

@@ -41,7 +41,7 @@ MAX_SNAPSHOT_VERTICES = 60_000
 # Modal handlers that are always running and are not a tool in progress.
 IDLE_MODALS = {"UI_OT_reports_to_textbox", "WM_OT_splash", "VIEW3D_OT_navigate", "SCREEN_OT_info_log_show"}
 
-_state = {"last": None, "selection": {}, "modifiers": {}, "redo": []}
+_state = {"last": None, "selection": {}, "modifiers": {}, "redo": [], "names": {}, "active": None}
 _busy = [False]
 
 
@@ -81,12 +81,27 @@ def _plain(value):
         return str(value)
 
 
-def _changed_props(properties):
+def _settings_of(op):
+    """(object holding the values, their definitions). A tool with a setting
+    that is itself named 'properties' (Apply ▸ Scale has one) hides its
+    settings behind it: then they are read from the tool one by one."""
+    properties = op.properties
+    if hasattr(properties, "bl_rna"):
+        return properties, properties.bl_rna.properties
+    module, _, name = _python_name(op.bl_idname).partition(".")
+    try:
+        return op, getattr(getattr(bpy.ops, module), name).get_rna_type().properties
+    except (AttributeError, KeyError):
+        return None, ()
+
+
+def _changed_props(op):
     """Settings that differ from the tool's defaults (what the author typed or dragged)."""
     out = {}
+    properties, definitions = _settings_of(op)
     if properties is None:
         return out
-    for prop in properties.bl_rna.properties:
+    for prop in definitions:
         key = prop.identifier
         if key == "rna_type" or prop.type in {"POINTER", "COLLECTION"}:
             continue
@@ -106,8 +121,8 @@ def _changed_props(properties):
 
 
 def _operator_record(op):
-    record = {"op": _python_name(op.bl_idname), "label": op.name, "props": _changed_props(op.properties)}
-    macros = [{"op": _python_name(m.bl_idname), "props": _changed_props(m.properties)} for m in op.macros]
+    record = {"op": _python_name(op.bl_idname), "label": op.name, "props": _changed_props(op)}
+    macros = [{"op": _python_name(m.bl_idname), "props": _changed_props(m)} for m in op.macros]
     if macros:
         record["macros"] = macros
     return record
@@ -201,10 +216,38 @@ def _selection(obj):
             "select_mode": select_mode}
 
 
+def _follow_renames():
+    """An object renamed while recording (F2) keeps its recorded steps: they
+    are moved to the new name. Objects are told apart by session_uid, which
+    stays the same through renames and Undo."""
+    data = _recording()
+    names = _state["names"]
+    for obj in bpy.data.objects:
+        uid = getattr(obj, "session_uid", None)
+        if uid is None:
+            continue
+        old = names.get(uid)
+        names[uid] = obj.name
+        if old is None or old == obj.name:
+            continue
+        for step in data["steps"]:
+            for key in ("object", "source"):
+                if step.get(key) == old:
+                    step[key] = obj.name
+        for table in (data["start"], _state["selection"], _state["modifiers"]):
+            if old in table and obj.name not in table:
+                table[obj.name] = table.pop(old)
+        for key in ("active", "previous"):
+            if _state.get(key) == old:
+                _state[key] = obj.name
+
+
 def _remember(obj):
     """Selection and modifier settings as they are now, before the next tool."""
     if obj is None:
         return
+    if _state.get("active") != obj.name:
+        _state["previous"], _state["active"] = _state.get("active"), obj.name
     selection = _selection(obj)
     if selection:
         _state["selection"][obj.name] = selection
@@ -222,6 +265,7 @@ def _on_update(scene, depsgraph):
         return
     _busy[0] = True
     try:
+        _follow_renames()
         context = bpy.context
         obj = context.view_layer.objects.active if context.view_layer else None
         ops = context.window_manager.operators
@@ -253,6 +297,14 @@ def _on_update(scene, depsgraph):
                        "before_hash": before_hash,
                        # False: the tool acted on what the previous tool left selected.
                        "reselected": _state.get("reselected", True)})
+        if name.startswith("object.duplicate"):
+            # The object it was copied from: the copy may already be the
+            # remembered active object by the time the tool is reported.
+            source = _state.get("active")
+            if source == (obj.name if obj else None):
+                source = _state.get("previous")
+            if source:
+                record["source"] = source
         if name == "object.modifier_apply":
             modifier = record["props"].get("modifier") or getattr(op.properties, "modifier", "")
             record["modifier"] = dict(_state["modifiers"].get(obj.name, {}).get(modifier, {}), name=modifier)
@@ -325,6 +377,7 @@ def _on_save(*args):
     data = _state.get("data")
     if data is None:
         return
+    _follow_renames()
     text = bpy.data.texts.get(TEXT) or bpy.data.texts.new(TEXT)
     text.from_string(json.dumps(data, separators=(",", ":")))
 
