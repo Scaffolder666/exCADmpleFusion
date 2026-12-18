@@ -442,11 +442,14 @@ def chapters(steps, sections=None):
         parts[-1][1].append(st)
     starts = {sec["first"]: sec["title"] for sec in sections or ()}
     out = []
-    for name, sts in parts:
-        if not out or (name in starts if sections else True):
+    opened = set()
+    for name, sts in parts:      # a part met again later (a modifier on it) stays in the current section
+        if not out or (name in starts and name not in opened if sections else name not in opened):
+            opened.add(name)
             title = starts.get(name) or ("Given: %s" % name if sts[0]["operator"] == "object.part_given" else name)
             out.append({"title": title, "parts": [], "steps": []})
-        out[-1]["parts"].append(name)
+        if name not in out[-1]["parts"]:
+            out[-1]["parts"].append(name)
         out[-1]["steps"] += sts
     result = []
     for n, c in enumerate(out):
