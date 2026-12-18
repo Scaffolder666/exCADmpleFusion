@@ -1,3 +1,4 @@
+<meta charset="utf-8">
 <title>CAD tutorial pipeline</title>
 <meta name="claude:search" content="Studio for CAD modeling tutorials made from a CAD model or a recorded Blender file. A 3D build video with a timed transcript, a hierarchy shown as layers or a node tree, and notes grouped by design stage, each step a numbered card with its text, picture and hints. Includes a whole-engine project built part by part. Edit Notes renames sections and edits step text while the modeling operations stay fixed.">
 <meta name="claude:viewport-fit-sides" content="cover"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -305,12 +306,19 @@ function showFrame(i,p){if(!S||M.native&&!M.provenance.geometry_available)return
     obj.add(group({v:f.mesh.v,t,s:sel.map((_,n)=>n)},false))}if(ghost){S.remove(ghost);ghost=null}
   if(ctxObj)S.remove(ctxObj);ctxObj=ctxMesh(i,f.mesh);if(ctxObj)S.add(ctxObj)
   if(!M.native&&!M.ctx&&$('ghost').checked){ghost=group(M.reference,true);S.add(ghost)}}   // a project hides the parts still to come
-function thumb(mesh,w,h,ctx){if(!window.THREE)return '';
+// Project pictures (as the Blender player's stage cards, 2026-12-18): the whole
+// model built so far in solid grey, the part of this step in a soft magenta,
+// so the pictures grow into the finished model instead of showing a lone part.
+const THUMB_NEW=[.93,.45,.93],solidCache={};
+function builtSoFar(i){const ids=ctxIds(i);if(!ids.length)return null;const out=new THREE.Group();
+  for(const id of ids){const k=M.id+'|s|'+id;out.add((solidCache[k]||(solidCache[k]=group({...M.pool[id],s:[]},false))).clone())}return out}
+function projThumb(i,w,h){return thumb(M.frames[M.operations[i].id],w,h,builtSoFar(i),THUMB_NEW)}
+function thumb(mesh,w,h,ctx,base){if(!window.THREE)return '';
   if(!thumbR)thumbR=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});thumbR.setSize(w,h);
-  const sc=new THREE.Scene();lights(sc);sc.add(group(mesh,false));if(ctx)sc.add(ctx.clone());const {c,r}=M.provenance?.history_limit&&mesh.v?.length?boundsOf(mesh):bounds(M);   // a .blend step: framed on its own object
+  const sc=new THREE.Scene();lights(sc);sc.add(group(mesh,false,base));if(ctx)sc.add(ctx.clone());const {c,r}=M.provenance?.history_limit&&mesh.v?.length?boundsOf(mesh):bounds(M);   // a .blend step: framed on its own object
   const cam=new THREE.PerspectiveCamera(35,w/h,r/50,r*40);cam.up.set(0,0,1);cam.position.set(c.x+r*1.45,c.y-r*1.95,c.z+r*1.3);cam.lookAt(c);
   thumbR.setClearColor(0xe9ebf1);thumbR.render(sc,cam);return thumbR.domElement.toDataURL('image/jpeg',.85)}
-function stepThumb(i,big){if(M.native&&(!M.provenance.geometry_available||!M.frames[M.operations[i].id]?.t?.length))return '';const k=M.id+i+(big?'b':'');return thumbs[k]||(thumbs[k]=thumb(M.frames[M.operations[i].id],big?480:192,big?360:144,ctxMesh(i)))}
+function stepThumb(i,big){if(M.native&&(!M.provenance.geometry_available||!M.frames[M.operations[i].id]?.t?.length))return '';const k=M.id+i+(big?'b':'');return thumbs[k]||(thumbs[k]=M.ctx?projThumb(i,big?480:192,big?360:144):thumb(M.frames[M.operations[i].id],big?480:192,big?360:144,ctxMesh(i)))}
 // F3D blocks: the final model with the bodies of a step range in red and the
 // rest see-through, framed on the red part. Bodies come from the feature's
 // result_bodies; without them, the step's component unless it spans most of the model.
@@ -507,7 +515,7 @@ function renderChainSel(){document.querySelectorAll('#chain .ck[data-i]').forEac
 /* ----- (d) notes: one block per step (text, key points, moving image, text and graphic hints) ----- */
 function argSentence(o){const parts=[];for(const[k,v]of Object.entries(o.args||{})){if(k==='solver')continue;parts.push(k+' '+(Array.isArray(v)?v.map(x=>typeof x==='number'?+x.toFixed(3):x).join(', '):typeof v==='object'?JSON.stringify(v):v))}return parts.join('; ')}
 function stepAnim(i){const k=M.id+'a'+i;if(thumbs[k])return thumbs[k];const o=M.operations[i];
-  return thumbs[k]=[...((M.anim&&M.anim[o.id])||[]),M.frames[o.id]].map(m=>thumb(m,480,360,ctxMesh(i)))}
+  return thumbs[k]=[...((M.anim&&M.anim[o.id])||[]),M.frames[o.id]].map(m=>M.ctx?thumb(m,480,360,builtSoFar(i),THUMB_NEW):thumb(m,480,360,ctxMesh(i)))}
 function stepKeys(i){const o=M.operations[i],t=text(o),out=[];
   M.content.chapters.forEach(ch=>ch.script.forEach(b=>{if(b.step_id===o.id&&b.phase==='WHY')out.push(b.speech)}));
   if(t.emphasis==='key')out.push('Key step: watch the result closely.');
