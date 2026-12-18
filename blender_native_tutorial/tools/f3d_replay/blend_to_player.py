@@ -487,8 +487,152 @@ def _cut_across(after):
             "an upright edge (Z)")[axis]
 
 
+UNITS = {"FACE": ("face", "faces", "3"), "EDGE": ("edge", "edges", "2"), "VERT": ("vertex", "vertices", "1")}
+FRESH = {"view3d.select", "mesh.loop_select", "mesh.edgering_select", "mesh.select_box", "mesh.shortest_path_pick"}
+
+
+def _edge_way(d):
+    """'an upright edge', 'an edge that runs left to right (X)', 'a horizontal edge' …"""
+    if not d:
+        return "an edge"
+    axis = max(range(3), key=lambda i: abs(d[i]))
+    if abs(d[axis]) > 0.9:
+        return ("an edge that runs left to right (X)", "an edge that runs front to back (Y)", "an upright edge")[axis]
+    return "a horizontal edge" if abs(d[2]) < 0.35 else "a slanted edge"
+
+
+def _where(pick):
+    """' on the top left' — where the clicked element (or the selection) sits in the part."""
+    selected = dict(pick.get("selected") or {})
+    active = pick.get("active") or {}
+    if active.get("center"):
+        selected["center"] = active["center"]
+    side = _side(selected, active.get("normal"))
+    return f" on the {side}" if side else ""
+
+
+def _element(pick, kind):
+    active = pick.get("active") or {}
+    if active.get("type") == "FACE" or (kind == "FACE" and not active.get("dir")):
+        facing = _facing(active.get("normal"))
+        return f"the {facing + ' ' if facing else ''}face{_where(pick)}"
+    if active.get("type") == "EDGE":
+        way = _edge_way(active.get("dir"))
+        if way == "a horizontal edge":         # say how high: a ring halfway up, near the top …
+            bounds, center = (pick.get("selected") or {}).get("bounds"), active.get("center")
+            if bounds and center and bounds[1][2] - bounds[0][2] > 1e-9:
+                r = (center[2] - bounds[0][2]) / (bounds[1][2] - bounds[0][2])
+                way += " near the top" if r > 0.75 else " near the bottom" if r < 0.25 else " halfway up"
+                return way + (f" on the {_side(dict(pick.get('selected') or {}, center=center), [0, 0, 1])}"
+                              if _side(dict(pick.get("selected") or {}, center=center), [0, 0, 1]) else "")
+        return way + _where(pick)
+    return "the vertex" + _where(pick)
+
+
+def _band(pick):
+    """': a ring around it, halfway up' — the shape of a selected loop, from
+    how far the selection spreads compared with the whole part."""
+    selected = pick.get("selected") or {}
+    box, bounds = selected.get("box"), selected.get("bounds")
+    if not box or not bounds:
+        return ""
+    size = [bounds[1][i] - bounds[0][i] for i in range(3)]
+    spread = [(box[1][i] - box[0][i]) / size[i] if size[i] > 1e-9 else 1.0 for i in range(3)]
+    thin = min(range(3), key=lambda i: spread[i])
+    others = [spread[i] for i in range(3) if i != thin]
+    if spread[thin] > 0.55 or min(others) < 0.85:
+        return ""
+    middle = (box[0][thin] + box[1][thin]) / 2
+    r = (middle - bounds[0][thin]) / size[thin]
+    low, high = (("bottom", "top") if thin == 2 else ("left", "right") if thin == 0 else ("front", "back"))
+    if spread[thin] > 0.3:          # a wide band: half the part
+        where = f"covering the {'upper' if thin == 2 else high} half" if r > 0.5 else \
+            f"covering the {'lower' if thin == 2 else low} half"
+    else:
+        where = (f"near the {high}" if r > 0.75 else f"near the {low}" if r < 0.25 else
+                 "halfway up" if thin == 2 else "through the middle")
+    return (": a ring around the part, " if thin == 2 else ": a loop over the part from top to bottom, ") + where
+
+
+def _picks_text(step):
+    """How the author selected before this tool, from the recorded selection
+    clicks and commands: Alt+click loops, L, Ctrl+Numpad +, Shift+G …"""
+    picks = [p for p in step.get("picks") or () if p.get("op") != "mesh.select_mode"]
+    if not picks:
+        return ""
+    start = 0
+    for i, p in enumerate(picks):
+        props = p.get("props") or {}
+        if (p["op"] in FRESH and not (props.get("extend") or props.get("toggle") or props.get("deselect"))) or \
+                (p["op"] == "mesh.select_all" and props.get("action", "TOGGLE") in ("SELECT", "DESELECT")):
+            start = i
+    picks = picks[start:]
+    if [(p["op"], (p.get("props") or {}).get("action")) for p in picks] == [("mesh.select_all", "SELECT")]:
+        return "Select all (A)."
+    mode = ((step.get("select_mode") or picks[-1].get("select_mode") or ["VERT"])[0])
+    kind, plural, number = UNITS.get(mode, UNITS["VERT"])
+    out, k = [], 0
+    while k < len(picks):
+        p = picks[k]
+        op, props = p["op"], p.get("props") or {}
+        n = 1
+        while k + n < len(picks) and picks[k + n]["op"] == op and op in ("mesh.select_more", "mesh.select_less"):
+            n += 1
+        count = (p.get("selected") or {}).get(plural if plural != "vertices" else "verts", 0)
+        adds = props.get("extend") or props.get("toggle")
+        if op == "view3d.select":
+            out.append(f"{'Shift+click' if adds else 'Click'} {_element(p, mode)}")
+        elif op in ("mesh.loop_select", "mesh.edgering_select"):
+            ring = op == "mesh.edgering_select" or props.get("ring")
+            keys = ("Shift+" if adds else "") + ("Ctrl+Alt+click" if ring else "Alt+click")
+            what = ("ring of faces" if ring else "loop of faces") if mode == "FACE" else \
+                   ("ring of edges (the edges side by side across it)" if ring else "edge loop")
+            if mode == "FACE":
+                facing = _facing((p.get("active") or {}).get("normal"))
+                start_at = f"the {facing + ' ' if facing else ''}face, close to the edge the loop crosses,"
+            else:
+                start_at = _element(dict(p, active=dict(p.get('active') or {}, type='EDGE')), mode)
+            out.append(f"{keys} {start_at} to select its whole {what}" + _band(p))
+        elif op == "mesh.select_linked_pick":
+            out.append(f"Point at the piece{_where(dict(p, active=None))} and press L to select all of it")
+        elif op == "mesh.select_linked":
+            out.append("Press Ctrl+L to select everything connected to it")
+        elif op in ("mesh.select_more", "mesh.select_less"):
+            grow = op == "mesh.select_more"
+            out.append(f"Press Ctrl+Numpad {'+' if grow else '−'}" + (f" {n} times" if n > 1 else "") +
+                       f" to {'grow' if grow else 'shrink'} the selection" + (" ring by ring" if n > 1 else " by one ring"))
+        elif op == "mesh.select_all":
+            out.append({"SELECT": "Press A to select all", "DESELECT": "Press Alt+A to deselect all",
+                        "INVERT": "Press Ctrl+I to invert the selection (select what was not selected)"}.get(
+                            props.get("action", "TOGGLE"), "Press A"))
+        elif op == "mesh.select_similar":
+            try:
+                kinds = bpy.ops.mesh.select_similar.get_rna_type().properties["type"].enum_items
+                name = kinds[props.get("type", "NORMAL")].name
+            except (KeyError, AttributeError):
+                name = str(props.get("type", "Normal")).title()
+            out.append(f"Press Shift+G ▸ {name} to add every {kind} with the same {name.lower()}")
+        elif op == "mesh.select_nth":
+            out.append("Select ▸ Checker Deselect to keep every other one")
+        elif op == "mesh.select_box":
+            out.append(f"Press B and drag a box{_where(dict(p, active=None))}")
+        elif op == "mesh.shortest_path_pick":
+            out.append(f"Ctrl+click {_element(p, mode)} to select the shortest path to it")
+        else:
+            out.append(f"Select ▸ {p.get('label') or op}")
+        k += n
+    total = (step.get("before") or {}).get(plural if plural != "vertices" else "verts", 0)
+    text = f"In {kind.title()} select mode ({number}): " + ". ".join(out) + "."
+    if total > 1:
+        text += f" You now have {total} {plural} selected."
+    return text
+
+
 def _selection_text(step):
     before = step.get("before") or {}
+    picked = _picks_text(step) if step.get("mode") == "EDIT" else ""
+    if picked:
+        return picked
     if step.get("reselected") is False and step.get("follows_edit"):
         return "Keep the selection from the last step."
     mode = (step.get("select_mode") or ["VERT"])[0]
