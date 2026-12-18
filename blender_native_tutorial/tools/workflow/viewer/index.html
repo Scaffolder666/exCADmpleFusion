@@ -258,10 +258,10 @@ async function connect(){try{db=await window.claude?.use?.('db');if(!db)return;
 
 /* ----- 3D ----- */
 let R,S,C,CT,obj,ghost,ctxObj,thumbR;const thumbs={},ctxCache={};
-function geo(mesh){const v=mesh.v,t=mesh.t,sel=new Set(mesh.s),n=t.length/3,pos=new Float32Array(n*9),col=new Float32Array(n*9);
-  for(let k=0;k<n;k++){const hit=sel.has(k);for(let j=0;j<3;j++){const i=t[3*k+j];pos.set([v[3*i],v[3*i+1],v[3*i+2]],9*k+3*j);col.set(hit?[.85,.25,.14]:[.82,.83,.86],9*k+3*j)}}
+function geo(mesh,base){const v=mesh.v,t=mesh.t,sel=new Set(mesh.s),n=t.length/3,pos=new Float32Array(n*9),col=new Float32Array(n*9);
+  for(let k=0;k<n;k++){const hit=sel.has(k);for(let j=0;j<3;j++){const i=t[3*k+j];pos.set([v[3*i],v[3*i+1],v[3*i+2]],9*k+3*j);col.set(hit?[.85,.25,.14]:base||[.82,.83,.86],9*k+3*j)}}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('color',new THREE.BufferAttribute(col,3));g.computeVertexNormals();return g}
-function group(mesh,isGhost){const g=geo(mesh),grp=new THREE.Group();
+function group(mesh,isGhost,base){const g=geo(mesh,base),grp=new THREE.Group();
   if(!isGhost)grp.add(new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.7,metalness:.05,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1})));
   grp.add(new THREE.LineSegments(new THREE.EdgesGeometry(g,25),new THREE.LineBasicMaterial({color:isGhost?0x6fa8ff:0x0d0f14,transparent:true,opacity:isGhost?.5:.65})));
   if(!isGhost&&mesh.e?.length)grp.add(edgeTubes(mesh));return grp}
@@ -272,12 +272,20 @@ function edgeTubes(mesh){const v=mesh.v,e=mesh.e,out=new THREE.Group(),P=i=>new 
   for(let k=0;k<Math.min(e.length,4000);k+=2){const a=P(e[k]),b=P(e[k+1]),d=b.clone().sub(a),len=d.length();if(!len)continue;
     const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,6,1,true),mat);m.position.copy(a).add(b).multiplyScalar(.5);m.quaternion.setFromUnitVectors(up,d.normalize());out.add(m)}
   return out}
-// A project: the parts already finished stay in the scene, grey, in place.
+// A project: the parts the teacher already finished stay in place as feature-edge
+// wireframes over a faint fill (same look as the Blender player); the part being
+// taught now is magenta. Finished parts far from the current one fade.
+const NOW=[1,.36,1],REF_FILL=0x525c7a,REF_EDGE=0xccdfff;
 function ctxIds(i){const o=M.operations[i];return (M.ctx&&M.ctx[o.id])||[]}
-function ctxMesh(i){const ids=ctxIds(i);if(!ids.length)return null;const k=M.id+'|'+ids.join(',');
-  if(!ctxCache[k]){const v=[],t=[];for(const id of ids){const m=M.pool[id],b=v.length/3;for(const x of m.v)v.push(x);for(const x of m.t)t.push(x+b)}
-    const g=geo({v,t,s:[]});ctxCache[k]=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0x7d838f,roughness:.8,side:THREE.DoubleSide}))}
+function refPart(id){const k=M.id+'|'+id;if(!ctxCache[k]){const g=geo({...M.pool[id],s:[]}),grp=new THREE.Group();
+    grp.add(new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:REF_FILL,transparent:true,opacity:.14,depthWrite:false,side:THREE.DoubleSide})));
+    grp.add(new THREE.LineSegments(new THREE.EdgesGeometry(g,20),new THREE.LineBasicMaterial({color:REF_EDGE,transparent:true,opacity:.95})));
+    g.computeBoundingSphere();grp.userData.c=g.boundingSphere.center;ctxCache[k]=grp}
   return ctxCache[k]}
+function ctxMesh(i,mesh){const ids=ctxIds(i);if(!ids.length)return null;const out=new THREE.Group(),span=bounds(M).r*2,c=mesh&&boundsOf(mesh).c;
+  for(const id of ids){const r=refPart(id),p=r.clone(),near=!c||r.userData.c.distanceTo(c)<.3*span;   // a clone: thumbnails use their own scene
+    p.children.forEach((ch,n)=>{ch.material=ch.material.clone();ch.material.opacity=n?(near?.95:.3):(near?.14:.05)});out.add(p)}
+  return out}
 function lights(sc){sc.add(new THREE.HemisphereLight(0xffffff,0x555a66,.8));const d=new THREE.DirectionalLight(0xffffff,.6);d.position.set(3,-4,6);sc.add(d)}
 function bounds(m){return boundsOf(m.reference)}
 function boundsOf(mesh){const v=mesh.v,b=new THREE.Box3();for(let i=0;i<v.length;i+=3)b.expandByPoint(new THREE.Vector3(v[i],v[i+1],v[i+2]));return {c:b.getCenter(new THREE.Vector3()),r:b.getSize(new THREE.Vector3()).length()*.5||1}}
@@ -288,14 +296,14 @@ function init3d(){if(!window.THREE)return;const el=$('stage');
 function fit(){if(!CT)return;const {c,r}=bounds(M);CT.target.copy(c);C.position.set(c.x+r*1.9,c.y-r*2.6,c.z+r*1.7);C.near=r/50;C.far=r*40;C.updateProjectionMatrix()}
 function frameAt(i,p){const o=M.operations[i],a=(M.anim&&M.anim[o.id])||[];const k=Math.floor(p*(a.length+1));return k<a.length?{mesh:a[k],key:o.id+':'+k}:{mesh:M.frames[o.id],key:o.id+':f'}}
 function showFrame(i,p){if(!S||M.native&&!M.provenance.geometry_available)return;const f=M.native&&!(M.replay&&partSel<0)?{mesh:M.reference,key:'final'}:frameAt(i,p),key=M.id+f.key+(!M.native&&$('ghost').checked?'g':'');if(shown===key)return;shown=key;
-  if(obj)S.remove(obj);obj=group(f.mesh,false);S.add(obj);
+  if(obj)S.remove(obj);obj=group(f.mesh,false,M.ctx&&!M.native?NOW:null);S.add(obj);
   // A selected group of identical parts: the rest turns see-through so parts
   // inside a casing stay visible, and the selection is drawn solid on top.
   if(M.native&&f.mesh.s?.length){obj.children.forEach(c=>{c.material.transparent=true;c.material.opacity=.12;c.material.depthWrite=false});
     const sel=f.mesh.s,t=[];for(const k of sel)t.push(f.mesh.t[3*k],f.mesh.t[3*k+1],f.mesh.t[3*k+2]);
     obj.add(group({v:f.mesh.v,t,s:sel.map((_,n)=>n)},false))}if(ghost){S.remove(ghost);ghost=null}
-  if(ctxObj)S.remove(ctxObj);ctxObj=ctxMesh(i);if(ctxObj)S.add(ctxObj)
-  if(!M.native&&$('ghost').checked){ghost=group(M.reference,true);S.add(ghost)}}
+  if(ctxObj)S.remove(ctxObj);ctxObj=ctxMesh(i,f.mesh);if(ctxObj)S.add(ctxObj)
+  if(!M.native&&!M.ctx&&$('ghost').checked){ghost=group(M.reference,true);S.add(ghost)}}   // a project hides the parts still to come
 function thumb(mesh,w,h,ctx){if(!window.THREE)return '';
   if(!thumbR)thumbR=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});thumbR.setSize(w,h);
   const sc=new THREE.Scene();lights(sc);sc.add(group(mesh,false));if(ctx)sc.add(ctx.clone());const {c,r}=M.provenance?.history_limit&&mesh.v?.length?boundsOf(mesh):bounds(M);   // a .blend step: framed on its own object
