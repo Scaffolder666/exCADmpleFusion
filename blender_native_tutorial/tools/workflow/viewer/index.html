@@ -502,8 +502,9 @@ $('studioBlend').onchange=async e=>{
   status.textContent=`Uploading ${f.name} to Blender…`;
   try{
     const r=await fetch(REPLAY_URL.replace(/\/$/,'')+'/blend?name='+encodeURIComponent(f.name),{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:f});
-    if(r.status===404)throw new Error('The Blender service does not accept .blend files yet (it needs the 2026-12-18 update). Meanwhile use the local command (What a .blend can show).');
-    const out=await r.json();
+    // An older service answers 404 before reading the upload, which its front end turns into a bare 502.
+    const out=await r.json().catch(()=>null);
+    if(r.status===404||!out)throw new Error('The Blender service does not accept .blend files yet (it needs the 2026-12-18 update). Meanwhile use the local command (What a .blend can show).');
     if(!r.ok)throw new Error(out.error||('Blender service error '+r.status));
     loadViewerPackage(out);
     const p=out.provenance||{};
