@@ -405,7 +405,13 @@ def read_spec(path):
 def read_compiled(path):
     path=Path(path)
     if path.stat().st_size>50_000_000:raise ValueError('Compiled native lesson too large')
-    return validate_compiled(json.loads(path.read_text(encoding='utf8')))
+    lesson=validate_compiled(json.loads(path.read_text(encoding='utf8')))
+    try:
+        from . import timeline
+        return timeline.mark_part_switches(lesson)
+    except ImportError:       # loaded as a plain file (engine's fallback)
+        import runpy
+        return runpy.run_path(str(Path(__file__).with_name('timeline.py')))['mark_part_switches'](lesson)
 
 
 def greeting(lesson):

@@ -147,13 +147,18 @@ def learner_mesh_from_frame(obj, frame, project):
     obj.data = mesh;bpy.ops.object.mode_set(mode='EDIT')
 
 
-OBJ_DOABLE = ('mode', 'add', 'part_place', 'turn_part', 'pick', 'linked', 'move_copy',
+OBJ_DOABLE = ('mode', 'pick_part', 'add', 'part_place', 'turn_part', 'pick', 'linked', 'move_copy',
               'obj_translate', 'obj_rotate', 'obj_resize', 'apply', 'mod_add', 'mod_set', 'mod_apply', 'copy_move', 'join')
 
 
 def find_part(nt, place):
     """The learner's object at a placement (any name)."""
-    return next((it[0] for it in nt._scene_parts() if nt._same_place(it, place)), None)
+    hit = next((it[0] for it in nt._scene_parts() if nt._same_place(it, place)), None)
+    if hit is None:      # say what is there, so a failure can be understood
+        log('  no part at', place.get('id'), [round(x, 3) for x in place['lo']], [round(x, 3) for x in place['hi']])
+        for it in nt._scene_parts():
+            log('    have', it[0].name, [round(float(x), 3) for x in it[2]], [round(float(x), 3) for x in it[3]])
+    return hit
 
 
 def object_mode():
@@ -182,6 +187,8 @@ def do_obj(nt, step, need):
         o = a.get('orient', 'GLOBAL')     # G Z Z: the part's own axis
         if kind == 'rotate':bpy.ops.transform.rotate(value=a['value'], orient_axis=a['orient_axis'], orient_type=o)
         else:getattr(bpy.ops.transform, kind)(value=a['value'], orient_type=o)
+    elif need == 'pick_part':           # click the part this step works on
+        activate(find_part(nt, step['part_switch']))
     elif need.startswith('mod_'):        # Properties > Modifiers: Add Modifier, its panel's fields, Apply
         activate(find_part(nt, places[step['object']]))
         if need == 'mod_add':
@@ -257,6 +264,11 @@ def build_object_step(nt, step):
             if step['args']['name'] in mods:do_obj(nt, step, 'mod_apply')
         elif step['args'].get('settings'):do_obj(nt, step, 'mod_set')
         bpy.context.view_layer.update();return
+    if step['operator'] == 'object.transform_apply':     # Ctrl+A leaves the box as it is: look at the scale itself
+        obj = find_part(nt, mine)
+        if obj is not None and step['args'].get('scale') and any(abs(x - 1) > 1e-6 for x in obj.scale):
+            activate(obj);do_obj(nt, step, 'apply')
+        return
     if find_part(nt, mine) is not None:return
     if step['operator'] in ('object.part_add', 'object.primitive_add'):
         for need in ('add', 'part_place'):do_obj(nt, step, need)
@@ -394,6 +406,9 @@ def step():
                 acts['did'] = time.monotonic();acts['did_need'] = need
                 with bpy.context.temp_override(window=win, area=area, region=region):
                     obj = win.view_layer.objects.active
+                    if need == 'mode' and step.get('part_switch'):
+                        object_mode();hit = find_part(nt, step['part_switch'])
+                        if hit is not None:activate(hit);obj = hit
                     if obj.mode != 'EDIT':bpy.ops.object.mode_set(mode='EDIT')
                     if need == 'tool':bpy.ops.wm.tool_set_by_id(name=nt.teacher.TOOL_IDS[step['operator']])
                     if need == 'selectmode':
@@ -437,18 +452,25 @@ def step():
             if time.monotonic()-mark['at'][0] < 1.:return .2
             if abs(S['elapsed']-mark['at'][1]) > 1e-6:return finish(False, 'turn did not hold playback')
             build_all = ENTRY != 'demo-phone-stand'     # long lessons: build every turn, so later steps start from the teacher's shape
-            if (state['turns'] == 1 or build_all) and not mark.get('built') and S['lesson'].get('project') and any(
-                    st.get('mode') == 'OBJECT' for st in S['lesson']['steps'][turn['first']:turn['last']+1]):
+            if (state['turns'] == 1 or build_all) and not mark.get('built') and S['lesson'].get('project'):
                 # Whole parts: add, turn and copy them with Object Mode operators.
                 # A grown turn can also hold the part's own edit steps: their
                 # result goes on the active part (the one just added) before
                 # the next Object Mode step, as in the edit-only branch below.
                 steps = S['lesson']['steps'][turn['first']:turn['last']+1]
                 with bpy.context.temp_override(window=win, area=area, region=region):
+                    run_start = {}
                     for k, st in enumerate(steps):
+                        if st.get('part_switch'):       # another part: this learner clicks it first
+                            object_mode();hit = find_part(nt, st['part_switch'])
+                            if hit is not None:activate(hit)
                         if st.get('mode') == 'OBJECT':build_object_step(nt, st);continue
-                        if k+1 < len(steps) and steps[k+1].get('mode') != 'OBJECT':continue
-                        obj = bpy.context.view_layer.objects.active
+                        run_start.setdefault(st.get('object'), st)
+                        if k+1 < len(steps) and steps[k+1].get('mode') != 'OBJECT' and steps[k+1].get('object') == st.get('object'):continue
+                        first = run_start.pop(st.get('object'))['frames'][0]       # where this part was before its run
+                        obj = find_part(nt, {'id': st.get('object'), 'lo': [min(v[i] for v in first['vertices']) for i in range(3)],
+                                             'hi': [max(v[i] for v in first['vertices']) for i in range(3)]}) or bpy.context.view_layer.objects.active
+                        activate(obj)
                         if obj.mode != 'OBJECT':bpy.ops.object.mode_set(mode='OBJECT')
                         frame = st['frames'][-1];inv = obj.matrix_world.inverted()
                         mesh = bpy.data.meshes.new('learner built turn')

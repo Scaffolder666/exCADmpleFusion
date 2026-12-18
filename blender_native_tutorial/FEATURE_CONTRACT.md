@@ -1475,3 +1475,24 @@ Regression tests run / outcomes:
 Desktop checks remaining: a full GUI playthrough of the re-ordered lesson (switching between parts in Edit Mode more often than before).
 
 Known limitations: a part's step after a detail step stays in Details (e.g. an extrude after a bevel); the size threshold is a rule, not AI judgement yet; the website's .blend upload needs a Cloud Run redeploy.
+
+## Change report: Steps that move to another part say which part (2026-12-18)
+
+Request (user): follows the approved whole-first order ("那先整体再细节吧", "可以"). Once steps of different parts sit side by side, the learner must be told to pick the part the next step works on; before, the step silently assumed the right object was active.
+
+Target feature IDs:
+- F04/F05 lesson data (`timeline.mark_part_switches`, called by `schema.read_compiled`): a step on a different part than the step before (not an add, copy, join or shown-finished step) carries `part_switch` = that part's name and box.
+- F17 actions (`runtime/blender_adapter.py`, `runtime/teacher.py`): an Object Mode step first asks "Click the <part>." (checked: that part is the active object); an Edit Mode step asks "Switch to Object Mode, click the <part>, then switch to Edit Mode." (checked: Edit Mode on that part). The teacher demo shows the same mode switch.
+- F04 generation (`recording_to_lesson.design_order`): a whole-part selection in Edit Mode is tracked per part, so a whole-part edit move counts as Layout.
+
+Protected neighboring features: learner autonomy unchanged (the player only asks and checks; it never selects the part); card look unchanged.
+
+Behavior changes approved by user: the whole-first request above (2026-12-18).
+
+Regression tests run / outcomes:
+- `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py`: 329 passed, 9 skipped, 0 failed (new `test_step_on_another_part_says_which`).
+- Re-ordered V8 recompiled and checked: every part's final shape matches (`check` → {}); 20 steps carry `part_switch`.
+- Installed player under Xvfb at ACTION level: step 68 (Block loop cut) shows the Object Mode ▸ click the Block ▸ Edit Mode hold; step 83 (Bores Array modifier) shows "Click the Bores" with the pointer on the part.
+- Full GUI playthrough of the re-ordered V8 (`tests/gui_playthrough.py`, harness picks the part as asked): earlier run failed at step 88 (edit on the wrong part); with this change it passed step 247 with no error, still running at the time of this report.
+
+Known limitations: the part is named by its object name (e.g. "Bores"), which is only as clear as the author's naming.

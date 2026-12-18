@@ -545,10 +545,12 @@ def design_order(steps, sizes, sections=None):
     """Steps re-ordered into STAGES, each step marked with its stage
     ("stage": index). sizes: object id -> share of the model's size."""
     import heapq
-    mods, own = {}, []
+    mods, own, whole = {}, [], {}
     for st in steps:
         a, ob = st.get("args") or {}, st.get("object")
         kind = st["operator"]
+        if st.get("mode") == "EDIT_MESH":       # is the whole part still selected? ("keep" keeps the last selection)
+            whole[ob] = st.get("select") == "all_verts" or (st.get("select") == "keep" and whole.get(ob, False))
         if kind == "object.modifier_add":
             mods[(ob, a.get("name"))] = a.get("type")
         if kind == "object.part_given":
@@ -557,8 +559,7 @@ def design_order(steps, sizes, sections=None):
             k = 4
         elif sizes.get(ob, 0) < MAJOR:
             k = 3
-        elif kind in MASSING_OPS or (st.get("mode") == "EDIT_MESH" and kind.startswith("transform.")
-                                     and st.get("select") == "all_verts"):
+        elif kind in MASSING_OPS or (st.get("mode") == "EDIT_MESH" and kind.startswith("transform.") and whole.get(ob)):
             k = 0
         elif kind in REPEAT_OPS:
             k = 2

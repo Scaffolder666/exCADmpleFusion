@@ -122,6 +122,30 @@ def triangles(frame):
 FEATURE_ANGLE=20.   # degrees: smooth runs such as a cylinder's sides draw no lines
 
 
+NEW_PART_OPS=('object.primitive_add','object.part_add','object.duplicate','object.duplicate_linked','object.part_given','object.join')
+
+
+def mark_part_switches(lesson):
+    """In a project, a step on another part than the step before it gets
+    step['part_switch'] = {'part', 'lo', 'hi'}: the part to click first and
+    where it is (the box of its last shape), so the learner picks the right part
+    (design stages put parts' steps side by side, 2026-12-18). Read only by
+    the player; the lesson's operations are unchanged."""
+    if not lesson.get('project'):return lesson
+    last={};prev=None
+    for st in lesson.get('steps') or []:
+        ob=st.get('object')
+        st.pop('part_switch',None)
+        if prev is not None and ob!=prev and ob in last and st.get('operator') not in NEW_PART_OPS:
+            vs=last[ob]
+            st['part_switch']={'part':st.get('part') or ob,'lo':[min(v[i] for v in vs) for i in range(3)],
+                               'hi':[max(v[i] for v in vs) for i in range(3)]}
+        frames=st.get('frames') or []
+        if ob is not None and frames and frames[-1].get('vertices'):last[ob]=frames[-1]['vertices']
+        prev=ob
+    return lesson
+
+
 def dashed(points,dash,most=60):
     """Line pairs [a,b,a,b,...] cut into dashes of length `dash` with equal
     gaps (user request 2026-12-18: finished teacher parts as dashed lines).

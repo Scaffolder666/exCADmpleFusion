@@ -413,6 +413,21 @@ class RecordedLessonTests(unittest.TestCase):
         self.assertTrue(all(b[0] < c[0] for (_, b), (c, _) in zip(d[:-1], d[1:])))   # gaps between
         self.assertEqual(len(engine.dashed([[0, 0, 0], [100, 0, 0]], .01, most=60).reshape(-1, 2, 3)), 60)
 
+    def test_step_on_another_part_says_which(self):
+        from native_tutorial.tutorial import engine
+        fr = lambda x: {'vertices': [[x, 0, 0], [x + 1, 1, 1]]}
+        lesson = {'project': {'name': 'V8'}, 'steps': [
+            {'object': 'a', 'part': 'Block', 'operator': 'object.primitive_add', 'frames': [fr(0)]},
+            {'object': 'b', 'part': 'Head', 'operator': 'object.primitive_add', 'frames': [fr(5)]},
+            {'object': 'a', 'part': 'Block', 'operator': 'mesh.inset', 'mode': 'EDIT_MESH', 'frames': [fr(0)]},
+            {'object': 'a', 'part': 'Block', 'operator': 'mesh.bevel', 'mode': 'EDIT_MESH', 'frames': [fr(0)]},
+            {'object': 'b', 'part': 'Head', 'operator': 'object.transform', 'frames': [fr(5)]}]}
+        engine.mark_part_switches(lesson)
+        sw = [st.get('part_switch') for st in lesson['steps']]
+        self.assertEqual([x and x['part'] for x in sw], [None, None, 'Block', None, 'Head'])
+        self.assertEqual(sw[2]['lo'], [0, 0, 0])
+        self.assertEqual(sw[4]['hi'], [6, 1, 1])
+
     def test_index_selector_is_checked(self):
         self.assertTrue(schema.valid_selector({'indices': [0, 3], 'mode': 'EDGE'}))
         self.assertFalse(schema.valid_selector({'indices': [], 'mode': 'EDGE'}))

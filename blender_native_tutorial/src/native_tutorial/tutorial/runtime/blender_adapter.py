@@ -1360,6 +1360,13 @@ def _subs(step):
         try:_SUBS_CACHE[key]=op_actions.sub_actions(step,mm)
         except Exception as exc:
             print('[EXCAMPLE] sub-actions:',exc);_SUBS_CACHE[key]=[]
+        sw=step.get('part_switch')
+        if sw and _object_step(step) and _SUBS_CACHE[key]:     # another part: click it first (design stages, 2026-12-18)
+            name=sw['part']
+            _SUBS_CACHE[key]=[{'key':'pick_part','keycap':'','label':'Click the '+name,'anchor':None,
+                               'say':'Now we work on the '+name+' again, so I click it first.',
+                               'again':'Click the '+name+'.','you':'Click the '+name,
+                               'check':{'type':'obj_pick','place':sw}}]+_SUBS_CACHE[key]
     return _SUBS_CACHE[key]
 
 
@@ -1517,6 +1524,8 @@ def _action_done(index,action,turn=None):
         if action=='mode':return active is None or active.mode=='OBJECT'
         return _sub_done(index,action)
     win,obj=_learner_edit_mesh()
+    if action=='mode' and obj is not None and step.get('part_switch'):   # Edit Mode on the right part
+        return _is_part(obj,step['part_switch'])
     if action=='mode':return obj is not None
     if obj is None:return False
     if action=='tool':
@@ -1541,6 +1550,8 @@ ACTION_ANCHORS={'mode':'mode','selectmode':'selectmode','select':'model'}
 def _action_text(step,action):
     sub=_sub(step,action)
     if sub:return sub['label']
+    if action=='mode' and step.get('part_switch') and not _object_step(step):
+        return 'Object Mode  ▸  click the '+step['part_switch']['part']+'  ▸  Edit Mode'
     if action=='mode':return 'Mode menu  ▸  '+('Object Mode' if _object_step(step) else 'Edit Mode')
     if action=='tool':return (step.get('tool') or 'Tool')+'  ·  in the toolbar'
     if action=='selectmode':
@@ -1567,6 +1578,10 @@ def _action_explain(step,action,first):
     if action=='mode' and _object_step(step):
         return ('Object Mode works with whole parts: adding them, turning them and copying them. I switch to Object Mode up here.'
                 if first else 'Back to Object Mode.')
+    if action=='mode' and step.get('part_switch'):
+        name=step['part_switch']['part']
+        return ('Edit Mode changes one part at a time. To work on the '+name+', I go back to Object Mode, click the '+name+', and switch to Edit Mode again.'
+                if first else 'Object Mode, click the '+name+', Edit Mode.')
     if action=='mode':
         return ('Edit Mode lets us change the shape itself: its points, edges and faces. I switch to Edit Mode up here.'
                 if first else 'Back to Edit Mode.')
@@ -1596,6 +1611,8 @@ def _you_do(step,action):
     if presented:return presented['learner'].replace('Your turn: ','').rstrip('.')
     if sub:return sub['you'].replace('Your turn: ','').rstrip('.')
     if action=='mode' and _object_step(step):return 'switch to Object Mode in the menu at the top left'
+    if action=='mode' and step.get('part_switch'):
+        return 'switch to Object Mode, click the '+step['part_switch']['part']+', then switch to Edit Mode'
     if action=='mode':return 'switch to Edit Mode in the menu at the top left'
     if action=='tool':
         name=step.get('tool') or blender_look.OPERATOR_TITLES.get(step.get('operator'),'the tool')
@@ -2328,6 +2345,11 @@ def _scene_parts():
         w=co@m[:3,:3].T+m[:3,3]
         out.append((o,n,w.min(axis=0),w.max(axis=0)))
     return out
+
+
+def _is_part(obj,place):
+    """Read-only: is this learner object the part at `place` (its box as last left in Object Mode)?"""
+    return any(it[0]==obj and _same_place(it,place) for it in _scene_parts())
 
 
 def _same_place(item,want):
