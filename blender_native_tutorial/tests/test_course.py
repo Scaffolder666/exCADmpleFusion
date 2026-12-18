@@ -316,6 +316,28 @@ class RecordedLessonTests(unittest.TestCase):
         # A start object the author did change stays (given).
         self.assertEqual(RL.scene_parts(['Cube'], ['Cube'], {'Cube': {}}), ['Cube'])
 
+    def test_part_made_from_the_default_cube_is_taught(self):
+        rec = {'steps': [{'op': 'transform.resize', 'mode': 'EDIT', 'object': 'Block', 'reselected': True,
+                          'select_mode': ['VERT'], 'props': {'value': [1.5, 1, 1]},
+                          'before': {'verts': 8, 'faces': 6, 'all': True,
+                                     'bounds': [[-1.0, -1.0, -1.0], [1.0, 1.0, 1.0]]}}]}
+        parts, report, _ = RL.convert(rec, start={'Cube'})
+        self.assertEqual(report, {'Block': 'taught'})
+        self.assertEqual(parts['Block'][0]['select'], 'all_verts')
+        self.assertTrue(parts['Block'][0]['from_default_cube'])
+
+    def test_one_tutorial_in_sections(self):
+        st = lambda i, part, op='object.transform': {'id': i, 'part': part, 'operator': op, 'tool': 'Move'}
+        steps = [st('a1', 'Block'), st('a2', 'Block'), st('b1', 'Bores'), st('c1', 'Crank'),
+                 st('g1', 'Wire', 'object.part_given')]
+        secs = RL.chapters(steps, [{'title': 'Engine block', 'first': 'Block'},
+                                   {'title': 'Rotating assembly', 'first': 'Crank'}])
+        self.assertEqual([(c['title'], c['step_ids']) for c in secs],
+                         [('Engine block', ['a1', 'a2', 'b1']), ('Rotating assembly', ['c1', 'g1'])])
+        self.assertIn('Section 2 of 2: Rotating assembly. We build Crank. Wire is shown finished.',
+                      secs[1]['script'][0]['speech'])
+        self.assertEqual(len(RL.chapters(steps)), 4)          # no sections: one per part
+
     def test_index_selector_is_checked(self):
         self.assertTrue(schema.valid_selector({'indices': [0, 3], 'mode': 'EDGE'}))
         self.assertFalse(schema.valid_selector({'indices': [], 'mode': 'EDGE'}))

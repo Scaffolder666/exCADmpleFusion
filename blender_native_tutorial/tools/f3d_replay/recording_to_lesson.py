@@ -188,6 +188,13 @@ def _object_transform(rec, base):
             "select": "none", "mode": "OBJECT", "title": t}
 
 
+def _default_cube(rec):
+    """The author starts by editing Blender's default cube (2 m, at the origin)."""
+    b = rec.get("before") or {}
+    return (rec.get("mode") == "EDIT" and b.get("verts") == 8 and b.get("faces") == 6
+            and b.get("bounds") == [[-1.0, -1.0, -1.0], [1.0, 1.0, 1.0]])
+
+
 def convert(data, give=(), start=()):
     """(steps, report): lesson steps for every part, in the order the author
     built them; parts with a tool the player cannot replay are listed in report."""
@@ -196,8 +203,10 @@ def convert(data, give=(), start=()):
         by_part.setdefault(rec.get("object"), []).append(rec)
     out, report = {}, {}
     ids = {}
+    first = next(iter(by_part), None)
+    base_cube = first if first and _default_cube(by_part[first][0]) else None
     for name, recs in by_part.items():
-        if name in give or name in start:
+        if name in give or name in start and name != base_cube:
             report[name] = "given" if name in give else "in the start scene"
             continue
         ob_id = ids.setdefault(name, "p%d" % (len(ids) + 1))
@@ -226,7 +235,7 @@ def convert(data, give=(), start=()):
                     else:
                         raise Unsupported(op)
                 elif rec.get("mode") == "EDIT":
-                    if not steps:
+                    if not steps and name != base_cube:
                         raise Unsupported("a part that does not start with Add")
                     sel = _selector(rec, prev_edit)
                     st = _edit_step(rec, {**base, "select": sel, "mode": "EDIT_MESH"})
@@ -238,6 +247,8 @@ def convert(data, give=(), start=()):
                     raise Unsupported("mode %s" % rec.get("mode"))
             if not steps:
                 raise Unsupported("no steps")
+            if name == base_cube:
+                steps[0]["from_default_cube"] = True
             for st in steps:
                 if st["mode"] == "OBJECT":
                     st["tool"] = ("Add " + NAMES.get(st["args"]["kind"], st["args"]["kind"].title())
@@ -276,7 +287,52 @@ def scene_parts(order, present, start):
     return made + [n for n in present if n not in order and n not in start]
 
 
-def write(blend_out, expect_out, give=()):
+def chapters(steps, sections=None):
+    """One tutorial, divided into sections (user decision 2026-12-18: the V8's
+    nine recording batches are nine sections of one tutorial, not nine
+    tutorials). sections: [{"title", "first"}] — each starts at its first part
+    and holds the parts made after it; without them, one section per part."""
+    parts = []
+    for st in steps:
+        if not parts or parts[-1][0] != st["part"]:
+            parts.append((st["part"], []))
+        parts[-1][1].append(st)
+    starts = {sec["first"]: sec["title"] for sec in sections or ()}
+    out = []
+    for name, sts in parts:
+        if not out or (name in starts if sections else True):
+            title = starts.get(name) or ("Given: %s" % name if sts[0]["operator"] == "object.part_given" else name)
+            out.append({"title": title, "parts": [], "steps": []})
+        out[-1]["parts"].append(name)
+        out[-1]["steps"] += sts
+    result = []
+    for n, c in enumerate(out):
+        built = [p for p in c["parts"] if not any(st["part"] == p and st["operator"] == "object.part_given" for st in c["steps"])]
+        given = [p for p in c["parts"] if p not in built]
+        speech = "Section %d of %d: %s. " % (n + 1, len(out), c["title"])
+        if built:
+            speech += "We build %s." % _listing(built)
+        if given:
+            speech += " %s shown finished." % (_listing(given) + (" is" if len(given) == 1 else " are"))
+        from collections import Counter
+        used = Counter(st.get("tool") or st["operator"] for st in c["steps"])
+        result.append({"id": "c%d" % (n + 1), "title": c["title"][:120],
+                       "reasoning": ("Parts: %s. Blender: %d operations (%s)." % (
+                           ", ".join(c["parts"]), len(c["steps"]),
+                           ", ".join("%d× %s" % (v, t) for t, v in used.most_common())))[:1800],
+                       "source": "rule-generated", "step_ids": [st["id"] for st in c["steps"]],
+                       "script": [{"step_id": c["steps"][0]["id"], "phase": "TOOL", "target": "overview",
+                                   "title": c["title"][:120], "caption": "", "speech": speech.strip()[:600],
+                                   "confirm": False}]})
+    return result
+
+
+def _listing(names):
+    names = list(names)
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+
+
+def write(blend_out, expect_out, give=(), sections=None):
     import bpy
     text = bpy.data.texts.get(RECORDING_TEXT)
     if text is None:
@@ -286,6 +342,10 @@ def write(blend_out, expect_out, give=()):
     objs = {o.name: o for o in bpy.data.objects if o.type in ("MESH", "CURVE")}
     steps, expect = [], {}
     names = scene_parts(order, list(objs), data.get("start") or {})
+    cube = next((n for n in names if n in parts and parts[n][0].pop("from_default_cube", False)), None)
+    if cube:            # the lesson starts from Blender's default cube, as the author did
+        names.remove(cube)
+        names.insert(0, cube)
     for name in set(objs) - set(names):
         report[name] = "left out: in the scene before recording, never changed"
     for k, name in enumerate(names):
@@ -314,7 +374,7 @@ def write(blend_out, expect_out, give=()):
             report[name] = "given: not a mesh"
     title = os.path.splitext(os.path.basename(bpy.data.filepath))[0] or "Recorded model"
     mm = float(data.get("mm_per_unit") or 0) or None
-    lesson = {"format": FORMAT, "title": title, "base": {"kind": "empty"}, "unit": "Blender units",
+    lesson = {"format": FORMAT, "title": title, "base": {"kind": "cube" if cube else "empty"}, "unit": "Blender units",
               "steps": steps, "method": "blend-recording",
               "overview": "Build %s in Blender the way it was recorded: %d parts, %d operations." % (
                   title, len(names), len(steps)),
@@ -322,6 +382,8 @@ def write(blend_out, expect_out, give=()):
                           "generator": "blend-recording"}}
     if mm:
         lesson["source_scale"] = {"mm_per_unit": mm}
+    if steps:
+        lesson["decisions"] = chapters(steps, sections)
     json.dump(lesson, open(blend_out, "w"), indent=1)
     json.dump({"expect": expect, "report": report}, open(expect_out, "w"), indent=1)
     print("[recording] wrote %d steps; %s" % (len(steps), json.dumps(report)))
@@ -357,7 +419,7 @@ def check(compiled_path, expect_path):
     return bad
 
 
-def run(blend, out_dir, blender):
+def run(blend, out_dir, blender, sections=""):
     here = os.path.dirname(os.path.abspath(__file__))
     src = os.path.join(here, "..", "..", "src")
     cli = os.path.join(src, "native_tutorial", "tutorial", "compiler", "compiler_cli.py")
@@ -367,7 +429,8 @@ def run(blend, out_dir, blender):
     for attempt in range(4):
         w = subprocess.run([blender, "-b", "--factory-startup", "--disable-autoexec", blend, "--python",
                             os.path.abspath(__file__), "--", "write", stem + ".lesson.json", stem + ".expect.json",
-                            ",".join(give)], capture_output=True, text=True)
+                            ",".join(give), os.path.abspath(sections) if sections else ""],
+                           capture_output=True, text=True)
         print("\n".join(l for l in w.stdout.splitlines() if l.startswith("[recording]")))
         if "[recording] wrote" not in w.stdout:
             print(w.stdout[-3000:], w.stderr[-3000:])
@@ -400,8 +463,9 @@ CATALOG = _catalog()
 if __name__ == "__main__":
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
     if argv[0] == "write":
-        write(argv[1], argv[2], [g for g in (argv[3] if len(argv) > 3 else "").split(",") if g])
+        write(argv[1], argv[2], [g for g in (argv[3] if len(argv) > 3 else "").split(",") if g],
+              json.load(open(argv[4])) if len(argv) > 4 and argv[4] else None)
     elif argv[0] == "check":
         print(json.dumps(check(argv[1], argv[2]), indent=1))
     elif argv[0] == "run":
-        run(argv[1], argv[2], argv[3])
+        run(argv[1], argv[2], argv[3], argv[4] if len(argv) > 4 else "")
