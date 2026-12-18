@@ -62,6 +62,13 @@ select.blue{appearance:none;padding-right:28px;background:var(--blue) url("data:
 .lrow .caret.shut{transform:rotate(-90deg)}
 .luse{display:block;border:0;background:none;cursor:pointer;color:var(--blue);font-size:12px;padding:0 6px 4px 104px;text-align:left}
 .luse:hover{text-decoration:underline}
+#tree.graph{display:block;position:relative;overflow:hidden;padding:0;cursor:grab;touch-action:none;background:var(--panel);flex:3;min-height:380px}
+#tree.graph.drag{cursor:grabbing}
+#tree.graph svg{width:100%;height:100%;max-height:none;display:block}
+.gn{cursor:pointer}.gn text{font-family:inherit}
+.gctl{position:absolute;right:8px;bottom:8px;display:flex;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:2px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.gctl button{border:0;background:none;min-width:32px;min-height:32px;border-radius:6px;color:var(--ink);font-size:16px;cursor:pointer}
+.gctl button:hover{background:var(--sub)}
 @media(prefers-reduced-motion:reduce){.lrow .caret{transition:none}}
 #tree.native-tree{display:block;overflow:auto;min-height:180px;padding:10px 12px;flex:1.4}
 #tree.native-tree svg{max-height:none}
@@ -383,26 +390,72 @@ function renderLayers(){
   if(on){const y=on.offsetTop-$('tree').scrollTop;if(y<0||y>$('tree').clientHeight-40)$('tree').scrollTop=Math.max(0,on.offsetTop-80)}}
 function renderHier(){
   $('tree').classList.toggle('layers',hierMode==='layers');
-  if(hierMode==='layers'){$('tree').classList.remove('native-tree');renderLayers();renderChain();return}
-  const chs=chapters(),secs=sections(),W=300,rowH=78;
-  $('tree').classList.toggle('native-tree',!!M.native);
-  const rows=chs.map((c,k)=>secs.map((s,g)=>({s,g})).filter(x=>x.s.ch===k));
-  const H=rows.length*rowH+10;
-  const pos={};rows.forEach((r,k)=>{const n=r.length,w=Math.max(16,Math.min(44,(W-12)/n-12));r.forEach((x,j)=>{pos[x.g]={x:W/2+(j-(n-1)/2)*(w+12),y:8+k*rowH,w}})});
-  let e='',nodes='';
-  // Order only (2026-12-15): nothing here claims sections are independent. Arrows follow the build
-  // order: left to right inside a chapter, then from a chapter's last section to the next chapter's first.
-  const order=[];rows.forEach(r=>r.forEach(x=>order.push(x.g)));
-  for(let k=0;k+1<order.length;k++){const p=pos[order[k]],q=pos[order[k+1]];
-    if(Math.abs(p.y-q.y)<1)e+=`<path d="M${p.x+p.w/2+1} ${p.y+p.w*.375} L ${q.x-q.w/2-2} ${q.y+q.w*.375}" stroke="var(--mute)" stroke-width=".8" marker-end="url(#ah)"/>`;
-    else{const y1=p.y+p.w*.75+13,y2=q.y-2;e+=`<path d="M${p.x} ${y1} C ${p.x} ${(y1+y2)/2}, ${q.x} ${(y1+y2)/2}, ${q.x} ${y2}" fill="none" stroke="var(--mute)" stroke-width=".8" marker-end="url(#ah)"/>`}}
-  e='<defs><marker id="ah" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L6 3L0 6z" fill="var(--mute)"/></marker></defs>'+e;
-  rows.forEach(r=>r.forEach(({s,g})=>{const p=pos[g],on=g===secSel,label=r.length>1?`Section ${s.ch+1}.${s.j}`:`Section ${s.ch+1}`;
-    nodes+=`<g class="nd" data-g="${g}" style="cursor:pointer"><title>${esc(s.title)}</title><image href="${M.native?'':stepThumb(s.end)}"${M.native?` data-nt="${s.start},${s.end},96,72"`:''} x="${p.x-p.w/2}" y="${p.y}" width="${p.w}" height="${p.w*.75}" preserveAspectRatio="xMidYMid slice"/><rect x="${p.x-p.w/2}" y="${p.y}" width="${p.w}" height="${p.w*.75}" fill="none" stroke="${on?'var(--blue)':'#9aa0b2'}" stroke-width="${on?2.5:.8}"/><text x="${p.x}" y="${p.y+p.w*.75+10}" font-size="${r.length>6?6:7.5}" text-anchor="middle" fill="${on?'var(--blue)':'var(--mute)'}">${label}</text></g>`}));
-  $('tree').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Section hierarchy">${e}${nodes}</svg>`;
-  $('tree').querySelectorAll('.nd').forEach(n=>n.onclick=()=>{secSel=+n.dataset.g;seek(T[secs[secSel].start].start+.01,true);renderHier();renderNotes()});
-  if(M.native){fillNatThumbs($('tree'));const on=$('tree').querySelector('.nd[data-g="'+secSel+'"]');if(on&&$('tree').scrollHeight>$('tree').clientHeight){const y=on.getBoundingClientRect().top-$('tree').getBoundingClientRect().top;if(y<0||y>$('tree').clientHeight-60)$('tree').scrollTop+=y-40}}
-  renderChain()}
+  if(hierMode==='layers'){$('tree').classList.remove('native-tree','graph');renderLayers();renderChain();return}
+  $('tree').classList.remove('native-tree');$('tree').classList.add('graph');renderGraph();renderChain()}
+/* ----- Tree: a node graph after Treellis. A part is built by its own steps; each modifier wraps what came
+   before it (Bores = Mirror(Array(cylinder))), and a Boolean also holds the part it cuts with. ----- */
+const OPC={Subtract:'#ffe1e1',Union:'#fde4fb',Intersect:'#efe4ff',Mirror:'#dfeeff',Array:'#ddf5e6',Bevel:'#fff1cc'};
+let gview=null;
+function graphModel(){
+  const chs=chapters(),secs=sections(),isMod=g=>!!M.operations[secs[g].start]?.args?.modifier;
+  const parts=[],by={},nd=o=>Object.assign({kids:[]},o);
+  chs.forEach((c,k)=>{const p=partOf(c.title);let q=by[p.name];if(!q){q=by[p.name]={name:p.name,secs:[]};parts.push(q)}
+    secs.forEach((x,g)=>{if(x.ch===k)q.secs.push(g)})});
+  const anyMod=secs.some((x,g)=>isMod(g));
+  parts.forEach(q=>{
+    if(!anyMod){q.top=nd({type:'part',label:q.name,sub:q.secs.length+(q.secs.length>1?' sections':' section'),gs:q.secs,end:secs[q.secs.at(-1)].end,
+      kids:q.secs.length>1?q.secs.map(g=>nd({type:'step',label:secs[g].title,gs:[g],end:secs[g].end})):[]});return}
+    const base=q.secs.filter(g=>!isMod(g)),mods=q.secs.filter(isMod),last=base.length?base.at(-1):q.secs[0];
+    let cur=nd({type:'part',label:q.name,sub:base.length?base.length+(base.length>1?' steps':' step'):'',gs:base.length?base:[q.secs[0]],end:secs[last].end});
+    mods.forEach(g=>{const o=M.operations[secs[g].start],ch=Object.fromEntries(o.args.changed||[]),kind=String(o.operator).replace(/^Blender /,'');
+      let op=kind;if(kind==='Boolean')op={Difference:'Subtract',Union:'Union',Intersect:'Intersect'}[ch.Operation||'Difference']||'Boolean';
+      const sub=ch.Count?'× '+ch.Count:ch['Mirror Object']?'around '+ch['Mirror Object']:o.args.modifier;
+      cur=nd({type:'op',label:op,sub,gs:[g],end:secs[g].end,kids:[cur],ref:kind==='Boolean'?ch.Object:null})});
+    q.top=cur});
+  const used=new Set(),seen=new Set();
+  const walk=(n,f)=>{if(seen.has(n))return;seen.add(n);f(n);n.kids.forEach(k=>walk(k,f))};
+  parts.forEach(q=>walk(q.top,n=>{const t=n.ref&&by[n.ref];if(t&&t!==q&&!used.has(t.name)){n.kids.push(t.top);used.add(t.name)}}));
+  return nd({type:'root',label:M.title||'Model',sub:parts.length+(parts.length>1?' parts':' part'),gs:[],end:M.operations.length-1,
+    kids:parts.filter(q=>!used.has(q.name)).map(q=>q.top)})}
+function layoutGraph(root){const size={root:[190,64],part:[170,66],op:[132,58],step:[150,44]},GX=22,GY=58;let nodes=[],edges=[];
+  const width=n=>{n.w=size[n.type][0];n.h=size[n.type][1];const kw=n.kids.reduce((a,k)=>a+width(k),0)+GX*Math.max(0,n.kids.length-1);return n.span=Math.max(n.w,kw)};
+  const place=(n,left,y)=>{n.x=left+n.span/2;n.y=y;nodes.push(n);let x=left+(n.span-(n.kids.reduce((a,k)=>a+k.span,0)+GX*Math.max(0,n.kids.length-1)))/2;
+    n.kids.forEach(k=>{place(k,x,y+n.h+GY);edges.push([n,k]);x+=k.span+GX})};
+  width(root);place(root,0,0);return {nodes,edges,W:root.span,H:Math.max(...nodes.map(n=>n.y+n.h))}}
+function hex(w,h){const c=h/2;return `M${-w/2+c*.55} ${-h/2}H${w/2-c*.55}L${w/2} 0L${w/2-c*.55} ${h/2}H${-w/2+c*.55}L${-w/2} 0Z`}
+function renderGraph(){const G=layoutGraph(graphModel()),box=$('tree'),bw=box.clientWidth||300,bh=box.clientHeight||300;
+  const fitv=()=>{const k=Math.min(1,(bw-24)/G.W,(bh-24)/G.H);return {k,x:(bw-G.W*k)/2,y:12}};
+  const on=G.nodes.filter(n=>n.gs.includes(secSel)).pop();
+  if(!gview||gview.id!==M.id){gview={id:M.id,...fitv()};if(on&&gview.k<.6){gview.k=.75;gview.x=bw/2-on.x*.75;gview.y=bh/3-on.y*.75}}
+  else if(on){const sx=on.x*gview.k+gview.x,sy=on.y*gview.k+gview.y;if(sx<0||sx>bw||sy<0||sy>bh){gview.x=bw/2-on.x*gview.k;gview.y=bh/3-on.y*gview.k}}
+  let e='',n='';
+  G.edges.forEach(([a,b])=>{const y1=a.y+a.h,y2=b.y,m=(y1+y2)/2;e+=`<path d="M${a.x} ${y1}C${a.x} ${m},${b.x} ${m},${b.x} ${y2}" fill="none" stroke="#9aa0b2" stroke-width="1.2"/>`});
+  G.nodes.forEach((d,i)=>{const sel=d===on,cy=d.y+d.h/2,stroke=sel?'var(--blue)':'#8b90a3',sw=sel?3:1.2;
+    let body='';
+    if(d.type==='op')body=`<path d="${hex(d.w,d.h)}" transform="translate(${d.x} ${cy})" fill="${OPC[d.label]||'#eceef3'}" stroke="${stroke}" stroke-width="${sw}"/>
+      <text x="${d.x}" y="${cy-3}" text-anchor="middle" font-size="15" font-weight="700" fill="#1d1f27">${esc(d.label)}</text>
+      <text x="${d.x}" y="${cy+14}" text-anchor="middle" font-size="11" fill="#5b6070">${esc(d.sub||'')}</text>`;
+    else{const im=d.type!=='step'&&d.type!=='root',tx=im?d.x-d.w/2+70:d.x-d.w/2+10,
+      src=im?(M.native?'':stepThumb(d.end)):'';
+      body=`<rect x="${d.x-d.w/2}" y="${d.y}" width="${d.w}" height="${d.h}" rx="${d.type==='root'?14:8}" fill="${d.type==='root'?'#f3f0ff':'#fff'}" stroke="${stroke}" stroke-width="${sw}"/>`+
+        (im?`<image ${M.native?`data-nt="${d.end},${d.end},112,84"`:`href="${src}"`} x="${d.x-d.w/2+6}" y="${d.y+(d.h-44)/2}" width="58" height="44" preserveAspectRatio="xMidYMid meet"/>`:'')+
+        `<text x="${tx}" y="${cy-3}" font-size="${d.type==='root'?16:14}" font-weight="700" fill="#1d1f27">${esc(d.label.length>18?d.label.slice(0,17)+'…':d.label)}</text>
+        <text x="${tx}" y="${cy+14}" font-size="11" fill="#5b6070">${esc(d.sub||'')}</text>`}
+    n+=`<g class="gn" data-i="${i}" role="button" aria-label="${esc(d.label+(d.sub?', '+d.sub:''))}"><title>${esc(d.label)}</title>${body}</g>`});
+  box.innerHTML=`<svg role="img" aria-label="How the model is built"><g id="gv" transform="translate(${gview.x} ${gview.y}) scale(${gview.k})">${e}${n}</g></svg>
+    <div class="gctl"><button data-z="out" aria-label="Zoom out">−</button><button data-z="in" aria-label="Zoom in">+</button><button data-z="fit" aria-label="Show all" title="Show all">⤢</button></div>`;
+  if(M.native)fillNatThumbs(box);
+  const apply=()=>box.querySelector('#gv').setAttribute('transform',`translate(${gview.x} ${gview.y}) scale(${gview.k})`);
+  const zoom=(f,cx=bw/2,cy=bh/2)=>{const k=Math.max(.15,Math.min(2.5,gview.k*f));gview.x=cx-(cx-gview.x)*k/gview.k;gview.y=cy-(cy-gview.y)*k/gview.k;gview.k=k;apply()};
+  box.querySelectorAll('.gctl button').forEach(b=>b.onclick=ev=>{ev.stopPropagation();if(b.dataset.z==='fit'){Object.assign(gview,fitv());apply()}else zoom(b.dataset.z==='in'?1.25:.8)});
+  const svg=box.querySelector('svg');let drag=null;
+  svg.onwheel=ev=>{ev.preventDefault();const r=svg.getBoundingClientRect();zoom(ev.deltaY<0?1.12:.89,ev.clientX-r.left,ev.clientY-r.top)};
+  svg.onpointerdown=ev=>{drag={x:ev.clientX,y:ev.clientY,gx:gview.x,gy:gview.y,moved:false,t:ev.target.closest('.gn')};svg.setPointerCapture(ev.pointerId)};
+  svg.onpointermove=ev=>{if(!drag)return;const dx=ev.clientX-drag.x,dy=ev.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4){drag.moved=true;box.classList.add('drag')}
+    if(drag.moved){gview.x=drag.gx+dx;gview.y=drag.gy+dy;apply()}};
+  svg.onpointerup=()=>{const d=drag;drag=null;box.classList.remove('drag');if(!d||d.moved||!d.t)return;
+    const node=G.nodes[+d.t.dataset.i];if(!node.gs.length)return;secSel=node.gs[0];seek(T[sections()[secSel].start].start+.01,true);renderHier();renderNotes()};
+  box.onkeydown=null}
 function secLabel(s){const n=sections().filter(x=>x.ch===s.ch).length;return n>1?`Section ${s.ch+1}.${s.j}`:`Section ${s.ch+1}`}
 function renderChain(){const s=sections()[secSel];if(!s)return;
   if(M.native){let h=`<div class="ck head"><img alt="" data-nt="${s.start},${s.end},92,68"><span>${esc(secLabel(s))}</span></div>`;
