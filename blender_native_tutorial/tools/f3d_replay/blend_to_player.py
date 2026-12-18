@@ -216,6 +216,16 @@ def _operands(obj):
     return used
 
 
+def _tools(obj):
+    """The operands that are tools: a Boolean's cutter, or a helper object
+    (hidden or drawn as wire). A visible part that only serves as another
+    object's Mirror centre or Array offset is a part in its own right: it is
+    not called a tool and does not have to come first."""
+    return [(other, modifier) for other, modifier in _operands(obj)
+            if modifier.type == "BOOLEAN" or other.hide_get() or other.hide_render
+            or other.display_type in {"WIRE", "BOUNDS"}]
+
+
 def _ordered(mesh_objects):
     """Scene order, except that an object another one uses (a hidden Boolean
     cutter) comes just before its first user."""
@@ -223,7 +233,7 @@ def _ordered(mesh_objects):
     def visit(obj, path=()):
         if obj.name in done or obj in path:
             return
-        for other, _ in _operands(obj):
+        for other, _ in _tools(obj):
             if other in mesh_objects:
                 visit(other, path + (obj,))
         done.add(obj.name)
@@ -475,6 +485,11 @@ def _macro(step, name):
     return next((m.get("props", {}) for m in step.get("macros", []) if m.get("op") == name), {})
 
 
+def _axis(name, props):
+    """'Z', or 'Z twice (its own axis)' when the author used the object's local axis."""
+    return f"{name} twice (its own axis)" if props.get("orient_type") == "LOCAL" else name
+
+
 def _move_text(props, mm, along_normal=False):
     value = props.get("value") or [0, 0, 0]
     if along_normal or props.get("orient_type") == "NORMAL":
@@ -482,7 +497,7 @@ def _move_text(props, mm, along_normal=False):
         return f"type {_length(d, mm)} and press Enter ({'outward' if d >= 0 else 'inward'})"
     moved = [(axis, v) for axis, v in zip("XYZ", value) if abs(v) > 1e-7]
     if len(moved) == 1:
-        return f"press {moved[0][0]}, type {_length(moved[0][1], mm)} and press Enter"
+        return f"press {_axis(moved[0][0], props)}, type {_length(moved[0][1], mm)} and press Enter"
     if not moved:
         return "press Enter without moving"
     return "move it by " + ", ".join(f"{a} {_length(v, mm)}" for a, v in moved) + " (type each axis: X, value, Tab)"
@@ -513,6 +528,22 @@ def _recorded_modifier(step, mm):
     changed = _changed(shim, mm) + _changed(shim, mm, True)
     name = bpy.types.Modifier.bl_rna.properties["type"].enum_items[kind].name
     return (("Set " + ", ".join(f"{a} {b}" for a, b in changed) + ". ") if changed else ""), name
+
+
+def _naming_text(step, obj):
+    """' Press F2 and name it Bores.' when the object the step makes is later
+    called something else: later steps (a Boolean's Object field) use the name."""
+    import re
+    op = step.get("op", "")
+    if op.startswith("mesh.primitive_") and step.get("mode") != "EDIT":
+        made = PRIMITIVES.get(op[len("mesh.primitive_"):-len("_add")], "")
+    elif op.startswith("object.duplicate"):
+        made = step.get("source") or ""
+    else:
+        return ""
+    if not made or re.fullmatch(re.escape(made) + r"(\.\d{3})?", obj.name):
+        return f" The copy is {obj.name}." if op.startswith("object.duplicate") and obj.name != made else ""
+    return f" Press F2 and name it {obj.name}."
 
 
 def _teach(step, mm):
@@ -567,15 +598,16 @@ def _teach(step, mm):
             if max(value) - min(value) < 1e-6:
                 return ("Scale", f"{select} Press S to scale {what}, type {_number(value[0])} and press Enter.", "Scale (S)")
             axes = [(a, v) for a, v in zip("XYZ", value) if abs(v - 1) > 1e-6]
-            return ("Scale", f"{select} Press S, then " + "; ".join(f"{a}, type {_number(v)}" for a, v in axes) +
+            return ("Scale", f"{select} Press S, then " + "; ".join(f"{_axis(a, props)}, type {_number(v)}" for a, v in axes) +
                     ", and press Enter.", "Scale (S)")
         import math as _m
         axis = props.get("orient_axis", "Z")
-        return ("Rotate", f"{select} Press R, then {axis}, type {_number(round(_m.degrees(props.get('value', 0)), 3))} "
+        return ("Rotate", f"{select} Press R, then {_axis(axis, props)}, type {_number(round(_m.degrees(props.get('value', 0)), 3))} "
                 "and press Enter.", "Rotate (R)")
     if op in ("mesh.duplicate_move", "object.duplicate_move", "object.duplicate_move_linked"):
         key = "Alt+D" if op.endswith("linked") else "Shift+D"
-        return ("Duplicate", f"{select} Press {key}, {_move_text(_macro(step, 'transform.translate'), mm)}.",
+        source = f"Select {step['source']}. " if step.get("source") and step.get("mode") != "EDIT" else ""
+        return ("Duplicate", f"{select}{source}Press {key}, {_move_text(_macro(step, 'transform.translate'), mm)}.",
                 f"Duplicate ({key})")
     if op == "object.modifier_apply":
         settings, kind = _recorded_modifier(step, mm)
@@ -624,7 +656,7 @@ def export_player(destination):
     mm = _mm_per_unit()
     users = {}
     for obj in mesh_objects:
-        for other, modifier in _operands(obj):
+        for other, modifier in _tools(obj):
             users.setdefault(other.name, []).append((obj.name, modifier))
     recording = _load_recording()
     recorded = _recorded_by_object(recording, mesh_objects)
@@ -638,7 +670,16 @@ def export_player(destination):
     operations, frames, step_text, chapters, units = [], {}, {}, [], []
     used_vertices = 0
     ordinal = 0
-    for item in items:
+    if recorded:
+        # With a recording, teach the parts in the order the author made them.
+        first = {}
+        for index, step in enumerate((recording or {}).get("steps", [])):
+            first.setdefault(step.get("object"), index)
+        items.sort(key=lambda item: -1 if "plain" in item else first.get(item["obj"].name, -1))
+        items.sort(key=lambda item: "plain" in item)
+    queue, done, waiting = list(items), set(), {}
+    while queue:
+        item = queue.pop(0)
         chapter_id = "object-%02d" % (len(chapters) + 1)
         if "plain" in item:
             group = item["plain"]
@@ -672,18 +713,25 @@ def export_player(destination):
             units.append({"id": "unit-%04d" % ordinal, "title": label, "step_ids": [step_id]})
             continue
         obj, twins = item["obj"], item["copies"]
+        resume = item.get("resume")      # continuing after the tool its next modifier uses was taught
         role = users.get(obj.name)
         title = obj.name + (" (tool for " + ", ".join(f"{u} ▸ {m.name}" for u, m in role) + ")" if role else "")
         if twins:
             title += f" (+{len(twins)} {'copy' if len(twins) == 1 else 'copies'})"
+        if resume is not None:
+            title = obj.name + " (continued)"
         chapter = {"id": chapter_id, "title": title, "step_ids": [], "script": []}
         all_modifiers = list(obj.modifiers)
-        history = recorded.get(obj.name, [])
+        history = recorded.get(obj.name, []) if resume is None else []
         start = (recording or {}).get("start", {}).get(obj.name)
+        # A copy made with Shift+D/Alt+D brings its source's modifiers along.
+        made = next((s for s in recorded.get(obj.name, []) if s.get("op", "").startswith("object.duplicate")), None)
+        source = bpy.data.objects.get(made.get("source", "")) if made else None
+        inherited = {m.name: m for m in source.modifiers} if source is not None and source is not obj else {}
         if history and start and start.get("t") and not history[0].get("op", "").startswith("mesh.primitive_"):
             history = [{"op": "start", "after": start}] + history
         mode = "OBJECT"
-        for step in history:
+        for number, step in enumerate(history):
             ordinal += 1
             step_id = "blender-source-%04d" % ordinal
             mesh = {key: step["after"].get(key, []) for key in ("v", "t", "s")}
@@ -706,6 +754,14 @@ def export_player(destination):
                 elif step.get("mode") != "EDIT" and mode == "EDIT":
                     how = "Press Tab to go back to Object Mode. " + how
                 mode = step.get("mode") or "OBJECT"
+                if number == (1 if history[0].get("op") == "start" else 0):
+                    how += _naming_text(step, obj)
+                if history[number] is made and inherited:
+                    kept = [m.name for m in _shape_modifiers(obj) if m.name in inherited]
+                    if kept:
+                        how += (f" The copy keeps {made['source']}'s " + " and ".join(
+                            [", ".join(kept[:-1])] * (len(kept) > 1) + kept[-1:]) +
+                            (" modifier." if len(kept) == 1 else " modifiers."))
                 how = " ".join(how.split()) + f" Result: {_size_text(mesh, mm)}."
             frames[step_id] = mesh
             operations.append({"id": step_id, "operator": tool,
@@ -723,7 +779,23 @@ def export_player(destination):
             how_tail = " Press Tab to go back to Object Mode before adding modifiers."
             step_text[chapter["step_ids"][-1]]["how"] += how_tail
         # Stage 0 is the mesh as modeled, before any modifier; then one stage per shape modifier.
-        for modifier in ([] if history else [None]) + _shape_modifiers(obj):
+        shape_modifiers = _shape_modifiers(obj)
+        later = {other["obj"].name for other in queue if "obj" in other}
+        for position, modifier in enumerate(([] if history or resume is not None else [None]) +
+                                            shape_modifiers[resume or 0:]):
+            if modifier is not None:
+                tools = [other.name for other, m in _tools(obj) if m.name == modifier.name and other.name in later
+                         and other.name not in done]
+                if tools:
+                    waiting.setdefault(tools[0], []).append(
+                        {"obj": obj, "copies": twins, "resume": shape_modifiers.index(modifier)})
+                    break
+                copied = inherited.get(modifier.name)
+                if copied is not None and copied.type == modifier.type:
+                    mine = _changed(modifier, mm) + _changed(modifier, mm, True)
+                    theirs = _changed(copied, mm) + _changed(copied, mm, True)
+                    if all(entry in theirs for entry in mine) and len(mine) == len(theirs):
+                        continue        # came with the copy unchanged: nothing to do
             ordinal += 1
             step_id = "blender-source-%04d" % ordinal
             stage_index = 0 if modifier is None else all_modifiers.index(modifier) + 1
@@ -766,6 +838,18 @@ def export_player(destination):
                 changed = changed + advanced
                 how = (f"Select {obj.name}. In Properties ▸ Modifiers (wrench), {_menu_path(modifier)}. {set_text} "
                        f"Result: {_size_text(mesh, mm)}.")
+                cutter = getattr(modifier, "object", None) if modifier.type == "BOOLEAN" else None
+                if cutter is not None and (cutter.hide_get() or cutter.hide_render):
+                    how = how[:how.rindex(" Result:")] + (f" Then select {cutter.name} and press H to hide it, "
+                                                          "so you see the cut.") + how[how.rindex(" Result:"):]
+                copied = inherited.get(modifier.name)
+                if copied is not None and copied.type == modifier.type:
+                    theirs = _changed(copied, mm) + _changed(copied, mm, True)
+                    new = [(name, value) for name, value in changed if (name, value) not in theirs]
+                    label = f"Adjust the copied {MODIFIER_LABELS.get(modifier.type, modifier.type.title()).split(' ')[0]}"
+                    how = (f"Select {obj.name}. In Properties ▸ Modifiers (wrench), the {modifier.name} modifier came "
+                           f"with the copy of {source.name}: set " + ", ".join(f"{n} {v}" for n, v in new) +
+                           f". Result: {_size_text(mesh, mm)}.")
                 if modifier.type == "NODES" and str(settings.get("node_group", "")).startswith(SMOOTH_GROUPS):
                     label = "Smooth shading by angle"
                     how = (f"Select {obj.name}. Object menu ▸ Shade Auto Smooth: faces meeting at a small angle look smooth, "
@@ -793,7 +877,10 @@ def export_player(destination):
                                   "tip": tip}
             chapter["step_ids"].append(step_id)
             units.append({"id": "unit-%04d" % ordinal, "title": label, "step_ids": [step_id]})
-        chapters.append(chapter)
+        if chapter["step_ids"]:
+            chapters.append(chapter)
+        done.add(obj.name)
+        queue[0:0] = waiting.pop(obj.name, [])
 
     # The final reference contains all visible mesh objects at their saved
     # modifier settings, while each step frame isolates its source object.
