@@ -161,6 +161,14 @@ def find_part(nt, place):
     return hit
 
 
+def built(nt, step, mine):
+    """This part is already in place: as many objects sit there as parts
+    should (a fresh copy sits on its source until it is moved)."""
+    have = sum(1 for it in nt._scene_parts() if nt._same_place(it, mine))
+    want = sum(1 for p in step['placements'] if all(abs(a - b) < 1e-6 for a, b in zip(p['lo'] + p['hi'], mine['lo'] + mine['hi'])))
+    return have >= want
+
+
 def object_mode():
     if bpy.context.object is not None and bpy.context.object.mode != 'OBJECT':
         bpy.ops.object.mode_set(mode='OBJECT')
@@ -269,7 +277,7 @@ def build_object_step(nt, step):
         if obj is not None and step['args'].get('scale') and any(abs(x - 1) > 1e-6 for x in obj.scale):
             activate(obj);do_obj(nt, step, 'apply')
         return
-    if find_part(nt, mine) is not None:return
+    if built(nt, step, mine):return
     if step['operator'] in ('object.part_add', 'object.primitive_add'):
         for need in ('add', 'part_place'):do_obj(nt, step, need)
     elif step['operator'] == 'object.transform':

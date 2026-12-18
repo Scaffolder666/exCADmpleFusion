@@ -48,6 +48,11 @@ class Unsupported(Exception):
     pass
 
 
+
+def _a(word):
+    """"a" or "an" before a tool or shape name."""
+    return "an" if word[:1].lower() in "aeiou" else "a"
+
 def _modifier_keys():
     """The modifier fields a lesson may hold: the player's schema (repo
     layout), or a copy of schema.py next to this file (the replay service)."""
@@ -107,7 +112,7 @@ def _modifier_step(rec, base, ids, mods):
         title = mod["type"].replace("SUBSURF", "Subdivision Surface").title()
         add = {**st, "operator": "object.modifier_add",
                "args": {"type": mod["type"], "name": mod["name"], "settings": {}},
-               "title": "Add a %s modifier" % title, "tool": "Add Modifier"}
+               "title": "Add %s %s modifier" % (_a(title), title), "tool": "Add Modifier"}
         # fields already changed when the recorder first saw the modifier: taught as a
         # second step, the way a learner fills the panel after adding it
         default = MODIFIER_DEFAULTS.get(mod["type"]) or {}
@@ -323,7 +328,7 @@ def _primitive(rec, ob_id, part, obj_loc):
             "args": {"kind": kind, "params": params, "location": _r(props.get("location", obj_loc)),
                      "rotation": _r(props.get("rotation", [0.0, 0.0, 0.0]))},
             "select": "none", "mode": "OBJECT", "object": ob_id, "part": part, "group": part,
-            "title": "Add a %s (Shift+A) for the %s" % (name, part)}
+            "title": "Add %s %s (Shift+A) for the %s" % (_a(name), name, part)}
 
 
 def _object_transform(rec, base):
