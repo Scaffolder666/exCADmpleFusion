@@ -110,7 +110,17 @@ def _ui_value(prop, value, mm):
 ALWAYS = {"BOOLEAN": ("operation",)}
 # Settings the panel only shows in some modes: (setting, mode setting, modes where it shows).
 SHOWN_WHEN = {"BEVEL": (("width_pct", "offset_type", ("PERCENT",)),
-                        ("width", "offset_type", ("OFFSET", "WIDTH", "DEPTH", "ABSOLUTE")))}
+                        ("width", "offset_type", ("OFFSET", "WIDTH", "DEPTH", "ABSOLUTE"))),
+              "ARRAY": (("constant_offset_displace", "use_constant_offset", (True,)),
+                        ("relative_offset_displace", "use_relative_offset", (True,)),
+                        ("offset_object", "use_object_offset", (True,)),
+                        ("fit_length", "fit_type", ("FIT_LENGTH",)),
+                        ("count", "fit_type", ("FIXED_COUNT",)),
+                        ("curve", "fit_type", ("FIT_CURVE",)),
+                        ("merge_threshold", "use_merge_vertices", (True,)))}
+# Geometry Nodes groups Blender adds itself (Shade Auto Smooth, and legacy
+# Auto Smooth converted on opening an old file): taught as the menu command.
+SMOOTH_GROUPS = ("Auto Smooth", "Smooth by Angle")
 _FRESH = {}
 
 
@@ -152,7 +162,7 @@ def _changed(modifier, mm):
         value = getattr(modifier, prop.identifier, None)
         if prop.type == "POINTER":
             if value is not None and prop.identifier in ("object", "collection", "offset_object", "mirror_object",
-                                                          "node_group", "start_cap", "end_cap"):
+                                                          "node_group", "start_cap", "end_cap", "curve"):
                 out.append((prop.name, value.name))
             continue
         if prop.is_readonly:
@@ -332,7 +342,11 @@ def export_player(destination):
                     "Keep the default settings."
                 how = (f"Select {obj.name}. In Properties ▸ Modifiers (wrench), {_menu_path(modifier)}. {set_text} "
                        f"Result: {_size_text(mesh, mm)}.")
-                if modifier.type == "NODES" and settings.get("node_group"):
+                if modifier.type == "NODES" and str(settings.get("node_group", "")).startswith(SMOOTH_GROUPS):
+                    label = "Smooth shading by angle"
+                    how = (f"Select {obj.name}. Object menu ▸ Shade Auto Smooth: faces meeting at a small angle look smooth, "
+                           "sharper edges stay crisp. Blender adds this as a modifier; the shape itself does not change.")
+                elif modifier.type == "NODES" and settings.get("node_group"):
                     how += f" Its node group {settings['node_group']} ({settings.get('node_count', 0)} nodes) is not turned into steps."
                 if not modifier.show_viewport:
                     how += " This modifier is turned off in the saved file (its eye icon), so the shape does not change."

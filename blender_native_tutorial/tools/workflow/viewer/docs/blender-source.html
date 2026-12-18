@@ -14,7 +14,7 @@
 </style>
 <body><main>
   <h1>Blender file → tutorial</h1>
-  <p class="muted">An additional local workflow. Your Fusion upload and extraction workflow stays unchanged.</p>
+  <p class="muted">In Studio, choose <strong>Upload Blender file (.blend)</strong>. The exCAMple Blender service opens the file with automatic scripts turned off, reads it and sends back the tutorial; the file is deleted right after and never saved or changed (up to 30 MB). To keep a file on your computer, or for a larger one, use the steps below instead.</p>
 
   <h2>1. Download the exporter</h2>
   <p><a class="button" href="../tools/blend_to_player.py" download>Download Blender exporter</a></p>
@@ -38,6 +38,6 @@
     <li>Evaluated geometry after each modifier, shown in the existing 3D player and Note interface.</li>
   </ul>
   <div class="callout"><strong>History limit:</strong> a .blend file usually does not retain the order of manual mesh edits or operations applied before saving. Those actions cannot be recovered. Objects without modifiers are labeled as existing geometry; they are not presented as a reconstructed modeling sequence. Geometry Nodes are identified by node-group name and node count, but their internal graph is not converted into editable steps.</div>
-  <p class="muted">The generated package remains on your computer until you open it in Studio. It is analyzed by Blender locally and is not sent to APS.</p>
+  <p class="muted">With the steps above, the package stays on your computer until you open it in Studio. Neither way sends the file to Autodesk (APS).</p>
 </main></body>
 </html>

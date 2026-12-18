@@ -1,8 +1,10 @@
 # Blender file → tutorial
 
-This is an additional local workflow. It does not change the Fusion upload or extraction path.
+In Studio, choose **Upload Blender file (.blend)**. The exCAMple Blender service opens the file with automatic scripts turned off, reads it, and sends back the tutorial; the file is deleted right after and never saved or changed. Files up to 30 MB.
 
-## Make a tutorial package
+The same result can be made on your own computer with the command below (for larger files, or to keep the file local). The Fusion upload path is unchanged.
+
+## Make a tutorial package on your computer
 
 1. Download [blend_to_player.py](../tools/blend_to_player.py) and save it on your computer.
 2. Open Terminal and run the command below, replacing the three paths. The Blender file is opened read-only with automatic scripts disabled.

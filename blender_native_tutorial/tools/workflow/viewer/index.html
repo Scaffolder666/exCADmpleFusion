@@ -235,7 +235,8 @@ function ctxMesh(i){const ids=ctxIds(i);if(!ids.length)return null;const k=M.id+
     const g=geo({v,t,s:[]});ctxCache[k]=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0x7d838f,roughness:.8,side:THREE.DoubleSide}))}
   return ctxCache[k]}
 function lights(sc){sc.add(new THREE.HemisphereLight(0xffffff,0x555a66,.8));const d=new THREE.DirectionalLight(0xffffff,.6);d.position.set(3,-4,6);sc.add(d)}
-function bounds(m){const v=m.reference.v,b=new THREE.Box3();for(let i=0;i<v.length;i+=3)b.expandByPoint(new THREE.Vector3(v[i],v[i+1],v[i+2]));return {c:b.getCenter(new THREE.Vector3()),r:b.getSize(new THREE.Vector3()).length()*.5||1}}
+function bounds(m){return boundsOf(m.reference)}
+function boundsOf(mesh){const v=mesh.v,b=new THREE.Box3();for(let i=0;i<v.length;i+=3)b.expandByPoint(new THREE.Vector3(v[i],v[i+1],v[i+2]));return {c:b.getCenter(new THREE.Vector3()),r:b.getSize(new THREE.Vector3()).length()*.5||1}}
 function init3d(){if(!window.THREE)return;const el=$('stage');
   R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.setClearColor(0x15171c);el.prepend(R.domElement);
   S=new THREE.Scene();lights(S);C=new THREE.PerspectiveCamera(35,1.6,.01,200);C.up.set(0,0,1);CT=new THREE.OrbitControls(C,R.domElement);CT.enableDamping=true;
@@ -253,7 +254,7 @@ function showFrame(i,p){if(!S||M.native&&!M.provenance.geometry_available)return
   if(!M.native&&$('ghost').checked){ghost=group(M.reference,true);S.add(ghost)}}
 function thumb(mesh,w,h,ctx){if(!window.THREE)return '';
   if(!thumbR)thumbR=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});thumbR.setSize(w,h);
-  const sc=new THREE.Scene();lights(sc);sc.add(group(mesh,false));if(ctx)sc.add(ctx.clone());const {c,r}=bounds(M);
+  const sc=new THREE.Scene();lights(sc);sc.add(group(mesh,false));if(ctx)sc.add(ctx.clone());const {c,r}=M.provenance?.history_limit&&mesh.v?.length?boundsOf(mesh):bounds(M);   // a .blend step: framed on its own object
   const cam=new THREE.PerspectiveCamera(35,w/h,r/50,r*40);cam.up.set(0,0,1);cam.position.set(c.x+r*1.45,c.y-r*1.95,c.z+r*1.3);cam.lookAt(c);
   thumbR.setClearColor(0xe9ebf1);thumbR.render(sc,cam);return thumbR.domElement.toDataURL('image/jpeg',.85)}
 function stepThumb(i,big){if(M.native&&(!M.provenance.geometry_available||!M.frames[M.operations[i].id]?.t?.length))return '';const k=M.id+i+(big?'b':'');return thumbs[k]||(thumbs[k]=thumb(M.frames[M.operations[i].id],big?480:192,big?360:144,ctxMesh(i)))}
@@ -437,7 +438,7 @@ function loadViewerPackage(d){
 }
 const studio=document.createElement('div');
 studio.style.cssText='display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:var(--panel);border:1px solid var(--line);border-radius:8px';
-studio.innerHTML='<label class="blue" style="cursor:pointer">Open draft<input id="studioPackage" type="file" accept=".json" hidden></label><a class="blue" href="./docs/blender-source.html" target="_blank" rel="noopener">Blender file → tutorial</a><label class="blue" style="cursor:pointer">Generate Note from F3D<input id="studioF3d" type="file" accept=".f3d" hidden></label><label hidden class="blue" style="cursor:pointer">Quick model check (local)<input id="studioInspect" type="file" accept=".f3d" hidden></label><button class="blue" id="resumeStudioJob" hidden>Resume extraction</button><button class="blue" id="exportNote" hidden>Save authoring draft</button><button class="blue" id="restoreDraft" hidden>Restore last draft</button><button class="blue" id="aiPlan" hidden>Plan unmatched bodies with AI</button><button class="blue" id="exportLesson" hidden>Download Blender lesson</button><div id="studioReadiness" hidden style="flex-basis:100%;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--panel)"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><strong id="readinessTitle">Model readiness</strong><span id="readinessBadge" style="font-size:12px;font-weight:700"></span></div><div id="readinessRows" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-top:10px"></div><small id="readinessNote" style="display:block;margin-top:10px;color:var(--mute)"></small></div><div id="studioProgress" hidden><div class="progress-head"><strong id="progressStage"></strong><span id="progressElapsed"></span></div><div class="progress-track" role="progressbar" aria-label="Authoring preparation" id="progressTrack"><div id="progressFill"></div></div><div class="progress-labels"><span>Upload</span><span>Fusion extraction</span><span>Download</span><span>Draft</span></div><small id="progressDetail"></small></div><span id="studioStatus" role="status" style="font-size:12px;color:var(--mute)">Upload a Fusion model to prepare its authoring workspace.</span><details id="studioDetails" hidden><summary>Technical extraction report</summary><pre id="studioReport" style="white-space:pre-wrap;max-height:220px;overflow:auto"></pre></details>';
+studio.innerHTML='<label class="blue" style="cursor:pointer">Open draft<input id="studioPackage" type="file" accept=".json" hidden></label><label class="blue" style="cursor:pointer" title="Blender reads the file on the exCAMple server with its scripts turned off; nothing is kept">Upload Blender file (.blend)<input id="studioBlend" type="file" accept=".blend" hidden></label><a href="./docs/blender-source.html" target="_blank" rel="noopener" style="font-size:12px">What a .blend can show</a><label class="blue" style="cursor:pointer">Generate Note from F3D<input id="studioF3d" type="file" accept=".f3d" hidden></label><label hidden class="blue" style="cursor:pointer">Quick model check (local)<input id="studioInspect" type="file" accept=".f3d" hidden></label><button class="blue" id="resumeStudioJob" hidden>Resume extraction</button><button class="blue" id="exportNote" hidden>Save authoring draft</button><button class="blue" id="restoreDraft" hidden>Restore last draft</button><button class="blue" id="aiPlan" hidden>Plan unmatched bodies with AI</button><button class="blue" id="exportLesson" hidden>Download Blender lesson</button><div id="studioReadiness" hidden style="flex-basis:100%;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--panel)"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><strong id="readinessTitle">Model readiness</strong><span id="readinessBadge" style="font-size:12px;font-weight:700"></span></div><div id="readinessRows" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-top:10px"></div><small id="readinessNote" style="display:block;margin-top:10px;color:var(--mute)"></small></div><div id="studioProgress" hidden><div class="progress-head"><strong id="progressStage"></strong><span id="progressElapsed"></span></div><div class="progress-track" role="progressbar" aria-label="Authoring preparation" id="progressTrack"><div id="progressFill"></div></div><div class="progress-labels"><span>Upload</span><span>Fusion extraction</span><span>Download</span><span>Draft</span></div><small id="progressDetail"></small></div><span id="studioStatus" role="status" style="font-size:12px;color:var(--mute)">Upload a Fusion model to prepare its authoring workspace.</span><details id="studioDetails" hidden><summary>Technical extraction report</summary><pre id="studioReport" style="white-space:pre-wrap;max-height:220px;overflow:auto"></pre></details>';
 document.querySelector('.app').prepend(studio);
 function renderReadiness(title,badge,rows,note,tone='warn'){
   const panel=$('studioReadiness'), colors={pass:'#16794b',warn:'#9a6700',fail:'#b42318',pending:'#52606d'}, bg={pass:'#eaf7ef',warn:'#fff7df',fail:'#fff0ef',pending:'#f2f4f7'};
@@ -489,6 +490,27 @@ async function readExtraction(response){
   return JSON.parse(await new Blob(chunks).text());
 }
 function formatElapsed(start){const seconds=Math.floor((Date.now()-start)/1000);return `${Math.floor(seconds/60)}m ${String(seconds%60).padStart(2,'0')}s`}
+// A .blend goes to the Blender service (/blend), which runs blend_to_player.py
+// on it with automatic scripts off and returns a viewer package; nothing is
+// stored there (2026-12-18).
+$('studioBlend').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  const status=$('studioStatus'),start=Date.now();
+  if(!REPLAY_URL){status.textContent='No Blender service is configured for this site.';return}
+  if(f.size>30*1024*1024){status.textContent='This .blend is larger than 30 MB. Save a copy with only the model, or use the local command (What a .blend can show).';return}
+  const tick=setInterval(()=>status.textContent=`Blender is reading ${f.name}… ${formatElapsed(start)}`,1000);
+  status.textContent=`Uploading ${f.name} to Blender…`;
+  try{
+    const r=await fetch(REPLAY_URL.replace(/\/$/,'')+'/blend?name='+encodeURIComponent(f.name),{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:f});
+    if(r.status===404)throw new Error('The Blender service does not accept .blend files yet (it needs the 2026-12-18 update). Meanwhile use the local command (What a .blend can show).');
+    const out=await r.json();
+    if(!r.ok)throw new Error(out.error||('Blender service error '+r.status));
+    loadViewerPackage(out);
+    const p=out.provenance||{};
+    status.textContent=`${f.name}: ${p.objects} mesh objects, ${p.modifier_stages} modifier steps · read in ${formatElapsed(start)}. Earlier hand modeling is not stored in a .blend file.`;
+  }catch(err){status.textContent=err.message}
+  finally{clearInterval(tick)}
+};
 $('studioPackage').onchange=async e=>{
   try{const f=e.target.files[0];if(f){const data=JSON.parse(await f.text());if(data.format==='excadmple-extract')historyAsNote(data,data.source?.file||f.name);else loadViewerPackage(data)}}
   catch(err){$('studioStatus').textContent=err.message}
