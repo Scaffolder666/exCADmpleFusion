@@ -165,7 +165,8 @@ def _snapshot(obj):
     flat = [round(c, 5) for co in coords for c in co]
     return {"v": flat, "t": [i for tri in tris for i in tri],
             "s": [k for k, face in enumerate(tri_faces) if face.select],
-            "e": _selected_edges(obj),
+            # an object with no faces (a circle, a curve-like ring) is drawn by all its edges
+            "e": _selected_edges(obj) if tris else _all_edges(obj),
             "hash": hashlib.md5(json.dumps([flat, tris]).encode()).hexdigest()}
 
 
@@ -216,12 +217,24 @@ def _selection(obj):
             "select_mode": select_mode}
 
 
+def _all_edges(obj):
+    if obj.mode == "EDIT":
+        bm = bmesh.from_edit_mesh(obj.data)
+        bm.verts.index_update()
+        return [v.index for e in bm.edges for v in e.verts]
+    return [i for e in obj.data.edges for i in e.vertices]
+
+
 def _follow_renames():
     """An object renamed while recording (F2) keeps its recorded steps: they
     are moved to the new name. Objects are told apart by session_uid, which
     stays the same through renames and Undo."""
     data = _recording()
     names = _state["names"]
+    present = {getattr(obj, "session_uid", None) for obj in bpy.data.objects}
+    for uid in [uid for uid in names if uid not in present]:
+        # gone: joined into another object (Ctrl+J) or deleted
+        _state.setdefault("gone", []).append(names.pop(uid))
     for obj in bpy.data.objects:
         uid = getattr(obj, "session_uid", None)
         if uid is None:
@@ -305,6 +318,10 @@ def _on_update(scene, depsgraph):
                 source = _state.get("previous")
             if source:
                 record["source"] = source
+        if name == "object.join":
+            # the objects merged into this one: their recorded steps belong to it now
+            record["joined"] = [n for n in _state.get("gone", []) if n != record["object"]]
+        _state["gone"] = []
         if name == "object.modifier_apply":
             modifier = record["props"].get("modifier") or getattr(op.properties, "modifier", "")
             record["modifier"] = dict(_state["modifiers"].get(obj.name, {}).get(modifier, {}), name=modifier)

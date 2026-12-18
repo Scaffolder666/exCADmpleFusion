@@ -246,5 +246,52 @@ class BlendToPlayerTests(unittest.TestCase):
             self.assertEqual(len(cover), 2)
             self.assertIn("the Bevel modifier came with the copy of Head: set Width 2 mm", cover[1])
 
+    def test_joined_parts_keep_their_steps_and_wire_rings_are_taught(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "joined.blend"
+            output = root / "tutorial-player.json"
+            box = {"v": [x for i in range(8) for x in ((i & 1) * 20.0, (i >> 1 & 1) * 20.0, (i >> 2) * 20.0)],
+                   "t": [0, 1, 3, 0, 3, 2], "s": [], "e": [], "hash": "a"}
+            ring = {"v": [0, 0, 0, 10, 0, 0, 10, 10, 0], "t": [], "s": [], "e": [0, 1, 1, 2, 2, 0], "hash": "r"}
+            step = lambda op, obj, **extra: dict({"op": op, "label": op, "props": {}, "object": obj,
+                                                  "mode": "OBJECT", "after": box}, **extra)
+            recording = {
+                "format": "excample.blend-recording.v1", "recording": False, "mm_per_unit": 1.0, "start": {},
+                "steps": [
+                    step("mesh.primitive_cube_add", "Blade"),
+                    step("mesh.bevel", "Blade", mode="EDIT", props={"offset": 1.0}, before={"verts": 8, "all": True}),
+                    step("object.duplicate_move_linked", "Blade.001", source="Blade"),
+                    step("transform.rotate", "Blade.001", props={"value": 1.0471976, "orient_axis": "Y"}),
+                    step("object.join", "Blade", joined=["Blade.001"]),
+                    step("mesh.primitive_circle_add", "Ring", after=ring),
+                    step("transform.resize", "Ring", props={"value": [2.0, 2.0, 2.0]}, after=ring),
+                ]}
+            make_fixture = (
+                "import bpy; bpy.ops.object.select_all(action='SELECT'); bpy.ops.object.delete(use_global=False); "
+                "u=bpy.context.scene.unit_settings; u.length_unit='MILLIMETERS'; u.scale_length=0.001; "
+                "bpy.ops.mesh.primitive_cube_add(size=20); bpy.context.object.name='Blade'; "
+                "bpy.ops.mesh.primitive_circle_add(radius=10); bpy.context.object.name='Ring'; "
+                f"bpy.data.texts.new('excample_recording.json').from_string({json.dumps(recording)!r}); "
+                f"bpy.ops.wm.save_as_mainfile(filepath={str(source)!r})"
+            )
+            subprocess.run([BLENDER, "--background", "--factory-startup", "--python-expr", make_fixture],
+                           check=True, capture_output=True, timeout=60)
+            subprocess.run([BLENDER, "--background", "--factory-startup", "--disable-autoexec",
+                            str(source), "--python", str(SCRIPT), "--", str(output)],
+                           check=True, capture_output=True, timeout=120)
+            model = json.loads(output.read_text(encoding="utf-8"))["models"][0]
+            content = model["content"]
+            by_chapter = {c["title"]: [content["steps"][i] for i in c["step_ids"]] for c in content["chapters"]}
+            # Blade.001 no longer exists (joined), but its copy and turn are still taught, before the Join.
+            self.assertEqual([s["title"] for s in by_chapter["Blade"]],
+                             ["Add a cube", "Bevel", "Duplicate", "Rotate", "Join"])
+            self.assertIn("Select Blade.001, then Shift+click Blade last", by_chapter["Blade"][4]["how"])
+            self.assertIn("Press Alt+D", by_chapter["Blade"][2]["how"])
+            # A ring of edges (no faces) is still taught, and drawn as lines.
+            self.assertEqual([s["title"] for s in by_chapter["Ring"]], ["Add a circle", "Scale"])
+            ring_ids = [c for c in content["chapters"] if c["title"] == "Ring"][0]["step_ids"]
+            self.assertEqual(model["frames"][ring_ids[0]]["e"], [0, 1, 1, 2, 2, 0])
+
 if __name__ == "__main__":
     unittest.main()

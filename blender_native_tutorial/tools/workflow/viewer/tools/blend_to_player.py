@@ -386,9 +386,15 @@ def _recorded_by_object(data, mesh_objects):
     """Recorded steps per existing object, without the tools whose modifier is
     still on the object (that modifier is taught from the stack)."""
     names = {obj.name: obj for obj in mesh_objects}
+    into = {}           # objects joined into another (Ctrl+J): their steps come with it
+    for step in (data or {}).get("steps", []):
+        for gone in step.get("joined") or ():
+            into[gone] = step.get("object")
+    def owner(name, hops=0):
+        return owner(into[name], hops + 1) if name in into and hops < 50 else name
     out = {}
     for step in (data or {}).get("steps", []):
-        obj = names.get(step.get("object"))
+        obj = names.get(owner(step.get("object")))
         if obj is None:
             continue
         op = step.get("op")
@@ -396,7 +402,8 @@ def _recorded_by_object(data, mesh_objects):
             kind = MODIFIER_TOOLS[op] or step.get("props", {}).get("type", "SUBSURF")
             if any(m.type == kind for m in obj.modifiers):
                 continue
-        if not (step.get("after") or {}).get("t"):
+        after = step.get("after") or {}
+        if not (after.get("t") or after.get("e")):
             continue
         out.setdefault(obj.name, []).append(step)
     return out
@@ -587,7 +594,7 @@ def _teach(step, mm):
         return ("Extrude", f"{select} Press E, {_move_text(move, mm)}.", "Extrude (E)")
     if op == "mesh.extrude_region_shrink_fatten":
         d = _macro(step, "transform.shrink_fatten").get("value", 0)
-        return ("Extrude along normals", f"{select} Press Alt+E ▸ Extrude Faces Along Normals, type {_length(d, mm)}.",
+        return ("Extrude along normals", f"{select} Press Alt+E ▸ Extrude Faces Along Normals, type {_length(d, mm)} and press Enter.",
                 "Extrude along normals")
     if op == "mesh.inset":
         extra = f", then press Ctrl and type depth {_length(props['depth'], mm)}" if props.get("depth") else ""
@@ -613,7 +620,7 @@ def _teach(step, mm):
         if op == "transform.translate":
             return ("Move", f"{select} Press G to move {what}, {_move_text(props, mm)}.", "Move (G)")
         if op == "transform.shrink_fatten":
-            return ("Shrink/Fatten", f"{select} Press Alt+S, type {_length(props.get('value', 0), mm)}.", "Shrink/Fatten")
+            return ("Shrink/Fatten", f"{select} Press Alt+S, type {_length(props.get('value', 0), mm)} and press Enter.", "Shrink/Fatten")
         if op == "transform.resize":
             value = props.get("value") or [1, 1, 1]
             if max(value) - min(value) < 1e-6:
@@ -636,12 +643,14 @@ def _teach(step, mm):
                 "Then open the modifier's ▾ menu ▸ Apply (Ctrl+A over the panel): the result becomes the mesh.",
                 f"Apply {kind}")
     simple = {
-        "mesh.delete": ("Delete", lambda: f"{select} Press X ▸ {props.get('type', 'VERT').title()}s."),
+        "mesh.delete": ("Delete", lambda: f"{select} Press X ▸ " + {"VERT": "Vertices", "EDGE": "Edges", "FACE": "Faces",
+                   "EDGE_FACE": "Only Edges & Faces", "ONLY_FACE": "Only Faces"}.get(props.get("type", "VERT"), "Vertices") + "."),
         "mesh.dissolve_edges": ("Dissolve edges", lambda: f"{select} Press X ▸ Dissolve Edges."),
         "mesh.dissolve_faces": ("Dissolve faces", lambda: f"{select} Press X ▸ Dissolve Faces."),
         "mesh.dissolve_verts": ("Dissolve vertices", lambda: f"{select} Press X ▸ Dissolve Vertices."),
         "mesh.dissolve_limited": ("Limited dissolve", lambda: f"{select} Press X ▸ Limited Dissolve."),
-        "mesh.merge": ("Merge", lambda: f"{select} Press M ▸ {props.get('type', 'CENTER').title()}."),
+        "mesh.merge": ("Merge", lambda: f"{select} Press M ▸ " + {"CENTER": "At Center", "CURSOR": "At Cursor", "COLLAPSE": "Collapse",
+                  "FIRST": "At First", "LAST": "At Last"}.get(props.get("type", "CENTER"), "At Center") + "."),
         "mesh.remove_doubles": ("Merge by distance", lambda: f"{select} Mesh ▸ Clean Up ▸ Merge by Distance" +
                                 (f", distance {_length(props['threshold'], mm)}." if 'threshold' in props else ".")),
         "mesh.edge_face_add": ("Fill", lambda: f"{select} Press F to fill."),
@@ -654,7 +663,10 @@ def _teach(step, mm):
         "mesh.flip_normals": ("Flip normals", lambda: f"{select} Mesh ▸ Normals ▸ Flip."),
         "mesh.normals_make_consistent": ("Recalculate normals", lambda: f"{select} Press Shift+N."),
         "mesh.spin": ("Spin", lambda: f"{select} Mesh ▸ Spin, Steps {props.get('steps', 12)}."),
-        "object.join": ("Join", lambda: "Select the parts, the target last, and press Ctrl+J."),
+        "object.join": ("Join", lambda: (f"Select {', '.join(step['joined'])}, then Shift+click {step['object']} last "
+                                         f"so it is the active one, and press Ctrl+J: they become one object, "
+                                         f"{step['object']}." if step.get("joined") else
+                                         "Select the parts, the target last, and press Ctrl+J.")),
         "object.shade_smooth": ("Shade smooth", lambda: "Object ▸ Shade Smooth."),
         "object.shade_flat": ("Shade flat", lambda: "Object ▸ Shade Flat."),
         "object.transform_apply": ("Apply transform", lambda: "Press Ctrl+A ▸ " + ", ".join(
@@ -772,7 +784,7 @@ def export_player(destination):
                 step = dict(step, follows_edit=mode == "EDIT")
                 label, how, tool = _teach(step, mm)
                 if step.get("mode") == "EDIT" and mode != "EDIT":
-                    how = f"Select {obj.name} and press Tab for Edit Mode. " + how
+                    how = f"Select {step.get('object') or obj.name} and press Tab for Edit Mode. " + how
                 elif step.get("mode") != "EDIT" and mode == "EDIT":
                     how = "Press Tab to go back to Object Mode. " + how
                 mode = step.get("mode") or "OBJECT"
