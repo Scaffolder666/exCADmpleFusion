@@ -268,6 +268,14 @@ def _world_mesh(obj, evaluated):
     return vs, fs
 
 
+def scene_parts(order, present, start):
+    """The parts a lesson shows, in the order the author made them. An object
+    that was in the scene before recording began and never changed (Blender's
+    default cube, user decision 2026-12-18) is not part of the work: left out."""
+    made = [n for n in order if n in present]
+    return made + [n for n in present if n not in order and n not in start]
+
+
 def write(blend_out, expect_out, give=()):
     import bpy
     text = bpy.data.texts.get(RECORDING_TEXT)
@@ -277,7 +285,9 @@ def write(blend_out, expect_out, give=()):
     parts, report, order = convert(data, set(give), set((data.get("start") or {}).keys()))
     objs = {o.name: o for o in bpy.data.objects if o.type in ("MESH", "CURVE")}
     steps, expect = [], {}
-    names = [n for n in order if n in objs] + [n for n in objs if n not in order]
+    names = scene_parts(order, list(objs), data.get("start") or {})
+    for name in set(objs) - set(names):
+        report[name] = "left out: in the scene before recording, never changed"
     for k, name in enumerate(names):
         obj = objs[name]
         if name in parts and obj.type == "MESH":

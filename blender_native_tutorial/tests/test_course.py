@@ -309,6 +309,13 @@ class RecordedLessonTests(unittest.TestCase):
         spec = {'format': schema.FORMAT, 'base': {'kind': 'empty'}, 'steps': st}
         schema.validate_spec(spec)
 
+    def test_untouched_start_objects_are_left_out(self):
+        # The default cube, there before recording and never changed, is not part of the work.
+        self.assertEqual(RL.scene_parts(['Pulley'], ['Cube', 'Pulley', 'Imported'], {'Cube': {}}),
+                         ['Pulley', 'Imported'])
+        # A start object the author did change stays (given).
+        self.assertEqual(RL.scene_parts(['Cube'], ['Cube'], {'Cube': {}}), ['Cube'])
+
     def test_index_selector_is_checked(self):
         self.assertTrue(schema.valid_selector({'indices': [0, 3], 'mode': 'EDGE'}))
         self.assertFalse(schema.valid_selector({'indices': [], 'mode': 'EDGE'}))

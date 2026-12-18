@@ -1371,6 +1371,7 @@ Files changed and why:
 
 Behavior changes approved by user:
 - Recorded lessons in the player; parts not replayable yet are given (2026-12-18 plan).
+- Objects that were in the scene before recording began and never changed (Blender's default cube) are left out of the lesson (user decision 2026-12-18, "Remove default cube"); a start object the author changed is given.
 
 Regression tests run / outcomes:
 - `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py`: 318 passed, 9 skipped, 0 failed.
