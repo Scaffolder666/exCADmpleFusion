@@ -343,6 +343,20 @@ def _follow_renames():
                 _state[key] = obj.name
 
 
+def _mid_tool(obj):
+    """True while a tool has already changed the mesh but is not reported yet
+    (Extrude or Shift+D still moving): its selection is the new geometry, not
+    the one the author picked, so the earlier selection is kept."""
+    if obj.type != "MESH" or obj.mode != "EDIT":
+        return False
+    data = _recording()
+    known = [s["after"] for s in data.get("steps", []) if s.get("object") == obj.name and s.get("after")]
+    shape = known[-1] if known else (data.get("start") or {}).get(obj.name)
+    if not shape or not shape.get("v"):
+        return False
+    return len(bmesh.from_edit_mesh(obj.data).verts) != len(shape["v"]) // 3
+
+
 def _remember(obj):
     """Selection and modifier settings as they are now, before the next tool."""
     if obj is None:
@@ -350,7 +364,7 @@ def _remember(obj):
     if _state.get("active") != obj.name:
         _state["previous"], _state["active"] = _state.get("active"), obj.name
     selection = _selection(obj)
-    if selection:
+    if selection and not _mid_tool(obj):
         _state["selection"][obj.name] = selection
     _state["modifiers"][obj.name] = _modifier_settings(obj)
     if obj.type == "CURVE":
