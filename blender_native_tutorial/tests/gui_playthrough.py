@@ -55,6 +55,13 @@ SPIN_DONE = {}     # step id -> the Spin settings typed so far (the Adjust panel
 ROUGH = float(os.environ.get('EXCAM_TEST_ROUGH', '1'))   # e.g. 1.1: drags 10 % off, as by hand
 
 
+def pick(step):
+    """As the card says: the whole new piece (Select Linked) for a 'linked'
+    step, else everything (2026-12-18)."""
+    if step.get('select') == 'linked':bpy.ops.mesh.select_linked(delimit=set())
+    else:bpy.ops.mesh.select_all(action='SELECT')
+
+
 def do_sub(nt, step, need, obj):
     """This simulated learner does one operation action (op_actions) with
     ordinary operators, as a person would with the keys or the panel."""
@@ -80,10 +87,10 @@ def do_sub(nt, step, need, obj):
     elif need == 'duplicate':
         bpy.ops.mesh.duplicate()
     elif need == 'merge_near':
-        bpy.ops.mesh.select_all(action='SELECT')
+        pick(step)
         bpy.ops.mesh.remove_doubles('EXEC_DEFAULT', True)     # recorded like a menu click
     elif need == 'recalc':
-        bpy.ops.mesh.select_all(action='SELECT')
+        pick(step)
         bpy.ops.mesh.normals_make_consistent('EXEC_DEFAULT', True, inside=False)     # recorded like a menu click
     elif need.startswith('spin'):
         # Mesh > Extrude > Spin runs a whole turn about the 3D cursor; each panel
@@ -394,7 +401,8 @@ def step():
                     # These turns are judged on the learner's own last command
                     # (nothing changes on the surface), so run it from the menu.
                     with bpy.context.temp_override(window=win, area=area, region=region):
-                        bpy.ops.object.mode_set(mode='EDIT');bpy.ops.mesh.select_all(action='SELECT')
+                        bpy.ops.object.mode_set(mode='EDIT')
+                        if S['lesson']['steps'][turn['last']].get('select') != 'linked' or not chosen:bpy.ops.mesh.select_all(action='SELECT')
                         getattr(bpy.ops.mesh, last_op.split('.')[1])('EXEC_DEFAULT', True)
                     log('  ran', last_op, 'on the built turn')
                 return .3

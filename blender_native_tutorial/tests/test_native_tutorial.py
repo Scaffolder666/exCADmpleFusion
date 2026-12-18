@@ -37,19 +37,21 @@ class AuthoredNativeTutorialTests(unittest.TestCase):
         valid=engine.validate_spec(self.spec)
         # From Blender's default cube (2026-12-08): flatten it, Loop Cut the top, then the original six.
         self.assertEqual(valid['base'],{'kind':'cube'})
-        self.assertEqual(len(valid['steps']),8)
+        # The lip is inset, moved to the front edge, then raised (2026-12-14).
+        self.assertEqual(len(valid['steps']),9)
         ops=[step['operator'] for step in valid['steps']]
         self.assertEqual(ops,[
             'transform.resize','mesh.loopcut_slide','mesh.extrude_region_move','transform.translate','mesh.bevel','mesh.inset',
-            'mesh.extrude_region_move','mesh.intersect_boolean'])
+            'transform.translate','mesh.extrude_region_move','mesh.intersect_boolean'])
         self.assertTrue(all(s.get('why_source')=='authored-example' for s in valid['steps']))
 
     def test_scale_reason_and_tool_are_introduced_once_each(self):
         step=next(s for s in self.spec['steps'] if s['id']=='base-scale')
-        self.assertIn('ready to shape into a broad base',step['intro'])
-        self.assertNotIn('wide, low base',step['intro'])
-        self.assertNotIn('Scale',step['intro'])
-        self.assertIn('resize the base along each axis',step['tool_intro'])
+        # Goal first in the intro, the tool's reason once in tool_intro (2026-12-14).
+        self.assertIn('broad footprint',step['intro'])
+        self.assertIn('low base',step['intro'])
+        self.assertNotIn('width, depth and thickness',step['intro'])
+        self.assertIn('width, depth and thickness separately',step['tool_intro'])
         self.assertNotIn('Scale tool',step['tool_intro'])
 
     def test_completed_turn_context_uses_step_why_and_matching_visual(self):
@@ -87,22 +89,22 @@ class AuthoredNativeTutorialTests(unittest.TestCase):
         self.assertIn('Let’s design a phone stand',beats[0]['text'])
         self.assertEqual(orientation_greeting(lesson),beats[0]['text'])
         self.assertTrue(all(beat['text'] in orientation_overview_text(lesson) for beat in beats))
-        self.assertIn('lean the back toward you',beats[1]['text'])
+        self.assertIn('lean backward',beats[1]['text'])
         self.assertNotIn('base',beats[1]['text'].lower())
-        self.assertIn('base broad and low',beats[2]['text'])
-        self.assertIn('shape those parts in Blender',beats[3]['text'])
+        self.assertIn('A broad, low base',beats[2]['text'])
+        self.assertIn('why we use particular Blender tools',beats[3]['text'])
         self.assertIn('This 3D view',beats[4]['text'])
         self.assertIn('Object Mode',beats[6]['text'])
         self.assertIn('Edit Mode',beats[6]['text'])
-        self.assertIn('EXCAMPLE, our teaching layer inside Blender',beats[7]['text'])
+        self.assertIn('EXCAMPLE, our guide inside Blender',beats[7]['text'])
         self.assertNotIn('This is the back',beats[1]['text'])
         self.assertEqual([beat['index'] for beat in beats],list(range(8)))
 
     def test_phone_stand_participant_instructions_are_visual_and_unambiguous(self):
         by_id={step['id']:step for step in self.spec['steps']}
         self.assertEqual(by_id['base-scale']['select'],'all_faces')
-        self.assertIn('already has every face selected',by_id['base-scale']['intro'])
-        self.assertIn('every face',by_id['base-scale']['select_say'])
+        # The cube's initial selection is said where it is selected (select_say), 2026-12-14.
+        self.assertIn('starts with every face selected',by_id['base-scale']['select_say'])
         self.assertIn('orange shows',by_id['base-scale']['select_say'])
         self.assertNotIn('1.65',by_id['base-scale']['how'])
         self.assertEqual(by_id['cable-notch']['select'],'keep')

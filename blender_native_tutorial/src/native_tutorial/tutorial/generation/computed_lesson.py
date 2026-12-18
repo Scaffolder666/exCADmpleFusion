@@ -43,6 +43,15 @@ def _mm(x, scale):
     return f'{float(x) * scale:.3g}'
 
 
+def _pick(step, _key, rest):
+    """'Select all (A), …' when the whole mesh is meant; a 'linked' step is
+    only the piece the selection touches (Ctrl+L), so the rest stays
+    unselected for a later Boolean (2026-12-18)."""
+    if step.get('select') == 'linked':
+        return 'Ctrl+L to select the whole new piece, ' + rest
+    return 'Select all (A), ' + rest
+
+
 def mechanics(step, scale):
     """Tool, shortcut and exact 'how' text from the computed arguments (mm)."""
     op, a = step['operator'], step['args']
@@ -106,11 +115,11 @@ def mechanics(step, scale):
     elif op == 'mesh.extrude_vertices_move':
         how = 'E on the selected vertex, then move it along the edge (next step).'
     elif op == 'mesh.edge_face_add':
-        how = 'Select all (A), then F: the drawn outline becomes one face.'
+        how = _pick(step, 'A', 'then F: the drawn outline becomes one face.')
     elif op == 'mesh.remove_doubles':
-        how = 'Select all (A), M ▸ By Distance: points lying on top of each other become one.'
+        how = _pick(step, 'A', 'M ▸ By Distance: points lying on top of each other become one.')
     elif op == 'mesh.normals_make_consistent':
-        how = 'Select all (A), Mesh ▸ Normals ▸ Recalculate Outside (Shift+N): every face points outward.'
+        how = _pick(step, 'A', 'Mesh ▸ Normals ▸ Recalculate Outside (Shift+N): every face points outward.')
     elif op == 'mesh.intersect_boolean':
         how = f"Ctrl+L to select the new shape, then Face ▸ Intersect (Boolean) ▸ {a.get('operation', 'DIFFERENCE').title()}."
         if step.get('select') == 'keep':
@@ -133,6 +142,8 @@ def mechanics(step, scale):
                f"Radius {_mm(a['radius'], scale)} mm, Fill Type {fill}, Location {at} mm.")
     elif op == 'mesh.extrude_region':
         how = 'E on the selected face, then move it (next step).'
+        if step.get('select') == 'linked':
+            how = 'Ctrl+L to select the whole new face, then E and move it (next step).'
     elif op == 'transform.rotate':
         how = f"R, {a.get('orient_axis', 'Z')}, then type {math.degrees(float(a['angle'])):.4g}."
     elif op == 'mesh.bevel' and a.get('affect') == 'VERTICES':

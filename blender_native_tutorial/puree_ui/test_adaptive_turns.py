@@ -288,10 +288,10 @@ class SayWhatFirstTests(unittest.TestCase):
         import runpy;eng=runpy.run_path(str(ROOT/'engine.py'))
         text=eng['overview_text']({'title':'Phone Stand','overview':'We start from the cube.','steps':[]})
         self.assertTrue(text.startswith('Let’s design a phone stand'))
-        self.assertIn('We’ll lean the back toward you',text)
-        self.assertIn('We’ll keep the base broad and low',text)
-        self.assertIn('Let’s see how we can shape those parts in Blender',text)
-        self.assertIn('EXCAMPLE, our teaching layer inside Blender',text)
+        self.assertIn('The rear support lets the phone lean backward',text)
+        self.assertIn('A broad, low base helps keep it steady',text)
+        self.assertIn('why we use particular Blender tools',text)
+        self.assertIn('EXCAMPLE, our guide inside Blender',text)
         self.assertEqual(eng['greeting']({'title':'Enclosure'}),
                          'We’ll explore the design choices behind this model.')
     def test_plain_direct_instructions(self):

@@ -271,20 +271,27 @@ def sub_actions(step,mm=None):
         return out
     if op=='mesh.spin':
         return _spin_actions(a,mm)
+    # A 'linked' step works on the piece the selection touches, not the whole
+    # mesh: the learner keeps the rest unselected, so a later Boolean still
+    # knows its tool (2026-12-18, a recalculate on everything left a cutter's
+    # Boolean with nothing to cut).
+    piece=step.get('select')=='linked'
+    pick_say='I pick the whole new piece with Select, Select Linked, Linked (Ctrl+L), then ' if piece else 'With everything selected, '
+    pick_you='Pick the whole new piece: Select menu, Select Linked, Linked (Ctrl+L). Then open' if piece else 'With everything selected, open'
     if op=='mesh.remove_doubles':
         return [{'key':'merge_near','keycap':'M','label':'Mesh  ▸  Merge  ▸  By Distance','anchor':'Mesh',
                  'say':('Some points now lie exactly on top of each other, for example where a whole turn comes back to where it started '
-                        'or meets the axis. With everything selected, I open the Mesh menu, go to Merge and pick By Distance: '
+                        'or meets the axis. '+pick_say+'I open the Mesh menu, go to Merge and pick By Distance: '
                         'points that sit together become one, so the surface is closed.'),
                  'again':'Mesh menu, Merge, By Distance.',
-                 'you':'With everything selected, open the Mesh menu, then Merge, then By Distance.',
+                 'you':pick_you+' the Mesh menu, then Merge, then By Distance.',
                  'check':{'type':'last_op','id':'MESH_OT_remove_doubles'}}]
     if op=='mesh.normals_make_consistent':
         return [{'key':'recalc','keycap':'Shift+N','label':'Mesh  ▸  Normals  ▸  Recalculate Outside','anchor':'Mesh',
                  'say':('Every face has an outside. Faces we close by hand can end up facing inward, which makes the solid inside out. '
-                        'With everything selected, I open the Mesh menu, go to Normals and pick Recalculate Outside: every face now points outward.'),
+                        +pick_say+'I open the Mesh menu, go to Normals and pick Recalculate Outside: every face now points outward.'),
                  'again':'Mesh menu, Normals, Recalculate Outside.',
-                 'you':'With everything selected, open the Mesh menu, then Normals, then Recalculate Outside.',
+                 'you':pick_you+' the Mesh menu, then Normals, then Recalculate Outside.',
                  'check':{'type':'last_op','id':'MESH_OT_normals_make_consistent','inside':bool(a.get('inside',False))}}]
     if op=='mesh.duplicate_move':
         out.append({'key':'duplicate','keycap':'Shift+D','label':'Mesh  ▸  Duplicate  ▸  right-click','anchor':None,

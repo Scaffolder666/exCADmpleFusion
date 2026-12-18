@@ -282,5 +282,34 @@ class ComputedPromptTests(unittest.TestCase):
             self.assertIn(habit,rules)
 
 
+class SelectionWordsTests(unittest.TestCase):
+    """The learner is never told to select everything on a step that works on
+    one piece ('linked'): a later Boolean would then have no tool (przegub2,
+    2026-12-18). Holds for any lesson, whatever model it came from."""
+    OPS=runpy.run_path(str(HERE.parent/'src'/'native_tutorial'/'op_actions.py'))
+    PIECE_OPS=('mesh.normals_make_consistent','mesh.remove_doubles','mesh.edge_face_add','mesh.extrude_region')
+
+    def step(self,op,select):
+        frame={'vertices':[[0,0,0],[1,0,0],[1,1,0],[0,1,0]],'faces':[[0,1,2,3]],'selected_faces':[0]}
+        return {'id':'s','operator':op,'args':{'inside':False} if 'normals' in op else {},'select':select,
+                'mode':'EDIT_MESH','frames':[frame,frame]}
+
+    def words(self,st):
+        texts=[cl.mechanics(st,10.)[2]]+[x.get(k,'') for x in self.OPS['sub_actions'](st,10.) for k in ('say','you')]
+        return ' '.join(texts)
+
+    def test_linked_steps_say_select_linked(self):
+        for op in self.PIECE_OPS:
+            text=self.words(self.step(op,'linked'))
+            self.assertNotIn('Select all',text,op);self.assertNotIn('everything selected',text,op)
+            self.assertIn('Ctrl+L',text,op)
+
+    def test_whole_mesh_steps_keep_select_all(self):
+        for op in ('mesh.normals_make_consistent','mesh.remove_doubles','mesh.edge_face_add'):
+            self.assertIn('Select all (A)',cl.mechanics(self.step(op,'all_faces'),10.)[2],op)
+        subs=self.OPS['sub_actions'](self.step('mesh.normals_make_consistent','all_faces'),10.)
+        self.assertTrue(subs[0]['you'].startswith('With everything selected'))
+
+
 if __name__=='__main__':
     unittest.main()
