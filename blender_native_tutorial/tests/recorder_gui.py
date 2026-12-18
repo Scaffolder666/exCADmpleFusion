@@ -105,6 +105,8 @@ def finish():
         "undo removes": log["after_undo"] == want[:3],
         "redo restores": log["after_redo"] == want[:3] + ["transform.resize"],
         "first face": saved["steps"][0]["before"]["faces"] == 1 and saved["steps"][0]["before"]["normal"] == [0, 0, 1],
+        # the exact face picked (recorded lessons replay it by its number)
+        "face number": len((saved["steps"][0].get("before_indices") or {}).get("faces") or []) == 1,
         "selection kept": [s.get("reselected") for s in saved["steps"][:4]] == [True, False, False, False],
         "typed values": (saved["steps"][1]["props"].get("thickness") == 0.2
                          and saved["steps"][3]["props"].get("offset") == 0.05),

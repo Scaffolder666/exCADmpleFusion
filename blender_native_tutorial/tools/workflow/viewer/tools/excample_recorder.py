@@ -40,6 +40,7 @@ SKIP_PREFIXES = ("view3d.view", "view3d.zoom", "view3d.rotate", "view3d.move", "
                  "object.mode_set", "object.editmode_toggle", "mesh.select_mode", "object.hide", "mesh.hide",
                  "mesh.reveal", "object.modifier_move", "object.modifier_set_active", "excample.")
 MAX_SNAPSHOT_VERTICES = 60_000
+MAX_INDEXED = 20_000      # selections of meshes up to this size are stored element by element
 # Modal handlers that are always running and are not a tool in progress.
 IDLE_MODALS = {"UI_OT_reports_to_textbox", "WM_OT_splash", "VIEW3D_OT_navigate", "SCREEN_OT_info_log_show"}
 
@@ -270,10 +271,17 @@ def _selection(obj):
         center = [round(sum(p[i] for p in picked) / len(picked), 5) for i in range(3)]
         box = [[round(min(p[i] for p in picked), 5) for i in range(3)],
                [round(max(p[i] for p in picked), 5) for i in range(3)]]
-    return {"selected": {"verts": len(verts), "edges": len(edges), "faces": len(faces), "normal": normal,
-                         "all": len(verts) == len(items[0]) and len(verts) > 0,
-                         "center": center, "bounds": bounds, "box": box},
-            "select_mode": select_mode}
+    out = {"selected": {"verts": len(verts), "edges": len(edges), "faces": len(faces), "normal": normal,
+                        "all": len(verts) == len(items[0]) and len(verts) > 0,
+                        "center": center, "bounds": bounds, "box": box},
+           "select_mode": select_mode}
+    if obj.mode == "EDIT" and len(items[0]) <= MAX_INDEXED:
+        # exactly which elements: a player lesson re-runs the tool on the same selection
+        for group in items:
+            group.index_update()
+        out["indices"] = {"verts": [v.index for v in verts], "edges": [e.index for e in edges],
+                          "faces": [f.index for f in faces]}
+    return out
 
 
 def _active_element(obj):
@@ -398,6 +406,7 @@ def _on_update(scene, depsgraph):
             data["start"].get(obj.name if obj else "", {}).get("hash")
         record.update({"object": obj.name if obj else None, "mode": obj.mode if obj else "OBJECT",
                        "before": before.get("selected"), "select_mode": before.get("select_mode"),
+                       "before_indices": before.get("indices"),
                        "before_hash": before_hash,
                        # False: the tool acted on what the previous tool left selected.
                        "reselected": _state.get("reselected", True)})
@@ -426,8 +435,9 @@ def _on_update(scene, depsgraph):
         # the step is replaced, not added.
         if last is not None and last[0] == signature[0] and last[1] == signature[1] and steps \
                 and steps[-1]["op"] == name and steps[-1]["object"] == record["object"]:
-            record["before"], record["select_mode"], record["before_hash"] = (
-                steps[-1].get("before"), steps[-1].get("select_mode"), steps[-1].get("before_hash"))
+            record["before"], record["select_mode"], record["before_hash"], record["before_indices"] = (
+                steps[-1].get("before"), steps[-1].get("select_mode"), steps[-1].get("before_hash"),
+                steps[-1].get("before_indices"))
             steps[-1] = record
         else:
             steps.append(record)
