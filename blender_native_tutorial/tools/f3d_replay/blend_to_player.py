@@ -18,7 +18,7 @@ import bpy
 
 
 PLAYER_FORMAT = "excample.viewer.v1"
-MAX_STEPS = 200
+MAX_STEPS = 2000          # a sanity bound only; the real limit is the snapshot size below
 MAX_FRAME_VERTICES = 350_000
 MODIFIER_FIELDS = {
     "BEVEL": ("width", "segments", "limit_method", "angle_limit", "offset_type"),
