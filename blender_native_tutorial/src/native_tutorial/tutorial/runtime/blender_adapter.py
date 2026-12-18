@@ -233,6 +233,7 @@ def _tick():
                 if _maybe_action_hold(pos,time.monotonic(),late=True):
                     _redraw();return .035
         except Exception as exc:
+            import traceback;traceback.print_exc()      # the console keeps where it failed
             TEACHER.stop_voice()
             S['teacher_seek']=False
             S['playing']=False;S['error']='Live teacher: '+str(exc)
@@ -1467,7 +1468,7 @@ def _sub_done(index,action):
         try:return _check_turn(index,index)[0]=='match'
         except Exception:return False
     if spec['type']=='tool':return _learner_tool_id()==spec['id']
-    if spec['type'].startswith('obj_'):
+    if spec['type'].startswith(('obj_','mod_')):         # whole-part checks: placement, modifier stack
         try:return _object_check(spec)
         except Exception:return False
     ref=(S.get('op_ref') or {}).get(index);now=_learner_parts()

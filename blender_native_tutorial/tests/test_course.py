@@ -309,6 +309,22 @@ class RecordedLessonTests(unittest.TestCase):
         spec = {'format': schema.FORMAT, 'base': {'kind': 'empty'}, 'steps': st}
         schema.validate_spec(spec)
 
+    def test_modifier_turns_are_checked_on_the_part(self):
+        # 'mod_on' / 'mod_applied' read the learner's modifier stack, not a mesh selection
+        src = (ROOT / 'src/native_tutorial/tutorial/runtime/blender_adapter.py').read_text()
+        self.assertIn("if spec['type'].startswith(('obj_','mod_')):", src)
+
+    def test_local_moves_and_found_elements(self):
+        from native_tutorial.tutorial import schema
+        step = {'id': 'p1:2', 'operator': 'object.transform', 'mode': 'OBJECT', 'select': 'none', 'object': 'p1',
+                'args': {'transform': 'translate', 'value': [0, 0, .3], 'orient_axis': 'Z',
+                         'location': [0, 0, 0], 'orient': 'LOCAL'}}
+        schema._validate_object_step(step, 'p1:2')
+        with self.assertRaises(ValueError):
+            schema._validate_object_step({**step, 'args': {**step['args'], 'orient': 'VIEW'}}, 'p1:2')
+        self.assertTrue(schema.valid_selector({'indices': [3], 'mode': 'FACE', 'center': [1, 0, -.5]}))
+        self.assertFalse(schema.valid_selector({'indices': [3], 'mode': 'FACE', 'center': [1, 0]}))
+
     def test_modifiers_are_taught_and_stay_live(self):
         rec = {'steps': [
             {'op': 'mesh.primitive_cube_add', 'mode': 'OBJECT', 'object': 'Block', 'props': {}},
