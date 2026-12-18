@@ -1,0 +1,7 @@
+# gcloud run deploy --source . uploads this folder. computed_lesson.py is
+# copied in before deploying (see README) and must be uploaded, although
+# .gitignore keeps it out of git.
+.gcloudignore
+.gitignore
+.git
+__pycache__/
