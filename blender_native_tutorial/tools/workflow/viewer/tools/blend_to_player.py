@@ -943,6 +943,145 @@ def _teach(step, mm):
             label)
 
 
+PLACING = ("transform.translate", "transform.rotate", "transform.resize", "object.transform_apply")
+
+
+def _phase(step):
+    op = step.get("op", "")
+    if op == "start" or "primitive_" in op and step.get("mode") != "EDIT" or op.startswith("object.duplicate"):
+        return "make"
+    if step.get("mode") == "EDIT":
+        return "edit"
+    if op in PLACING:
+        return "place"
+    if op == "curve.settings":
+        return "settings"
+    if op in ("object.convert", "object.shade_smooth", "object.shade_flat", "object.shade_auto_smooth"):
+        return "finish"
+    return op
+
+
+def _feature_title(name, steps):
+    """A design-level name for one Edit Mode feature, from the tools it uses."""
+    import math
+    ops = [s.get("op", "") for s in steps]
+    if any(op.startswith("curve.") or "points" in (s.get("before") or {}) for op, s in zip(ops, steps)):
+        return f"Draw the {name}'s path"
+    spin = next((s for s in steps if s.get("op") == "mesh.spin"), None)
+    if spin:
+        angle = round(math.degrees((spin.get("props") or {}).get("angle", 2 * math.pi)))
+        shape = "a ring" if angle >= 359 else "half a shell" if angle == 180 else f"a {angle}° sweep"
+        return f"Draw a profile and spin it into {shape}" if len(steps) > 1 else f"Spin the profile into {shape}"
+    first = steps[0].get("before") or {}
+    facing = _facing(first.get("normal"))
+    face = f"the {facing} face" if facing else "the selected faces"
+    extrudes = [s for s in steps if "extrude" in s.get("op", "")]
+    if "mesh.inset" in ops and extrudes:
+        depth = (_macro(extrudes[-1], "transform.translate").get("value") or [0, 0, 0])[2] or \
+            _macro(extrudes[-1], "transform.shrink_fatten").get("value", 0)
+        return f"{'Recess' if depth < 0 else 'Raise a boss on'} {face}"
+    if extrudes and "transform.rotate" in ops:
+        return "Extrude the end in stages and bend it" if len(extrudes) > 1 else f"Extrude {face} and tilt it"
+    if extrudes:
+        return f"Extend {face}" if len(extrudes) == 1 else f"Extend {face} in {len(extrudes)} stages"
+    named = {"mesh.bevel": "Round the edges", "mesh.loopcut_slide": "Add an edge loop", "mesh.inset": f"Inset {face}",
+             "mesh.subdivide": "Add more faces to shape", "mesh.delete": "Cut away part of the mesh",
+             "mesh.bridge_edge_loops": "Bridge the two openings", "mesh.merge": "Merge points together",
+             "mesh.duplicate_move": "Copy the piece", "mesh.edge_face_add": "Fill the opening"}
+    for op in ops:
+        if op in named:
+            return named[op]
+    if first.get("all"):
+        return f"Shape the whole {name}"
+    return f"Reshape part of the {name}"
+
+
+def _design_sections(name, steps):
+    """Steps grouped the way a designer thinks: make the part, shape each
+    feature, finish it, put it in place. Returns (title, step indices)."""
+    out = []
+    for k, step in enumerate(steps):
+        phase = _phase(step)
+        last = out[-1] if out else None
+        if phase == "edit":
+            # a new feature starts where the author made a new selection
+            fresh = bool(step.get("picks")) or step.get("reselected") is not False
+            if last and last[0] == "edit" and not fresh:
+                last[1].append(k)
+                continue
+            out.append(["edit", [k], True])
+            continue
+        if phase == "place" and last and last[0] == "make" and step.get("op") in ("transform.resize", "object.transform_apply") \
+                and not any(steps[i].get("op") in ("transform.translate", "transform.rotate") for i in last[1][1:]):
+            last[1].append(k)            # sizing right after adding it belongs to making it
+            continue
+        if last and last[0] == phase and phase in ("place", "settings", "finish"):
+            last[1].append(k)
+            continue
+        if phase == "finish" and last and last[0] == "settings":
+            last[1].append(k)
+            last[0] = "settings+finish"
+            continue
+        out.append([phase, [k], False])
+    titled = []
+    for phase, members, _ in out:
+        group = [steps[i] for i in members]
+        ops = [s.get("op", "") for s in group]
+        if phase == "make":
+            kind = ops[0].split("primitive_")[-1][:-len("_add")] if "primitive_" in ops[0] else ""
+            shape = (f"{CURVE_PRIMITIVES[kind]} curve" if ops[0].startswith("curve.") and kind in CURVE_PRIMITIVES
+                     else PRIMITIVES.get(kind, kind.replace("_", " ")))
+            shape = "UV sphere" if shape == "UV Sphere" else shape.lower().replace("bézier", "Bézier")
+            what = ("a copy" if ops[0].startswith("object.duplicate") else "the mesh already in the file"
+                    if ops[0] == "start" else ("an " if shape[0] in "aeiou" else "a ") + shape)
+            title = f"Start from {what}" + (" and size it" if len(group) > 1 else "")
+        elif phase == "edit":
+            title = _feature_title(name, group)
+        elif phase == "place":
+            title = (f"Put the {name} in place" if "transform.translate" in ops else
+                     f"Turn the {name}" if ops == ["transform.rotate"] * len(ops) else f"Size the {name}")
+        elif phase.startswith("settings"):
+            props = {k: v for s in group for k, v in (s.get("props") or {}).items()}
+            title = (f"Give the {name} thickness" if props.get("bevel_depth") else
+                     f"Give the {name} height" if props.get("extrude") else f"Set how the {name} is drawn")
+            if "object.convert" in ops:
+                title += " and make it a mesh"
+        elif phase == "finish":
+            title = f"Turn the {name} into a mesh" if "object.convert" in ops else "Smooth its shading"
+        elif phase == "object.join":
+            title = f"Join the pieces into one {name}"
+        elif phase == "object.modifier_apply":
+            title = _teach(group[0], None)[0]
+        else:
+            title = _teach(group[0], None)[0]
+        if titled and titled[-1][0] == title:
+            titled[-1][1].extend(members)
+        else:
+            titled.append((title, list(members)))
+    # Copy, turn, copy, turn …: one section, "Make 5 copies, turning each one"
+    merged = []
+    for title, members in titled:
+        if merged and title != "Start from a copy" and merged[-1][0].startswith("Make ") and \
+                title.startswith(("Turn the", "Put the", "Start from a copy")):
+            merged[-1][1].extend(members)
+            continue
+        if title.startswith(("Turn the", "Put the")) and len(merged) >= 1 and merged[-1][0] == "Start from a copy" and \
+                len(merged) >= 2 and merged[-2][0].startswith(("Make ", "Put the", "Turn the")):
+            copy = merged.pop()
+            merged.append(["Make copies", copy[1] + members])
+            continue
+        if merged and merged[-1][0] == "Make copies" and title == "Start from a copy":
+            merged[-1][1].extend(members)
+            continue
+        merged.append([title, list(members)])
+    for entry in merged:
+        if entry[0] == "Make copies":
+            count = sum(1 for i in entry[1] if steps[i].get("op", "").startswith("object.duplicate"))
+            turns = any(steps[i].get("op") == "transform.rotate" for i in entry[1])
+            entry[0] = f"Make {count} {'copy' if count == 1 else 'copies'}" + (", turning each one" if turns else ", moving each one")
+    return [tuple(entry) for entry in merged]
+
+
 def export_player(destination):
     mesh_objects = [obj for obj in bpy.context.scene.objects if obj.type == "MESH" or
                     (obj.type == "CURVE" and _mesh_snapshot(obj, len(obj.modifiers))["v"])]
@@ -1028,6 +1167,7 @@ def export_player(destination):
             history = [{"op": "start", "after": start}] + history
         history = [step for step in history if not _no_change(step)]
         mode = "OBJECT"
+        taught = []
         for number, step in enumerate(history):
             ordinal += 1
             step_id = "blender-source-%04d" % ordinal
@@ -1059,7 +1199,7 @@ def export_player(destination):
                         how += (f" The copy keeps {made['source']}'s " + " and ".join(
                             [", ".join(kept[:-1])] * (len(kept) > 1) + kept[-1:]) +
                             (" modifier." if len(kept) == 1 else " modifiers."))
-                how = " ".join(how.split()) + f" Result: {_size_text(mesh, mm)}."
+                how = " ".join(how.split())
             frames[step_id] = mesh
             operations.append({"id": step_id, "operator": tool,
                                "args": {"object": obj.name, "recorded": {k: step.get(k) for k in
@@ -1071,7 +1211,10 @@ def export_player(destination):
                                   "tool_why": "Recorded while the author modeled it (exCAMple Recorder).",
                                   "tip": "Orange faces are the ones selected after this step."}
             chapter["step_ids"].append(step_id)
-            units.append({"id": "unit-%04d" % ordinal, "title": label, "step_ids": [step_id]})
+            taught.append((step, step_id))
+        for title, members in _design_sections(obj.name, [s for s, _ in taught]):
+            units.append({"id": "unit-%04d" % (len(units) + 1), "title": title,
+                          "step_ids": [taught[k][1] for k in members]})
         if history and mode == "EDIT":
             how_tail = " Press Tab to go back to Object Mode before adding modifiers."
             step_text[chapter["step_ids"][-1]]["how"] += how_tail

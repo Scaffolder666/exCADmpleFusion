@@ -405,6 +405,12 @@ class BlendToPlayerTests(unittest.TestCase):
             for words in ("Numpad 7 for the Top view", "Press F3, type “spin”", "Steps 24, Angle 180°"):
                 self.assertIn(words, spin)
             self.assertNotIn("A full turn closes", spin)
+            # Sections follow the design process, not one section per operation; no size read-outs.
+            sections = [u["title"] for u in content["follow_units"]]
+            for title in ("Start from a Bézier curve", "Draw the Wire's path", "Give the Wire thickness",
+                          "Spin the profile into half a shell"):
+                self.assertIn(title, sections)
+            self.assertFalse(any("Result:" in h for h in steps))
 
 if __name__ == "__main__":
     unittest.main()

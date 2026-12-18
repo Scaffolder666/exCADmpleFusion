@@ -1,5 +1,5 @@
 <title>CAD tutorial pipeline</title>
-<meta name="claude:search" content="Notes for CAD modeling tutorials generated from a CAD model, laid out like a video note-taking tool. A 3D build video with a timed transcript, a hierarchy graph with one row per chapter, and notes per section with text-only or text-and-image, printable or interactable and concise or verbose views. Includes a whole-engine project built part by part in place, with rule-written and AI-organized versions. Edit Notes renames sections and edits step text while the modeling operations stay fixed.">
+<meta name="claude:search" content="Studio for CAD modeling tutorials made from a CAD model or a recorded Blender file. A 3D build video with a timed transcript, a hierarchy shown as layers or a node tree, and notes grouped by design stage, each step a numbered card with its text, picture and hints. Includes a whole-engine project built part by part. Edit Notes renames sections and edits step text while the modeling operations stay fixed.">
 <meta name="claude:viewport-fit-sides" content="cover"><meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Questrial&display=swap" rel="stylesheet">
@@ -106,9 +106,30 @@ select.blue{appearance:none;padding-right:28px;background:var(--blue) url("data:
 .tabs{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;border-bottom:1px solid var(--line);background:var(--sub);flex:none}
 .tabs button{flex:none;scroll-snap-align:start;max-width:230px;border:0;border-right:1px solid var(--line);background:none;padding:8px 12px;font-size:12.5px;text-align:center;line-height:1.3}
 .tabs button.on{background:var(--blue);color:#fff}
-#notes{flex:1;padding:16px 22px 40px}
+#notes{flex:1;padding:18px 22px 40px}
+.chap{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;font-size:13px;color:var(--mute)}
+.chap .chn{background:var(--sub);border-radius:20px;padding:2px 10px;font-weight:600;color:var(--ink)}
+.chap [data-ch]{font-weight:600;color:var(--blue)}
+.chap .chs{margin-left:auto}
+.steps{list-style:none;margin:0;padding:0;position:relative}
+.steps::before{content:"";position:absolute;left:15px;top:20px;bottom:20px;width:2px;background:var(--line)}
+.steps .stb.on{background:none}
+.steps .stb{display:grid;grid-template-columns:32px minmax(0,1fr);gap:14px;border:0;padding:0 0 22px;margin:0}
+.num{position:relative;width:32px;height:32px;border-radius:50%;border:2px solid var(--blue);background:var(--panel);color:var(--blue);font-weight:700;font-size:14px;padding:0}
+.stb.on .num{background:var(--blue);color:#fff}
+.sbody{background:var(--sub);border-radius:12px;padding:12px 14px 14px}
+.stb.on .sbody{box-shadow:inset 0 0 0 2px var(--blue)}
+.stt{margin:0 0 4px;font-weight:700;font-size:15.5px}
+.sth{margin:0;font-size:14.5px;line-height:1.6}
+.sbody .vis{margin:12px 0 0;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
+.sbody .vis .main{border:0;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.15);background:var(--panel)}
+.showh{background:none;border:1px dashed var(--line);border-radius:8px;color:var(--blue)}
+.nextsec{display:block;margin:4px 0 0 46px;border:0;background:var(--blue);color:#fff;border-radius:22px;padding:10px 18px;min-height:44px;font-weight:600;text-align:left}
+.tabs button{display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left}
+.tabs button small{font-size:11px;opacity:.7}
+.tabs button.newch{border-left:3px solid var(--blue)}
 .time{color:var(--blue);font-weight:600;font-size:13.5px;margin-top:4px}
-.sec h3{font-size:clamp(20px,1.7vw,26px);line-height:1.2;font-weight:600;margin:6px 0 16px}
+.sec h3{font-family:Questrial,'Century Gothic',sans-serif;font-size:clamp(22px,1.8vw,28px);line-height:1.15;font-weight:500;margin:8px 0 18px}
 .sec ul{padding-left:20px;margin:0}
 .sec li{margin:6px 0;font-size:14.5px}
 .stp{color:var(--blue);cursor:pointer}
@@ -177,17 +198,10 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
         <div class="seg2" role="group" aria-label="Hierarchy view"><button id="hLay" class="on">Layers</button><button id="hTree">Tree</button></div></div>
       <div id="tree"></div>
       <p class="small-note">Rows group related modeling tasks. Reading order follows source history; dependency independence is not yet verified.</p>
-      <p class="selh">SELECTED SECTION</p>
-      <div class="scroll" id="chain"></div>
     </section>
     <section class="pane" id="notesP">
       <div class="ph"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>NOTES</h2>
-        <div class="seg2" role="group" aria-label="Modality"><button id="mT">Text Only</button><button id="mI" class="on">Text &amp; Image</button></div><button id="full" aria-label="Expand notes" title="Expand notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
-      <div class="ctl">
-        <span class="sw">Printable<button role="switch" id="eng" aria-checked="true" aria-label="Interactable"></button>Interactable</span>
-        <span class="sw">Concise<button role="switch" id="det" aria-checked="false" aria-label="Verbose"></button>Verbose</span>
-        <span style="flex:1"></span><button class="blue" id="editB">Edit Notes</button>
-      </div>
+        <button class="blue" id="editB">Edit Notes</button><button id="full" aria-label="Expand notes" title="Expand notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
       <p class="save" id="save" hidden></p>
       <div class="tabs" id="tabs" role="tablist"></div>
       <div class="scroll" id="notes"></div>
@@ -471,7 +485,7 @@ function renderGraph(){const box=$('tree'),bw=box.clientWidth||300,bh=box.client
     const node=G.nodes[+d.t.dataset.i];if(!node.gs.length)return;secSel=node.gs[0];seek(T[sections()[secSel].start].start+.01,true);renderHier();renderNotes()};
   box.onkeydown=null}
 function secLabel(s){const n=sections().filter(x=>x.ch===s.ch).length;return n>1?`Section ${s.ch+1}.${s.j}`:`Section ${s.ch+1}`}
-function renderChain(){const s=sections()[secSel];if(!s)return;
+function renderChain(){const s=sections()[secSel];if(!s||!$('chain'))return;
   if(M.native){let h=`<div class="ck head"><img alt="" data-nt="${s.start},${s.end},92,68"><span>${esc(secLabel(s))}</span></div>`;
     for(let i=s.start;i<=s.end;i++)h+=`<div class="ck" data-i="${i}" title="${esc(text(M.operations[i]).title||'')}"><img alt="" data-nt="${i},${i},92,68"><span>Step${i-s.start+1}</span></div>`;
     $('chain').innerHTML=h;$('chain').querySelectorAll('.ck[data-i]').forEach(e=>e.onclick=()=>seek(T[+e.dataset.i].start+.01,true));renderChainSel();
@@ -491,7 +505,7 @@ function stepKeys(i){const o=M.operations[i],t=text(o),out=[];
   if(verbose){out.push(`Tool: ${t.tool}${t.shortcut?' ('+t.shortcut+')':''}.`);if(t.tool_why)out.push(t.tool_why);if(t.tip)out.push('Tip: '+t.tip)}
   return out}
 function stepBlock(i,s,printable){const o=M.operations[i],t=text(o),e=t._e,ed=editing?'true':'false';
-  let h=`<div class="stb ${i===cur?'on':''}" data-i="${i}"><ul><li><span class="stp" data-seek="${i}">Step ${i-s.start+1}</span> : <b contenteditable="${ed}" data-f="title" data-id="${o.id}">${esc(t.title)}</b>. <span contenteditable="${ed}" data-f="how" data-id="${o.id}">${esc(t.how||'')}</span>${(e.title||e.how)?'<span class="edited">edited</span>':''}</li></ul>`;
+  let h=`<li class="stb ${i===cur?'on':''}" data-i="${i}"><button class="num" data-seek="${i}" aria-label="Play step ${i-s.start+1}">${i-s.start+1}</button><div class="sbody"><p class="stt" contenteditable="${ed}" data-f="title" data-id="${o.id}">${esc(t.title)}</p><p class="sth"><span contenteditable="${ed}" data-f="how" data-id="${o.id}">${esc(t.how||'')}</span>${(e.title||e.how)?'<span class="edited">edited</span>':''}</p>`;
   const kp=stepKeys(i);if(kp.length&&(verbose||t.emphasis==='key'))h+=`<div class="kp"><b class="h">Key points:</b><ol>${kp.map(k=>`<li>${esc(k)}</li>`).join('')}</ol></div>`;
   if(verbose)h+=`<div class="verb">Operation: ${esc(o.operator)} · ${esc(argSentence(o))}</div>`;
   if(editing&&i>0){const sb=st().units.some(u=>u.start===i),cb=st().chapters.some(c=>c.start===i);
@@ -502,25 +516,28 @@ function stepBlock(i,s,printable){const o=M.operations[i],t=text(o),e=t._e,ed=ed
       <div class="hc"><img alt="" src="${stepThumb(i)}"><b>Graphic Hints</b>: ${sel?'The red faces are the ones this step selects and changes.':'The image shows the part right after this step.'} In the video, the blue outline is the finished part, so you can see what is still missing.</div>`;
     if(printable)h+=`<div class="vis one"><img class="main" alt="Result of step ${i-s.start+1}" src="${stepThumb(i,true)}"></div>`;
     else h+=`<div class="vis"><img class="main gif" alt="Step ${i-s.start+1} as it happens" data-gif="${i}" src="${stepThumb(i,true)}"><div class="hints">${verbose?hints:`<button class="showh" data-h="${i}">Show hints</button><div class="hwrap" hidden>${hints}</div>`}</div></div>`}
-  return h+'</div>'}
-function section(s,printable){const t0=T[s.start].start,t1=T[s.end].end,ed=editing?'true':'false';
-  let h=`<div class="sec">${printable?`<div class="chap">${secLabel(s).toUpperCase()}</div>`:''}<div class="time">${M.native?'Source operations '+(s.start+1)+'–'+(s.end+1):'['+mmss(t0)+'-'+mmss(t1)+']'}</div><h3 contenteditable="${ed}" data-u="${s.ustart}">${esc(s.title)}</h3>`;
+  return h+'</div></li>'}
+function section(s,printable){const ed=editing?'true':'false';
+  let h=`<div class="sec"><h3 contenteditable="${ed}" data-u="${s.ustart}">${esc(s.title)}</h3><ol class="steps">`;
   for(let i=s.start;i<=s.end;i++)h+=stepBlock(i,s,printable);
-  return h+'</div>'}
+  return h+'</ol></div>'}
 let gifTimer=null;
 function startGifs(){clearInterval(gifTimer);if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
   const els=[...document.querySelectorAll('#notes img[data-gif]')];if(!els.length)return;let f=0;
   gifTimer=setInterval(()=>{f++;els.forEach(el=>{if(!el.isConnected)return;const a=stepAnim(+el.dataset.gif);el.src=a[f%(a.length+2)]||a[a.length-1]})},450)}
 function renderNotes(){const secs=sections(),chs=chapters();secSel=Math.max(0,Math.min(secSel,secs.length-1));
   $('tabs').hidden=!inter;
-  $('tabs').innerHTML=secs.map((s,g)=>`<button role="tab" aria-selected="${g===secSel}" class="${g===secSel?'on':''}" data-g="${g}">${secLabel(s)} ${esc(s.title)}</button>`).join('');
+  $('tabs').innerHTML=secs.map((s,g)=>`<button role="tab" aria-selected="${g===secSel}" class="${g===secSel?'on':''}${g&&secs[g-1].ch!==s.ch?' newch':''}" data-g="${g}"><small>${secLabel(s).replace('Section ','')}</small>${esc(s.title)}</button>`).join('');
   $('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{secSel=+b.dataset.g;seek(T[secs[secSel].start].start+.01,true);renderHier();renderNotes()});
-  const tb=$('tabs').querySelector('.on');if(tb){const tabs=$('tabs');tabs.scrollLeft=Math.max(0,tb.offsetLeft-tabs.clientWidth/2+tb.clientWidth/2)}
+  const tb=$('tabs').querySelector('.on');if(tb){const tabs=$('tabs'),a=tabs.getBoundingClientRect(),b=tb.getBoundingClientRect();tabs.scrollLeft=Math.max(0,tabs.scrollLeft+b.left-a.left-a.width/2+b.width/2)}
   let h='';const ed=editing?'true':'false';
-  if(inter){const s=secs[secSel],c=chs[s.ch];h+=`<div class="chap">${secLabel(s).toUpperCase()} · CHAPTER ${s.ch+1}: <span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span></div>`+section(s,false)}
+  if(inter){const s=secs[secSel],c=chs[s.ch],mine=secs.filter(x=>x.ch===s.ch);
+    h+=`<div class="chap"><span class="chn">Part ${s.ch+1} of ${chs.length}</span><span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span><span class="chs">${mine.length>1?`Stage ${mine.indexOf(s)+1} of ${mine.length}`:''}</span></div>`+section(s,false);
+    const nx=secs[secSel+1];if(nx&&!editing)h+=`<button class="nextsec" data-g="${secSel+1}">Next: ${esc(nx.title)} ›</button>`}
   else chs.forEach((c,k)=>{h+=`<div class="chap big">CHAPTER ${k+1}: <span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span></div>`;secs.forEach(s=>{if(s.ch===k)h+=section(s,true)})});
   $('notes').innerHTML=h;wireNotes();if(inter&&img&&!M.native)startGifs();else clearInterval(gifTimer)}
 function wireNotes(){const n=$('notes');
+  n.querySelectorAll('.nextsec').forEach(b=>b.onclick=()=>{secSel=+b.dataset.g;seek(T[sections()[secSel].start].start+.01,true);renderHier();renderNotes();n.scrollTop=0});
   n.querySelectorAll('[data-seek]').forEach(e=>e.onclick=()=>seek(T[+e.dataset.seek].start+.01,true));
   n.querySelectorAll('.showh').forEach(b=>b.onclick=()=>{b.nextElementSibling.hidden=false;b.remove()});
   if(!editing)return;const S0=st();
@@ -532,10 +549,10 @@ function wireNotes(){const n=$('notes');
     if(a==='u')S0.units.push({start:i,title:text(M.operations[i]).title});if(a==='unu')S0.units=S0.units.filter(x=>x.start!==i);
     if(a==='ch')S0.chapters.push({start:i,title:'New chapter'});if(a==='unch')S0.chapters=S0.chapters.filter(x=>x.start!==i);
     persist();secSel=secOf(i);renderAll()})}
-function renderTabsOnly(){const secs=sections();$('tabs').querySelectorAll('button').forEach((b,g)=>{const s=secs[g];if(s)b.textContent=`${secLabel(s)} ${s.title}`})}
+function renderTabsOnly(){const secs=sections();$('tabs').querySelectorAll('button').forEach((b,g)=>{const s=secs[g];if(s)b.innerHTML=`<small>${secLabel(s).replace('Section ','')}</small>${esc(s.title)}`})}
 
 function renderAll(){buildTimeline();renderVideo();secSel=Math.max(0,Math.min(secSel,sections().length-1));renderHier();renderNotes();shown=null;seek(time)}
-function pick(k){M=DATA.models[k];$('stage').classList.toggle('source-model',!!M.native);const noMesh=!!M.native&&!M.provenance.geometry_available;$('stage').classList.toggle('no-mesh',noMesh);$('noMeshMessage').hidden=!noMesh;$('mI').disabled=noMesh;if(noMesh){img=false;$('mT').classList.add('on');$('mI').classList.remove('on')}else{img=true;$('mI').classList.add('on');$('mT').classList.remove('on')}time=0;cur=0;secSel=0;playing=false;setPlay();fit();renderAll();$('cap').textContent=text(M.operations[0]).how||''}
+function pick(k){M=DATA.models[k];$('stage').classList.toggle('source-model',!!M.native);const noMesh=!!M.native&&!M.provenance.geometry_available;$('stage').classList.toggle('no-mesh',noMesh);$('noMeshMessage').hidden=!noMesh;img=!noMesh;time=0;cur=0;secSel=0;playing=false;setPlay();fit();renderAll();$('cap').textContent=text(M.operations[0]).how||''}
 
 /* ----- controls ----- */
 $('play').onclick=()=>{if(time>=TOTAL)time=0;playing=!playing;setPlay()};
@@ -545,10 +562,6 @@ $('ghost').onchange=()=>{shown=null;seek(time)};
 $('hLay').onclick=()=>setHierMode('layers');$('hTree').onclick=()=>setHierMode('tree');$('hLay').classList.toggle('on',hierMode==='layers');$('hTree').classList.toggle('on',hierMode==='tree');
 $('hideH').onclick=()=>{const c=$('cols').classList.toggle('nohier');$('hideH').textContent=c?'SHOW HIERARCHY':'HIDE HIERARCHY';$('hideH').setAttribute('aria-expanded',String(!c))};
 $('full').onclick=()=>{const f=$('cols').classList.toggle('fullnotes');$('full').setAttribute('aria-label',f?'Back to three panels':'Expand notes')};
-$('mT').onclick=()=>{img=false;$('mT').classList.add('on');$('mI').classList.remove('on');renderNotes()};
-$('mI').onclick=()=>{img=true;$('mI').classList.add('on');$('mT').classList.remove('on');renderNotes()};
-$('eng').onclick=()=>{inter=!inter;$('eng').setAttribute('aria-checked',String(inter));renderNotes()};
-$('det').onclick=()=>{verbose=!verbose;$('det').setAttribute('aria-checked',String(verbose));renderNotes()};
 $('editB').onclick=()=>{editing=!editing;$('editB').textContent=editing?'Done':'Edit Notes';if(editing){playing=false;setPlay();$('save').hidden=false;$('save').textContent='Editing: click any title or step text to change it. The steps and their order stay fixed.'}renderNotes()};
 document.addEventListener('keydown',e=>{if(e.target.closest('[contenteditable=true],input,select'))return;if(e.key===' '){e.preventDefault();$('play').click()}if(e.key==='ArrowRight')$('nextb').click();if(e.key==='ArrowLeft')seek(T[Math.max(cur-1,0)].start+.01,true)});
 
