@@ -16,6 +16,7 @@ import json
 import bmesh
 import bpy
 from bpy.app.handlers import persistent
+from mathutils import Vector
 
 bl_info = {
     "name": "exCAMple Recorder",
@@ -184,8 +185,19 @@ def _selection(obj):
         avg = rotation @ sum((f.normal for f in faces), faces[0].normal * 0)
         if avg.length > 1e-9:
             normal = [round(c, 4) for c in avg.normalized()]
+    # Where the selection sits inside the object (world space), so a tutorial
+    # can say "the top face on the left" when two faces point the same way.
+    center = bounds = None
+    if verts and len(verts) <= MAX_SNAPSHOT_VERTICES:
+        matrix = obj.matrix_world
+        world = [matrix @ Vector(corner) for corner in obj.bound_box]
+        bounds = [[round(min(p[i] for p in world), 5) for i in range(3)],
+                  [round(max(p[i] for p in world), 5) for i in range(3)]]
+        picked = [matrix @ v.co for v in verts]
+        center = [round(sum(p[i] for p in picked) / len(picked), 5) for i in range(3)]
     return {"selected": {"verts": len(verts), "edges": len(edges), "faces": len(faces), "normal": normal,
-                         "all": len(verts) == len(items[0]) and len(verts) > 0},
+                         "all": len(verts) == len(items[0]) and len(verts) > 0,
+                         "center": center, "bounds": bounds},
             "select_mode": select_mode}
 
 

@@ -405,6 +405,50 @@ def _facing(normal):
     return None
 
 
+SIDES = (("left", "right"), ("front", "back"), ("bottom", "top"))   # -X/+X, -Y/+Y, -Z/+Z
+
+
+def _side(selected, normal=None):
+    """'left', 'back right' …: where the selection sits inside the object, on
+    the axes the selected face does not point along. None when it is central
+    or the recording has no position (older recordings)."""
+    center, bounds = selected.get("center"), selected.get("bounds")
+    if not center or not bounds:
+        return None
+    words = []
+    for axis in (1, 0, 2):          # read as "back left", like "top left"
+        if normal and abs(normal[axis]) > 0.5:
+            continue
+        low, high = bounds[0][axis], bounds[1][axis]
+        if high - low < 1e-9:
+            continue
+        r = (center[axis] - (low + high) / 2) / ((high - low) / 2)
+        if abs(r) > 0.25:
+            words.append(SIDES[axis][r > 0])
+    return " ".join(words) or None
+
+
+def _cut_across(after):
+    """For a Loop Cut: the axis of the edge the author pointed at. The new
+    loop's edges run across it, so it is the axis they hardly move along."""
+    v, e = after.get("v") or [], after.get("e") or []
+    total = [0.0, 0.0, 0.0]
+    for a, b in zip(e[0::2], e[1::2]):       # v is flat: x, y, z, x, y, z …
+        if 3 * max(a, b) + 2 >= len(v):
+            return None
+        for i in range(3):
+            total[i] += abs(v[3 * a + i] - v[3 * b + i])
+    size = sum(total)
+    if size < 1e-9:
+        return None
+    low = sorted(range(3), key=lambda i: total[i])
+    axis = low[0]
+    if total[axis] > 0.1 * size or total[low[1]] <= 0.1 * size:   # no single axis stands out
+        return None
+    return ("an edge that runs left to right (X)", "an edge that runs front to back (Y)",
+            "an upright edge (Z)")[axis]
+
+
 def _selection_text(step):
     before = step.get("before") or {}
     if step.get("reselected") is False and step.get("follows_edit"):
@@ -418,8 +462,10 @@ def _selection_text(step):
     if not count:
         return ""
     where = _facing(before.get("normal")) if kind == "face" else None
+    side = _side(before, before.get("normal") if kind == "face" else None)
     if count == 1:
-        return f"In {kind.title()} select mode ({number}), click the {where + ' ' if where else ''}{kind}."
+        return (f"In {kind.title()} select mode ({number}), click the {where + ' ' if where else ''}{kind}"
+                + (f" on the {side}" if side else "") + ".")
     plural = "vertices" if kind == "vertex" else kind + "s"
     return (f"In {kind.title()} select mode ({number}), select {count} {plural}" +
             (f" on the {where}" if where else "") + " (Shift+click adds to the selection).")
@@ -493,7 +539,8 @@ def _teach(step, mm):
                 "Extrude along normals")
     if op == "mesh.inset":
         extra = f", then press Ctrl and type depth {_length(props['depth'], mm)}" if props.get("depth") else ""
-        return ("Inset", f"{select} Press I, type {_length(props.get('thickness', 0), mm)}{extra} and press Enter.",
+        each = " and press I again so each face gets its own inset" if props.get("use_individual") else ""
+        return ("Inset", f"{select} Press I{each}, type {_length(props.get('thickness', 0), mm)}{extra} and press Enter.",
                 "Inset (I)")
     if op == "mesh.bevel":
         vertices = props.get("affect") == "VERTICES"
@@ -504,7 +551,8 @@ def _teach(step, mm):
     if op == "mesh.loopcut_slide":
         cuts = _macro(step, "mesh.loopcut").get("number_cuts", 1)
         slide = _macro(step, "transform.edge_slide").get("value", 0)
-        return ("Loop cut", "Press Ctrl+R and point at an edge across the ring you want to cut" +
+        edge = _cut_across(step.get("after") or {})
+        return ("Loop cut", "Press Ctrl+R and point at " + (edge or "an edge across the ring you want to cut") +
                 (f", scroll the wheel to {cuts} cuts" if cuts > 1 else "") + ", click once" +
                 (f", then slide it (factor {_number(slide)}) and click." if slide else
                  ", then right-click to keep it centred."), "Loop Cut (Ctrl+R)")

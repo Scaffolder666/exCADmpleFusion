@@ -131,9 +131,10 @@ class BlendToPlayerTests(unittest.TestCase):
                                 {"op": "transform.translate",
                                  "props": {"value": [0, 0, 10.0], "orient_type": "NORMAL"}}],
                      "object": "Box", "mode": "EDIT", "select_mode": ["FACE"], "reselected": True,
-                     "before": {"verts": 4, "edges": 4, "faces": 1, "normal": [0, 0, 1], "all": False},
+                     "before": {"verts": 4, "edges": 4, "faces": 1, "normal": [0, 0, 1], "all": False,
+                                "center": [5.0, 10.0, 20.0], "bounds": [[0, 0, 0], [20, 20, 20]]},
                      "after": taller},
-                    {"op": "mesh.inset", "label": "Inset Faces", "props": {"thickness": 2.0},
+                    {"op": "mesh.inset", "label": "Inset Faces", "props": {"thickness": 2.0, "use_individual": True},
                      "object": "Box", "mode": "EDIT", "select_mode": ["FACE"], "reselected": False,
                      "before": {"verts": 4, "edges": 4, "faces": 1, "normal": [0, 0, 1], "all": False},
                      "after": taller},
@@ -141,7 +142,7 @@ class BlendToPlayerTests(unittest.TestCase):
                      "macros": [{"op": "mesh.loopcut", "props": {"number_cuts": 2}},
                                 {"op": "transform.edge_slide", "props": {}}],
                      "object": "Box", "mode": "EDIT", "select_mode": ["FACE"], "reselected": False,
-                     "after": dict(taller, s=[], e=[0, 1, 2, 3])},
+                     "after": dict(taller, s=[], e=[0, 1, 1, 3, 3, 2, 2, 0])},
                     {"op": "object.subdivision_set", "label": "Subdivision Set", "props": {},
                      "object": "Box", "mode": "OBJECT", "after": taller},
                 ]}
@@ -167,12 +168,15 @@ class BlendToPlayerTests(unittest.TestCase):
             self.assertIn("Subdivision", steps[4]["title"])
             self.assertIn("scroll the wheel to 2 cuts", steps[3]["how"])
             # Only edges selected after the loop cut: they are drawn as lines.
-            self.assertEqual(model["frames"][model["operations"][3]["id"]]["e"], [0, 1, 2, 3])
+            self.assertEqual(model["frames"][model["operations"][3]["id"]]["e"], [0, 1, 1, 3, 3, 2, 2, 0])
             self.assertNotIn("e", model["frames"][model["operations"][2]["id"]])
             self.assertIn("press Tab for Edit Mode", steps[1]["how"])
-            self.assertIn("click the top face", steps[1]["how"])
+            # Where the face sits, so two top faces are told apart.
+            self.assertIn("click the top face on the left.", steps[1]["how"])
+            # The new loop lies flat, so the edge pointed at is upright.
+            self.assertIn("point at an upright edge (Z)", steps[3]["how"])
             self.assertIn("Press E, type 10 mm and press Enter (outward)", steps[1]["how"])
-            self.assertIn("Keep the selection from the last step. Press I, type 2 mm", steps[2]["how"])
+            self.assertIn("Keep the selection from the last step. Press I and press I again so each face gets its own inset, type 2 mm", steps[2]["how"])
             self.assertIn("Press Tab to go back to Object Mode", steps[3]["how"])
             self.assertEqual(model["frames"][model["operations"][0]["id"]]["s"], [])
             self.assertEqual(model["frames"][model["operations"][1]["id"]]["s"], [0, 1])
