@@ -28,12 +28,13 @@
   <p>On macOS, if <code>blender</code> is not found, use <code>/Applications/Blender.app/Contents/MacOS/Blender</code> in its place.</p>
 
   <h2>3. Open the result in Studio</h2>
-  <p>Return to exCAMple Studio, choose <strong>Open tutorial JSON</strong>, and select <code>tutorial-player.json</code>.</p>
+  <p>Return to exCAMple Studio, choose <strong>Open draft</strong>, and select <code>tutorial-player.json</code>.</p>
 
   <h2>What it can show</h2>
   <ul>
-    <li>Object hierarchy and saved transforms.</li>
-    <li>Modifier order and supported settings.</li>
+    <li>One chapter per mesh object; a hidden Boolean cutter comes just before the object it cuts.</li>
+    <li>Each object's starting mesh (size in mm), then one step per modifier in stack order.</li>
+    <li>Where to click (Add Modifier ▸ Generate ▸ Bevel …) and the settings that differ from a new modifier, in mm and degrees.</li>
     <li>Evaluated geometry after each modifier, shown in the existing 3D player and Note interface.</li>
   </ul>
   <div class="callout"><strong>History limit:</strong> a .blend file usually does not retain the order of manual mesh edits or operations applied before saving. Those actions cannot be recovered. Objects without modifiers are labeled as existing geometry; they are not presented as a reconstructed modeling sequence. Geometry Nodes are identified by node-group name and node count, but their internal graph is not converted into editable steps.</div>

@@ -34,14 +34,50 @@ class BlendToPlayerTests(unittest.TestCase):
             package = json.loads(output.read_text(encoding="utf-8"))
             self.assertEqual(package["format"], "excample.viewer.v1")
             model = package["models"][0]
-            self.assertEqual(len(model["operations"]), 1)
-            self.assertEqual(model["operations"][0]["args"]["settings"]["width"], 0.15)
-            self.assertEqual(model["operations"][0]["args"]["settings"]["segments"], 2)
-            frame = model["frames"][model["operations"][0]["id"]]
+            # The starting mesh, then one step per modifier.
+            self.assertEqual(len(model["operations"]), 2)
+            self.assertEqual(model["content"]["steps"][model["operations"][0]["id"]]["title"], "Starting mesh")
+            bevel = model["operations"][1]
+            self.assertEqual(bevel["args"]["settings"]["width"], 0.15)
+            self.assertEqual(bevel["args"]["settings"]["segments"], 2)
+            self.assertIn("Add Modifier ▸ Generate ▸ Bevel", model["content"]["steps"][bevel["id"]]["how"])
+            frame = model["frames"][bevel["id"]]
             self.assertGreater(len(frame["v"]), 8 * 3)
             self.assertGreater(len(frame["t"]), 0)
             self.assertEqual(model["provenance"]["geometry_available"], True)
             self.assertIn("manual edits", model["provenance"]["history_limit"])
+
+    def test_cutter_first_lengths_in_mm_and_only_changed_settings(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "tray.blend"
+            output = root / "tutorial-player.json"
+            make_fixture = (
+                "import bpy; bpy.ops.object.select_all(action='SELECT'); bpy.ops.object.delete(use_global=False); "
+                "u=bpy.context.scene.unit_settings; u.length_unit='MILLIMETERS'; u.scale_length=0.001; "
+                "bpy.ops.mesh.primitive_cube_add(size=1); tray=bpy.context.object; tray.name='Tray'; "
+                "tray.scale=(120,80,20); bpy.ops.object.transform_apply(scale=True); "
+                "bpy.ops.mesh.primitive_cylinder_add(radius=8, depth=40); hole=bpy.context.object; hole.name='Hole'; "
+                "hole.hide_set(True); hole.hide_render=True; "
+                "b=tray.modifiers.new('Holes','BOOLEAN'); b.object=hole; "
+                "m=tray.modifiers.new('Mirror','MIRROR'); "
+                f"bpy.ops.wm.save_as_mainfile(filepath={str(source)!r})"
+            )
+            subprocess.run([BLENDER, "--background", "--factory-startup", "--python-expr", make_fixture],
+                           check=True, capture_output=True, timeout=60)
+            subprocess.run([BLENDER, "--background", "--factory-startup", "--disable-autoexec",
+                            str(source), "--python", str(SCRIPT), "--", str(output)],
+                           check=True, capture_output=True, timeout=120)
+            model = json.loads(output.read_text(encoding="utf-8"))["models"][0]
+            chapters = model["content"]["chapters"]
+            steps = model["content"]["steps"]
+            # The hidden Boolean tool is shown before the object that uses it.
+            self.assertTrue(chapters[0]["title"].startswith("Hole (tool for Tray"))
+            self.assertIn("120 × 80 × 20 mm", steps[chapters[1]["step_ids"][0]]["how"])
+            boolean, mirror = (steps[i]["how"] for i in chapters[1]["step_ids"][1:])
+            self.assertIn("Object Hole", boolean)
+            self.assertIn("Operation Difference", boolean)
+            self.assertIn("Keep the default settings", mirror)
 
 
 if __name__ == "__main__":

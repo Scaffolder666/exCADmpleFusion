@@ -23,13 +23,14 @@ On macOS, if `blender` is not on your PATH, use:
   "/path/to/tutorial-player.json"
 ```
 
-3. In exCAMple Studio, choose **Open tutorial JSON** and select `tutorial-player.json`.
+3. In exCAMple Studio, choose **Open draft** and select `tutorial-player.json`.
 
 ## What the package shows
 
-- Mesh objects and their order in the Blender scene.
-- Each object's modifier stack, selected settings, and evaluated geometry after each modifier.
-- The saved final geometry as a reference while browsing modifier steps.
+- Each mesh object as its own chapter, in scene order. An object another one uses (a hidden Boolean cutter, an Array offset object) comes just before the object that uses it.
+- For each object: its starting mesh (size in mm), then one step per modifier in stack order.
+- Each modifier step says where to click (Properties ▸ Modifiers ▸ Add Modifier ▸ Generate ▸ Bevel …) and which settings differ from a freshly added modifier, as the panel shows them: lengths in mm from the scene's unit scale, angles in degrees.
+- Evaluated geometry after each modifier, and the saved final geometry as a reference.
 
 Each step is labeled as an observed modifier state. The `.blend` file does not normally retain the chronological sequence of manual mesh edits or modifiers that were applied before saving, so those steps cannot be reconstructed. Objects with no modifier stack are shown as existing geometry with that limitation stated. Geometry Nodes are identified by node-group name and node count; their internal graph is not translated into editable instructions. The exporter does not run Python stored in the file, modify the source file, or claim to have replayed the original modeling actions.
 
