@@ -497,11 +497,18 @@ $('studioBlend').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   const status=$('studioStatus'),start=Date.now();
   if(!REPLAY_URL){status.textContent='No Blender service is configured for this site.';return}
-  if(f.size>30*1024*1024){status.textContent='This .blend is larger than 30 MB. Save a copy with only the model, or use the local command (What a .blend can show).';return}
+  const limit=30*1024*1024,tooBig='This .blend is larger than 30 MB even compressed. Save a copy with only the model, or use the local command (What a .blend can show).';
+  // An uncompressed .blend (it starts with BLENDER) is gzipped here first; Blender opens gzipped .blend files as they are.
+  let body=f;
+  if(f.size>8*1024*1024&&typeof CompressionStream==='function'&&new TextDecoder().decode(await f.slice(0,7).arrayBuffer())==='BLENDER'){
+    status.textContent=`Compressing ${f.name}…`;
+    body=await new Response(f.stream().pipeThrough(new CompressionStream('gzip'))).blob();
+  }
+  if(body.size>limit){status.textContent=tooBig;return}
   const tick=setInterval(()=>status.textContent=`Blender is reading ${f.name}… ${formatElapsed(start)}`,1000);
   status.textContent=`Uploading ${f.name} to Blender…`;
   try{
-    const r=await fetch(REPLAY_URL.replace(/\/$/,'')+'/blend?name='+encodeURIComponent(f.name),{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:f});
+    const r=await fetch(REPLAY_URL.replace(/\/$/,'')+'/blend?name='+encodeURIComponent(f.name),{method:'POST',headers:{'Content-Type':'application/octet-stream'},body});
     // An older service answers 404 before reading the upload, which its front end turns into a bare 502.
     const out=await r.json().catch(()=>null);
     if(r.status===404||!out)throw new Error('The Blender service does not accept .blend files yet (it needs the 2026-12-18 update). Meanwhile use the local command (What a .blend can show).');

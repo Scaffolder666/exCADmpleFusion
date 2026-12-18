@@ -117,7 +117,23 @@ SHOWN_WHEN = {"BEVEL": (("width_pct", "offset_type", ("PERCENT",)),
                         ("fit_length", "fit_type", ("FIT_LENGTH",)),
                         ("count", "fit_type", ("FIXED_COUNT",)),
                         ("curve", "fit_type", ("FIT_CURVE",)),
-                        ("merge_threshold", "use_merge_vertices", (True,)))}
+                        ("merge_threshold", "use_merge_vertices", (True,))),
+              "SOLIDIFY": (("nonmanifold_thickness_mode", "solidify_mode", ("NON_MANIFOLD",)),
+                           ("nonmanifold_boundary_mode", "solidify_mode", ("NON_MANIFOLD",)),
+                           ("nonmanifold_merge_threshold", "solidify_mode", ("NON_MANIFOLD",)))}
+# Settings in a modifier's collapsed Advanced panel: said in a separate, short
+# sentence so the main settings a beginner sets come first.
+ADVANCED = {"SUBSURF": ("uv_smooth", "quality", "boundary_smooth", "show_only_control_edges", "use_creases",
+                        "use_custom_normals", "use_limit_surface", "use_adaptive_subdivision", "adaptive_space",
+                        "adaptive_pixel_size", "adaptive_object_edge_length"),
+            "SOLIDIFY": ("use_quality_normals", "use_flat_faces", "use_flip_normals", "bevel_convex",
+                         "edge_crease_inner", "edge_crease_outer", "edge_crease_rim", "material_offset",
+                         "material_offset_rim", "nonmanifold_merge_threshold")}
+# Modifiers that do not change the saved shape (simulation settings and helpers):
+# named on the object's first step instead of becoming steps of their own.
+NON_SHAPE = {"PARTICLE_SYSTEM", "DYNAMIC_PAINT", "COLLISION", "CLOTH", "SOFT_BODY", "FLUID", "SURFACE"}
+# More plain objects (no shape modifiers, not a tool) than this become one step.
+PLAIN_LIMIT = 10
 # Geometry Nodes groups Blender adds itself (Shade Auto Smooth, and legacy
 # Auto Smooth converted on opening an old file): taught as the menu command.
 SMOOTH_GROUPS = ("Auto Smooth", "Smooth by Angle")
@@ -148,16 +164,19 @@ def _same(a, b):
         return a == b
 
 
-def _changed(modifier, mm):
+def _changed(modifier, mm, advanced=False):
     """[(panel label, value as shown)] for every setting that differs from a
     freshly added modifier of the same type, read from Blender's own property
-    definitions, so a modifier this script does not know is described too."""
+    definitions, so a modifier this script does not know is described too.
+    With advanced, only the Advanced-panel settings; otherwise all the others."""
     fresh = _fresh(modifier.type)
     hidden = {name for name, mode, modes in SHOWN_WHEN.get(modifier.type, ())
               if getattr(modifier, mode, None) not in modes}
     out = []
     for prop in modifier.bl_rna.properties:
-        if prop.identifier in SKIP_PROPS or prop.identifier in hidden or prop.type == "COLLECTION":
+        if (prop.identifier in SKIP_PROPS or prop.identifier in hidden or prop.type == "COLLECTION"
+                or prop.identifier.startswith("open_")
+                or (prop.identifier in ADVANCED.get(modifier.type, ())) != advanced):
             continue
         value = getattr(modifier, prop.identifier, None)
         if prop.type == "POINTER":
@@ -265,7 +284,9 @@ def _mesh_snapshot(obj, enabled_count):
         try:
             mesh.calc_loop_triangles()
             matrix = obj.matrix_world
-            vertices = [list(matrix @ vertex.co) for vertex in mesh.vertices]
+            # Rounded to 1e-5 units: well below what the viewer shows, and a
+            # large file's package stays small enough to upload and open.
+            vertices = [[round(c, 5) for c in matrix @ vertex.co] for vertex in mesh.vertices]
             triangles = [list(triangle.vertices) for triangle in mesh.loop_triangles]
             return {"v": [coordinate for vertex in vertices for coordinate in vertex],
                     "t": [index for triangle in triangles for index in triangle], "s": []}
@@ -290,32 +311,106 @@ def _settings_text(settings):
                                             for key, value in values) + "."
 
 
+def _shape_modifiers(obj):
+    return [m for m in obj.modifiers if m.type not in NON_SHAPE]
+
+
+def _names(objects, limit=8):
+    names = [obj.name for obj in objects]
+    return ", ".join(names[:limit]) + (f" and {len(names) - limit} more" if len(names) > limit else "")
+
+
+def _plan(mesh_objects, users, mm):
+    """What to teach: one item per object, except that copies (same mesh and
+    same modifier settings) are taught once, and many plain objects (no shape
+    modifier, not a tool) are shown together as one step."""
+    leaders, copies = [], {}
+    for obj in mesh_objects:
+        key = None
+        if obj.name not in users:
+            key = (obj.data.name, tuple((m.type, tuple(_changed(m, mm)), tuple(_changed(m, mm, True)))
+                                         for m in _shape_modifiers(obj)))
+        if key is not None and key in copies:
+            copies[key].append(obj)
+            continue
+        if key is not None:
+            copies[key] = [obj]
+        leaders.append((obj, copies[key] if key is not None else [obj]))
+    # The copy with the plainest name (Chair before Chair.001) is the one taught.
+    leaders = [(min(group, key=lambda o: o.name), sorted(group, key=lambda o: o.name)) for _, group in leaders]
+    plain = [(obj, group) for obj, group in leaders if not _shape_modifiers(obj) and obj.name not in users]
+    if len(plain) <= PLAIN_LIMIT:
+        plain = []
+    items = [{"obj": obj, "copies": group[1:]} for obj, group in leaders if (obj, group) not in plain]
+    if plain:
+        items.append({"plain": [member for _, group in plain for member in group]})
+    return items
+
+
 def export_player(destination):
     mesh_objects = [obj for obj in bpy.context.scene.objects if obj.type == "MESH"]
     if not mesh_objects:
         raise ValueError("The Blender file has no mesh objects to inspect.")
     mesh_objects = _ordered(mesh_objects)
-    planned = sum(len(obj.modifiers) + 1 for obj in mesh_objects)
-    if planned > MAX_STEPS:
-        raise ValueError("This file has more than 200 mesh/modifier stages; split the project before exporting.")
     mm = _mm_per_unit()
     users = {}
     for obj in mesh_objects:
         for other, modifier in _operands(obj):
             users.setdefault(other.name, []).append((obj.name, modifier))
+    items = _plan(mesh_objects, users, mm)
+    planned = sum(1 if "plain" in item else len(_shape_modifiers(item["obj"])) + 1 for item in items)
+    if planned > MAX_STEPS:
+        raise ValueError(f"This file needs {planned} steps even after grouping copies and plain objects "
+                         f"(the limit is {MAX_STEPS}); save the part you want to teach in its own .blend file.")
 
     operations, frames, step_text, chapters, units = [], {}, {}, [], []
     used_vertices = 0
     ordinal = 0
-    for obj in mesh_objects:
+    for item in items:
         chapter_id = "object-%02d" % (len(chapters) + 1)
-        role = users.get(obj.name)
-        title = obj.name + (" (tool for " + ", ".join(f"{u} ▸ {m.name}" for u, m in role) + ")" if role else "")
-        chapter = {"id": chapter_id, "title": title, "step_ids": [], "script": []}
-        # Stage 0 is the mesh as modeled, before any modifier; then one stage per modifier.
-        for stage_index, modifier in enumerate([None] + list(obj.modifiers)):
+        if "plain" in item:
+            group = item["plain"]
             ordinal += 1
             step_id = "blender-source-%04d" % ordinal
+            mesh = {"v": [], "t": [], "s": []}
+            for member in group:
+                part = _mesh_snapshot(member, len(member.modifiers))
+                offset = len(mesh["v"]) // 3
+                mesh["v"].extend(part["v"])
+                mesh["t"].extend(index + offset for index in part["t"])
+            used_vertices += len(mesh["v"]) // 3
+            if used_vertices > MAX_FRAME_VERTICES:
+                raise ValueError("Modifier snapshots exceed the 350,000 vertex export limit.")
+            label = f"Other parts ({len(group)} objects)"
+            how = (f"These {len(group)} objects have no modifiers that change their shape, so the file stores only their "
+                   f"final shape: {_names(group)}. They are shown together; together they measure {_size_text(mesh, mm)}.")
+            effects = sorted({m.type.replace("_", " ").title() for member in group for m in member.modifiers})
+            if effects:
+                how += (" Some carry " + ", ".join(effects) + " modifiers (simulation or effect settings), "
+                        "which do not change the saved shape.")
+            tool = "Existing meshes · history unavailable"
+            frames[step_id] = mesh
+            operations.append({"id": step_id, "operator": tool,
+                               "args": {"objects": [member.name for member in group], "settings": {}, "changed": []},
+                               "source_name": label, "duration": 3, "execution_status": "observed"})
+            step_text[step_id] = {"title": label, "how": how, "tool": tool,
+                                  "tool_why": "Observed in the uploaded Blender file.",
+                                  "tip": "The source file does not store prior mesh-edit history."}
+            chapters.append({"id": chapter_id, "title": label, "step_ids": [step_id], "script": []})
+            units.append({"id": "unit-%04d" % ordinal, "title": label, "step_ids": [step_id]})
+            continue
+        obj, twins = item["obj"], item["copies"]
+        role = users.get(obj.name)
+        title = obj.name + (" (tool for " + ", ".join(f"{u} ▸ {m.name}" for u, m in role) + ")" if role else "")
+        if twins:
+            title += f" (+{len(twins)} {'copy' if len(twins) == 1 else 'copies'})"
+        chapter = {"id": chapter_id, "title": title, "step_ids": [], "script": []}
+        all_modifiers = list(obj.modifiers)
+        # Stage 0 is the mesh as modeled, before any modifier; then one stage per shape modifier.
+        for modifier in [None] + _shape_modifiers(obj):
+            ordinal += 1
+            step_id = "blender-source-%04d" % ordinal
+            stage_index = 0 if modifier is None else all_modifiers.index(modifier) + 1
             mesh = _mesh_snapshot(obj, stage_index)
             used_vertices += len(mesh["v"]) // 3
             if used_vertices > MAX_FRAME_VERTICES:
@@ -328,6 +423,15 @@ def export_player(destination):
                 if role:
                     how += (" It is used by " + ", ".join(f"the {m.name} modifier on {u}" for u, m in role) +
                             ("; it is hidden in the saved file." if obj.hide_get() or obj.hide_render else "."))
+                if twins:
+                    how += (f" The file has {len(twins)} more {'copy' if len(twins) == 1 else 'copies'} of it with the same mesh "
+                            f"and modifiers ({_names(twins)}): make this one, then copy it with Object ▸ Duplicate Linked "
+                            "(Alt+D) and move each copy into place.")
+                other = [m for m in all_modifiers if m.type in NON_SHAPE]
+                if other:
+                    how += (" Its " + ", ".join(m.name for m in other) +
+                            (" modifier does" if len(other) == 1 else " modifiers do") +
+                            " not change the saved shape (simulation or effect settings), so no step teaches it.")
                 settings, changed = {}, []
                 tool = "Existing mesh · history unavailable"
                 tip = "The source file does not store prior mesh-edit history."
@@ -338,8 +442,12 @@ def export_player(destination):
                              "INTERSECT": "Keep the overlap (Boolean)"}.get(modifier.operation, label)
                 settings = _settings(modifier)
                 changed = _changed(modifier, mm)
+                advanced = _changed(modifier, mm, True)
                 set_text = ("Set " + ", ".join(f"{name} {value}" for name, value in changed) + ".") if changed else \
                     "Keep the default settings."
+                if advanced:
+                    set_text += " Under Advanced: " + ", ".join(f"{name} {value}" for name, value in advanced) + "."
+                changed = changed + advanced
                 how = (f"Select {obj.name}. In Properties ▸ Modifiers (wrench), {_menu_path(modifier)}. {set_text} "
                        f"Result: {_size_text(mesh, mm)}.")
                 if modifier.type == "NODES" and str(settings.get("node_group", "")).startswith(SMOOTH_GROUPS):

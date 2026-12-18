@@ -80,5 +80,39 @@ class BlendToPlayerTests(unittest.TestCase):
             self.assertIn("Keep the default settings", mirror)
 
 
+    def test_copies_taught_once_plain_objects_grouped_advanced_apart(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "scene.blend"
+            output = root / "tutorial-player.json"
+            make_fixture = (
+                "import bpy; bpy.ops.object.select_all(action='SELECT'); bpy.ops.object.delete(use_global=False); "
+                "bpy.ops.mesh.primitive_cube_add(); chair=bpy.context.object; chair.name='Chair'; "
+                "s=chair.modifiers.new('Subsurf','SUBSURF'); s.levels=2; s.uv_smooth='NONE'; "
+                "[setattr(bpy.data.objects.new('Chair.%03d' % i, chair.data), 'location', (i * 3, 0, 0)) for i in range(1, 4)]; "
+                "[bpy.context.scene.collection.objects.link(bpy.data.objects['Chair.%03d' % i]) for i in range(1, 4)]; "
+                "[c.modifiers.new('Subsurf','SUBSURF') for c in (bpy.data.objects['Chair.%03d' % i] for i in range(1, 4))]; "
+                "[setattr(c.modifiers[0], 'levels', 2) or setattr(c.modifiers[0], 'uv_smooth', 'NONE') "
+                "for c in (bpy.data.objects['Chair.%03d' % i] for i in range(1, 4))]; "
+                "[bpy.ops.mesh.primitive_cube_add(location=(0, 5 + i * 3, 0)) for i in range(12)]; "
+                "bpy.context.object.modifiers.new('Grass','PARTICLE_SYSTEM'); "
+                f"bpy.ops.wm.save_as_mainfile(filepath={str(source)!r})"
+            )
+            subprocess.run([BLENDER, "--background", "--factory-startup", "--python-expr", make_fixture],
+                           check=True, capture_output=True, timeout=60)
+            subprocess.run([BLENDER, "--background", "--factory-startup", "--disable-autoexec",
+                            str(source), "--python", str(SCRIPT), "--", str(output)],
+                           check=True, capture_output=True, timeout=120)
+            model = json.loads(output.read_text(encoding="utf-8"))["models"][0]
+            chapters = model["content"]["chapters"]
+            steps = model["content"]["steps"]
+            self.assertEqual([c["title"] for c in chapters], ["Chair (+3 copies)", "Other parts (12 objects)"])
+            start, subsurf = (steps[i]["how"] for i in chapters[0]["step_ids"])
+            self.assertIn("Duplicate Linked (Alt+D)", start)
+            self.assertIn("Set Levels 2. Under Advanced: UV Smooth None", subsurf)
+            other = steps[chapters[1]["step_ids"][0]]["how"]
+            self.assertIn("Particle System", other)
+            self.assertIn("do not change the saved shape", other)
+
 if __name__ == "__main__":
     unittest.main()
