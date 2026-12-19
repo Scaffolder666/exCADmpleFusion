@@ -1560,3 +1560,15 @@ Regression tests run / outcomes:
 Desktop checks remaining: a real person reaching a first Edit Mode step at a large turn size.
 
 Known limitations: known kinds are not kept across lessons. A first Move in Object Mode after Edit Mode Moves is not new (same kind).
+
+## Change report: Generation prompts follow a person's modeling logic (2026-12-19)
+
+Request (user): "其他的就是要说人话，以人的建模逻辑来 … 应该是下次自动生成的考量，可能要在对应的提示词中出现": the authoring-page changes (part names in titles, detail pictures for select / command / view, Tree numbered as Notes) are rules for real tutorials, so automatic generation must follow them.
+
+Target feature IDs: F15 teaching script (generation prompts only). `generation/worker.py` TEACHING_RULES and `generation/ai_course.py` TEACHING_RULES gain "HUMAN MODELING LOGIC": the order a person models in; a step that starts a part names the part and its starting shape (never a nameless 'Add a cube'); section and turn titles name their part so Tree and Notes read the same; each step's fields make clear what is selected (element and mode), the command with the same value and unit as its text (spoken = shown), and the view that shows the change. Speech still never lists keys. The website copies (history-based-studio) and its `api/translate.js` / `api/plan.js` prompts carry the same rule.
+
+Protected neighboring features: the player, lesson schema and existing lessons are unchanged; only future generation is affected.
+
+Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py`: 335 passed, 9 skipped (`GenerationPromptTests` and `test_course_prompt_states_the_player_rules` check the new phrases). Website: `tests/test_course.py` + `tests/test_blend_to_player.py` 22 passed; `tests/test_aps_api.js` 19 passed.
+
+Desktop checks remaining: a new generation run reviewed by the user (not run here: it needs the API key and costs a call).

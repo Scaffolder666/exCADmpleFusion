@@ -127,7 +127,9 @@ class CourseTests(unittest.TestCase):
         for rule in ('novices who do not know Blender', 'TALK LIKE A PERSON', 'Never invent intent',
                      'Use only the numbers given in', 'do not invent a rough ratio or magnitude', 'PROGRESSIVE DISCLOSURE',
                      'do not preview or name a tool introduced later', "never say 'Your turn'", "never as 'Step 2 of 8'".replace('never as ', ''),
-                     'never list keys', 'do not greet or repeat the title', 'shown verbatim', 'plain words', 'Avoid lecture-like definitions'):
+                     'never list keys', 'do not greet or repeat the title', 'shown verbatim', 'plain words', 'Avoid lecture-like definitions',
+                     'HUMAN MODELING LOGIC', "never a nameless 'Add a cube'", 'what is selected (vertex, edge, face or the whole object',
+                     'spoken = shown', 'the view that shows the change best', 'so the tree of sections and the notes read the same'):
             self.assertIn(rule, prompt, rule)
             self.assertIn(rule, worker, rule)
 
