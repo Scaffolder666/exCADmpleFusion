@@ -284,12 +284,13 @@ class BlendToPlayerTests(unittest.TestCase):
             content = model["content"]
             by_chapter = {c["title"]: [content["steps"][i] for i in c["step_ids"]] for c in content["chapters"]}
             # Blade.001 no longer exists (joined), but its copy and turn are still taught, before the Join.
+            # the part's name, not a nameless "Add a cube" (user request 2026-12-19)
             self.assertEqual([s["title"] for s in by_chapter["Blade"]],
-                             ["Add a cube", "Bevel", "Duplicate", "Rotate", "Join"])
+                             ["Add the Blade (a cube)", "Bevel", "Duplicate", "Rotate", "Join"])
             self.assertIn("Select Blade.001, then Shift+click Blade last", by_chapter["Blade"][4]["how"])
             self.assertIn("Press Alt+D", by_chapter["Blade"][2]["how"])
             # A ring of edges (no faces) is still taught, and drawn as lines.
-            self.assertEqual([s["title"] for s in by_chapter["Ring"]], ["Add a circle", "Scale"])
+            self.assertEqual([s["title"] for s in by_chapter["Ring"]], ["Add the Ring (a circle)", "Scale"])
             ring_ids = [c for c in content["chapters"] if c["title"] == "Ring"][0]["step_ids"]
             self.assertEqual(model["frames"][ring_ids[0]]["e"], [0, 1, 1, 2, 2, 0])
 
@@ -407,7 +408,7 @@ class BlendToPlayerTests(unittest.TestCase):
             self.assertNotIn("A full turn closes", spin)
             # Sections follow the design process, not one section per operation; no size read-outs.
             sections = [u["title"] for u in content["follow_units"]]
-            for title in ("Start from a Bézier curve", "Draw the Wire's path", "Give the Wire thickness",
+            for title in ("Start the Wire from a Bézier curve", "Draw the Wire's path", "Give the Wire thickness",
                           "Spin the profile into half a shell"):
                 self.assertIn(title, sections)
             self.assertFalse(any("Result:" in h for h in steps))

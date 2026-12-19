@@ -817,7 +817,9 @@ def _teach(step, mm):
                  if isinstance(props.get(key), (int, float))]
         sizes += [f"Vertices {props['vertices']}"] if "vertices" in props else []
         where = "In Edit Mode" if step.get("mode") == "EDIT" else "In Object Mode"
-        return (f"Add a {shape.lower()}",
+        part = step.get("object")      # the part it becomes, not a nameless cube (user request 2026-12-19)
+        what = ("an " if shape[0].lower() in "aeiou" else "a ") + shape.lower()
+        return (f"Add the {part} ({what})" if part else f"Add {what}",
                 f"{where}, Add ▸ Mesh ▸ {shape} (Shift+A)." +
                 (f" In the Adjust Last Operation panel set {', '.join(sizes)}." if sizes else ""), "Add " + shape)
     if group == "curve" and name.startswith("primitive_") and name.endswith("_add"):
@@ -1034,7 +1036,7 @@ def _design_sections(name, steps):
             shape = "UV sphere" if shape == "UV Sphere" else shape.lower().replace("bézier", "Bézier")
             what = ("a copy" if ops[0].startswith("object.duplicate") else "the mesh already in the file"
                     if ops[0] == "start" else ("an " if shape[0] in "aeiou" else "a ") + shape)
-            title = f"Start from {what}" + (" and size it" if len(group) > 1 else "")
+            title = (f"Start the {name} from {what}" if name and what != "a copy" else f"Start from {what}") + (" and size it" if len(group) > 1 else "")
         elif phase == "edit":
             title = _feature_title(name, group)
         elif phase == "place":

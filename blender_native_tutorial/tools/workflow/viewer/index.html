@@ -143,6 +143,20 @@ select.blue{appearance:none;padding-right:28px;background:var(--blue) url("data:
 .hints{display:flex;flex-direction:column;gap:12px}
 .hc{background:var(--hint);border-radius:4px;padding:8px;font-size:12px;line-height:1.45}
 .hc img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:3px;margin-bottom:6px;background:var(--sub)}
+.vis.det{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:10px}
+.cols.fullnotes .vis.det{grid-template-columns:minmax(0,520px) minmax(0,440px)}
+@media(max-width:720px){.vis.det,.cols.fullnotes .vis.det{grid-template-columns:minmax(0,1fr)}}
+.dts{display:flex;flex-direction:column;gap:6px}
+.dt{margin:0;background:var(--panel);border-radius:8px;padding:6px 8px;font-size:12px;line-height:1.35;box-shadow:0 1px 3px rgba(0,0,0,.12);display:flex;flex-direction:column;gap:4px}
+figure.dt{flex-direction:row;align-items:center;gap:8px}
+.dt b{font-size:11.5px;color:var(--mute);font-weight:600}.dt figcaption b{display:block;color:var(--ink)}
+.dt img{width:84px;flex:none;aspect-ratio:4/3;object-fit:cover;border-radius:5px;background:var(--sub)}
+.ei{display:flex;gap:4px}.ei span{display:grid;place-items:center;width:28px;height:28px;border-radius:6px;color:#9aa0b2;background:var(--sub)}.ei span.on{color:#fff;background:var(--blue)}
+.ks{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+kbd{font:600 12px/1 system-ui,sans-serif;min-width:24px;padding:5px 6px;border-radius:5px;background:#fff;color:#1d1f27;border:1px solid #c5c9d6;box-shadow:0 2px 0 #c5c9d6;text-align:center}
+.kv{font:600 13px/1 ui-monospace,monospace;padding:4px 6px;border-radius:4px;background:var(--bluebg)}
+.tb{font-size:11.5px;color:var(--mute)}
+.dt figcaption{display:flex;flex-direction:column;gap:3px;min-width:0}
 .verb{font-size:13px;color:var(--mute);margin-top:3px}
 .stb{padding:4px 0 18px;border-bottom:1px solid var(--line);margin-bottom:14px}
 .stb.on>ul>li{background:var(--bluebg);border-radius:4px}
@@ -305,9 +319,16 @@ function bounds(m){return boundsOf(m.reference)}
 function boundsOf(mesh){const v=mesh.v,b=new THREE.Box3();for(let i=0;i<v.length;i+=3)b.expandByPoint(new THREE.Vector3(v[i],v[i+1],v[i+2]));return {c:b.getCenter(new THREE.Vector3()),r:b.getSize(new THREE.Vector3()).length()*.5||1}}
 function init3d(){if(!window.THREE)return;const el=$('stage');
   R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.setClearColor(0x15171c);el.prepend(R.domElement);
-  S=new THREE.Scene();lights(S);C=new THREE.PerspectiveCamera(35,1.6,.01,200);C.up.set(0,0,1);CT=new THREE.OrbitControls(C,R.domElement);CT.enableDamping=true;
+  S=new THREE.Scene();lights(S);C=new THREE.PerspectiveCamera(35,1.6,.01,200);C.up.set(0,0,1);CT=new THREE.OrbitControls(C,R.domElement);CT.enableDamping=true;CT.addEventListener('start',()=>{camGoal=null});
   const ro=new ResizeObserver(()=>{const w=el.clientWidth,h=el.clientHeight;R.setSize(w,h,false);C.aspect=w/h;C.updateProjectionMatrix()});ro.observe(el)}
-function fit(){if(!CT)return;const {c,r}=bounds(M);CT.target.copy(c);C.position.set(c.x+r*1.9,c.y-r*2.6,c.z+r*1.7);C.near=r/50;C.far=r*40;C.updateProjectionMatrix()}
+// A recorded .blend: when the step moves to another part, the camera glides to
+// that part with the model around it, keeping the learner's view direction (2026-12-19).
+let camPart=null,camGoal=null;
+function followPart(){if(!M?.provenance?.history_limit||!CT)return;const o=M.operations[cur],n=objName(o),f=M.frames[o?.id];if(!n||n===camPart||!f?.v?.length)return;camPart=n;
+  const {c,r}=partView(f),dir=C.position.clone().sub(CT.target).normalize();camGoal={t:c.clone(),pos:c.clone().add(dir.multiplyScalar(r*3.6)),k:0};
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){CT.target.copy(camGoal.t);C.position.copy(camGoal.pos);camGoal=null}}
+function glide(dt){if(!camGoal)return;camGoal.k+=dt;const a=1-Math.exp(-dt*5);CT.target.lerp(camGoal.t,a);C.position.lerp(camGoal.pos,a);if(camGoal.k>1.6){CT.target.copy(camGoal.t);C.position.copy(camGoal.pos);camGoal=null}}
+function fit(){if(!CT)return;camPart=null;camGoal=null;const {c,r}=bounds(M);CT.target.copy(c);C.position.set(c.x+r*1.9,c.y-r*2.6,c.z+r*1.7);C.near=r/50;C.far=r*40;C.updateProjectionMatrix()}
 function frameAt(i,p){const o=M.operations[i],a=(M.anim&&M.anim[o.id])||[];const k=Math.floor(p*(a.length+1));return k<a.length?{mesh:a[k],key:o.id+':'+k}:{mesh:M.frames[o.id],key:o.id+':f'}}
 function showFrame(i,p){if(!S||M.native&&!M.provenance.geometry_available)return;const f=M.native&&!(M.replay&&partSel<0)?{mesh:M.reference,key:'final'}:frameAt(i,p),key=M.id+f.key+(!M.native&&$('ghost').checked?'g':'');if(shown===key)return;shown=key;
   if(obj)S.remove(obj);obj=group(f.mesh,false,M.ctx&&!M.native?NOW:null);S.add(obj);
@@ -324,13 +345,15 @@ function showFrame(i,p){if(!S||M.native&&!M.provenance.geometry_available)return
 const THUMB_NEW=[.93,.45,.93];
 function builtSoFar(i){const ids=ctxIds(i);if(!ids.length)return null;const out=new THREE.Group();
   for(const id of ids){const k=M.id+'|s|'+id;out.add((solidCache[k]||(solidCache[k]=group({...M.pool[id],s:[]},false))).clone())}return out}
-function projThumb(i,w,h){return thumb(M.frames[M.operations[i].id],w,h,builtSoFar(i),THUMB_NEW)}
-function thumb(mesh,w,h,ctx,base){if(!window.THREE)return '';
+function below(i){const n=M.operations[i]?.args?.recorded?.before?.normal;return !!(n&&n[2]<-.5)}
+function projThumb(i,w,h){return thumb(M.frames[M.operations[i].id],w,h,builtSoFar(i),THUMB_NEW,below(i))}
+function thumb(mesh,w,h,ctx,base,below){if(!window.THREE)return '';
   if(!thumbR)thumbR=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});thumbR.setSize(w,h);
-  const sc=new THREE.Scene();lights(sc);sc.add(group(mesh,false,base));if(ctx)sc.add(ctx.clone());const {c,r}=M.provenance?.history_limit&&mesh.v?.length&&!ctx?boundsOf(mesh):bounds(M);   // a .blend step: its own object, or the whole model once earlier parts are shown
-  const cam=new THREE.PerspectiveCamera(35,w/h,r/50,r*40);cam.up.set(0,0,1);cam.position.set(c.x+r*1.45,c.y-r*1.95,c.z+r*1.3);cam.lookAt(c);
+  const sc=new THREE.Scene();lights(sc);sc.add(group(mesh,false,base));if(ctx)sc.add(ctx.clone());let {c,r}=M.provenance?.history_limit&&mesh.v?.length&&!ctx?boundsOf(mesh):bounds(M);   // a .blend step: its own object, or the whole model once earlier parts are shown
+  if(M.provenance?.history_limit&&mesh.v?.length&&ctx)({c,r}=partView(mesh));   // ...framed on this part, the model around it (user request 2026-12-19)
+  const cam=new THREE.PerspectiveCamera(35,w/h,r/50,r*40);cam.up.set(0,0,1);cam.position.set(c.x+r*1.45,c.y-r*1.95,c.z+r*(below?-1.3:1.3));cam.lookAt(c);
   thumbR.setClearColor(0xe9ebf1);thumbR.render(sc,cam);return thumbR.domElement.toDataURL('image/jpeg',.85)}
-function stepThumb(i,big){if(M.native&&(!M.provenance.geometry_available||!M.frames[M.operations[i].id]?.t?.length))return '';const k=M.id+i+(big?'b':'');return thumbs[k]||(thumbs[k]=M.ctx?projThumb(i,big?480:192,big?360:144):thumb(M.frames[M.operations[i].id],big?480:192,big?360:144,ctxMesh(i)))}
+function stepThumb(i,big){if(M.native&&(!M.provenance.geometry_available||!M.frames[M.operations[i].id]?.t?.length))return '';const k=M.id+i+(big?'b':'');return thumbs[k]||(thumbs[k]=M.ctx?projThumb(i,big?480:192,big?360:144):thumb(M.frames[M.operations[i].id],big?480:192,big?360:144,ctxMesh(i),null,below(i)))}
 // F3D blocks: the final model with the bodies of a step range in red and the
 // rest see-through, framed on the red part. Bodies come from the feature's
 // result_bodies; without them, the step's component unless it spans most of the model.
@@ -360,6 +383,73 @@ function natThumb(i0,i1,w,h){const key=M.id+'n'+i0+'-'+i1+'-'+w;if(thumbs[key])r
 function fillNatThumbs(root){const id=root._nt=(root._nt||0)+1,els=[...root.querySelectorAll('[data-nt]')];
   const step=()=>{if(id!==root._nt)return;for(const e of els.splice(0,4)){const [a,b,w,h]=e.dataset.nt.split(',').map(Number),u=natThumb(a,b,w,h);if(u){e.setAttribute(e.tagName==='img'||e.tagName==='IMG'?'src':'href',u)}}if(els.length)requestAnimationFrame(step)};
   requestAnimationFrame(step)}
+/* ----- Notes detail pictures for a recorded .blend step (user request 2026-12-19): what to
+   select, the command, a close-up and the view to look from, next to the big picture. ----- */
+function partView(mesh){const p=boundsOf(mesh),m=bounds(M);return {c:p.c,r:Math.min(m.r,Math.max(p.r*1.35,m.r*.22))}}
+function objName(o){return o?.args?.object||o?.source_name||''}
+const AXN='XYZ',KEY=k=>`<kbd>${esc(k)}</kbd>`;
+function axisKeys(ax){if(!ax)return [];const on=[0,1,2].filter(k=>ax[k]);return on.length===1?[AXN[on[0]]]:on.length===2?['Shift',AXN[[0,1,2].find(k=>!ax[k])]]:[]}
+function num(x){return String(+(+x).toFixed(3))}
+function vecText(v,ax){if(!Array.isArray(v))return v==null?'':num(v);const on=ax?[0,1,2].filter(k=>ax[k]):[];return on.length===1?num(v[on[0]]):v.every(x=>Math.abs(x-v[0])<1e-6)?num(v[0]):v.map(num).join(', ')}
+const MENU={'mesh.subdivide':'Right-click ▸ Subdivide','object.shade_smooth':'Right-click ▸ Shade Smooth','mesh.bridge_edge_loops':'Edge ▸ Bridge Edge Loops',
+  'mesh.extrude_region_shrink_fatten':'Extrude ▸ Extrude Faces Along Normals','object.transform_apply':'Apply ▸ Location / Rotation','mesh.merge':'Merge ▸ At Center','mesh.delete':'Delete'};
+const KEYS={'transform.translate':['G'],'transform.resize':['S'],'transform.rotate':['R'],'mesh.extrude_region_move':['E'],'mesh.extrude_region_shrink_fatten':['Alt','E'],
+  'mesh.inset':['I'],'mesh.bevel':['Ctrl','B'],'mesh.loopcut_slide':['Ctrl','R'],'mesh.delete':['X'],'mesh.duplicate_move':['Shift','D'],'object.duplicate_move':['Shift','D'],
+  'object.duplicate_move_linked':['Alt','D'],'object.join':['Ctrl','J'],'object.transform_apply':['Ctrl','A'],'mesh.merge':['M'],'transform.shrink_fatten':['Alt','S'],'mesh.subdivide':[],'object.shade_smooth':[],'mesh.bridge_edge_loops':[]};
+// The command as keys and a typed value, or a menu path.
+function cmdOf(i){const o=M.operations[i],r=o.args?.recorded,op=r?.op||'',p=r?.props||{};let keys=KEYS[op]?[...KEYS[op]]:[],menu=MENU[op]||'',val='';
+  if(/^transform\.(translate|resize)$/.test(op)){keys.push(...axisKeys(p.constraint_axis));val=vecText(p.value,p.constraint_axis)}
+  else if(op==='transform.rotate'){keys.push(p.orient_axis||axisKeys(p.constraint_axis)[0]||'');val=Math.round((p.value||0)*180/Math.PI)+'°'}
+  else if(op==='transform.shrink_fatten')val=num(p.value||0);
+  else if(op==='mesh.inset')val=p.thickness!=null?num(p.thickness):'';
+  else if(op==='mesh.bevel')val=[p.offset!=null&&num(p.offset),p.segments>1&&p.segments+' segments'].filter(Boolean).join(' · ');
+  else if(op==='mesh.delete')menu='Delete ▸ '+({VERT:'Vertices',EDGE:'Edges',FACE:'Faces'}[p.type]||'Vertices');
+  else if(/^mesh\.primitive_(.+)_add$/.test(op)){const sh=op.replace(/^mesh\.primitive_|_add$/g,'').split('_').map(w=>w==='uv'?'UV':w[0].toUpperCase()+w.slice(1)).join(' ');keys=['Shift','A'];menu='Mesh ▸ '+sh}
+  else if(o.args?.modifier){menu='Modifiers ▸ Add Modifier ▸ '+String(o.operator).replace(/^Blender /,'')}
+  keys=keys.filter(Boolean);
+  // Spoken = shown: the value typed in the step's own words (mm, degrees) wins over the raw number.
+  const said=/\btype (-?\d[\d.,]*(?: ?(?:mm|°|degrees?))?)/.exec(text(o).how||'');if(said&&keys.length)val=said[1].replace(/ ?degrees?$/,'°');
+  // Switching mode first: Tab (Edit and Object Mode).
+  const prev=M.operations.slice(0,i).reverse().find(x=>x.args?.recorded?.mode&&objName(x)===objName(o)),tab=r?.mode&&prev&&prev.args.recorded.mode!==r.mode;
+  return {keys,menu,val,tab:tab?(r.mode==='EDIT'?'Tab into Edit Mode':'Tab back to Object Mode'):''}}
+// What the step works on: vertex, edge, face, or the whole object.
+function elemOf(o){const r=o.args?.recorded;if(!r)return {k:'object',say:'the whole '+(objName(o)||'object')};
+  if(/^mesh\.primitive_/.test(r.op))return {k:'object',say:'a new part at the 3D cursor',mode:'Object Mode'};
+  if(r.mode!=='EDIT')return {k:'object',say:'the whole '+(objName(o)||'object'),mode:'Object Mode'};const b=r.before||{},n=(x,w)=>x+' '+w+(x>1?'s':'');
+  if(b.all)return {k:'all',say:'all of it (A)',mode:'Edit Mode'};
+  const sm=r.select_mode;
+  if(sm==='FACE'||!sm&&b.faces)return {k:'face',say:n(b.faces||1,'face'),mode:'Edit Mode'};
+  if(sm==='EDGE'||!sm&&b.edges)return {k:'edge',say:n(b.edges||1,'edge'),mode:'Edit Mode'};
+  return {k:'vert',say:n(b.verts||1,'vertex').replace('vertexs','vertices'),mode:'Edit Mode'}}
+const ELEM_ICON={vert:'<circle cx="12" cy="12" r="3.4" fill="currentColor"/><rect x="5" y="5" width="14" height="14" fill="none" stroke="currentColor" stroke-dasharray="2 2"/>',
+  edge:'<rect x="5" y="5" width="14" height="14" fill="none" stroke="currentColor" stroke-dasharray="2 2"/><path d="M5 19L19 5" stroke="currentColor" stroke-width="3"/>',
+  face:'<rect x="5" y="5" width="14" height="14" fill="currentColor" opacity=".85"/>',
+  object:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9" fill="none" stroke="currentColor" stroke-width="1.6"/>'};
+function elemTile(o){const e=elemOf(o),on=e.k==='all'?'face':e.k;
+  return `<div class="dt el"><b>Select</b><div class="ei">${['vert','edge','face','object'].map(k=>`<span class="${k===on?'on':''}" title="${{vert:'Vertex (1)',edge:'Edge (2)',face:'Face (3)',object:'Whole object'}[k]}"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">${ELEM_ICON[k]}</svg></span>`).join('')}</div><span>${esc(e.mode?e.mode+' · ':'')}${esc(e.say)}</span></div>`}
+function cmdTile(i){const c=cmdOf(i);if(!c.keys.length&&!c.menu)return '';
+  return `<div class="dt cm"><b>Command</b>${c.tab?`<span class="tb">${KEY('Tab')} ${esc(c.tab.replace(/^Tab /,''))}</span>`:''}<div class="ks">${c.keys.map(KEY).join('')}${c.val?`<span class="kv">${esc(c.val)}</span>`:''}${c.keys.length&&c.val?KEY('Enter'):''}</div>${c.menu?`<span>${esc(c.menu)}</span>`:''}</div>`}
+// The view that shows the change best: look across a move or scale, along a rotation axis.
+function viewOf(o){const r=o.args?.recorded,p=r?.props||{},op=r?.op||'';let a=-1;
+  const big=v=>Array.isArray(v)?[0,1,2].reduce((m,k)=>Math.abs(v[k]-(op==='transform.resize'?1:0))>Math.abs(v[m]-(op==='transform.resize'?1:0))?k:m,0):-1;
+  if(op==='transform.rotate'){const k=AXN.indexOf(p.orient_axis);if(k>=0)return [{n:'Right',key:'3',d:[1,0,0]},{n:'Front',key:'1',d:[0,-1,0]},{n:'Top',key:'7',d:[0,0,1]}][k]}
+  // An inset changes the face itself: look straight at it.
+  const n=r?.before?.normal;if(op==='mesh.inset'&&n){const k=[0,1,2].reduce((m,j)=>Math.abs(n[j])>Math.abs(n[m])?j:m,0),neg=n[k]<0;
+    return [[{n:'Right',key:'3',d:[1,0,0]},{n:'Left',key:'3',ctrl:1,d:[-1,0,0]}],[{n:'Back',key:'1',ctrl:1,d:[0,1,0]},{n:'Front',key:'1',d:[0,-1,0]}],[{n:'Top',key:'7',d:[0,0,1]},{n:'Bottom',key:'7',ctrl:1,d:[0,0,-1]}]][k][k===1?(neg?1:0):(neg?1:0)]}
+  if(/translate|resize/.test(op))a=p.constraint_axis?.filter(Boolean).length===1?p.constraint_axis.indexOf(true):big(p.value);
+  else if(r?.before?.normal)a=big(r.before.normal.map(Math.abs).map((x,k)=>k===2?x*.98:x));
+  if(a===1)return {n:'Right',key:'3',d:[1,0,0]};if(a===0||a===2)return {n:'Front',key:'1',d:[0,-1,0]};
+  return null}
+function orthoThumb(mesh,w,h,d){if(!window.THREE||!mesh?.v?.length)return '';if(!thumbR)thumbR=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});thumbR.setSize(w,h);
+  const sc=new THREE.Scene();lights(sc);sc.add(group(mesh,false));const {c,r}=boundsOf(mesh),a=w/h,s=r*1.08;
+  const cam=new THREE.OrthographicCamera(-s*a,s*a,s,-s,r/50,r*40);cam.up.set(0,0,1);if(d[2])cam.up.set(0,1,0);cam.position.set(c.x+d[0]*r*4,c.y+d[1]*r*4,c.z+d[2]*r*4);cam.lookAt(c);
+  thumbR.setClearColor(0xe9ebf1);thumbR.render(sc,cam);return thumbR.domElement.toDataURL('image/jpeg',.85)}
+function detailTiles(i){const o=M.operations[i],f=M.frames[o.id],k=M.id+'d'+i,v=viewOf(o),sel=(f?.s||[]).length,name=objName(o);
+  const close=thumbs[k+'c']||(thumbs[k+'c']=thumb(f,240,180,null,null,below(i))),ortho=v?(thumbs[k+'o']||(thumbs[k+'o']=orthoThumb(f,240,180,v.d))):'';
+  return `<div class="dts">${elemTile(o)}${cmdTile(i)}
+    <figure class="dt"><img alt="Close-up of the ${esc(name)}" src="${close}"><figcaption><b>Close-up${below(i)?', from below':''}</b> ${esc(name)}${sel?': red = what this step changes':''}</figcaption></figure>
+    ${v?`<figure class="dt"><img alt="${esc(v.n)} view" src="${ortho}"><figcaption><b>${v.n} view</b><span class="ks">${v.ctrl?KEY('Ctrl'):''}${KEY('Numpad '+v.key)}</span>see the change straight on</figcaption></figure>`:''}</div>`}
+function partThumb(i){const k=M.id+'p'+i,f=M.frames[M.operations[i].id];return thumbs[k]||(thumbs[k]=f?.v?.length?thumb(f,192,144):stepThumb(i))}
 function refThumb(){const k=M.id+'ref';return thumbs[k]||(thumbs[k]=thumb(M.reference,192,144))}
 
 /* ----- timeline ----- */
@@ -375,7 +465,7 @@ function syncStep(){
   const s=secOf(cur);if(s!==secSel&&!editing){secSel=s;renderHier();renderNotes()}
   else{renderChainSel();document.querySelectorAll('#notes .stb').forEach(e=>e.classList.toggle('on',+e.dataset.i===cur))}}
 let last=0;function loop(now){requestAnimationFrame(loop);const dt=Math.min(.1,(now-last)/1000);last=now;
-  if(playing){if(time>=TOTAL){playing=false;setPlay()}else seek(time+dt)}if(CT){CT.update();R.render(S,C)}}
+  if(playing){if(time>=TOTAL){playing=false;setPlay()}else seek(time+dt)}if(CT){followPart();glide(dt);CT.update();R.render(S,C)}}
 function setPlay(){$('play').innerHTML=playing?'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>':'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg>';$('play').setAttribute('aria-label',playing?'Pause':'Play')}
 
 /* ----- (b) video title + transcript ----- */
@@ -439,6 +529,7 @@ function renderHier(){
    before it (Bores = Mirror(Array(cylinder))), and a Boolean also holds the part it cuts with. ----- */
 const OPC={Subtract:'#ffe1e1',Union:'#fde4fb',Intersect:'#efe4ff',Mirror:'#dfeeff',Array:'#ddf5e6',Bevel:'#fff1cc'};
 let gview=null;
+function secNums(gs){const secs=sections(),l=gs.map(g=>secLabel(secs[g]).replace('Section ',''));return l.length>1?l[0]+'–'+l.at(-1):l[0]||''}
 function graphModel(){
   const chs=chapters(),secs=sections(),isMod=g=>!!M.operations[secs[g].start]?.args?.modifier;
   const parts=[],by={},nd=o=>Object.assign({kids:[]},o);
@@ -447,15 +538,15 @@ function graphModel(){
   const anyMod=secs.some((x,g)=>isMod(g)),fold=parts.length>8;
   parts.forEach(q=>{
     if(fold&&!q.secs.includes(secSel)){const ops=[...new Set(q.secs.filter(isMod).map(g=>String(M.operations[secs[g].start].operator).replace(/^Blender /,'')))];
-      q.top=nd({type:'part',label:q.name,sub:ops.length?ops.join(' · '):q.secs.length+(q.secs.length>1?' sections':' section'),gs:q.secs,end:secs[q.secs.at(-1)].end});return}
-    if(!anyMod){q.top=nd({type:'part',label:q.name,sub:q.secs.length+(q.secs.length>1?' sections':' section'),gs:q.secs,end:secs[q.secs.at(-1)].end,
+      q.top=nd({type:'part',label:q.name,num:secNums(q.secs),sub:ops.length?ops.join(' · '):q.secs.length+(q.secs.length>1?' sections':' section'),gs:q.secs,end:secs[q.secs.at(-1)].end});return}
+    if(!anyMod){q.top=nd({type:'part',label:q.name,num:secNums(q.secs),sub:q.secs.length+(q.secs.length>1?' sections':' section'),gs:q.secs,end:secs[q.secs.at(-1)].end,
       kids:q.secs.length>1?q.secs.map(g=>nd({type:'step',label:secs[g].title,gs:[g],end:secs[g].end})):[]});return}
     const base=q.secs.filter(g=>!isMod(g)),mods=q.secs.filter(isMod),last=base.length?base.at(-1):q.secs[0];
-    let cur=nd({type:'part',label:q.name,sub:base.length?base.length+(base.length>1?' steps':' step'):'',gs:base.length?base:[q.secs[0]],end:secs[last].end});
+    let cur=nd({type:'part',label:q.name,num:secNums(base.length?base:[q.secs[0]]),sub:base.length?base.length+(base.length>1?' sections':' section'):'',gs:base.length?base:[q.secs[0]],end:secs[last].end});
     mods.forEach(g=>{const o=M.operations[secs[g].start],ch=Object.fromEntries(o.args.changed||[]),kind=String(o.operator).replace(/^Blender /,'');
       let op=kind;if(kind==='Boolean')op={Difference:'Subtract',Union:'Union',Intersect:'Intersect'}[ch.Operation||'Difference']||'Boolean';
       const sub=ch.Count?'× '+ch.Count:ch['Mirror Object']?'around '+ch['Mirror Object']:o.args.modifier;
-      cur=nd({type:'op',label:op,sub,gs:[g],end:secs[g].end,kids:[cur],ref:kind==='Boolean'?ch.Object:null})});
+      cur=nd({type:'op',label:op,num:secNums([g]),sub,gs:[g],end:secs[g].end,kids:[cur],ref:kind==='Boolean'?ch.Object:null})});
     q.top=cur});
   const used=new Set(),seen=new Set();
   const walk=(n,f)=>{if(seen.has(n))return;seen.add(n);f(n);n.kids.forEach(k=>walk(k,f))};
@@ -491,16 +582,17 @@ function renderGraph(){const box=$('tree'),bw=box.clientWidth||300,bh=box.client
   G.edges.forEach(([a,b,bus])=>{const y1=a.y+a.h,y2=b.y,m=(y1+y2)/2;e+=`<path d="${bus||`M${a.x} ${y1}C${a.x} ${m},${b.x} ${m},${b.x} ${y2}`}" fill="none" stroke="#9aa0b2" stroke-width="1.2"/>`});
   G.nodes.forEach((d,i)=>{const sel=d===on,cy=d.y+d.h/2,stroke=sel?'var(--blue)':'#8b90a3',sw=sel?3:1.2;
     let body='';
+    const badge=d.num?`<g transform="translate(${d.x-d.w/2+(d.type==='op'?14:4)} ${d.y-9})"><rect width="${d.num.length*7+12}" height="18" rx="9" fill="${sel?'var(--blue)':'#5b6070'}"/><text x="${(d.num.length*7+12)/2}" y="13" text-anchor="middle" font-size="11.5" font-weight="700" fill="#fff">${esc(d.num)}</text></g>`:'';
     if(d.type==='op')body=`<path d="${hex(d.w,d.h)}" transform="translate(${d.x} ${cy})" fill="${OPC[d.label]||'#eceef3'}" stroke="${stroke}" stroke-width="${sw}"/>
       <text x="${d.x}" y="${cy-3}" text-anchor="middle" font-size="15" font-weight="700" fill="#1d1f27">${esc(d.label)}</text>
       <text x="${d.x}" y="${cy+14}" text-anchor="middle" font-size="11" fill="#5b6070">${esc(d.sub||'')}</text>`;
     else{const im=d.type!=='step'&&d.type!=='root',tx=im?d.x-d.w/2+70:d.x-d.w/2+10,
-      src=im?(M.native?'':stepThumb(d.end)):'';
-      body=`<rect x="${d.x-d.w/2}" y="${d.y}" width="${d.w}" height="${d.h}" rx="${d.type==='root'?14:8}" fill="${d.type==='root'?'#f3f0ff':'#fff'}" stroke="${stroke}" stroke-width="${sw}"/>`+
+      src=im?(M.native?'':M.provenance?.history_limit&&d.type==='part'?partThumb(d.end):stepThumb(d.end)):'';
+      body=`<rect x="${d.x-d.w/2}" y="${d.y}" width="${d.w}" height="${d.h}" rx="${d.type==='root'?14:8}" fill="${d.type==='root'?'#f3f0ff':sel?'#eaf1ff':'#fff'}" stroke="${stroke}" stroke-width="${sw}"/>`+
         (im?`<image ${M.native?`data-nt="${d.end},${d.end},112,84"`:`href="${src}"`} x="${d.x-d.w/2+6}" y="${d.y+(d.h-44)/2}" width="58" height="44" preserveAspectRatio="xMidYMid meet"/>`:'')+
         `<text x="${tx}" y="${cy-3}" font-size="${d.type==='root'?16:14}" font-weight="700" fill="#1d1f27">${esc(d.label.length>18?d.label.slice(0,17)+'…':d.label)}</text>
         <text x="${tx}" y="${cy+14}" font-size="11" fill="#5b6070">${esc(d.sub||'')}</text>`}
-    n+=`<g class="gn" data-i="${i}" role="button" aria-label="${esc(d.label+(d.sub?', '+d.sub:''))}"><title>${esc(d.label)}</title>${body}</g>`});
+    n+=`<g class="gn" data-i="${i}" role="button" aria-label="${esc((d.num?'Section '+d.num+': ':'')+d.label+(d.sub?', '+d.sub:''))}"><title>${esc((d.num?d.num+' ':'')+d.label)}</title>${body}${badge}</g>`});
   box.innerHTML=`<svg role="img" aria-label="How the model is built"><g id="gv" transform="translate(${gview.x} ${gview.y}) scale(${gview.k})">${e}${n}</g></svg>
     <div class="gctl"><button data-z="out" aria-label="Zoom out">−</button><button data-z="in" aria-label="Zoom in">+</button><button data-z="fit" aria-label="Show all" title="Show all">⤢</button></div>`;
   if(M.native)fillNatThumbs(box);
@@ -529,7 +621,7 @@ function renderChainSel(){document.querySelectorAll('#chain .ck[data-i]').forEac
 /* ----- (d) notes: one block per step (text, key points, moving image, text and graphic hints) ----- */
 function argSentence(o){const parts=[];for(const[k,v]of Object.entries(o.args||{})){if(k==='solver')continue;parts.push(k+' '+(Array.isArray(v)?v.map(x=>typeof x==='number'?+x.toFixed(3):x).join(', '):typeof v==='object'?JSON.stringify(v):v))}return parts.join('; ')}
 function stepAnim(i){const k=M.id+'a'+i;if(thumbs[k])return thumbs[k];const o=M.operations[i];
-  return thumbs[k]=[...((M.anim&&M.anim[o.id])||[]),M.frames[o.id]].map(m=>M.ctx?thumb(m,480,360,builtSoFar(i),THUMB_NEW):thumb(m,480,360,ctxMesh(i)))}
+  return thumbs[k]=[...((M.anim&&M.anim[o.id])||[]),M.frames[o.id]].map(m=>M.ctx?thumb(m,480,360,builtSoFar(i),THUMB_NEW,below(i)):thumb(m,480,360,ctxMesh(i),null,below(i)))}
 function stepKeys(i){const o=M.operations[i],t=text(o),out=[];
   M.content.chapters.forEach(ch=>ch.script.forEach(b=>{if(b.step_id===o.id&&b.phase==='WHY')out.push(b.speech)}));
   if(t.emphasis==='key')out.push('Key step: watch the result closely.');
@@ -545,8 +637,9 @@ function stepBlock(i,s,printable){const o=M.operations[i],t=text(o),e=t._e,ed=ed
   if(img&&(!M.native||M.frames[o.id]?.t?.length)){const sel=(M.frames[o.id].s||[]).length;
     const hints=`<div class="hc"><img alt="" src="${stepThumb(i)}"><b>Text Hints</b>: ${esc((t.tool||'').toUpperCase())}${t.shortcut?' · '+esc(t.shortcut):''}</div>
       <div class="hc"><img alt="" src="${stepThumb(i)}"><b>Graphic Hints</b>: ${sel?'The red faces are the ones this step selects and changes.':'The image shows the part right after this step.'} In the video, the blue outline is the finished part, so you can see what is still missing.</div>`;
+    const det=M.provenance?.history_limit&&(o.args?.recorded||o.args?.modifier);
     if(printable)h+=`<div class="vis one"><img class="main" alt="Result of step ${i-s.start+1}" src="${stepThumb(i,true)}"></div>`;
-    else h+=`<div class="vis"><img class="main gif" alt="Step ${i-s.start+1} as it happens" data-gif="${i}" src="${stepThumb(i,true)}"><div class="hints">${verbose?hints:`<button class="showh" data-h="${i}">Show hints</button><div class="hwrap" hidden>${hints}</div>`}</div></div>`}
+    else h+=`<div class="vis${det?' det':''}"><img class="main gif" alt="Step ${i-s.start+1} as it happens" data-gif="${i}" src="${stepThumb(i,true)}"><div class="hints">${det?detailTiles(i):verbose?hints:`<button class="showh" data-h="${i}">Show hints</button><div class="hwrap" hidden>${hints}</div>`}</div></div>`}
   return h+'</div></li>'}
 function section(s,printable){const ed=editing?'true':'false';
   let h=`<div class="sec"><h3 contenteditable="${ed}" data-u="${s.ustart}">${esc(s.title)}</h3><ol class="steps">`;
