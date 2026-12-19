@@ -99,7 +99,7 @@ def finish():
     ops = [s["op"] for s in saved["steps"]]
     print("RECORDED", ops, flush=True)
     extrude = "mesh.extrude_region_move"
-    want = [extrude, "mesh.inset", extrude, "mesh.bevel", "mesh.loopcut_slide", "transform.translate",
+    want = [extrude, "mesh.inset", extrude, "mesh.bevel", "mesh.bevel", "mesh.loopcut_slide", "transform.translate",
             "object.subdivision_set", "object.modifier_add", "modifier.settings"]
     checks = {
         "steps": ops == want,
@@ -115,15 +115,18 @@ def finish():
         "typed values": (saved["steps"][1]["props"].get("thickness") == 0.2
                          and saved["steps"][3]["props"].get("offset") == 0.05),
         "panel adjusts the step": saved["steps"][3]["props"].get("segments") == 3,
-        "loop cut": saved["steps"][4]["macros"][0]["props"].get("number_cuts") == 2,
-        "loop cut edges kept": len(saved["steps"][4]["after"]["e"]) == 16 and not saved["steps"][4]["after"]["s"],
-        "object move": saved["steps"][5]["mode"] == "OBJECT" and saved["steps"][5]["props"]["value"][2] == 2.0,
+        # undo-and-rerun of the second Bevel must not replace the first one
+        "second bevel kept": (saved["steps"][4]["props"].get("segments") == 2
+                              and saved["steps"][4]["props"].get("offset") == 0.02),
+        "loop cut": saved["steps"][5]["macros"][0]["props"].get("number_cuts") == 2,
+        "loop cut edges kept": len(saved["steps"][5]["after"]["e"]) == 16 and not saved["steps"][5]["after"]["s"],
+        "object move": saved["steps"][6]["mode"] == "OBJECT" and saved["steps"][6]["props"]["value"][2] == 2.0,
         "shapes": all(s["after"]["t"] for s in saved["steps"]),
         # Add Modifier ▸ Array, then Count and Relative Offset typed in its panel: one settings step
-        "modifier added": ops[7:8] == ["object.modifier_add"] and (saved["steps"][7].get("modifier") or {}).get("type") == "ARRAY",
-        "modifier fields": ops[8:9] == ["modifier.settings"]
-                           and saved["steps"][8]["props"] == {"count": 3, "relative_offset_displace": [0.0, 1.2, 0.0]}
-                           and saved["steps"][8]["modifier"]["name"] == saved["steps"][7]["modifier"]["name"],
+        "modifier added": ops[8:9] == ["object.modifier_add"] and (saved["steps"][8].get("modifier") or {}).get("type") == "ARRAY",
+        "modifier fields": ops[9:10] == ["modifier.settings"]
+                           and saved["steps"][9]["props"] == {"count": 3, "relative_offset_displace": [0.0, 1.2, 0.0]}
+                           and saved["steps"][9]["modifier"]["name"] == saved["steps"][8]["modifier"]["name"],
     }
     print("RECORDER", "PASS" if all(checks.values()) else "FAIL", json.dumps(checks), ops, OUT, flush=True)
     bpy.ops.wm.quit_blender()
@@ -135,6 +138,9 @@ plan = ([key('ESC'), lambda: bpy.ops.excample.record(), key('N'), key('TAB'), ke
          key('Z', ctrl=True), note('after_undo'), key('Z', ctrl=True, shift=True), note('after_redo'),
          key('Z', ctrl=True), key('B', ctrl=True)] + typed('0.05') + [key('RET'), screenshot,
          lambda: adjust_panel_field(3), lambda: adjust_panel_field(3)] + typed('3') + [key('RET'),
+         # a second Bevel straight after, adjusted in its own panel: both steps stay
+         lambda: point_at((0, 0, 1)), key('B', ctrl=True)] + typed('0.02') + [key('RET'),
+         lambda: adjust_panel_field(3), lambda: adjust_panel_field(3)] + typed('2') + [key('RET'),
          lambda: point_at((1, -1, 0.2)), key('R', ctrl=True), lambda: win.event_simulate(
              'WHEELUPMOUSE', 'PRESS', x=pos[0], y=pos[1]), key('LEFTMOUSE'), key('RIGHTMOUSE'),
          key('TAB'), key('G'), key('Z')] + typed('2') + [key('RET'), key('ONE', ctrl=True),

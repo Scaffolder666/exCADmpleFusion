@@ -457,7 +457,9 @@ def _on_update(scene, depsgraph):
         steps = data["steps"]
         # Adjusting the last tool in its Adjust Last Operation panel re-runs it:
         # the step is replaced, not added.
-        if last is not None and last[0] == signature[0] and last[1] == signature[1] and steps \
+        # (After Undo took the step off, the re-run is added: replacing would overwrite the step
+        # before it, e.g. the first of two Bevels when the second was adjusted in its panel.)
+        if not _state.get("popped") and last is not None and last[0] == signature[0] and last[1] == signature[1] and steps \
                 and steps[-1]["op"] == name and steps[-1]["object"] == record["object"]:
             record["before"], record["select_mode"], record["before_hash"], record["before_indices"] = (
                 steps[-1].get("before"), steps[-1].get("select_mode"), steps[-1].get("before_hash"),
@@ -466,6 +468,7 @@ def _on_update(scene, depsgraph):
         else:
             steps.append(record)
         _state["redo"].clear()
+        _state["popped"] = False
         _state["reselected"] = False
         _remember(obj)
     finally:
@@ -573,6 +576,7 @@ def _on_undo(scene, *args):
         return
     while steps and steps[-1].get("object") == obj.name and (steps[-1].get("after") or {}).get("hash") != current:
         _state["redo"].append(steps.pop())
+        _state["popped"] = True      # the undone step is gone: a re-run must not replace the step before it
     # "last" is left as it was: after Undo the undone tool is still the last
     # one in Blender's list and must not be recorded again, while a re-run
     # from the Adjust Last Operation panel (undo, then the tool again with
