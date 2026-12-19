@@ -282,7 +282,7 @@ def do_obj(nt, step, need):
         dup(TRANSFORM_OT_translate={'value': tuple(value)})
     elif need == 'join':                # the pieces, this part last (active), Ctrl+J
         before = {p['id']: p for p in S_steps(nt)[S_steps(nt).index(step) - 1]['placements']}
-        main = state['join_target'];pieces = []
+        main = join_target(nt, step);pieces = []      # also when the learner joins inside a larger turn
         for i in a['parts']:           # where each piece was before the join, one object each
             pieces.append(next(it[0] for it in nt._scene_parts()
                                if it[0] is not main and it[0] not in pieces and nt._same_place(it, before[i])))
@@ -371,7 +371,6 @@ def build_object_step(nt, step):
     elif step['operator'] == 'object.duplicate':
         for need in ('pick', 'copy_move'):do_obj(nt, step, need)
     elif step['operator'] == 'object.join':
-        state['join_target'] = join_target(nt, step)
         do_obj(nt, step, 'join')
     else:
         for need in ('pick', 'linked', 'move_copy'):do_obj(nt, step, need)
