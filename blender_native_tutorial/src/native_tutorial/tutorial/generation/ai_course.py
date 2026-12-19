@@ -42,6 +42,7 @@ TEACHING_RULES = """TEACHING RULES (the same as the player's)
 - The "how" line of each step is shown verbatim by the player; do not repeat it in speech. Say what the step achieves for the learner.
 - PROGRESSIVE DISCLOSURE: name a tool when it is first used; do not preview or name a tool introduced later.
 - never say 'Your turn', never number steps as 'Step 2 of 8', never list keys in speech, do not greet or repeat the title.
+- HUMAN MODELING LOGIC (user request 2026-12-19): write the way a person who models explains it, in the order a person thinks: start a part from a simple shape, size it, put it in place, shape its details, then copy, mirror or cut it. Every step that starts a part names the part and what it starts from ('Add the Runner (a cylinder)', 'Start the Piston from a cylinder'), never a nameless 'Add a cube'; every chapter, section or turn title says which part it works on, so the tree of sections and the notes read the same. Each step makes three things clear, so give its fields exactly: what is selected (vertex, edge, face or the whole object, and the mode), the command (its key or menu path and the value typed, with the same value and unit as the step's own text: spoken = shown), and the view that shows the change best (across a move or scale, along a rotation axis, straight at an inset face, from below for a face that points down). The player shows these as small pictures beside the step's big picture, so speech still never lists keys.
 """
 
 TASK = """You are designing a procedural tutorial for a multi-part CAD model in Blender.

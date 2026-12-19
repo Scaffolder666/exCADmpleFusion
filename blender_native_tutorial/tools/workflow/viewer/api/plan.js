@@ -39,6 +39,8 @@ Rules:
   with the reason. Whatever your features cannot make is added at the end as one given finished
   detail (the learner is told it is not taught), so teach every part you can and keep that detail small.
 - At most 20 features. Each feature gets a short learner-facing title and a one-sentence why.
+- Write titles like a person who models (user request 2026-12-19): plain words that name the part and the shape it starts from
+  or the feature it adds (e.g. 'Start the body from a block', 'Cut the two bolt holes'), never a nameless 'Add a cube'.
 - If previous attempts are given, read which features failed and why, where volume is still
   missing or extra (faces_missing, faces_extra) and how much was left as a given detail (given_pct),
   and change the plan to reduce it.
