@@ -1618,7 +1618,7 @@ Files changed and why: `viewport_hud.py`: card height 60 → 92 and row pitch 86
 
 Behavior changes approved by user: bigger card pictures; the panel shows about three cards at a time instead of five and scrolls for the rest.
 
-Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py`: 337 passed, 9 skipped. GUI screenshot on the grouped V8 (`rec-v8g`): before/after compared.
+Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py`: 337 passed, 9 skipped. GUI screenshot on the grouped V8 (`rec-v8g`): before/after compared. Full GUI playthrough of `rec-v8g` with the bigger pictures: PASS, stops 0, tips 2, turns 69, 3501 s.
 
 Desktop checks remaining: a model whose corners stick out past 0.8 of its half-diagonal in the 3/4 view could touch the picture edge; not seen on the V8.
 
