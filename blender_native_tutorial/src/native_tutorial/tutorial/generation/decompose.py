@@ -1060,7 +1060,7 @@ def decompose(path, title=None):
         # (the blend-free body: a pointed end whose tip a big round cut off
         # sticks out of the part's box, and Bevel needs that tip to round)
         slo, shi = _bbox(blocks[0]) if len(blocks) > 1 else _bbox(base)
-        for st in axis_scales([round(float(x) * B.f / 2, 5) for x in shi - slo], 'Stock block', 'all_faces'):
+        for st in axis_scales([round(float(x) * B.f / 2, 5) for x in shi - slo], 'Size the starting block', 'all_faces'):
             B.add('stock', st)
         move = B.P((slo + shi) / 2)
         if max(abs(c) for c in move) > 1e-6:

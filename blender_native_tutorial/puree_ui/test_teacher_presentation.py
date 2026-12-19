@@ -359,7 +359,7 @@ class GenerationPromptTests(unittest.TestCase):
                      'TWO LENGTHS','speech_short','replays a turn',
                      'KEY GEOMETRY','flagged true','assumes 3D printing','Use only the numbers given in key_geometry',
                      'shows WHERE each control is','cannot be sure of the learner','never describe screen positions',
-                     'the teacher first shows it','Adjust Last Operation panel','one axis at a time','selecting FIRST and then clicking the toolbar tool','naming the select mode before every selection','drag the yellow plus handle','dragging the Scale/Move handles','looping arrow','no upper limit: as many as the design needs','WHOLE FIRST, THEN DETAIL','HUMAN MODELING LOGIC',"never a nameless 'Add a cube'",'spoken = shown','the view that shows the change best',"'Layout · Engine block'",'stays after the operations of the part it reads'):
+                     'the teacher first shows it','Adjust Last Operation panel','one axis at a time','selecting FIRST and then clicking the toolbar tool','naming the select mode before every selection','drag the yellow plus handle','dragging the Scale/Move handles','looping arrow','no upper limit: as many as the design needs','WHOLE FIRST, THEN DETAIL','HUMAN MODELING LOGIC','a noun phrase naming what the feature is',"never a nameless 'Add a cube'",'spoken = shown','the view that shows the change best',"'Layout · Engine block'",'stays after the operations of the part it reads'):
             self.assertIn(rule,src,rule)
         self.assertIn('do not preview or name a tool introduced later',src)
         self.assertIn('introduces the mode before the tool',src)

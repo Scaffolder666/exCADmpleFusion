@@ -1572,3 +1572,15 @@ Protected neighboring features: the player, lesson schema and existing lessons a
 Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py`: 335 passed, 9 skipped (`GenerationPromptTests` and `test_course_prompt_states_the_player_rules` check the new phrases). Website: `tests/test_course.py` + `tests/test_blend_to_player.py` 22 passed; `tests/test_aps_api.js` 19 passed.
 
 Desktop checks remaining: a new generation run reviewed by the user (not run here: it needs the API key and costs a call).
+
+## Change report: Computed steps name what they make (2026-12-19)
+
+Request (user): "好，生成一份看看" — generate one tutorial with the new prompts. Generating the bracket sample (`examples/upload_samples/bracket.step`, same context as the earlier run) showed that STEP lessons take their step titles from code, not from the AI, so "Add cube" stayed nameless.
+
+Target feature IDs: F15 (generation only). `generation/computed_lesson.py` `_name_steps`: with the AI's feature title, "Add cube" becomes "Add a cube for the left reinforcing gusset", "Move into place" becomes "Move the cone into place", "Size the cube" follows the shape; a feature cut with two shapes says which one each Boolean uses ("Cut the cone out"), the last keeps the feature's name; a verb-like AI title is not glued after "for the". `generation/decompose.py`: "Stock block along X" → "Size the starting block along X". `generation/worker.py` COMPUTED_RULES: group titles must be noun phrases.
+
+Protected neighboring features: geometry, step order, operators and args unchanged (`test_geometry_is_never_changed_by_the_ai`); the player unchanged.
+
+Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py`: 336 passed, 9 skipped (new `test_routine_steps_name_what_they_make`). Live run (Gemini): bracket, 48 steps, 4 chapters, every Add step named.
+
+Desktop checks remaining: playing the new bracket lesson in Blender. The Cloud Run replay service needs `computed_lesson.py` copied on its next deploy.

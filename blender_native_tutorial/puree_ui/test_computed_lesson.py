@@ -41,6 +41,26 @@ class MergeTests(unittest.TestCase):
             self.assertEqual((a['operator'],a['args'],a['select']),(b['operator'],b['args'],b['select']))
         engine.validate_spec(out)
 
+    def test_routine_steps_name_what_they_make(self):
+        # User request 2026-12-19: never a nameless 'Add a cube'.
+        L=lesson();L['steps'][1]['title']='Add cube';L['steps'][5]['title']='Add cylinder'
+        L['steps'].insert(6,dict(L['steps'][2],id='s6b',group='hole1',title='Move into place'))
+        out=cl.merge(L,{'groups':{'body1':{'title':'Inner cavity'},'hole1':{'title':'M5 screw hole'}}})
+        t={s['id']:s['title'] for s in out['steps']}
+        self.assertEqual(t['s2'],'Add a cube for the inner cavity')
+        self.assertEqual(t['s6'],'Add a cylinder for the M5 screw hole')
+        self.assertEqual(t['s6b'],'Move the cylinder into place')
+        # a verb title is not glued after 'for the'; a second cut says which shape it uses
+        L=lesson();L['steps'][1]['title']='Add cube'
+        out=cl.merge(L,{'groups':{'body1':{'title':'Carve the recess'}}})
+        self.assertEqual(out['steps'][1]['title'],'Add cube')
+        L=lesson();L['steps'][5]['title']='Add cone'
+        L['steps'][6:6]=[dict(L['steps'][6],id='s7a'),dict(L['steps'][5],id='s6c',title='Add cylinder')]
+        out=cl.merge(L,{'groups':{'hole1':{'title':'Screw hole'}}})
+        self.assertEqual([s['title'] for s in out['steps'][5:]],['Add a cone for the screw hole','Cut the cone out','Add a cylinder for the screw hole','Screw hole'])
+        out=cl.merge(lesson(),{})        # no AI titles: titles unchanged
+        self.assertEqual(out['steps'][1]['title'],'mesh.primitive_cube_add')
+
     def test_out_of_order_and_missing_groups_are_repaired(self):
         reply={'decisions':[{'title':'Holes','groups':['hole1']},{'title':'Body','groups':['stock','body1']}]}
         out=cl.merge(lesson(),reply)

@@ -228,6 +228,47 @@ def _enforce_finding(finding, ids, steps, script):
         beat['confirm'] = True
 
 
+def _feature(title):
+    """'Left gusset rib' -> 'left gusset rib' (keeps 'M5', 'L-bracket')."""
+    t = title.strip()
+    return t[0].lower() + t[1:] if len(t) > 1 and t[1].islower() else t
+
+
+VERB_START = re.compile(r'^(carve|cut|add|make|create|remove|drill|bore|shape|form|build|join|subtract|trim|round|bevel|chamfer)\b', re.I)
+CUT_WORDS = {'DIFFERENCE': 'Cut the {} out', 'UNION': 'Join the {} on', 'INTERSECT': 'Keep where the {} overlaps'}
+
+
+def _name_steps(steps, group_text):
+    """Say what a routine step makes (user request 2026-12-19: no nameless
+    'Add a cube'): 'Add a cone for the left shelf mount hole', then 'Size the
+    cone along Z', 'Move the cone into place'. Uses the AI's feature title of
+    the step's group; without one the title stays."""
+    shape = {}
+    for step in steps:
+        info = group_text.get(step['group'])
+        name = _text(info.get('title'), 60) if isinstance(info, dict) else ''
+        title = step.get('title') or ''
+        m = re.fullmatch(r'Add (cube|cone|cylinder|sphere|plane|torus)', title)
+        if m:
+            shape[step['group']] = m.group(1)
+            if name and not VERB_START.match(name):
+                step['title'] = f"Add a {m.group(1)} for the {_feature(name)}"
+            continue
+        sh = shape.get(step['group'])
+        if step['operator'] == 'mesh.intersect_boolean' and sh:
+            # A feature cut with two shapes (a countersink cone, then the screw
+            # hole's cylinder): each Boolean says which shape it uses; the last
+            # one keeps the feature's name (set in merge).
+            later = [s for s in steps[steps.index(step) + 1:] if s['group'] == step['group'] and s['operator'] == 'mesh.intersect_boolean']
+            if later:
+                step['title'] = CUT_WORDS.get((step.get('args') or {}).get('operation'), 'Cut the {} out').format(sh)
+            continue
+        if sh and title == 'Move into place':
+            step['title'] = f'Move the {sh} into place'
+        elif sh and title.startswith('Size the cube') and sh != 'cube':
+            step['title'] = title.replace('the cube', 'the ' + sh, 1)
+
+
 def merge(lesson, reply, key_geometry=None):
     """Apply the AI's chapters/explanations to the computed steps; repair order."""
     steps = lesson['steps']
@@ -246,6 +287,7 @@ def merge(lesson, reply, key_geometry=None):
             step['tool_why'] = _text(info['tool_why'], 160)
         if is_key and info.get('tip'):
             step['tip'] = _text(info['tip'], 160)
+    _name_steps(steps, group_text)
     # Chapter of each group: the AI's choice, repaired to execution order.
     order = []
     for s in steps:
