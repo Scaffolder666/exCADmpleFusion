@@ -231,7 +231,9 @@ def _edit_step(rec, base):
             w = [sum(m[i][j] * v[j] for j in range(3)) for i in range(3)]
         d = math.sqrt(sum(x * x for x in w))
         if d < 1e-7:
-            raise Unsupported("an extrude that did not move")
+            # E, then right-click: the new face stays where it is (the next step scales or moves it)
+            return {**base, "operator": "mesh.extrude_region", "args": {},
+                    "title": "Extrude the face in place (E, then right-click)"}
         n = (rec.get("before") or {}).get("normal")
         u = [x / d for x in w]
         dot = sum(a * b for a, b in zip(u, n)) if n else 0.0
@@ -501,7 +503,8 @@ def convert(data, give=(), start=()):
                 elif rec.get("mode") == "EDIT":
                     if not steps and name != base_cube:
                         raise Unsupported("a part that does not start with Add or a copy")
-                    sel = _selector(rec, prev_edit)
+                    # a loop cut works on the edge under the pointer, not on the selection
+                    sel = "keep" if rec["op"] == "mesh.loopcut_slide" else _selector(rec, prev_edit)
                     made = _edit_step(dict(rec, _mesh=last_mesh), {**base, "select": sel, "mode": "EDIT_MESH"})
                     for st in made if isinstance(made, list) else [made]:
                         st.pop("normal_hint", None)

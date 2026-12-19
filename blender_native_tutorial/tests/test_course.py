@@ -310,6 +310,30 @@ class RecordedLessonTests(unittest.TestCase):
         spec = {'format': schema.FORMAT, 'base': {'kind': 'empty'}, 'steps': st}
         schema.validate_spec(spec)
 
+    def test_loop_cut_and_extrude_in_place(self):
+        # SOLIDWORKS rebuilds (2026-12-19): a loop cut right after Alt+A has no
+        # selection (it cuts at the edge under the pointer), and "E, then
+        # right-click" leaves the new face in place for the next Scale.
+        cube = {'op': 'mesh.primitive_cube_add', 'mode': 'OBJECT', 'object': 'Block', 'props': {'scale': [1, 1, 1]}}
+        cut = {'op': 'mesh.loopcut_slide', 'mode': 'EDIT', 'object': 'Block', 'reselected': True, 'select_mode': ['EDGE'],
+               'before': {'faces': 0, 'all': False}, 'before_indices': {'verts': [], 'edges': [], 'faces': []},
+               'macros': [{'op': 'mesh.loopcut', 'props': {'edge_index': 4, 'number_cuts': 1}},
+                          {'op': 'transform.edge_slide', 'props': {'value': 0.0}}]}
+        stay = {'op': 'mesh.extrude_region_move', 'mode': 'EDIT', 'object': 'Block', 'reselected': True,
+                'select_mode': ['FACE'], 'before': {'faces': 1, 'normal': [0, 0, 1]},
+                'before_indices': {'verts': [1, 3, 5, 7], 'edges': [1, 2, 3, 4], 'faces': [5]},
+                'macros': [{'op': 'mesh.extrude_region', 'props': {}},
+                           {'op': 'transform.translate', 'props': {'orient_type': 'NORMAL'}}]}
+        parts, report, _ = RL.convert({'steps': [cube, cut, stay]})
+        self.assertEqual(report, {'Block': 'taught'})
+        st = parts['Block']
+        self.assertEqual([s['operator'] for s in st], ['object.primitive_add', 'mesh.loopcut_slide', 'mesh.extrude_region'])
+        self.assertEqual(st[1]['select'], 'keep')
+        self.assertEqual(st[1]['args']['edge_index'], 4)
+        self.assertEqual(st[2]['select'], {'indices': [5], 'mode': 'FACE'})
+        self.assertIn('right-click', st[2]['title'])
+        schema.validate_spec({'format': schema.FORMAT, 'base': {'kind': 'empty'}, 'steps': st})
+
     def test_camera_frames_the_curve_being_drawn(self):
         # User requests 2026-12-19: zoom in on the curve while it is drawn (one
         # framing), then follow it through each scale/move ("继续跟着").
