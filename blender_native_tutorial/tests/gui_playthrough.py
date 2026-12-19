@@ -219,11 +219,14 @@ def do_obj(nt, step, need):
         dup = bpy.ops.object.duplicate_move_linked if a['linked'] else bpy.ops.object.duplicate_move
         dup(TRANSFORM_OT_translate={'value': tuple(value)})
     elif need == 'join':                # the pieces, this part last (active), Ctrl+J
-        pieces = [find_part(nt, places[i]) for i in a['parts']]
+        before = {p['id']: p for p in S_steps(nt)[S_steps(nt).index(step) - 1]['placements']}
+        main = state['join_target'];pieces = []
+        for i in a['parts']:           # where each piece was before the join, one object each
+            pieces.append(next(it[0] for it in nt._scene_parts()
+                               if it[0] is not main and it[0] not in pieces and nt._same_place(it, before[i])))
         object_mode()
         for o in tuple(bpy.context.selected_objects):o.select_set(False)
         for o in pieces:o.select_set(True)
-        main = state['join_target']
         main.select_set(True);bpy.context.view_layer.objects.active = main
         bpy.ops.object.join()
     elif need == 'apply':
