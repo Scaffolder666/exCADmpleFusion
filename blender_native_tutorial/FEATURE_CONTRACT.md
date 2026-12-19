@@ -1605,3 +1605,21 @@ Live run on the recorded V8 (40 parts with copies, 411 steps): 8 groups (Engine 
 Desktop checks performed / remaining: GUI playthrough of the grouped V8 (`rec-v8g`): see below.
 
 Known limitations or unintended effects: the AI's grouping varies between runs (6–8 groups seen on the V8); it is saved once per lesson so a lesson stays stable. The "why" line may name a plausible function from part names (e.g. "route coolant"); the prompt forbids invented function but this is not checked.
+
+## Change report: Bigger pictures on the chapter cards (2026-12-19)
+
+Request (user): "卡片上的小图太小了，放大点".
+
+Target feature IDs: the player HUD chapter cards only (`runtime/viewport_hud.py`, `runtime/blender_adapter.py` `_step_thumb`).
+
+Protected neighboring features: card order, colours, chips, badges, click targets and the Overview card unchanged; the same picture (teacher's model at the end of the chapter, the model so far in grey) is drawn.
+
+Files changed and why: `viewport_hud.py`: card height 60 → 92 and row pitch 86 → 118, so the square picture is 84 px instead of 52 px. `blender_adapter.py`: the card render frames the model closer (0.8 of the half-diagonal), so the model fills the picture.
+
+Behavior changes approved by user: bigger card pictures; the panel shows about three cards at a time instead of five and scrolls for the rest.
+
+Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py`: 337 passed, 9 skipped. GUI screenshot on the grouped V8 (`rec-v8g`): before/after compared.
+
+Desktop checks remaining: a model whose corners stick out past 0.8 of its half-diagonal in the 3/4 view could touch the picture edge; not seen on the V8.
+
+Known limitations or unintended effects: fewer cards visible at once.

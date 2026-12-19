@@ -2633,7 +2633,8 @@ def _step_thumb(index):
         lo,hi=v.min(axis=0),v.max(axis=0);c=(lo+hi)/2;r=float(np.linalg.norm(hi-lo))/2 or 1.
         view=(Matrix.Translation((0,0,-3*r))@Vector(tuple(eye)).to_track_quat('Z','Y').to_matrix().to_4x4().inverted()
               @Matrix.Translation(Vector(tuple(-c))))
-        proj=Matrix(((1/r,0,0,0),(0,1/r,0,0),(0,0,-1/(3*r),-1),(0,0,0,1)))
+        f=1/(.8*r)      # framed close: the model fills the card picture (user request 2026-12-19)
+        proj=Matrix(((f,0,0,0),(0,f,0,0),(0,0,-1/(3*r),-1),(0,0,0,1)))
         off=gpu.types.GPUOffScreen(THUMB_PX,THUMB_PX)
         shader=gpu.shader.from_builtin('SMOOTH_COLOR')
         batch=batch_for_shader(shader,'TRIS',{'pos':pos,'color':colors})
