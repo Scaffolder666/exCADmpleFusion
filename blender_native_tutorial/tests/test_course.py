@@ -291,11 +291,12 @@ class RecordedLessonTests(unittest.TestCase):
          'macros': [{'op': 'mesh.extrude_region', 'props': {}},
                     {'op': 'transform.translate', 'props': {'value': [0, 0, -0.04],
                                                            'orient_matrix': [[1, 0, 0], [0, 0, -1], [0, 1, 0]]}}]},
-        {'op': 'curve.primitive_bezier_curve_add', 'mode': 'OBJECT', 'object': 'Wire', 'props': {}}]}
+        {'op': 'curve.primitive_bezier_curve_add', 'mode': 'OBJECT', 'object': 'Wire', 'props': {}},
+        {'op': 'object.text_add', 'mode': 'OBJECT', 'object': 'Label', 'props': {}}]}
 
     def test_recording_becomes_player_steps(self):
         parts, report, order = RL.convert(self.REC)
-        self.assertEqual(report, {'Pulley': 'taught', 'Wire': 'given: curve.primitive_bezier_curve_add'})
+        self.assertEqual(report, {'Pulley': 'taught', 'Wire': 'taught', 'Label': 'given: object.text_add'})
         st = parts['Pulley']
         self.assertEqual([s['operator'] for s in st], ['object.primitive_add', 'object.transform', 'object.transform',
                                                       'mesh.inset', 'mesh.extrude_region_move'])
@@ -312,7 +313,44 @@ class RecordedLessonTests(unittest.TestCase):
     def test_modifier_turns_are_checked_on_the_part(self):
         # 'mod_on' / 'mod_applied' read the learner's modifier stack, not a mesh selection
         src = (ROOT / 'src/native_tutorial/tutorial/runtime/blender_adapter.py').read_text()
-        self.assertIn("if spec['type'].startswith(('obj_','mod_')):", src)
+        self.assertIn("if spec['type'].startswith(('obj_','mod_','curve_')):", src)
+
+    def test_curves_are_taught(self):
+        # Curves (2026-12-19): Add ▸ Curve, a point clicked and extruded or moved
+        # in Edit Mode, the Bevel depth, Convert ▸ Mesh; each checked on the curve.
+        before = {'points': [[0, 1]], 'total': 2, 'all': False, 'splines': [{'type': 'BEZIER', 'points': []}]}
+        rec = {'steps': [
+            {'op': 'curve.primitive_bezier_curve_add', 'mode': 'OBJECT', 'object': 'Wire', 'props': {'scale': [1.0, 1.0, 1.0]}},
+            {'op': 'curve.extrude_move', 'mode': 'EDIT', 'object': 'Wire', 'before': before,
+             'picks': [{'op': 'view3d.select', 'selected': {'points': [[0, 1]]}}],
+             'macros': [{'op': 'curve.extrude', 'props': {}}, {'op': 'transform.translate', 'props': {'value': [0, .5, 0]}}]},
+            {'op': 'transform.translate', 'mode': 'EDIT', 'object': 'Wire', 'before': dict(before, points=[[0, 2]]),
+             'props': {'value': [0, 0, .3]}},
+            {'op': 'curve.settings', 'mode': 'OBJECT', 'object': 'Wire', 'props': {'bevel_depth': .015, 'bevel_resolution': 3}},
+            {'op': 'object.convert', 'mode': 'OBJECT', 'object': 'Wire', 'props': {}}]}
+        parts, report, _ = RL.convert(rec)
+        self.assertEqual(report, {'Wire': 'taught'})
+        st = parts['Wire']
+        self.assertEqual([(s['operator'], s['mode']) for s in st],
+                         [('object.curve_add', 'OBJECT'), ('curve.point_move', 'EDIT_CURVE'), ('curve.point_move', 'EDIT_CURVE'),
+                          ('object.curve_settings', 'OBJECT'), ('object.convert', 'OBJECT')])
+        self.assertEqual(st[1]['args'], {'points': [[0, 1]], 'extrude': True, 'value': [0, .5, 0]})    # the clicked end point
+        self.assertEqual(st[2]['args'], {'points': [[0, 2]], 'extrude': False, 'value': [0, 0, .3]})
+        schema.validate_spec({'format': schema.FORMAT, 'base': {'kind': 'empty'}, 'steps': st})
+        box = {'id': 'p1', 'lo': [-1, 0, 0], 'hi': [1, .5, .3], 'count': 25}
+        frame = {'curve_points': [[[-1, 0, 0], [1, 0, 0]]]}
+        after = {'curve_points': [[[-1, 0, 0], [1, 0, 0], [1, .5, 0]]]}
+        subs = A.sub_actions(dict(st[1], placements=[box], frames=[frame, after]))
+        self.assertEqual([x['key'] for x in subs], ['curve_pick', 'curve_move'])
+        self.assertEqual(subs[0]['check']['at'], [[1, 0, 0]])           # the pointer goes to the point to click
+        self.assertEqual(subs[0]['point'], [1, 0, 0])
+        self.assertIn('E', subs[1]['label'])
+        self.assertEqual(subs[1]['check']['points'], after['curve_points'])
+        bevel = A.sub_actions(dict(st[3], placements=[box], frames=[]))
+        self.assertEqual(bevel[0]['check'], {'type': 'curve_bevel', 'depth': .015, 'resolution': 3})
+        self.assertIn('Bevel', bevel[0]['label']);self.assertIn('Geometry', bevel[0]['you'])
+        conv = A.sub_actions(dict(st[4], placements=[box], frames=[]))
+        self.assertEqual(conv[0]['check']['type'], 'obj_mesh')
 
     def test_local_moves_and_found_elements(self):
         from native_tutorial.tutorial import schema

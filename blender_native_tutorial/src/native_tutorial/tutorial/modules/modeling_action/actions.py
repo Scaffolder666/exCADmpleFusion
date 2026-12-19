@@ -231,6 +231,8 @@ def object_actions(step,mm=None):
                  'again':'Select the pieces, this part last, Ctrl+J.',
                  'you':'Select the pieces, Shift-click this part last, then press Ctrl+J',
                  'check':at}]
+    if op in CURVE_OPS:
+        return _curve_actions(step,op,a,mine,mm)
     if op=='object.place':
         fields=[('Rotation',_deg(a['rotation']))]
         return [{'key':'turn_part','keycap':'N','fields':fields,'label':'Sidebar (N)  ▸  Item  ▸  Rotation '+_deg(a['rotation']),'anchor':None,
@@ -257,6 +259,63 @@ def object_actions(step,mm=None):
                  'again':'Sidebar: '+_fields_text(fields,mm).replace('  ·  ',', ')+'.',
                  'you':'In the sidebar, Item tab, type '+_fields_text(fields,mm).replace('  ·  ',', '),
                  'check':at}]
+    return []
+
+
+CURVE_OPS=('object.curve_add','curve.point_move','object.curve_settings','object.convert')
+CURVE_KINDS={'bezier':'Bézier','path':'Path'}
+
+
+def _span(place):
+    return max(h-l for l,h in zip(place['lo'],place['hi'])) or 1.
+
+
+def _curve_actions(step,op,a,mine,mm):
+    """Curves (2026-12-19): Add ▸ Curve, click a control point and move or
+    extrude it, the Bevel depth that makes a round tube, Convert ▸ Mesh.
+    Checked read-only on the learner's active curve."""
+    frames=step.get('frames') or []
+    if op=='object.curve_add':
+        kind=CURVE_KINDS[a['kind']]
+        why=('A Bézier curve is a smooth line steered by a few points, good for a wire or a cable.' if a['kind']=='bezier'
+             else 'A Path is a smooth line through a row of points, good for a pipe or a hose.')
+        return [{'key':'curve_add','keycap':'Shift+A','label':'Add  ▸  Curve  ▸  '+kind,'anchor':'add',
+                 'say':f'{why} In Object Mode I open the Add menu, go to Curve and pick {kind}.',
+                 'again':f'Add menu, Curve, {kind}.','you':f'Open the Add menu, then Curve, then {kind}',
+                 'check':{'type':'curve_added','place':mine}}]
+    if op=='curve.point_move':
+        first=(frames[0].get('curve_points') if frames else None) or []
+        last=(frames[-1].get('curve_points') if frames else None) or []
+        at=[first[s][i] for s,i in a['points'] if s<len(first) and i<len(first[s])]
+        typed=_typed_transform({'transform':'translate','value':a['value']},mm)
+        n=len(a['points']);what='the end point' if n==1 else f'the {n} points'
+        key,verb=('E','extrude') if a['extrude'] else ('G','move')
+        out=[{'key':'curve_pick','keycap':'','label':'Click '+what,'anchor':'point','point':at[0] if at else None,
+              'say':f'I click {what} of the curve; it turns orange.','again':f'Click {what}.',
+              'you':'Click '+what+(' (the arrow points at it)' if at else ''),
+              'check':{'type':'curve_pick','at':at,'span':_span(mine)}}]
+        say=(f'I press E to extrude: the curve grows a new point out of the end, and I type {typed} and press Enter.'
+             if a['extrude'] else f'I press G to move the point, type {typed} and press Enter; the line bends to follow it.')
+        out.append({'key':'curve_move','keycap':key,'label':f'{"Extrude" if a["extrude"] else "Move"} ({key})  ▸  type {typed}  ▸  Enter',
+                    'anchor':None,'say':say,'again':f'{key}, {typed}, Enter.','you':f'Press {key}, type {typed}, then Enter',
+                    'check':{'type':'curve_points','points':last,'span':_span(mine)}})
+        return out
+    if op=='object.curve_settings':
+        fields=[('Depth',_len(a['bevel_depth'],mm)),('Resolution',str(a['bevel_resolution']))]
+        text=_fields_text(fields,mm)
+        return [{'key':'curve_bevel','keycap':'','fields':fields,
+                 'label':'Curve tab  ▸  Bevel  ▸  '+text,'anchor':None,
+                 'say':('A curve is only a line until it gets a thickness. In the Properties editor, under the green curve tab, '
+                        'Geometry, Bevel, I type the Depth: the radius of a round tube along the line. Resolution makes it rounder. '
+                        +text.replace('  ·  ',', ')+'.'),
+                 'again':'Curve tab, Geometry, Bevel: '+text.replace('  ·  ',', ')+'.',
+                 'you':'In Properties open the green curve tab, then Geometry ▸ Bevel, and set '+text.replace('  ·  ',', '),
+                 'check':{'type':'curve_bevel','depth':float(a['bevel_depth']),'resolution':int(a['bevel_resolution'])}}]
+    if op=='object.convert':
+        return [{'key':'convert','keycap':'','label':'Object  ▸  Convert  ▸  Mesh','anchor':None,
+                 'say':'Now the tube becomes an ordinary mesh with points and faces, like the other parts. In the Object menu I choose Convert, then Mesh.',
+                 'again':'Object menu, Convert, Mesh.','you':'Open the Object menu, then Convert, then Mesh',
+                 'check':{'type':'obj_mesh','place':mine}}]
     return []
 
 
@@ -345,7 +404,7 @@ def sub_actions(step,mm=None):
     one action already (a drag: extrude, inset, bevel, loop cut, ...).
     Each: {'key', 'keycap', 'label', 'say', 'again', 'you', 'anchor', 'check'}."""
     op=step.get('operator');a=step.get('args') or {};frames=step.get('frames') or []
-    if step.get('mode')=='OBJECT':return object_actions(step,mm)
+    if step.get('mode') in ('OBJECT','EDIT_CURVE'):return object_actions(step,mm)
     if not frames:return []
     last=frames[-1]
     out=[]

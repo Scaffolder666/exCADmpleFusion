@@ -1361,7 +1361,7 @@ def _subs(step):
         except Exception as exc:
             print('[EXCAMPLE] sub-actions:',exc);_SUBS_CACHE[key]=[]
         sw=step.get('part_switch')
-        if sw and _object_step(step) and _SUBS_CACHE[key]:     # another part: click it first (design stages, 2026-12-18)
+        if sw and step.get('mode')=='OBJECT' and _SUBS_CACHE[key]:     # another part: click it first (design stages, 2026-12-18)
             name=sw['part']
             _SUBS_CACHE[key]=[{'key':'pick_part','keycap':'','label':'Click the '+name,'anchor':None,
                                'say':'Now we work on the '+name+' again, so I click it first.',
@@ -1475,7 +1475,7 @@ def _sub_done(index,action):
         try:return _check_turn(index,index)[0]=='match'
         except Exception:return False
     if spec['type']=='tool':return _learner_tool_id()==spec['id']
-    if spec['type'].startswith(('obj_','mod_')):         # whole-part checks: placement, modifier stack
+    if spec['type'].startswith(('obj_','mod_','curve_')):   # whole-part checks: placement, modifier stack, curve points
         try:return _object_check(spec)
         except Exception:return False
     ref=(S.get('op_ref') or {}).get(index);now=_learner_parts()
@@ -1484,13 +1484,19 @@ def _sub_done(index,action):
 
 
 def _object_step(step):
-    """A whole-part operation in Object Mode (project lessons, 2026-12-16)."""
-    return (step or {}).get('mode')=='OBJECT'
+    """A whole-part operation in Object Mode (project lessons, 2026-12-16), or
+    a curve's points moved in Edit Mode (curves, 2026-12-19): both are taught
+    by their own actions and checked on the learner's parts."""
+    return (step or {}).get('mode') in ('OBJECT','EDIT_CURVE')
+
+
+def _curve_edit(step):
+    return (step or {}).get('mode')=='EDIT_CURVE'
 
 
 def _action_applies(step,action):
     op=step.get('operator');sel=step.get('select')
-    if action=='mode':return step.get('mode','EDIT_MESH') in ('EDIT_MESH','OBJECT')
+    if action=='mode':return step.get('mode','EDIT_MESH') in ('EDIT_MESH','OBJECT','EDIT_CURVE')
     if _object_step(step) and action in ('tool','selectmode','select'):return False
     if action=='tool':return bool(teacher.TOOL_IDS.get(op))   # Scale/Move too: their handles are dragged (2026-12-10)
     if action=='selectmode':
@@ -1521,6 +1527,9 @@ def _action_done(index,action,turn=None):
     if _object_step(step):
         win,_,_=_learner_window()
         active=win.view_layer.objects.active if win else None
+        if action=='mode' and _curve_edit(step):      # Edit Mode on this curve
+            return (active is not None and active.type=='CURVE' and active.mode=='EDIT'
+                    and (not step.get('part_switch') or _is_part(active,step['part_switch'])))
         if action=='mode':return active is None or active.mode=='OBJECT'
         return _sub_done(index,action)
     win,obj=_learner_edit_mesh()
@@ -1550,9 +1559,9 @@ ACTION_ANCHORS={'mode':'mode','selectmode':'selectmode','select':'model'}
 def _action_text(step,action):
     sub=_sub(step,action)
     if sub:return sub['label']
-    if action=='mode' and step.get('part_switch') and not _object_step(step):
+    if action=='mode' and step.get('part_switch') and (_curve_edit(step) or not _object_step(step)):
         return 'Object Mode  ▸  click the '+step['part_switch']['part']+'  ▸  Edit Mode'
-    if action=='mode':return 'Mode menu  ▸  '+('Object Mode' if _object_step(step) else 'Edit Mode')
+    if action=='mode':return 'Mode menu  ▸  '+('Object Mode' if _object_step(step) and not _curve_edit(step) else 'Edit Mode')
     if action=='tool':return (step.get('tool') or 'Tool')+'  ·  in the toolbar'
     if action=='selectmode':
         m=blender_look.select_mode(step.get('select'))
@@ -1575,7 +1584,10 @@ def _action_explain(step,action,first):
         if first:return presented['teacher']
         if sub:return sub['again']
     if sub:return sub['say'] if first else sub['again']
-    if action=='mode' and _object_step(step):
+    if action=='mode' and _curve_edit(step) and not step.get('part_switch'):
+        return ('A curve is shaped by its control points. In Edit Mode I can click them and move them. I switch to Edit Mode up here.'
+                if first else 'Edit Mode, to reach the curve\'s points.')
+    if action=='mode' and _object_step(step) and not _curve_edit(step):
         return ('Object Mode works with whole parts: adding them, turning them and copying them. I switch to Object Mode up here.'
                 if first else 'Back to Object Mode.')
     if action=='mode' and step.get('part_switch'):
@@ -1610,7 +1622,7 @@ def _you_do(step,action):
     sub=_sub(step,action)
     if presented:return presented['learner'].replace('Your turn: ','').rstrip('.')
     if sub:return sub['you'].replace('Your turn: ','').rstrip('.')
-    if action=='mode' and _object_step(step):return 'switch to Object Mode in the menu at the top left'
+    if action=='mode' and _object_step(step) and not _curve_edit(step):return 'switch to Object Mode in the menu at the top left'
     if action=='mode' and step.get('part_switch'):
         return 'switch to Object Mode, click the '+step['part_switch']['part']+', then switch to Edit Mode'
     if action=='mode':return 'switch to Edit Mode in the menu at the top left'
@@ -1654,7 +1666,9 @@ def _action_items(turn):
     for action in turn['needs']:
         presented=_presented_action(step,action)
         card=presented.get('card') if presented else None
+        sub=_sub(step,action)
         items.append({'key':action,'text':_action_text(step,action),'anchor':_action_anchor(step,action),
+                      'point':sub.get('point') if sub else None,
                       'visual_cue':card.get('cue') if card else None,
                       'done':_action_done(turn['first'],action,turn)})
     return items
@@ -2337,14 +2351,63 @@ def _scene_parts():
     layer=win.view_layer if win else bpy.context.view_layer
     out=[]
     for o in layer.objects:
-        if o.type!='MESH' or not o.visible_get(view_layer=layer):continue
-        n=len(o.data.vertices)
-        if not n:continue
-        co=np.empty(n*3,dtype=np.float64);o.data.vertices.foreach_get('co',co);co=co.reshape(-1,3)
+        if o.type not in ('MESH','CURVE') or not o.visible_get(view_layer=layer):continue
+        if o.type=='CURVE':          # a curve as drawn: the line, or its tube (2026-12-19)
+            co=_curve_drawn(o)
+            if co is None:continue
+            n=len(co)
+        else:
+            n=len(o.data.vertices)
+            if not n:continue
+            co=np.empty(n*3,dtype=np.float64);o.data.vertices.foreach_get('co',co);co=co.reshape(-1,3)
         m=np.array(o.matrix_world,dtype=np.float64)
         w=co@m[:3,:3].T+m[:3,3]
         out.append((o,n,w.min(axis=0),w.max(axis=0)))
     return out
+
+
+def _curve_drawn(o):
+    """Read-only: a curve object's drawn points (object space), or None."""
+    import numpy as np
+    try:
+        ev=o.evaluated_get(bpy.context.evaluated_depsgraph_get());me=ev.to_mesh()
+        try:
+            n=len(me.vertices)
+            if not n:return None
+            co=np.empty(n*3,dtype=np.float64);me.vertices.foreach_get('co',co);return co.reshape(-1,3)
+        finally:ev.to_mesh_clear()
+    except Exception:return None
+
+
+def _curve_points_of(o):
+    """Read-only: (scene position, selected) of every control point of a curve."""
+    m=o.matrix_world;out=[]
+    for sp in o.data.splines:
+        if sp.type=='BEZIER':out+=[(m@p.co,p.select_control_point) for p in sp.bezier_points]
+        else:out+=[(m@Vector(tuple(p.co)[:3]),p.select) for p in sp.points]
+    return out
+
+
+def _curve_check(spec,active):
+    """Read-only checks of a curve action (actions.py 'curve_*')."""
+    if active.type!='CURVE':return spec['type']=='obj_mesh' and active.type=='MESH' and active.mode=='OBJECT' and any(
+        it[0]==active and _same_place(it,spec['place']) for it in _scene_parts())
+    tol=OBJECT_TOL*float(spec.get('span') or 1.)+1e-4
+    near=lambda a,b:all(abs(float(x)-float(y))<=tol for x,y in zip(a,b))
+    if spec['type']=='curve_added':
+        return active.mode=='OBJECT' and any(it[0]==active and _same_place(it,spec['place']) for it in _scene_parts())
+    if spec['type']=='curve_bevel':
+        return (abs(active.data.bevel_depth-spec['depth'])<=1e-3*max(1.,spec['depth'])+1e-6
+                and active.data.bevel_resolution==spec['resolution'])
+    pts=_curve_points_of(active)
+    if spec['type']=='curve_pick':       # just these control points selected
+        if active.mode!='EDIT':return False
+        sel=[p for p,s in pts if s]
+        return len(sel)==len(spec['at']) and all(any(near(p,w) for p in sel) for w in spec['at'])
+    if spec['type']=='curve_points':     # every control point where it goes
+        want=[q for sp in spec['points'] for q in sp]
+        return len(pts)==len(want) and all(near(p,w) for (p,_),w in zip(pts,want))
+    return False
 
 
 def _is_part(obj,place):
@@ -2386,7 +2449,8 @@ def _object_check(spec):
     """Read-only checks of one Object Mode action (actions.py 'obj_*')."""
     win,_,_=_learner_window()
     active=win.view_layer.objects.active if win else None
-    if active is None or active.type!='MESH' or active.mode!='OBJECT':return False
+    if active is not None and (spec['type'].startswith('curve_') or spec['type']=='obj_mesh'):return _curve_check(spec,active)
+    if active is None or active.type not in ('MESH','CURVE') or active.mode!='OBJECT':return False
     item=next((it for it in _scene_parts() if it[0]==active),None)
     if item is None:return False
     if spec['type']=='obj_added':        # a new plane/cube is the active object
@@ -2795,7 +2859,10 @@ def _model_hole(region):
         if obj is not None:pts=[obj.matrix_world@Vector(c) for c in obj.bound_box]
     else:
         _,target=_selection_guide(turn['first'],turn['last'])
-        if turn.get('action') and target and 'select' in turn.get('needs',()):
+        point=next((it.get('point') for it in turn.get('checklist') or () if not it['done']),None)
+        if turn.get('action') and point:          # a curve's control point to click
+            pts=[m@Vector(point)]
+        elif turn.get('action') and target and 'select' in turn.get('needs',()):
             pts=[m@Vector(v) for lines in target['items'] for line in lines for v in line]
         elif not turn.get('action'):
             g=_ghost(S['lesson'],turn['first'],turn['last'])
@@ -3033,6 +3100,9 @@ def _draw_turn_callouts():
                     try:ty=tools.view2d.view_to_region(0,-off-hh/2,clip=False)[1]+tools.y-region.y
                     except Exception:ty=tools.y-region.y+tools.height-off-hh/2
                     end=Vector((tools.x-region.x+tools.width+2*k,ty));start=Vector((x+4*k,ry))
+        elif anchor=='point' and it.get('point'):        # a curve's control point to click
+            q=location_3d_to_region_2d(region,ctx.space_data.region_3d,Vector(_reference_point(it['point'])))
+            if q is not None:end=Vector((q.x,q.y))
         elif anchor=='model' and hasattr(TEACHER,'lesson_bounds'):
             lo,hi=TEACHER.lesson_bounds
             q=location_3d_to_region_2d(region,ctx.space_data.region_3d,Vector(_reference_point([(lo[0]+hi[0])/2,(lo[1]+hi[1])/2,hi[2]])))

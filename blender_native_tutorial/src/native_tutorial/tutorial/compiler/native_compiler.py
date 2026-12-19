@@ -420,8 +420,16 @@ def _loop_cut_at(obj,bm,args,fraction):
     return bpy.ops.transform.edge_slide(value=factor)
 
 
+def _evaluated_mesh(obj):
+    """(mesh, done): a curve as Blender draws it (its bevel tube), or the mesh itself."""
+    if obj.type!='CURVE':return obj.data,lambda:None
+    ev=obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    return ev.to_mesh(),ev.to_mesh_clear
+
+
 def _capture(obj, target):
     _exit_edit(obj)
+    if obj.type=='CURVE':return _capture_curve(obj,target)
     me=obj.data
     me.calc_loop_triangles()
     # Scene coordinates: in a project lesson parts sit at their assembly
@@ -449,6 +457,107 @@ def _capture(obj, target):
     shown=_shown(obj)
     if shown:frame['shown']=shown
     return frame
+
+
+def _capture_curve(obj,target):
+    """A curve part (2026-12-19): its drawn shape (the line, or the tube once
+    it has a Bevel depth) in scene coordinates, and its control points."""
+    bpy.context.view_layer.update()
+    me,done=_evaluated_mesh(obj)
+    try:
+        me.calc_loop_triangles();m=obj.matrix_world
+        frame={'vertices':[[round(float(c),5) for c in m@v.co] for v in me.vertices],
+               'faces':[list(poly.vertices) for poly in me.polygons],
+               'triangles':[list(t.vertices) for t in me.loop_triangles],
+               'triangle_faces':[int(t.polygon_index) for t in me.loop_triangles],
+               'selected_faces':[],'selected_edges':[],
+               'target':[round(float(c),4) for c in m@Vector(target)] if m!=m.__class__.Identity(4) else [round(float(c),4) for c in target]}
+        used={k for poly in me.polygons for k in poly.edge_keys}
+        wire=[list(e.vertices) for e in me.edges if tuple(sorted(e.vertices)) not in used]
+        if wire:frame['wire_edges']=wire
+    finally:
+        done()
+    frame['curve_points']=_curve_points(obj)
+    return frame
+
+
+def _curve_points(obj):
+    """The curve's control points in scene coordinates, spline by spline."""
+    m=obj.matrix_world;out=[]
+    for sp in obj.data.splines:
+        pts=sp.bezier_points if sp.type=='BEZIER' else sp.points
+        out.append([[round(float(c),5) for c in m@Vector(tuple(p.co)[:3])] for p in pts])
+    return out
+
+
+def _select_curve_points(obj,points):
+    """Edit Mode on the curve with only these control points selected (a
+    click on a Bezier point takes its two handles with it)."""
+    _enter_edit(obj);bpy.ops.curve.select_all(action='DESELECT')
+    for s,i in points:
+        sp=obj.data.splines[s]
+        if sp.type=='BEZIER':
+            p=sp.bezier_points[i];p.select_control_point=p.select_left_handle=p.select_right_handle=True
+        else:sp.points[i].select=True
+
+
+def _curve_step(objects,step):
+    """Curves (2026-12-19): Add a Bezier curve or a Path, move or extrude its
+    control points in Edit Mode, give it a round Bevel depth, convert it to a
+    mesh; all with Blender's own operators."""
+    op=step['operator'];a=step['args']
+    if op=='object.curve_add':
+        if bpy.context.object is not None and bpy.context.object.mode!='OBJECT':bpy.ops.object.mode_set(mode='OBJECT')
+        add=bpy.ops.curve.primitive_bezier_curve_add if a['kind']=='bezier' else bpy.ops.curve.primitive_nurbs_path_add
+        if 'FINISHED' not in add(location=tuple(a['location'])):raise RuntimeError('Could not add the curve')
+        obj=bpy.context.active_object;objects[step['object']]=obj
+        return obj,_held(obj,step)
+    obj=objects[step['object']]
+    if obj.type!='CURVE' and op!='object.convert':raise RuntimeError('Not a curve: '+step['object'])
+    if op=='curve.point_move':
+        frames=[];pts=a['points']
+        for i in range(OBJECT_SAMPLES):
+            if i==0:
+                frames.append(_aim(_capture(obj,obj.location),pts));continue
+            _select_curve_points(obj,pts)
+            if i==1 and a['extrude']:
+                if 'FINISHED' not in bpy.ops.curve.extrude_move(TRANSFORM_OT_translate={'value':(0.,0.,0.)}):
+                    raise RuntimeError('Curve extrude failed')
+                pts=_extruded(obj,a['points'])
+                _select_curve_points(obj,pts)
+            share=1./(OBJECT_SAMPLES-1)
+            r=bpy.ops.transform.translate(value=tuple(float(v)*share for v in a['value']))
+            if 'FINISHED' not in r:raise RuntimeError('Curve move failed')
+            frames.append(_aim(_capture(obj,obj.location),pts))
+        return obj,_held(obj,step,frames)
+    if op=='object.curve_settings':
+        _object_only(obj);before=_capture(obj,obj.location)
+        obj.data.bevel_depth=float(a['bevel_depth']);obj.data.bevel_resolution=int(a['bevel_resolution'])
+        after=_capture(obj,obj.location)
+        return obj,_held(obj,step,[before,after,after])
+    if op=='object.convert':
+        _object_only(obj);before=_capture(obj,obj.location)
+        if 'FINISHED' not in bpy.ops.object.convert(target='MESH'):raise RuntimeError('Convert failed')
+        obj=bpy.context.active_object;objects[step['object']]=obj
+        after=_capture(obj,obj.location)
+        return obj,_held(obj,step,[before,after,after])
+    raise ValueError('Unsupported curve operation '+op)
+
+
+def _aim(frame,points):
+    """The teacher's hand goes to the point being moved."""
+    at=[frame['curve_points'][s][i] for s,i in points]
+    frame['target']=[round(sum(p[k] for p in at)/len(at),4) for k in range(3)]
+    return frame
+
+
+def _extruded(obj,points):
+    """After Extrude at an end point the new end point is the selected one."""
+    out=[]
+    for s,i in points:
+        sp=obj.data.splines[s];pts=sp.bezier_points if sp.type=='BEZIER' else sp.points
+        out.append([s,len(pts)-1 if i>0 else 0])
+    return out
 
 
 def _shown(obj):
@@ -564,11 +673,14 @@ def _placements(objects,parts,given=()):
     Given parts are marked: the learner never builds them."""
     out=[]
     for ident,obj in objects.items():
-        m=obj.matrix_world;pts=[m@v.co for v in obj.data.vertices]
+        me,done=_evaluated_mesh(obj);m=obj.matrix_world;pts=[m@v.co for v in me.vertices];done()
         out.append({'id':ident,'part':parts.get(ident,''),'count':len(pts),**({'given':True} if ident in given else {}),
                     'lo':[round(min(p[i] for p in pts),5) for i in range(3)],
                     'hi':[round(max(p[i] for p in pts),5) for i in range(3)]})
     return out
+
+
+CURVE_OPS=('object.curve_add','curve.point_move','object.curve_settings','object.convert')
 
 
 def _object_step(objects,step):
@@ -609,6 +721,8 @@ def _object_step(objects,step):
         return obj,_held(obj,step)
     elif op.startswith('object.modifier_'):
         return _modifier_step(objects,step)
+    elif op in CURVE_OPS:
+        return _curve_step(objects,step)
     elif op=='object.duplicate':
         return _duplicate(objects,step)
     elif op=='object.join':
@@ -761,7 +875,7 @@ def compile_lesson(spec_path,output_path):
             continue
         if step.get('object'):
             objects.setdefault(step['object'],obj);parts[step['object']]=step.get('part','')
-        if step.get('mode')=='OBJECT':
+        if step.get('mode') in ('OBJECT','EDIT_CURVE'):
             obj,out=_object_step(objects,step)
             parts[step['object']]=step.get('part','')
             out['placements']=_placements(objects,parts,given)     # what the scene holds after it (the turn check)

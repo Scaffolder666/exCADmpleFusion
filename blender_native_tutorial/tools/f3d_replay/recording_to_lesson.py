@@ -349,6 +349,58 @@ def _object_transform(rec, base):
             "select": "none", "mode": "OBJECT", "title": t}
 
 
+CURVE_ADDS = {"curve.primitive_bezier_curve_add": ("bezier", "Bézier"), "curve.primitive_nurbs_path_add": ("path", "Path")}
+
+
+def _curve_step(rec, base, k):
+    """Curves (2026-12-19): Add ▸ Curve ▸ Bézier / Path, a control point moved
+    (G) or extruded (E) in Edit Mode, the Bevel depth that makes the line a
+    round tube, and Convert ▸ Mesh."""
+    op, props = rec["op"], rec.get("props") or {}
+    part = base["part"]
+    if op in CURVE_ADDS:
+        if k:
+            raise Unsupported("a curve added into another part")
+        kind, label = CURVE_ADDS[op]
+        _check_plain({key: v for key, v in props.items() if key != "scale" or v != [1.0, 1.0, 1.0]})
+        return {**base, "operator": "object.curve_add", "select": "none", "mode": "OBJECT",
+                "args": {"kind": kind, "location": [0.0, 0.0, 0.0]},
+                "title": "Add a %s curve (Shift+A) for the %s" % (label, part), "tool": "Add " + label}
+    if op == "curve.settings":
+        if set(props) - {"bevel_depth", "bevel_resolution"} or "bevel_depth" not in props:
+            raise Unsupported("curve settings other than the Bevel depth")
+        was = rec.get("was") or {}
+        return {**base, "operator": "object.curve_settings", "select": "none", "mode": "OBJECT",
+                "args": {"bevel_depth": _r(props["bevel_depth"]),
+                         "bevel_resolution": int(props.get("bevel_resolution", was.get("bevel_resolution", 4)))},
+                "title": "Give the %s a round thickness (Bevel Depth)" % part, "tool": "Bevel Depth"}
+    if op == "object.convert":
+        if props.get("target", "MESH") != "MESH":
+            raise Unsupported("Convert to something other than a mesh")
+        return {**base, "operator": "object.convert", "select": "none", "mode": "OBJECT",
+                "args": {"target": "MESH"}, "title": "Convert the %s to a mesh" % part, "tool": "Convert to Mesh"}
+    if op == "curve.extrude_move":
+        picks = rec.get("picks") or []
+        points = (picks[-1].get("selected") or {}).get("points") if picks else None
+        macros = rec.get("macros") or []
+        mp = (macros[1].get("props") if len(macros) > 1 else {}) or {}
+        _check_plain(mp)
+        if not points or "value" not in mp:
+            raise Unsupported("a curve extrude without its point")
+        return {**base, "operator": "curve.point_move", "select": "none", "mode": "EDIT_CURVE",
+                "args": {"points": [list(p) for p in points], "extrude": True, "value": _r(mp["value"])},
+                "title": "Extrude the end point of the %s (E)" % part, "tool": "Extrude"}
+    if op == "transform.translate" and "value" in props:
+        _check_plain(props)
+        points = (rec.get("before") or {}).get("points")
+        if not points:
+            raise Unsupported("a curve move without a point")
+        return {**base, "operator": "curve.point_move", "select": "none", "mode": "EDIT_CURVE",
+                "args": {"points": [list(p) for p in points], "extrude": False, "value": _r(props["value"])},
+                "title": "Move the %s's point (G)" % part, "tool": "Move"}
+    raise Unsupported("curve " + op)
+
+
 def _object_copy(rec, base, ids):
     """Shift+D / Alt+D on a whole part, moved by the typed value."""
     source = rec.get("source")
@@ -415,6 +467,11 @@ def convert(data, give=(), start=()):
                         raise Unsupported("a modifier on a part that does not start with Add")
                     st = _modifier_step(rec, base, ids, mods)
                     steps += st if isinstance(st, list) else [st] if st is not None else []
+                    prev_edit = False
+                    continue
+                if op in CURVE_ADDS or op in ("curve.settings", "object.convert") or (
+                        rec.get("mode") == "EDIT" and isinstance(rec.get("before"), dict) and "splines" in rec["before"]):
+                    steps.append(_curve_step(rec, base, k))
                     prev_edit = False
                     continue
                 if rec.get("mode") == "OBJECT":
@@ -516,7 +573,7 @@ STAGES = [
 ]
 MAJOR = 0.2          # a part at least this share of the model's size is a big volume
 DETAIL_MODIFIERS = ("BEVEL", "SUBSURF", "WEIGHTED_NORMAL", "TRIANGULATE")
-MASSING_OPS = ("object.primitive_add", "object.transform", "object.transform_apply")
+MASSING_OPS = ("object.primitive_add", "object.curve_add", "object.transform", "object.transform_apply")
 REPEAT_OPS = ("object.modifier_add", "object.modifier_set", "object.modifier_apply", "object.duplicate", "object.join")
 
 
@@ -672,9 +729,9 @@ def write(blend_out, expect_out, give=(), sections=None):
         report[name] = "left out: in the scene before recording, never changed"
     for k, name in enumerate(names):
         obj = objs[name]
-        if name in parts and obj.type == "MESH":
+        if name in parts and obj.type in ("MESH", "CURVE"):
             steps += parts[name]
-            vs, _ = _world_mesh(obj, False)
+            vs, _ = _world_mesh(obj, obj.type == "CURVE")      # a curve as drawn: its tube
             expect[parts[name][0]["object"]] = {"part": name, "count": len(vs),
                                                 "lo": [min(v[i] for v in vs) for i in range(3)],
                                                 "hi": [max(v[i] for v in vs) for i in range(3)],

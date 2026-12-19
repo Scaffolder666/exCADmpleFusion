@@ -122,7 +122,7 @@ def triangles(frame):
 FEATURE_ANGLE=20.   # degrees: smooth runs such as a cylinder's sides draw no lines
 
 
-NEW_PART_OPS=('object.primitive_add','object.part_add','object.duplicate','object.duplicate_linked','object.part_given','object.join')
+NEW_PART_OPS=('object.primitive_add','object.curve_add','object.part_add','object.duplicate','object.duplicate_linked','object.part_given','object.join')
 
 
 def mark_part_switches(lesson):

@@ -86,7 +86,9 @@ def validate_spec(data):
             raise ValueError('Nonempty unique step IDs required')
         identifiers.add(ident)
         operator=step.get('operator')
-        if step.get('mode')=='OBJECT':
+        if step.get('mode') in ('OBJECT','EDIT_CURVE'):
+            if (step.get('mode')=='EDIT_CURVE')!=(step.get('operator') in CURVE_EDIT_OPS):
+                raise ValueError(f'Curve points are moved in Edit Mode only, step {ident}')
             _validate_object_step(step,ident)
             if step['operator']=='object.duplicate_linked' and step['args']['source'] not in identifiers_objects:
                 raise ValueError(f'Copy of a part not built before step {ident}')
@@ -156,7 +158,16 @@ OBJECT_OPS={'object.part_add':{'kind','size','location'},
             # Shift+D / Alt+D on a whole part, moved by a typed value (in the
             # source's own axes when orient is LOCAL); Ctrl+J joins parts into this one.
             'object.duplicate':{'source','linked','value','orient'},
-            'object.join':{'parts'}}
+            'object.join':{'parts'},
+            # Curves (2026-12-19): Add ▸ Curve ▸ Bezier or Path; in Edit Mode
+            # click control points and move them (G) or extrude them (E) by a
+            # typed value; Properties ▸ Object Data ▸ Geometry ▸ Bevel Depth and
+            # Resolution make the line a round tube; Object ▸ Convert ▸ Mesh.
+            'object.curve_add':{'kind','location'},
+            'curve.point_move':{'points','extrude','value'},
+            'object.curve_settings':{'bevel_depth','bevel_resolution'},
+            'object.convert':{'target'}}
+CURVE_EDIT_OPS=('curve.point_move',)
 
 MODIFIER_SETTINGS={
     'MIRROR':{'use_axis','use_bisect_axis','use_bisect_flip_axis','mirror_object','use_clip','use_mirror_merge','merge_threshold'},
@@ -202,6 +213,18 @@ def _validate_modifier(args,ident):
         raise ValueError(f'Invalid modifier settings in step {ident}')
 
 
+def _validate_curve(op,args,ident):
+    ok={'object.curve_add':lambda:args['kind'] in ('bezier','path') and _vector3(args['location']),
+        'curve.point_move':lambda:(isinstance(args['points'],list) and 1<=len(args['points'])<=64
+                                   and all(isinstance(p,list) and len(p)==2 and all(type(x) is int and 0<=x<=10000 for x in p)
+                                           for p in args['points'])
+                                   and type(args['extrude']) is bool and _vector3(args['value'])),
+        'object.curve_settings':lambda:(_finite(args['bevel_depth']) and 0<=args['bevel_depth']<=1000
+                                        and type(args['bevel_resolution']) is int and 0<=args['bevel_resolution']<=32),
+        'object.convert':lambda:args['target']=='MESH'}[op]
+    if not ok():raise ValueError(f'Invalid curve step {ident}')
+
+
 OBJECT_OPTIONAL={'object.transform':{'orient'}}     # G Z Z: the part's own axis
 
 
@@ -219,6 +242,8 @@ def _validate_object_step(step,ident):
                 or not _vector3(args['value']) or args['orient'] not in ('GLOBAL','LOCAL')):
             raise ValueError(f'Invalid copy in step {ident}')
         return
+    if op in ('object.curve_add','curve.point_move','object.curve_settings','object.convert'):
+        _validate_curve(op,args,ident);return
     if op=='object.join':
         if not isinstance(args['parts'],list) or not args['parts'] or not all(isinstance(x,str) and x for x in args['parts']):
             raise ValueError(f'Invalid join in step {ident}')

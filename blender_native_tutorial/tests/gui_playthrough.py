@@ -148,7 +148,51 @@ def learner_mesh_from_frame(obj, frame, project):
 
 
 OBJ_DOABLE = ('mode', 'pick_part', 'add', 'part_place', 'turn_part', 'pick', 'linked', 'move_copy',
-              'obj_translate', 'obj_rotate', 'obj_resize', 'apply', 'mod_add', 'mod_set', 'mod_apply', 'copy_move', 'join')
+              'obj_translate', 'obj_rotate', 'obj_resize', 'apply', 'mod_add', 'mod_set', 'mod_apply', 'copy_move', 'join',
+              'curve_add', 'curve_pick', 'curve_move', 'curve_bevel', 'convert')
+WHOLE_PART = ('OBJECT', 'EDIT_CURVE')       # taught by their own actions (curves: 2026-12-19)
+
+
+def curve_points_now(obj, points, extruded=False):
+    """Edit Mode on the curve with only these control points selected, as a
+    click does (a Bezier point takes its handles)."""
+    if obj.mode != 'EDIT':bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.curve.select_all(action='DESELECT')
+    for s, i in points:
+        sp = obj.data.splines[s];pts = sp.bezier_points if sp.type == 'BEZIER' else sp.points
+        if extruded:i = len(pts)-1 if i > 0 else 0       # after E the new end point is the selected one
+        if sp.type == 'BEZIER':
+            p = pts[i];p.select_control_point = p.select_left_handle = p.select_right_handle = True
+        else:pts[i].select = True
+
+
+def curve_do(nt, step, need, obj):
+    """This learner's curve actions: Add, click the point, G/E typed, Bevel, Convert."""
+    a = step['args']
+    if need == 'curve_add':
+        object_mode()
+        (bpy.ops.curve.primitive_bezier_curve_add if a['kind'] == 'bezier' else bpy.ops.curve.primitive_nurbs_path_add)(location=a['location'])
+    elif need == 'curve_pick':
+        activate(obj);curve_points_now(obj, a['points'])
+    elif need == 'curve_move':
+        activate(obj);curve_points_now(obj, a['points'])
+        if a['extrude']:
+            bpy.ops.curve.extrude_move(TRANSFORM_OT_translate={'value': (0., 0., 0.)})
+            curve_points_now(obj, a['points'], extruded=True)
+        bpy.ops.transform.translate(value=tuple(a['value']))
+        object_mode()
+    elif need == 'curve_bevel':
+        object_mode();activate(obj)
+        obj.data.bevel_depth = a['bevel_depth'];obj.data.bevel_resolution = a['bevel_resolution']
+    elif need == 'convert':
+        object_mode();activate(obj);bpy.ops.object.convert(target='MESH')
+
+
+def curve_part(nt, step):
+    """This learner's curve the step works on: where it was before the step."""
+    i = S_steps(nt).index(step)
+    before = next((p for p in S_steps(nt)[i - 1]['placements'] if p['id'] == step['object']), None) if i else None
+    return (find_part(nt, before) if before else None) or bpy.context.view_layer.objects.active
 
 
 def find_part(nt, place):
@@ -185,6 +229,13 @@ def do_obj(nt, step, need):
     from mathutils import Matrix
     a = step['args'];op = step['operator']
     places = {p['id']: p for p in step.get('placements') or []}
+    if need.startswith('curve_') or need == 'convert':
+        obj = None if need == 'curve_add' else curve_part(nt, step) if need != 'curve_move' else (
+            bpy.context.view_layer.objects.active if bpy.context.view_layer.objects.active.type == 'CURVE' else curve_part(nt, step))
+        curve_do(nt, step, need, obj);bpy.context.view_layer.update();return
+    if need == 'mode' and step.get('mode') == 'EDIT_CURVE':     # Edit Mode on the curve (this part)
+        object_mode();obj = find_part(nt, step['part_switch']) if step.get('part_switch') else curve_part(nt, step)
+        activate(obj);bpy.ops.object.mode_set(mode='EDIT');return
     object_mode()
     if need == 'add' and op == 'object.primitive_add':    # Shift+A > Mesh > kind, with the panel's settings
         getattr(bpy.ops.mesh, 'primitive_%s_add' % a['kind'])(**a['params'], location=a['location'], rotation=a['rotation'])
@@ -260,6 +311,9 @@ def join_target(nt, step):
     return find_part(nt, before)
 
 
+CURVE_STEPS = ('object.curve_add', 'curve.point_move', 'object.curve_settings', 'object.convert')
+
+
 def S_steps(nt):
     return nt.S['lesson']['steps']
 
@@ -281,6 +335,19 @@ def build_object_step(nt, step):
         if obj is not None and step['args'].get('scale') and any(abs(x - 1) > 1e-6 for x in obj.scale):
             activate(obj);do_obj(nt, step, 'apply')
         return
+    if step['operator'] in CURVE_STEPS:
+        op = step['operator']
+        if op == 'object.curve_add' and built(nt, step, mine):return
+        here = find_part(nt, mine)
+        span = max(h-l for l, h in zip(mine['lo'], mine['hi'])) or 1.
+        if op == 'curve.point_move' and here is not None and here.type == 'CURVE' and nt._curve_check(
+                {'type': 'curve_points', 'points': step['frames'][-1]['curve_points'], 'span': span}, here):return
+        if op == 'object.curve_settings' and here is not None and here.type == 'CURVE' and abs(here.data.bevel_depth-step['args']['bevel_depth']) < 1e-6:return
+        if op == 'object.convert' and here is not None and here.type == 'MESH':return
+        needs = {'object.curve_add': ('curve_add',), 'curve.point_move': ('curve_move',),
+                 'object.curve_settings': ('curve_bevel',), 'object.convert': ('convert',)}[step['operator']]
+        for need in needs:do_obj(nt, step, need)
+        bpy.context.view_layer.update();return
     if built(nt, step, mine):return
     if step['operator'] in ('object.part_add', 'object.primitive_add'):
         for need in ('add', 'part_place'):do_obj(nt, step, need)
@@ -366,7 +433,7 @@ def step():
                     # as a learner who did those steps would.
                     acts['synced'] = turn['first'];acts['skipped'] = {k for k in acts['skipped'] if k[0] >= turn['first']}
                     step = S['lesson']['steps'][turn['first']]
-                    if step.get('mode') != 'OBJECT':
+                    if step.get('mode') not in WHOLE_PART:
                         with bpy.context.temp_override(window=win, area=area, region=region):
                             learner_mesh_from_frame(win.view_layer.objects.active, step['frames'][0], S['lesson'].get('project'))
                         log('  learner mesh set to the teacher state before', turn['first'], 'after skipped mouse actions')
@@ -403,7 +470,7 @@ def step():
             need = next((it['key'] for it in turn.get('checklist') or () if not it['done']), turn['needs'][0])
             if turn['ok_at']:
                 acts['done'].update(turn['needs']);return .3
-            if step.get('mode') == 'OBJECT' and acts.get('did_need') != need and need in OBJ_DOABLE:
+            if step.get('mode') in WHOLE_PART and acts.get('did_need') != need and need in OBJ_DOABLE:
                 acts['did'] = time.monotonic();acts['did_need'] = need
                 with bpy.context.temp_override(window=win, area=area, region=region):do_obj(nt, step, need)
                 return .3
@@ -476,9 +543,9 @@ def step():
                         if st.get('part_switch'):       # another part: this learner clicks it first
                             object_mode();hit = find_part(nt, st['part_switch'])
                             if hit is not None:activate(hit)
-                        if st.get('mode') == 'OBJECT':build_object_step(nt, st);continue
+                        if st.get('mode') in WHOLE_PART:build_object_step(nt, st);continue
                         run_start.setdefault(st.get('object'), st)
-                        if k+1 < len(steps) and steps[k+1].get('mode') != 'OBJECT' and steps[k+1].get('object') == st.get('object'):continue
+                        if k+1 < len(steps) and steps[k+1].get('mode') not in WHOLE_PART and steps[k+1].get('object') == st.get('object'):continue
                         first = run_start.pop(st.get('object'))['frames'][0]       # where this part was before its run
                         obj = find_part(nt, {'id': st.get('object'), 'lo': [min(v[i] for v in first['vertices']) for i in range(3)],
                                              'hi': [max(v[i] for v in first['vertices']) for i in range(3)]}) or bpy.context.view_layer.objects.active
