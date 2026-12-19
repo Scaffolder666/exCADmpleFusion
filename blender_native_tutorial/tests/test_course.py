@@ -490,6 +490,33 @@ class RecordedLessonTests(unittest.TestCase):
         self.assertTrue(chs[0]['script'][0]['speech'].startswith('Stage 1 of 5: Layout.'))
         self.assertTrue(all('stage' not in x and 'section' not in x for x in out))
 
+    def test_subassemblies_group_by_group(self):
+        # user decision 2026-12-19: a recorded model is taught one subassembly at a time (like a kit)
+        def st(i, ob, op='object.transform', **kw):
+            return dict({'id': i, 'object': ob, 'part': ob.upper(), 'operator': op, 'mode': 'OBJECT', 'tool': 'T', 'args': {}}, **kw)
+        steps = [st('b1', 'b', 'object.primitive_add'), st('f1', 'f', 'object.primitive_add'),
+                 st('c1', 'c', 'object.primitive_add', args={'settings': {'Mirror Object': {'part': 'b'}}}),
+                 st('b2', 'b', 'object.modifier_set', args={'settings': {'Object': {'part': 'c'}}}),     # Boolean with cutter c
+                 st('r1', 'r', 'object.primitive_add'), st('f2', 'f', 'mesh.bevel')]
+        reply = {'assemblies': [{'title': 'Engine block', 'why': 'The block and its bores.', 'parts': ['B', 'C', 'Ghost']},
+                                {'title': 'Crank train', 'why': '', 'parts': ['R', 'B']}]}
+        names = ['B', 'F', 'C', 'R']
+        asm = RL.normalize_assemblies(reply, names)['assemblies']
+        self.assertEqual([a['parts'] for a in asm], [['B', 'F', 'C'], ['R']])      # F left out: follows B
+        asm = [{'title': 'Engine block', 'why': 'The block and its bores.', 'parts': ['B', 'C']},
+               {'title': 'Crank train', 'why': '', 'parts': ['R']}, {'title': 'Cooling', 'why': '', 'parts': ['F']}]
+        out = RL.assembly_order(steps, asm)
+        self.assertEqual([x['id'] for x in out], ['b1', 'c1', 'b2', 'r1', 'f1', 'f2'])
+        chs = RL.assembly_chapters(out, asm)
+        self.assertEqual([(c['title'], c['step_ids']) for c in chs],
+                         [('Engine block', ['b1', 'c1', 'b2']), ('Crank train', ['r1']), ('Cooling', ['f1', 'f2'])])
+        self.assertEqual(chs[0]['script'][0]['speech'], 'Group 1 of 3: Engine block. The block and its bores.')
+        self.assertTrue(all(c['source'] == 'ai-inferred' for c in chs) and all('group_index' not in x for x in out))
+        parts = RL.assembly_parts(steps, {'b': {'part': 'B', 'lo': [0, 0, 0], 'hi': [2, 1, 1]}})
+        self.assertEqual(parts[0], {'name': 'B', 'steps': 2, 'operations': ['T'], 'uses': ['C'], 'size': [2, 1, 1], 'centre': [1, .5, .5]})
+        for phrase in ('subassembly by subassembly', 'Every part appears exactly once', 'never invent a function', 'Little explanation'):
+            self.assertIn(phrase, RL.ASSEMBLY_PROMPT)
+
     def test_project_card_pictures_build_up_the_whole_model(self):
         src = (Path(__file__).parent.parent / 'src/native_tutorial/tutorial/runtime/blender_adapter.py').read_text()
         body = src[src.index('def _thumb_triangles'):src.index('def _step_thumb')]

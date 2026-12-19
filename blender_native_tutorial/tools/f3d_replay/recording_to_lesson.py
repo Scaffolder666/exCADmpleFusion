@@ -19,7 +19,8 @@ Two passes, so every taught part is proven:
   blender -b --factory-startup --disable-autoexec X.blend --python recording_to_lesson.py -- write X.lesson.json X.expect.json [GIVE,...]
   (compile the lesson with the player's compiler_cli)
   python3 recording_to_lesson.py check X.compiled.json X.expect.json   -> parts whose compiled shape differs
-`run` does all of it and gives the parts that differ: python3 recording_to_lesson.py run X.blend OUT_DIR BLENDER
+`run` does all of it and gives the parts that differ: python3 recording_to_lesson.py run X.blend OUT_DIR BLENDER [--groups]
+--groups (or `assemble X.lesson.json X.expect.json OUT`) teaches a multi-part model one AI subassembly at a time.
 """
 import json
 import re
@@ -609,7 +610,6 @@ def _section_of(steps, sections):
 def design_order(steps, sizes, sections=None):
     """Steps re-ordered into STAGES, each step marked with its stage
     ("stage": index). sizes: object id -> share of the model's size."""
-    import heapq
     mods, own, whole = {}, [], {}
     for st in steps:
         a, ob = st.get("args") or {}, st.get("object")
@@ -632,7 +632,21 @@ def design_order(steps, sizes, sections=None):
             k = 1
         own.append(k)
     n = len(steps)
-    before = [[] for _ in range(n)]
+    before = _before(steps)
+    stage = list(own)
+    for i in range(n):              # every edge points forward in the author's order
+        for j in before[i]:
+            stage[i] = max(stage[i], stage[j])
+    sec = _section_of(steps, sections)
+    out = _topo(steps, before, lambda i: (stage[i], sec.get(steps[i]["part"], 0), i))
+    return [dict(steps[i], stage=stage[i], section=sec.get(steps[i]["part"], 0)) for i in out]
+
+
+def _before(steps):
+    """For each step, the steps that must come first: the part's earlier steps,
+    and around any part it reads (a copy's source, a join's pieces, a modifier's
+    object) the author's order."""
+    before = [[] for _ in steps]
     last, by_part = {}, {}
     for i, st in enumerate(steps):
         ob = st.get("object")
@@ -647,26 +661,28 @@ def design_order(steps, sizes, sections=None):
                     before[i].append(j)
                 elif j > i:
                     before[j].append(i)
-    stage = list(own)
-    for i in range(n):              # every edge points forward in the author's order
-        for j in before[i]:
-            stage[i] = max(stage[i], stage[j])
-    sec = _section_of(steps, sections)
+    return before
+
+
+def _topo(steps, before, key):
+    """Step indices in dependency order, the smallest key first among the ready ones."""
+    import heapq
+    n = len(steps)
     after = [[] for _ in range(n)]
     need = [len(set(b)) for b in before]
     for i in range(n):
         for j in set(before[i]):
             after[j].append(i)
-    heap = [(stage[i], sec.get(steps[i]["part"], 0), i) for i in range(n) if not need[i]]
+    heap = [(key(i), i) for i in range(n) if not need[i]]
     heapq.heapify(heap)
     out = []
     while heap:
-        _, _, i = heapq.heappop(heap)
-        out.append(dict(steps[i], stage=stage[i], section=sec.get(steps[i]["part"], 0)))
+        _, i = heapq.heappop(heap)
+        out.append(i)
         for j in after[i]:
             need[j] -= 1
             if not need[j]:
-                heapq.heappush(heap, (stage[j], sec.get(steps[j]["part"], 0), j))
+                heapq.heappush(heap, (key(j), j))
     if len(out) != n:
         raise ValueError("design order: a cycle between parts")
     return out
@@ -706,6 +722,174 @@ def stage_chapters(steps, sections=None):
                                    "title": title[:120], "caption": "", "speech": speech.strip()[:600],
                                    "confirm": False}]})
     return result
+
+
+# Subassemblies (user decision 2026-12-19, "像拼乐高一样，一个大部分一个大部分的拼"):
+# a recorded multi-part model is taught one big group at a time, like a kit, not
+# one lone part per chapter and not stage by stage across the whole model.
+# The AI only names the groups and orders the parts; every part's steps, their
+# order and every number stay as recorded, and a part that reads another part
+# (a Boolean cutter, a mirror centre, a copy's source) still waits for it.
+# The same prompt is used by the web Studio (api/assemble.js on history-based-studio).
+ASSEMBLY_PROMPT = """You organize a Blender modeling tutorial for a model made of many parts.
+A person builds such a model like a kit: subassembly by subassembly, never one lone part per chapter.
+You get the parts in recorded order: name, size and centre (Blender units, Z up), how many steps,
+which operations, and which other parts each one uses (a Boolean cutter, a mirror centre).
+
+Group the parts into 4 to 8 subassemblies. A subassembly is a group of parts that work together or sit
+together and would be built one after another (e.g. "Crank train": crankshaft, crank webs, connecting
+rods, pistons). Use the part names and positions; a group should not mix parts from opposite ends of
+the model unless the names say they belong together.
+Order the subassemblies the way a person builds: the main body or frame first, then the systems mounted
+on it, small add-ons last. Inside a group, the part the others attach to comes first.
+A part that another part uses must come before that part (same group or an earlier one).
+Every part appears exactly once.
+
+Write in plain words for a Blender novice:
+- "title": a noun phrase of at most 4 words naming the subassembly (e.g. "Crank train", "Cooling system").
+- "why": ONE short sentence, at most 16 words, on what this group is in the whole model. Use only what the
+  names and positions show; never invent a function, material or fabrication detail.
+Little explanation: the parts are taught by their own steps.
+
+Return JSON only: {"assemblies":[{"title":str,"why":str,"parts":[part names]}]}"""
+
+
+def assembly_parts(steps, expect=None):
+    """What the AI sees: each part in recorded order with its size, centre,
+    step count, tools and the parts it uses. Never the steps themselves."""
+    names = {st.get("object"): st["part"] for st in steps}
+    box = {}
+    for v in (expect or {}).values():
+        box[v["part"]] = (v["lo"], v["hi"])
+    out, by = [], {}
+    for st in steps:
+        name = st["part"]
+        p = by.get(name)
+        if p is None:
+            p = by[name] = {"name": name, "steps": 0, "operations": [], "uses": []}
+            out.append(p)
+        p["steps"] += 1
+        tool = st.get("tool") or st["operator"]
+        if tool not in p["operations"] and len(p["operations"]) < 8:
+            p["operations"].append(tool)
+        for ob in _reads(st):
+            u = names.get(ob)
+            if u and u != name and u not in p["uses"]:
+                p["uses"].append(u)
+        vs = (st.get("args") or {}).get("vertices") if st["operator"] == "object.part_given" else None
+        if vs and name not in box:
+            box[name] = ([min(v[i] for v in vs) for i in range(3)], [max(v[i] for v in vs) for i in range(3)])
+    for p in out:
+        if p["name"] in box:
+            lo, hi = box[p["name"]]
+            p["size"] = [round(h - l, 2) for l, h in zip(lo, hi)]
+            p["centre"] = [round((h + l) / 2, 2) for l, h in zip(lo, hi)]
+    return out
+
+
+def normalize_assemblies(reply, names):
+    """Keep only known parts, each once; a part the AI left out joins the group
+    of the part recorded just before it."""
+    seen, out = set(), []
+    for a in (reply or {}).get("assemblies") or []:
+        parts = [p for p in (a.get("parts") or []) if p in names and p not in seen]
+        seen.update(parts)
+        if parts:
+            out.append({"title": str(a.get("title") or "Parts").strip()[:40],
+                        "why": str(a.get("why") or "").strip()[:140], "parts": parts})
+    for i, p in enumerate(names):
+        if p in seen:
+            continue
+        prev = next((q for q in reversed(names[:i]) if q in seen), None)
+        g = next((a for a in out if prev in a["parts"]), out[0] if out else None)
+        if g is None:
+            out.append({"title": "Parts", "why": "", "parts": [p]})
+        else:
+            g["parts"].insert(g["parts"].index(prev) + 1 if prev in g["parts"] else len(g["parts"]), p)
+        seen.add(p)
+    return {"assemblies": out}
+
+
+def ask_assemblies(title, parts, model=None, key=None):
+    """Gemini groups the parts (needs GEMINI_API_KEY)."""
+    import urllib.request
+    model = model or os.environ.get("GEMINI_ASSEMBLE_MODEL") or "gemini-3.8-flash"
+    key = key or os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
+    if not key:
+        raise RuntimeError("AI grouping needs GEMINI_API_KEY")
+    body = {"systemInstruction": {"parts": [{"text": ASSEMBLY_PROMPT}]},
+            "contents": [{"role": "user", "parts": [{"text": json.dumps({"title": title, "parts": parts})}]}],
+            "generationConfig": {"responseMimeType": "application/json", "temperature": .2}}
+    req = urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent" % model,
+                                 data=json.dumps(body).encode(),
+                                 headers={"Content-Type": "application/json", "x-goog-api-key": key})
+    data = json.load(urllib.request.urlopen(req, timeout=120))
+    text = "".join(p.get("text", "") for p in data["candidates"][0]["content"]["parts"])
+    return normalize_assemblies(json.loads(text), [p["name"] for p in parts])
+
+
+def assembly_order(steps, assemblies):
+    """Steps re-ordered group by group, part by part; each step marked with its
+    group ("group_index"). Dependencies win over the groups: a step that must wait
+    for a later part's steps stays in the group where it lands."""
+    rank, group = {}, {}
+    for g, a in enumerate(assemblies):
+        for p in a["parts"]:
+            rank[p], group[p] = len(rank), g
+    last = len(assemblies) - 1
+    order = _topo(steps, _before(steps), lambda i: (rank.get(steps[i]["part"], len(rank)), i))
+    out, g = [], 0
+    for i in order:
+        g = max(g, group.get(steps[i]["part"], last))
+        out.append(dict(steps[i], group_index=g))
+    return out
+
+
+def assembly_chapters(steps, assemblies):
+    """One chapter per subassembly: its title, and one short spoken line (shown
+    as the card's caption, spoken = shown). Pops the "group_index" marks."""
+    from collections import Counter
+    runs = []
+    for st in steps:
+        g = st.pop("group_index")
+        if not runs or runs[-1][0] != g:
+            runs.append((g, []))
+        runs[-1][1].append(st)
+    result = []
+    for n, (g, sts) in enumerate(runs):
+        a = assemblies[g]
+        parts = list(dict.fromkeys(re.sub(r"\.\d{3}$", "", st["part"]) for st in sts))
+        speech = "Group %d of %d: %s. %s" % (n + 1, len(runs), a["title"], a.get("why") or "")
+        tools = Counter(st.get("tool") or st["operator"] for st in sts)
+        result.append({"id": "c%d" % (n + 1), "title": a["title"][:120],
+                       "reasoning": ("%s Parts: %s. Blender: %d operations (%s)." % (
+                           a.get("why") or a["title"] + ".", ", ".join(parts), len(sts),
+                           ", ".join("%d× %s" % (v, t) for t, v in tools.most_common())))[:1800],
+                       "source": "ai-inferred", "step_ids": [st["id"] for st in sts],
+                       "script": [{"step_id": sts[0]["id"], "phase": "TOOL", "target": "overview",
+                                   "title": a["title"][:120], "caption": "", "speech": speech.strip()[:600],
+                                   "confirm": False}]})
+    return result
+
+
+def assemble(lesson_path, expect_path, out_path, assemblies_path=None):
+    """Put a written lesson into AI subassemblies (no Blender needed; compile and
+    check the result like a new lesson). The grouping is saved next to the
+    lesson and reused, so a lesson is grouped once."""
+    lesson = json.load(open(lesson_path))
+    expect = json.load(open(expect_path))["expect"]
+    path = assemblies_path or os.path.splitext(out_path)[0] + ".assemblies.json"
+    if os.path.exists(path):
+        asm = json.load(open(path))
+    else:
+        asm = ask_assemblies(lesson.get("title"), assembly_parts(lesson["steps"], expect))
+        json.dump(asm, open(path, "w"), indent=1)
+    asm = normalize_assemblies(asm, list(dict.fromkeys(st["part"] for st in lesson["steps"])))["assemblies"]
+    lesson["steps"] = steps = assembly_order(lesson["steps"], asm)
+    lesson["decisions"] = assembly_chapters(steps, asm)
+    lesson["assemblies"] = asm
+    json.dump(lesson, open(out_path, "w"), indent=1)
+    return lesson
 
 
 def _listing(names):
@@ -838,7 +1022,7 @@ def check(compiled_path, expect_path):
     return bad
 
 
-def run(blend, out_dir, blender, sections=""):
+def run(blend, out_dir, blender, sections="", groups=False):
     here = os.path.dirname(os.path.abspath(__file__))
     src = os.path.join(here, "..", "..", "src")
     cli = os.path.join(src, "native_tutorial", "tutorial", "compiler", "compiler_cli.py")
@@ -854,6 +1038,8 @@ def run(blend, out_dir, blender, sections=""):
         if "[recording] wrote" not in w.stdout:
             print(w.stdout[-3000:], w.stderr[-3000:])
             raise SystemExit("writing the lesson failed")
+        if groups:      # AI subassemblies, grouped once and reused on the next attempt
+            assemble(stem + ".lesson.json", stem + ".expect.json", stem + ".lesson.json")
         if os.path.exists(stem + ".compiled.json"):
             os.remove(stem + ".compiled.json")      # never check a stale compile
         r = subprocess.run([blender, "-b", "--factory-startup", "--python-exit-code", "1", "--python", cli, "--",
@@ -886,7 +1072,11 @@ if __name__ == "__main__":
     if argv[0] == "write":
         write(argv[1], argv[2], [g for g in (argv[3] if len(argv) > 3 else "").split(",") if g],
               json.load(open(argv[4])) if len(argv) > 4 and argv[4] else None)
+    elif argv[0] == "assemble":        # assemble LESSON EXPECT OUT [ASSEMBLIES]
+        assemble(argv[1], argv[2], argv[3], argv[4] if len(argv) > 4 else None)
     elif argv[0] == "check":
         print(json.dumps(check(argv[1], argv[2]), indent=1))
     elif argv[0] == "run":
-        run(argv[1], argv[2], argv[3], argv[4] if len(argv) > 4 else "")
+        flags = [a for a in argv[4:] if a.startswith("--")]
+        rest = [a for a in argv[4:] if not a.startswith("--")]
+        run(argv[1], argv[2], argv[3], rest[0] if rest else "", "--groups" in flags)
