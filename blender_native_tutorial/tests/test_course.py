@@ -311,7 +311,8 @@ class RecordedLessonTests(unittest.TestCase):
         schema.validate_spec(spec)
 
     def test_camera_frames_the_curve_being_drawn(self):
-        # User request 2026-12-19: zoom in on the curve while it is drawn, once per curve.
+        # User requests 2026-12-19: zoom in on the curve while it is drawn (one
+        # framing), then follow it through each scale/move ("继续跟着").
         from native_tutorial.tutorial.runtime import camera
         f = lambda *vs: {'vertices': [list(v) for v in vs]}
         steps = [{'operator': 'object.primitive_add', 'object': 'p1', 'frames': [f((-3, -3, -3), (3, 3, 3))]},
@@ -320,7 +321,11 @@ class RecordedLessonTests(unittest.TestCase):
                  {'operator': 'object.curve_settings', 'object': 'p2', 'frames': [f((-1, 0, 0), (1, .5, .3))]},
                  {'operator': 'object.transform', 'object': 'p2', 'frames': [f((-5, 0, 0), (-3, .5, .3))]}]
         self.assertIsNone(camera.curve_target(steps, 0))
-        self.assertIsNone(camera.curve_target(steps, 4))          # moved into place: the chapter view again
+        moved = camera.curve_target(steps, 4)                      # moved into place: the view follows it
+        self.assertNotEqual(moved[0], camera.curve_target(steps, 3)[0])
+        self.assertAlmostEqual(moved[1][0], -4)                    # close on where it lands
+        self.assertLess(moved[2], 4.5)                             # sized by the curve, not the trip
+        self.assertIsNone(camera.curve_target(steps + [{'operator': 'object.transform', 'object': 'p1'}], 5))
         keys = {camera.curve_target(steps, i)[0] for i in (1, 2, 3)}
         self.assertEqual(len(keys), 1)                             # one framing for the whole curve
         _, center, distance = camera.curve_target(steps, 2)
