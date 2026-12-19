@@ -101,7 +101,7 @@ class OpeningGeometryTests(unittest.TestCase):
         ns={'attention':type('A',(),{'presented_beat':staticmethod(presented)}),
             'teacher':type('T',(),{'tool_after_select':staticmethod(late)}),
             'S':{'lesson':{'steps':[{'operator':'transform.resize','select':'all_faces'}]}},
-            '_holds_active':lambda:True,'_gesture_phase':lambda pos:('TOOLPICK',1.),
+            '_holds_active':lambda index=None:True,'_gesture_phase':lambda pos:('TOOLPICK',1.),
             '_action_applies':lambda step,a:True}
         exec(compile(ast.Module(body=nodes,type_ignores=[]),'<stage_beat>','exec'),ns)
         step=ns['S']['lesson']['steps'][0]
@@ -109,7 +109,7 @@ class OpeningGeometryTests(unittest.TestCase):
         self.assertIsNone(ns['_stage_beat'](pos('TOOL'),None,True))          # not before the selection
         self.assertIsNone(ns['_stage_beat'](pos('SELECT'),None,True))        # holds: the tool hold carries it
         self.assertEqual(ns['_tool_card_more'](step,0),'Scale sets the footprint. Check stability.')
-        ns['_holds_active']=lambda:False
+        ns['_holds_active']=lambda index=None:False
         self.assertTrue(ns['_stage_beat'](pos('SELECT'),None,True)['generated_tool_cue'])   # at the hand's tool pick
         ns['_gesture_phase']=lambda pos:('SELECT',.5)
         self.assertIsNone(ns['_stage_beat'](pos('SELECT'),None,True))        # not while the teacher still selects
@@ -117,7 +117,7 @@ class OpeningGeometryTests(unittest.TestCase):
         hover={'operator':'mesh.loopcut_slide','select':None}
         ns['S']['lesson']['steps'].append(hover)
         self.assertTrue(ns['_stage_beat']({'step':hover,'stage':'TOOL','index':1},None,True)['generated_tool_cue'])   # no holds: card stays
-        ns['_holds_active']=lambda:True
+        ns['_holds_active']=lambda index=None:True
         self.assertIsNone(ns['_stage_beat']({'step':hover,'stage':'TOOL','index':1},None,True))   # holds: one spoken card
         self.assertEqual(ns['_tool_card_more'](hover,1),'Scale sets the footprint. Check stability.')
         scripted={'target':'tool','title':'Authored'}

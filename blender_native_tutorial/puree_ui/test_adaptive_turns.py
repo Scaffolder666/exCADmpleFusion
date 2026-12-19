@@ -22,6 +22,25 @@ class AdaptRuleTests(unittest.TestCase):
         self.assertEqual(lv,'ACTION')
         self.assertEqual(nxt(lv,st,PASS),('PAIR',0))
         self.assertEqual(nxt('PAIR',2,PASS),('STEP',0))
+    def test_new_kind_of_action_is_its_own_turn(self):
+        # User decision 2026-12-19: the first Edit Mode or Loop Cut is always held.
+        k=A['step_kinds']
+        self.assertEqual(k({'operator':'object.transform','args':{'transform':'resize'},'mode':'OBJECT'}),{'transform.resize'})
+        self.assertEqual(k({'operator':'transform.resize','mode':'EDIT_MESH'}),{'transform.resize','mode:EDIT_MESH'})
+        self.assertEqual(k({'operator':'object.modifier_add','args':{'type':'MIRROR'},'mode':'OBJECT'}),{'object.modifier_add:MIRROR'})
+        steps=[{'operator':'object.transform','args':{'transform':'resize'},'mode':'OBJECT'}]*3+[{'operator':'mesh.loopcut_slide','mode':'EDIT_MESH'},
+               {'operator':'object.transform','args':{'transform':'resize'},'mode':'OBJECT'},{'operator':'mesh.loopcut_slide','mode':'EDIT_MESH','given':True}]
+        new=A['new_kind_steps'](steps,0,5,{'transform.resize'},lambda s:s.get('given'))
+        self.assertEqual(new,[3])
+        sp=A['split_at_new']
+        self.assertEqual([sp(0,5,new,i) for i in (0,2,3,4,5)],[(0,2),(0,2),(3,3),(4,5),(4,5)])
+        self.assertEqual(sp(0,5,[],2),(0,5))
+        self.assertEqual(A['new_kind_steps'](steps,0,5,{'transform.resize','mesh.loopcut_slide','mode:EDIT_MESH'}),[])
+    def test_player_uses_step_level_for_holds_and_turns(self):
+        src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
+        self.assertIn("first,last=adapt.split_at_new(first,last,_new_steps(first,last),index)",src)
+        self.assertIn("level=_level_at(pos['index'])",src)
+        self.assertIn("known.update(adapt.step_kinds(st))",src)
     def test_asking_for_more_goes_one_level_finer(self):
         self.assertEqual(A['finer']('CHAPTER'),'FEATURE');self.assertEqual(A['finer']('STEP'),'PAIR')
         self.assertEqual(A['finer']('PAIR'),'ACTION');self.assertEqual(A['finer']('ACTION'),'ACTION')
@@ -56,7 +75,8 @@ class PlayerWiringTests(unittest.TestCase):
         src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
         self.fns={n.name:ast.unparse(n) for n in ast.parse(src).body if isinstance(n,ast.FunctionDef)}
     def test_turn_size_comes_from_adapt_not_a_setting(self):
-        self.assertIn('_practice_level()',self.fns['_maybe_start_turn'])
+        self.assertIn('_level_at(index)',self.fns['_maybe_start_turn'])     # the learner's level, per step (2026-12-19)
+        self.assertIn('_practice_level()',self.fns['_level_at'])
         self.assertIn("adapt.next_level",self.fns['_end_turn'])
     def test_turn_ends_record_outcomes(self):
         self.assertIn("_end_turn('pass'",self.fns['_turn_tick'])

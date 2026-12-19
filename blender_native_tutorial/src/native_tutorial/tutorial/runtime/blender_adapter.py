@@ -215,7 +215,7 @@ def _tick():
                 if TEACHER.focus_pending():TEACHER.gesture_since=time.monotonic()
                 if _step_intro(pos,time.monotonic()):
                     _redraw();return .035
-                if (not _free() and _practice_level() in adapt.FINE_LEVELS and pos['stage']!='WHY'
+                if (not _free() and _level_at(pos['index']) in adapt.FINE_LEVELS and pos['stage']!='WHY'
                         and _learner_ahead(pos['index'],time.monotonic())):
                     _redraw();return .035
                 if _maybe_action_hold(pos,time.monotonic()):
@@ -289,7 +289,7 @@ def _stage_beat(pos,scripted,first_use):
     (once the teacher's hand moves to the tool)."""
     step=pos['step']
     beat=attention.presented_beat(step,pos['stage'],scripted,first_use)
-    holds=_holds_active() and _action_applies(step,'tool')
+    holds=_holds_active(pos['index']) and _action_applies(step,'tool')
     if beat and beat.get('generated_tool_cue') and (holds or teacher.tool_after_select(step)):return None
     if (beat is None and not holds and teacher.tool_after_select(step) and pos['stage']=='SELECT'
             and not scripted and _gesture_phase(pos)[0]=='TOOLPICK'):
@@ -297,8 +297,8 @@ def _stage_beat(pos,scripted,first_use):
     return beat
 
 
-def _holds_active():
-    return not _free() and _practice_level() in adapt.FINE_LEVELS
+def _holds_active(index=None):
+    return not _free() and _level_at(index) in adapt.FINE_LEVELS
 
 
 def _tool_card_more(step,index):
@@ -1282,8 +1282,10 @@ def _maybe_start_turn(index,now):
     """Called after the clock advanced from step `index`: stop at the end of
     the demonstrated turn unless the learner already finished or skipped it."""
     if _free():return     # Watch mode: the teacher never holds for a turn
-    level=_practice_level()
+    level=_level_at(index)
     first,last=engine.turn_bounds(S['lesson'],index,adapt.turn_level(level))
+    if level not in adapt.FINE_LEVELS:   # a new kind of action is a turn of its own (2026-12-19)
+        first,last=adapt.split_at_new(first,last,_new_steps(first,last),index)
     end=engine.turn_end(S['lesson'],last)
     if index!=last or S['elapsed']<end-1e-6 or S.get('turn_passed')==last:return
     if all(engine.is_given(st) for st in S['lesson']['steps'][first:last+1]):
@@ -1352,7 +1354,7 @@ def _op_points(pos):
 def _stop_at_op_point(old,new):
     """Never step over an operation action's hold point in one tick (a short
     step at high speed would skip the teacher showing it)."""
-    if _free() or _practice_level() not in adapt.FINE_LEVELS:return new
+    if _free() or _level_at(old['index']) not in adapt.FINE_LEVELS:return new
     subs=_subs(old['step'])
     if not subs:return new
     held=S.get('held_points') or set();d=float(old['step'].get('duration',10));n=len(subs)
@@ -1794,7 +1796,7 @@ def _maybe_action_hold(pos,now,late=False):
     Tab and the select mode are held mid-gesture; the tool and the selection
     only after the stage's explanation has been spoken and shown in full."""
     if _free() or S.get('overview_active') or S.get('turn'):return False
-    level=_practice_level()
+    level=_level_at(pos['index'])
     if level not in adapt.FINE_LEVELS:return False
     held=S.setdefault('held_points',set())
     groups=op_actions.pair_groups(_subs(pos['step']))
@@ -1888,6 +1890,21 @@ def _practice_level():
     return _practice()['level']
 
 
+def _new_steps(first,last):
+    """Steps in first..last asking for a kind of action the learner has not done by hand yet."""
+    st=S['lesson']['steps'];first=max(0,first);last=min(last,len(st)-1)
+    if last<first:return []
+    return adapt.new_kind_steps(st,first,last,_practice().setdefault('known',set()),engine.is_given)
+
+
+def _level_at(index):
+    """The turn size at step `index`: the learner's level, but one UI action at
+    a time for a step with a new kind of action (user decision 2026-12-19)."""
+    level=_practice_level()
+    if level in adapt.FINE_LEVELS or index is None or _free() or not S.get('lesson'):return level
+    return adapt.START_LEVEL if _new_steps(index,index) else level
+
+
 def _concise():
     """Two lengths of explanation (user-approved 2026-12-06): concise only
     once the learner builds whole decisions per turn; detailed in one-step and
@@ -1920,6 +1937,9 @@ def _end_turn(result,now):
     old=pr['level']
     pr['level'],pr['streak']=adapt.next_level(old,pr['streak'],outcome)
     pr['done']=turn['last'];pr['stats']=None
+    if result in ('pass','partial'):   # done by hand: no longer a new kind of action
+        known=pr.setdefault('known',set())
+        for st in S['lesson']['steps'][turn['first']:turn['last']+1]:known.update(adapt.step_kinds(st))
     if adapt.demoted(old,pr['level']):S['callouts_hidden']=False   # guides come back when it gets hard
     _log_turn(dict(outcome,first=turn['first'],last=turn['last'],level=turn.get('level',old),next_level=pr['level']))
 

@@ -103,3 +103,38 @@ def help_shown(level, seconds, state, wrong_seconds):
             'checklist':seconds>=CHECKLIST_DELAY[lv] or wrong,
             'replay':state=='missing' and seconds>=REPLAY_HINT_SECONDS,
             'why':wrong}
+
+
+# --- A new kind of action is always held (user decision 2026-12-19) ----------
+# However large turns have grown, a step that asks for something the learner
+# has not yet done by hand (the first Edit Mode, the first Loop Cut, the first
+# Mirror modifier ...) is its own turn, taught one UI action at a time. The
+# larger turn stops just before it and goes on after it.
+
+def step_kinds(step):
+    """What a step asks the learner to do, as kinds: its tool (Move, Scale and
+    Rotate alike in Object and Edit Mode), the modifier it adds, and Edit Mode."""
+    op=step.get('operator') or '';args=step.get('args') or {}
+    if op=='object.transform':op='transform.'+{'translate':'translate','resize':'resize','rotate':'rotate'}.get(args.get('transform'),str(args.get('transform')))
+    elif op=='object.modifier_add':op+=':'+str(args.get('type'))
+    kinds={op} if op else set()
+    mode=step.get('mode')
+    if mode and mode!='OBJECT':kinds.add('mode:'+mode)
+    return kinds
+
+
+def new_kind_steps(steps,first,last,known,given=lambda s:False):
+    """Indexes in first..last whose kinds are not all in `known` (given parts skipped)."""
+    return [i for i in range(first,last+1) if not given(steps[i]) and step_kinds(steps[i])-set(known)]
+
+
+def split_at_new(first,last,new,index):
+    """The part of turn first..last that holds `index`, when each step in
+    `new` is a turn of its own: (first, last)."""
+    a=first
+    for k in sorted(new):
+        if k<first or k>last:continue
+        if index<k:return a,k-1
+        if index==k:return k,k
+        a=k+1
+    return a,last

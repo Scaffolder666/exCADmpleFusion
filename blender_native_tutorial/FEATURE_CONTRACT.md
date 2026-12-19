@@ -1541,3 +1541,22 @@ Regression tests run / outcomes:
 Desktop checks remaining: a real person playing 2.3 and 7.2.
 
 Known limitations: whether a learner at a large turn size should still get a hold the first time a new kind of action appears (Edit Mode, Loop Cut) is a user decision, not changed here. The 7.2 lesson's compiled file is 34.5 MB (limit 50 MB); 64-sided domes made 62.6 MB.
+
+## Change report: A new kind of action is always held (2026-12-19)
+
+Request (user): asked "should a new kind of action (Edit Mode, Loop Cut) always get a hands-on hold, whatever the turn size?", the user answered "要" (yes); further advanced rules later.
+
+Target feature IDs:
+- F17 adaptive turn size (`runtime/adapt.py`: `step_kinds`, `new_kind_steps`, `split_at_new`; `runtime/blender_adapter.py`: `_level_at`, `_new_steps`). A step's kinds are its tool (Move, Scale and Rotate count the same in Object and Edit Mode), the modifier type it adds, and Edit Mode. When the learner has grown past PAIR, a step with a kind they have not yet done by hand is a turn of its own at ACTION level (one UI action at a time, with its holds); the larger turn stops just before it and continues after it. The learner's level and streak are not changed by this. A kind becomes known when a turn containing it ends with a pass (or partial); a skip leaves it new. Known kinds are kept for the open lesson only (the level also restarts per lesson). Given parts are never held.
+
+Protected neighboring features: learner autonomy unchanged (only playback state is read and written); the turn-size rules in `next_level`, the help delays and the concise/detailed choice are unchanged; Watch-free behavior, cards and voice unchanged. The generation prompt has no turn-size rule, so `step_worker.py` is unchanged.
+
+Behavior changes approved by user: the answer above.
+
+Regression tests run / outcomes:
+- `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py`: 335 passed, 9 skipped, 0 failed. New `test_new_kind_of_action_is_its_own_turn` and `test_player_uses_step_level_for_holds_and_turns`; `test_turn_size_comes_from_adapt_not_a_setting` now checks `_level_at`; the stage-beat test stubs `_holds_active(index)`.
+- GUI playthroughs (installed player, Xvfb): 2.3 PASS (21 turns, 856 s), 7.2 PASS (25 turns, 922 s). Both failed before on "an Edit Mode hold was shown"; now the first Loop Cut / Edit Mode step is held action by action (Tab, Loop Cut tool, drag) while the learner's level is CHAPTER.
+
+Desktop checks remaining: a real person reaching a first Edit Mode step at a large turn size.
+
+Known limitations: known kinds are not kept across lessons. A first Move in Object Mode after Edit Mode Moves is not new (same kind).
