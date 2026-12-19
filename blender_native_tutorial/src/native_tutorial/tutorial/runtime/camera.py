@@ -97,3 +97,24 @@ def ease(t):
 
 def may_refocus(now,last_learner_input):
     return last_learner_input is None or now-last_learner_input>=LEARNER_GRACE
+
+
+CURVE_BUILD=('object.curve_add','curve.point_move','object.curve_settings')
+
+
+def curve_target(steps,index):
+    """A curve being drawn (user request 2026-12-19, "镜头对准正在画的曲线"):
+    (key, center, distance) framing the curve close up while its points are
+    placed and its thickness set, before it is moved into place; else None."""
+    step=steps[index] if 0<=index<len(steps) else None
+    if not step or step.get('operator') not in CURVE_BUILD:return None
+    ob=step.get('object');start=index
+    while start>0 and steps[start].get('operator')!='object.curve_add' and steps[start-1].get('object')==ob \
+            and steps[start-1].get('operator') in CURVE_BUILD:start-=1
+    end=index
+    while end+1<len(steps) and steps[end+1].get('object')==ob and steps[end+1].get('operator') in CURVE_BUILD[1:]:end+=1
+    points=[v for st in steps[start:end+1] for f in st.get('frames') or () for v in f.get('vertices') or ()]
+    found=sphere(points)
+    if found is None:return None
+    center,radius=found
+    return ('curve',ob,start),center,max(.3,radius*3.)

@@ -1496,3 +1496,26 @@ Regression tests run / outcomes:
 - Full GUI playthrough of the re-ordered V8 (`tests/gui_playthrough.py`, harness picks the part as asked): earlier run failed at step 88 (edit on the wrong part); with this change and three harness fixes (a fresh copy on its source counts as a second part; a typed rotation follows the viewport's sign; join pieces are found where they were before the join) it PASSED all 396 steps: 34 turns, 0 stops, 1970 cues, 3014 s.
 
 Known limitations: the part is named by its object name (e.g. "Bores"), which is only as clear as the author's naming.
+
+## Change report: Curve parts taught; the camera follows the curve being drawn (2026-12-19)
+
+Request (user): "Teach the curves" (curves in recorded lessons were given, not taught), then "把曲线放大一点，镜头对准正在画的曲线" (make the curve bigger and aim the camera at the curve being drawn).
+
+Target feature IDs:
+- F04/F05 lesson data (`schema.py`, `timeline.py`, `compiler/native_compiler.py`, `tools/f3d_replay/recording_to_lesson.py`): four new steps, `object.curve_add`, `curve.point_move` (EDIT_CURVE mode; extrude or move control points), `object.curve_settings` (Bevel depth/resolution) and `object.convert` (to mesh). Frames are the evaluated curve plus its control points.
+- F17 actions (`modules/modeling_action/actions.py`, `runtime/blender_adapter.py`, `runtime/teacher.py`): Add ▸ Curve, Edit Mode, click the point (arrow on it), E/G with typed values, Curve tab ▸ Bevel, Object ▸ Convert ▸ Mesh; each is checked against the learner's curve.
+- F14 camera (`runtime/camera.py` `curve_target`, `runtime/blender_adapter.py` `_request_curve_focus`): while steps build one curve, the view moves once to a close-up of that curve. View only (RegionView3D), only when the learner has been idle (`may_refocus`), once per curve.
+- F07 drawing (`_draw_curve`): the teacher's curve is drawn as a thick line over the solids, with its control points as dots in Edit Mode, so a thin wire inside a solid part stays visible.
+
+Protected neighboring features: learner autonomy unchanged (the camera change is view only; the player never adds, selects or edits curves); card look unchanged; the chapter-start refocus rule is unchanged for non-curve steps.
+
+Behavior changes approved by user: the two requests above (2026-12-19).
+
+Regression tests run / outcomes:
+- `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py`: 331 passed, 9 skipped, 0 failed (new `test_curves_are_taught`, `test_camera_frames_the_curve_being_drawn`).
+- Recorded V8 with curves (411 steps) compiled and checked: every part's final shape matches, curves included (`differs {}`).
+- Installed player under Xvfb at ACTION level: step 347 (SparkWire) shows the close-up, the thick magenta curve, the pick arrow on the end point and the "Extrude (E) ▸ type Y 500 mm ▸ Enter" hold.
+
+Desktop checks remaining: the full GUI playthrough of the 411-step curve lesson was started before the camera/drawing change and is still running.
+
+Known limitations: the close-up radius is three times the curve's size (at least 0.3 units); the website's .blend upload needs a Cloud Run redeploy for curves.

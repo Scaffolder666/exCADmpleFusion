@@ -310,6 +310,23 @@ class RecordedLessonTests(unittest.TestCase):
         spec = {'format': schema.FORMAT, 'base': {'kind': 'empty'}, 'steps': st}
         schema.validate_spec(spec)
 
+    def test_camera_frames_the_curve_being_drawn(self):
+        # User request 2026-12-19: zoom in on the curve while it is drawn, once per curve.
+        from native_tutorial.tutorial.runtime import camera
+        f = lambda *vs: {'vertices': [list(v) for v in vs]}
+        steps = [{'operator': 'object.primitive_add', 'object': 'p1', 'frames': [f((-3, -3, -3), (3, 3, 3))]},
+                 {'operator': 'object.curve_add', 'object': 'p2', 'frames': [f((-1, 0, 0), (1, 0, 0))]},
+                 {'operator': 'curve.point_move', 'object': 'p2', 'frames': [f((-1, 0, 0), (1, .5, .3))]},
+                 {'operator': 'object.curve_settings', 'object': 'p2', 'frames': [f((-1, 0, 0), (1, .5, .3))]},
+                 {'operator': 'object.transform', 'object': 'p2', 'frames': [f((-5, 0, 0), (-3, .5, .3))]}]
+        self.assertIsNone(camera.curve_target(steps, 0))
+        self.assertIsNone(camera.curve_target(steps, 4))          # moved into place: the chapter view again
+        keys = {camera.curve_target(steps, i)[0] for i in (1, 2, 3)}
+        self.assertEqual(len(keys), 1)                             # one framing for the whole curve
+        _, center, distance = camera.curve_target(steps, 2)
+        self.assertAlmostEqual(center[0], 0)
+        self.assertLess(distance, 4.5)                             # close: about 3x the curve's size, not the engine's
+
     def test_modifier_turns_are_checked_on_the_part(self):
         # 'mod_on' / 'mod_applied' read the learner's modifier stack, not a mesh selection
         src = (ROOT / 'src/native_tutorial/tutorial/runtime/blender_adapter.py').read_text()

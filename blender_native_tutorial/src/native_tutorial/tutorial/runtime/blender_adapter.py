@@ -323,7 +323,8 @@ def _request_teacher_focus(pos,decision,beat):
     elif (beat and beat.get('confirm') and beat.get('target') in ('geometry','result')
           and TOUR.would_wait(teaching.cue_key(decision,beat),decision['id'])):
         key=('cue',teaching.cue_key(decision,beat));kind='detail'
-    else:return
+    else:
+        _request_curve_focus(pos);return
     if key==TEACHER.focus_key:return
     found=TEACHER.target(S['window_id'],S['area_id'])
     if not found:return
@@ -336,6 +337,17 @@ def _request_teacher_focus(pos,decision,beat):
         model=frame['vertices']
     target=camera.focus_target(model,camera.selection_points(frame),kind,tuple(TEACHER.offset))
     if target:TEACHER.request_focus(key,target[0],target[1],camera.selection_normal(frame),found[1])
+
+
+def _request_curve_focus(pos):
+    """Frame the curve being drawn, close up, once per curve (user request
+    2026-12-19); view only, never while the learner is working."""
+    found=camera.curve_target(S['lesson']['steps'],pos['index'])
+    if found is None or found[0]==TEACHER.focus_key:return
+    area=TEACHER.target(S['window_id'],S['area_id'])
+    if not area:return
+    key,center,distance=found
+    TEACHER.request_focus(key,tuple(c+o for c,o in zip(center,TEACHER.offset)),distance,None,area[1])
 
 
 def _teacher_view(area):
@@ -3273,7 +3285,9 @@ def _draw_3d():
             gpu.state.depth_mask_set(False)
             project=bool(S['lesson'].get('project'))
             _draw_shaded(mesh,TEACHER_NOW if project else TEACHER_SOLID,theme['light'],_trace_alpha())  # keep the teacher's model visible
-            if project:_draw_references(p,theme)
+            if project:
+                _draw_references(p,theme)
+                _draw_curve(frame,edit)
             else:
                 for given in _given_meshes(p):_draw_shaded(given,TEACHER_SOLID,theme['light'],_trace_alpha())
             if S.get('overview_active') and S.get('orientation_triangles'):
@@ -3305,6 +3319,28 @@ def _draw_3d():
         try:_draw_ghost(p)
         except (AttributeError,ReferenceError,RuntimeError,IndexError,KeyError) as exc:S['status']='Target overlay: '+str(exc)
         return
+def _draw_curve(frame,edit):
+    """A curve being drawn (user request 2026-12-19): the line thick and
+    bright, its control points as dots, seen even inside the learner's solid
+    parts (a curve is often started at the centre, inside the block)."""
+    wires=frame.get('wire_edges') or ()
+    points=[q for sp in frame.get('curve_points') or () for q in sp]
+    if not wires and not points:return
+    vs=frame['vertices']
+    gpu.state.depth_test_set('NONE')
+    try:
+        gpu.state.line_width_set(4*_dpi())
+        _batch('LINES',[vs[i] for a,b in wires if a<len(vs) and b<len(vs) for i in (a,b)],TEACHER_NOW+(1.,))
+        gpu.state.line_width_set(1)
+        if edit and points:
+            gpu.state.point_size_set(10*_dpi())
+            _batch('POINTS',points,(1.,1.,1.,1.))
+            gpu.state.point_size_set(6*_dpi())
+            _batch('POINTS',points,(.1,.1,.1,1.))
+            gpu.state.point_size_set(1)
+    finally:gpu.state.depth_test_set('LESS_EQUAL')
+
+
 _MESH_CACHE={}
 _GIVEN_CACHE={}
 
