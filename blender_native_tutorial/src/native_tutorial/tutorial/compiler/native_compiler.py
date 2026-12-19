@@ -371,7 +371,7 @@ def _loop_cut(args,fraction):
     for f in bm.faces:f.select_set(False)
     for e in bm.edges:e.select_set(False)
     for v in bm.verts:v.select_set(v.index>=old)       # the new loop, selected as after Ctrl+R
-    bm.select_flush_mode();bmesh.update_edit_mesh(obj.data)
+    bm.select_flush(True);bmesh.update_edit_mesh(obj.data)   # its edges too (Edge mode would drop bare points)
     value=[0.,0.,0.];value[axis]=float(args['factor'])*half*fraction
     return bpy.ops.transform.translate(value=tuple(value),orient_type='GLOBAL')
 
@@ -414,7 +414,7 @@ def _loop_cut_at(obj,bm,args,fraction):
     for f in bm.faces:f.select_set(False)
     for e in bm.edges:e.select_set(False)
     for v in bm.verts:v.select_set(v.index>=old)       # the new loop, selected as after Ctrl+R
-    bm.select_flush_mode();bmesh.update_edit_mesh(obj.data)
+    bm.select_flush(True);bmesh.update_edit_mesh(obj.data)   # its edges too (Edge mode would drop bare points)
     factor=float(args['factor'])*fraction
     if abs(factor)<1e-6 or int(args.get('number_cuts',1))!=1:return {'FINISHED'}
     return bpy.ops.transform.edge_slide(value=factor)

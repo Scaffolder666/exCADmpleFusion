@@ -141,8 +141,10 @@ def learner_mesh_from_frame(obj, frame, project):
     if project:verts = [tuple(obj.matrix_world.inverted() @ Vector(v)) for v in verts]
     mesh = bpy.data.meshes.new('learner synced');mesh.from_pydata(verts, frame.get('wire_edges') or [], frame['faces']);mesh.update()
     chosen = {i for f in frame.get('selected_faces') or [] for i in frame['faces'][f]}
+    lines = {tuple(sorted(e)) for e in frame.get('selected_edges') or []}    # e.g. the new loop after Ctrl+R
+    chosen |= {i for e in lines for i in e}
     for v in mesh.vertices:v.select = v.index in chosen
-    for e in mesh.edges:e.select = all(i in chosen for i in e.vertices)
+    for e in mesh.edges:e.select = all(i in chosen for i in e.vertices) and (tuple(sorted(e.vertices)) in lines or bool(frame.get('selected_faces')))
     for f in mesh.polygons:f.select = all(i in chosen for i in f.vertices)
     obj.data = mesh;bpy.ops.object.mode_set(mode='EDIT')
 
@@ -207,10 +209,13 @@ def find_part(nt, place):
 
 def built(nt, step, mine):
     """This part is already in place: as many objects sit there as parts
-    should (a fresh copy sits on its source until it is moved)."""
-    have = sum(1 for it in nt._scene_parts() if nt._same_place(it, mine))
-    want = sum(1 for p in step['placements'] if all(abs(a - b) < 1e-6 for a, b in zip(p['lo'] + p['hi'], mine['lo'] + mine['hi'])))
-    return have >= want
+    should (a fresh copy sits on its source until it is moved). Matched one
+    to one, as the player's own check does: a 246 mm plate is not also a
+    260 mm cube that is still 2 mm thick (CSWA 7.2, 2026-12-19)."""
+    wanted = [p for p in step['placements'] if not p.get('given')]
+    missing = nt._match_places(wanted, nt._scene_parts())
+    same = lambda p: all(abs(a - b) < 1e-6 for a, b in zip(p['lo'] + p['hi'], mine['lo'] + mine['hi']))
+    return not any(same(p) for p in missing)
 
 
 def object_mode():
@@ -258,6 +263,12 @@ def do_obj(nt, step, need):
         elif need == 'mod_apply':
             bpy.ops.object.modifier_apply(modifier=a['name'])
         else:
+            if a['name'] not in bpy.context.active_object.modifiers:
+                # its Add Modifier step had no hold of its own (the action was
+                # learned earlier): this learner adds it, as the teacher did
+                add = next(s for s in S_steps(nt) if s['operator'] == 'object.modifier_add'
+                           and s['object'] == step['object'] and s['args']['name'] == a['name'])
+                do_obj(nt, add, 'mod_add')
             mod = bpy.context.active_object.modifiers[a['name']]
             for key, value in a['settings'].items():
                 if isinstance(value, dict):value = find_part(nt, places[value['part']])
@@ -587,7 +598,9 @@ def step():
                     nt._hud_action(bpy.context, area, region, 'TURN_SKIP', None);return .3    # Next
                 if time.monotonic()-mark['built'] > 6.:
                     if not build_all:return finish(False, 'auto-check did not accept the built turn: '+str(turn['state']))
-                    log('built turn not accepted:', turn['first'], turn['last'], turn['state']);nt._hud_action(bpy.context, area, region, 'TURN_SKIP', None)
+                    log('built turn not accepted:', turn['first'], turn['last'], turn['state'], turn.get('feedback'))
+                    for it in nt._scene_parts():log('   scene', it[0].name, it[1], [round(x, 3) for x in it[2]], [round(x, 3) for x in it[3]])
+                    nt._hud_action(bpy.context, area, region, 'TURN_SKIP', None)
                 return .3
             if state['turns'] == 2 and not state.get('replayed'):
                 state['replayed'] = True

@@ -1519,3 +1519,25 @@ Regression tests run / outcomes:
 Desktop checks remaining: the full GUI playthrough of the 411-step curve lesson was started before the camera/drawing change and is still running.
 
 Known limitations: the close-up radius is three times the curve's size (at least 0.3 units); the website's .blend upload needs a Cloud Run redeploy for curves.
+
+## Change report: SOLIDWORKS practice rebuilds as recorded lessons (2026-12-19)
+
+Request (user): "用SolidWorks题库，先挑几道给我看" then "四道都做": rebuild CSWA practice problems 1.2, 2.3, 6.1 and 7.2 in Blender with recorded UI operations, check them against the official volumes, and make lessons.
+
+Target feature IDs:
+- F04/F05 lesson data (`tools/f3d_replay/recording_to_lesson.py`): a loop cut no longer needs a selection with element numbers (Ctrl+R cuts at the edge under the pointer); an extrude that does not move (E, then right-click, before a Scale) becomes `mesh.extrude_region` in place instead of handing the part over as given.
+- F05 compiler (`compiler/native_compiler.py`, `_loop_cut`, `_loop_cut_at`): after the cut, the new loop's edges are recorded as selected (`bm.select_flush(True)`), as after a real Ctrl+R. Before, the Edge-mode flush dropped the bare points, so frames showed no selection and the next Move had nothing to point at.
+
+Protected neighboring features: learner autonomy unchanged (the player never edits the learner's mesh); the teacher's geometry is unchanged (the compiled shapes match the recordings, `differs {}` for all four); card look, voice and adaptive levels unchanged.
+
+Behavior changes approved by user: the request above. The teacher hand and selection overlay now point at the new loop after a loop cut (they read `selected_edges`).
+
+Regression tests run / outcomes:
+- `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py`: 333 passed, 9 skipped, 0 failed (new `test_loop_cut_and_extrude_in_place`; it fails on the old converter).
+- Volumes (official / Blender): 1.2 70039 / 70039 (0.00 %); 2.3 325633 / 321990 (−1.12 %, pocket R3 fillets left out); 6.1 5996 / 5938 (−0.97 %, polyline arcs); 7.2 334754 / 333845 (−0.27 %, slot R5 fillets left out, 48-sided domes).
+- GUI playthroughs (installed player, Xvfb): 1.2 PASS (21 turns), 6.1 PASS (19 turns). 2.3 and 7.2 reach the end but fail the harness's "an Edit Mode hold was shown" criterion: their first 12+ steps are Add/Scale/Move, so the simulated learner (always clean) grows to CHAPTER level before the first Edit Mode step.
+- Harness fixes (`tests/gui_playthrough.py`): parts matched one to one as the player does (a 246 mm plate was taken for a 260 mm cube still 2 mm thick); a restored teacher state keeps selected edges; a Boolean whose Add step had no hold is added before its settings; a rejected built turn logs the learner's parts.
+
+Desktop checks remaining: a real person playing 2.3 and 7.2.
+
+Known limitations: whether a learner at a large turn size should still get a hold the first time a new kind of action appears (Edit Mode, Loop Cut) is a user decision, not changed here. The 7.2 lesson's compiled file is 34.5 MB (limit 50 MB); 64-sided domes made 62.6 MB.
