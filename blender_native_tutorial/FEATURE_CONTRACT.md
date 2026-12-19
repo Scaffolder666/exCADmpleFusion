@@ -1584,3 +1584,24 @@ Protected neighboring features: geometry, step order, operators and args unchang
 Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py`: 336 passed, 9 skipped (new `test_routine_steps_name_what_they_make`). Live run (Gemini): bracket, 48 steps, 4 chapters, every Add step named.
 
 Desktop checks remaining: playing the new bracket lesson in Blender. The Cloud Run replay service needs `computed_lesson.py` copied on its next deploy.
+
+## Change report: Recorded models taught one subassembly at a time (2026-12-19)
+
+Request (user): "AI 的作用更多的是…对于章节的分类…就像我们拼乐高一样…一个大部分一个大部分的那种拼…不会说是专门讲解一个杆件"; little explanation, no learner Q&A; test on complex models. Then "step的先不改，其他需要": recorded models (web Studio and Blender player) change, STEP generation does not.
+
+Target feature IDs: F04 (recorded-lesson generation, `tools/f3d_replay/recording_to_lesson.py`); the web Studio change is on `history-based-studio` (`api/assemble.js`, viewer Tree/Notes).
+
+Protected neighboring features: STEP-to-tutorial generation and its WHOLE FIRST, THEN DETAIL rule (`generation/worker.py`, user decision 2026-12-18) are unchanged and still apply to STEP projects; `design_order`/`stage_chapters` stay the default for `run` without `--groups` (the shared dependency code was moved into `_before`/`_topo`, same result, `test_design_stages_whole_model_first` passes); the player, schema and compiler are unchanged; learner autonomy unchanged (grouping happens when the lesson is written).
+
+Files changed and why:
+- `tools/f3d_replay/recording_to_lesson.py`: `ASSEMBLY_PROMPT` (same text as the Studio's `api/assemble.js`), `assembly_parts` (what the AI sees: part name, size, centre, step count, tools, parts it uses; never the steps), `ask_assemblies` (Gemini, `GEMINI_ASSEMBLE_MODEL`, default gemini-3.8-flash), `normalize_assemblies` (known parts only, each once; a left-out part follows the part recorded before it), `assembly_order` (group by group, part by part; each part's steps keep their order and a part that reads another part still waits for it), `assembly_chapters` (one chapter per group, source `ai-inferred`, one spoken line "Group k of N: title. why"), `assemble` CLI and `run … --groups`. The grouping is saved as `*.assemblies.json` and reused.
+- `tests/test_course.py`: `test_subassemblies_group_by_group`.
+
+Behavior changes approved by user: chapters of a recorded multi-part model are AI subassemblies (4–8), each with at most one short sentence; STEP lessons keep design stages.
+
+Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py`: 337 passed, 9 skipped. Studio: `node --test tests/*.test.js` 13 passed (new `assemble.test.js`), `tests/test_aps_api.js` 19 passed, `test_course.py`+`test_blend_to_player.py` 22 passed.
+Live run on the recorded V8 (40 parts with copies, 411 steps): 8 groups (Engine block, Crank train, Cylinder head, Intake system, Exhaust system, Accessory belt drive, Cooling system, Electrical and accessories), every chapter one contiguous group; compiled and checked: every taught part's final shape equals the recording (`check` → {}).
+
+Desktop checks performed / remaining: GUI playthrough of the grouped V8 (`rec-v8g`): see below.
+
+Known limitations or unintended effects: the AI's grouping varies between runs (6–8 groups seen on the V8); it is saved once per lesson so a lesson stays stable. The "why" line may name a plausible function from part names (e.g. "route coolant"); the prompt forbids invented function but this is not checked.
