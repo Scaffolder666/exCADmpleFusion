@@ -1493,6 +1493,6 @@ Regression tests run / outcomes:
 - `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py`: 329 passed, 9 skipped, 0 failed (new `test_step_on_another_part_says_which`).
 - Re-ordered V8 recompiled and checked: every part's final shape matches (`check` → {}); 20 steps carry `part_switch`.
 - Installed player under Xvfb at ACTION level: step 68 (Block loop cut) shows the Object Mode ▸ click the Block ▸ Edit Mode hold; step 83 (Bores Array modifier) shows "Click the Bores" with the pointer on the part.
-- Full GUI playthrough of the re-ordered V8 (`tests/gui_playthrough.py`, harness picks the part as asked): earlier run failed at step 88 (edit on the wrong part); with this change it passed step 247 with no error, still running at the time of this report.
+- Full GUI playthrough of the re-ordered V8 (`tests/gui_playthrough.py`, harness picks the part as asked): earlier run failed at step 88 (edit on the wrong part); with this change and three harness fixes (a fresh copy on its source counts as a second part; a typed rotation follows the viewport's sign; join pieces are found where they were before the join) it PASSED all 396 steps: 34 turns, 0 stops, 1970 cues, 3014 s.
 
 Known limitations: the part is named by its object name (e.g. "Bores"), which is only as clear as the author's naming.
