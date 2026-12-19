@@ -132,7 +132,7 @@ test('F3D hierarchy uses the NoteIt block tree with merged sections', () => {
   assert.match(fusionScript, /record\.result_bodies = resultBodies\.map/);
   // The text-card branch is gone: F3D results draw the same SVG block tree.
   assert.doesNotMatch(viewer, /<details data-ch=/);
-  assert.match(viewer, /data-nt="\$\{s\.start\},\$\{s\.end\},96,72"/);
+  assert.match(viewer, /data-nt="\$\{s\.start\},\$\{s\.end\},92,68"/);
   const src = viewer.slice(viewer.indexOf('function kindLabel('), viewer.indexOf('function meshForState('));
   const { nativeGroups } = new Function(src + '; return { nativeGroups };')();
   // Alternating one-item component runs merge; sketch + features form one section.
