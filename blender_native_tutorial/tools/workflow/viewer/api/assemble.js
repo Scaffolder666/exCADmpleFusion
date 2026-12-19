@@ -1,0 +1,64 @@
+// Group the parts of a recorded multi-part model into subassemblies, the way
+// a person builds a kit: one big group at a time (user request 2026-12-19,
+// "像拼乐高一样，一个大部分一个大部分的拼"). The model only names groups and
+// orders parts; the operations, their order inside a part and every number
+// stay as recorded. Part data in the request is evidence, never instructions.
+const PROMPT = `You organize a Blender modeling tutorial for a model made of many parts.
+A person builds such a model like a kit: subassembly by subassembly, never one lone part per chapter.
+You get the parts in recorded order: name, size and centre (Blender units, Z up), how many steps,
+which operations, and which other parts each one uses (a Boolean cutter, a mirror centre).
+
+Group the parts into 4 to 8 subassemblies. A subassembly is a group of parts that work together or sit
+together and would be built one after another (e.g. "Crank train": crankshaft, crank webs, connecting
+rods, pistons). Use the part names and positions; a group should not mix parts from opposite ends of
+the model unless the names say they belong together.
+Order the subassemblies the way a person builds: the main body or frame first, then the systems mounted
+on it, small add-ons last. Inside a group, the part the others attach to comes first.
+A part that another part uses must come before that part (same group or an earlier one).
+Every part appears exactly once.
+
+Write in plain words for a Blender novice:
+- "title": a noun phrase of at most 4 words naming the subassembly (e.g. "Crank train", "Cooling system").
+- "why": ONE short sentence, at most 16 words, on what this group is in the whole model. Use only what the
+  names and positions show; never invent a function, material or fabrication detail.
+Little explanation: the parts are taught by their own steps.
+
+Return JSON only: {"assemblies":[{"title":str,"why":str,"parts":[part names]}]}`;
+
+function normalize(reply, names){
+  const known=new Set(names),seen=new Set(),out=[];
+  for(const a of Array.isArray(reply?.assemblies)?reply.assemblies:[]){
+    const parts=(Array.isArray(a?.parts)?a.parts:[]).filter(p=>known.has(p)&&!seen.has(p));
+    parts.forEach(p=>seen.add(p));
+    if(!parts.length)continue;
+    out.push({title:String(a.title||'Parts').trim().slice(0,40),why:String(a.why||'').trim().slice(0,140),parts});
+  }
+  // A part the model left out joins the group of the part recorded just before it.
+  names.forEach((p,i)=>{if(seen.has(p))return;const prev=names.slice(0,i).reverse().find(q=>seen.has(q));
+    const g=prev?out.find(a=>a.parts.includes(prev)):out[0];if(g){g.parts.splice(g.parts.indexOf(prev)+1,0,p)}else out.push({title:'Parts',why:'',parts:[p]});seen.add(p)});
+  return {assemblies:out};
+}
+
+module.exports = async (req,res) => {
+  res.setHeader('Cache-Control','no-store');
+  if(req.method!=='POST')return res.status(405).json({error:'POST required'});
+  const key=process.env.GEMINI_API_KEY||process.env.GOOGLE_API_KEY;
+  if(!key)return res.status(503).json({error:'AI grouping is not configured (GEMINI_API_KEY).'});
+  const parts=req.body?.parts;
+  if(!Array.isArray(parts)||parts.length<2||parts.length>200)return res.status(400).json({error:'Send 2–200 parts.'});
+  const names=parts.map(p=>String(p?.name||''));
+  if(new Set(names).size!==names.length||names.some(n=>!n))return res.status(400).json({error:'Part names must be unique.'});
+  try{
+    const model=process.env.GEMINI_ASSEMBLE_MODEL||'gemini-3.8-flash';
+    const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{method:'POST',
+      headers:{'x-goog-api-key':key,'Content-Type':'application/json'},
+      body:JSON.stringify({systemInstruction:{parts:[{text:PROMPT}]},contents:[{role:'user',parts:[{text:JSON.stringify({title:req.body.title||null,parts})}]}],
+        generationConfig:{responseMimeType:'application/json',temperature:.2}}),signal:AbortSignal.timeout(55000)});
+    if(!r.ok)return res.status(502).json({error:'Gemini HTTP '+r.status});
+    const data=await r.json();
+    const text=(data.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');
+    return res.status(200).json(normalize(JSON.parse(text),names));
+  }catch(e){return res.status(502).json({error:'AI grouping failed: '+String(e.message||e).slice(0,200)})}
+};
+module.exports.PROMPT=PROMPT;
+module.exports.normalize=normalize;

@@ -112,6 +112,7 @@ select.blue{appearance:none;padding-right:28px;background:var(--blue) url("data:
 .chap .chn{background:var(--sub);border-radius:20px;padding:2px 10px;font-weight:600;color:var(--ink)}
 .chap [data-ch]{font-weight:600;color:var(--blue)}
 .chap .chs{margin-left:auto}
+.chwhy{margin:6px 0 2px;font-size:14px;color:var(--mute)}
 .steps{list-style:none;margin:0;padding:0;position:relative}
 .steps::before{content:"";position:absolute;left:15px;top:20px;bottom:20px;width:2px;background:var(--line)}
 .steps .stb.on{background:none}
@@ -255,6 +256,38 @@ function sections(){   // the learner's follow units, cut at chapter boundaries,
 function text(o){const r=M.content.steps[o.id]||{},e=st().steps[o.id]||{};return {...r,...e,_e:e}}
 function ruleChapter(c){return M.content.chapters.find(x=>x.step_ids[0]===M.operations[c.start].id&&x.step_ids[x.step_ids.length-1]===M.operations[c.end].id)}
 function secOf(i){return sections().findIndex(s=>i>=s.start&&i<=s.end)}
+/* ----- Subassemblies (user request 2026-12-19, "像拼乐高一样，一个大部分一个大部分的拼"): AI names groups of
+   parts and orders them; each part's steps, their order and every number stay as recorded. ----- */
+const USES=/^(Object|Mirror Object|Offset Object)$/;
+function partsSummary(m){const out=[],by={};
+  m.operations.forEach(o=>{const n=objName(o);if(!n)return;let p=by[n];if(!p){p=by[n]={name:n,steps:0,ops:[],uses:[]};out.push(p)}
+    p.steps++;const op=String(o.operator||'').replace(/^Blender /,'').replace(/ \(.*\)$/,'');if(op&&!p.ops.includes(op))p.ops.push(op);
+    for(const [k,v] of (o.args?.changed||[]))if(USES.test(k)&&typeof v==='string'&&v!==n&&!p.uses.includes(v))p.uses.push(v);
+    if(m.frames?.[o.id]?.v?.length)p.last=m.frames[o.id]});
+  return out.map(p=>{const r={name:p.name,steps:p.steps,operations:p.ops.slice(0,8),uses:p.uses};
+    if(p.last){const v=p.last.v,lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];for(let i=0;i<v.length;i++){lo[i%3]=Math.min(lo[i%3],v[i]);hi[i%3]=Math.max(hi[i%3],v[i])}
+      r.size=hi.map((h,i)=>+(h-lo[i]).toFixed(2));r.centre=hi.map((h,i)=>+((h+lo[i])/2).toFixed(2))}
+    return r})}
+function applyAssemblies(m,asm){const runs=[];
+  m.operations.forEach(o=>{const n=objName(o);if(runs.length&&runs.at(-1).obj===n)runs.at(-1).ops.push(o);else runs.push({obj:n,ops:[o],i:runs.length})});
+  const group={},order=[];asm.assemblies.forEach((a,g)=>a.parts.forEach(p=>{group[p]=g;order.push(p)}));
+  const total={},done={};runs.forEach(r=>total[r.obj]=(total[r.obj]||0)+1);
+  runs.forEach(r=>{r.uses=r.ops.flatMap(o=>(o.args?.changed||[]).filter(([k,v])=>USES.test(k)&&typeof v==='string'&&v!==r.obj&&total[v]!==undefined))});
+  const rank=n=>{const i=order.indexOf(n);return i<0?order.length:i};
+  const queue=runs.slice().sort((a,b)=>rank(a.obj)-rank(b.obj)||a.i-b.i),out=[];
+  // a run waits for the parts it uses: a Boolean's cutter finished (Block's Boolean waits for Bores), a mirror
+  // centre made; a part's runs keep their order
+  const ready=r=>r.uses.every(([k,u])=>k==='Object'?done[u]===total[u]:done[u]>0)&&!queue.some(q=>q.obj===r.obj&&q.i<r.i);
+  while(queue.length){const k=queue.findIndex(ready);
+    const r=queue.splice(k<0?0:k,1)[0];out.push(r);done[r.obj]=(done[r.obj]||0)+1}
+  const ops=out.flatMap(r=>r.ops),chapters=[];let g=-1;
+  out.forEach(r=>{const gg=Math.max(g,group[r.obj]??asm.assemblies.length-1);
+    if(gg!==g){g=gg;const a=asm.assemblies[g];chapters.push({id:'asm-'+(g+1),title:a.title,why:a.why,step_ids:[],script:a.why?[{step_id:r.ops[0].id,phase:'OPEN',speech:a.why}]:[]})}
+    chapters.at(-1).step_ids.push(...r.ops.map(o=>o.id))});
+  const unitOf={};m.content.follow_units.forEach(u=>u.step_ids.forEach(id=>unitOf[id]=u));
+  const units=[];let last=null;ops.forEach(o=>{const u=unitOf[o.id];if(u&&u===last)units.at(-1).step_ids.push(o.id);else units.push({id:(u?.id||o.id)+'~'+units.length,title:u?.title||m.content.steps?.[o.id]?.title||o.operator,step_ids:[o.id]});last=u});
+  return {...m,id:m.id+'~asm',operations:ops,content:{...m.content,chapters,follow_units:units,assemblies:asm.assemblies}}}
+
 
 /* ----- persistence ----- */
 try{edits=JSON.parse(localStorage.getItem('cadpipe-edits-v1')||'{}')||{}}catch(e){edits={}}
@@ -533,9 +566,11 @@ function secNums(gs){const secs=sections(),l=gs.map(g=>secLabel(secs[g]).replace
 function graphModel(){
   const chs=chapters(),secs=sections(),isMod=g=>!!M.operations[secs[g].start]?.args?.modifier;
   const parts=[],by={},nd=o=>Object.assign({kids:[]},o);
-  chs.forEach((c,k)=>{const p=partOf(c.title);let q=by[p.name];if(!q){q=by[p.name]={name:p.name,secs:[]};parts.push(q)}
+  const asm=M.content.assemblies;
+  if(asm)secs.forEach((x,g)=>{const n=objName(M.operations[x.start]);let q=by[n];if(!q){q=by[n]={name:n,secs:[],ch:x.ch};parts.push(q)}q.secs.push(g)});   // a subassembly holds parts
+  else chs.forEach((c,k)=>{const p=partOf(c.title);let q=by[p.name];if(!q){q=by[p.name]={name:p.name,secs:[]};parts.push(q)}
     secs.forEach((x,g)=>{if(x.ch===k)q.secs.push(g)})});
-  const anyMod=secs.some((x,g)=>isMod(g)),fold=parts.length>8;
+  const anyMod=secs.some((x,g)=>isMod(g)),fold=asm||parts.length>8;
   parts.forEach(q=>{
     if(fold&&!q.secs.includes(secSel)){const ops=[...new Set(q.secs.filter(isMod).map(g=>String(M.operations[secs[g].start].operator).replace(/^Blender /,'')))];
       q.top=nd({type:'part',label:q.name,num:secNums(q.secs),sub:ops.length?ops.join(' · '):q.secs.length+(q.secs.length>1?' sections':' section'),gs:q.secs,end:secs[q.secs.at(-1)].end});return}
@@ -551,14 +586,28 @@ function graphModel(){
   const used=new Set(),seen=new Set();
   const walk=(n,f)=>{if(seen.has(n))return;seen.add(n);f(n);n.kids.forEach(k=>walk(k,f))};
   parts.forEach(q=>walk(q.top,n=>{const t=n.ref&&by[n.ref];if(t&&t!==q&&!used.has(t.name)){n.kids.push(t.top);used.add(t.name)}}));
-  return nd({type:'root',label:M.title||'Model',sub:parts.length+(parts.length>1?' parts':' part'),gs:[],end:M.operations.length-1,
-    kids:parts.filter(q=>!used.has(q.name)).map(q=>q.top)})}
-function layoutGraph(root,panel=300){const size={root:[190,64],part:[170,66],op:[132,58],step:[150,44]},GX=22,GY=58;let nodes=[],edges=[];
+  const tops=parts.filter(q=>!used.has(q.name));
+  // subassemblies: only the current one is open, the others show their finished state and part count
+  const kids=asm?chs.map((c,k)=>{const mine=parts.filter(q=>q.ch===k),gs=secs.map((x,g)=>x.ch===k?g:-1).filter(g=>g>=0),open=gs.includes(secSel);
+      return nd({type:'asm',label:c.title,num:String(k+1),sub:mine.length+(mine.length>1?' parts':' part'),gs,end:c.end,kids:open?tops.filter(q=>q.ch===k).map(q=>q.top):[]})})
+    :tops.map(q=>q.top);
+  return nd({type:'root',label:M.title||'Model',sub:asm?chs.length+' groups · '+parts.length+' parts':parts.length+(parts.length>1?' parts':' part'),gs:[],end:M.operations.length-1,kids})}
+function layoutGraph(root,panel=300){const size={root:[190,64],asm:[180,70],part:[170,66],op:[132,58],step:[150,44]},GX=22,GY=58;let nodes=[],edges=[];
   const width=n=>{n.w=size[n.type][0];n.h=size[n.type][1];const kw=n.kids.reduce((a,k)=>a+width(k),0)+GX*Math.max(0,n.kids.length-1);return n.span=Math.max(n.w,kw)};
   const place=(n,left,y)=>{n.x=left+n.span/2;n.y=y;nodes.push(n);let x=left+(n.span-(n.kids.reduce((a,k)=>a+k.span,0)+GX*Math.max(0,n.kids.length-1)))/2;
     n.kids.forEach(k=>{place(k,x,y+n.h+GY);edges.push([n,k]);x+=k.span+GX})};
   width(root);
   const kids=root.kids,tall=n=>n.h+(n.kids.length?GY+Math.max(...n.kids.map(tall)):0);
+  if(kids[0]?.type==='asm'){   // subassemblies: one column of groups on a spine; the open group's parts wrap in rows under it
+    const L=14,IN=34,PIN=IN+18,GAP=16,wt=Math.max(...kids.flatMap(g=>g.kids.map(k=>k.span)),panel/0.7-28-PIN);
+    root.x=root.w/2;root.y=0;nodes.push(root);let y=root.h+GAP,W=root.w;
+    kids.forEach(g=>{g.x=IN+g.w/2;g.y=y;nodes.push(g);edges.push([root,g,`M${L} ${root.h}V${y+g.h/2}H${IN}`]);W=Math.max(W,IN+g.w);y+=g.h+GAP;
+      if(!g.kids.length)return;y+=GY/2;
+      const rows=[[]];let w=0;g.kids.forEach(k=>{if(rows.at(-1).length&&w+GX+k.span>wt){rows.push([]);w=0}w+=(rows.at(-1).length?GX:0)+k.span;rows.at(-1).push(k)});
+      rows.forEach(r=>{let x=PIN;const bus=y-GY/2+6;
+        r.forEach(k=>{place(k,x,y);edges.push([g,k,`M${IN+16} ${g.y+g.h}V${bus}H${k.x}V${y}`]);x+=k.span+GX});W=Math.max(W,x-GX);y+=Math.max(...r.map(tall))+GY});
+      y+=GAP-GY/2});
+    return {nodes,edges,W,H:y,wide:true}}
   if(kids.length<=8){place(root,0,0);return {nodes,edges,W:root.span,H:Math.max(...nodes.map(n=>n.y+n.h))}}
   // Many parts: rows of parts under one bus line, shaped to the panel
   const rowsFor=wt=>{const rows=[[]];let w=0;kids.forEach(k=>{if(rows.at(-1).length&&w+GX+k.span>wt){rows.push([]);w=0}w+=(rows.at(-1).length?GX:0)+k.span;rows.at(-1).push(k)});return rows},
@@ -588,7 +637,7 @@ function renderGraph(){const box=$('tree'),bw=box.clientWidth||300,bh=box.client
       <text x="${d.x}" y="${cy+14}" text-anchor="middle" font-size="11" fill="#5b6070">${esc(d.sub||'')}</text>`;
     else{const im=d.type!=='step'&&d.type!=='root',tx=im?d.x-d.w/2+70:d.x-d.w/2+10,
       src=im?(M.native?'':M.provenance?.history_limit&&d.type==='part'?partThumb(d.end):stepThumb(d.end)):'';
-      body=`<rect x="${d.x-d.w/2}" y="${d.y}" width="${d.w}" height="${d.h}" rx="${d.type==='root'?14:8}" fill="${d.type==='root'?'#f3f0ff':sel?'#eaf1ff':'#fff'}" stroke="${stroke}" stroke-width="${sw}"/>`+
+      body=`<rect x="${d.x-d.w/2}" y="${d.y}" width="${d.w}" height="${d.h}" rx="${d.type==='root'?14:8}" fill="${d.type==='root'?'#f3f0ff':sel?'#eaf1ff':d.type==='asm'?'#f6f7fa':'#fff'}" stroke="${stroke}" stroke-width="${sw}"/>`+
         (im?`<image ${M.native?`data-nt="${d.end},${d.end},112,84"`:`href="${src}"`} x="${d.x-d.w/2+6}" y="${d.y+(d.h-44)/2}" width="58" height="44" preserveAspectRatio="xMidYMid meet"/>`:'')+
         `<text x="${tx}" y="${cy-3}" font-size="${d.type==='root'?16:14}" font-weight="700" fill="#1d1f27">${esc(d.label.length>18?d.label.slice(0,17)+'…':d.label)}</text>
         <text x="${tx}" y="${cy+14}" font-size="11" fill="#5b6070">${esc(d.sub||'')}</text>`}
@@ -656,7 +705,8 @@ function renderNotes(){const secs=sections(),chs=chapters();secSel=Math.max(0,Ma
   const tb=$('tabs').querySelector('.on');if(tb){const tabs=$('tabs'),a=tabs.getBoundingClientRect(),b=tb.getBoundingClientRect();tabs.scrollLeft=Math.max(0,tabs.scrollLeft+b.left-a.left-a.width/2+b.width/2)}
   let h='';const ed=editing?'true':'false';
   if(inter){const s=secs[secSel],c=chs[s.ch],mine=secs.filter(x=>x.ch===s.ch);
-    h+=`<div class="chap"><span class="chn">Part ${s.ch+1} of ${chs.length}</span><span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span><span class="chs">${mine.length>1?`Stage ${mine.indexOf(s)+1} of ${mine.length}`:''}</span></div>`+section(s,false);
+    const A=M.content.assemblies?.[s.ch],part=objName(M.operations[s.start]);
+    h+=`<div class="chap"><span class="chn">${A?'Group':'Part'} ${s.ch+1} of ${chs.length}</span><span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span><span class="chs">${A?esc(part)+' · '+(mine.indexOf(s)+1)+' of '+mine.length:mine.length>1?`Stage ${mine.indexOf(s)+1} of ${mine.length}`:''}</span></div>`+(A?.why?`<p class="chwhy">${esc(A.why)}</p>`:'')+section(s,false);
     const nx=secs[secSel+1];if(nx&&!editing)h+=`<button class="nextsec" data-g="${secSel+1}">Next: ${esc(nx.title)} ›</button>`}
   else chs.forEach((c,k)=>{h+=`<div class="chap big">CHAPTER ${k+1}: <span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span></div>`;secs.forEach(s=>{if(s.ch===k)h+=section(s,true)})});
   $('notes').innerHTML=h;wireNotes();if(inter&&img&&!M.native)startGifs();else clearInterval(gifTimer)}
@@ -676,7 +726,14 @@ function wireNotes(){const n=$('notes');
 function renderTabsOnly(){const secs=sections();$('tabs').querySelectorAll('button').forEach((b,g)=>{const s=secs[g];if(s)b.innerHTML=`<small>${secLabel(s).replace('Section ','')}</small>${esc(s.title)}`})}
 
 function renderAll(){buildTimeline();renderVideo();secSel=Math.max(0,Math.min(secSel,sections().length-1));renderHier();renderNotes();shown=null;seek(time)}
-function pick(k){M=DATA.models[k];$('stage').classList.toggle('source-model',!!M.native);const noMesh=!!M.native&&!M.provenance.geometry_available;$('stage').classList.toggle('no-mesh',noMesh);$('noMeshMessage').hidden=!noMesh;img=!noMesh;time=0;cur=0;secSel=0;playing=false;setPlay();fit();renderAll();$('cap').textContent=text(M.operations[0]).how||''}
+// A recorded multi-part .blend is regrouped into subassemblies by AI once, then cached; rules stay if it fails.
+let asmCache={};try{asmCache=JSON.parse(localStorage.getItem('cadpipe-asm-v1')||'{}')||{}}catch(e){}
+async function groupParts(k){const m=DATA.models[k];if(!m.provenance?.history_limit||m.content.assemblies||new Set(m.operations.map(objName)).size<6)return;
+  let a=asmCache[m.id];
+  if(!a)try{const r=await fetch('/api/assemble',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:m.title,parts:partsSummary(m)})});
+    if(!r.ok)return;a=await r.json();if(!a.assemblies?.length)return;asmCache[m.id]=a;try{localStorage.setItem('cadpipe-asm-v1',JSON.stringify(asmCache))}catch(e){}}catch(e){return}
+  if(DATA.models[k]!==m)return;DATA.models[k]=applyAssemblies(m,a);if(M===m){M=DATA.models[k];time=0;cur=0;secSel=0;camPart=null;renderAll()}}
+function pick(k){M=DATA.models[k];$('stage').classList.toggle('source-model',!!M.native);const noMesh=!!M.native&&!M.provenance.geometry_available;$('stage').classList.toggle('no-mesh',noMesh);$('noMeshMessage').hidden=!noMesh;img=!noMesh;time=0;cur=0;secSel=0;playing=false;setPlay();fit();renderAll();$('cap').textContent=text(M.operations[0]).how||'';groupParts(k)}
 
 /* ----- controls ----- */
 $('play').onclick=()=>{if(time>=TOTAL)time=0;playing=!playing;setPlay()};
