@@ -332,6 +332,13 @@ class RecordedLessonTests(unittest.TestCase):
         self.assertAlmostEqual(center[0], 0)
         self.assertLess(distance, 4.5)                             # close: about 3x the curve's size, not the engine's
 
+    def test_teacher_hand_labels_every_transform(self):
+        # The 411-step V8 playthrough (2026-12-19) raised KeyError for
+        # 'transform.shrink_fatten' (Alt+S) on every frame: the hand vanished.
+        src = (ROOT / 'src/native_tutorial/tutorial/runtime/blender_adapter.py').read_text()
+        self.assertIn("'transform.shrink_fatten':", src)
+        self.assertIn("GESTURE_LABELS.get(op,", src)
+
     def test_modifier_turns_are_checked_on_the_part(self):
         # 'mod_on' / 'mod_applied' read the learner's modifier stack, not a mesh selection
         src = (ROOT / 'src/native_tutorial/tutorial/runtime/blender_adapter.py').read_text()

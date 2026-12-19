@@ -910,6 +910,9 @@ def _loop_hover(ctx,project,step):
     return (pa,pb) if pa is not None and pb is not None else None
 
 
+# The teacher hand's label while a transform runs; any other transform shows its tool name.
+GESTURE_LABELS={'transform.translate':'Drag / move','transform.rotate':'Drag / rotate','transform.resize':'Drag / scale',
+                'transform.shrink_fatten':'Alt+S / push out','mesh.duplicate_move':'Shift+D / move copy'}
 def _draw_teacher_gesture():
     """Illustrative teacher cursor, grounded in native selected geometry.
 
@@ -1003,8 +1006,7 @@ def _draw_teacher_gesture():
             label='Drag / inset  '+blender_look._len(args.get('thickness',0),'g')
         elif op.startswith('transform.') or op=='mesh.duplicate_move':
             if end is None or (end-start).length<3:pos=start+Vector((t*40,-t*25))
-            label={'transform.translate':'Drag / move','transform.rotate':'Drag / rotate','transform.resize':'Drag / scale',
-                   'mesh.duplicate_move':'Shift+D / move copy'}[op]
+            label=GESTURE_LABELS.get(op,step.get('tool') or 'Drag')
         elif op=='mesh.loopcut_slide':
             # The hand points at a side edge (the yellow line appears), then
             # clicks and slides along that edge to the cut's place (2026-12-10).
