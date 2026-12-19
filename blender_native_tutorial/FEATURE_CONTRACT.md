@@ -1602,7 +1602,7 @@ Behavior changes approved by user: chapters of a recorded multi-part model are A
 Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py`: 337 passed, 9 skipped. Studio: `node --test tests/*.test.js` 13 passed (new `assemble.test.js`), `tests/test_aps_api.js` 19 passed, `test_course.py`+`test_blend_to_player.py` 22 passed.
 Live run on the recorded V8 (40 parts with copies, 411 steps): 8 groups (Engine block, Crank train, Cylinder head, Intake system, Exhaust system, Accessory belt drive, Cooling system, Electrical and accessories), every chapter one contiguous group; compiled and checked: every taught part's final shape equals the recording (`check` → {}).
 
-Desktop checks performed / remaining: GUI playthrough of the grouped V8 (`rec-v8g`): see below.
+Desktop checks performed / remaining: GUI playthrough of the grouped V8 (`rec-v8g`, 411 steps): first run stopped at step 312 (FAIL) because the harness's simulated learner could not do a Ctrl+J join inside a chapter-sized turn (harness fixed: `join_target` is found at the join itself); rerun PASS, stops 1, tips 2, turns 69, 3603 s, all eight group cards seen in order. Run with the earlier (smaller) card pictures.
 
 Known limitations or unintended effects: the AI's grouping varies between runs (6–8 groups seen on the V8); it is saved once per lesson so a lesson stays stable. The "why" line may name a plausible function from part names (e.g. "route coolant"); the prompt forbids invented function but this is not checked.
 
