@@ -453,6 +453,36 @@ class RecordedLessonTests(unittest.TestCase):
         self.assertEqual(mset[0]['label'], 'Modifier panel  ▸  Count 4  ·  Relative Offset off  ·  Constant Offset Distance 0, 1000, 0 mm')
         self.assertIn('Mirror Object Block', A.object_actions({**st[4], 'placements': places}, mm=1000)[0]['label'])
 
+    def test_turned_copy_of_a_part_with_modifiers_is_taught(self):
+        # Radial engine (2026-12-20): Shift+D, right-click (the copy stays put), R Y 120, G X, G Z.
+        # The recorder logs the copied modifiers before the copy itself.
+        rec = {'steps': [
+            {'op': 'mesh.primitive_cube_add', 'mode': 'OBJECT', 'object': 'Cylinder', 'props': {}},
+            {'op': 'object.modifier_add', 'mode': 'OBJECT', 'object': 'Cylinder', 'props': {'type': 'BEVEL'},
+             'modifier': {'name': 'Bevel', 'type': 'BEVEL', 'settings': {}}},
+            {'op': 'object.modifier_add', 'mode': 'OBJECT', 'object': 'Cylinder2', 'props': {'type': 'BEVEL'}},
+            {'op': 'object.duplicate_move', 'mode': 'OBJECT', 'object': 'Cylinder2', 'source': 'Cylinder', 'props': {},
+             'macros': [{'op': 'object.duplicate', 'props': {}},
+                        {'op': 'transform.translate', 'props': {'orient_matrix': [[0, 0, 0], [0, 0, 0], [0, 0, 0]]}}]},
+            {'op': 'transform.rotate', 'mode': 'OBJECT', 'object': 'Cylinder2', 'props': {'value': 2.094395, 'orient_axis': 'Y'}},
+            {'op': 'transform.translate', 'mode': 'OBJECT', 'object': 'Cylinder2', 'props': {'value': [29.6, 0, 0]}}]}
+        parts, report, _ = RL.convert(rec)
+        self.assertEqual(report, {'Cylinder': 'taught', 'Cylinder2': 'taught'})
+        st = parts['Cylinder2']
+        self.assertEqual([s['operator'] for s in st], ['object.duplicate', 'object.transform', 'object.transform'])
+        self.assertEqual(st[0]['args']['value'], [0.0, 0.0, 0.0])
+        # a copy moved along a turned view is still refused
+        moved = copy.deepcopy(rec)
+        moved['steps'][3]['macros'][1]['props'] = {'value': [1, 0, 0], 'orient_matrix': [[0, 1, 0], [1, 0, 0], [0, 0, 1]]}
+        self.assertIn('turned view', RL.convert(moved)[1]['Cylinder2'])
+
+    def test_ctrl_b_keeps_blenders_one_segment(self):
+        # Standby engine (2026-12-20): Ctrl+B records only the offset; the player's fallback is 3 segments.
+        st = RL._edit_step({'op': 'mesh.bevel', 'props': {'offset': 5.0}}, {})
+        self.assertEqual(st['args'], {'offset': 5.0, 'segments': 1})
+        st = RL._edit_step({'op': 'mesh.bevel', 'props': {'offset': 5.0, 'segments': 5}}, {})
+        self.assertEqual(st['args']['segments'], 5)
+
     def test_untouched_start_objects_are_left_out(self):
         # The default cube, there before recording and never changed, is not part of the work.
         self.assertEqual(RL.scene_parts(['Pulley'], ['Cube', 'Pulley', 'Imported'], {'Cube': {}}),

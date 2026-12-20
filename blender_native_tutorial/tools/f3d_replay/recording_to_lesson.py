@@ -311,6 +311,8 @@ def _edit_step(rec, base):
             args[k] = _r(v)
         else:
             args[k] = v
+    if op == "mesh.bevel":
+        args.setdefault("segments", 1)      # Ctrl+B's own default; the player's falls back to 3
     title = {"mesh.spin": "Spin (Mesh ▸ Spin)", "mesh.subdivide": "Subdivide", "mesh.bevel": "Bevel (Ctrl+B)"}.get(
         op, rec.get("label") or op)
     return {**base, "operator": op, "args": args, "title": title}
@@ -415,7 +417,8 @@ def _object_copy(rec, base, ids):
         raise Unsupported("proportional editing")
     orient = "LOCAL" if mp.get("orient_type") == "LOCAL" else "GLOBAL"
     m = mp.get("orient_matrix")
-    if orient == "GLOBAL" and m is not None and not _identity(m):
+    moved = any(abs(x) > 1e-9 for x in (mp.get("value") or []))     # Shift+D then right-click: the copy stays put
+    if orient == "GLOBAL" and moved and m is not None and not _identity(m):
         raise Unsupported("a copy moved along a turned view")
     linked = rec["op"] == "object.duplicate_move_linked"
     return {**base, "operator": "object.duplicate", "select": "none", "mode": "OBJECT",
@@ -423,6 +426,17 @@ def _object_copy(rec, base, ids):
                      "orient": orient},
             "title": "Copy the %s (%s)" % (source, "Alt+D" if linked else "Shift+D"),
             "tool": "Duplicate Linked" if linked else "Duplicate"}
+
+
+def _copy_follows(recs, k):
+    """Only modifier records come before a Shift+D / Alt+D of this part."""
+    for rec in recs[k:]:
+        op = rec["op"]
+        if op in ("object.duplicate_move", "object.duplicate_move_linked"):
+            return True
+        if not (op.startswith("object.modifier_") or op == "modifier.settings"):
+            return False
+    return False
 
 
 def _default_cube(rec):
@@ -466,6 +480,8 @@ def convert(data, give=(), start=()):
                 if op.startswith("transform.") and "value" not in (rec.get("props") or {}):
                     continue        # a transform left at its start value changes nothing
                 if op.startswith("object.modifier_") or op in ("modifier.settings", "object.subdivision_set"):
+                    if not steps and _copy_follows(recs, k):
+                        continue        # Shift+D copies the source's modifiers; the recorder logs them first
                     if not steps:
                         raise Unsupported("a modifier on a part that does not start with Add")
                     st = _modifier_step(rec, base, ids, mods)
@@ -481,7 +497,7 @@ def convert(data, give=(), start=()):
                     prev_edit = False
                     if op.startswith("mesh.primitive_") and k == 0:
                         steps.append(dict(_primitive(rec, ob_id, name, [0.0, 0.0, 0.0]), seq=rec["seq"]))
-                    elif op in ("object.duplicate_move", "object.duplicate_move_linked") and k == 0:
+                    elif op in ("object.duplicate_move", "object.duplicate_move_linked") and not steps:
                         steps.append(_object_copy(rec, base, ids))
                         mods.update(part_mods.get(rec.get("source")) or {})     # a copy keeps its source's modifiers
                     elif op == "object.join":
