@@ -517,7 +517,7 @@ def _substeps(ops,d,part,op_index,name):
     """The small steps of the part being made (user request 2026-12-20: group,
     then part, then its steps, one level each). Repeats of one action (three
     "Scale" drags) read as one row with a count; at most SUBSTEP_WINDOW rows
-    around the current one, the rest summed up as "+k earlier" / "+k more"."""
+    around the current one, the rest summed up as "k earlier" (ticked) / "+k more"."""
     rows=[]
     for k in range(d['start'],d['end']+1):
         if name(ops[k])!=part:continue
@@ -529,7 +529,7 @@ def _substeps(ops,d,part,op_index,name):
     now=next((i for i,r in enumerate(rows) if r['state']=='now'),0)
     lo=max(0,min(now-1,len(rows)-SUBSTEP_WINDOW));hi=min(len(rows),lo+SUBSTEP_WINDOW)
     shown=[{'title':r['title']+(f' ×{r["count"]}' if r['count']>1 else ''),'state':r['state']} for r in rows[lo:hi]]
-    if lo:shown.insert(0,{'title':f'✓ {lo} earlier','state':'more'})
+    if lo:shown.insert(0,{'title':f'{lo} earlier','state':'earlier'})
     if hi<len(rows):shown.append({'title':f'+{len(rows)-hi} more','state':'more'})
     return shown
 
@@ -3384,17 +3384,15 @@ def _draw_3d():
         return
 # Teaching aids (user request 2026-12-20): while the teacher demonstrates a part
 # of a project lesson, drawings that help a novice read what happens: the part's
-# finished shape as a dashed outline, the other parts faded, and an arrow with the
-# distance or factor of an object move or scale. View-only (nothing is added to
-# the learner's scene), named in a legend on screen and said once per lesson,
-# always as "Teaching aid: ..." and "not part of your model".
-AID_GOAL=(1.,.80,.20)
-AID_SPEECH={
-    'goal':'Teaching aid: the dashed yellow outline shows this part when it is finished. It is not part of your model.',
-    'fade':'Teaching aid: the other parts fade while the teacher works, so you can watch this part. Your model does not change.',
-    'move':'Teaching aid: the arrow and the number show how far the part moves. They are not part of your model.',
-    'scale':'Teaching aid: the arrows and the number show how much the part is scaled. They are not part of your model.'}
-AID_ORDER=('goal','fade','move','scale')
+# finished shape as thin dashed lines, the other parts faded, and for the step's
+# change an arrow (move, extrude), arrows (scale) or an arc (rotate) with its
+# number, or a short label (inset, bevel, modifiers ...). View-only: nothing is
+# added to the learner's scene. Kept quiet and in the player's own style
+# (user feedback 2026-12-20: no warning box, nothing that looks foreign); the
+# outline is said once per lesson so it is not mistaken for the model.
+AID_SPEECH={'goal':'The dashed outline shows the finished part.'}
+AID_ORDER=('goal',)
+GOAL_EDGE=(1.,.36,1.,.75)          # the part being taught, finished: its own magenta (TEACHER_NOW), dashed
 
 
 def _aids(p):
@@ -3403,6 +3401,63 @@ def _aids(p):
     lesson=S.get('lesson')
     if not p or not lesson or not lesson.get('project') or S.get('turn') or S.get('overview_active'):return {}
     return aids_for(lesson,p['index'])
+
+
+def _length(v,lesson):
+    mm=(lesson.get('source_scale') or {}).get('mm_per_unit')
+    return f'{abs(v)*float(mm):.0f} mm' if mm else f'{abs(v):.2f} m'
+
+
+def _signed(v,lesson):
+    return ('−' if v<0 else '+')+_length(v,lesson)
+
+
+def _change(lesson,step):
+    """What the step changes, as {'kind': move|scale|rotate|label, 'text', ...}, or None."""
+    op=step.get('operator','');a=step.get('args') or {}
+    names={q.get('id'):q.get('part') for st in lesson['steps'] for q in st.get('placements') or ()}
+    vec=lambda v:isinstance(v,list) and len(v)==3 and all(isinstance(x,(int,float)) for x in v)
+    kind=a.get('transform') if op=='object.transform' else {'transform.translate':'translate','transform.resize':'resize',
+        'transform.rotate':'rotate','mesh.duplicate_move':'translate','object.duplicate':'translate',
+        'curve.point_move':'translate'}.get(op)
+    if kind=='translate' and vec(a.get('value')):
+        v=a['value'];i=max(range(3),key=lambda j:abs(v[j]))
+        if abs(v[i])<1e-6:return None
+        copy='Copy, ' if 'duplicate' in op else ''
+        return {'kind':'move','axis':i,'text':f"{copy}{'XYZ'[i]} {_signed(v[i],lesson)}"}
+    if kind=='resize' and vec(a.get('value')):
+        v=a['value'];axes=[j for j in range(3) if abs(v[j]-1)>1e-6]
+        if not axes:return None
+        same=len(axes)==3 and max(v)-min(v)<1e-6;i=max(axes,key=lambda j:abs(v[j]-1))
+        return {'kind':'scale','axis':None if same else i,'factor':v[i],'text':f"{'' if same else 'XYZ'[i]+' '}×{v[i]:g}"}
+    if kind=='rotate':
+        angle=a.get('angle',a.get('value'));axis=str(a.get('orient_axis','Z'))
+        if isinstance(angle,(int,float)) and abs(angle)>1e-6 and axis in 'XYZ':
+            deg=math.degrees(angle)
+            return {'kind':'rotate','axis':'XYZ'.index(axis),'angle':angle,'text':f"{'−' if deg<0 else ''}{abs(deg):.0f}° around {axis}"}
+        return None
+    if op=='mesh.extrude_region_move' and isinstance(a.get('distance'),(int,float)) and vec(a.get('direction')):
+        d=a['direction'];i=max(range(3),key=lambda j:abs(d[j]))
+        return {'kind':'move','axis':i,'text':f"Extrude {_length(a['distance'],lesson)}"}
+    label=None
+    if op=='mesh.inset' and 'thickness' in a:label=f"Inset {_length(a['thickness'],lesson)}"
+    elif op=='transform.shrink_fatten' and 'value' in a:label=f"Push out {_length(a['value'],lesson)}"
+    elif op=='mesh.bevel' and 'offset' in a:label=f"Bevel {_length(a['offset'],lesson)}, {a.get('segments',1)} segments"
+    elif op=='mesh.loopcut_slide':label=f"{a.get('number_cuts',1)} cuts"
+    elif op=='mesh.spin' and isinstance(a.get('angle'),(int,float)):label=f"Spin {math.degrees(a['angle']):.0f}°"
+    elif op=='object.curve_settings' and isinstance(a.get('bevel_depth'),(int,float)):label=f"{_length(2*a['bevel_depth'],lesson)} thick"
+    elif op in ('object.modifier_set','object.modifier_add'):
+        st=a.get('settings') or {};other=lambda o:names.get((o or {}).get('part'),'other part') if isinstance(o,dict) else str(o)
+        if 'count' in st:
+            off=st.get('constant_offset_displace') if st.get('use_constant_offset') else None
+            i=max(range(3),key=lambda j:abs(off[j])) if vec(off) else None
+            label=f"{st['count']} copies"+(f", {_length(off[i],lesson)} apart in {'XYZ'[i]}" if i is not None and abs(off[i])>1e-9 else '')
+        elif 'mirror_object' in st:label=f"Mirrored across the {other(st['mirror_object'])}"
+        elif 'object' in st:label=f"Cut by the {other(st['object'])}"
+        elif 'width' in st:label=f"Rounded edges {_length(st['width'],lesson)}"
+        elif 'thickness' in st:label=f"Wall {_length(st['thickness'],lesson)} thick"
+        elif 'levels' in st:label=f"Smoothed, level {st['levels']}"
+    return {'kind':'label','text':label} if label else None
 
 
 def aids_for(lesson,i):
@@ -3414,27 +3469,13 @@ def aids_for(lesson,i):
     while k+1<len(steps) and steps[k+1].get('object')==name:k+=1
     if k>i and steps[k].get('frames'):out['goal']=k
     if any(steps[j].get('object') not in (None,name) for j in range(i)):out['fade']=True
-    args=step.get('args') or {}
-    if step.get('operator')=='object.transform' and isinstance(args.get('value'),list) and len(args['value'])==3:
-        v=[float(x) for x in args['value']]
-        if args.get('transform')=='translate':
-            a=max(range(3),key=lambda j:abs(v[j]))
-            if abs(v[a])>1e-6:
-                mm=(lesson.get('source_scale') or {}).get('mm_per_unit')
-                size=f'{abs(v[a])*float(mm):.0f} mm' if mm else f'{abs(v[a]):.2f} m'
-                out['move']={'axis':a,'text':f"Move {'XYZ'[a]} {'−' if v[a]<0 else '+'}{size}"}
-        elif args.get('transform')=='resize':
-            axes=[j for j in range(3) if abs(v[j]-1)>1e-6]
-            if axes:
-                same=len(axes)==3 and max(v)-min(v)<1e-6
-                a=max(axes,key=lambda j:abs(v[j]-1))
-                out['scale']={'axis':None if same else a,'factor':v[a],
-                              'text':f"Scale {'' if same else 'XYZ'[a]+' '}×{v[a]:g}"}
+    change=_change(lesson,step)
+    if change:out['change']=change
     return out
 
 
 def _announce_aids(p):
-    """Say each kind of teaching aid once per lesson, the first time it shows."""
+    """Say the outline once per lesson, the first time it shows."""
     lesson=S.get('lesson')
     if S.get('aids_said',(None,))[0]!=id(lesson):S['aids_said']=(id(lesson),set())
     said=S['aids_said'][1]
@@ -3449,85 +3490,111 @@ def _announce_aids(p):
 
 
 def _draw_goal(p):
-    """The part being demonstrated as it will be when finished: dashed yellow
-    lines and a faint fill, seen through the teacher's current shape."""
+    """The part being demonstrated as it will be when finished: thin dashed lines
+    in the part's own colour, like the other parts' outlines."""
     goal=_aids(p).get('goal')
     if goal is None:return
     import numpy as np
     ref=_reference_mesh(S['lesson'],goal)
+    if not ref['edges']:return
     shader=_shader()
     offset=tuple(TEACHER.offset) if TEACHER.scene is not None else (0.,0.,0.)
-    _draw_shaded(ref,AID_GOAL,'FLAT',.05)
-    if not ref['edges']:return
     if ref.get('goal_offset')!=offset:
-        pts=engine.dashed(ref['edges'],REFERENCE_DASH*1.6*_model_span())+np.array(offset,dtype=np.float32)
+        pts=engine.dashed(ref['edges'],REFERENCE_DASH*_model_span())+np.array(offset,dtype=np.float32)
         ref['goal_lines']=batch_for_shader(shader,'LINES',{'pos':pts});ref['goal_offset']=offset
     gpu.state.depth_test_set('NONE')
-    try:
-        gpu.state.line_width_set(2.)
-        shader.bind();shader.uniform_float('color',(*AID_GOAL,.95));ref['goal_lines'].draw(shader)
-    finally:
-        gpu.state.line_width_set(1.);gpu.state.depth_test_set('LESS_EQUAL')
+    try:shader.bind();shader.uniform_float('color',GOAL_EDGE);ref['goal_lines'].draw(shader)
+    finally:gpu.state.depth_test_set('LESS_EQUAL')
 
 
-def _aid_tag(x,y,text,k,color):
-    fs=round(14*k);w=_measure(text,fs)+16*k;h=24*k
-    _card(x-w/2,y-h/2,w,h,k,radius=6,shadow=False,line=1,border=color)
-    _font(x-w/2+8*k,y-h/2+6*k,text,fs,INK)
+def _aid_tag(x,y,text,k,centred=False):
+    """A number by the arrow, in the same white card as the step banner, left of
+    its anchor (the action caption sits to the right of the cursor), kept inside
+    the viewport."""
+    fs=round(15*k);pad=9*k;w=_measure(text,fs)+2*pad;h=fs+2*pad
+    left,bottom,right,top=_usable_window(bpy.context)
+    x0=x-w/2 if centred else x-w-28*k
+    x0=min(max(x0,left+8*k),right-w-8*k);y=min(max(y,bottom+h),top-h-60*k)
+    _card(x0,y-h/2,w,h,k,radius=8,shadow=False,line=1.5)
+    _font(x0+pad,y-h/2+pad+1*k,text,fs,INK)
 
 
 def _draw_aid_marks():
-    """Move/scale arrows with their number, and the legend naming every aid shown."""
+    """The step's change: move/extrude arrow, scale arrows or rotation arc with
+    its number, or a short label on the part. Draw-only."""
     if not S.get('lesson') or bpy.context.region.type!='WINDOW':return
     p=engine.position(S['lesson'],S['elapsed'])
-    aids=_aids(p)
-    if not aids:return
+    change=_aids(p).get('change')
+    step=S['lesson']['steps'][p['index']] if p else None
+    frames=(step or {}).get('frames') or ()
+    if not change or not frames:return
     ctx=bpy.context;region=ctx.region;rv3d=ctx.space_data.region_3d;k=_k()
-    step=S['lesson']['steps'][p['index']]
     off=Vector(TEACHER.offset) if TEACHER.scene is not None else Vector()
+    edit=str(step.get('mode','')).startswith('EDIT')     # 'EDIT_MESH' in compiled lessons
     def centre(frame):
+        if edit:return off+Vector(engine.selected_centroid(frame))
         vs=frame.get('vertices') or ()
         return off+sum((Vector(v) for v in vs),Vector())/len(vs) if vs else None
+    def half(frame,j):
+        vs=frame.get('vertices') or ()
+        return max(1e-3,(max(v[j] for v in vs)-min(v[j] for v in vs))/2) if vs else .5
+    to2d=lambda q:location_3d_to_region_2d(region,rv3d,q) if q is not None else None
+    col=AXIS_RGBA.get(change.get('axis'),ACCENT)
     gpu.state.blend_set('ALPHA')
     try:
-        frames=step.get('frames') or ()
-        move=aids.get('move');scale=aids.get('scale')
-        if move and frames:
-            a,b=centre(frames[0]),centre(frames[-1])
-            a2=a and location_3d_to_region_2d(region,rv3d,a);b2=b and location_3d_to_region_2d(region,rv3d,b)
-            if a2 is not None and b2 is not None and (b2-a2).length>12*k:
-                col=AXIS_RGBA.get(move['axis'],ACCENT)
-                _arrow(a2.x,a2.y,b2.x,b2.y,k*1.5,col)
-                top=a2 if a2.y>=b2.y else b2       # above the arrow, clear of the action caption below it
-                _aid_tag(top.x,top.y+30*k,move['text'],k,col)
-        if scale and frames:
-            c=centre(frames[-1]);vs=frames[-1].get('vertices') or ()
-            c2=c and location_3d_to_region_2d(region,rv3d,c)
-            if c2 is not None:
-                i=scale['axis'];col=AXIS_RGBA.get(i,ACCENT)
-                axes=[i] if i is not None else [0,1,2]
-                grow=scale['factor']>=1
-                for j in axes:
-                    half=(max(v[j] for v in vs)-min(v[j] for v in vs))/2 if vs else 1.
-                    for sgn in (1,-1):
-                        e=Vector((0,0,0));e[j]=sgn*max(half,1e-3)
-                        p0=location_3d_to_region_2d(region,rv3d,c+e*.75);p1=location_3d_to_region_2d(region,rv3d,c+e*1.25)
-                        if p0 is None or p1 is None or (p1-p0).length<6*k:continue
-                        if grow:_arrow(p0.x,p0.y,p1.x,p1.y,k*1.3,AXIS_RGBA.get(j,ACCENT))
-                        else:_arrow(p1.x,p1.y,p0.x,p0.y,k*1.3,AXIS_RGBA.get(j,ACCENT))
-                _aid_tag(c2.x,c2.y+34*k,scale['text'],k,col)
-        # Legend: the aids are said to be aids, on screen as well as aloud.
-        names={'goal':'Dashed yellow outline: the finished part','fade':'Other parts faded',
-               'move':'Arrow: '+(move or {}).get('text',''),'scale':'Arrows: '+(scale or {}).get('text','')}
-        lines=[names[kind] for kind in AID_ORDER if kind in aids]
-        left,bottom,right,top=_usable_window(ctx)
-        fs=round(14*k);rh=22*k;pad=10*k
-        head='TEACHING AID · not part of your model'
-        w=max(_measure(t,fs) for t in lines+[head])+2*pad;h=(len(lines)+1)*rh+2*pad-4*k
-        x=left+8*k;y=bottom+12*k
-        _card(x,y,w,h,k,radius=8,shadow=False,line=1,border=(*AID_GOAL,1))
-        _font(x+pad,y+h-pad-rh+6*k,head,fs,(.55,.40,.02,1))
-        for n,t in enumerate(lines):_font(x+pad,y+h-pad-(n+2)*rh+6*k,t,fs,INK)
+        if change['kind']=='move':
+            a2,b2=to2d(centre(frames[0])),to2d(centre(frames[-1]))
+            if a2 is None or b2 is None:return
+            if (b2-a2).length<12*k and step.get('operator')=='mesh.extrude_region_move':   # a single frame: show the direction
+                d=Vector(step['args']['direction']).normalized()*step['args']['distance']
+                b2=to2d(centre(frames[0])+d)
+                if b2 is None:return
+            if (b2-a2).length<12*k:return
+            _arrow(a2.x,a2.y,b2.x,b2.y,k*1.4,col)
+            m=(a2+b2)/2;_aid_tag(min(a2.x,b2.x),m.y,change['text'],k)
+        elif change['kind']=='scale':
+            c=centre(frames[-1]);c2=to2d(c)
+            if c2 is None:return
+            axes=[change['axis']] if change['axis'] is not None else [0,1,2]
+            for j in axes:
+                for sgn in (1,-1):
+                    e=Vector((0,0,0));e[j]=sgn*half(frames[-1],j)
+                    p0,p1=to2d(c+e*.75),to2d(c+e*1.25)
+                    if p0 is None or p1 is None or (p1-p0).length<6*k:continue
+                    q0,q1=(p0,p1) if change['factor']>=1 else (p1,p0)
+                    _arrow(q0.x,q0.y,q1.x,q1.y,k*1.3,AXIS_RGBA.get(j,ACCENT))
+            _aid_tag(c2.x,c2.y,change['text'],k)
+        elif change['kind']=='rotate':
+            c=centre(frames[-1]);j=change['axis']
+            e=Vector((0,0,0));e[j]=1.
+            # A screen-space arc around the selection, like Blender's rotate gizmo:
+            # turning the way the part turns as seen from this view (a 3D arc
+            # around the axis is often seen edge-on and reads as a line).
+            s2=to2d(c)
+            if s2 is None:return
+            look=rv3d.view_rotation@Vector((0,0,-1))
+            ccw=(change['angle']>0)==(e.dot(look)<0)
+            sweep=max(abs(change["angle"]),math.radians(80))*(1 if ccw else -1)    # the label gives the exact angle
+            R=92*k;t0=-math.pi/2-sweep/2           # centred below the selection, clear of the cursor
+            pts=[s2+Vector((math.cos(t0+sweep*n/32),math.sin(t0+sweep*n/32)))*R for n in range(33)]
+            if any(q is None for q in pts):return
+            # The head takes the last ~30 px of the arc; the rest is a ribbon as thick as the arrow's shaft.
+            n=len(pts)-2
+            while n>0 and (pts[-1]-pts[n]).length<30*k:n-=1
+            tris=[]
+            for q0,q1 in zip(pts[:n],pts[1:n+1]):
+                d=q1-q0
+                if d.length<1e-6:continue
+                m=Vector((-d.y,d.x)).normalized()*3.2*k*1.3
+                tris+=[tuple(q0+m),tuple(q0-m),tuple(q1+m),tuple(q0-m),tuple(q1-m),tuple(q1+m)]
+            if tris:
+                shader=_shader();shader.bind();shader.uniform_float('color',col)
+                batch_for_shader(shader,'TRIS',{'pos':tris}).draw(shader)
+            _arrow(pts[n].x,pts[n].y,pts[-1].x,pts[-1].y,k*1.3,col)
+            _aid_tag(s2.x-R,s2.y-R,change['text'],k)
+        else:
+            c2=to2d(centre(frames[-1]))
+            if c2 is not None:_aid_tag(c2.x,c2.y,change['text'],k,centred=True)
     finally:gpu.state.blend_set('NONE')
     S['real_ui_redraw']=True
 

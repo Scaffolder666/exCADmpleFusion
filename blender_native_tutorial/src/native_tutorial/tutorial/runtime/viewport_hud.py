@@ -337,8 +337,8 @@ class PlayerHUD:
             if role=='substep':
                 state=item.get('value')
                 if selected:card(a,b,c,d,6,tint(color,.16),color,1.5)
-                mark={'done':'✓','now':'▸','next':'·'}.get(state,'')
-                ink=MUTED if state in ('more','done') else tint(color,.85) if selected else INK
+                mark={'done':'✓','earlier':'✓','now':'▸','next':'·'}.get(state,'')
+                ink=MUTED if state in ('more','done','earlier') else tint(color,.85) if selected else INK
                 if mark:font(a+6,b+5,mark,11,tint(color,.8))
                 font(a+20,b+5,fit(label,11,c-26),11,ink)
                 continue

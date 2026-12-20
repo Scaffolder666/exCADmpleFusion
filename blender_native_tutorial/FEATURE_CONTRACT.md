@@ -1685,3 +1685,24 @@ Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=t
 Desktop checks performed / remaining: short GUI runs of `rec-v8g2` (recorded V8) under Xvfb to step 37: no errors; screenshots at steps 2 (goal outline of the Block), 15 (Bores: goal = all eight bores, "Move Y −1500 mm" arrow; label moved above the arrow after the first run overlapped the action caption), 24 (OilPan: goal outline, others faded, "Scale X ×1.2" arrows, legend) and 27 ("Move Z −1200 mm" arrow) show the aids during the demonstration and none during the learner's turn; the card shows Engine block → OilPan → its steps. The spoken lines were not heard (audio is macOS only); a full 411-step run with this change has not been done.
 
 Known limitations or unintended effects: aids cover object moves and scales only (not Edit Mode moves, rotations or modifiers); the goal outline is the end of the part's continuous run of steps, so a part revisited later shows an intermediate goal; the legend takes a small box at the bottom left.
+
+## Change report: Teaching aids quieter, in the player's style, for more operations (2026-12-20)
+
+Request (user): "TEACHING AID · not part of your model太defensive了吧？？？图加了太多奇怪的东西，和整体的ui看起来不协调；• 辅助目前只管物体的移动和缩放。编辑模式里的移动、旋转和修改器还没有。知道还不改？"
+
+Target feature IDs: the teacher's demonstration drawing for project lessons (`runtime/blender_adapter.py`); the small-step rows on the group card (`runtime/viewport_hud.py`).
+
+Protected neighboring features: as in the previous report; the learner's turn, STEP lessons and learner autonomy unchanged.
+
+Files changed and why:
+- `blender_adapter.py`: the legend box and the per-aid "Teaching aid: … not part of your model" sentences are removed; one spoken line remains, once per lesson: "The dashed outline shows the finished part." The goal outline is thin dashed lines in the taught part's own magenta (no yellow, no fill), like the other parts' outlines. Number tags use the step banner's white card. `_change` covers object and Edit Mode moves (G, Shift+D, curve point moves), extrudes, scales, rotations (an arc with "−45° around Y"), and labels for inset, push out, bevel, loop cut, spin, curve thickness and modifier settings (Array copies and spacing, Mirror object, Boolean cutter, Bevel width, Solidify wall, Subdivision level).
+- `viewport_hud.py`: the "k earlier" row puts its tick in the tick column.
+- Tests: `test_aids_cover_object_and_edit_changes`, `test_aids_stay_quiet_and_view_only`, updated step-window tests.
+
+Behavior changes approved by user: quieter aids matching the UI; aids for Edit Mode moves, rotations and modifiers.
+
+Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py`: 342 passed, 9 skipped.
+
+Desktop checks performed / remaining: short GUI runs of `rec-v8g2` (recorded V8) under Xvfb, screenshots of the teacher's demonstration at steps 4 (Edit Mode extrude: arrow, "Extrude 1000 mm"), 5 (Edit Mode rotate: arc, "−45° around Y"), 13 (object rotate), 18 (Array: "4 copies, 1000 mm apart in Y"), 24 (scale: arrows, "X ×1.2") and 28 (inset: "Inset 150 mm"); the goal outline is thin magenta dashes; no legend box. Found and fixed in these runs: a constant used before its definition (NameError at load), compiled lessons name Edit Mode `EDIT_MESH` (the selection centre was missed), a 3D rotation arc seen edge-on (now a screen-space arc like Blender's rotate gizmo; its sweep is at least 80° and the label gives the exact angle), number tags over the action caption (now left of the arrow, kept inside the viewport). The spoken line was not heard (audio is macOS only); no full 411-step run with this change yet.
+
+Known limitations or unintended effects: steps without a number (subdivide, merge, delete, join, Boolean add before its cutter is set) get the outline only; the rotation arc shows the turning direction, not the true angle size, when the angle is below 80°.

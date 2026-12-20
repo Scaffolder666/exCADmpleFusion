@@ -609,7 +609,7 @@ def _adapter_functions(*names):
     import re
     src = (ROOT / 'src/native_tutorial/tutorial/runtime/blender_adapter.py').read_text()
     tree = ast.parse(src)
-    scope = {'re': re}
+    scope = {'re': re, 'math': math}
     for node in tree.body:
         if isinstance(node, ast.Assign) and any(getattr(t, 'id', '') in ('SUBSTEP_WINDOW', 'AID_SPEECH', 'AID_ORDER') for t in node.targets):
             exec(ast.get_source_segment(src, node), scope)
@@ -630,34 +630,41 @@ class HierarchyAndAidTests(unittest.TestCase):
         d = {'start': 0, 'end': len(ops) - 1}
         rows = f(ops, d, 'OilPan', 5, name)     # op 5 is "Move (G)"
         self.assertEqual([r['title'] for r in rows],
-                         ['✓ 1 earlier', 'Scale (S) ×3', 'Move (G)', 'Inset', 'Extrude', 'Bevel', '+1 more'])
-        self.assertEqual([r['state'] for r in rows], ['more', 'done', 'now', 'next', 'next', 'next', 'more'])
+                         ['1 earlier', 'Scale (S) ×3', 'Move (G)', 'Inset', 'Extrude', 'Bevel', '+1 more'])
+        self.assertEqual([r['state'] for r in rows], ['earlier', 'done', 'now', 'next', 'next', 'next', 'more'])
 
-    def test_aids_name_goal_fade_move_and_scale(self):
-        f = _adapter_functions('aids_for')['aids_for']
+    def test_aids_cover_object_and_edit_changes(self):
+        f = _adapter_functions('aids_for', '_change', '_length', '_signed')['aids_for']
         frame = {'vertices': [[0, 0, 0]], 'faces': []}
-        steps = [{'object': 'Block', 'frames': [frame]},
-                 {'object': 'Pan', 'operator': 'object.transform', 'frames': [frame],
-                  'args': {'transform': 'translate', 'value': [0, 0, -1.2]}},
-                 {'object': 'Pan', 'operator': 'object.transform', 'frames': [frame],
-                  'args': {'transform': 'resize', 'value': [1.2, 1, 1]}},
-                 {'object': 'Pan', 'frames': [frame]}]
+        def st(op, args, obj='Pan', mode='OBJECT'):
+            return {'object': obj, 'operator': op, 'args': args, 'mode': mode, 'frames': [frame],
+                    'placements': [{'id': 'p1', 'part': 'Block'}]}
+        steps = [st('object.primitive_add', {}, 'Block'),
+                 st('object.transform', {'transform': 'translate', 'value': [0, 0, -1.2]}),
+                 st('object.transform', {'transform': 'resize', 'value': [1.2, 1, 1]}),
+                 st('transform.rotate', {'angle': -0.785398, 'orient_axis': 'Y'}, mode='EDIT'),
+                 st('mesh.extrude_region_move', {'distance': 1.0, 'direction': [0, 0, 1]}, mode='EDIT'),
+                 st('transform.translate', {'value': [0, 0, 0.04]}, mode='EDIT'),
+                 st('mesh.inset', {'thickness': 0.15}, mode='EDIT'),
+                 st('mesh.bevel', {'offset': 0.05, 'segments': 3}, mode='EDIT'),
+                 st('object.modifier_set', {'name': 'Array', 'settings': {'count': 4, 'use_constant_offset': True,
+                    'constant_offset_displace': [0, 1, 0]}}),
+                 st('object.modifier_set', {'name': 'Mirror', 'settings': {'mirror_object': {'part': 'p1'}}}),
+                 st('object.modifier_set', {'name': 'Solidify', 'settings': {'thickness': 0.015}}),
+                 st('mesh.subdivide', {}, mode='EDIT')]
         lesson = {'project': {}, 'source_scale': {'mm_per_unit': 1000.0}, 'steps': steps}
-        move = f(lesson, 1)
-        self.assertEqual(move['goal'], 3)
-        self.assertTrue(move['fade'])
-        self.assertEqual(move['move']['text'], 'Move Z −1200 mm')
-        self.assertEqual(f(lesson, 2)['scale']['text'], 'Scale X ×1.2')
-        self.assertNotIn('goal', f(lesson, 3))          # the last step already is the goal
+        texts = [(f(lesson, i).get('change') or {}).get('text') for i in range(len(steps))]
+        self.assertEqual(texts, [None, 'Z −1200 mm', 'X ×1.2', '−45° around Y', 'Extrude 1000 mm', 'Z +40 mm',
+                                 'Inset 150 mm', 'Bevel 50 mm, 3 segments', '4 copies, 1000 mm apart in Y',
+                                 'Mirrored across the Block', 'Wall 15 mm thick', None])
+        self.assertEqual(f(lesson, 1)['goal'], len(steps) - 1)
+        self.assertTrue(f(lesson, 1)['fade'])
         self.assertEqual(f(lesson, 0), {})
 
-    def test_aids_say_they_are_aids(self):
+    def test_aids_stay_quiet_and_view_only(self):
         scope = _adapter_functions()
-        for kind in scope['AID_ORDER']:
-            text = scope['AID_SPEECH'][kind]
-            self.assertTrue(text.startswith('Teaching aid:'))
-            self.assertRegex(text, r'not part of your model|Your model does not change')
+        self.assertEqual(scope['AID_SPEECH'], {'goal': 'The dashed outline shows the finished part.'})
         src = (ROOT / 'src/native_tutorial/tutorial/runtime/blender_adapter.py').read_text()
-        self.assertIn("'TEACHING AID · not part of your model'", src)
-        body = src[src.index('def _draw_aid_marks'):src.index('def _draw_curve')]
+        self.assertNotIn('TEACHING AID', src)          # no warning box (user feedback 2026-12-20)
+        body = src[src.index('# Teaching aids (user request'):src.index('def _draw_curve')]
         self.assertNotRegex(body, r'bpy\.ops|\.select_set|objects\.link|mode_set')   # view-only
