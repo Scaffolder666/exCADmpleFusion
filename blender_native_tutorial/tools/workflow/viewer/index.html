@@ -286,7 +286,7 @@ function applyAssemblies(m,asm){const runs=[];
     chapters.at(-1).step_ids.push(...r.ops.map(o=>o.id))});
   const unitOf={};m.content.follow_units.forEach(u=>u.step_ids.forEach(id=>unitOf[id]=u));
   const units=[];let last=null;ops.forEach(o=>{const u=unitOf[o.id];if(u&&u===last)units.at(-1).step_ids.push(o.id);else units.push({id:(u?.id||o.id)+'~'+units.length,title:u?.title||m.content.steps?.[o.id]?.title||o.operator,step_ids:[o.id]});last=u});
-  return {...m,id:m.id+'~asm',operations:ops,content:{...m.content,chapters,follow_units:units,assemblies:asm.assemblies}}}
+  return {...m,id:m.id+'~asm',title:asm.model||m.title,operations:ops,content:{...m.content,chapters,follow_units:units,assemblies:asm.assemblies}}}
 
 
 /* ----- persistence ----- */

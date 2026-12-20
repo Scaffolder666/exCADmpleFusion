@@ -18,12 +18,13 @@ A part that another part uses must come before that part (same group or an earli
 Every part appears exactly once.
 
 Write in plain words for a Blender novice:
+- "model": the whole model's name, at most 3 words (e.g. "V8 engine"), from the part names; never a file name.
 - "title": a noun phrase of at most 4 words naming the subassembly (e.g. "Crank train", "Cooling system").
 - "why": ONE short sentence, at most 16 words, on what this group is in the whole model. Use only what the
   names and positions show; never invent a function, material or fabrication detail.
 Little explanation: the parts are taught by their own steps.
 
-Return JSON only: {"assemblies":[{"title":str,"why":str,"parts":[part names]}]}`;
+Return JSON only: {"model":str,"assemblies":[{"title":str,"why":str,"parts":[part names]}]}`;
 
 function normalize(reply, names){
   const known=new Set(names),seen=new Set(),out=[];
@@ -36,7 +37,8 @@ function normalize(reply, names){
   // A part the model left out joins the group of the part recorded just before it.
   names.forEach((p,i)=>{if(seen.has(p))return;const prev=names.slice(0,i).reverse().find(q=>seen.has(q));
     const g=prev?out.find(a=>a.parts.includes(prev)):out[0];if(g){g.parts.splice(g.parts.indexOf(prev)+1,0,p)}else out.push({title:'Parts',why:'',parts:[p]});seen.add(p)});
-  return {assemblies:out};
+  const model=String(reply?.model||'').replace(/\s+/g,' ').trim().slice(0,40);
+  return model?{model,assemblies:out}:{assemblies:out};
 }
 
 module.exports = async (req,res) => {

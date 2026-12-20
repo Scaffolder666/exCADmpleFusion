@@ -17,7 +17,7 @@ const src=html.slice(html.indexOf('const USES='),html.indexOf('\n\n',html.indexO
 const viewer=new Function(`const objName=o=>o?.args?.object||o?.source_name||'';${src};return {partsSummary,applyAssemblies}`)();
 
 test('prompt asks for subassemblies a person builds, every part once, little explanation',()=>{
-  for(const s of ['subassembly by subassembly','4 to 8 subassemblies','main body or frame first','Every part appears exactly once','never invent a function','Little explanation'])
+  for(const s of ['subassembly by subassembly','4 to 8 subassemblies','main body or frame first','Every part appears exactly once','never invent a function','Little explanation','never a file name'])
     assert.ok(handler.PROMPT.includes(s),s);
 });
 
@@ -27,6 +27,8 @@ test('normalize drops unknown and repeated parts and keeps every recorded part',
     {title:'Crank train',why:'Moving parts.',parts:['Crankshaft','Block']},{title:'Empty',parts:['Nope']}]},names);
   assert.deepEqual(out.assemblies.map(a=>a.parts),[['Block','Bores'],['Crankshaft','Piston','Fan']]);
   assert.equal(out.assemblies.flatMap(a=>a.parts).length,names.length);
+  assert.equal(handler.normalize({model:' V8  engine ',assemblies:[]},names).model,'V8 engine');   // the model's name, for the title
+  assert.equal(handler.normalize({assemblies:[]},names).model,undefined);
 });
 
 test('handler rejects too few or repeated part names and returns normalized groups',async()=>{
