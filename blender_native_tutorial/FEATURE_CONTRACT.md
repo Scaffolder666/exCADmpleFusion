@@ -1661,6 +1661,6 @@ Behavior changes approved by user: part-name chips, model name in the header, pa
 
 Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py`: 338 passed, 9 skipped. Studio `node --test tests/*.test.js`: 13 passed. Live run on the recorded V8: the AI named it "V8 engine", 6 groups this time (Engine block, Rotating assembly, Cylinder heads and ignition, Induction system, Exhaust system, Accessory drive and cooling); compiled and checked: every taught part equals the recording.
 
-Desktop checks performed / remaining: GUI playthrough of `rec-v8g2`: see below.
+Desktop checks performed / remaining: full GUI playthrough of `rec-v8g2` (V8, 411 steps, 6 groups) under Xvfb: PASS (stops 1, tips 2, turns 69, 3529 s). Screenshots show the active group's part list with ticks and the header "V8 ENGINE". Real macOS desktop and audio not checked.
 
 Known limitations or unintended effects: a group with many parts takes more of the panel (V8 Engine block: 9 parts in 3 rows); the AI's one-line "why" in this run names functions from part names ("converting combustion power into rotational motion"), which the prompt forbids but nothing checks yet.
