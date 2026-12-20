@@ -1664,3 +1664,24 @@ Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=t
 Desktop checks performed / remaining: full GUI playthrough of `rec-v8g2` (V8, 411 steps, 6 groups) under Xvfb: PASS (stops 1, tips 2, turns 69, 3529 s). Screenshots show the active group's part list with ticks and the header "V8 ENGINE". Real macOS desktop and audio not checked.
 
 Known limitations or unintended effects: a group with many parts takes more of the panel (V8 Engine block: 9 parts in 3 rows); the AI's one-line "why" in this run names functions from part names ("converting combustion power into rotational motion"), which the prompt forbids but nothing checks yet.
+
+## Change report: Group → part → small steps on the card; labelled teaching aids (2026-12-20)
+
+Request (user): "点开之后可以更加细致些？然后有些步老师的可以为了让学生看懂进一步加强可视化？不过要明说". Clarified: "类似于大步骤小步骤吧一样的可视化只是不同的层级"; aids chosen: "目标形状虚影, 其他零件淡出, 移动/缩放的箭头和尺寸".
+
+Target feature IDs: player HUD chapter cards for lessons taught group by group (`runtime/viewport_hud.py`, `runtime/blender_adapter.py` `_hud_state`); the teacher's demonstration drawing for project lessons (`runtime/blender_adapter.py`).
+
+Protected neighboring features: lessons without `assemblies` keep their cards; STEP, Fusion and single-part lessons get no aids (aids need `project`); the learner's turn is unchanged (aids show only while the teacher demonstrates); the existing Edit Mode target ghost, drag hint, turn card and callouts are unchanged; STEP generation and its prompt are unchanged (user: "step的先不改"); learner autonomy unchanged: aids are drawn only, nothing is added to or changed in the learner's scene, selection, mode, tool or Undo.
+
+Files changed and why:
+- `blender_adapter.py`: `_substeps` gives the part being made its small steps (repeats of one action merged, "Scale the OilPan (S) ×3"; at most 5 rows around the current one, the rest as "✓ k earlier" / "+k more"). `aids_for` / `_aids` pick the aids for a demonstrated step: `goal` (the part's finished shape: last step of the part's run), `fade` (other parts), `move` / `scale` (object transforms, in mm when the lesson has `source_scale`). `_draw_goal` draws the goal as dashed yellow lines and a faint fill; `_draw_references` fades the other parts further; `_draw_aid_marks` draws the move arrow or scale arrows with their number and a legend "TEACHING AID · not part of your model" naming each aid shown; `_announce_aids` says each kind once per lesson ("Teaching aid: …, not part of your model"), before the step's own sentence. `_reference_mesh` factored out of `_part_references` (same output).
+- `viewport_hud.py`: under the part row of the active card, one indented row per small step (✓ done, ▸ current with a tinted box, · to come); the cards below move down.
+- Tests: `test_part_being_made_lists_its_small_steps` (`puree_ui/test_player_hud.py`); `HierarchyAndAidTests` (`tests/test_course.py`): step merging and window, aid choice and texts, every spoken aid starts "Teaching aid:" and says it is not part of the model, the marks code calls no operators.
+
+Behavior changes approved by user: the three levels on the card; the three aids, stated on screen and aloud.
+
+Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py`: 342 passed, 9 skipped.
+
+Desktop checks performed / remaining: short GUI runs of `rec-v8g2` (recorded V8) under Xvfb to step 37: no errors; screenshots at steps 2 (goal outline of the Block), 15 (Bores: goal = all eight bores, "Move Y −1500 mm" arrow; label moved above the arrow after the first run overlapped the action caption), 24 (OilPan: goal outline, others faded, "Scale X ×1.2" arrows, legend) and 27 ("Move Z −1200 mm" arrow) show the aids during the demonstration and none during the learner's turn; the card shows Engine block → OilPan → its steps. The spoken lines were not heard (audio is macOS only); a full 411-step run with this change has not been done.
+
+Known limitations or unintended effects: aids cover object moves and scales only (not Edit Mode moves, rotations or modifiers); the goal outline is the end of the part's continuous run of steps, so a part revisited later shows an intermediate goal; the legend takes a small box at the bottom left.

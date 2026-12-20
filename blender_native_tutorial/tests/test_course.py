@@ -601,3 +601,63 @@ class TeacherReferenceTests(unittest.TestCase):
         faces = sides + [list(range(n))[::-1], list(range(n, 2 * n))]
         edges = timeline.feature_edges({'vertices': v, 'faces': faces})
         self.assertEqual(len(edges) // 2, 2 * n)      # the two rims only
+
+
+def _adapter_functions(*names):
+    """Pure helpers of blender_adapter.py, run without Blender."""
+    import ast
+    import re
+    src = (ROOT / 'src/native_tutorial/tutorial/runtime/blender_adapter.py').read_text()
+    tree = ast.parse(src)
+    scope = {'re': re}
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(getattr(t, 'id', '') in ('SUBSTEP_WINDOW', 'AID_SPEECH', 'AID_ORDER') for t in node.targets):
+            exec(ast.get_source_segment(src, node), scope)
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef) and node.name in names:
+            exec(ast.get_source_segment(src, node), scope)
+    return scope
+
+
+class HierarchyAndAidTests(unittest.TestCase):
+    """Group -> part -> small steps, and the teacher's labelled aids (user request 2026-12-20)."""
+
+    def test_small_steps_merge_repeats_and_window(self):
+        f = _adapter_functions('_substeps')['_substeps']
+        titles = ['Add a Cube', 'Scale (S)', 'Scale (S)', 'Scale (S)', 'Move (G)', 'Inset', 'Extrude', 'Bevel', 'Loop cut']
+        ops = [{'part': 'Rod', 'title': 'Add'}] + [{'part': 'OilPan', 'title': t} for t in titles]
+        name = lambda m: m['part']
+        d = {'start': 0, 'end': len(ops) - 1}
+        rows = f(ops, d, 'OilPan', 5, name)     # op 5 is "Move (G)"
+        self.assertEqual([r['title'] for r in rows],
+                         ['✓ 1 earlier', 'Scale (S) ×3', 'Move (G)', 'Inset', 'Extrude', 'Bevel', '+1 more'])
+        self.assertEqual([r['state'] for r in rows], ['more', 'done', 'now', 'next', 'next', 'next', 'more'])
+
+    def test_aids_name_goal_fade_move_and_scale(self):
+        f = _adapter_functions('aids_for')['aids_for']
+        frame = {'vertices': [[0, 0, 0]], 'faces': []}
+        steps = [{'object': 'Block', 'frames': [frame]},
+                 {'object': 'Pan', 'operator': 'object.transform', 'frames': [frame],
+                  'args': {'transform': 'translate', 'value': [0, 0, -1.2]}},
+                 {'object': 'Pan', 'operator': 'object.transform', 'frames': [frame],
+                  'args': {'transform': 'resize', 'value': [1.2, 1, 1]}},
+                 {'object': 'Pan', 'frames': [frame]}]
+        lesson = {'project': {}, 'source_scale': {'mm_per_unit': 1000.0}, 'steps': steps}
+        move = f(lesson, 1)
+        self.assertEqual(move['goal'], 3)
+        self.assertTrue(move['fade'])
+        self.assertEqual(move['move']['text'], 'Move Z −1200 mm')
+        self.assertEqual(f(lesson, 2)['scale']['text'], 'Scale X ×1.2')
+        self.assertNotIn('goal', f(lesson, 3))          # the last step already is the goal
+        self.assertEqual(f(lesson, 0), {})
+
+    def test_aids_say_they_are_aids(self):
+        scope = _adapter_functions()
+        for kind in scope['AID_ORDER']:
+            text = scope['AID_SPEECH'][kind]
+            self.assertTrue(text.startswith('Teaching aid:'))
+            self.assertRegex(text, r'not part of your model|Your model does not change')
+        src = (ROOT / 'src/native_tutorial/tutorial/runtime/blender_adapter.py').read_text()
+        self.assertIn("'TEACHING AID · not part of your model'", src)
+        body = src[src.index('def _draw_aid_marks'):src.index('def _draw_curve')]
+        self.assertNotRegex(body, r'bpy\.ops|\.select_set|objects\.link|mode_set')   # view-only

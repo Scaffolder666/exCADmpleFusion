@@ -92,6 +92,22 @@ class PlayerTests(unittest.TestCase):
         self.assertTrue(all(p['rect'][1]+p['rect'][3]<=card['rect'][1] for p in parts))   # under its card
         nxt=next(i for i in items if i['action']=='STEP' and i['value']==1)
         self.assertLess(nxt['rect'][1]+nxt['rect'][3],min(p['rect'][1] for p in parts))   # the next card moves down
+    def test_part_being_made_lists_its_small_steps(self):
+        # User request 2026-12-20: group -> part -> small steps, one level each.
+        hud=HUD();state=self.state()
+        state['steps'][0].update(tools=['Block','OilPan'],parts=[{'name':'Block','state':'done'},{'name':'OilPan','state':'now'}],
+            substeps=[{'title':'✓ 1 earlier','state':'more'},{'title':'Scale the OilPan (S) ×3','state':'done'},
+                      {'title':'Move the OilPan (G)','state':'now'},{'title':'+2 more','state':'more'}])
+        _,items,_=hud.layout(1600,1000,state)
+        subs=[i for i in items if i.get('role')=='substep']
+        self.assertEqual([(i['label'],i['value'],i['selected']) for i in subs],
+            [('✓ 1 earlier','more',False),('Scale the OilPan (S) ×3','done',False),('Move the OilPan (G)','now',True),('+2 more','more',False)])
+        oil=next(i for i in items if i.get('role')=='part' and i['label']=='OilPan')
+        self.assertTrue(all(i['rect'][1]+i['rect'][3]<=oil['rect'][1] for i in subs))       # under the part
+        card=next(i for i in items if i['action']=='STEP' and i['value']==0)
+        self.assertGreater(subs[0]['rect'][0],card['rect'][0]+8)                               # indented one level
+        nxt=next(i for i in items if i['action']=='STEP' and i['value']==1)
+        self.assertLess(nxt['rect'][1]+nxt['rect'][3],min(i['rect'][1] for i in subs))
     def test_library_is_a_grid_of_tiles(self):
         hud=HUD()
         state={'studio':True,'entries':[{'id':str(i),'title':f'Tutorial {i}','lesson':None} for i in range(7)]}

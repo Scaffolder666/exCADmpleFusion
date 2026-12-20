@@ -143,7 +143,9 @@ class PlayerHUD:
                 rows[-1].append((part,pw))
             return [r for r in rows if r]
         listed=part_rows(steps[active]) if 0<active<len(steps) else []
-        extra=len(listed)*24+(6 if listed else 0)
+        # ...and the part being made lists its small steps, one level lower (2026-12-20).
+        small=(steps[active].get('substeps') or []) if listed else []
+        extra=len(listed)*24+len(small)*21+(6 if listed else 0)
         list_height=max(pitch,min(len(steps)*pitch+extra,room if room>=pitch else pitch))
         list_bottom=list_top-list_height
         capacity=max(1,int((list_height-extra)/pitch))
@@ -157,8 +159,8 @@ class PlayerHUD:
         add('',(line_x-1.5,list_bottom+6,3,list_height-6),role='tl_line')
         slot_top=list_top
         for i in range(self.scroll,len(steps)):
-            step=steps[i];rows=listed if i==active else []
-            need=pitch+(len(rows)*24+6 if rows else 0)
+            step=steps[i];rows=listed if i==active else [];subs=small if i==active else []
+            need=pitch+(len(rows)*24+len(subs)*21+6 if rows else 0)
             if slot_top-need<list_bottom-1 and i>self.scroll:break
             card=(x+42,slot_top-86,w-42-24,82)
             tools=[str(t).upper() for t in step.get('tools',[])]
@@ -182,6 +184,11 @@ class PlayerHUD:
                         add(part['name'],(px,py,pw,20),role='part',color=chapter_color(i),selected=part.get('state')=='now',
                             value=part.get('state'))
                         px+=pw+6
+                    if any(part.get('state')=='now' for part,_ in row):
+                        for sub in subs:      # under the row holding the part being made
+                            py-=21
+                            add(sub['title'],(card[0]+22,py,card[2]-30,19),role='substep',color=chapter_color(i),
+                                selected=sub['state']=='now',value=sub['state'])
             else:
                 cx=card[0]+card[2]-14
                 shown=tools[:3]+([f'+{len(tools)-3}'] if len(tools)>3 else [])
@@ -326,6 +333,14 @@ class PlayerHUD:
                 done=item.get('value')=='done'
                 card(a,b,c,d,10,color if selected else tint(color,.12) if done else (1,1,1,1),tint(color,.45),1.5)
                 centered(fit(('✓ ' if done else '')+label,11,c-8),a,b,c,d,11,(1,1,1,1) if selected else tint(color,.8))
+                continue
+            if role=='substep':
+                state=item.get('value')
+                if selected:card(a,b,c,d,6,tint(color,.16),color,1.5)
+                mark={'done':'✓','now':'▸','next':'·'}.get(state,'')
+                ink=MUTED if state in ('more','done') else tint(color,.85) if selected else INK
+                if mark:font(a+6,b+5,mark,11,tint(color,.8))
+                font(a+20,b+5,fit(label,11,c-26),11,ink)
                 continue
             if role=='reason_card':
                 card(a,b,c,d,12,(1,1,1,1),tint(color,.5),1);continue

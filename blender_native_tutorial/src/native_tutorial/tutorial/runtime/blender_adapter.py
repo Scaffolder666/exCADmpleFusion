@@ -224,6 +224,9 @@ def _tick():
                 if (beat and S.get('attention_visible_since') is None) or TEACHER.focus_pending() or (pos['stage'] in ('TOOL','SELECT') and TEACHER.gesture_progress()<1.):
                     S['last_tick']=time.monotonic()
                     _redraw();return .035
+                if _announce_aids(pos):
+                    S['last_tick']=time.monotonic()
+                    _redraw();return .035
                 TEACHER.narrate(pos,float(bpy.context.window_manager.excadmple_speed),
                                 S['lesson'],text_override=attention.narration(beat,bool(S.get('beat_turn')),_concise()))
                 if TEACHER.audio_error:S['status']=TEACHER.audio_error
@@ -509,6 +512,28 @@ def _set_orientation_focus(view,frame,index):
         TEACHER.request_focus(('orientation',index,focus),goal[0],goal[1],None,found[1])
 
 
+SUBSTEP_WINDOW=5
+def _substeps(ops,d,part,op_index,name):
+    """The small steps of the part being made (user request 2026-12-20: group,
+    then part, then its steps, one level each). Repeats of one action (three
+    "Scale" drags) read as one row with a count; at most SUBSTEP_WINDOW rows
+    around the current one, the rest summed up as "+k earlier" / "+k more"."""
+    rows=[]
+    for k in range(d['start'],d['end']+1):
+        if name(ops[k])!=part:continue
+        title=str(ops[k].get('title') or ops[k].get('operator',''))
+        if rows and rows[-1]['title']==title and rows[-1]['last']==k-1:
+            rows[-1].update(count=rows[-1]['count']+1,last=k)
+        else:rows.append({'title':title,'count':1,'first':k,'last':k})
+    for r in rows:r['state']='now' if r['first']<=op_index<=r['last'] else 'done' if r['last']<op_index else 'next'
+    now=next((i for i,r in enumerate(rows) if r['state']=='now'),0)
+    lo=max(0,min(now-1,len(rows)-SUBSTEP_WINDOW));hi=min(len(rows),lo+SUBSTEP_WINDOW)
+    shown=[{'title':r['title']+(f' ×{r["count"]}' if r['count']>1 else ''),'state':r['state']} for r in rows[lo:hi]]
+    if lo:shown.insert(0,{'title':f'✓ {lo} earlier','state':'more'})
+    if hi<len(rows):shown.append({'title':f'+{len(rows)-hi} more','state':'more'})
+    return shown
+
+
 def _hud_state():
     if S.get('studio_mode') and S.get('studio_state'):return S['studio_state']()
     spec=S['lesson'] or {'steps':[]}
@@ -533,6 +558,7 @@ def _hud_state():
             now=name(ops[op_index]) if d['start']<=op_index<=d['end'] else None
             d['parts']=[{'name':n,'state':'now' if n==now else 'done' if k<op_index else 'next'} for n,k in last.items()]
             d['tools']=[q['name'] for q in d['parts']]
+            if now:d['substeps']=_substeps(ops,d,now,op_index,name)
     overview=bool(S.get('overview_active'))
     overview_view=_orientation_presentation(spec,S.get('orientation_index',0)) if spec['steps'] else {'text':''}
     return {'ready':bool(S['lesson']),'playing':S['playing'],
@@ -1226,6 +1252,7 @@ def _draw_viewport_pixels():
         _draw_step_banner()
         _draw_turn_callouts()
         _draw_drag_hint()
+        _draw_aid_marks()
     if _hud_target(bpy.context) and bpy.context.region.type=='WINDOW':
         overlay=S.get('attention_overlay')
         # During the learner's turn the turn card replaces the teacher's card.
@@ -3322,6 +3349,7 @@ def _draw_3d():
             _draw_shaded(mesh,TEACHER_NOW if project else TEACHER_SOLID,theme['light'],_trace_alpha())  # keep the teacher's model visible
             if project:
                 _draw_references(p,theme)
+                _draw_goal(p)
                 _draw_curve(frame,edit)
             else:
                 for given in _given_meshes(p):_draw_shaded(given,TEACHER_SOLID,theme['light'],_trace_alpha())
@@ -3354,6 +3382,156 @@ def _draw_3d():
         try:_draw_ghost(p)
         except (AttributeError,ReferenceError,RuntimeError,IndexError,KeyError) as exc:S['status']='Target overlay: '+str(exc)
         return
+# Teaching aids (user request 2026-12-20): while the teacher demonstrates a part
+# of a project lesson, drawings that help a novice read what happens: the part's
+# finished shape as a dashed outline, the other parts faded, and an arrow with the
+# distance or factor of an object move or scale. View-only (nothing is added to
+# the learner's scene), named in a legend on screen and said once per lesson,
+# always as "Teaching aid: ..." and "not part of your model".
+AID_GOAL=(1.,.80,.20)
+AID_SPEECH={
+    'goal':'Teaching aid: the dashed yellow outline shows this part when it is finished. It is not part of your model.',
+    'fade':'Teaching aid: the other parts fade while the teacher works, so you can watch this part. Your model does not change.',
+    'move':'Teaching aid: the arrow and the number show how far the part moves. They are not part of your model.',
+    'scale':'Teaching aid: the arrows and the number show how much the part is scaled. They are not part of your model.'}
+AID_ORDER=('goal','fade','move','scale')
+
+
+def _aids(p):
+    """{kind: detail} of the teaching aids shown now: only while the teacher
+    demonstrates (not during the learner's turn or the overview) a project lesson."""
+    lesson=S.get('lesson')
+    if not p or not lesson or not lesson.get('project') or S.get('turn') or S.get('overview_active'):return {}
+    return aids_for(lesson,p['index'])
+
+
+def aids_for(lesson,i):
+    steps=lesson['steps']
+    if not isinstance(i,int) or not 0<=i<len(steps):return {}
+    step=steps[i];name=step.get('object');out={}
+    if name is None:return out
+    k=i
+    while k+1<len(steps) and steps[k+1].get('object')==name:k+=1
+    if k>i and steps[k].get('frames'):out['goal']=k
+    if any(steps[j].get('object') not in (None,name) for j in range(i)):out['fade']=True
+    args=step.get('args') or {}
+    if step.get('operator')=='object.transform' and isinstance(args.get('value'),list) and len(args['value'])==3:
+        v=[float(x) for x in args['value']]
+        if args.get('transform')=='translate':
+            a=max(range(3),key=lambda j:abs(v[j]))
+            if abs(v[a])>1e-6:
+                mm=(lesson.get('source_scale') or {}).get('mm_per_unit')
+                size=f'{abs(v[a])*float(mm):.0f} mm' if mm else f'{abs(v[a]):.2f} m'
+                out['move']={'axis':a,'text':f"Move {'XYZ'[a]} {'−' if v[a]<0 else '+'}{size}"}
+        elif args.get('transform')=='resize':
+            axes=[j for j in range(3) if abs(v[j]-1)>1e-6]
+            if axes:
+                same=len(axes)==3 and max(v)-min(v)<1e-6
+                a=max(axes,key=lambda j:abs(v[j]-1))
+                out['scale']={'axis':None if same else a,'factor':v[a],
+                              'text':f"Scale {'' if same else 'XYZ'[a]+' '}×{v[a]:g}"}
+    return out
+
+
+def _announce_aids(p):
+    """Say each kind of teaching aid once per lesson, the first time it shows."""
+    lesson=S.get('lesson')
+    if S.get('aids_said',(None,))[0]!=id(lesson):S['aids_said']=(id(lesson),set())
+    said=S['aids_said'][1]
+    for kind in AID_ORDER:
+        if kind not in _aids(p) or kind in said:continue
+        if TEACHER.voice_pending():return True
+        said.add(kind)
+        TEACHER.narrate({'index':('aid',kind),'stage':'AID'},float(bpy.context.window_manager.excadmple_speed),
+                        lesson,text_override=AID_SPEECH[kind])
+        return bool(TEACHER.voice_pending())
+    return False
+
+
+def _draw_goal(p):
+    """The part being demonstrated as it will be when finished: dashed yellow
+    lines and a faint fill, seen through the teacher's current shape."""
+    goal=_aids(p).get('goal')
+    if goal is None:return
+    import numpy as np
+    ref=_reference_mesh(S['lesson'],goal)
+    shader=_shader()
+    offset=tuple(TEACHER.offset) if TEACHER.scene is not None else (0.,0.,0.)
+    _draw_shaded(ref,AID_GOAL,'FLAT',.05)
+    if not ref['edges']:return
+    if ref.get('goal_offset')!=offset:
+        pts=engine.dashed(ref['edges'],REFERENCE_DASH*1.6*_model_span())+np.array(offset,dtype=np.float32)
+        ref['goal_lines']=batch_for_shader(shader,'LINES',{'pos':pts});ref['goal_offset']=offset
+    gpu.state.depth_test_set('NONE')
+    try:
+        gpu.state.line_width_set(2.)
+        shader.bind();shader.uniform_float('color',(*AID_GOAL,.95));ref['goal_lines'].draw(shader)
+    finally:
+        gpu.state.line_width_set(1.);gpu.state.depth_test_set('LESS_EQUAL')
+
+
+def _aid_tag(x,y,text,k,color):
+    fs=round(14*k);w=_measure(text,fs)+16*k;h=24*k
+    _card(x-w/2,y-h/2,w,h,k,radius=6,shadow=False,line=1,border=color)
+    _font(x-w/2+8*k,y-h/2+6*k,text,fs,INK)
+
+
+def _draw_aid_marks():
+    """Move/scale arrows with their number, and the legend naming every aid shown."""
+    if not S.get('lesson') or bpy.context.region.type!='WINDOW':return
+    p=engine.position(S['lesson'],S['elapsed'])
+    aids=_aids(p)
+    if not aids:return
+    ctx=bpy.context;region=ctx.region;rv3d=ctx.space_data.region_3d;k=_k()
+    step=S['lesson']['steps'][p['index']]
+    off=Vector(TEACHER.offset) if TEACHER.scene is not None else Vector()
+    def centre(frame):
+        vs=frame.get('vertices') or ()
+        return off+sum((Vector(v) for v in vs),Vector())/len(vs) if vs else None
+    gpu.state.blend_set('ALPHA')
+    try:
+        frames=step.get('frames') or ()
+        move=aids.get('move');scale=aids.get('scale')
+        if move and frames:
+            a,b=centre(frames[0]),centre(frames[-1])
+            a2=a and location_3d_to_region_2d(region,rv3d,a);b2=b and location_3d_to_region_2d(region,rv3d,b)
+            if a2 is not None and b2 is not None and (b2-a2).length>12*k:
+                col=AXIS_RGBA.get(move['axis'],ACCENT)
+                _arrow(a2.x,a2.y,b2.x,b2.y,k*1.5,col)
+                top=a2 if a2.y>=b2.y else b2       # above the arrow, clear of the action caption below it
+                _aid_tag(top.x,top.y+30*k,move['text'],k,col)
+        if scale and frames:
+            c=centre(frames[-1]);vs=frames[-1].get('vertices') or ()
+            c2=c and location_3d_to_region_2d(region,rv3d,c)
+            if c2 is not None:
+                i=scale['axis'];col=AXIS_RGBA.get(i,ACCENT)
+                axes=[i] if i is not None else [0,1,2]
+                grow=scale['factor']>=1
+                for j in axes:
+                    half=(max(v[j] for v in vs)-min(v[j] for v in vs))/2 if vs else 1.
+                    for sgn in (1,-1):
+                        e=Vector((0,0,0));e[j]=sgn*max(half,1e-3)
+                        p0=location_3d_to_region_2d(region,rv3d,c+e*.75);p1=location_3d_to_region_2d(region,rv3d,c+e*1.25)
+                        if p0 is None or p1 is None or (p1-p0).length<6*k:continue
+                        if grow:_arrow(p0.x,p0.y,p1.x,p1.y,k*1.3,AXIS_RGBA.get(j,ACCENT))
+                        else:_arrow(p1.x,p1.y,p0.x,p0.y,k*1.3,AXIS_RGBA.get(j,ACCENT))
+                _aid_tag(c2.x,c2.y+34*k,scale['text'],k,col)
+        # Legend: the aids are said to be aids, on screen as well as aloud.
+        names={'goal':'Dashed yellow outline: the finished part','fade':'Other parts faded',
+               'move':'Arrow: '+(move or {}).get('text',''),'scale':'Arrows: '+(scale or {}).get('text','')}
+        lines=[names[kind] for kind in AID_ORDER if kind in aids]
+        left,bottom,right,top=_usable_window(ctx)
+        fs=round(14*k);rh=22*k;pad=10*k
+        head='TEACHING AID · not part of your model'
+        w=max(_measure(t,fs) for t in lines+[head])+2*pad;h=(len(lines)+1)*rh+2*pad-4*k
+        x=left+8*k;y=bottom+12*k
+        _card(x,y,w,h,k,radius=8,shadow=False,line=1,border=(*AID_GOAL,1))
+        _font(x+pad,y+h-pad-rh+6*k,head,fs,(.55,.40,.02,1))
+        for n,t in enumerate(lines):_font(x+pad,y+h-pad-(n+2)*rh+6*k,t,fs,INK)
+    finally:gpu.state.blend_set('NONE')
+    S['real_ui_redraw']=True
+
+
 def _draw_curve(frame,edit):
     """A curve being drawn (user request 2026-12-19): the line thick and
     bright, its control points as dots, seen even inside the learner's solid
@@ -3405,8 +3583,8 @@ def _given_meshes(p):
 _REFERENCE_CACHE={}
 TEACHER_NOW=(1.,.36,1.)          # the part being taught now: bright magenta (user-approved 2026-12-18)
 REFERENCE_FILL=(.32,.36,.48)      # the teacher's finished parts: a faint see-through fill ...
-REFERENCE_ALPHA=(.14,.05)         # (near the part being taught, far from it)
-REFERENCE_EDGE=((.80,.88,1.,.70),(.80,.88,1.,.22))   # ... and their real edges as dashed lines (2026-12-18: quieter)
+REFERENCE_ALPHA=(.14,.05,.03)     # (near the part being taught, far from it, faded by the teaching aid)
+REFERENCE_EDGE=((.80,.88,1.,.70),(.80,.88,1.,.22),(.80,.88,1.,.10))   # ... and their real edges as dashed lines (2026-12-18: quieter)
 REFERENCE_DASH=.008                # dash length, share of the finished model's size
 
 
@@ -3414,7 +3592,6 @@ def _part_references(p):
     """The teacher's finished parts before this step (user decision 2026-12-18):
     each part's latest shape so far, drawn as lines and a faint fill, never added
     to the learner's scene. The part being taught now is not among them."""
-    import numpy as np
     lesson=S['lesson'];steps=lesson['steps']
     overview=bool(S.get('overview_active'))
     upto=len(steps) if overview else p['index']
@@ -3423,22 +3600,26 @@ def _part_references(p):
     for i in range(upto):
         name=steps[i].get('object')
         if name is not None and name!=now and steps[i].get('frames'):last[name]=i
-    out=[]
-    for name,i in last.items():
-        key=(id(lesson),i)
-        if key not in _REFERENCE_CACHE:
-            frame=steps[i]['frames'][-1]
-            frame=frame.get('shown') or frame       # as Blender shows it, with live modifiers
-            vs=np.array(frame['vertices'],dtype=np.float32)
-            tris=vs[np.array(frame.get('triangles') or [t for f in frame['faces'] for t in _fan(f)],dtype=np.int64).reshape(-1)]
-            tri=tris.reshape(-1,3,3)
-            normals=np.cross(tri[:,1]-tri[:,0],tri[:,2]-tri[:,0])
-            normals/=np.maximum(np.linalg.norm(normals,axis=1,keepdims=True),1e-12)
-            if len(_REFERENCE_CACHE)>512:_REFERENCE_CACHE.clear()
-            _REFERENCE_CACHE[key]={'tris':tris,'normals':normals,'edges':engine.feature_edges(frame),
-                                   'center':vs.mean(axis=0) if len(vs) else np.zeros(3,dtype=np.float32)}
-        out.append(_REFERENCE_CACHE[key])
-    return out
+    return [_reference_mesh(lesson,i) for i in last.values()]
+
+
+def _reference_mesh(lesson,i):
+    """Triangles, normals and feature edges of step i's finished shape, cached."""
+    import numpy as np
+    steps=lesson['steps']
+    key=(id(lesson),i)
+    if key not in _REFERENCE_CACHE:
+        frame=steps[i]['frames'][-1]
+        frame=frame.get('shown') or frame       # as Blender shows it, with live modifiers
+        vs=np.array(frame['vertices'],dtype=np.float32)
+        tris=vs[np.array(frame.get('triangles') or [t for f in frame['faces'] for t in _fan(f)],dtype=np.int64).reshape(-1)]
+        tri=tris.reshape(-1,3,3)
+        normals=np.cross(tri[:,1]-tri[:,0],tri[:,2]-tri[:,0])
+        normals/=np.maximum(np.linalg.norm(normals,axis=1,keepdims=True),1e-12)
+        if len(_REFERENCE_CACHE)>512:_REFERENCE_CACHE.clear()
+        _REFERENCE_CACHE[key]={'tris':tris,'normals':normals,'edges':engine.feature_edges(frame),
+                               'center':vs.mean(axis=0) if len(vs) else np.zeros(3,dtype=np.float32)}
+    return _REFERENCE_CACHE[key]
 
 
 def _fan(face):
@@ -3475,8 +3656,9 @@ def _draw_references(p,theme):
     import numpy as np
     shader=_shader()
     offset=tuple(TEACHER.offset) if TEACHER.scene is not None else (0.,0.,0.)
+    faded='fade' in _aids(p)
     for ref in _part_references(p):
-        k=0 if _near(ref['center'],p) else 1
+        k=2 if faded else 0 if _near(ref['center'],p) else 1
         _draw_shaded(ref,REFERENCE_FILL,theme['light'],REFERENCE_ALPHA[k])
         if not ref['edges']:continue
         if ref.get('line_offset')!=offset:     # built once; thousands of lines per part
