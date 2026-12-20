@@ -42,6 +42,10 @@ regression checks and known limitations.
 - Update the contract only when user-approved requirements or verified
   implementation status change. Use its change-report template.
 
+For how the project is positioned as research (HCI contribution, related
+work such as TutorialPlan, the planned novice study), read
+[the research framing](blender_native_tutorial/RESEARCH_FRAMING.md).
+
 The root README and historical branch documents are not substitutes for
 the feature contract. Older Puree and Fusion instructions describe prior
 implementations, not the active Blender UI.
