@@ -131,7 +131,7 @@ class PlayerHUD:
         list_top=row-12
         bottom_area=106+(22 if state.get('error') else 0)   # no mode row (Practice only, 2026-12-08)
         reason_min=0      # the reasoning box was removed (2026-12-08)
-        pitch=118      # taller cards: bigger pictures of the model so far (user request 2026-12-19)
+        pitch=106      # bigger pictures of the model so far, four cards in the panel (user requests 2026-12-19)
         room=list_top-(y+bottom_area+reason_min)
         list_height=max(pitch,min(len(steps)*pitch,int(room/pitch)*pitch if room>=pitch else pitch))
         list_bottom=list_top-list_height
@@ -147,7 +147,7 @@ class PlayerHUD:
         for k,step in enumerate(steps[self.scroll:self.scroll+capacity]):
             i=self.scroll+k
             slot_top=list_top-k*pitch
-            card=(x+42,slot_top-96,w-42-24,92)
+            card=(x+42,slot_top-86,w-42-24,82)
             tools=[str(t).upper() for t in step.get('tools',[])]
             if i==0:subtitle=step['subtitle']
             else:

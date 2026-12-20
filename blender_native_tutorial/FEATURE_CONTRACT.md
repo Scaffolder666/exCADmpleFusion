@@ -1623,3 +1623,21 @@ Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=t
 Desktop checks remaining: a model whose corners stick out past 0.8 of its half-diagonal in the 3/4 view could touch the picture edge; not seen on the V8.
 
 Known limitations or unintended effects: fewer cards visible at once.
+
+## Change report: Four chapter cards in the panel (2026-12-20)
+
+Request (user): "要，压矮一点放4张" — after the bigger pictures left room for only three cards.
+
+Target feature IDs: the player HUD chapter cards only (`runtime/viewport_hud.py`).
+
+Protected neighboring features: everything in "Bigger pictures on the chapter cards (2026-12-19)" stays; only the sizes change.
+
+Files changed and why: `viewport_hud.py`: card height 92 → 82, row pitch 118 → 106; the picture is 74 px (52 px before 2026-12-19).
+
+Behavior changes approved by user: four cards visible in a 1600×1000 Blender window.
+
+Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py`: 337 passed, 9 skipped. GUI screenshot on `rec-v8g`: Overview and three chapter cards visible with no empty band.
+
+Desktop checks remaining: a full playthrough with this size has not been run (the 92 px version passed).
+
+Known limitations or unintended effects: in smaller windows fewer cards fit, as before.
