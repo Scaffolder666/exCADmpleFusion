@@ -1641,3 +1641,26 @@ Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=t
 Desktop checks remaining: a full playthrough with this size has not been run (the 92 px version passed).
 
 Known limitations or unintended effects: in smaller windows fewer cards fit, as before.
+
+## Change report: Group cards name their parts; the model's name in the header (2026-12-20)
+
+Request (user): "前三个都做，零件名标签、模型名、组内零件列表".
+
+Target feature IDs: player HUD chapter cards and header for lessons taught group by group (`runtime/viewport_hud.py`, `runtime/blender_adapter.py` `_hud_state`); F04 recorded-lesson generation (`tools/f3d_replay/recording_to_lesson.py`); compiler pass-through (`compiler/native_compiler.py`).
+
+Protected neighboring features: lessons without `assemblies` (STEP, Fusion, older recorded lessons) keep tool chips and their cards exactly as before; card pictures, colours, badges, click targets, the Overview card and the teaching flow are unchanged; learner autonomy unchanged (read-only state).
+
+Files changed and why:
+- `recording_to_lesson.py`: `ASSEMBLY_PROMPT` also asks for `"model"` (the whole model's name, at most 3 words, never a file name; same text as the Studio's `api/assemble.js`); `normalize_assemblies` keeps it; `assemble` sets the lesson title and project name from it.
+- `native_compiler.py`: passes `assemblies` (title, parts) to the compiled lesson.
+- `blender_adapter.py` `_hud_state`: for a lesson with `assemblies`, each chapter gets its parts in order (Fan.001 is a Fan), each marked done / being made / still to come; the chips show part names.
+- `viewport_hud.py`: the current group lists every part as a small pill under its card (done ticked, current filled, others outlined), in place of its chips; the cards below move down; slots are laid out by height.
+- Tests: `test_group_cards_list_their_parts` (`puree_ui/test_player_hud.py`), model-name checks in `test_subassemblies_group_by_group`.
+
+Behavior changes approved by user: part-name chips, model name in the header, part list under the current group.
+
+Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py`: 338 passed, 9 skipped. Studio `node --test tests/*.test.js`: 13 passed. Live run on the recorded V8: the AI named it "V8 engine", 6 groups this time (Engine block, Rotating assembly, Cylinder heads and ignition, Induction system, Exhaust system, Accessory drive and cooling); compiled and checked: every taught part equals the recording.
+
+Desktop checks performed / remaining: GUI playthrough of `rec-v8g2`: see below.
+
+Known limitations or unintended effects: a group with many parts takes more of the panel (V8 Engine block: 9 parts in 3 rows); the AI's one-line "why" in this run names functions from part names ("converting combustion power into rotational motion"), which the prompt forbids but nothing checks yet.

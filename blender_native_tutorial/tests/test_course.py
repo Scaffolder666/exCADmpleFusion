@@ -514,7 +514,9 @@ class RecordedLessonTests(unittest.TestCase):
         self.assertTrue(all(c['source'] == 'ai-inferred' for c in chs) and all('group_index' not in x for x in out))
         parts = RL.assembly_parts(steps, {'b': {'part': 'B', 'lo': [0, 0, 0], 'hi': [2, 1, 1]}})
         self.assertEqual(parts[0], {'name': 'B', 'steps': 2, 'operations': ['T'], 'uses': ['C'], 'size': [2, 1, 1], 'centre': [1, .5, .5]})
-        for phrase in ('subassembly by subassembly', 'Every part appears exactly once', 'never invent a function', 'Little explanation'):
+        self.assertEqual(RL.normalize_assemblies(dict(reply, model='  V8   engine '), names)['model'], 'V8 engine')   # the model's name for the title
+        self.assertNotIn('model', RL.normalize_assemblies(reply, names))
+        for phrase in ('subassembly by subassembly', 'Every part appears exactly once', 'never invent a function', 'Little explanation', 'never a file name'):
             self.assertIn(phrase, RL.ASSEMBLY_PROMPT)
 
     def test_project_card_pictures_build_up_the_whole_model(self):

@@ -75,6 +75,23 @@ class PlayerTests(unittest.TestCase):
         self.assertFalse(any(str(l).endswith(' s') and '/' in str(l) for l in labels))
         self.assertNotIn('WHY: FABRICATION',labels)
         self.assertTrue(any(i['action']=='PLAY' for i in items) and any(i['action']=='PAUSE' for i in items))
+    def test_group_cards_list_their_parts(self):
+        # User request 2026-12-20: the chips name a group's parts, and the current group
+        # lists all its parts under its card (done ticked, the part being made filled).
+        hud=HUD();state=self.state()
+        state['steps'][0].update(tools=['Block','Bores','OilPan','Mount'],parts=[{'name':'Block','state':'done'},
+            {'name':'Bores','state':'now'},{'name':'OilPan','state':'next'},{'name':'Mount','state':'next'}])
+        state['steps'][1].update(tools=['Crankshaft','Rod'],parts=[{'name':'Crankshaft','state':'next'},{'name':'Rod','state':'next'}])
+        _,items,_=hud.layout(1600,1000,state)
+        parts=[i for i in items if i.get('role')=='part']
+        self.assertEqual([(p['label'],p['value'],p['selected']) for p in parts],
+                         [('Block','done',False),('Bores','now',True),('OilPan','next',False),('Mount','next',False)])
+        chips={i['label'] for i in items if i.get('role')=='chip'}
+        self.assertEqual(chips,{'CRANKSHAFT','ROD'})        # the current group shows its list instead of chips
+        card=next(i for i in items if i['action']=='STEP' and i['value']==0)
+        self.assertTrue(all(p['rect'][1]+p['rect'][3]<=card['rect'][1] for p in parts))   # under its card
+        nxt=next(i for i in items if i['action']=='STEP' and i['value']==1)
+        self.assertLess(nxt['rect'][1]+nxt['rect'][3],min(p['rect'][1] for p in parts))   # the next card moves down
     def test_library_is_a_grid_of_tiles(self):
         hud=HUD()
         state={'studio':True,'entries':[{'id':str(i),'title':f'Tutorial {i}','lesson':None} for i in range(7)]}

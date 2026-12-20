@@ -25,6 +25,7 @@ import bpy
 import blf
 import gpu
 import math
+import re
 import time
 from pathlib import Path
 from bpy.app.handlers import persistent
@@ -521,6 +522,17 @@ def _hud_state():
         d['operator']=next((m.get('operator','') for m in members if m.get('teaching',{}).get('emphasis','key')=='key'),
                            members[0].get('operator','') if members else '')
     op_index=p['index'] if p else 0
+    if spec.get('assemblies'):
+        # A lesson taught group by group (2026-12-19): the chips name the group's parts,
+        # and each part knows whether it is done, being made or still to come (2026-12-20).
+        name=lambda m:re.sub(r'\.\d{3}$','',str(m.get('part') or m.get('object') or ''))
+        for d in chapters:
+            last={}
+            for k in range(d['start'],d['end']+1):
+                if name(ops[k]):last[name(ops[k])]=k
+            now=name(ops[op_index]) if d['start']<=op_index<=d['end'] else None
+            d['parts']=[{'name':n,'state':'now' if n==now else 'done' if k<op_index else 'next'} for n,k in last.items()]
+            d['tools']=[q['name'] for q in d['parts']]
     overview=bool(S.get('overview_active'))
     overview_view=_orientation_presentation(spec,S.get('orientation_index',0)) if spec['steps'] else {'text':''}
     return {'ready':bool(S['lesson']),'playing':S['playing'],

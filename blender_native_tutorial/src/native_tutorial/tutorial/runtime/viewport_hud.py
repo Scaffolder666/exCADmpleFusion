@@ -133,9 +133,20 @@ class PlayerHUD:
         reason_min=0      # the reasoning box was removed (2026-12-08)
         pitch=106      # bigger pictures of the model so far, four cards in the panel (user requests 2026-12-19)
         room=list_top-(y+bottom_area+reason_min)
-        list_height=max(pitch,min(len(steps)*pitch,int(room/pitch)*pitch if room>=pitch else pitch))
+        # The current group lists its parts under its card (user request 2026-12-20):
+        # done parts ticked, the part being made filled, the rest outlined.
+        def part_rows(step):
+            rows,wid=[[]],w-42-24-16
+            for part in step.get('parts') or ():
+                pw=min(150,20+len(part['name'])*7.2)
+                if rows[-1] and sum(r[1]+6 for r in rows[-1])+pw>wid:rows.append([])
+                rows[-1].append((part,pw))
+            return [r for r in rows if r]
+        listed=part_rows(steps[active]) if 0<active<len(steps) else []
+        extra=len(listed)*24+(6 if listed else 0)
+        list_height=max(pitch,min(len(steps)*pitch+extra,room if room>=pitch else pitch))
         list_bottom=list_top-list_height
-        capacity=max(1,int(list_height/pitch))
+        capacity=max(1,int((list_height-extra)/pitch))
         max_scroll=max(0,len(steps)-capacity)
         if active!=self.last_active:
             self.last_active=active
@@ -144,9 +155,11 @@ class PlayerHUD:
         self.scroll=int(clamp(self.scroll,0,max_scroll))
         line_x=x+24
         add('',(line_x-1.5,list_bottom+6,3,list_height-6),role='tl_line')
-        for k,step in enumerate(steps[self.scroll:self.scroll+capacity]):
-            i=self.scroll+k
-            slot_top=list_top-k*pitch
+        slot_top=list_top
+        for i in range(self.scroll,len(steps)):
+            step=steps[i];rows=listed if i==active else []
+            need=pitch+(len(rows)*24+6 if rows else 0)
+            if slot_top-need<list_bottom-1 and i>self.scroll:break
             card=(x+42,slot_top-86,w-42-24,82)
             tools=[str(t).upper() for t in step.get('tools',[])]
             if i==0:subtitle=step['subtitle']
@@ -161,12 +174,22 @@ class PlayerHUD:
                 badge='' if i==0 else f'{i:02d}',operator=step.get('operator',''),
                 entry={'step_index':pic} if pic is not None else None)
             add('',(line_x-6,card[1]+card[3]/2-6,12,12),role='tl_dot',selected=i==active,color=chapter_color(i))
-            cx=card[0]+card[2]-14
-            shown=tools[:3]+([f'+{len(tools)-3}'] if len(tools)>3 else [])
-            for tool in reversed(shown):
-                cw=min(110,14+len(tool)*8.2)
-                cx-=cw+6
-                add(tool,(cx,card[1]-13,cw,22),role='chip',color=chapter_color(i))
+            if rows:            # the part list takes the place of the chips
+                py=card[1]-8
+                for row in rows:
+                    py-=24;px=card[0]+8
+                    for part,pw in row:
+                        add(part['name'],(px,py,pw,20),role='part',color=chapter_color(i),selected=part.get('state')=='now',
+                            value=part.get('state'))
+                        px+=pw+6
+            else:
+                cx=card[0]+card[2]-14
+                shown=tools[:3]+([f'+{len(tools)-3}'] if len(tools)>3 else [])
+                for tool in reversed(shown):
+                    cw=min(110,14+len(tool)*8.2)
+                    cx-=cw+6
+                    add(tool,(cx,card[1]-13,cw,22),role='chip',color=chapter_color(i))
+            slot_top-=need
         if max_scroll:
             track_h=max(1,list_height)
             thumb=max(18,track_h*capacity/max(1,len(steps)))
@@ -298,6 +321,11 @@ class PlayerHUD:
             if role=='chip':
                 card(a,b,c,d,10,(1,1,1,1),tint(color,.45),1.5)
                 centered(fit(label,10,c-8),a,b,c,d,10,tint(color,.75))
+                continue
+            if role=='part':
+                done=item.get('value')=='done'
+                card(a,b,c,d,10,color if selected else tint(color,.12) if done else (1,1,1,1),tint(color,.45),1.5)
+                centered(fit(('✓ ' if done else '')+label,11,c-8),a,b,c,d,11,(1,1,1,1) if selected else tint(color,.8))
                 continue
             if role=='reason_card':
                 card(a,b,c,d,12,(1,1,1,1),tint(color,.5),1);continue

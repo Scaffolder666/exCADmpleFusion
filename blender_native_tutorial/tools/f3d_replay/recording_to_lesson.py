@@ -746,12 +746,13 @@ A part that another part uses must come before that part (same group or an earli
 Every part appears exactly once.
 
 Write in plain words for a Blender novice:
+- "model": the whole model's name, at most 3 words (e.g. "V8 engine"), from the part names; never a file name.
 - "title": a noun phrase of at most 4 words naming the subassembly (e.g. "Crank train", "Cooling system").
 - "why": ONE short sentence, at most 16 words, on what this group is in the whole model. Use only what the
   names and positions show; never invent a function, material or fabrication detail.
 Little explanation: the parts are taught by their own steps.
 
-Return JSON only: {"assemblies":[{"title":str,"why":str,"parts":[part names]}]}"""
+Return JSON only: {"model":str,"assemblies":[{"title":str,"why":str,"parts":[part names]}]}"""
 
 
 def assembly_parts(steps, expect=None):
@@ -807,7 +808,8 @@ def normalize_assemblies(reply, names):
         else:
             g["parts"].insert(g["parts"].index(prev) + 1 if prev in g["parts"] else len(g["parts"]), p)
         seen.add(p)
-    return {"assemblies": out}
+    model = re.sub(r"\s+", " ", str((reply or {}).get("model") or "")).strip()[:40]
+    return dict({"assemblies": out}, **({"model": model} if model else {}))
 
 
 def ask_assemblies(title, parts, model=None, key=None):
@@ -884,10 +886,13 @@ def assemble(lesson_path, expect_path, out_path, assemblies_path=None):
     else:
         asm = ask_assemblies(lesson.get("title"), assembly_parts(lesson["steps"], expect))
         json.dump(asm, open(path, "w"), indent=1)
-    asm = normalize_assemblies(asm, list(dict.fromkeys(st["part"] for st in lesson["steps"])))["assemblies"]
+    asm = normalize_assemblies(asm, list(dict.fromkeys(st["part"] for st in lesson["steps"])))
+    model, asm = asm.get("model"), asm["assemblies"]
     lesson["steps"] = steps = assembly_order(lesson["steps"], asm)
     lesson["decisions"] = assembly_chapters(steps, asm)
     lesson["assemblies"] = asm
+    if model:       # the model's name, not the recording's file name
+        lesson["title"] = lesson.setdefault("project", {})["name"] = model
     json.dump(lesson, open(out_path, "w"), indent=1)
     return lesson
 
