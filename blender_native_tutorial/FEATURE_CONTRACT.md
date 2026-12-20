@@ -1717,3 +1717,14 @@ Known limitations or unintended effects: steps without a number (subdivide, merg
 - Regression tests run: `pytest tests puree_ui` — 343 passed, 9 skipped.
 - Desktop checks: rec-v8g2 GUI run (Xvfb) to step 23; at steps 20 and 22 (Mirror and Boolean "Set the … modifier") the caption sits above the turn card, fully visible. Steps 267 and 391 were not re-run.
 - Known limitations: the card rect is from the previous frame, so the caption can lag by one frame when the card first appears.
+
+## Change report: Multi-part teacher traced in place (2026-12-20)
+
+- Request: "为什么感觉虚线和模型对不上啊？…师徒制的意义就是说，你在原地按照他那个建模…就像画画描边" — in the Elmer engine lessons the dashed teacher model sat beside the learner's model.
+- Target feature IDs: teacher tracing layer (view-only drawing) for multi-part (project) lessons.
+- Protected neighboring features: single-part lessons keep tracing on the learner's active object; learner autonomy (nothing in the scene is written); teaching aids, turn checks, cards.
+- Files changed and why: `runtime/teacher.py` — `learner_origin(..., world)` returns the world origin for a multi-part lesson, whose compiled frames are already in world coordinates; `Teacher.world` flag. `runtime/blender_adapter.py` — sets `TEACHER.world` from `lesson['project']` before each teacher update and passes it when following the learner. `tests/test_course.py` — `test_multi_part_teacher_is_traced_in_place`.
+- Behavior changes approved by user: in a multi-part lesson the teacher no longer moves with whichever part the learner selects; it stays where the finished parts go, so the learner traces in place.
+- Regression tests run: `pytest tests puree_ui` — 346 passed, 9 skipped.
+- Desktop checks: rec-v4wobbler GUI run (Xvfb). Before: at steps 53 and 94 the dashed model was offset by the selected part's location (−30.8, −15.9, 59.4 mm). After: the dashed parts and the magenta current part sit on the learner's parts.
+- Known limitations: none known for recorded lessons; a single-part lesson whose learner object is moved still traces on that object, as before.

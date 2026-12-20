@@ -36,9 +36,13 @@ def tool_after_select(step):
     return bool(TOOL_IDS.get(op)) and op not in blender_look.HOVER_OPERATORS and step.get('select') not in (None,'keep','linked','loose_parts','copies')
 
 
-def learner_origin(scene,fallback=None):
+def learner_origin(scene,fallback=None,world=False):
     """Where the teacher is traced: the learner's active mesh object's origin
-    (else the first mesh, else the world origin). Reads only."""
+    (else the first mesh, else the world origin). Reads only.
+    A multi-part lesson (world=True) is traced in place: its parts are already
+    where they go, so the teacher stays at the world origin whichever part is
+    selected (user report 2026-12-20: the dashed model drifted with the selection)."""
+    if world:return Vector((0,0,0))
     try:
         obj=bpy.context.view_layer.objects.active
         if obj is None or obj.type!='MESH':
@@ -120,7 +124,7 @@ def _shifted_centre(goal,area,view):
 
 class Teacher:
     def __init__(self):
-        self.scene=None;self.original=None;self.object=None
+        self.scene=None;self.original=None;self.object=None;self.world=False
         self.step=None
         self.window_id=None;self.area_id=None
         self.speech=None;self.spoken=None;self.said=set()
@@ -283,7 +287,7 @@ class Teacher:
         learner's own model, at its origin, semi-transparent. Reads only."""
         lo,hi=lesson_bounds
         span=max(1.,max(hi[i]-lo[i] for i in range(3)))
-        self.offset=learner_origin(self.scene,self.offset)
+        self.offset=learner_origin(self.scene,self.offset,self.world)
         if not self.did_frame and bpy.context.mode=='OBJECT':
             view=area.spaces.active.region_3d
             view.view_location=tuple((lo[i]+hi[i])/2+self.offset[i] for i in range(3))

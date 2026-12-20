@@ -144,6 +144,7 @@ def _tick():
         except Exception:TEACHER.focus_to=None
     if S['hud_open'] and S['lesson'] and S.get('overview_active'):
         try:
+            TEACHER.world=bool(S['lesson'].get('project'))
             p=TEACHER.overview(S['lesson'],S['window_id'],S['area_id'])
             if S['playing']:
                 speed=float(bpy.context.window_manager.excadmple_speed)
@@ -200,6 +201,7 @@ def _tick():
             S['beat_wait_key']=teaching.cue_key(decision,beat) if will_wait else None
             S['beat_turn']=attention.turn_text(beat,will_wait) if beat and beat.get('speech','').strip() else ''
             # The view arrives first; narration starts while the referent is shown.
+            TEACHER.world=bool(S['lesson'].get('project'))     # traced in place
             TEACHER.update(pos,S['window_id'],S['area_id'])
             S['teacher_seek']=False
             if S['playing'] and S.get('tip_hold')==cue and beat and not S.get('turn'):
@@ -3346,7 +3348,7 @@ def _draw_3d():
         selecting=edit and p['stage']!='TOOL' and (p['stage']!='SELECT' or (phase=='SELECT' and t>.55))
         mesh=_teacher_mesh(frame)
         theme=_blender_theme()
-        if TEACHER.scene is not None:TEACHER.offset=teacher.learner_origin(TEACHER.scene,TEACHER.offset)   # follows the learner's model
+        if TEACHER.scene is not None:TEACHER.offset=teacher.learner_origin(TEACHER.scene,TEACHER.offset,TEACHER.world)   # follows the learner's model
         gpu.state.blend_set('ALPHA');gpu.state.depth_test_set('LESS_EQUAL');gpu.state.depth_mask_set(True)
         try:
             # Tracing paper on top of the learner's model: the teacher's front

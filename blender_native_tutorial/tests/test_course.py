@@ -652,6 +652,15 @@ def _adapter_functions(*names):
 class HierarchyAndAidTests(unittest.TestCase):
     """Group -> part -> small steps, and the teacher's labelled aids (user request 2026-12-20)."""
 
+    def test_multi_part_teacher_is_traced_in_place(self):
+        # Elmer engines (2026-12-20): the dashed teacher model moved with the selected part.
+        t = (ROOT / 'src/native_tutorial/tutorial/runtime/teacher.py').read_text()
+        a = (ROOT / 'src/native_tutorial/tutorial/runtime/blender_adapter.py').read_text()
+        self.assertIn("if world:return Vector((0,0,0))", t)
+        self.assertIn("learner_origin(self.scene,self.offset,self.world)", t)
+        self.assertEqual(a.count("TEACHER.world=bool(S['lesson'].get('project'))"), 2)
+        self.assertIn("learner_origin(TEACHER.scene,TEACHER.offset,TEACHER.world)", a)
+
     def test_teacher_caption_keeps_clear_of_turn_card(self):
         clear = _adapter_functions('_clear_of')['_clear_of']
         card = (400, 24, 600, 120)                       # bottom-centre turn card
