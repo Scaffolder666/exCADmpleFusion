@@ -476,6 +476,16 @@ class RecordedLessonTests(unittest.TestCase):
         moved['steps'][3]['macros'][1]['props'] = {'value': [1, 0, 0], 'orient_matrix': [[0, 1, 0], [1, 0, 0], [0, 0, 1]]}
         self.assertIn('turned view', RL.convert(moved)[1]['Cylinder2'])
 
+    def test_every_other_face_is_not_select_all(self):
+        # Gear teeth (2026-12-20): every other side face touches every point of the cylinder.
+        rec = {'reselected': True, 'select_mode': ['FACE'], 'before': {'all': True, 'all_faces': False, 'faces': 3},
+               'before_indices': {'faces': [0, 2, 4]}}
+        self.assertEqual(RL._selector(rec, False), {'indices': [0, 2, 4], 'mode': 'FACE'})
+        rec['before']['all_faces'] = True
+        self.assertEqual(RL._selector(rec, False), 'all_faces')
+        del rec['before']['all_faces']           # older recordings
+        self.assertEqual(RL._selector(rec, False), 'all_faces')
+
     def test_ctrl_b_keeps_blenders_one_segment(self):
         # Standby engine (2026-12-20): Ctrl+B records only the offset; the player's fallback is 3 segments.
         st = RL._edit_step({'op': 'mesh.bevel', 'props': {'offset': 5.0}}, {})

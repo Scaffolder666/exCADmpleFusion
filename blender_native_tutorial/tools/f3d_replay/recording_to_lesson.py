@@ -204,7 +204,8 @@ def _selector(rec, prev_edit):
         if edges:
             return {"indices": [int(i) for i in edges], "mode": "EDGE"}
         return "all_verts"
-    if before.get("all"):
+    if before.get("all") and not (mode == "FACE" and before.get("all_faces") is False):
+        # (every other side face of a tube touches every point but is not all faces: gear teeth)
         return {"VERT": "all_verts", "EDGE": "all_edges", "FACE": "all_faces"}[mode]
     ids = (rec.get("before_indices") or {}).get({"VERT": "verts", "EDGE": "edges", "FACE": "faces"}[mode])
     if not ids:
