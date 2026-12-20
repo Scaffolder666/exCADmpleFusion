@@ -273,6 +273,8 @@ def _selection(obj):
                [round(max(p[i] for p in picked), 5) for i in range(3)]]
     out = {"selected": {"verts": len(verts), "edges": len(edges), "faces": len(faces), "normal": normal,
                         "all": len(verts) == len(items[0]) and len(verts) > 0,
+                        # every face too? Every other face of a tube touches every point (gear teeth)
+                        "all_faces": len(faces) == len(items[2]),
                         "center": center, "bounds": bounds, "box": box},
            "select_mode": select_mode}
     if obj.mode == "EDIT" and len(items[0]) <= MAX_INDEXED:
