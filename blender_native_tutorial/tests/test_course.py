@@ -622,6 +622,16 @@ def _adapter_functions(*names):
 class HierarchyAndAidTests(unittest.TestCase):
     """Group -> part -> small steps, and the teacher's labelled aids (user request 2026-12-20)."""
 
+    def test_teacher_caption_keeps_clear_of_turn_card(self):
+        clear = _adapter_functions('_clear_of')['_clear_of']
+        card = (400, 24, 600, 120)                       # bottom-centre turn card
+        self.assertEqual(clear(None, 100, 50, 300, 44, 1600, 1000, 10), (100, 50))
+        self.assertEqual(clear(card, 20, 300, 300, 44, 1600, 1000, 10), (20, 300))   # already clear
+        x, y = clear(card, 250, 60, 300, 44, 1600, 1000, 10)                       # half under the card
+        self.assertEqual((x, y), (250, 154))
+        x, y = clear((400, 24, 600, 960), 250, 60, 300, 44, 1600, 1000, 10)       # no room above: beside it
+        self.assertLessEqual(x + 300, 400)
+
     def test_small_steps_merge_repeats_and_window(self):
         f = _adapter_functions('_substeps')['_substeps']
         titles = ['Add a Cube', 'Scale (S)', 'Scale (S)', 'Scale (S)', 'Move (G)', 'Inset', 'Extrude', 'Bevel', 'Loop cut']

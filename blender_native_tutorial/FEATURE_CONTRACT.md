@@ -1706,3 +1706,14 @@ Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=t
 Desktop checks performed / remaining: short GUI runs of `rec-v8g2` (recorded V8) under Xvfb, screenshots of the teacher's demonstration at steps 4 (Edit Mode extrude: arrow, "Extrude 1000 mm"), 5 (Edit Mode rotate: arc, "−45° around Y"), 13 (object rotate), 18 (Array: "4 copies, 1000 mm apart in Y"), 24 (scale: arrows, "X ×1.2") and 28 (inset: "Inset 150 mm"); the goal outline is thin magenta dashes; no legend box. Found and fixed in these runs: a constant used before its definition (NameError at load), compiled lessons name Edit Mode `EDIT_MESH` (the selection centre was missed), a 3D rotation arc seen edge-on (now a screen-space arc like Blender's rotate gizmo; its sweep is at least 80° and the label gives the exact angle), number tags over the action caption (now left of the arrow, kept inside the viewport). The spoken line was not heard (audio is macOS only). Full GUI playthrough of `rec-v8g2` (411 steps) with this change: PASS (stops 0, tips 2, turns 69, 3579 s).
 
 Known limitations or unintended effects: steps without a number (subdivide, merge, delete, join, Boolean add before its cutter is set) get the outline only; the rotation arc shows the turning direction, not the true angle size, when the angle is below 80°.
+
+## Change report: Teacher's action caption no longer hidden by the turn card (2026-12-20)
+
+- Request: "修一下重叠" — at V8 step 391 the teacher's caption "Modifier panel ▸ Thickness 15 mm" was half hidden behind the learner turn card; at step 267 it nearly touched it.
+- Target feature IDs: teacher gesture caption and turn card layout (view-only drawing).
+- Protected neighboring features: turn card content and position, teaching aids, learner autonomy (nothing in the scene is written).
+- Files changed and why: `runtime/blender_adapter.py` — the turn card stores its rect (`S['turn_card_rect']`); new pure helper `_clear_of` lifts the caption just above the card when they overlap, or moves it beside the card when there is no room above. `tests/test_course.py` — `test_teacher_caption_keeps_clear_of_turn_card`.
+- Behavior changes approved by user: the caption moves only when it would overlap the card.
+- Regression tests run: `pytest tests puree_ui` — 343 passed, 9 skipped.
+- Desktop checks: rec-v8g2 GUI run (Xvfb) to step 23; at steps 20 and 22 (Mirror and Boolean "Set the … modifier") the caption sits above the turn card, fully visible. Steps 267 and 391 were not re-run.
+- Known limitations: the card rect is from the previous frame, so the caption can lag by one frame when the card first appears.

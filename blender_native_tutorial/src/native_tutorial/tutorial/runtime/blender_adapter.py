@@ -1086,10 +1086,23 @@ def _draw_teacher_gesture():
         lw=min(region.width-20,_measure(label,size)+28*k+(kw+10*k if key else 0));lh=44*k
         lx=max(8,min(region.width-lw-8,x+44*k));ly=max(8,min(region.height-lh-8,y-90*k))
         if y<260*k:ly=min(region.height-lh-8,y+60*k)      # low on screen (the Adjust panel): above, clear of the turn card
+        lx,ly=_clear_of(S.get('turn_card_rect'),lx,ly,lw,lh,region.width,region.height,10*k)
         _card(lx,ly,lw,lh,k,radius=10,line=2)
         if key:_keycap(lx+8*k,ly+6*k,key,click,k)
         _font(lx+14*k+(kw+10*k if key else 0),ly+(lh-size)/2+3*k,label,size,dark)
     finally:gpu.state.blend_set('NONE')
+
+
+def _clear_of(card,lx,ly,lw,lh,width,height,gap):
+    """Move the teacher's action caption off the turn card (user request
+    2026-12-20: "Modifier panel ▸ …" was half hidden behind it). Lift it just
+    above the card; if that leaves the window, slide it beside the card."""
+    if not card:return lx,ly
+    cx,cy,cw,ch=card
+    if lx>=cx+cw or lx+lw<=cx or ly>=cy+ch or ly+lh<=cy:return lx,ly
+    if cy+ch+gap+lh<=height-8:return lx,cy+ch+gap
+    if cx-gap-lw>=8:return cx-gap-lw,ly
+    return min(width-lw-8,cx+cw+gap),ly
 
 
 def _keycap_width(label,k=None):
@@ -2696,7 +2709,7 @@ def _draw_turn_card():
     The teacher's moving cursor marks the demonstration; the learner phase is
     marked by the focused target and arrow. Optional design context belongs to
     the completed modeling turn, not each intermediate UI action."""
-    S['turn_buttons']={}
+    S['turn_buttons']={};S['turn_card_rect']=None
     turn=S.get('turn')
     if not turn or not S['lesson']:return
     ctx=bpy.context;k=_k();left,bottom,right,top=_usable_window(ctx)
@@ -2741,6 +2754,7 @@ def _draw_turn_card():
     image_h=pic_h+(len(pic_caption)*fs*.95+6*k if pic_h else 0)
     h=pad*2+bh+((bs+8*k) if status else 0)+notes_h+image_h+fs*1.6
     x=left+(right-left-w)/2;y=bottom+24*k
+    S['turn_card_rect']=(x,y,w,h)      # the teacher's caption keeps clear of it (next frame)
     gpu.state.blend_set('ALPHA')
     try:
         point=_focus_point_in_view(ctx) if not ok and _spotlight_on() else None
