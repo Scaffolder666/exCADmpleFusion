@@ -1025,9 +1025,16 @@ def _draw_teacher_gesture():
             # One UI action of the operation at a time (op_actions), with the mouse.
             subs=_subs(step);n=len(subs);lt=min(1.,max(0.,t*n-subs.index(sub)))
             label=sub['label'];key=None
-            panel=_redo_rect(ctx,p) if sub.get('fields') else None
+            # The teacher's Adjust panel is drawn in Edit Mode only (2026-12-21:
+            # in Object Mode the hand went to an empty corner).
+            panel=_redo_rect(ctx,p) if sub.get('fields') and _shown_modes(p)[0]=='EDIT' else None
             drag=_handle_drag(ctx,project,step,sub,lt)
-            if panel:pos=Vector((panel[0]+panel[2]*.75,panel[1]+panel[3]*.45));drag_from=pos
+            if sub['key'] in MODIFIER_KEYS:
+                # Properties ▸ Modifiers: toward the real editor, else near the part.
+                pos,_=_toward(rest,_properties_point(ctx),lt);drag_from=pos
+            elif sub.get('fields') and sub.get('keycap')=='N' and not panel:
+                pos,_=_toward(rest,_sidebar_point(ctx),lt);drag_from=pos     # Sidebar (N) ▸ Item
+            elif panel:pos=Vector((panel[0]+panel[2]*.75,panel[1]+panel[3]*.45));drag_from=pos
             elif sub['check']['type']=='tool':
                 pos,_=_toward(rest,_control_point(ctx,('tool',sub['check']['id'])),lt);drag_from=pos     # a click: no drag arrow
             elif sub['key'] in ('add','boolean','spin'):
@@ -1038,10 +1045,6 @@ def _draw_teacher_gesture():
                 q=project(_place_centre(sub['check']['place']))
                 pos,_=_toward(rest,q,lt);drag_from=pos
                 pick_hole=_screen_box(project,_place_corners(sub['check']['place']))
-            elif sub['key'] in MODIFIER_KEYS:
-                # Properties ▸ Modifiers: the hand goes toward the real editor
-                # (2026-12-21: it stopped in an empty corner of the view).
-                pos,_=_toward(rest,_properties_point(ctx),lt);drag_from=pos
             elif sub['key']=='duplicate':pos=rest;drag_from=pos
             else:pos=start
         elif op=='mesh.extrude_region_move':
@@ -1152,6 +1155,14 @@ def _properties_point(ctx):
     cx=area.x+area.width/2-view.x;cy=area.y+area.height/2-view.y
     k=_k();inset=36*k
     return Vector((max(left+inset,min(right-inset,cx)),max(bottom+inset,min(top-inset,cy))))
+
+
+def _sidebar_point(ctx):
+    """Inside this viewport, beside its open sidebar (N), or None when it is closed."""
+    ui=next((r for r in ctx.area.regions if r.type=='UI' and r.width>1 and r.height>1),None)
+    if ui is None:return None
+    view=ctx.region;k=_k()
+    return Vector((ui.x-view.x-30*k,ui.y-view.y+ui.height*.75))
 
 
 def _clear_of(card,lx,ly,lw,lh,width,height,gap):

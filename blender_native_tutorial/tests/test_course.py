@@ -693,7 +693,8 @@ class HierarchyAndAidTests(unittest.TestCase):
         self.assertIn("pts=[m@Vector(c) for c in _place_corners(place)]", a)       # learner turn: only it stays bright
         self.assertIn("_dim_except(region.width,region.height,pick_hole,PICK_DIM)", a)
         # Modifier actions: toward the real Properties editor, not an empty corner.
-        self.assertIn("elif sub['key'] in MODIFIER_KEYS:", a)
+        self.assertIn("if sub['key'] in MODIFIER_KEYS:", a)
+        self.assertIn("if sub.get('fields') and _shown_modes(p)[0]=='EDIT' else None", a)   # Object Mode: no drawn panel
         self.assertIn("a.type=='PROPERTIES'", a)
 
     def test_whole_part_target_is_not_transformed_twice(self):
