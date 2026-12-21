@@ -697,6 +697,27 @@ class HierarchyAndAidTests(unittest.TestCase):
         self.assertIn("if sub.get('fields') and _shown_modes(p)[0]=='EDIT' else None", a)   # Object Mode: no drawn panel
         self.assertIn("a.type=='PROPERTIES'", a)
 
+    def test_pick_target_off_screen_points_from_the_edge(self):
+        # H-Quad step 469 (2026-12-21): the Rod was off screen, so the hand and
+        # its label were not drawn at all.
+        class V(tuple):
+            def __new__(cls, xy): return tuple.__new__(cls, xy)
+            x = property(lambda v: v[0]); y = property(lambda v: v[1])
+            def __add__(a, b): return V((a[0] + b[0], a[1] + b[1]))
+            def __sub__(a, b): return V((a[0] - b[0], a[1] - b[1]))
+            def __mul__(a, k): return V((a[0] * k, a[1] * k))
+            def normalized(a): n = math.hypot(*a); return V((a[0] / n, a[1] / n))
+        f = _adapter_functions('_edge_point')
+        f['Vector'] = V
+        p, off, _ = f['_edge_point'](1000, 800, V((300, 200)), 50)
+        self.assertFalse(off); self.assertEqual(tuple(p), (300, 200))
+        p, off, d = f['_edge_point'](1000, 800, V((2500, 400)), 50)
+        self.assertTrue(off); self.assertEqual(tuple(p), (950, 400)); self.assertEqual(tuple(d), (1, 0))
+        p, off, _ = f['_edge_point'](1000, 800, V((500, -3000)), 50)
+        self.assertTrue(off); self.assertEqual(tuple(p), (500, 50))
+        a = (ROOT / 'src/native_tutorial/tutorial/runtime/blender_adapter.py').read_text()
+        self.assertIn("label=sub['label']+' · this way'", a)
+
     def test_whole_part_target_is_not_transformed_twice(self):
         # The object's location was passed as a local point and moved again by its
         # matrix (target z 143 for a part at z 72), so the hand left the part.

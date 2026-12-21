@@ -1043,8 +1043,15 @@ def _draw_teacher_gesture():
             elif sub['check']['type']=='obj_pick':
                 # The part to click (2026-12-21: the hand stayed on the current part).
                 q=project(_place_centre(sub['check']['place']))
-                pos,_=_toward(rest,q,lt);drag_from=pos
-                pick_hole=_screen_box(project,_place_corners(sub['check']['place']))
+                edge=_edge_point(region.width,region.height,q,48*_k()) if q is not None else None
+                if edge and edge[1]:
+                    # Off screen (2026-12-21, H-Quad step 469): the hand waits at
+                    # the view's edge and an arrow points the way to the part.
+                    pos,_=_toward(rest,edge[0],lt);drag_from=edge[0]-edge[2]*70*_k()
+                    label=sub['label']+' · this way'
+                else:
+                    pos,_=_toward(rest,q,lt);drag_from=pos
+                    pick_hole=_screen_box(project,_place_corners(sub['check']['place']))
             elif sub['key']=='duplicate':pos=rest;drag_from=pos
             else:pos=start
         elif op=='mesh.extrude_region_move':
@@ -1113,6 +1120,17 @@ def _draw_teacher_gesture():
 
 
 MODIFIER_KEYS=('mod_add','mod_set','mod_apply')
+
+
+def _edge_point(w,h,q,margin):
+    """(point, off_screen, unit direction): q itself when it lies inside the
+    view, else where the line from the view's centre to q meets the view's
+    inset edge."""
+    c=Vector((w/2,h/2));d=Vector((q.x,q.y))-c
+    hw,hh=max(1.,w/2-margin),max(1.,h/2-margin)
+    if abs(d.x)<=hw and abs(d.y)<=hh:return Vector((q.x,q.y)),False,Vector((0.,0.))
+    s=min(hw/abs(d.x) if d.x else math.inf,hh/abs(d.y) if d.y else math.inf)
+    return c+d*s,True,d.normalized()
 
 
 def _place_centre(place):
