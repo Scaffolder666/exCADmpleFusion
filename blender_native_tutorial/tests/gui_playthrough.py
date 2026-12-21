@@ -199,7 +199,12 @@ def curve_part(nt, step):
 
 def find_part(nt, place):
     """The learner's object at a placement (any name)."""
-    hit = next((it[0] for it in nt._scene_parts() if nt._same_place(it, place)), None)
+    # The closest box wins: a pipe and its bore cutter (Standby, 2026-12-21)
+    # both lie within the tolerance of each other's place.
+    import numpy as np
+    near = [it for it in nt._scene_parts() if nt._same_place(it, place)]
+    err = lambda it: float(np.abs(it[2] - np.array(place['lo'])).sum() + np.abs(it[3] - np.array(place['hi'])).sum())
+    hit = min(near, key=err)[0] if near else None
     if hit is None:      # say what is there, so a failure can be understood
         log('  no part at', place.get('id'), [round(x, 3) for x in place['lo']], [round(x, 3) for x in place['hi']])
         for it in nt._scene_parts():
