@@ -1109,8 +1109,12 @@ def _draw_teacher_gesture():
         _cursor(x,y,2.2*k,dark,(1,1,1,1))
         if not label:return
         size=round(20*k);kw=_keycap_width(key,k) if key else 0
-        lw=min(region.width-20,_measure(label,size)+28*k+(kw+10*k if key else 0));lh=44*k
-        lx=max(8,min(region.width-lw-8,x+44*k));ly=max(8,min(region.height-lh-8,y-90*k))
+        # Clear of the EXCAMPLE panel (H-Quad 2026-12-21: "Modifier panel ▸ …"
+        # ran behind it); a caption too long for the free view is shortened.
+        free=max(200*k,_free_right(ctx));extra=28*k+(kw+10*k if key else 0)
+        label=_fit_text(label,size,free-20-extra)
+        lw=min(free-20,_measure(label,size)+extra);lh=44*k
+        lx=max(8,min(free-lw-8,x+44*k));ly=max(8,min(region.height-lh-8,y-90*k))
         if y<260*k:ly=min(region.height-lh-8,y+60*k)      # low on screen (the Adjust panel): above, clear of the turn card
         lx,ly=_clear_of(S.get('turn_card_rect'),lx,ly,lw,lh,region.width,region.height,10*k)
         _card(lx,ly,lw,lh,k,radius=10,line=2)
@@ -1181,6 +1185,13 @@ def _sidebar_point(ctx):
     if ui is None:return None
     view=ctx.region;k=_k()
     return Vector((ui.x-view.x-30*k,ui.y-view.y+ui.height*.75))
+
+
+def _fit_text(text,size,width):
+    """`text`, shortened with an ellipsis to fit `width` pixels."""
+    if _measure(text,size)<=width:return text
+    while len(text)>4 and _measure(text+'…',size)>width:text=text[:-1]
+    return text.rstrip(' ·▸,')+'…'
 
 
 def _clear_of(card,lx,ly,lw,lh,width,height,gap):

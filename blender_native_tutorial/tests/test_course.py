@@ -718,6 +718,17 @@ class HierarchyAndAidTests(unittest.TestCase):
         a = (ROOT / 'src/native_tutorial/tutorial/runtime/blender_adapter.py').read_text()
         self.assertIn("label=sub['label']+' · this way'", a)
 
+    def test_teacher_caption_stays_clear_of_the_panel(self):
+        # H-Quad (2026-12-21): "Modifier panel · Count 6 · …" ran behind the EXCAMPLE panel.
+        f = _adapter_functions('_fit_text')
+        f['_measure'] = lambda t, size: len(t) * 10
+        self.assertEqual(f['_fit_text']('Click the Rod', 20, 500), 'Click the Rod')
+        short = f['_fit_text']('Modifier panel · Count 6 · Constant Offset on', 20, 200)
+        self.assertTrue(short.endswith('…')); self.assertLessEqual(len(short) * 10, 200)
+        a = (ROOT / 'src/native_tutorial/tutorial/runtime/blender_adapter.py').read_text()
+        self.assertIn("free=max(200*k,_free_right(ctx))", a)
+        self.assertIn("lx=max(8,min(free-lw-8,x+44*k))", a)
+
     def test_whole_part_target_is_not_transformed_twice(self):
         # The object's location was passed as a local point and moved again by its
         # matrix (target z 143 for a part at z 72), so the hand left the part.
