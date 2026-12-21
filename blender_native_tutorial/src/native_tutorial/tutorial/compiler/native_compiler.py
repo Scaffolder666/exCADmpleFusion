@@ -427,7 +427,17 @@ def _evaluated_mesh(obj):
     return ev.to_mesh(),ev.to_mesh_clear
 
 
+def _box_centre(vertices,fallback):
+    """The middle of a part's box in scene coordinates: where the teacher's hand
+    points for a whole-part action (2026-12-21: the object's location was
+    transformed a second time, sending the hand off the part)."""
+    if not vertices:return Vector(fallback)
+    return Vector([(min(v[i] for v in vertices)+max(v[i] for v in vertices))/2 for i in range(3)])
+
+
 def _capture(obj, target):
+    """target: a point in the object's own coordinates, or None for the
+    middle of the part as it now stands in the scene."""
     _exit_edit(obj)
     if obj.type=='CURVE':return _capture_curve(obj,target)
     me=obj.data
@@ -436,9 +446,11 @@ def _capture(obj, target):
     # places; for a single part at the origin this is the mesh as before.
     m=obj.matrix_world
     world=m!=m.__class__.Identity(4)
-    if world:target=m@Vector(target)
+    if world and target is not None:target=m@Vector(target)
+    vertices=[[round(float(c),5) for c in (m@v.co if world else v.co)] for v in me.vertices]
+    if target is None:target=_box_centre(vertices,m.translation)
     frame={
-        'vertices':[[round(float(c),5) for c in (m@v.co if world else v.co)] for v in me.vertices],
+        'vertices':vertices,
         'faces':[list(poly.vertices) for poly in me.polygons],
         'triangles':[list(t.vertices) for t in me.loop_triangles],
         'triangle_faces':[int(t.polygon_index) for t in me.loop_triangles],
@@ -466,12 +478,15 @@ def _capture_curve(obj,target):
     me,done=_evaluated_mesh(obj)
     try:
         me.calc_loop_triangles();m=obj.matrix_world
-        frame={'vertices':[[round(float(c),5) for c in m@v.co] for v in me.vertices],
+        vertices=[[round(float(c),5) for c in m@v.co] for v in me.vertices]
+        if target is None:target=_box_centre(vertices,m.translation)
+        elif m!=m.__class__.Identity(4):target=m@Vector(target)
+        frame={'vertices':vertices,
                'faces':[list(poly.vertices) for poly in me.polygons],
                'triangles':[list(t.vertices) for t in me.loop_triangles],
                'triangle_faces':[int(t.polygon_index) for t in me.loop_triangles],
                'selected_faces':[],'selected_edges':[],
-               'target':[round(float(c),4) for c in m@Vector(target)] if m!=m.__class__.Identity(4) else [round(float(c),4) for c in target]}
+               'target':[round(float(c),4) for c in target]}
         used={k for poly in me.polygons for k in poly.edge_keys}
         wire=[list(e.vertices) for e in me.edges if tuple(sorted(e.vertices)) not in used]
         if wire:frame['wire_edges']=wire
@@ -518,7 +533,7 @@ def _curve_step(objects,step):
         frames=[];pts=a['points']
         for i in range(OBJECT_SAMPLES):
             if i==0:
-                frames.append(_aim(_capture(obj,obj.location),pts));continue
+                frames.append(_aim(_capture(obj,None),pts));continue
             _select_curve_points(obj,pts)
             if i==1 and a['extrude']:
                 if 'FINISHED' not in bpy.ops.curve.extrude_move(TRANSFORM_OT_translate={'value':(0.,0.,0.)}):
@@ -528,18 +543,18 @@ def _curve_step(objects,step):
             share=1./(OBJECT_SAMPLES-1)
             r=bpy.ops.transform.translate(value=tuple(float(v)*share for v in a['value']))
             if 'FINISHED' not in r:raise RuntimeError('Curve move failed')
-            frames.append(_aim(_capture(obj,obj.location),pts))
+            frames.append(_aim(_capture(obj,None),pts))
         return obj,_held(obj,step,frames)
     if op=='object.curve_settings':
-        _object_only(obj);before=_capture(obj,obj.location)
+        _object_only(obj);before=_capture(obj,None)
         obj.data.bevel_depth=float(a['bevel_depth']);obj.data.bevel_resolution=int(a['bevel_resolution'])
-        after=_capture(obj,obj.location)
+        after=_capture(obj,None)
         return obj,_held(obj,step,[before,after,after])
     if op=='object.convert':
-        _object_only(obj);before=_capture(obj,obj.location)
+        _object_only(obj);before=_capture(obj,None)
         if 'FINISHED' not in bpy.ops.object.convert(target='MESH'):raise RuntimeError('Convert failed')
         obj=bpy.context.active_object;objects[step['object']]=obj
-        after=_capture(obj,obj.location)
+        after=_capture(obj,None)
         return obj,_held(obj,step,[before,after,after])
     raise ValueError('Unsupported curve operation '+op)
 
@@ -589,7 +604,7 @@ def _modifier_step(objects,step):
     """Properties ▸ Modifiers: Add Modifier, type its settings, or Apply it,
     with Blender's own operators; the frames show the part before and after."""
     obj=objects[step['object']];a=step['args'];_object_only(obj)
-    before=_capture(obj,obj.location);before['selected_faces']=[];before['selected_edges']=[]
+    before=_capture(obj,None);before['selected_faces']=[];before['selected_edges']=[]
     op=step['operator']
     if op=='object.modifier_add':
         names={m.name for m in obj.modifiers}
@@ -603,7 +618,7 @@ def _modifier_step(objects,step):
     for key,value in (a.get('settings') or {}).items():
         setattr(mod,key,_modifier_value(objects,key,value))
     bpy.context.view_layer.update()
-    after=_capture(obj,obj.location);after['selected_faces']=[];after['selected_edges']=[]
+    after=_capture(obj,None);after['selected_faces']=[];after['selected_edges']=[]
     return obj,_held(obj,step,[before,after,after])
 
 
@@ -698,7 +713,7 @@ def _object_step(objects,step):
         bpy.context.collection.objects.link(obj)
         obj.location=Vector(a['location']);bpy.context.view_layer.update()
         objects[step['object']]=obj
-        frame=_capture(obj,obj.location)
+        frame=_capture(obj,None)
         frame['selected_faces']=[];frame['selected_edges']=[]
         out={key:value for key,value in step.items() if key not in ('frames','args')}
         out['args']={'location':a['location']}       # the mesh is the frame
@@ -748,7 +763,7 @@ def _object_step(objects,step):
         obj.location=start[0].lerp(goal[0],f)
         obj.rotation_euler=start[1].slerp(goal[1],f).to_euler('XYZ')
         bpy.context.view_layer.update()
-        frame=_capture(obj,obj.location)
+        frame=_capture(obj,None)
         frame['selected_faces']=[];frame['selected_edges']=[]
         frames.append(frame)
     obj.location=goal[0];obj.rotation_euler=Euler(a.get('rotation',(0.,0.,0.)),'XYZ')
@@ -773,7 +788,7 @@ def _duplicate(objects,step):
     start=obj.location.copy();frames=[]
     for i in range(OBJECT_SAMPLES):
         obj.location=start+value*(i/(OBJECT_SAMPLES-1));bpy.context.view_layer.update()
-        frame=_capture(obj,obj.location);frame['selected_faces']=[];frame['selected_edges']=[]
+        frame=_capture(obj,None);frame['selected_faces']=[];frame['selected_edges']=[]
         frames.append(frame)
     return obj,_held(obj,step,frames)
 
@@ -782,17 +797,17 @@ def _join(objects,step):
     """Ctrl+J: the listed parts become part of this one (Blender's Join)."""
     obj=objects[step['object']];_object_only(obj)
     for ident in step['args']['parts']:objects[ident].select_set(True)
-    before=_capture(obj,obj.location);before['selected_faces']=[];before['selected_edges']=[]
+    before=_capture(obj,None);before['selected_faces']=[];before['selected_edges']=[]
     if 'FINISHED' not in bpy.ops.object.join():raise RuntimeError('Join failed')
     for ident in step['args']['parts']:objects.pop(ident)
-    after=_capture(obj,obj.location);after['selected_faces']=[];after['selected_edges']=[]
+    after=_capture(obj,None);after['selected_faces']=[];after['selected_edges']=[]
     return obj,_held(obj,step,[before,after,after])
 
 
 def _held(obj,step,frames=None):
     """An Object Mode step's output with its frames (the part as it is now, held)."""
     if frames is None:
-        frame=_capture(obj,obj.location);frame['selected_faces']=[];frame['selected_edges']=[]
+        frame=_capture(obj,None);frame['selected_faces']=[];frame['selected_edges']=[]
         frames=[frame]*3
     out={key:value for key,value in step.items() if key!='frames'}
     out['frames']=frames
@@ -819,7 +834,7 @@ def _object_transform(obj,step):
             elif kind=='rotate':r=bpy.ops.transform.rotate(value=float(a['value'])*f,orient_axis=a['orient_axis'],orient_type=orient)
             else:r=bpy.ops.transform.resize(value=tuple(1+(float(v)-1)*f for v in a['value']),orient_type=orient)
             if 'FINISHED' not in r:raise RuntimeError('Object '+kind+' failed')
-        frame=_capture(obj,obj.location);frame['selected_faces']=[];frame['selected_edges']=[]
+        frame=_capture(obj,None);frame['selected_faces']=[];frame['selected_edges']=[]
         frames.append(frame)
     return obj,_held(obj,step,frames)
 

@@ -986,7 +986,7 @@ def _draw_teacher_gesture():
             q=project([(first['vertices'][edge[0]][k]+first['vertices'][edge[1]][k])/2 for k in range(3)])
             if q is not None:targets.append(q)
     if not targets:targets=[start]
-    frac=p['fraction'];label='';click=False;key=None;handle=None
+    frac=p['fraction'];label='';click=False;key=None;handle=None;pick_hole=None
     phase,pt=_gesture_phase(p)
     rest=start+Vector((34,-30))
     drag_from=start
@@ -1033,6 +1033,15 @@ def _draw_teacher_gesture():
             elif sub['key'] in ('add','boolean','spin'):
                 pos,_=_toward(rest,_control_point(ctx,{'add':'add','spin':'Mesh'}.get(sub['key'],'Face')),lt);drag_from=pos
             elif drag:pos,drag_from,label,handle=drag
+            elif sub['check']['type']=='obj_pick':
+                # The part to click (2026-12-21: the hand stayed on the current part).
+                q=project(_place_centre(sub['check']['place']))
+                pos,_=_toward(rest,q,lt);drag_from=pos
+                pick_hole=_screen_box(project,_place_corners(sub['check']['place']))
+            elif sub['key'] in MODIFIER_KEYS:
+                # Properties ▸ Modifiers: the hand goes toward the real editor
+                # (2026-12-21: it stopped in an empty corner of the view).
+                pos,_=_toward(rest,_properties_point(ctx),lt);drag_from=pos
             elif sub['key']=='duplicate':pos=rest;drag_from=pos
             else:pos=start
         elif op=='mesh.extrude_region_move':
@@ -1075,6 +1084,11 @@ def _draw_teacher_gesture():
     gpu.state.blend_set('ALPHA')
     try:
         col=ACCENT;dark=INK;k=_k()
+        if pick_hole:
+            # The part being clicked stands out: the rest of the view dims a
+            # little and a ring frames it (user request 2026-12-21). Draw-only.
+            _dim_except(region.width,region.height,pick_hole,PICK_DIM);_ring(*pick_hole,_dpi())
+            gpu.state.blend_set('ALPHA')
         if stage=='OPERATE' and (pos-drag_from).length>2:
             _arrow(drag_from.x,drag_from.y,x,y,k*.6,(col[0],col[1],col[2],.75))
         if handle:_disc(drag_from.x,drag_from.y,7*k,handle)      # the gizmo handle being dragged
@@ -1093,6 +1107,51 @@ def _draw_teacher_gesture():
         if key:_keycap(lx+8*k,ly+6*k,key,click,k)
         _font(lx+14*k+(kw+10*k if key else 0),ly+(lh-size)/2+3*k,label,size,dark)
     finally:gpu.state.blend_set('NONE')
+
+
+MODIFIER_KEYS=('mod_add','mod_set','mod_apply')
+
+
+def _place_centre(place):
+    """Middle of a part's box (scene coordinates) from a check's place."""
+    return [(a+b)/2 for a,b in zip(place['lo'],place['hi'])]
+
+
+PICK_DIM=(0.,0.,0.,.32)
+
+
+def _screen_box(project,points,pad=None):
+    """(x, y, w, h) around the projected points in region pixels, or None."""
+    xy=[q for q in (project(c) for c in points) if q is not None]
+    if not xy:return None
+    pad=24*_k() if pad is None else pad
+    x0=min(q.x for q in xy)-pad;y0=min(q.y for q in xy)-pad
+    return (x0,y0,max(q.x for q in xy)+pad-x0,max(q.y for q in xy)+pad-y0)
+
+
+def _place_corners(place):
+    lo,hi=place['lo'],place['hi']
+    return [[x,y,z] for x in (lo[0],hi[0]) for y in (lo[1],hi[1]) for z in (lo[2],hi[2])]
+
+
+def _pick_place(step,key):
+    """The place of the part a pick action clicks, or None."""
+    sub=_sub(step,key) if key else None
+    spec=(sub or {}).get('check') or {}
+    return spec.get('place') if spec.get('type')=='obj_pick' else None
+
+
+def _properties_point(ctx):
+    """Point in this viewport, at its edge, nearest Blender's Properties
+    editor (where modifiers live); None when the window has none (then the
+    hand stays near the part). Read-only."""
+    view=ctx.region;screen=getattr(ctx,'screen',None) or ctx.window.screen
+    area=next((a for a in screen.areas if a.type=='PROPERTIES' and a.width>1 and a.height>1),None)
+    if area is None or view is None:return None
+    left,bottom,right,top=_usable_window(ctx)
+    cx=area.x+area.width/2-view.x;cy=area.y+area.height/2-view.y
+    k=_k();inset=36*k
+    return Vector((max(left+inset,min(right-inset,cx)),max(bottom+inset,min(top-inset,cy))))
 
 
 def _clear_of(card,lx,ly,lw,lh,width,height,gap):
@@ -2950,7 +3009,13 @@ def _model_hole(region):
     else:
         _,target=_selection_guide(turn['first'],turn['last'])
         point=next((it.get('point') for it in turn.get('checklist') or () if not it['done']),None)
-        if turn.get('action') and point:          # a curve's control point to click
+        step=S['lesson']['steps'][turn['first']]
+        items=turn.get('checklist') or ()
+        cur=next((it.get('key') for it in items if not it['done']),None)
+        place=_pick_place(step,cur) if turn.get('action') else None
+        if place:                                 # the part to click (2026-12-21): only it stays bright
+            pts=[m@Vector(c) for c in _place_corners(place)]
+        elif turn.get('action') and point:          # a curve's control point to click
             pts=[m@Vector(point)]
         elif turn.get('action') and target and 'select' in turn.get('needs',()):
             pts=[m@Vector(v) for lines in target['items'] for line in lines for v in line]

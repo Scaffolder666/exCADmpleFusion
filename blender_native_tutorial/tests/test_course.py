@@ -681,6 +681,29 @@ class HierarchyAndAidTests(unittest.TestCase):
         x, y = clear((400, 24, 600, 960), 250, 60, 300, 44, 1600, 1000, 10)       # no room above: beside it
         self.assertLessEqual(x + 300, 400)
 
+    def test_pick_hand_and_spotlight_go_to_the_part_to_click(self):
+        # V4 playthrough (2026-12-21): "Click the Bearing" pointed at empty floor.
+        f = _adapter_functions('_place_centre', '_place_corners')
+        place = {'lo': [0, -2, 4], 'hi': [2, 2, 10]}
+        self.assertEqual(f['_place_centre'](place), [1, 0, 7])
+        self.assertEqual(len(f['_place_corners'](place)), 8)
+        a = (ROOT / 'src/native_tutorial/tutorial/runtime/blender_adapter.py').read_text()
+        self.assertIn("elif sub['check']['type']=='obj_pick':", a)
+        self.assertIn("pick_hole=_screen_box(project,_place_corners(sub['check']['place']))", a)
+        self.assertIn("pts=[m@Vector(c) for c in _place_corners(place)]", a)       # learner turn: only it stays bright
+        self.assertIn("_dim_except(region.width,region.height,pick_hole,PICK_DIM)", a)
+        # Modifier actions: toward the real Properties editor, not an empty corner.
+        self.assertIn("elif sub['key'] in MODIFIER_KEYS:", a)
+        self.assertIn("a.type=='PROPERTIES'", a)
+
+    def test_whole_part_target_is_not_transformed_twice(self):
+        # The object's location was passed as a local point and moved again by its
+        # matrix (target z 143 for a part at z 72), so the hand left the part.
+        c = (ROOT / 'src/native_tutorial/tutorial/compiler/native_compiler.py').read_text()
+        self.assertNotIn('_capture(obj,obj.location)', c)
+        self.assertIn('if world and target is not None:target=m@Vector(target)', c)
+        self.assertIn('if target is None:target=_box_centre(vertices,m.translation)', c)
+
     def test_small_steps_merge_repeats_and_window(self):
         f = _adapter_functions('_substeps')['_substeps']
         titles = ['Add a Cube', 'Scale (S)', 'Scale (S)', 'Scale (S)', 'Move (G)', 'Inset', 'Extrude', 'Bevel', 'Loop cut']
