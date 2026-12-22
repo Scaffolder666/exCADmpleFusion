@@ -145,6 +145,18 @@ class PlayerHUD:
         listed=part_rows(steps[active]) if 0<active<len(steps) else []
         # ...and the part being made lists its small steps, one level lower (2026-12-20).
         small=(steps[active].get('substeps') or []) if listed else []
+        # A group with many parts (a robot's torso has 70) shows the rows around the part
+        # being made and counts the rest, so the list stays inside the panel.
+        fit_rows=max(2,int((room-pitch-len(small)*21-6)//24))
+        if len(listed)>fit_rows:
+            here=next((k for k,r in enumerate(listed) if any(q.get('state')=='now' for q,_ in r)),
+                      next((k for k,r in enumerate(listed) if any(q.get('state')!='done' for q,_ in r)),0))
+            keep=fit_rows-1
+            first=int(clamp(here-keep//2,0,len(listed)-keep))
+            before=sum(len(r) for r in listed[:first]);after=sum(len(r) for r in listed[first+keep:])
+            tally=[(({'name':f'{before} earlier','state':'done'}),20+len(f'{before} earlier')*7.2)] if before else []
+            tally+=[(({'name':f'+{after} more','state':'next'}),20+len(f'+{after} more')*7.2)] if after else []
+            listed=listed[first:first+keep]+[tally]
         extra=len(listed)*24+len(small)*21+(6 if listed else 0)
         list_height=max(pitch,min(len(steps)*pitch+extra,room if room>=pitch else pitch))
         list_bottom=list_top-list_height

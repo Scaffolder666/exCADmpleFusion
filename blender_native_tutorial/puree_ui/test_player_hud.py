@@ -92,6 +92,22 @@ class PlayerTests(unittest.TestCase):
         self.assertTrue(all(p['rect'][1]+p['rect'][3]<=card['rect'][1] for p in parts))   # under its card
         nxt=next(i for i in items if i['action']=='STEP' and i['value']==1)
         self.assertLess(nxt['rect'][1]+nxt['rect'][3],min(p['rect'][1] for p in parts))   # the next card moves down
+    def test_long_part_list_stays_inside_the_panel(self):
+        # A recorded robot's torso group has 70 parts: the rows around the part being made
+        # are shown, the rest are counted, and nothing is drawn below the panel.
+        hud=HUD();state=self.state()
+        names=[f'Part{k:02d}' for k in range(70)]
+        state['steps'][0].update(tools=names,parts=[{'name':n,'state':'done' if k<40 else 'now' if k==40 else 'next'}
+                                                    for k,n in enumerate(names)])
+        panel,items,_=hud.layout(1600,1000,state)
+        parts=[i for i in items if i.get('role')=='part']
+        labels=[p['label'] for p in parts]
+        self.assertIn('Part40',labels)
+        self.assertTrue(any(l.endswith('earlier') for l in labels) and any(l.startswith('+') for l in labels))
+        self.assertLess(len(parts),70)
+        self.assertTrue(all(p['rect'][1]>=panel[1] for p in parts))
+        tl=next(i for i in items if i.get('role')=='tl_line')
+        self.assertTrue(all(p['rect'][1]>=tl['rect'][1]-6 for p in parts))   # inside the list area
     def test_part_being_made_lists_its_small_steps(self):
         # User request 2026-12-20: group -> part -> small steps, one level each.
         hud=HUD();state=self.state()
