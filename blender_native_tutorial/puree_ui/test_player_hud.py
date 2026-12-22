@@ -75,9 +75,10 @@ class PlayerTests(unittest.TestCase):
         self.assertFalse(any(str(l).endswith(' s') and '/' in str(l) for l in labels))
         self.assertNotIn('WHY: FABRICATION',labels)
         self.assertTrue(any(i['action']=='PLAY' for i in items) and any(i['action']=='PAUSE' for i in items))
-    def test_group_cards_list_their_parts(self):
-        # User request 2026-12-20: the chips name a group's parts, and the current group
-        # lists all its parts under its card (done ticked, the part being made filled).
+    def test_group_outline_is_one_kind_of_row(self):
+        # User decision 2026-12-22 (replaces the part chips of 2026-12-20): the current group
+        # shows the part just made, the part being made and the next part as plain rows;
+        # its card says "part k of N" with a bar; other groups say how many parts they have.
         hud=HUD();state=self.state()
         state['steps'][0].update(tools=['Block','Bores','OilPan','Mount'],parts=[{'name':'Block','state':'done'},
             {'name':'Bores','state':'now'},{'name':'OilPan','state':'next'},{'name':'Mount','state':'next'}])
@@ -85,31 +86,29 @@ class PlayerTests(unittest.TestCase):
         _,items,_=hud.layout(1600,1000,state)
         parts=[i for i in items if i.get('role')=='part']
         self.assertEqual([(p['label'],p['value'],p['selected']) for p in parts],
-                         [('Block','done',False),('Bores','now',True),('OilPan','next',False),('Mount','next',False)])
-        chips={i['label'] for i in items if i.get('role')=='chip'}
-        self.assertEqual(chips,{'CRANKSHAFT','ROD'})        # the current group shows its list instead of chips
+                         [('Block','done',False),('Bores','now',True),('OilPan','next',False)])
+        self.assertFalse([i for i in items if i.get('role')=='chip'])      # no chips on group cards
         card=next(i for i in items if i['action']=='STEP' and i['value']==0)
-        self.assertTrue(all(p['rect'][1]+p['rect'][3]<=card['rect'][1] for p in parts))   # under its card
+        self.assertEqual(card['subtitle'],'part 2 of 4');self.assertAlmostEqual(card['progress'],.25)
         nxt=next(i for i in items if i['action']=='STEP' and i['value']==1)
+        self.assertEqual(nxt['subtitle'],'2 parts');self.assertIsNone(nxt['progress'])
+        self.assertTrue(all(p['rect'][1]+p['rect'][3]<=card['rect'][1] for p in parts))   # under its card
+        self.assertEqual(len({round(p['rect'][2]) for p in parts}),1)                       # one row width
         self.assertLess(nxt['rect'][1]+nxt['rect'][3],min(p['rect'][1] for p in parts))   # the next card moves down
-    def test_long_part_list_stays_inside_the_panel(self):
-        # A recorded robot's torso group has 70 parts: the rows around the part being made
-        # are shown, the rest are counted, and nothing is drawn below the panel.
+    def test_long_group_shows_three_parts(self):
+        # A recorded robot's torso group has 70 parts: only three part rows are drawn.
         hud=HUD();state=self.state()
         names=[f'Part{k:02d}' for k in range(70)]
         state['steps'][0].update(tools=names,parts=[{'name':n,'state':'done' if k<40 else 'now' if k==40 else 'next'}
                                                     for k,n in enumerate(names)])
         panel,items,_=hud.layout(1600,1000,state)
-        parts=[i for i in items if i.get('role')=='part']
-        labels=[p['label'] for p in parts]
-        self.assertIn('Part40',labels)
-        self.assertTrue(any(l.endswith('earlier') for l in labels) and any(l.startswith('+') for l in labels))
-        self.assertLess(len(parts),70)
-        self.assertTrue(all(p['rect'][1]>=panel[1] for p in parts))
-        tl=next(i for i in items if i.get('role')=='tl_line')
-        self.assertTrue(all(p['rect'][1]>=tl['rect'][1]-6 for p in parts))   # inside the list area
+        self.assertEqual([p['label'] for p in items if p.get('role')=='part'],['Part39','Part40','Part41'])
+        card=next(i for i in items if i['action']=='STEP' and i['value']==0)
+        self.assertEqual(card['subtitle'],'part 41 of 70')
+        self.assertTrue(all(p['rect'][1]>=panel[1] for p in items if p.get('role')=='part'))
     def test_part_being_made_lists_its_small_steps(self):
-        # User request 2026-12-20: group -> part -> small steps, one level each.
+        # User request 2026-12-20: group -> part -> small steps, one level each; the
+        # "k earlier" / "+k more" counters are not drawn (user decision 2026-12-22).
         hud=HUD();state=self.state()
         state['steps'][0].update(tools=['Block','OilPan'],parts=[{'name':'Block','state':'done'},{'name':'OilPan','state':'now'}],
             substeps=[{'title':'1 earlier','state':'earlier'},{'title':'Scale the OilPan (S) ×3','state':'done'},
@@ -117,13 +116,17 @@ class PlayerTests(unittest.TestCase):
         _,items,_=hud.layout(1600,1000,state)
         subs=[i for i in items if i.get('role')=='substep']
         self.assertEqual([(i['label'],i['value'],i['selected']) for i in subs],
-            [('1 earlier','earlier',False),('Scale the OilPan (S) ×3','done',False),('Move the OilPan (G)','now',True),('+2 more','more',False)])
+            [('Scale the OilPan (S) ×3','done',False),('Move the OilPan (G)','now',True)])
         oil=next(i for i in items if i.get('role')=='part' and i['label']=='OilPan')
         self.assertTrue(all(i['rect'][1]+i['rect'][3]<=oil['rect'][1] for i in subs))       # under the part
-        card=next(i for i in items if i['action']=='STEP' and i['value']==0)
-        self.assertGreater(subs[0]['rect'][0],card['rect'][0]+8)                               # indented one level
+        self.assertGreater(subs[0]['rect'][0],oil['rect'][0]+8)                                # indented one level
         nxt=next(i for i in items if i['action']=='STEP' and i['value']==1)
         self.assertLess(nxt['rect'][1]+nxt['rect'][3],min(i['rect'][1] for i in subs))
+    def test_lessons_without_parts_keep_their_chips(self):
+        hud=HUD();state=self.state();state['index']=0
+        state['steps'][1].update(tools=['Cube','Bevel'])
+        _,items,_=hud.layout(1600,1000,state)
+        self.assertEqual({i['label'] for i in items if i.get('role')=='chip'},{'CUBE','BEVEL'})
     def test_library_is_a_grid_of_tiles(self):
         hud=HUD()
         state={'studio':True,'entries':[{'id':str(i),'title':f'Tutorial {i}','lesson':None} for i in range(7)]}

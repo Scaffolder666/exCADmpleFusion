@@ -1761,3 +1761,14 @@ Known limitations or unintended effects: steps without a number (subdivide, merg
 - Regression tests run: `pytest tests puree_ui` — 354 passed, 9 skipped.
 - Desktop checks: a short robot run (Xvfb, steps 1–84) with the fix installed in a second profile. At step 83 the torso group lists the rows around FloorHoles and ends with "+54 more" inside the panel; before the fix the same step drew about ten rows below the panel. The full robot playthrough running now uses the build from before this fix.
 - Known limitations: the counted parts are not clickable; their names show again as the current part moves.
+
+## Change report: Group outline is one kind of row (2026-12-22)
+
+- Request: "我一直觉得这个UI很奇怪，怎么会有好多不同类型的label…哪些信息是必要的" — a mockup was shown (one row style, three indented levels, three part rows, "part k of N" on the group card, other groups as cards with a part count); the user approved it: "我觉得右边的好多了".
+- Target feature IDs: the group → part → small-step outline under the current group card (2026-12-20 reports), which this replaces.
+- Protected neighboring features: card pictures and titles, Overview card, timeline dots, scrolling, Library/↑/Ⅱ/▶/↓/Teacher view controls, the turn card and captions; lessons without parts (Phone Stand, STEP lessons) keep their tool chips; every scene write (none).
+- Files changed and why: `runtime/viewport_hud.py` — the current group shows the part just made (✓), the part being made (▸) with its small steps and the next part, all as plain rows of one width; the group card's subtitle is "part k of N" with a progress bar; other groups show "N parts" (or "✓ N parts") instead of chips; the "k earlier" / "+k more" counter rows are not drawn. This supersedes the earlier same-day windowed part list. `puree_ui/test_player_hud.py` — `test_group_outline_is_one_kind_of_row`, `test_long_group_shows_three_parts`, `test_part_being_made_lists_its_small_steps` (counters dropped), `test_lessons_without_parts_keep_their_chips`.
+- Behavior changes approved by user: the mockup above; the 2026-12-06 "no subtitle" rule now has one exception, the part count of a group of parts.
+- Regression tests run: `pytest tests puree_ui` — 355 passed, 9 skipped.
+- Desktop checks: a short robot run (Xvfb, steps 1–32) with the new panel installed in a second profile, no Python errors. At step 31 the Torso shell card reads "part 4 of 53" with a bar; under it CavityRear ✓, BottomCavity ▸ with its small steps, then BottomCornerR. The full robot playthrough still running uses the build from before both panel changes. The website player was not changed.
+- Known limitations: at 1600×1000 the panel shows the Overview, the current group and its outline; later group cards are reached by scrolling.

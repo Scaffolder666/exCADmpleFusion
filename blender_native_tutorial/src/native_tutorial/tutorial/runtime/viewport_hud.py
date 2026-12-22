@@ -133,31 +133,30 @@ class PlayerHUD:
         reason_min=0      # the reasoning box was removed (2026-12-08)
         pitch=106      # bigger pictures of the model so far, four cards in the panel (user requests 2026-12-19)
         room=list_top-(y+bottom_area+reason_min)
-        # The current group lists its parts under its card (user request 2026-12-20):
-        # done parts ticked, the part being made filled, the rest outlined.
-        def part_rows(step):
-            rows,wid=[[]],w-42-24-16
-            for part in step.get('parts') or ():
-                pw=min(150,20+len(part['name'])*7.2)
-                if rows[-1] and sum(r[1]+6 for r in rows[-1])+pw>wid:rows.append([])
-                rows[-1].append((part,pw))
-            return [r for r in rows if r]
-        listed=part_rows(steps[active]) if 0<active<len(steps) else []
-        # ...and the part being made lists its small steps, one level lower (2026-12-20).
-        small=(steps[active].get('substeps') or []) if listed else []
-        # A group with many parts (a robot's torso has 70) shows the rows around the part
-        # being made and counts the rest, so the list stays inside the panel.
-        fit_rows=max(2,int((room-pitch-len(small)*21-6)//24))
-        if len(listed)>fit_rows:
-            here=next((k for k,r in enumerate(listed) if any(q.get('state')=='now' for q,_ in r)),
-                      next((k for k,r in enumerate(listed) if any(q.get('state')!='done' for q,_ in r)),0))
-            keep=fit_rows-1
-            first=int(clamp(here-keep//2,0,len(listed)-keep))
-            before=sum(len(r) for r in listed[:first]);after=sum(len(r) for r in listed[first+keep:])
-            tally=[(({'name':f'{before} earlier','state':'done'}),20+len(f'{before} earlier')*7.2)] if before else []
-            tally+=[(({'name':f'+{after} more','state':'next'}),20+len(f'+{after} more')*7.2)] if after else []
-            listed=listed[first:first+keep]+[tally]
-        extra=len(listed)*24+len(small)*21+(6 if listed else 0)
+        # One kind of row, three levels (user decision 2026-12-22, replaces the part chips):
+        # the group card says "part k of N" with a bar; under it the part just made (✓),
+        # the part being made (▸) with its small steps, and the next part. Other groups
+        # say how many parts they have.
+        def outline(step):
+            parts=step.get('parts') or []
+            if not parts:return []
+            k=next((i for i,q in enumerate(parts) if q.get('state')=='now'),
+                   next((i for i,q in enumerate(parts) if q.get('state')!='done'),None))
+            if k is None:return []
+            subs=[q for q in step.get('substeps') or () if q.get('state') not in ('earlier','more')]
+            rows=([('part',parts[k-1])] if k else [])+[('part',parts[k])]
+            if parts[k].get('state')=='now':rows+=[('sub',q) for q in subs]
+            return rows+([('part',parts[k+1])] if k+1<len(parts) else [])
+        def part_count(step):
+            parts=step.get('parts') or []
+            if not parts:return '',None
+            done=sum(q.get('state')=='done' for q in parts)
+            k=next((i for i,q in enumerate(parts) if q.get('state')=='now'),None)
+            if k is not None:return f'part {k+1} of {len(parts)}',done/len(parts)
+            return (f'✓ {len(parts)} parts' if done==len(parts) else f'{len(parts)} parts'),None
+        listed=outline(steps[active]) if 0<active<len(steps) else []
+        ROW=22
+        extra=len(listed)*ROW+(6 if listed else 0)
         list_height=max(pitch,min(len(steps)*pitch+extra,room if room>=pitch else pitch))
         list_bottom=list_top-list_height
         capacity=max(1,int((list_height-extra)/pitch))
@@ -171,37 +170,37 @@ class PlayerHUD:
         add('',(line_x-1.5,list_bottom+6,3,list_height-6),role='tl_line')
         slot_top=list_top
         for i in range(self.scroll,len(steps)):
-            step=steps[i];rows=listed if i==active else [];subs=small if i==active else []
-            need=pitch+(len(rows)*24+len(subs)*21+6 if rows else 0)
+            step=steps[i];rows=listed if i==active else []
+            need=pitch+(len(rows)*ROW+6 if rows else 0)
             if slot_top-need<list_bottom-1 and i>self.scroll:break
             card=(x+42,slot_top-86,w-42-24,82)
             tools=[str(t).upper() for t in step.get('tools',[])]
+            count,progress=part_count(step) if i else ('',None)
             if i==0:subtitle=step['subtitle']
             else:
-                # No subtitle: the title names the decision (user decision 2026-12-06).
-                subtitle=''
+                # No subtitle: the title names the decision (user decision 2026-12-06);
+                # a group of parts says how far it is (user decision 2026-12-22).
+                subtitle=count
             # Each row carries a picture (user-approved 2026-12-05): the teacher's
             # model at the end of that decision; Overview shows the finished model.
             pic=state.get('final_index') if i==0 else step.get('end')
             add(str(step.get('title','Design decision')).upper(),card,'OVERVIEW' if i==0 else 'STEP',
                 None if i==0 else i-1,i==active,role='card',color=chapter_color(i),subtitle=subtitle,
                 badge='' if i==0 else f'{i:02d}',operator=step.get('operator',''),
-                entry={'step_index':pic} if pic is not None else None)
+                entry={'step_index':pic} if pic is not None else None,
+                progress=progress if i==active else None)
             add('',(line_x-6,card[1]+card[3]/2-6,12,12),role='tl_dot',selected=i==active,color=chapter_color(i))
-            if rows:            # the part list takes the place of the chips
+            if rows:
                 py=card[1]-8
-                for row in rows:
-                    py-=24;px=card[0]+8
-                    for part,pw in row:
-                        add(part['name'],(px,py,pw,20),role='part',color=chapter_color(i),selected=part.get('state')=='now',
-                            value=part.get('state'))
-                        px+=pw+6
-                    if any(part.get('state')=='now' for part,_ in row):
-                        for sub in subs:      # under the row holding the part being made
-                            py-=21
-                            add(sub['title'],(card[0]+22,py,card[2]-30,19),role='substep',color=chapter_color(i),
-                                selected=sub['state']=='now',value=sub['state'])
-            else:
+                for kind,row in rows:
+                    py-=ROW
+                    if kind=='part':
+                        add(row['name'],(card[0]+8,py,card[2]-12,ROW-2),role='part',color=chapter_color(i),
+                            selected=row.get('state')=='now',value=row.get('state'))
+                    else:
+                        add(row['title'],(card[0]+26,py,card[2]-30,ROW-2),role='substep',color=chapter_color(i),
+                            selected=row['state']=='now',value=row['state'])
+            elif not step.get('parts'):
                 cx=card[0]+card[2]-14
                 shown=tools[:3]+([f'+{len(tools)-3}'] if len(tools)>3 else [])
                 for tool in reversed(shown):
@@ -312,7 +311,13 @@ class PlayerHUD:
                 ty=b+d-21 if len(lines)>1 else b+d-26
                 if not item.get('subtitle'):ty=b+d/2+(3 if len(lines)>1 else -5)   # title alone: centred
                 for n,line in enumerate(lines):font(tx,ty-n*16,line,13,color)
-                font(tx,b+8,fit(item.get('subtitle',''),11,c-(tx-a)-12),11,MUTED)
+                sub_y=b+8
+                if item.get('progress') is not None:      # how much of the group is made
+                    bw=c-(tx-a)-16
+                    round_rect(tx,b+8,bw,4,2,tint(color,.15))
+                    if item['progress']>0:round_rect(tx,b+8,max(4,bw*item['progress']),4,2,color)
+                    sub_y=b+17
+                font(tx,sub_y,fit(item.get('subtitle',''),11,c-(tx-a)-12),11,MUTED)
                 badge=item.get('badge')
                 if badge:
                     card(a+c-20,b+d-14,24,24,12,(1,1,1,1),color,1.5)
@@ -342,9 +347,10 @@ class PlayerHUD:
                 centered(fit(label,10,c-8),a,b,c,d,10,tint(color,.75))
                 continue
             if role=='part':
-                done=item.get('value')=='done'
-                card(a,b,c,d,10,color if selected else tint(color,.12) if done else (1,1,1,1),tint(color,.45),1.5)
-                centered(fit(('✓ ' if done else '')+label,11,c-8),a,b,c,d,11,(1,1,1,1) if selected else tint(color,.8))
+                state=item.get('value')
+                if state=='done':font(a+6,b+5,'✓',12,MUTED)
+                if selected:font(a+6,b+5,'▸',12,color)
+                font(a+20,b+5,fit(label,12,c-26),12,color if selected else MUTED if state=='done' else INK)
                 continue
             if role=='substep':
                 state=item.get('value')
