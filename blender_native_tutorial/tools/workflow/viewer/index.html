@@ -55,13 +55,13 @@ select.blue{appearance:none;padding-right:28px;background:var(--blue) url("data:
 #tree.layers{display:block;overflow:auto;padding:6px 8px;align-items:stretch;position:relative}
 #hier .seg2 button{padding:4px 10px;min-height:30px}
 .lrow{display:grid;grid-template-columns:18px 44px minmax(0,1fr) auto;gap:8px;align-items:center;padding:4px 6px;border-radius:6px;cursor:pointer;font-size:13px}
-.lrow.sec{padding-left:26px}.lrow:hover{background:var(--sub)}.lrow.on{background:var(--bluebg)}.lrow.on .nm{color:var(--blue)}
+.lrow.l1{padding-left:28px}.lrow.l2{padding-left:50px}.lrow:hover{background:var(--sub)}.lrow.on{background:var(--bluebg)}.lrow.on .nm{color:var(--blue)}
 .lrow img,.lrow .noimg{width:44px;height:33px;object-fit:contain;background:var(--sub);border-radius:3px;display:block}
-.lrow .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lrow.ch .nm{font-weight:600}
+.lrow .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lrow.l0 .nm{font-weight:600}
 .lrow .k{color:var(--mute);font-size:12px;white-space:nowrap}
 .lrow .caret{border:0;background:none;padding:0;width:18px;height:18px;color:var(--mute);cursor:pointer;transform:rotate(0);transition:transform .15s}
 .lrow .caret.shut{transform:rotate(-90deg)}
-.luse{display:block;border:0;background:none;cursor:pointer;color:var(--blue);font-size:12px;padding:0 6px 4px 104px;text-align:left}
+.luse{border:0;background:none;cursor:pointer;color:var(--blue);font-size:12px;padding:0}
 .luse:hover{text-decoration:underline}
 #tree.graph{display:block;position:relative;overflow:hidden;padding:0;cursor:grab;touch-action:none;background:var(--panel);flex:3;min-height:380px}
 #tree.graph.drag{cursor:grabbing}
@@ -528,29 +528,38 @@ function partOf(title){const m=/^(.*?) \((tool for (.+?) ▸ .*|continued|\+(\d+
   if(!m)return {name:title,kind:''};
   return {name:m[1],kind:m[3]?'tool for '+m[3]:m[2]==='continued'?'continued':'+'+m[4]+(m[4]==='1'?' copy':' copies')}}
 function img44(i){return M.native?`<img alt="" data-nt="${i},${i},88,66">`:(stepThumb(i)?`<img alt="" src="${stepThumb(i)}">`:'<span class="noimg"></span>')}
-// Layers (after Treellis' Layers list): parts as rows you open, their steps inside, the tool on the right,
-// and a link to the part a step uses (a Boolean's cutter, a Mirror's centre).
+// Layers (after Treellis' Layers list). One kind of row, indented by level (user decision 2026-12-22):
+// group → part → step for a model grouped into subassemblies, part → step otherwise. The open rows are
+// the ones holding the selected step; any row opens or closes with its caret. A step that uses another
+// part (a Boolean's cutter, a Mirror's centre) names it in the right column, as a link.
 function renderLayers(){
-  const chs=chapters(),secs=sections(),parts=chs.map(c=>partOf(c.title));
+  const chs=chapters(),secs=sections(),asm=!!M.content.assemblies,chPart=chs.map(c=>partOf(c.title));
   const key=M.id,closed=shut[key]||(shut[key]={});
+  const partName=g=>asm?objName(M.operations[secs[g].start])||chPart[secs[g].ch].name:chPart[secs[g].ch].name;
+  const isOpen=(id,has)=>closed[id]===undefined?has:!closed[id];
+  const row=(lvl,id,open,on,end,name,k,data,title)=>`<div class="lrow l${lvl}${on?' on':''}" ${data}>`+
+    (id?`<button class="caret${open?'':' shut'}" data-t="${esc(id)}" aria-label="${open?'Close':'Open'} ${esc(name)}" aria-expanded="${open}">▾</button>`:'<span></span>')+
+    `${img44(end)}<span class="nm" title="${esc(title||name)}">${esc(name)}</span><span class="k">${k}</span></div>`;
+  const stepRows=(gs,lvl)=>gs.map(g=>{const s=secs[g],t=text(M.operations[s.start]),tool=String(t.tool||M.operations[s.start].operator||'').replace(/^Blender /,'');
+    const used=[];for(let i=s.start;i<=s.end;i++)for(const [n,v] of (M.operations[i].args?.changed||[]))
+      if(/^(Object|Mirror Object|Offset Object)$/.test(n)&&typeof v==='string'&&!used.includes(v)&&v!==partName(g)&&secs.some((x,j)=>partName(j)===v))used.push(v);
+    const k=esc(tool)+used.map(v=>` · <button class="luse" data-p="${esc(v)}">uses ${esc(v)}</button>`).join('');
+    return row(lvl,'',false,g===secSel,s.end,s.title,k,`data-g="${g}"`)}).join('');
+  const partsOf=gs=>{const by=new Map();gs.forEach(g=>{const n=partName(g);by.has(n)||by.set(n,[]);by.get(n).push(g)});return [...by]};
+  const partRows=(gs,lvl,id)=>partsOf(gs).map(([n,pg])=>{const has=pg.includes(secSel),pid=id+'/'+n,open=isOpen(pid,has);
+    return row(lvl,pid,open,has&&!open,secs[pg.at(-1)].end,n,pg.length+(pg.length>1?' steps':' step'),`data-first="${pg[0]}"`)+(open?stepRows(pg,lvl+1):'')}).join('');
   let h='';
-  chs.forEach((c,k)=>{const mine=secs.map((s,g)=>({s,g})).filter(x=>x.s.ch===k),p=parts[k];
-    const has=mine.some(x=>x.g===secSel);
-    const open=closed[k]===undefined?has:!closed[k];
-    h+=`<div class="lrow ch${has&&!open?' on':''}" data-k="${k}"><button class="caret${open?'':' shut'}" data-t="${k}" aria-label="${open?'Close':'Open'} ${esc(p.name)}" aria-expanded="${open}">▾</button>${img44(c.end)}<span class="nm" title="${esc(c.title)}">${esc(p.name)}</span><span class="k">${esc(p.kind||(c.end-c.start+1)+(c.end>c.start?' steps':' step'))}</span></div>`;
-    if(!open)return;
-    mine.forEach(({s,g})=>{const t=text(M.operations[s.start]),tool=String(t.tool||M.operations[s.start].operator||'').replace(/^Blender /,'');
-      h+=`<div class="lrow sec${g===secSel?' on':''}" data-g="${g}"><span></span>${img44(s.end)}<span class="nm" title="${esc(s.title)}">${esc(s.title)}</span><span class="k">${esc(tool)}</span></div>`;
-      const used=new Set();
-      for(let i=s.start;i<=s.end;i++)for(const [n,v] of (M.operations[i].args?.changed||[]))
-        if(/^(Object|Mirror Object|Offset Object)$/.test(n)&&typeof v==='string'&&!used.has(v)){const to=parts.findIndex((q,j)=>q.name===v&&j!==k);
-          if(to>=0){used.add(v);h+=`<button class="luse" data-k="${to}">↳ uses ${esc(v)}</button>`}}})});
+  chs.forEach((c,k)=>{const gs=secs.map((s,g)=>s.ch===k?g:-1).filter(g=>g>=0),has=gs.includes(secSel);
+    if(asm){const id='g'+k,open=isOpen(id,has),n=partsOf(gs).length;
+      h+=row(0,id,open,has&&!open,c.end,c.title,n+(n>1?' parts':' part'),`data-first="${gs[0]}"`)+(open?partRows(gs,1,id):'')}
+    else{const id='p'+k,open=isOpen(id,has),p=chPart[k];
+      h+=row(0,id,open,has&&!open,c.end,p.name,esc(p.kind||gs.length+(gs.length>1?' steps':' step')),`data-first="${gs[0]}"`,c.title)+(open?stepRows(gs,1):'')}});
   $('tree').innerHTML=h;
-  const go=k=>{const g=secs.findIndex(x=>x.ch===k);if(g<0)return;secSel=g;closed[k]=false;seek(T[secs[g].start].start+.01,true);renderHier();renderNotes()};
-  $('tree').querySelectorAll('.caret').forEach(b=>b.onclick=e=>{e.stopPropagation();closed[+b.dataset.t]=b.getAttribute('aria-expanded')==='true';renderHier()});
-  $('tree').querySelectorAll('.lrow.ch').forEach(r=>r.onclick=()=>go(+r.dataset.k));
-  $('tree').querySelectorAll('.luse').forEach(b=>b.onclick=()=>go(+b.dataset.k));
-  $('tree').querySelectorAll('.lrow.sec').forEach(r=>r.onclick=()=>{secSel=+r.dataset.g;seek(T[secs[secSel].start].start+.01,true);renderHier();renderNotes()});
+  const go=g=>{if(g==null||g<0)return;secSel=g;seek(T[secs[g].start].start+.01,true);renderHier();renderNotes()};
+  $('tree').querySelectorAll('.caret').forEach(b=>b.onclick=e=>{e.stopPropagation();closed[b.dataset.t]=b.getAttribute('aria-expanded')==='true';renderHier()});
+  $('tree').querySelectorAll('.lrow[data-first]').forEach(r=>r.onclick=()=>{const t=r.querySelector('.caret')?.dataset.t;if(t)closed[t]=false;go(+r.dataset.first)});
+  $('tree').querySelectorAll('.lrow[data-g]').forEach(r=>r.onclick=()=>go(+r.dataset.g));
+  $('tree').querySelectorAll('.luse').forEach(b=>b.onclick=e=>{e.stopPropagation();go(secs.findIndex((x,j)=>partName(j)===b.dataset.p))});
   if(M.native)fillNatThumbs($('tree'));
   const on=$('tree').querySelector('.lrow.on');
   if(on){const y=on.offsetTop-$('tree').scrollTop;if(y<0||y>$('tree').clientHeight-40)$('tree').scrollTop=Math.max(0,on.offsetTop-80)}}
