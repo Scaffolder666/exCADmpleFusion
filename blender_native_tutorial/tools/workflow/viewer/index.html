@@ -59,6 +59,8 @@ select.blue{appearance:none;padding-right:28px;background:var(--blue) url("data:
 .lrow img,.lrow .noimg{width:44px;height:33px;object-fit:contain;background:var(--sub);border-radius:3px;display:block}
 .lrow .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lrow.l0 .nm{font-weight:600}
 .lrow .k{color:var(--mute);font-size:12px;white-space:nowrap}
+.lrow.otop{cursor:default}.lrow.otop:hover{background:none}.lrow .oparts{display:block;color:var(--mute);font-size:11px;font-weight:400;overflow:hidden;text-overflow:ellipsis}
+.lrow .obar{display:block;height:3px;background:var(--sub);border-radius:2px;margin-top:3px}.lrow .obar b{display:block;height:3px;background:var(--blue);border-radius:2px;opacity:.6}
 .lrow .caret{border:0;background:none;padding:0;width:18px;height:18px;color:var(--mute);cursor:pointer;transform:rotate(0);transition:transform .15s}
 .lrow .caret.shut{transform:rotate(-90deg)}
 .luse{border:0;background:none;cursor:pointer;color:var(--blue);font-size:12px;padding:0}
@@ -211,13 +213,13 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
     <button class="hide" id="hideH" aria-expanded="true">HIDE HIERARCHY</button>
     <section class="pane" id="hier">
       <div class="ph"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="9" y="3" width="6" height="5"/><rect x="3" y="16" width="6" height="5"/><rect x="15" y="16" width="6" height="5"/><path d="M12 8v4M6 16v-4h12v4"/></svg>MODELING HIERARCHY</h2>
-        <div class="seg2" role="group" aria-label="Hierarchy view"><button id="hTree" class="on">Tree</button><button id="hLay">Layers</button></div></div>
+        <div class="seg2" role="group" aria-label="Hierarchy view"><button id="hOut" class="on">Outline</button><button id="hTree">Tree</button><button id="hLay">Layers</button></div></div>
       <div id="tree"></div>
       <p class="small-note">Rows group related modeling tasks. Reading order follows source history; dependency independence is not yet verified.</p>
     </section>
     <section class="pane" id="notesP">
       <div class="ph"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>NOTES</h2>
-        <button class="blue" id="editB">Edit Notes</button><button id="full" aria-label="Expand notes" title="Expand notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
+        <button id="outB" hidden title="Download the groups as edited here, for the Blender player">Export outline</button><button class="blue" id="editB">Edit Notes</button><button id="full" aria-label="Expand notes" title="Expand notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
       <p class="save" id="save" hidden></p>
       <div class="tabs" id="tabs" role="tablist"></div>
       <div class="scroll" id="notes"></div>
@@ -519,10 +521,10 @@ function renderVideo(){const v=M.validation,best=v.runs.find(r=>r.solver===v.sol
   $('trans').querySelectorAll('.tl').forEach(e=>e.onclick=()=>seek(T[+e.dataset.i].start+.01,true));renderParts()}
 
 /* ----- (c) hierarchy: sections top to bottom; a chapter's sections side by side (NoteIt's vertical / horizontal structure) ----- */
-let hierMode='tree',shut={};   // Tree first (user request 2026-12-18), Layers second
-try{hierMode=localStorage.getItem('cadpipe-hier-view')||'tree'}catch(e){}
-function setHierMode(m){hierMode=m;try{localStorage.setItem('cadpipe-hier-view',m)}catch(e){}
-  $('hLay').classList.toggle('on',m==='layers');$('hTree').classList.toggle('on',m==='tree');renderHier()}
+let hierMode='outline',shut={};   // the teaching outline first (user decision 2026-12-23); Tree (dependencies) and Layers (parts) beside it
+try{hierMode=localStorage.getItem('cadpipe-hier-view2')||'outline'}catch(e){}
+function setHierMode(m){hierMode=m;try{localStorage.setItem('cadpipe-hier-view2',m)}catch(e){}
+  for(const [id,k] of [['hOut','outline'],['hTree','tree'],['hLay','layers']])$(id).classList.toggle('on',m===k);renderHier()}
 // A chapter title such as "Bores (tool for Block ▸ Bores)" or "Block (continued)": the part, and what it is.
 function partOf(title){const m=/^(.*?) \((tool for (.+?) ▸ .*|continued|\+(\d+) cop.*)\)$/.exec(title||'');
   if(!m)return {name:title,kind:''};
@@ -563,8 +565,32 @@ function renderLayers(){
   if(M.native)fillNatThumbs($('tree'));
   const on=$('tree').querySelector('.lrow.on');
   if(on){const y=on.offsetTop-$('tree').scrollTop;if(y<0||y>$('tree').clientHeight-40)$('tree').scrollTop=Math.max(0,on.offsetTop-80)}}
+// Outline: how the tutorial teaches (user decision 2026-12-23) — tutorial, its chapters, each chapter's
+// sections, in the Layers row style. A chapter row gives its step count with a bar on one scale, so a long
+// or a thin chapter shows at a glance, and names the parts it builds. Clicking a row shows it in the
+// preview and the Notes, where it is edited.
+function renderOutline(){
+  const chs=chapters(),secs=sections(),key=M.id+'#o',closed=shut[key]||(shut[key]={});
+  const steps=c=>c.end-c.start+1,most=Math.max(1,...chs.map(steps));
+  const partsIn=c=>{const n=[];for(let i=c.start;i<=c.end;i++){const p=objName(M.operations[i]);if(p&&!n.includes(p))n.push(p)}return n};
+  const total=M.operations.length;
+  let h=`<div class="lrow l0 otop"><span></span>${img44(total-1)}<span class="nm">${esc(M.title||'Tutorial')}</span><span class="k">${chs.length} chapters · ${total} steps</span></div>`;
+  chs.forEach((c,k)=>{const gs=secs.map((s,g)=>s.ch===k?g:-1).filter(g=>g>=0),has=gs.includes(secSel),id='c'+k,open=closed[id]===undefined?has:!closed[id];
+    const ps=partsIn(c),pl=ps.length>3?ps.slice(0,3).join(', ')+` +${ps.length-3}`:ps.join(', ');
+    h+=`<div class="lrow l1 och${has&&!open?' on':''}" data-first="${gs[0]}"><button class="caret${open?'':' shut'}" data-t="${id}" aria-expanded="${open}" aria-label="${open?'Close':'Open'} ${esc(c.title)}">▾</button>${img44(c.end)}`+
+      `<span class="nm" title="${esc(c.title)}">${k+1}. ${esc(c.title)}<small class="oparts">${esc(pl)}</small><i class="obar"><b style="width:${(100*steps(c)/most).toFixed(1)}%"></b></i></span><span class="k">${steps(c)} step${steps(c)>1?'s':''}</span></div>`;
+    if(open)gs.forEach(g=>{const s=secs[g];h+=`<div class="lrow l2${g===secSel?' on':''}" data-g="${g}"><span></span>${img44(s.end)}<span class="nm" title="${esc(s.title)}">${esc(s.title)}</span><span class="k">${s.end-s.start+1} step${s.end>s.start?'s':''}</span></div>`})});
+  $('tree').innerHTML=h;
+  const go=g=>{if(g==null||g<0)return;secSel=g;seek(T[secs[g].start].start+.01,true);renderHier();renderNotes()};
+  $('tree').querySelectorAll('.caret').forEach(b=>b.onclick=e=>{e.stopPropagation();closed[b.dataset.t]=b.getAttribute('aria-expanded')==='true';renderHier()});
+  $('tree').querySelectorAll('.lrow[data-first]').forEach(r=>r.onclick=()=>{closed[r.querySelector('.caret').dataset.t]=false;go(+r.dataset.first)});
+  $('tree').querySelectorAll('.lrow[data-g]').forEach(r=>r.onclick=()=>go(+r.dataset.g));
+  if(M.native)fillNatThumbs($('tree'));
+  const on=$('tree').querySelector('.lrow.on');
+  if(on){const y=on.offsetTop-$('tree').scrollTop;if(y<0||y>$('tree').clientHeight-40)$('tree').scrollTop=Math.max(0,on.offsetTop-80)}}
 function renderHier(){
-  $('tree').classList.toggle('layers',hierMode==='layers');
+  $('tree').classList.toggle('layers',hierMode==='layers'||hierMode==='outline');
+  if(hierMode==='outline'){$('tree').classList.remove('native-tree','graph');renderOutline();renderChain();return}
   if(hierMode==='layers'){$('tree').classList.remove('native-tree','graph');renderLayers();renderChain();return}
   $('tree').classList.remove('native-tree');$('tree').classList.add('graph');renderGraph();renderChain()}
 /* ----- Tree: a node graph after Treellis. A part is built by its own steps; each modifier wraps what came
@@ -707,7 +733,7 @@ let gifTimer=null;
 function startGifs(){clearInterval(gifTimer);if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
   const els=[...document.querySelectorAll('#notes img[data-gif]')];if(!els.length)return;let f=0;
   gifTimer=setInterval(()=>{f++;els.forEach(el=>{if(!el.isConnected)return;const a=stepAnim(+el.dataset.gif);el.src=a[f%(a.length+2)]||a[a.length-1]})},450)}
-function renderNotes(){const secs=sections(),chs=chapters();secSel=Math.max(0,Math.min(secSel,secs.length-1));
+function renderNotes(){$('outB').hidden=!M.content.assemblies;const secs=sections(),chs=chapters();secSel=Math.max(0,Math.min(secSel,secs.length-1));
   $('tabs').hidden=!inter;
   $('tabs').innerHTML=secs.map((s,g)=>`<button role="tab" aria-selected="${g===secSel}" class="${g===secSel?'on':''}${g&&secs[g-1].ch!==s.ch?' newch':''}" data-g="${g}"><small>${secLabel(s).replace('Section ','')}</small>${esc(s.title)}</button>`).join('');
   $('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{secSel=+b.dataset.g;seek(T[secs[secSel].start].start+.01,true);renderHier();renderNotes()});
@@ -715,7 +741,7 @@ function renderNotes(){const secs=sections(),chs=chapters();secSel=Math.max(0,Ma
   let h='';const ed=editing?'true':'false';
   if(inter){const s=secs[secSel],c=chs[s.ch],mine=secs.filter(x=>x.ch===s.ch);
     const A=M.content.assemblies?.[s.ch],part=objName(M.operations[s.start]);
-    h+=`<div class="chap"><span class="chn">${A?'Group':'Part'} ${s.ch+1} of ${chs.length}</span><span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span><span class="chs">${A?esc(part)+' · '+(mine.indexOf(s)+1)+' of '+mine.length:mine.length>1?`Stage ${mine.indexOf(s)+1} of ${mine.length}`:''}</span></div>`+(A?.why?`<p class="chwhy">${esc(A.why)}</p>`:'')+section(s,false);
+    h+=`<div class="chap"><span class="chn">${A?'Group':'Part'} ${s.ch+1} of ${chs.length}</span><span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span><span class="chs">${A?esc(part)+' · '+(mine.indexOf(s)+1)+' of '+mine.length:mine.length>1?`Stage ${mine.indexOf(s)+1} of ${mine.length}`:''}</span></div>`+(A&&(whyOf(s.ch)||editing)?`<p class="chwhy" contenteditable="${ed}" data-why="${c.start}">${esc(whyOf(s.ch))}</p>`:'')+section(s,false);
     const nx=secs[secSel+1];if(nx&&!editing)h+=`<button class="nextsec" data-g="${secSel+1}">Next: ${esc(nx.title)} ›</button>`}
   else chs.forEach((c,k)=>{h+=`<div class="chap big">CHAPTER ${k+1}: <span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span></div>`;secs.forEach(s=>{if(s.ch===k)h+=section(s,true)})});
   $('notes').innerHTML=h;wireNotes();if(inter&&img&&!M.native)startGifs();else clearInterval(gifTimer)}
@@ -727,11 +753,23 @@ function wireNotes(){const n=$('notes');
   n.querySelectorAll('[data-f]').forEach(e=>e.onblur=()=>{const id=e.dataset.id,f=e.dataset.f,val=e.textContent.trim(),r=(M.content.steps[id]||{})[f];const x=S0.steps[id]||(S0.steps[id]={});
     if(!val||val===r)delete x[f];else x[f]=val;if(!Object.keys(x).length)delete S0.steps[id];persist()});
   n.querySelectorAll('h3[data-u]').forEach(e=>e.onblur=()=>{const u=S0.units.find(x=>x.start===+e.dataset.u),v=e.textContent.replace(/ \(cont\.\)$/,'').trim();if(u&&v&&v!==u.title){u.title=v;persist();renderTabsOnly()}});
-  n.querySelectorAll('[data-ch]').forEach(e=>e.onblur=()=>{const c=S0.chapters.find(x=>x.start===+e.dataset.ch),v=e.textContent.trim();if(c&&v&&v!==c.title){c.title=v;persist()}});
+  n.querySelectorAll('[data-why]').forEach(e=>e.onblur=()=>{const c=S0.chapters.find(x=>x.start===+e.dataset.why),v=e.textContent.trim();if(c&&v!==(c.why??'')){c.why=v;persist()}});
+  n.querySelectorAll('[data-ch]').forEach(e=>e.onblur=()=>{const c=S0.chapters.find(x=>x.start===+e.dataset.ch),v=e.textContent.trim();if(c&&v&&v!==c.title){c.title=v;persist();renderHier()}});
   n.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const i=+b.dataset.i,a=b.dataset.a;
     if(a==='u')S0.units.push({start:i,title:text(M.operations[i]).title});if(a==='unu')S0.units=S0.units.filter(x=>x.start!==i);
     if(a==='ch')S0.chapters.push({start:i,title:'New chapter'});if(a==='unch')S0.chapters=S0.chapters.filter(x=>x.start!==i);
     persist();secSel=secOf(i);renderAll()})}
+// The author's grouping, in the format the Blender converter reads (recording_to_lesson.py
+// assemble / run --groups reuse NAME.lesson.assemblies.json instead of asking the AI): group
+// titles and descriptions as edited here, each part in the first group that builds it.
+function whyOf(k){const c=chapters()[k],e=st().chapters.find(x=>x.start===c?.start);
+  return e&&e.why!==undefined?e.why:(M.content.chapters.find(x=>x.step_ids[0]===M.operations[c?.start]?.id)?.why??M.content.assemblies?.[k]?.why??'')}
+function outlineAssemblies(){const seen=new Set();
+  const out=chapters().map((c,k)=>{const parts=[];for(let i=c.start;i<=c.end;i++){const n=objName(M.operations[i]);if(n&&!seen.has(n)){seen.add(n);parts.push(n)}}
+    return {title:c.title,why:whyOf(k),parts}}).filter(a=>a.parts.length);
+  return {model:M.title,assemblies:out}}
+function exportOutline(){const a=outlineAssemblies(),blob=new Blob([JSON.stringify(a,null,1)],{type:'application/json'}),l=document.createElement('a');
+  l.href=URL.createObjectURL(blob);l.download=(M.title||'model').replace(/[^A-Za-z0-9_-]+/g,'_')+'.lesson.assemblies.json';l.click();setTimeout(()=>URL.revokeObjectURL(l.href),1000)}
 function renderTabsOnly(){const secs=sections();$('tabs').querySelectorAll('button').forEach((b,g)=>{const s=secs[g];if(s)b.innerHTML=`<small>${secLabel(s).replace('Section ','')}</small>${esc(s.title)}`})}
 
 function renderAll(){buildTimeline();renderVideo();secSel=Math.max(0,Math.min(secSel,sections().length-1));renderHier();renderNotes();shown=null;seek(time)}
@@ -749,9 +787,10 @@ $('play').onclick=()=>{if(time>=TOTAL)time=0;playing=!playing;setPlay()};
 $('nextb').onclick=()=>seek(T[Math.min(cur+1,T.length-1)].start+.01,true);
 $('seek').oninput=e=>seek(+e.target.value/1000*TOTAL,true);
 $('ghost').onchange=()=>{shown=null;seek(time)};
-$('hLay').onclick=()=>setHierMode('layers');$('hTree').onclick=()=>setHierMode('tree');$('hLay').classList.toggle('on',hierMode==='layers');$('hTree').classList.toggle('on',hierMode==='tree');
+$('hOut').onclick=()=>setHierMode('outline');$('hLay').onclick=()=>setHierMode('layers');$('hTree').onclick=()=>setHierMode('tree');for(const [id,k] of [['hOut','outline'],['hTree','tree'],['hLay','layers']])$(id).classList.toggle('on',hierMode===k);
 $('hideH').onclick=()=>{const c=$('cols').classList.toggle('nohier');$('hideH').textContent=c?'SHOW HIERARCHY':'HIDE HIERARCHY';$('hideH').setAttribute('aria-expanded',String(!c))};
 $('full').onclick=()=>{const f=$('cols').classList.toggle('fullnotes');$('full').setAttribute('aria-label',f?'Back to three panels':'Expand notes')};
+$('outB').onclick=()=>exportOutline();
 $('editB').onclick=()=>{editing=!editing;$('editB').textContent=editing?'Done':'Edit Notes';if(editing){playing=false;setPlay();$('save').hidden=false;$('save').textContent='Editing: click any title or step text to change it. The steps and their order stay fixed.'}renderNotes()};
 document.addEventListener('keydown',e=>{if(e.target.closest('[contenteditable=true],input,select'))return;if(e.key===' '){e.preventDefault();$('play').click()}if(e.key==='ArrowRight')$('nextb').click();if(e.key==='ArrowLeft')seek(T[Math.max(cur-1,0)].start+.01,true)});
 
