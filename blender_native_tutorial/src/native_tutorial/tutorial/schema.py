@@ -427,9 +427,12 @@ def read_spec(path):
     return validate_spec(json.loads(path.read_text(encoding='utf8')))
 
 
+MAX_COMPILED_BYTES=150_000_000   # a recorded 25-part robot compiles to about 85 MB
+
+
 def read_compiled(path):
     path=Path(path)
-    if path.stat().st_size>50_000_000:raise ValueError('Compiled native lesson too large')
+    if path.stat().st_size>MAX_COMPILED_BYTES:raise ValueError('Compiled native lesson too large')
     lesson=validate_compiled(json.loads(path.read_text(encoding='utf8')))
     try:
         from . import timeline

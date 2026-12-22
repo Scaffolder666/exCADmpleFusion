@@ -1739,3 +1739,14 @@ Known limitations or unintended effects: steps without a number (subdivide, merg
 - Regression tests run: `pytest tests puree_ui` — 349 passed, 9 skipped.
 - Desktop checks: a 50-step cut of the V4 lesson in the GUI (Xvfb). Step 44 "Click the Foot": the hand is on the Foot, the view around it dims and a ring frames it; on the learner's turn only the Foot stays bright. Step 45 "Modifier panel ▸ Object Seats": the hand stays by the part (the test window has no Properties editor). The cut lesson ends with the harness's "no learner turn was auto-checked", caused by cutting it short. The full V4 lesson was not re-run; pointing toward a real Properties editor was not seen, because the test layout has none.
 - Known limitations: the highlight is the part's screen-space box, not its outline; a part hidden inside others is framed but still hidden.
+
+## Change report: Compiled lesson size cap raised to 150 MB (2026-12-22)
+
+- Request: the recorded Open Duck Mini lesson (25 printed part types, 3024 steps) compiles to 85 MB and the player refused it ("Compiled native lesson too large", limit 50 MB). Asked the user to raise the cap or split the lesson into three; the user chose raising the cap ("1").
+- Target feature IDs: lesson loading (`schema.read_compiled` size check) only.
+- Protected neighboring features: everything else in the player; lesson content, compiler frame budget (`SAMPLE_VERTEX_BUDGET`) and the 2 MB spec cap are unchanged.
+- Files changed and why: `src/native_tutorial/tutorial/schema.py` — the cap is now the named constant `MAX_COMPILED_BYTES = 150_000_000`; `tests/test_compiled_size.py` — the cap admits at least 100 MB and an oversize file is refused before it is read.
+- Behavior changes approved by user: lessons up to 150 MB open. Reading the 85 MB robot lesson's JSON took 2.2 s outside Blender.
+- Regression tests run: `pytest tests puree_ui` — 353 passed, 9 skipped.
+- Desktop checks: the installed add-on was rebuilt into the test profile; the full robot playthrough (Xvfb) gets past loading and is running (step 17 reached). Its result is not yet in.
+- Known limitations: the size comes mostly from each step storing the whole scene's part boxes (`placements`, 41 MB) and animation frames (43 MB); a lesson past 150 MB would still be refused.
