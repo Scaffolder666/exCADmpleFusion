@@ -1759,5 +1759,5 @@ Known limitations or unintended effects: steps without a number (subdivide, merg
 - Files changed and why: `runtime/viewport_hud.py` — when the rows do not fit the panel, it shows the rows around the part being made and one last row counting the rest ("40 earlier", "+29 more"); `puree_ui/test_player_hud.py` — `test_long_part_list_stays_inside_the_panel` (fails without the fix).
 - Behavior changes approved by user: none new; this keeps the approved part list inside its panel.
 - Regression tests run: `pytest tests puree_ui` — 354 passed, 9 skipped.
-- Desktop checks: a short robot run (Xvfb) with the fix installed in a second profile; see the screenshots of the torso group. The full robot playthrough running now uses the build from before this fix.
+- Desktop checks: a short robot run (Xvfb, steps 1–84) with the fix installed in a second profile. At step 83 the torso group lists the rows around FloorHoles and ends with "+54 more" inside the panel; before the fix the same step drew about ten rows below the panel. The full robot playthrough running now uses the build from before this fix.
 - Known limitations: the counted parts are not clickable; their names show again as the current part moves.
