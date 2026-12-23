@@ -182,7 +182,9 @@ kbd{font:600 12px/1 system-ui,sans-serif;min-width:24px;padding:5px 6px;border-r
 .chimg{margin:0 0 12px}.chimg img{width:100%;border-radius:10px;display:block;background:#e9ebf1}
 .chtitle{display:flex;gap:10px;align-items:center;margin:0 0 4px;font-size:24px}.chnum{background:#5b6070;color:#fff;border-radius:999px;min-width:30px;height:30px;display:grid;place-items:center;font-size:15px}
 .chsecs{list-style:none;padding:0;margin:14px 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}.chsec{display:grid;grid-template-columns:auto 1fr;gap:6px 8px;width:100%;text-align:left;padding:8px;border:1px solid #d6d9e2;border-radius:8px;background:#fff;cursor:pointer;font:inherit}
-.chsec img{grid-column:1/-1;width:100%;border-radius:6px;background:#e9ebf1}
+.chsec img{grid-column:1/-1;width:100%;border-radius:6px;background:#e9ebf1}.chsec .m{grid-column:1/-1}
+.chfacts{margin:2px 0 6px;color:#5b6070;font-size:14px}.chfacts b{color:#b4621b}
+.inblender{margin:14px 0;padding:12px 14px;border:1px solid #d6d9e2;border-radius:8px;background:#fff;font-size:14px}.inblender p{margin:6px 0 0}.inblender span{display:inline-block;min-width:44px;font-weight:700;color:#5b6070}
 .chsec:hover,.chsec:focus-visible{border-color:var(--blue);background:var(--bluebg)}.chsec .n{font-weight:700;color:#5b6070}.chsec .t{font-weight:700;font-size:16px}.chsec .m{font-size:13px;color:#5b6070}
 .recap{margin:14px 0 4px;padding:10px 14px;border-radius:8px;background:#eef8f1;color:#1f5b35;font-size:15px}
 [contenteditable=true]{background:var(--bluebg);border-radius:3px;outline:1px dashed var(--blue)}
@@ -872,11 +874,18 @@ function startGifs(){clearInterval(gifTimer);if(matchMedia('(prefers-reduced-mot
   gifTimer=setInterval(()=>{f++;els.forEach(el=>{if(!el.isConnected)return;const a=stepAnim(+el.dataset.gif);el.src=a[f%(a.length+2)]||a[a.length-1]})},450)}
 // Chapter overview (2026-12-23): what the author sees on clicking a chapter in the map. Its title and
 // description are edited here as in a section; a section in the list opens its steps.
-function chapterOverview(k,ed){const c=chapters()[k],mine=sections().map((x,g)=>[x,g]).filter(([x])=>x.ch===k);
+// Chapter overview: the picture first, then what the author is shaping for Blender: its sections, parts,
+// what it needs, and what the Blender player says as the chapter starts and ends.
+function chapterOverview(k,ed){const chs=chapters(),c=chs[k],mine=sections().map((x,g)=>[x,g]).filter(([x])=>x.ch===k),
+    need=chapterNeeds()[k],partsIn=(i0,i1)=>{const ps=[];for(let i=i0;i<=i1;i++){const n=objName(M.operations[i]);if(n&&!ps.includes(n))ps.push(n)}return ps},parts=partsIn(c.start,c.end);
   let h=`<figure class="chimg"><img alt="${esc(c.title)} in the whole model" src="${chapterThumb(k,960,600)}"></figure>`+
-    `<h3 class="chtitle"><span class="chnum">${k+1}</span><span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span></h3>`;
+    `<h3 class="chtitle"><span class="chnum">${k+1}</span><span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span></h3>`+
+    `<p class="chfacts">Chapter ${k+1} of ${chs.length} · ${mine.length} section${mine.length>1?'s':''} · ${c.end-c.start+1} steps${need.length?` · <b>Needs Ch. ${need.map(j=>j+1).join(', ')}</b>`:''}</p>`;
   if(whyOf(k)||editing)h+=`<p class="chwhy" contenteditable="${ed}" data-why="${c.start}">${esc(whyOf(k))}</p>`;
-  return h+'<ol class="chsecs">'+mine.map(([x,g])=>`<li><button class="chsec" data-g="${g}" title="${x.end-x.start+1} steps"><img alt="" src="${rangeThumb(x.start,x.end,480,300)}"><span class="n">${esc(secLabel(x).replace('Section ',''))}</span><span class="t">${esc(x.title)}</span></button></li>`).join('')+'</ol>'}
+  h+=`<p class="chparts"><b>Parts (${parts.length}):</b> ${esc(parts.join(', '))}</p>`;
+  h+='<ol class="chsecs">'+mine.map(([x,g])=>{const ps=partsIn(x.start,x.end);
+    return `<li><button class="chsec" data-g="${g}"><img alt="" src="${rangeThumb(x.start,x.end,480,300)}"><span class="n">${esc(secLabel(x).replace('Section ',''))}</span><span class="t">${esc(x.title)}</span><span class="m">${x.end-x.start+1} steps · ${esc(ps.join(', '))}</span></button></li>`}).join('')+'</ol>';
+  return h+`<div class="inblender"><b>In Blender</b><p><span>Start</span>Group ${k+1} of ${chs.length}: ${esc(c.title)}. ${esc(whyOf(k))}</p><p><span>End</span>${esc(recapText(k))}</p></div>`}
 function renderNotes(){$('outB').hidden=!(M.blender_lesson||M.content.assemblies);const secs=sections(),chs=chapters();secSel=Math.max(0,Math.min(secSel,secs.length-1));
   $('tabs').hidden=!inter;
   $('tabs').innerHTML=secs.map((s,g)=>`<button role="tab" aria-selected="${g===secSel}" class="${g===secSel?'on':''}${g&&secs[g-1].ch!==s.ch?' newch':''}" data-g="${g}"><small>${secLabel(s).replace('Section ','')}</small>${esc(s.title)}</button>`).join('');
