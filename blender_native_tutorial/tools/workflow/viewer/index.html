@@ -40,6 +40,9 @@ select.blue{appearance:none;padding-right:28px;background:var(--blue) url("data:
 #bbig{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.82);display:grid;place-items:center;padding:24px;cursor:zoom-out}#bbig img{max-width:100%;max-height:100%;border-radius:6px}
 #bwait{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#303030;color:#d8d8d8;font-size:14px;text-align:center;padding:0 24px}   /* in place of the picture until it is ready (user request 2026-12-23) */
 #bwait[hidden]{display:none}
+.vis.ba,.sbody .vis.ba{grid-template-columns:minmax(0,1fr)}.barow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}.barow figure{margin:0}.barow figcaption{font-size:12px;font-weight:600;color:#556;margin-top:4px;text-align:center;letter-spacing:.02em}.vis.ba .hints{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+#trans .tl.log code{font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:#1d2433}
+#trans .tl.log small{color:#6b7280}
 #bwait.load::before{content:'';width:34px;height:34px;border-radius:50%;border:3px solid #555;border-top-color:#e8e8e8;animation:bspin 1s linear infinite}
 @keyframes bspin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){#bwait.load::before{animation:none}}
@@ -407,6 +410,11 @@ let goalG=null;   // the finished model, faint, so a lone first cube reads as pa
 function goalGhost(){if(goalG?.m!==M){const g=group({...M.reference,s:[]},false);g.children.forEach(c=>{c.material=c.material.clone();c.material.transparent=true;c.material.opacity=.13;c.material.depthWrite=false});goalG={m:M,g}}return goalG.g}
 function wholeCtx(i){const ctx=new THREE.Group(),b=blendBuilt(i);if(b)ctx.add(b);if(M.reference?.v?.length)ctx.add(goalGhost().clone());return ctx}
 function wholeThumb(i,w,h,mesh){return thumb(mesh||M.frames[M.operations[i].id],w,h,wholeCtx(i),THUMB_NEW,below(i),true)}
+// A recorded step's "before": the same object as the previous step left it, or nothing yet when the step adds it
+// (user request 2026-12-23: notes show the shape before and after each action, large).
+function beforeMesh(i){const ops=M.operations,obj=o=>o.args?.object||o.source_name,me=obj(ops[i]);
+  for(let j=i-1;j>=0;j--)if(obj(ops[j])===me&&M.frames[ops[j].id]?.v?.length)return M.frames[ops[j].id];return {v:[],t:[],s:[]}}
+function beforeThumb(i){const k=M.id+i+'B';return thumbs[k]||(thumbs[k]=wholeThumb(i,480,360,beforeMesh(i)))}
 function projThumb(i,w,h){return thumb(M.frames[M.operations[i].id],w,h,builtSoFar(i),THUMB_NEW,below(i))}
 function thumb(mesh,w,h,ctx,base,below,whole){if(!window.THREE)return '';
   if(!thumbR)thumbR=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});thumbR.setSize(w,h);
@@ -530,6 +538,18 @@ let last=0;function loop(now){requestAnimationFrame(loop);const dt=Math.min(.1,(
 function setPlay(){$('play').innerHTML=playing?'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>':'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg>';$('play').setAttribute('aria-label',playing?'Pause':'Play')}
 
 /* ----- (b) video title + transcript ----- */
+// A recorded .blend: the source timeline is the recording itself, one Blender command per line as in
+// Blender's Info log, not the tutorial text built from it (user request 2026-12-23).
+const LOG_SKIP=/^(orient_matrix|orient_matrix_type|mirror|object_index|edge_index|mesh_select_mode_init|release_confirm|use_accurate)$/;
+function pyVal(v){if(Array.isArray(v))return '('+v.map(pyVal).join(', ')+')';if(typeof v==='number')return String(+v.toFixed(4));if(typeof v==='boolean')return v?'True':'False';if(typeof v==='string')return "'"+v+"'";return JSON.stringify(v)}
+function pyCall(c){return 'bpy.ops.'+c.op+'('+Object.entries(c.props||{}).filter(([k])=>!LOG_SKIP.test(k)).map(([k,v])=>k+'='+pyVal(v)).join(', ')+')'}
+function logLine(o){const r=o.args?.recorded,obj=o.args?.object||'';
+  if(r?.op==='start')return {cmd:'Starting mesh',sub:obj};
+  if(r?.op)return {cmd:(r.macros?.length?r.macros.map(pyCall).join('\n'):pyCall(r)),sub:[obj,r.mode==='EDIT'?'Edit Mode':r.mode==='OBJECT'?'Object Mode':r.mode].filter(Boolean).join(' · ')};
+  const mod=o.args?.modifier;return {cmd:'bpy.ops.object.modifier_add(type='+pyVal(String(o.operator||'').replace(/^Blender /,'').toUpperCase())+')',sub:[obj,mod&&'modifier '+mod].filter(Boolean).join(' · ')}}
+function renderRecordedLog(){
+  $('trans').innerHTML=M.operations.map((o,i)=>{const l=logLine(o);return `<div class="tl log" data-i="${i}"><span class="ts">${mmss(T[i].start)}</span><span class="tx"><code>${esc(l.cmd)}</code><br><small>${esc(l.sub)}</small></span><span class="ic" title="Show in notes">${ICON_NOTE}</span></div>`}).join('');
+  $('trans').querySelectorAll('.tl').forEach(e=>e.onclick=()=>seek(T[+e.dataset.i].start+.01,true))}
 function renderVideo(){const v=M.validation,best=v.runs.find(r=>r.solver===v.solver)||{};
   if(renderParts.model!==M){renderParts.model=M;partSel=-1;if(M.native&&M.reference)M.reference.s=[]}
   if(M.native){$('vtitle').textContent=M.provenance.source;$('vsub').textContent=M.operations.length+' recorded Fusion operations';$('viewSourceNote').textContent=M.replay?'Blender result of the selected step · red = changed in this step · drag to orbit':M.provenance.geometry_available?'Final source model · drag to orbit':'Final geometry unavailable';$('trans').innerHTML=M.operations.map((o,i)=>'<div class="tl" data-i="'+i+'"><span class="ts">'+String(i+1).padStart(3,'0')+'</span><span class="tx"><b>'+esc(o.source_name||o.operator)+'</b><br><small>'+esc(o.operator)+(o.component?' · '+esc(o.component):'')+'</small></span><span class="ic">'+ICON_NOTE+'</span></div>').join('');$('trans').querySelectorAll('.tl').forEach(e=>e.onclick=()=>seek(T[+e.dataset.i].start+.01,true));renderParts();return;}
@@ -543,6 +563,7 @@ function renderVideo(){const v=M.validation,best=v.runs.find(r=>r.solver===v.sol
     if(c){const open=rc&&rc.script[0]&&rc.script[0].step_id===o.id?rc.script[0].speech:'Next: '+c.title+'.';lines.push({i,say:true,tx:open})}
     M.content.chapters.forEach(ch=>ch.script.forEach(b=>{if(b.step_id===o.id&&b.phase==='WHY')lines.push({i,say:true,tx:b.speech})}));
     lines.push({i,tx:text(o).how||text(o).title})});
+  if(M.provenance?.history_limit&&M.provenance.recorded_step_count){renderRecordedLog();renderParts();return}
   $('trans').innerHTML=lines.map(l=>`<div class="tl ${l.say?'say':''}" data-i="${l.i}"><span class="ts">${mmss(T[l.i].start)}</span><span class="tx">${esc(l.tx)}</span><span class="ic" title="Show in notes">${ICON_NOTE}</span></div>`).join('');
   $('trans').querySelectorAll('.tl').forEach(e=>e.onclick=()=>seek(T[+e.dataset.i].start+.01,true));renderParts()}
 
@@ -728,6 +749,7 @@ function stepBlock(i,s,printable){const o=M.operations[i],t=text(o),e=t._e,ed=ed
       <div class="hc"><img alt="" src="${stepThumb(i)}"><b>Graphic Hints</b>: ${sel?'The red faces are the ones this step selects and changes.':'The image shows the part right after this step.'} In the video, the blue outline is the finished part, so you can see what is still missing.</div>`;
     const det=M.provenance?.history_limit&&(o.args?.recorded||o.args?.modifier);
     if(printable)h+=`<div class="vis one"><img class="main" alt="Result of step ${i-s.start+1}" src="${stepThumb(i,true)}"></div>`;
+    else if(det)h+=`<div class="vis ba"><div class="barow"><figure><img class="main" alt="Before step ${i-s.start+1}" src="${beforeThumb(i)}"><figcaption>Before</figcaption></figure><figure><img class="main" alt="After step ${i-s.start+1}" src="${stepThumb(i,true)}"><figcaption>After</figcaption></figure></div><div class="hints">${detailTiles(i)}</div></div>`;
     else h+=`<div class="vis${det?' det':''}"><img class="main gif" alt="Step ${i-s.start+1} as it happens" data-gif="${i}" src="${stepThumb(i,true)}"><div class="hints">${det?detailTiles(i):verbose?hints:`<button class="showh" data-h="${i}">Show hints</button><div class="hwrap" hidden>${hints}</div>`}</div></div>`}
   return h+'</div></li>'}
 function section(s,printable){const ed=editing?'true':'false';
