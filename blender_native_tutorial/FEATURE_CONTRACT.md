@@ -1897,3 +1897,21 @@ Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=t
 Desktop checks performed / remaining: the earlier V8 walkthrough failed at step 55 (the part-switch measure above); the rerun with the fix was in progress when this report was written. The recap beat was not yet seen in the Blender player.
 
 Known limitations or unintended effects: only Boolean, mirror and array objects count as "needs"; parts that merely touch or sit on each other do not; the Tree's arrows lie left of the spine and can be many on large models (at most 8 lanes).
+
+## Change report: AI grouping by understanding, not by contact (2026-12-23)
+
+Request (user): after comparing the AI's V8 groups with a reference grouped by function, "我觉得是按照理解分组？" (group by understanding).
+
+Target feature IDs: the Studio's AI grouping (`api/assemble.js` prompt, `partsSummary` in `index.html`, on `history-based-studio`).
+
+Protected neighboring features: sections, ordering rules, dependency order, the Blender export and the player are unchanged.
+
+Files changed and why: the "touches" list added earlier today is removed (with it the AI grouped by location: ignition parts into the heads, the ECU into the exhaust); the prompt now says a subassembly is a set of parts that do one job a learner can name, decided from what each part is for, with position only breaking ties. `tests/assemble.test.js` asserts the rule.
+
+Behavior changes approved by user: grouping by what parts do together.
+
+Regression tests run / outcomes: Studio `node --test` assemble: 7 passed. V8 against the functional reference (ARI, 3 runs each): with touches 0.75/0.71/0.94; without touches, old prompt 0.94/0.95/0.83; new prompt 0.85/1.00/1.00 (the 0.85 run put cooling with the belt drive). Robot: 7 groups in all 3 runs, same top-level split.
+
+Desktop checks performed / remaining: not run on the live site yet.
+
+Known limitations or unintended effects: the reference grouping is one person's (made by Claude for discussion), not a user study.
