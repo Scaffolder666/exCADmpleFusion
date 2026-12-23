@@ -6,6 +6,9 @@
   "functions": {
     "api/plan.js": {
       "maxDuration": 300
+    },
+    "api/assemble.js": {
+      "maxDuration": 300
     }
   }
 }
