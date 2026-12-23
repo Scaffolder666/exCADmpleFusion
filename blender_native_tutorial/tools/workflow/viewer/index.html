@@ -270,10 +270,17 @@ function partsSummary(m){const out=[],by={};
     p.steps++;const op=String(o.operator||'').replace(/^Blender /,'').replace(/ \(.*\)$/,'');if(op&&!p.ops.includes(op))p.ops.push(op);
     for(const [k,v] of (o.args?.changed||[]))if(USES.test(k)&&typeof v==='string'&&v!==n&&!p.uses.includes(v))p.uses.push(v);
     if(m.frames?.[o.id]?.v?.length)p.last=m.frames[o.id]});
-  return out.map(p=>{const r={name:p.name,steps:p.steps,operations:p.ops.slice(0,8),uses:p.uses};
+  const rows=out.map(p=>{const r={name:p.name,steps:p.steps,operations:p.ops.slice(0,8),uses:p.uses};
     if(p.last){const v=p.last.v,lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];for(let i=0;i<v.length;i++){lo[i%3]=Math.min(lo[i%3],v[i]);hi[i%3]=Math.max(hi[i%3],v[i])}
       r.size=hi.map((h,i)=>+(h-lo[i]).toFixed(2));r.centre=hi.map((h,i)=>+((h+lo[i])/2).toFixed(2))}
-    return r})}
+    return r});
+  // which parts touch (boxes meet or overlap, within 1% of the model): fastened or fitted together (user request 2026-12-23)
+  const box=r=>r.size&&{lo:r.centre.map((c,i)=>c-r.size[i]/2),hi:r.centre.map((c,i)=>c+r.size[i]/2)},bs=rows.map(box);
+  const all=bs.filter(Boolean),span=all.length?Math.max(...[0,1,2].map(i=>Math.max(...all.map(b=>b.hi[i]))-Math.min(...all.map(b=>b.lo[i])))):0,gap=span*.01;
+  rows.forEach((r,a)=>{const A=bs[a];if(!A)return;const near=[];
+    bs.forEach((B,b)=>{if(b===a||!B)return;let d=0;for(let i=0;i<3;i++)d=Math.max(d,A.lo[i]-B.hi[i],B.lo[i]-A.hi[i]);if(d<=gap)near.push([d,rows[b].name])});
+    r.touches=near.sort((x,y)=>x[0]-y[0]).slice(0,8).map(x=>x[1])});
+  return rows}
 function applyAssemblies(m,asm){const runs=[];
   m.operations.forEach(o=>{const n=objName(o);if(runs.length&&runs.at(-1).obj===n)runs.at(-1).ops.push(o);else runs.push({obj:n,ops:[o],i:runs.length})});
   const group={},order=[];asm.assemblies.forEach((a,g)=>a.parts.forEach(p=>{group[p]=g;order.push(p)}));
@@ -608,7 +615,8 @@ function pyVal(v){if(Array.isArray(v))return '('+v.map(pyVal).join(', ')+')';if(
 function pyCall(c){return 'bpy.ops.'+c.op+'('+Object.entries(c.props||{}).filter(([k])=>!LOG_SKIP.test(k)).map(([k,v])=>k+'='+pyVal(v)).join(', ')+')'}
 function logLine(o){const r=o.args?.recorded,obj=o.args?.object||'';
   if(r?.op==='start')return {cmd:'Starting mesh',sub:obj};
-  if(r?.op)return {cmd:(r.macros?.length?r.macros.map(pyCall).join('\n'):pyCall(r)),sub:[obj,r.mode==='EDIT'?'Edit Mode':r.mode==='OBJECT'?'Object Mode':r.mode].filter(Boolean).join(' · ')};
+  if(r?.op)return {cmd:(r.macros?.length?r.macros.map(pyCall).join('\n'):r.moves?.length?r.moves.map(p=>pyCall({op:r.op,props:p})).join('\n'):pyCall(r)),   // S X, S Y, S Z merged into one step: each command still listed
+    sub:[obj,r.mode==='EDIT'?'Edit Mode':r.mode==='OBJECT'?'Object Mode':r.mode].filter(Boolean).join(' · ')};
   const mod=o.args?.modifier;return {cmd:'bpy.ops.object.modifier_add(type='+pyVal(String(o.operator||'').replace(/^Blender /,'').toUpperCase())+')',sub:[obj,mod&&'modifier '+mod].filter(Boolean).join(' · ')}}
 function renderRecordedLog(){
   $('trans').innerHTML=M.operations.map((o,i)=>{const l=logLine(o);return `<div class="tl log" data-i="${i}"><span class="ts">${mmss(T[i].start)}</span><span class="tx"><code>${esc(l.cmd)}</code><br><small>${esc(l.sub)}</small></span><span class="ic" title="Show in notes">${ICON_NOTE}</span></div>`}).join('');
@@ -848,7 +856,11 @@ function wireNotes(){const n=$('notes');
   if(!editing)return;const S0=st();
   n.querySelectorAll('[data-f]').forEach(e=>e.onblur=()=>{const id=e.dataset.id,f=e.dataset.f,val=e.textContent.trim(),r=(M.content.steps[id]||{})[f];const x=S0.steps[id]||(S0.steps[id]={});
     if(!val||val===r)delete x[f];else x[f]=val;if(!Object.keys(x).length)delete S0.steps[id];persist()});
-  n.querySelectorAll('h3[data-u]').forEach(e=>e.onblur=()=>{const u=S0.units.find(x=>x.start===+e.dataset.u),v=e.textContent.replace(/ \(cont\.\)$/,'').trim();if(u&&v&&v!==u.title){u.title=v;persist();renderTabsOnly()}});
+  n.querySelectorAll('h3[data-u]').forEach(e=>e.onblur=()=>{const u=S0.units.find(x=>x.start===+e.dataset.u),v=e.textContent.replace(/ \(cont\.\)$/,'').trim();if(u&&v&&v!==u.title){u.title=v;persist();renderTabsOnly();renderHier()}});
+  // what the Blender lesson keeps (recording_to_lesson.normalize_*): titles 40 characters, a chapter's why 140; typing stops there
+  n.querySelectorAll('h3[data-u],[data-ch],[data-why]').forEach(e=>{const max=e.dataset.why!=null?140:40;
+    e.addEventListener('beforeinput',ev=>{if(!/^insert/.test(ev.inputType))return;const sel=getSelection(),cut=sel&&e.contains(sel.anchorNode)?sel.toString().length:0;
+      const add=(ev.data??ev.dataTransfer?.getData('text/plain')??'').replace(/\s+/g,' ');if(e.textContent.length-cut+add.length>max)ev.preventDefault()})});
   n.querySelectorAll('[data-why]').forEach(e=>e.onblur=()=>{const c=S0.chapters.find(x=>x.start===+e.dataset.why),v=e.textContent.trim();if(c&&v!==(c.why??'')){c.why=v;persist()}});
   n.querySelectorAll('[data-ch]').forEach(e=>e.onblur=()=>{const c=S0.chapters.find(x=>x.start===+e.dataset.ch),v=e.textContent.trim();if(c&&v&&v!==c.title){c.title=v;persist();renderHier()}});
   n.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const i=+b.dataset.i,a=b.dataset.a;

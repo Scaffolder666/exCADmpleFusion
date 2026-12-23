@@ -74,3 +74,13 @@ test('a part that comes back after its section stays in the section before it',(
   const r=viewer.applyAssemblies(m,asm);
   assert.deepEqual(r.content.follow_units.map(u=>[u.title,u.step_ids]),[['Shape the block',['1']],['Cut the bores',['2','3']],['Fit the pan',['4']]]);
 });
+
+test('the summary tells the AI which parts touch (boxes meet or overlap), not parts far apart',()=>{
+  const box=(lo,hi)=>({v:[lo[0],lo[1],lo[2],hi[0],hi[1],hi[2]]});
+  const op=(id,object)=>({id,operator:'Op',args:{object,changed:[]}});
+  const m={operations:[op('1','Block'),op('2','Bolt'),op('3','Fan')],
+    frames:{'1':box([0,0,0],[10,10,10]),'2':box([10,4,4],[12,6,6]),'3':box([40,0,0],[50,10,10])}};
+  const s=Object.fromEntries(viewer.partsSummary(m).map(p=>[p.name,p.touches]));
+  assert.deepEqual(s,{Block:['Bolt'],Bolt:['Block'],Fan:[]});
+  assert.match(handler.PROMPT,/which parts\s+it touches/);
+});

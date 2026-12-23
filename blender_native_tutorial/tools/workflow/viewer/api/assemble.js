@@ -6,12 +6,14 @@
 const PROMPT = `You organize a Blender modeling tutorial for a model made of many parts.
 A person builds such a model like a kit: subassembly by subassembly, never one lone part per chapter.
 You get the parts in recorded order: name, size and centre (Blender units, Z up), how many steps,
-which operations, and which other parts each one uses (a Boolean cutter, a mirror centre).
+which operations, which other parts each one uses (a Boolean cutter, a mirror centre), and which parts
+it touches (their boxes meet or overlap: parts fastened or fitted together).
 
 Group the parts into 4 to 8 subassemblies. A subassembly is a group of parts that work together or sit
 together and would be built one after another (e.g. "Crank train": crankshaft, crank webs, connecting
-rods, pistons). Use the part names and positions; a group should not mix parts from opposite ends of
-the model unless the names say they belong together.
+rods, pistons). Use the part names, positions and what touches what: parts that touch each other and serve one purpose
+belong together; a group should not mix parts from opposite ends of the model unless the names say they
+belong together.
 Order the subassemblies the way a person builds: the main body or frame first, then the systems mounted
 on it, small add-ons last. Inside a group, the part the others attach to comes first.
 A part that another part uses must come before that part (same group or an earlier one).
