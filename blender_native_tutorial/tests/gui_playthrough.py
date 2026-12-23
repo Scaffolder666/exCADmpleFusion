@@ -125,7 +125,8 @@ def do_sub(nt, step, need, obj):
             lo, hi = sel_box();v[c['axis']] = c['value']/max(hi[c['axis']]-lo[c['axis']], 1e-9)
         if need == 'scale':v = [c['value']]*3
         v = [x*ROUGH if x != 1. else x for x in v]
-        bpy.ops.transform.resize(value=v)
+        before = sel_box();bpy.ops.transform.resize(value=v)
+        print('[gui]   did', need, [round(x, 4) for x in v], 'selection', before, '->', sel_box(), flush=True)
     elif need.startswith('move_'):
         v = [0., 0., 0.];c = sub['check'];v[c['axis']] = c['value']
         if c['type'] == 'sel_axis_centre':

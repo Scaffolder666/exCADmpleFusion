@@ -575,6 +575,11 @@ class RecordedLessonTests(unittest.TestCase):
         self.assertEqual([x['title'] for x in out['decisions'][0]['sections']], ['Round the base', 'Place the lid'])
         d = out['decisions'][0]                                       # renamed and described in the Studio
         self.assertEqual(d['title'], 'Body')
+        recap = d['script'][-1]                                       # a recap as the chapter ends (2026-12-23)
+        self.assertEqual((recap['step_id'], recap['phase'], recap['confirm']), (d['step_ids'][-1], 'WHY', False))
+        self.assertEqual(recap['speech'], 'That finishes the body: B, A. The model is complete.')
+        from native_tutorial.tutorial.runtime import teaching
+        teaching.validate_script(d)
         self.assertTrue(d['reasoning'].startswith('The shell.') and 'The shell.' in d['script'][0]['speech'])
         self.assertEqual((out['steps'][3]['title'], out['steps'][3]['how']), ('Slide the lid back', 'Press G, then Y.'))
         self.assertEqual(out['steps'][1]['why'], 'Soft edges print cleaner.')
@@ -772,6 +777,18 @@ def _adapter_functions(*names):
 
 class HierarchyAndAidTests(unittest.TestCase):
     """Group -> part -> small steps, and the teacher's labelled aids (user request 2026-12-20)."""
+
+    def test_a_step_that_picks_another_part_measures_from_that_part(self):
+        # V8 walkthrough 2026-12-23: after Head, the learner picks the Supercharger and scales it
+        # to 0.35 in X; the check measured from the Head's box (factor 0.42) and never ticked.
+        sc = _adapter_functions('_refresh_op_ref')
+        seen = iter([{'obj': 'Head', 'count': 40, 'sel_lo': [-.8, 0, 0], 'sel_hi': [.8, 1, 1]},
+                     {'obj': 'Supercharger', 'count': 8, 'sel_lo': [-1, -1, -1], 'sel_hi': [1, 1, 1]},
+                     {'obj': 'Supercharger', 'count': 8, 'sel_lo': [-.5, -1, -1], 'sel_hi': [.5, 1, 1]}])
+        sc.update(S={}, _learner_parts=lambda: next(seen))
+        for _ in range(3):sc['_refresh_op_ref'](7)
+        self.assertEqual(sc['S']['op_ref'][7]['obj'], 'Supercharger')
+        self.assertEqual(sc['S']['op_ref'][7]['sel_lo'], [-.5, -1, -1])     # same part, same count: the selection follows
 
     def test_whole_model_ghost_shows_parts_still_to_come(self):
         # User request 2026-12-23: the finished model as a faint ghost from the first step.

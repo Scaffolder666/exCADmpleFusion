@@ -1875,3 +1875,25 @@ Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=t
 Desktop checks performed / remaining: full GUI walkthrough of the merged V8 lesson under Xvfb (installed player, `rec-v8merge`): merged steps 4 (scale, then scale Z) and 7 (move X, Y, Z) were each performed move by move and passed; the run was still in progress (step 44 of 318) when this report was written. Not yet watched on a real desktop.
 
 Known limitations or unintended effects: only moves with no other action between them are merged; a learner who makes the moves in another order is not counted until the part reaches a recorded stage.
+
+## Change report: Chapter order graph and chapter recap (2026-12-23)
+
+Request (user): asked how grouping works and whether to learn from NoteIt (UIST 2025); of the three ideas offered (chapter order graph, chapter recap, a hand-made reference grouping), "前俩" (the first two).
+
+Target feature IDs: the Studio Tree and Notes (`history-based-studio`); the chapter script written by `tools/f3d_replay/recording_to_lesson.py` for recorded lessons. A player check fix found by the V8 walkthrough (`runtime/blender_adapter.py` `_refresh_op_ref`).
+
+Protected neighboring features: STEP generation and its prompt are unchanged; the player code that shows beats is unchanged (the recap is an ordinary non-stopping WHY beat); learner autonomy is unchanged.
+
+Files changed and why:
+- Studio `index.html`: `chapterNeeds()` reads from the recording which chapters must come first (a part of chapter k uses a part made in chapter j: Boolean cutter, mirror or array object); the Tree draws an orange dashed arrow from j to k and writes "After j", "Before k" or "Any order" on each chapter. `recapText(k)` shows "Done: … Next: …" after a chapter's last section in Notes.
+- `recording_to_lesson.py`: `chapter_recap` and one WHY beat on each chapter's last step (target result, no stop), same words as the Studio.
+- `blender_adapter.py`: the operation's start selection is taken again when the learner picks another part in the step; before, a step that began on another part measured from the previous part (V8 step 55: Supercharger scaled 0.35 read as 0.42 and never ticked).
+- `tests/test_course.py`: the recap beat (and that the chapter script still validates); the part-switch reference.
+
+Behavior changes approved by user: the Tree shows which chapters must come first; each chapter ends with a one-line recap in the Studio and the Blender lesson. The check fix makes an existing check measure what it was meant to.
+
+Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py`: 364 passed, 9 skipped; Studio `node --test` assemble/plan/translate: 0 failures. V8 lesson assembled with the AI outline validates (`validate_spec`, `validate_decisions`); 7 recaps. V8 Tree: chapters 2–5 after chapter 1, 6 and 7 any order; robot: 4 and 5 after 1.
+
+Desktop checks performed / remaining: the earlier V8 walkthrough failed at step 55 (the part-switch measure above); the rerun with the fix was in progress when this report was written. The recap beat was not yet seen in the Blender player.
+
+Known limitations or unintended effects: only Boolean, mirror and array objects count as "needs"; parts that merely touch or sit on each other do not; the Tree's arrows lie left of the spine and can be many on large models (at most 8 lanes).

@@ -868,10 +868,11 @@ def assembly_chapters(steps, assemblies):
         if not runs or runs[-1][0] != g:
             runs.append((g, []))
         runs[-1][1].append(st)
-    result = []
+    result, made = [], []
     for n, (g, sts) in enumerate(runs):
         a = assemblies[g]
         parts = list(dict.fromkeys(re.sub(r"\.\d{3}$", "", st["part"]) for st in sts))
+        made.append(parts)
         speech = "Group %d of %d: %s. %s" % (n + 1, len(runs), a["title"], a.get("why") or "")
         tools = Counter(st.get("tool") or st["operator"] for st in sts)
         result.append({"id": "c%d" % (n + 1), "title": a["title"][:120],
@@ -885,7 +886,22 @@ def assembly_chapters(steps, assemblies):
         sections = chapter_sections(sts, a, assemblies)
         if sections:
             result[-1]["sections"] = sections
+    for n, d in enumerate(result):      # a short recap as each chapter ends (user decision 2026-12-23, after NoteIt)
+        recap = chapter_recap(d["title"], made[n], result[n + 1]["title"] if n + 1 < len(result) else None)
+        if len(d["step_ids"]) > 1:
+            d["script"].append({"step_id": d["step_ids"][-1], "phase": "WHY", "target": "result",
+                                "title": ("Done: " + d["title"])[:100], "caption": recap[:250],
+                                "speech": recap[:600], "confirm": False})
     return result
+
+
+def chapter_recap(title, parts, following):
+    """One spoken line as a chapter ends: what was built and what comes next.
+    The same words as the Studio's Notes (recapText in index.html)."""
+    made = (", ".join(parts[:4]) + (" and %d more" % (len(parts) - 4) if len(parts) > 4 else "")) if parts else ""
+    name = title[:1].lower() + title[1:] if title[1:2].islower() else title     # "ECU wiring" stays
+    text = "That finishes the %s%s." % (name, (": " + made) if made else "")
+    return text + (" Next: %s." % following if following else " The model is complete.")
 
 
 def chapter_sections(steps, group, assemblies):

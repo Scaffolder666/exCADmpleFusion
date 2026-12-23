@@ -1617,7 +1617,7 @@ def _learner_parts():
         if not pts:return None
         box=lambda ps:([min(p[i] for p in ps) for i in range(3)],[max(p[i] for p in ps) for i in range(3)]) if ps else (None,None)
         lo,hi=box([p for p,_ in pts]);slo,shi=box([p for p,sel in pts if sel])
-        return {'count':len(pts),'sig':_learner_signature(),'lo':lo,'hi':hi,'sel_lo':slo,'sel_hi':shi,
+        return {'obj':obj.name,'count':len(pts),'sig':_learner_signature(),'lo':lo,'hi':hi,'sel_lo':slo,'sel_hi':shi,
                 'islands':op_actions.islands(len(pts),edges),'last_op':_learner_last_op()}
     except Exception:return None
 
@@ -1642,10 +1642,11 @@ def _learner_last_op():
 
 def _refresh_op_ref(index):
     """Take the learner's current selection as the operation's start, unless
-    the learner has already added geometry in this step."""
+    the learner has already added geometry in this step. A step that starts by
+    picking another part measures from that part, not the one before it."""
     now=_learner_parts();refs=S.setdefault('op_ref',{});ref=refs.get(index)
     if now is None:return
-    if ref is None:refs[index]=now
+    if ref is None or ref.get('obj')!=now.get('obj'):refs[index]=now     # a part picked in this step starts afresh
     elif now['count']==ref['count']:ref.update(sel_lo=now['sel_lo'],sel_hi=now['sel_hi'])
 
 
