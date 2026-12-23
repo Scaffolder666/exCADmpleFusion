@@ -1,0 +1,10 @@
+# Optional continuous deployment: a Cloud Build trigger on pushes to blender-puree-ui runs
+# deploy.sh (the same build and settings as a deploy from Cloud Shell). Setup: README.md.
+steps:
+  - name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    dir: blender_native_tutorial/tools/f3d_replay
+    entrypoint: sh
+    args: ["./deploy.sh"]
+timeout: 3600s
+options:
+  logging: CLOUD_LOGGING_ONLY

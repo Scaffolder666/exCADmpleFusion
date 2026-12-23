@@ -97,17 +97,22 @@ BLENDER=/path/to/blender PORT=8765 ALLOWED_ORIGINS=http://localhost:8000 python3
 # open the viewer with ?replay=http://localhost:8765
 ```
 
-Deploy (Google Cloud Run, from Cloud Shell in this folder). First copy the
-tutorial package next to the Dockerfile (the service writes and proves Blender
-lessons for recorded .blend files with it):
+Deploy (Google Cloud Run). `deploy.sh` copies the tutorial package next to the
+Dockerfile (`prepare_image.sh`; the service writes and proves Blender lessons for
+recorded .blend files with it) and deploys with the service's settings. From Cloud
+Shell, one line:
 
 ```bash
-./prepare_image.sh
+cd ~/exCADmpleFusion && git pull origin blender-puree-ui && blender_native_tutorial/tools/f3d_replay/deploy.sh
 ```
 
-```bash
-gcloud run deploy excadmple-replay --source . --region us-central1 --memory 8Gi --cpu 4 --timeout 3600 --concurrency 4 --max-instances 2 --session-affinity --allow-unauthenticated --set-env-vars ALLOWED_ORIGINS=https://excadmplefusion.vercel.app
-```
+Optional, deploy on every push: in the Google Cloud console, Cloud Build >
+Triggers > Create trigger; connect the GitHub repository; event "Push to a branch",
+branch `^blender-puree-ui$`; configuration "Cloud Build configuration file",
+location `blender_native_tutorial/tools/f3d_replay/cloudbuild.yaml`. The trigger's
+service account needs the roles Cloud Run Admin, Service Account User, Cloud Build
+Editor, Storage Admin and Artifact Registry Writer (IAM). A push then runs the same
+`deploy.sh` (about 10 minutes).
 
 Then set `window.EXCAMPLE_REPLAY_URL` in the viewer to the service URL.
 
