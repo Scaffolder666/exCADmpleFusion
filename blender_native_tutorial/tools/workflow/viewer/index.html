@@ -414,6 +414,17 @@ function tweenPlan(i){const o=M.operations[i],key=M.id+'|'+i;if(key in tweenPlan
     if(len>1e-6&&D.every(d=>Math.hypot(d[0]-m[0],d[1]-m[1],d[2]-m[2])<1e-3*Math.max(1,len))){const from=A.v.slice();
       for(let k=0;k<3*nb;k++)from[k]=B.v[k];for(let k=nb;k<na;k++)for(let j=0;j<3;j++)from[3*k+j]=A.v[3*k+j]-m[j];plan={kind:'slide',from}}}
   return tweenPlans[key]=plan}
+// What turns red in a recorded step (user rule 2026-12-23): a whole-part change (Object Mode) colours the
+// whole part; a change to part of it (Edit Mode) colours the selected faces, or, when the selection is
+// edges or vertices, the faces whose vertices moved or are new. Applied once to the recorded frames, so
+// the 3D view and every picture agree.
+function markChanges(){if(!M?.provenance?.history_limit||M._marked)return;M._marked=true;
+  M.operations.forEach((o,i)=>{const A=M.frames[o.id],r=o.args?.recorded;if(!A?.t?.length||!r||r.op==='start')return;const nt=A.t.length/3;
+    if(r.mode==='OBJECT'||!r.mode&&!o.args?.modifier){A.s=Array.from({length:nt},(_,k)=>k);return}
+    if(A.s?.length)return;
+    const B=beforeMesh(i),nb=B.v.length/3,hit=new Set();
+    for(let k=0;k<A.v.length/3;k++)if(k>=nb||Math.abs(A.v[3*k]-B.v[3*k])+Math.abs(A.v[3*k+1]-B.v[3*k+1])+Math.abs(A.v[3*k+2]-B.v[3*k+2])>1e-6)hit.add(k);
+    const s=[];for(let k=0;k<nt;k++)if(hit.has(A.t[3*k])||hit.has(A.t[3*k+1])||hit.has(A.t[3*k+2]))s.push(k);A.s=s})}
 function tweenMesh(i,t){const A=M.frames[M.operations[i].id],P=tweenPlan(i);
   if(!P)return t<.5?beforeMesh(i):A;
   const v=new Array(A.v.length);
@@ -949,7 +960,7 @@ async function groupNow(k,m){
   if(!a)try{const r=await fetch('/api/assemble',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:m.title,parts:partsSummary(m)})});
     if(!r.ok)return;a=await r.json();if(!a.assemblies?.length)return;asmCache[m.id]=a;try{localStorage.setItem('cadpipe-asm-v1',JSON.stringify(asmCache))}catch(e){}}catch(e){return}
   if(DATA.models[k]!==m)return;DATA.models[k]=applyAssemblies(m,a);if(M===m){M=DATA.models[k];time=0;cur=0;secSel=0;camPart=null;renderAll()}}
-function pick(k){M=DATA.models[k];groupParts(k);M=DATA.models[k];   // grouping first: the Blender view waits for the groups instead of fetching twice
+function pick(k){M=DATA.models[k];markChanges();groupParts(k);M=DATA.models[k];   // grouping first: the Blender view waits for the groups instead of fetching twice
   $('stage').classList.toggle('source-model',!!M.native);const noMesh=!!M.native&&!M.provenance.geometry_available;$('stage').classList.toggle('no-mesh',noMesh);$('noMeshMessage').hidden=!noMesh;img=!noMesh;time=0;cur=0;secSel=0;playing=false;setPlay();fit();renderAll();$('cap').textContent=text(M.operations[0]).how||'';showBlender()}
 
 $('hLay').onclick=()=>setHierMode('layers');$('hTree').onclick=()=>setHierMode('tree');$('hLay').classList.toggle('on',hierMode==='layers');$('hTree').classList.toggle('on',hierMode==='tree');
