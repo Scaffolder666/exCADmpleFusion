@@ -1915,3 +1915,21 @@ Regression tests run / outcomes: Studio `node --test` assemble: 7 passed. V8 aga
 Desktop checks performed / remaining: not run on the live site yet.
 
 Known limitations or unintended effects: the reference grouping is one person's (made by Claude for discussion), not a user study.
+
+## Change report: AI writes the step wording for a 14-year-old beginner (2026-12-23)
+
+Request (user): after a novice read-through of V8 chapter 2, "这些信息其实都应该是 AI 生成的…调节它的 prompt 就好了…类似一个十四岁的 young person…不要 defensive，就是要跟他讲清楚". This widens the AI's role from grouping and naming chapters and sections to the wording of recorded steps.
+
+Target feature IDs: Studio step wording (`history-based-studio`: new `api/wording.js`, `api/_prompts/wording.js`, `api/_lib/wording.js`, `index.html`); the audience rule in the STEP generation prompt (`generation/worker.py`, re-exported by `puree_ui/extension/step_worker.py`) and `GenerationPromptTests`.
+
+Protected neighboring features: every number, key, menu name and part name stays as recorded; the player's checks, actions and runtime phrases ("your turn" lines) are unchanged; author edits still win over AI wording; grouping, export format and player code are unchanged.
+
+Files changed and why: the Studio sends one section at a time (part, mode, rule draft title and instruction) to `/api/wording`; Gemini rewrites title and instruction for a 14-year-old; `checkWording` keeps the model's text only if it contains every number, key and the part name of the draft, otherwise the step keeps its draft. The wording is shown in Notes, cached per model in the browser and sent with the author's texts on export, so the Blender lesson gets it. The chapter-naming prompt and the STEP prompt's AUDIENCE line say the same audience: "write so a 14-year-old understands: plain, direct words, a Blender word explained the first time it appears, no hedging or warnings".
+
+Behavior changes approved by user: AI-written step wording for a 14-year-old; the audience level in both prompts.
+
+Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py` : 366 passed, 9 skipped; Studio `node --test` assemble/plan/translate/page/wording: 0 failures; the wording flow with a stubbed endpoint: 20 sections requested for V8, AI text shown in Notes, a refused step kept its draft, export carries the AI text.
+
+Desktop checks performed / remaining: real Gemini output not yet seen: the Gemini key returns HTTP 402 (billing) both on Vercel and locally. The Blender player with an exported AI-worded lesson not yet run.
+
+Known limitations or unintended effects: the player's own runtime phrases (e.g. "In the modifier panel set Mirror Object Block", "Drag the white circle…") are templates, not AI text; the novice audit lists four of them for a later, approved change. The fact check is textual: it cannot tell if the AI explains a step wrongly while keeping its numbers.
