@@ -37,6 +37,10 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
+import time
+import hashlib
+import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -163,32 +167,88 @@ def run_view(req):
         st = RL._step_for(lesson["steps"], k)
         if st is not None:
             where[k] = index[id(st)]
-    work = tempfile.mkdtemp(prefix="view-")
-    try:
-        prof = os.path.join(work, "profile")
+    shots = VIEWER.run(lesson, sorted(set(where.values())))
+    frames, held = {}, {}
+    for k, i in where.items():
+        if i in shots:
+            frames[k] = "data:image/jpeg;base64," + base64.b64encode(shots[i]["jpg"]).decode()
+            held[k] = shots[i]["held"]
+    return {"frames": frames, "held": held}
+
+
+class Viewer:
+    """One Blender with the installed player that stays open between requests
+    (user choice 2026-12-23): capture_view.py --serve takes job files, and opens
+    a lesson again only when it changed, so the Studio's prefetch keeps up with
+    playback. Restarted when it exits; one job at a time."""
+
+    def __init__(self):
+        self.proc, self.work, self.lock = None, None, threading.Lock()
+
+    def _start(self):
+        self.stop()
+        self.work = tempfile.mkdtemp(prefix="viewer-")
+        prof = os.path.join(self.work, "profile")
         shutil.copytree(os.path.join(PROFILE, "extensions"), os.path.join(prof, "extensions"))
         os.makedirs(os.path.join(prof, "config"))
-        for name in ("userpref.blend",):
-            if os.path.exists(os.path.join(PROFILE, "config", name)):
-                shutil.copy2(os.path.join(PROFILE, "config", name), os.path.join(prof, "config", name))
-        spec = os.path.join(work, "lesson.json")
-        json.dump(lesson, open(spec, "w"))
-        out = os.path.join(work, "shots")
-        steps = sorted(set(where.values()))
-        env = dict(os.environ, BLENDER_USER_RESOURCES=prof, HOME=work)
-        subprocess.run(["xvfb-run", "-a", "-s", "-screen 0 1600x1000x24", BLENDER, "--gpu-backend", "opengl",
-                        "--python", os.path.join(HERE, "capture_view.py"), "--", spec, ",".join(map(str, steps)), out],
-                       capture_output=True, text=True, timeout=TIMEOUT, env=env)
-        done = {d["step"]: d for d in json.load(open(os.path.join(out, "capture.json")))} \
-            if os.path.exists(os.path.join(out, "capture.json")) else {}
-        frames, held = {}, {}
-        for k, i in where.items():
-            if i in done and os.path.exists(os.path.join(out, done[i]["file"])):
-                frames[k] = "data:image/jpeg;base64," + base64.b64encode(open(os.path.join(out, done[i]["file"]), "rb").read()).decode()
-                held[k] = done[i]["held"]
-        return {"frames": frames, "held": held}
-    finally:
-        shutil.rmtree(work, ignore_errors=True)
+        if os.path.exists(os.path.join(PROFILE, "config", "userpref.blend")):
+            shutil.copy2(os.path.join(PROFILE, "config", "userpref.blend"), os.path.join(prof, "config", "userpref.blend"))
+        os.makedirs(os.path.join(self.work, "jobs"))
+        env = dict(os.environ, BLENDER_USER_RESOURCES=prof, HOME=self.work)
+        self.proc = subprocess.Popen(["xvfb-run", "-a", "-s", "-screen 0 1600x1000x24", BLENDER, "--gpu-backend", "opengl",
+                                      "--python", os.path.join(HERE, "capture_view.py"), "--", "--serve", os.path.join(self.work, "jobs")],
+                                     stdout=open(os.path.join(self.work, "blender.log"), "w"), stderr=subprocess.STDOUT, env=env,
+                                     start_new_session=True)
+
+    def stop(self):
+        if self.proc and self.proc.poll() is None:
+            try:
+                os.killpg(self.proc.pid, 9)
+            except OSError:
+                pass
+            self.proc.wait()
+        self.proc = None
+        if self.work:
+            shutil.rmtree(self.work, ignore_errors=True)
+        self.work = None
+
+    def run(self, lesson, steps):
+        """{step index: {"jpg", "held"}} for the steps of this lesson."""
+        text = json.dumps(lesson, sort_keys=True)
+        sig = hashlib.sha1(text.encode()).hexdigest()
+        with self.lock:
+            for attempt in range(2):
+                if not self.proc or self.proc.poll() is not None:
+                    self._start()
+                spec = os.path.join(self.work, "lesson-%s.json" % sig[:16])
+                if not os.path.exists(spec):
+                    for old in os.listdir(self.work):
+                        if old.startswith("lesson-"):
+                            os.remove(os.path.join(self.work, old))
+                    open(spec, "w").write(text)
+                ident = uuid.uuid4().hex
+                out = os.path.join(self.work, "out-" + ident)
+                job = os.path.join(self.work, "jobs", "job-%s.json" % ident)
+                json.dump({"spec": spec, "sig": sig, "steps": steps, "out": out}, open(job + ".tmp", "w"))
+                os.replace(job + ".tmp", job)
+                done, end = os.path.join(out, "capture.json"), time.monotonic() + TIMEOUT
+                while not os.path.exists(done) and self.proc.poll() is None and time.monotonic() < end:
+                    time.sleep(.2)
+                if os.path.exists(done):
+                    result = json.load(open(done))
+                    shots = {d["step"]: {"jpg": open(os.path.join(out, d["file"]), "rb").read(), "held": d["held"]}
+                             for d in result["shots"] if os.path.exists(os.path.join(out, d["file"]))}
+                    shutil.rmtree(out, ignore_errors=True)
+                    if result.get("error") and not shots:
+                        raise RuntimeError("The Blender player could not show this lesson: " + result["error"])
+                    return shots
+                if self.proc.poll() is None:      # stuck: start again next time
+                    self.stop()
+                    raise RuntimeError("The Blender view took too long.")
+            raise RuntimeError("Blender stopped while showing this lesson.")
+
+
+VIEWER = Viewer()
 
 
 class Handler(BaseHTTPRequestHandler):

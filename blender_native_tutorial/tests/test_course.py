@@ -585,6 +585,13 @@ class RecordedLessonTests(unittest.TestCase):
         for never in ('save_mainfile', 'save_as_mainfile', 'wm.save', 'userpref'):
             self.assertNotIn(never, src)
         self.assertIn('_jump_to_step(k, "OPERATE")', src)
+        # user choice 2026-12-23: one Blender stays open between requests; every screen starts from the
+        # fresh session's view, and a lesson is opened again only when it changed
+        self.assertIn('restore_view(area, st["view"])', src)
+        self.assertIn('if job["sig"] != st["sig"]', src)
+        srv = (ROOT / 'tools/f3d_replay/server.py').read_text()
+        self.assertIn('"--serve"', srv)
+        self.assertIn('if not self.proc or self.proc.poll() is not None:', srv)     # restarted when it exits
         sys.path.insert(0, str(ROOT / 'tools/f3d_replay'))
         import server
         server.PROFILE = ''

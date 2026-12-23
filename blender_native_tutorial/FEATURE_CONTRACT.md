@@ -1826,3 +1826,26 @@ Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=t
 Desktop checks performed / remaining: the installed player captured by `capture_view.py` (Xvfb) on the recorded V8 lesson at its first steps: the whole engine shows as faint dashed lines around the first cube. Not yet watched on a real desktop or on the full robot (273 parts) for drawing speed.
 
 Known limitations or unintended effects: a part made in several separate runs is shown at its last shape; the ghost is lines only, so it can look busy on dense models.
+
+## Change report: The Studio's Blender view covers the whole tutorial (2026-12-23)
+
+Request (user): "怎么就只有一小块有那个在 Blender 里面，不应该是全程吗？"; then, of the two ways offered, "一吧" (keep Blender open on the service).
+
+Target feature IDs: the Studio's left player in Blender view (`tools/f3d_replay/server.py` `POST /view`, `tools/f3d_replay/capture_view.py`; the Studio page on `history-based-studio`).
+
+Protected neighboring features: the Blender player itself is unchanged by this change (the capture drives the installed player as before and never saves); `POST /blend` and `POST /lesson` are unchanged; learner autonomy is not involved (the capture runs in its own throwaway profile on the service).
+
+Files changed and why:
+- `capture_view.py`: `--serve JOB_DIR` keeps one Blender open and takes job files one at a time; a lesson is opened again only when it changed; before each step the view is put back as the fresh session showed it (a Blender kept open drifted: the camera stayed zoomed on earlier parts, the sidebar closed); the one-off form still works (the area is looked up again after going full screen).
+- `server.py`: `Viewer` starts that Blender on the first request, restarts it when it exits, and stops it when a job takes too long.
+- `README.md`: deploy with 8 GiB (the open Blender holds about 1.7 GB with the full robot, and an upload starts another Blender).
+- Studio page (`history-based-studio`): asks for the section in view first, then the next sections, 40 steps a request, one request at a time.
+- `tests/test_course.py`: the serve mode, the view reset and the restart are asserted.
+
+Behavior changes approved by user: the Blender view is fetched ahead through the whole tutorial while the author watches.
+
+Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py`: 360 passed, 9 skipped; Studio `node --test` assemble/plan/translate: 0 failures.
+
+Desktop checks performed / remaining: local service with the installed player: V8 3 steps 19 s on first request, then 10 steps 22 s and 40 steps 89 s with Blender kept open; full robot 10 steps 83 s (opening the lesson), then 40 steps 130 s (about 3.3 s a step, against about 3 s a step of Studio playback). Robot screens at steps 190 and 209 show the whole model from the same view. Not yet run on Cloud Run.
+
+Known limitations or unintended effects: editing a step's text changes the lesson, so the next request opens it again (about 50 s for the robot); on the robot the capture is slightly slower than playback, so a long uninterrupted play can catch up with it.
