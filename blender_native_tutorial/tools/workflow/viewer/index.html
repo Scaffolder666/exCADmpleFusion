@@ -873,6 +873,7 @@ function renderNotes(){$('outB').hidden=!(M.blender_lesson||M.content.assemblies
   const tb=$('tabs').querySelector('.on');if(tb){const tabs=$('tabs'),a=tabs.getBoundingClientRect(),b=tb.getBoundingClientRect();tabs.scrollLeft=Math.max(0,tabs.scrollLeft+b.left-a.left-a.width/2+b.width/2)}
   let h='';const ed=editing?'true':'false';
   if(chapView!=null&&(!inter||!M.content.assemblies||secs[secSel]?.ch!==chapView))chapView=null;
+  $('tabs').hidden=!inter||chapView!=null;   // the overview lists its own sections
   if(inter&&chapView!=null)h=chapterOverview(chapView,ed);
   else if(inter){const s=secs[secSel],c=chs[s.ch],mine=secs.filter(x=>x.ch===s.ch);
     const A=M.content.assemblies?.[s.ch],part=objName(M.operations[s.start]);
