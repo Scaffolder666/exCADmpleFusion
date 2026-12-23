@@ -578,6 +578,19 @@ class RecordedLessonTests(unittest.TestCase):
         self.assertEqual(lesson['steps'][0]['id'], 'a:add')          # the input is not changed
         self.assertEqual(RL.author_lesson(lesson)['steps'], steps)  # nothing from the author: as recorded
 
+    def test_studio_blender_view_is_screened_in_a_throwaway_session(self):
+        # user decision 2026-12-23: the Studio's left player shows the real Blender window while the
+        # teacher shows each step; the capture runs the installed player in its own temporary profile
+        src = (ROOT / 'tools/f3d_replay/capture_view.py').read_text()
+        for never in ('save_mainfile', 'save_as_mainfile', 'wm.save', 'userpref'):
+            self.assertNotIn(never, src)
+        self.assertIn('_jump_to_step(k, "OPERATE")', src)
+        sys.path.insert(0, str(ROOT / 'tools/f3d_replay'))
+        import server
+        server.PROFILE = ''
+        with self.assertRaises(RuntimeError):
+            server.run_view({'lesson': {'steps': []}, 'keys': ['1']})
+
     def test_sections_named_like_video_chapters(self):
         # user decision 2026-12-23: each group is cut into sections of about 10-20 steps, each named
         # by the result a learner sees (verb + result), like the chapters of a YouTube modeling video

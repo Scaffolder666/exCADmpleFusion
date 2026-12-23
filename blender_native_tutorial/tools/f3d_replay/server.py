@@ -16,6 +16,10 @@ POST /blend?name=model.blend   body: a .blend file (bytes)
                A recorded .blend also gets its Blender lesson, written and proved
                by recording_to_lesson.py, as models[0].blender_lesson (or
                blender_lesson_error).
+POST /view     body: {"lesson", "outline", "texts", "keys": [recorded action, ...] (at most 40)}
+               reply: {"frames": {key: JPEG data URL}, "held": {key: bool}} — the real Blender
+               window while the teacher shows each step (capture_view.py, the installed
+               player in a throwaway profile under Xvfb). Needs $PLAYER_PROFILE.
 POST /lesson   body: {"lesson": that Blender lesson, "outline": the Studio's outline,
                       "texts": {recorded action: {title, how, why}}}
                reply: the lesson as the author left it (recording_to_lesson.author_lesson;
@@ -141,6 +145,52 @@ def run_blend(data, name):
         shutil.rmtree(work, ignore_errors=True)
 
 
+PROFILE = os.environ.get("PLAYER_PROFILE", "")     # a Blender user profile with the exCAMple player installed
+MAX_VIEW_KEYS = 40
+
+
+def run_view(req):
+    """Screens of the real Blender player at the given steps of the author's lesson."""
+    import base64
+    import recording_to_lesson as RL
+    if not PROFILE or not os.path.isdir(os.path.join(PROFILE, "extensions")):
+        raise RuntimeError("This service has no Blender player installed (PLAYER_PROFILE).")
+    keys = [str(k) for k in req.get("keys") or []][:MAX_VIEW_KEYS]
+    lesson = RL.author_lesson(req["lesson"], req.get("outline"), req.get("texts"))
+    index = {id(st): i for i, st in enumerate(lesson["steps"])}
+    where = {}
+    for k in keys:
+        st = RL._step_for(lesson["steps"], k)
+        if st is not None:
+            where[k] = index[id(st)]
+    work = tempfile.mkdtemp(prefix="view-")
+    try:
+        prof = os.path.join(work, "profile")
+        shutil.copytree(os.path.join(PROFILE, "extensions"), os.path.join(prof, "extensions"))
+        os.makedirs(os.path.join(prof, "config"))
+        for name in ("userpref.blend",):
+            if os.path.exists(os.path.join(PROFILE, "config", name)):
+                shutil.copy2(os.path.join(PROFILE, "config", name), os.path.join(prof, "config", name))
+        spec = os.path.join(work, "lesson.json")
+        json.dump(lesson, open(spec, "w"))
+        out = os.path.join(work, "shots")
+        steps = sorted(set(where.values()))
+        env = dict(os.environ, BLENDER_USER_RESOURCES=prof, HOME=work)
+        subprocess.run(["xvfb-run", "-a", "-s", "-screen 0 1600x1000x24", BLENDER, "--gpu-backend", "opengl",
+                        "--python", os.path.join(HERE, "capture_view.py"), "--", spec, ",".join(map(str, steps)), out],
+                       capture_output=True, text=True, timeout=TIMEOUT, env=env)
+        done = {d["step"]: d for d in json.load(open(os.path.join(out, "capture.json")))} \
+            if os.path.exists(os.path.join(out, "capture.json")) else {}
+        frames, held = {}, {}
+        for k, i in where.items():
+            if i in done and os.path.exists(os.path.join(out, done[i]["file"])):
+                frames[k] = "data:image/jpeg;base64," + base64.b64encode(open(os.path.join(out, done[i]["file"]), "rb").read()).decode()
+                held[k] = done[i]["held"]
+        return {"frames": frames, "held": held}
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 class Handler(BaseHTTPRequestHandler):
     def cors(self):
         origin = self.headers.get("Origin")
@@ -177,7 +227,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         route = self.path.split("?")[0]
-        if route not in ("/replay", "/plan", "/blend", "/lesson"):
+        if route not in ("/replay", "/plan", "/blend", "/lesson", "/view"):
             return self.reply(404, {"error": "not found"})
         length = int(self.headers.get("Content-Length") or 0)
         if length <= 0 or length > MAX_BODY:
@@ -196,6 +246,19 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(504, {"error": "Blender took longer than %d s on this file." % TIMEOUT})
             except Exception as e:
                 return self.reply(422, {"error": str(e)})
+        if route == "/view":
+            try:
+                req = json.loads(data)
+                if not isinstance(req.get("lesson", {}).get("steps"), list) or not isinstance(req.get("keys"), list):
+                    raise ValueError
+            except (ValueError, TypeError, AttributeError):
+                return self.reply(400, {"error": "Send {lesson, outline, texts, keys} as JSON."})
+            try:
+                return self.reply(200, run_view(req))
+            except subprocess.TimeoutExpired:
+                return self.reply(504, {"error": "Blender took longer than %d s." % TIMEOUT})
+            except Exception as e:
+                return self.reply(422, {"error": str(e)[:300]})
         if route == "/lesson":
             try:
                 req = json.loads(data)
