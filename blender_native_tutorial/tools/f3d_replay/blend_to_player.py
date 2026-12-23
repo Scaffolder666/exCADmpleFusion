@@ -579,7 +579,6 @@ def _picks_text(step):
         n = 1
         while k + n < len(picks) and picks[k + n]["op"] == op and op in ("mesh.select_more", "mesh.select_less"):
             n += 1
-        count = (p.get("selected") or {}).get(plural if plural != "vertices" else "verts", 0)
         adds = props.get("extend") or props.get("toggle")
         if op == "view3d.select":
             out.append(f"{'Shift+click' if adds else 'Click'} {_element(p, mode)}")

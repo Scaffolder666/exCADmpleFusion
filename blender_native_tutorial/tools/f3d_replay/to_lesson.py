@@ -33,7 +33,7 @@ from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import replay as R  # noqa: E402
-from replay import JOIN, CUT, INTERSECT, NEW_BODY, NEW_COMPONENT, Unsupported  # noqa: E402
+from replay import JOIN, CUT, NEW_BODY, NEW_COMPONENT  # noqa: E402
 
 try:        # the repository's rule text (P1 R1); the service image carries a copy
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "src",
