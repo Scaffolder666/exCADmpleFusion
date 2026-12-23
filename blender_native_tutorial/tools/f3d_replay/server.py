@@ -13,6 +13,13 @@ POST /blend?name=model.blend   body: a .blend file (bytes)
                reply: blend_to_player.py's viewer package (each mesh object's
                starting mesh, then one step per modifier). Blender opens it
                with automatic scripts off (--disable-autoexec) and never saves it.
+               A recorded .blend also gets its Blender lesson, written and proved
+               by recording_to_lesson.py, as models[0].blender_lesson (or
+               blender_lesson_error).
+POST /lesson   body: {"lesson": that Blender lesson, "outline": the Studio's outline,
+                      "texts": {recorded action: {title, how, why}}}
+               reply: the lesson as the author left it (recording_to_lesson.author_lesson;
+               no Blender, no AI). The Studio's Export lesson; Blender only plays it.
 GET  /health   reply: {"ok": true, "blender": "<version line>"}
 
 Each request runs replay.py in a fresh Blender process in a temporary
@@ -93,6 +100,20 @@ def run_plan(extract, plan):
         shutil.rmtree(work, ignore_errors=True)
 
 
+def _attach_lesson(model, src, work):
+    """The Blender lesson of a recorded .blend (user decision 2026-12-23: the Studio
+    exports it; the Blender player only plays it). A failure leaves the preview."""
+    out = os.path.join(work, "lesson")
+    proc = subprocess.run(["python3", os.path.join(HERE, "recording_to_lesson.py"), "run", src, out, BLENDER],
+                          capture_output=True, text=True, timeout=TIMEOUT * 3)
+    stem = os.path.join(out, os.path.splitext(os.path.basename(src))[0])
+    if proc.returncode == 0 and os.path.exists(stem + ".lesson.json"):
+        model["blender_lesson"] = json.load(open(stem + ".lesson.json"))
+    else:
+        lines = [l for l in (proc.stdout + proc.stderr).splitlines() if l.strip()]
+        model["blender_lesson_error"] = (lines[-1] if lines else "The Blender lesson could not be written.")[:300]
+
+
 # A .blend starts with "BLENDER" (plain), or is gzip / Zstandard compressed.
 BLEND_MAGIC = (b"BLENDER", b"\x1f\x8b", b"\x28\xb5\x2f\xfd")
 
@@ -112,7 +133,10 @@ def run_blend(data, name):
             reason = next((line.split(":", 1)[1].strip() for line in reversed(text.splitlines())
                            if line.startswith(("ValueError:", "RuntimeError:"))), None)
             raise RuntimeError(reason or "Blender could not read this file. " + text[-800:])
-        return json.load(open(out))
+        package = json.load(open(out))
+        if package.get("models") and package["models"][0].get("provenance", {}).get("history_limit"):
+            _attach_lesson(package["models"][0], src, work)     # a recorded .blend: its Blender lesson too
+        return package
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
@@ -153,7 +177,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         route = self.path.split("?")[0]
-        if route not in ("/replay", "/plan", "/blend"):
+        if route not in ("/replay", "/plan", "/blend", "/lesson"):
             return self.reply(404, {"error": "not found"})
         length = int(self.headers.get("Content-Length") or 0)
         if length <= 0 or length > MAX_BODY:
@@ -172,6 +196,19 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(504, {"error": "Blender took longer than %d s on this file." % TIMEOUT})
             except Exception as e:
                 return self.reply(422, {"error": str(e)})
+        if route == "/lesson":
+            try:
+                req = json.loads(data)
+                lesson = req["lesson"]
+                if not isinstance(lesson, dict) or not isinstance(lesson.get("steps"), list):
+                    raise ValueError
+            except (ValueError, KeyError, TypeError):
+                return self.reply(400, {"error": "Send {lesson, outline, texts} as JSON."})
+            try:
+                import recording_to_lesson
+                return self.reply(200, recording_to_lesson.author_lesson(lesson, req.get("outline"), req.get("texts")))
+            except Exception as e:
+                return self.reply(422, {"error": str(e)[:300]})
         if route == "/plan":
             try:
                 req = json.loads(data)

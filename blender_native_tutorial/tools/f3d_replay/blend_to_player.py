@@ -18,7 +18,7 @@ import bpy
 
 
 PLAYER_FORMAT = "excample.viewer.v1"
-MAX_STEPS = 2000          # a sanity bound only; the real limit is the snapshot size below
+MAX_STEPS = 20000         # a sanity bound only (a 25-part robot has about 3,000); the real limit is the snapshot size below
 MAX_FRAME_VERTICES = 350_000
 MODIFIER_FIELDS = {
     "BEVEL": ("width", "segments", "limit_method", "angle_limit", "offset_type"),
@@ -393,7 +393,8 @@ def _recorded_by_object(data, mesh_objects):
     def owner(name, hops=0):
         return owner(into[name], hops + 1) if name in into and hops < 50 else name
     out = {}
-    for step in (data or {}).get("steps", []):
+    for seq, step in enumerate((data or {}).get("steps", [])):
+        step = dict(step, seq=seq)      # the recorded action's number: the Blender lesson's steps carry it too
         obj = names.get(owner(step.get("object")))
         if obj is None:
             continue
@@ -578,6 +579,7 @@ def _picks_text(step):
         n = 1
         while k + n < len(picks) and picks[k + n]["op"] == op and op in ("mesh.select_more", "mesh.select_less"):
             n += 1
+        count = (p.get("selected") or {}).get(plural if plural != "vertices" else "verts", 0)
         adds = props.get("extend") or props.get("toggle")
         if op == "view3d.select":
             out.append(f"{'Shift+click' if adds else 'Click'} {_element(p, mode)}")
@@ -816,7 +818,9 @@ def _teach(step, mm):
                  if isinstance(props.get(key), (int, float))]
         sizes += [f"Vertices {props['vertices']}"] if "vertices" in props else []
         where = "In Edit Mode" if step.get("mode") == "EDIT" else "In Object Mode"
-        return (f"Add a {shape.lower()}",
+        part = step.get("object")      # the part it becomes, not a nameless cube (user request 2026-12-19)
+        what = ("an " if shape[0].lower() in "aeiou" else "a ") + shape.lower()
+        return (f"Add the {part} ({what})" if part else f"Add {what}",
                 f"{where}, Add ▸ Mesh ▸ {shape} (Shift+A)." +
                 (f" In the Adjust Last Operation panel set {', '.join(sizes)}." if sizes else ""), "Add " + shape)
     if group == "curve" and name.startswith("primitive_") and name.endswith("_add"):
@@ -1033,7 +1037,7 @@ def _design_sections(name, steps):
             shape = "UV sphere" if shape == "UV Sphere" else shape.lower().replace("bézier", "Bézier")
             what = ("a copy" if ops[0].startswith("object.duplicate") else "the mesh already in the file"
                     if ops[0] == "start" else ("an " if shape[0] in "aeiou" else "a ") + shape)
-            title = f"Start from {what}" + (" and size it" if len(group) > 1 else "")
+            title = (f"Start the {name} from {what}" if name and what != "a copy" else f"Start from {what}") + (" and size it" if len(group) > 1 else "")
         elif phase == "edit":
             title = _feature_title(name, group)
         elif phase == "place":
@@ -1202,7 +1206,7 @@ def export_player(destination):
             frames[step_id] = mesh
             operations.append({"id": step_id, "operator": tool,
                                "args": {"object": obj.name, "recorded": {k: step.get(k) for k in
-                                                                       ("op", "props", "macros", "mode", "before")
+                                                                       ("op", "props", "macros", "mode", "before", "seq")
                                                                        if step.get(k) is not None},
                                         "settings": {}, "changed": []},
                                "source_name": obj.name, "duration": 3, "execution_status": "recorded"})

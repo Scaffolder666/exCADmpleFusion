@@ -19,8 +19,8 @@ Two passes, so every taught part is proven:
   blender -b --factory-startup --disable-autoexec X.blend --python recording_to_lesson.py -- write X.lesson.json X.expect.json [GIVE,...]
   (compile the lesson with the player's compiler_cli)
   python3 recording_to_lesson.py check X.compiled.json X.expect.json   -> parts whose compiled shape differs
-`run` does all of it and gives the parts that differ: python3 recording_to_lesson.py run X.blend OUT_DIR BLENDER [--groups]
---groups (or `assemble X.lesson.json X.expect.json OUT`) teaches a multi-part model one AI subassembly at a time.
+`run` does all of it and gives the parts that differ: python3 recording_to_lesson.py run X.blend OUT_DIR BLENDER [--outline FILE]
+--outline (or `assemble X.lesson.json OUTLINE.json OUT`) applies the chapters and sections the author made in the Studio.
 """
 import json
 import re
@@ -742,82 +742,11 @@ def stage_chapters(steps, sections=None):
 
 
 # Subassemblies (user decision 2026-12-19, "像拼乐高一样，一个大部分一个大部分的拼"):
-# a recorded multi-part model is taught one big group at a time, like a kit, not
-# one lone part per chapter and not stage by stage across the whole model.
-# The AI only names the groups and orders the parts; every part's steps, their
-# order and every number stay as recorded, and a part that reads another part
+# a recorded multi-part model is taught one big group at a time, like a kit. The AI
+# groups the parts once, in the Studio (api/assemble.js on history-based-studio), and
+# the author edits that outline there; here it is only applied. Every part's steps,
+# their order and every number stay as recorded, and a part that reads another part
 # (a Boolean cutter, a mirror centre, a copy's source) still waits for it.
-# The same prompt is used by the web Studio (api/assemble.js on history-based-studio).
-ASSEMBLY_PROMPT = """You organize a Blender modeling tutorial for a model made of many parts.
-A person builds such a model like a kit: subassembly by subassembly, never one lone part per chapter.
-You get the parts in recorded order: name, size and centre (Blender units, Z up), how many steps,
-which operations, and which other parts each one uses (a Boolean cutter, a mirror centre).
-
-Group the parts into 4 to 8 subassemblies. A subassembly is a group of parts that work together or sit
-together and would be built one after another (e.g. "Crank train": crankshaft, crank webs, connecting
-rods, pistons). Use the part names and positions; a group should not mix parts from opposite ends of
-the model unless the names say they belong together.
-Order the subassemblies the way a person builds: the main body or frame first, then the systems mounted
-on it, small add-ons last. Inside a group, the part the others attach to comes first.
-A part that another part uses must come before that part (same group or an earlier one).
-Every part appears exactly once.
-
-Write in plain words for a Blender novice:
-- "model": the whole model's name, at most 3 words (e.g. "V8 engine"), from the part names; never a file name.
-- "title": a noun phrase of at most 4 words naming the subassembly (e.g. "Crank train", "Cooling system").
-- "why": ONE short sentence, at most 16 words, on what this group is in the whole model. Use only what the
-  names and positions show; never invent a function, material or fabrication detail.
-Little explanation: the parts are taught by their own steps.
-
-Then cut each subassembly into sections, like the chapters of a good YouTube modeling video
-(user decision 2026-12-23):
-- A section is one result a learner can see when it is done (e.g. "Hollow the battery cavity",
-  "Drill the floor holes"). It holds parts that follow one another in the group; together they
-  take about 10 to 20 steps. A part with more steps is a section on its own; never split a part.
-- "title": a verb and the result, 2 to 5 words, that makes sense on its own. Never a generic
-  label (Intro, Overview, Details, Part 2), never only a part name. Name what the learner will
-  see in the model: parts that another part uses as Boolean cutters are named by what they cut
-  (e.g. "Size the pocket cutters", then "Cut the side pockets"); a part that only adds a modifier
-  is named by its effect ("Round the edges"). Titles in one group all differ.
-- The sections keep the group's part order; every part of the group is in exactly one section.
-
-Return JSON only: {"model":str,"assemblies":[{"title":str,"why":str,"parts":[part names],
-"sections":[{"title":str,"parts":[part names]}]}]}"""
-
-
-def assembly_parts(steps, expect=None):
-    """What the AI sees: each part in recorded order with its size, centre,
-    step count, tools and the parts it uses. Never the steps themselves."""
-    names = {st.get("object"): st["part"] for st in steps}
-    box = {}
-    for v in (expect or {}).values():
-        box[v["part"]] = (v["lo"], v["hi"])
-    out, by = [], {}
-    for st in steps:
-        name = st["part"]
-        p = by.get(name)
-        if p is None:
-            p = by[name] = {"name": name, "steps": 0, "operations": [], "uses": []}
-            out.append(p)
-        p["steps"] += 1
-        tool = st.get("tool") or st["operator"]
-        if tool not in p["operations"] and len(p["operations"]) < 8:
-            p["operations"].append(tool)
-        for ob in _reads(st):
-            u = names.get(ob)
-            if u and u != name and u not in p["uses"]:
-                p["uses"].append(u)
-        vs = (st.get("args") or {}).get("vertices") if st["operator"] == "object.part_given" else None
-        if vs and name not in box:
-            box[name] = ([min(v[i] for v in vs) for i in range(3)], [max(v[i] for v in vs) for i in range(3)])
-    for p in out:
-        if p["name"] in box:
-            lo, hi = box[p["name"]]
-            p["size"] = [round(h - l, 2) for l, h in zip(lo, hi)]
-            p["centre"] = [round((h + l) / 2, 2) for l, h in zip(lo, hi)]
-    return out
-
-
 def normalize_assemblies(reply, names):
     """Keep only known parts, each once; a part the AI left out joins the group
     of the part recorded just before it."""
@@ -870,24 +799,6 @@ def normalize_sections(sections, parts):
         sec["parts"].insert(sec["parts"].index(prev) + 1 if prev in sec["parts"] else 0, p)
         seen.add(p)
     return out
-
-
-def ask_assemblies(title, parts, model=None, key=None):
-    """Gemini groups the parts (needs GEMINI_API_KEY)."""
-    import urllib.request
-    model = model or os.environ.get("GEMINI_ASSEMBLE_MODEL") or "gemini-3.8-flash"
-    key = key or os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
-    if not key:
-        raise RuntimeError("AI grouping needs GEMINI_API_KEY")
-    body = {"systemInstruction": {"parts": [{"text": ASSEMBLY_PROMPT}]},
-            "contents": [{"role": "user", "parts": [{"text": json.dumps({"title": title, "parts": parts})}]}],
-            "generationConfig": {"responseMimeType": "application/json", "temperature": .2}}
-    req = urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent" % model,
-                                 data=json.dumps(body).encode(),
-                                 headers={"Content-Type": "application/json", "x-goog-api-key": key})
-    data = json.load(urllib.request.urlopen(req, timeout=120))
-    text = "".join(p.get("text", "") for p in data["candidates"][0]["content"]["parts"])
-    return normalize_assemblies(json.loads(text), [p["name"] for p in parts])
 
 
 def assembly_order(steps, assemblies):
@@ -958,25 +869,46 @@ def chapter_sections(steps, group, assemblies):
     return out
 
 
-def assemble(lesson_path, expect_path, out_path, assemblies_path=None):
-    """Put a written lesson into AI subassemblies (no Blender needed; compile and
-    check the result like a new lesson). The grouping is saved next to the
-    lesson and reused, so a lesson is grouped once."""
-    lesson = json.load(open(lesson_path))
-    expect = json.load(open(expect_path))["expect"]
-    path = assemblies_path or os.path.splitext(out_path)[0] + ".assemblies.json"
-    if os.path.exists(path):
-        asm = json.load(open(path))
-    else:
-        asm = ask_assemblies(lesson.get("title"), assembly_parts(lesson["steps"], expect))
-        json.dump(asm, open(path, "w"), indent=1)
-    asm = normalize_assemblies(asm, list(dict.fromkeys(st["part"] for st in lesson["steps"])))
-    model, asm = asm.get("model"), asm["assemblies"]
-    lesson["steps"] = steps = assembly_order(lesson["steps"], asm)
-    lesson["decisions"] = assembly_chapters(steps, asm)
-    lesson["assemblies"] = asm
-    if model:       # the model's name, not the recording's file name
-        lesson["title"] = lesson.setdefault("project", {})["name"] = model
+def author_lesson(lesson, outline=None, texts=None):
+    """The lesson as the author left it in the Studio (user decision 2026-12-23: AI groups
+    once, in the Studio; the Blender player only plays what the Studio exports).
+    `outline` is the Studio's outline (chapters with their sections and parts, the format
+    of its Export outline); `texts` maps a recorded action ("rec" on a step, or
+    "mod:PART:MODIFIER" for a saved modifier) to the author's {title, how, why}.
+    The recorded steps, their numbers and their order inside a part never change."""
+    lesson = json.loads(json.dumps(lesson))
+    if outline and outline.get("assemblies"):
+        asm = normalize_assemblies(outline, list(dict.fromkeys(st["part"] for st in lesson["steps"])))
+        lesson["steps"] = steps = assembly_order(lesson["steps"], asm["assemblies"])
+        lesson["decisions"] = assembly_chapters(steps, asm["assemblies"])
+        lesson["assemblies"] = asm["assemblies"]
+        if asm.get("model"):
+            lesson["title"] = lesson.setdefault("project", {})["name"] = asm["model"]
+    for key, edit in (texts or {}).items():
+        st = _step_for(lesson["steps"], str(key))
+        if st is None or not isinstance(edit, dict):
+            continue
+        for f in ("title", "how", "why"):
+            v = re.sub(r"\s+", " ", str(edit.get(f) or "")).strip()
+            if v:
+                st[f] = v[:300 if f == "title" else 1000]
+    return lesson
+
+
+def _step_for(steps, key):
+    """The lesson step an author's text belongs to: the first step of a recorded action,
+    or the last change of a saved modifier."""
+    if key.startswith("mod:"):
+        _, part, name = (key.split(":", 2) + ["", ""])[:3]
+        hits = [st for st in steps if st["operator"] == "object.modifier_set" and st.get("part") == part
+                and (st.get("args") or {}).get("name") == name]
+        return hits[-1] if hits else None
+    return next((st for st in steps if str(st.get("rec")) == key), None)
+
+
+def assemble(lesson_path, outline_path, out_path):
+    """Apply a Studio outline file to a written lesson (no Blender needed)."""
+    lesson = author_lesson(json.load(open(lesson_path)), json.load(open(outline_path)))
     json.dump(lesson, open(out_path, "w"), indent=1)
     return lesson
 
@@ -1036,6 +968,8 @@ def write(blend_out, expect_out, give=(), sections=None):
     # the order the author worked in: a copy comes after its source, a join after its pieces
     last = -1
     for st in steps:        # a step made without a record of its own follows the one before it
+        if "seq" in st and st["seq"] >= 0:
+            st["rec"] = st["seq"]       # the recorded action it comes from: the Studio's key for author edits
         last = st.setdefault("seq", last)
     steps.sort(key=lambda st: st["seq"])
     for st in steps:
@@ -1111,7 +1045,7 @@ def check(compiled_path, expect_path):
     return bad
 
 
-def run(blend, out_dir, blender, sections="", groups=False):
+def run(blend, out_dir, blender, sections="", outline=None):
     here = os.path.dirname(os.path.abspath(__file__))
     src = os.path.join(here, "..", "..", "src")
     cli = os.path.join(src, "native_tutorial", "tutorial", "compiler", "compiler_cli.py")
@@ -1127,8 +1061,8 @@ def run(blend, out_dir, blender, sections="", groups=False):
         if "[recording] wrote" not in w.stdout:
             print(w.stdout[-3000:], w.stderr[-3000:])
             raise SystemExit("writing the lesson failed")
-        if groups:      # AI subassemblies, grouped once and reused on the next attempt
-            assemble(stem + ".lesson.json", stem + ".expect.json", stem + ".lesson.json")
+        if outline:     # the author's chapters and sections, from the Studio
+            assemble(stem + ".lesson.json", outline, stem + ".lesson.json")
         if os.path.exists(stem + ".compiled.json"):
             os.remove(stem + ".compiled.json")      # never check a stale compile
         r = subprocess.run([blender, "-b", "--factory-startup", "--python-exit-code", "1", "--python", cli, "--",
@@ -1161,11 +1095,12 @@ if __name__ == "__main__":
     if argv[0] == "write":
         write(argv[1], argv[2], [g for g in (argv[3] if len(argv) > 3 else "").split(",") if g],
               json.load(open(argv[4])) if len(argv) > 4 and argv[4] else None)
-    elif argv[0] == "assemble":        # assemble LESSON EXPECT OUT [ASSEMBLIES]
-        assemble(argv[1], argv[2], argv[3], argv[4] if len(argv) > 4 else None)
+    elif argv[0] == "assemble":        # assemble LESSON OUTLINE OUT
+        assemble(argv[1], argv[2], argv[3])
     elif argv[0] == "check":
         print(json.dumps(check(argv[1], argv[2]), indent=1))
     elif argv[0] == "run":
-        flags = [a for a in argv[4:] if a.startswith("--")]
-        rest = [a for a in argv[4:] if not a.startswith("--")]
-        run(argv[1], argv[2], argv[3], rest[0] if rest else "", "--groups" in flags)
+        rest = argv[4:]
+        outline = rest[rest.index("--outline") + 1] if "--outline" in rest else None
+        rest = [a for k, a in enumerate(rest) if a != "--outline" and (k == 0 or rest[k - 1] != "--outline")]
+        run(argv[1], argv[2], argv[3], rest[0] if rest else "", outline)

@@ -97,10 +97,16 @@ BLENDER=/path/to/blender PORT=8765 ALLOWED_ORIGINS=http://localhost:8000 python3
 # open the viewer with ?replay=http://localhost:8765
 ```
 
-Deploy (Google Cloud Run, from Cloud Shell in this folder):
+Deploy (Google Cloud Run, from Cloud Shell in this folder). First copy the
+tutorial package next to the Dockerfile (the service writes and proves Blender
+lessons for recorded .blend files with it):
 
 ```bash
-gcloud run deploy excadmple-replay --source . --region us-central1 --memory 2Gi --cpu 2 --timeout 900 --concurrency 1 --max-instances 2 --allow-unauthenticated --set-env-vars ALLOWED_ORIGINS=https://excadmplefusion.vercel.app
+./prepare_image.sh
+```
+
+```bash
+gcloud run deploy excadmple-replay --source . --region us-central1 --memory 4Gi --cpu 2 --timeout 3600 --concurrency 1 --max-instances 2 --allow-unauthenticated --set-env-vars ALLOWED_ORIGINS=https://excadmplefusion.vercel.app
 ```
 
 Then set `window.EXCAMPLE_REPLAY_URL` in the viewer to the service URL.

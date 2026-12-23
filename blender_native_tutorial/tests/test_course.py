@@ -552,12 +552,31 @@ class RecordedLessonTests(unittest.TestCase):
                          [('Engine block', ['b1', 'c1', 'b2']), ('Crank train', ['r1']), ('Cooling', ['f1', 'f2'])])
         self.assertEqual(chs[0]['script'][0]['speech'], 'Group 1 of 3: Engine block. The block and its bores.')
         self.assertTrue(all(c['source'] == 'ai-inferred' for c in chs) and all('group_index' not in x for x in out))
-        parts = RL.assembly_parts(steps, {'b': {'part': 'B', 'lo': [0, 0, 0], 'hi': [2, 1, 1]}})
-        self.assertEqual(parts[0], {'name': 'B', 'steps': 2, 'operations': ['T'], 'uses': ['C'], 'size': [2, 1, 1], 'centre': [1, .5, .5]})
         self.assertEqual(RL.normalize_assemblies(dict(reply, model='  V8   engine '), names)['model'], 'V8 engine')   # the model's name for the title
         self.assertNotIn('model', RL.normalize_assemblies(reply, names))
-        for phrase in ('subassembly by subassembly', 'Every part appears exactly once', 'never invent a function', 'Little explanation', 'never a file name'):
-            self.assertIn(phrase, RL.ASSEMBLY_PROMPT)
+
+    def test_blender_lesson_is_what_the_author_exported(self):
+        # user decision 2026-12-23: the AI groups once, in the Studio; the Blender lesson only applies the
+        # author's outline and step texts, keyed by the recorded action each step comes from
+        src = (ROOT / 'tools/f3d_replay/recording_to_lesson.py').read_text()
+        for gone in ('urllib', 'generativelanguage', 'GEMINI', 'ASSEMBLY_PROMPT'):
+            self.assertNotIn(gone, src)
+        steps = [{'id': 'a:add', 'rec': 1, 'object': 'a', 'part': 'A', 'operator': 'object.primitive_add', 'title': 'Add a Cube', 'tool': 'T'},
+                 {'id': 'b:add', 'rec': 2, 'object': 'b', 'part': 'B', 'operator': 'object.primitive_add', 'title': 'Add a Cube', 'tool': 'T'},
+                 {'id': 'b:2', 'rec': 3, 'object': 'b', 'part': 'B', 'operator': 'object.modifier_set', 'args': {'name': 'Bevel'}, 'title': 'Bevel', 'tool': 'T'},
+                 {'id': 'a:2', 'rec': 4, 'object': 'a', 'part': 'A', 'operator': 'object.transform', 'title': 'Move', 'tool': 'T'}]
+        lesson = {'title': 'rec', 'steps': steps}
+        outline = {'model': 'Duck', 'assemblies': [{'title': 'Body', 'why': 'The shell.', 'parts': ['B', 'A'],
+                   'sections': [{'title': 'Round the base', 'parts': ['B']}, {'title': 'Place the lid', 'parts': ['A']}]}]}
+        out = RL.author_lesson(lesson, outline, {'4': {'title': 'Slide the lid  back', 'how': 'Press G, then Y.'},
+                                                 'mod:B:Bevel': {'why': 'Soft edges print cleaner.'}, '99': {'title': 'x'}})
+        self.assertEqual([x['id'] for x in out['steps']], ['b:add', 'b:2', 'a:add', 'a:2'])
+        self.assertEqual(out['title'], 'Duck')
+        self.assertEqual([x['title'] for x in out['decisions'][0]['sections']], ['Round the base', 'Place the lid'])
+        self.assertEqual((out['steps'][3]['title'], out['steps'][3]['how']), ('Slide the lid back', 'Press G, then Y.'))
+        self.assertEqual(out['steps'][1]['why'], 'Soft edges print cleaner.')
+        self.assertEqual(lesson['steps'][0]['id'], 'a:add')          # the input is not changed
+        self.assertEqual(RL.author_lesson(lesson)['steps'], steps)  # nothing from the author: as recorded
 
     def test_sections_named_like_video_chapters(self):
         # user decision 2026-12-23: each group is cut into sections of about 10-20 steps, each named
@@ -576,8 +595,6 @@ class RecordedLessonTests(unittest.TestCase):
         ch = RL.assembly_chapters(steps, [a])[0]
         self.assertEqual([(x['title'], x['step_ids']) for x in ch['sections']],     # c2 comes back: stays in the section before it
                          [('Hollow the cavity', ['c1', 'a1', 'b1']), ('Drill the holes', ['d1', 'c2', 'd2'])])
-        for phrase in ('YouTube', '10 to 20 steps', 'a verb and the result', 'never split a part', 'Never a generic'):
-            self.assertIn(phrase, RL.ASSEMBLY_PROMPT)
 
     def test_project_card_pictures_build_up_the_whole_model(self):
         src = (Path(__file__).parent.parent / 'src/native_tutorial/tutorial/runtime/blender_adapter.py').read_text()
