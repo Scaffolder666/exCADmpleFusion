@@ -390,7 +390,43 @@ function followPart(){if(!M?.provenance?.history_limit||!CT)return;const o=M.ope
   if(matchMedia('(prefers-reduced-motion: reduce)').matches){CT.target.copy(camGoal.t);C.position.copy(camGoal.pos);camGoal=null}}
 function glide(dt){if(!camGoal)return;camGoal.k+=dt;const a=1-Math.exp(-dt*5);CT.target.lerp(camGoal.t,a);C.position.lerp(camGoal.pos,a);if(camGoal.k>1.6){CT.target.copy(camGoal.t);C.position.copy(camGoal.pos);camGoal=null}}
 function fit(){if(!CT)return;camPart=null;camGoal=null;const {c,r}=bounds(M);CT.target.copy(c);C.position.set(c.x+r*1.9,c.y-r*2.6,c.z+r*1.7);C.near=r/50;C.far=r*40;C.updateProjectionMatrix()}
-function frameAt(i,p){const o=M.operations[i],a=(M.anim&&M.anim[o.id])||[];const k=Math.floor(p*(a.length+1));return k<a.length?{mesh:a[k],key:o.id+':'+k}:{mesh:M.frames[o.id],key:o.id+':f'}}
+// A recorded .blend step in motion (user request 2026-12-23): between the shape before and after the step,
+// with the after's faces. Same vertices: they slide (a rotation turns about its axis); new vertices that all
+// moved the same way (an extrude) are pulled out of where they started; a new part grows from its centre.
+// Other steps cut from before to after half-way. Only the recorded shapes are used; nothing is invented.
+const TWEEN_N=12,tweenPlans={},tweenMeshes={};
+function tweenPlan(i){const o=M.operations[i],key=M.id+'|'+i;if(key in tweenPlans)return tweenPlans[key];
+  const A=M.frames[o.id],B=beforeMesh(i),r=o.args?.recorded||{},na=A.v.length/3,nb=B.v.length/3;let plan=null;
+  if(!nb){const c=[0,0,0];for(let k=0;k<na;k++)for(let j=0;j<3;j++)c[j]+=A.v[3*k+j]/na;plan={kind:'grow',c}}
+  else if(na===nb){plan={kind:'slide',from:B.v};
+    if(/rotate/.test(r.op||'')&&typeof r.props?.value==='number'){const ax='XYZ'.indexOf(r.props.orient_axis||'Z'),u=(ax+1)%3,w=(ax+2)%3,moved=[],tol=1e-3*Math.max(1,bounds(M).r);
+      for(let k=0;k<na;k++)if(Math.hypot(A.v[3*k]-B.v[3*k],A.v[3*k+1]-B.v[3*k+1],A.v[3*k+2]-B.v[3*k+2])>1e-6)moved.push(k);
+      // the pivot: the point in the plane across the axis that the moved vertices turn about (least squares)
+      for(const sg of [1,-1]){if(!moved.length)break;const a=sg*r.props.value,cs=Math.cos(a),sn=Math.sin(a);let rx=0,ry=0;
+        for(const k of moved){const x=B.v[3*k+u],y=B.v[3*k+w],bx=A.v[3*k+u]-(cs*x-sn*y),by=A.v[3*k+w]-(sn*x+cs*y);rx+=(1-cs)*bx+sn*by;ry+=-sn*bx+(1-cs)*by}
+        const d=moved.length*((1-cs)**2+sn*sn)||1,px=rx/d,py=ry/d;let err=0;
+        for(const k of moved){const x=B.v[3*k+u]-px,y=B.v[3*k+w]-py;err=Math.max(err,Math.hypot(cs*x-sn*y+px-A.v[3*k+u],sn*x+cs*y+py-A.v[3*k+w]))}
+        if(err<tol){plan={kind:'turn',from:B.v,moved,ax,u,w,a,px,py};break}}}}
+  else if(na>nb){const D=[];
+    for(let k=nb;k<na;k++){let best=1e30,bi=0;for(let j=0;j<nb;j++){const d=(A.v[3*k]-B.v[3*j])**2+(A.v[3*k+1]-B.v[3*j+1])**2+(A.v[3*k+2]-B.v[3*j+2])**2;if(d<best){best=d;bi=j}}
+      D.push([A.v[3*k]-B.v[3*bi],A.v[3*k+1]-B.v[3*bi+1],A.v[3*k+2]-B.v[3*bi+2]])}
+    const m=[0,1,2].map(j=>D.reduce((s,d)=>s+d[j],0)/D.length),len=Math.hypot(...m);
+    if(len>1e-6&&D.every(d=>Math.hypot(d[0]-m[0],d[1]-m[1],d[2]-m[2])<1e-3*Math.max(1,len))){const from=A.v.slice();
+      for(let k=0;k<3*nb;k++)from[k]=B.v[k];for(let k=nb;k<na;k++)for(let j=0;j<3;j++)from[3*k+j]=A.v[3*k+j]-m[j];plan={kind:'slide',from}}}
+  return tweenPlans[key]=plan}
+function tweenMesh(i,t){const A=M.frames[M.operations[i].id],P=tweenPlan(i);
+  if(!P)return t<.5?beforeMesh(i):A;
+  const v=new Array(A.v.length);
+  if(P.kind==='grow'){const g=.02+.98*t;for(let k=0;k<v.length;k++)v[k]=P.c[k%3]+(A.v[k]-P.c[k%3])*g}
+  else if(P.kind==='slide')for(let k=0;k<v.length;k++)v[k]=P.from[k]+(A.v[k]-P.from[k])*t;
+  else{for(let k=0;k<v.length;k++)v[k]=P.from[k];const a=P.a*t,cs=Math.cos(a),sn=Math.sin(a);
+    for(const k of P.moved){const x=P.from[3*k+P.u]-P.px,y=P.from[3*k+P.w]-P.py;v[3*k+P.u]=cs*x-sn*y+P.px;v[3*k+P.w]=sn*x+cs*y+P.py;v[3*k+P.ax]=P.from[3*k+P.ax]+(A.v[3*k+P.ax]-P.from[3*k+P.ax])*t}}
+  return {...A,v}}
+function frameAt(i,p){const o=M.operations[i];
+  if(M.provenance?.history_limit&&M.frames[o.id]?.v?.length&&o.args?.recorded?.op!=='start'){   // moves in the first two thirds of the step, then holds
+    const q=Math.round(Math.min(1,Math.max(0,(p-.08)/.6))*TWEEN_N);if(q===TWEEN_N)return {mesh:M.frames[o.id],key:o.id+':f'};
+    const t=q/TWEEN_N,e=t<.5?2*t*t:1-2*(1-t)**2,k=M.id+'|'+i+'|'+q;return {mesh:tweenMeshes[k]||(tweenMeshes[k]=tweenMesh(i,e)),key:o.id+':'+q}}
+  const a=(M.anim&&M.anim[o.id])||[];const k=Math.floor(p*(a.length+1));return k<a.length?{mesh:a[k],key:o.id+':'+k}:{mesh:M.frames[o.id],key:o.id+':f'}}
 function showFrame(i,p){if(!S||M.native&&!M.provenance.geometry_available)return;const f=M.native&&!(M.replay&&partSel<0)?{mesh:M.reference,key:'final'}:frameAt(i,p),key=M.id+f.key+(!M.native&&$('ghost').checked?'g':'');if(shown===key)return;shown=key;
   if(obj)S.remove(obj);obj=group(f.mesh,false,M.ctx&&!M.native?NOW:null);S.add(obj);
   // A selected group of identical parts: the rest turns see-through so parts
@@ -554,7 +590,7 @@ function renderRecordedLog(){
 function renderVideo(){const v=M.validation,best=v.runs.find(r=>r.solver===v.solver)||{};
   if(renderParts.model!==M){renderParts.model=M;partSel=-1;if(M.native&&M.reference)M.reference.s=[]}
   if(M.native){$('vtitle').textContent=M.provenance.source;$('vsub').textContent=M.operations.length+' recorded Fusion operations';$('viewSourceNote').textContent=M.replay?'Blender result of the selected step · red = changed in this step · drag to orbit':M.provenance.geometry_available?'Final source model · drag to orbit':'Final geometry unavailable';$('trans').innerHTML=M.operations.map((o,i)=>'<div class="tl" data-i="'+i+'"><span class="ts">'+String(i+1).padStart(3,'0')+'</span><span class="tx"><b>'+esc(o.source_name||o.operator)+'</b><br><small>'+esc(o.operator)+(o.component?' · '+esc(o.component):'')+'</small></span><span class="ic">'+ICON_NOTE+'</span></div>').join('');$('trans').querySelectorAll('.tl').forEach(e=>e.onclick=()=>seek(T[+e.dataset.i].start+.01,true));renderParts();return;}
-  $('viewSourceNote').textContent=M.provenance?.history_limit?(M.provenance.recorded_step_count?'The 3D view shows the shape recorded after each modeling step, then the saved modifier stack.':'The 3D view shows geometry evaluated from the saved Blender modifier stack. It does not replay the original modeling actions.'):M.native?(M.provenance.geometry_available?'Replay of captured Fusion timeline snapshots. Blender actions are not validated here.':'Fusion feature sequence only; this model has no captured mesh snapshots. Blender actions are not validated here.'):'The video replays the validated Blender operations (drag to orbit). Nothing here is filmed or AI-written.';
+  $('viewSourceNote').textContent=M.provenance?.history_limit?(M.provenance.recorded_step_count?'Each step moves from the shape recorded before it to the shape recorded after it (drag to orbit). Steps the recording cannot show in motion switch from before to after.':'The 3D view shows geometry evaluated from the saved Blender modifier stack. It does not replay the original modeling actions.'):M.native?(M.provenance.geometry_available?'Replay of captured Fusion timeline snapshots. Blender actions are not validated here.':'Fusion feature sequence only; this model has no captured mesh snapshots. Blender actions are not validated here.'):'The video replays the validated Blender operations (drag to orbit). Nothing here is filmed or AI-written.';
   $('vtitle').textContent=nameOf(M)+' | '+M.operations.length+(M.provenance?.history_limit?(M.provenance.recorded_step_count?' Blender steps':' observed Blender file states'):M.native?' Fusion timeline items':' Blender operations');
   const who=(M.content.generator||{}).name==='ai'?'chapters, turns and explanations organized by AI; the operations and how-to text are the rules\' ':'notes written by rules, no AI';
   if(M.provenance?.history_limit)$('vsub').textContent=M.provenance.recorded_step_count?`${M.provenance.object_count} mesh objects · ${M.provenance.recorded_step_count} recorded modeling steps · ${M.provenance.modifier_stage_count} modifier stages.`:`${M.provenance.object_count} mesh objects · ${M.provenance.modifier_stage_count} saved modifier stages. Manual edit order is not stored in a .blend file.`;else if(M.native)$('vsub').textContent=`Source history from ${M.provenance.source}; ${M.provenance.geometry_available?'mesh snapshots captured at timeline positions':'no mesh snapshots captured'}. ${M.provenance.unresolved_count} items have unresolved references/details. Blender conversion is not validated.`;
@@ -824,7 +860,10 @@ function setHier(open){$('cols').classList.toggle('nohier',!open);$('hideH').tex
 // Blender | 3D (user decision 2026-12-23, restored the same day): the real Blender window, or the 3D shape with its ghost.
 let vmode='blender';try{vmode=localStorage.getItem('cadpipe-video-view')||'blender'}catch(e){}
 function setVideoMode(m){vmode=m;try{localStorage.setItem('cadpipe-video-view',m)}catch(e){}renderVideo();showBlender()}
-function showBlender(){const on=!!M.blender_lesson&&vmode==='blender';$('vmode').hidden=!M.blender_lesson;
+// The Blender view is off (user decision 2026-12-23: too slow and not steady enough); the 3D view, with the
+// steps in motion, is the video. Set BLENDER_VIEW to bring back the Blender | 3D switch.
+const BLENDER_VIEW=false;
+function showBlender(){const on=BLENDER_VIEW&&!!M.blender_lesson&&vmode==='blender';$('vmode').hidden=!(BLENDER_VIEW&&M.blender_lesson);
   $('vBl').classList.toggle('on',on);$('v3d').classList.toggle('on',!on);
   $('cols').classList.toggle('bwide',on);if(on&&!folded){folded=true;setHier(false)}
   $('ghost').parentElement.hidden=on;   // the 3D view's ghost switch; the Blender view has its own
@@ -842,7 +881,7 @@ function showBlender(){const on=!!M.blender_lesson&&vmode==='blender';$('vmode')
 // The whole tutorial, not one section (user report 2026-12-23): one request at a time (the service
 // runs one Blender per instance), the section in view first, then the next ones, so playback keeps up.
 const BLENDER_AHEAD=6;let bbusy=false,bfail='',bfailAt=0;
-function pumpBlender(){if(bbusy||!M?.blender_lesson||grouping===M||Date.now()-bfailAt<20000)return;   // after a failure, wait before asking again
+function pumpBlender(){if(!BLENDER_VIEW||bbusy||!M?.blender_lesson||grouping===M||Date.now()-bfailAt<20000)return;   // after a failure, wait before asking again
   const sig=viewSig(),got=bframes[sig]||(bframes[sig]={}),asked=bwant,secs=sections();
   let at=cur;while(at+1<M.operations.length&&!stepKey(M.operations[at]))at++;
   const s0=secOf(at),keys=[];
