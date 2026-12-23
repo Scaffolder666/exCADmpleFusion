@@ -275,12 +275,6 @@ function partsSummary(m){const out=[],by={};
     if(p.last){const v=p.last.v,lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];for(let i=0;i<v.length;i++){lo[i%3]=Math.min(lo[i%3],v[i]);hi[i%3]=Math.max(hi[i%3],v[i])}
       r.size=hi.map((h,i)=>+(h-lo[i]).toFixed(2));r.centre=hi.map((h,i)=>+((h+lo[i])/2).toFixed(2))}
     return r});
-  // which parts touch (boxes meet or overlap, within 1% of the model): fastened or fitted together (user request 2026-12-23)
-  const box=r=>r.size&&{lo:r.centre.map((c,i)=>c-r.size[i]/2),hi:r.centre.map((c,i)=>c+r.size[i]/2)},bs=rows.map(box);
-  const all=bs.filter(Boolean),span=all.length?Math.max(...[0,1,2].map(i=>Math.max(...all.map(b=>b.hi[i]))-Math.min(...all.map(b=>b.lo[i])))):0,gap=span*.01;
-  rows.forEach((r,a)=>{const A=bs[a];if(!A)return;const near=[];
-    bs.forEach((B,b)=>{if(b===a||!B)return;let d=0;for(let i=0;i<3;i++)d=Math.max(d,A.lo[i]-B.hi[i],B.lo[i]-A.hi[i]);if(d<=gap)near.push([d,rows[b].name])});
-    r.touches=near.sort((x,y)=>x[0]-y[0]).slice(0,8).map(x=>x[1])});
   return rows}
 function applyAssemblies(m,asm){const runs=[];
   m.operations.forEach(o=>{const n=objName(o);if(runs.length&&runs.at(-1).obj===n)runs.at(-1).ops.push(o);else runs.push({obj:n,ops:[o],i:runs.length})});
