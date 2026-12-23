@@ -286,8 +286,14 @@ function applyAssemblies(m,asm){const runs=[];
   out.forEach(r=>{const gg=Math.max(g,group[r.obj]??asm.assemblies.length-1);
     if(gg!==g){g=gg;const a=asm.assemblies[g];chapters.push({id:'asm-'+(g+1),title:a.title,why:a.why,step_ids:[],script:a.why?[{step_id:r.ops[0].id,phase:'OPEN',speech:a.why}]:[]})}
     chapters.at(-1).step_ids.push(...r.ops.map(o=>o.id))});
+  // sections: the AI's (one visible result each, named like video chapters: user decision 2026-12-23),
+  // else the rule units; a section never crosses a chapter
+  const secOf={};asm.assemblies.forEach(a=>(a.sections||[]).forEach(sc=>sc.parts.forEach(p=>secOf[p]=sc)));
+  const chOf={};chapters.forEach(c=>c.step_ids.forEach(id=>chOf[id]=c));
   const unitOf={};m.content.follow_units.forEach(u=>u.step_ids.forEach(id=>unitOf[id]=u));
-  const units=[];let last=null;ops.forEach(o=>{const u=unitOf[o.id];if(u&&u===last)units.at(-1).step_ids.push(o.id);else units.push({id:(u?.id||o.id)+'~'+units.length,title:u?.title||m.content.steps?.[o.id]?.title||o.operator,step_ids:[o.id]});last=u});
+  const units=[];let last=null;ops.forEach(o=>{const sc=secOf[objName(o)],u=sc?{sc,ch:chOf[o.id]}:unitOf[o.id];
+    const same=u&&last&&(sc?last.sc===sc&&last.ch===u.ch:u===last);
+    if(same)units.at(-1).step_ids.push(o.id);else units.push({id:(sc?'sec':(u?.id||o.id))+'~'+units.length,title:sc?.title||u?.title||m.content.steps?.[o.id]?.title||o.operator,step_ids:[o.id]});last=u});
   return {...m,id:m.id+'~asm',title:asm.model||m.title,operations:ops,content:{...m.content,chapters,follow_units:units,assemblies:asm.assemblies}}}
 
 
@@ -764,9 +770,11 @@ function wireNotes(){const n=$('notes');
 // titles and descriptions as edited here, each part in the first group that builds it.
 function whyOf(k){const c=chapters()[k],e=st().chapters.find(x=>x.start===c?.start);
   return e&&e.why!==undefined?e.why:(M.content.chapters.find(x=>x.step_ids[0]===M.operations[c?.start]?.id)?.why??M.content.assemblies?.[k]?.why??'')}
-function outlineAssemblies(){const seen=new Set();
-  const out=chapters().map((c,k)=>{const parts=[];for(let i=c.start;i<=c.end;i++){const n=objName(M.operations[i]);if(n&&!seen.has(n)){seen.add(n);parts.push(n)}}
-    return {title:c.title,why:whyOf(k),parts}}).filter(a=>a.parts.length);
+function outlineAssemblies(){const seen=new Set(),secs=sections();
+  const out=chapters().map((c,k)=>{const parts=[],sects=[];
+    secs.filter(s=>s.ch===k).forEach(s=>{const ps=[];for(let i=s.start;i<=s.end;i++){const n=objName(M.operations[i]);if(n&&!seen.has(n)){seen.add(n);ps.push(n)}}
+      if(ps.length){parts.push(...ps);sects.push({title:s.title,parts:ps})}});
+    return {title:c.title,why:whyOf(k),parts,sections:sects}}).filter(a=>a.parts.length);
   return {model:M.title,assemblies:out}}
 function exportOutline(){const a=outlineAssemblies(),blob=new Blob([JSON.stringify(a,null,1)],{type:'application/json'}),l=document.createElement('a');
   l.href=URL.createObjectURL(blob);l.download=(M.title||'model').replace(/[^A-Za-z0-9_-]+/g,'_')+'.lesson.assemblies.json';l.click();setTimeout(()=>URL.revokeObjectURL(l.href),1000)}

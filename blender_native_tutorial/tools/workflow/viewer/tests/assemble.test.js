@@ -51,3 +51,17 @@ test('regrouping keeps each part\'s steps and waits for a Boolean cutter',()=>{
   assert.equal(r.content.follow_units.length,5);assert.notEqual(r.id,m.id);
   assert.deepEqual(viewer.partsSummary(m).find(p=>p.name==='Block').uses,['Bores']);
 });
+
+test('sections are cut and named like video chapters, and become the Notes sections',()=>{
+  for(const x of ['YouTube','10 to 20 steps','a verb and the result','never split a part','Never a generic'])assert.ok(handler.PROMPT.includes(x),x);
+  const out=handler.normalize({assemblies:[{title:'Body',why:'',parts:['A','B','C','D'],
+    sections:[{title:'Hollow the  cavity',parts:['C','A','Ghost']},{title:'',parts:['D']},{title:'Drill the holes',parts:['D','A']},'x']}]},['A','B','C','D']);
+  assert.deepEqual(out.assemblies[0].sections,[{title:'Hollow the cavity',parts:['C','A','B']},{title:'Drill the holes',parts:['D']}]);
+  assert.deepEqual(out.assemblies[0].parts,['C','A','B','D']);
+  assert.equal(handler.normalize({assemblies:[{title:'Body',parts:['A']}]},['A']).assemblies[0].sections,undefined);
+  const op=(id,object)=>({id,operator:'Op',args:{object,changed:[]}});
+  const ops=[op('1','C'),op('2','A'),op('3','B'),op('4','D'),op('5','D')];
+  const m={id:'m',operations:ops,frames:{},content:{chapters:[],steps:{},follow_units:ops.map(o=>({id:'u'+o.id,title:'T'+o.id,step_ids:[o.id]}))}};
+  const r=viewer.applyAssemblies(m,out);
+  assert.deepEqual(r.content.follow_units.map(u=>[u.title,u.step_ids]),[['Hollow the cavity',['1','2','3']],['Drill the holes',['4','5']]]);
+});

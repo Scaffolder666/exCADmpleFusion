@@ -24,7 +24,20 @@ Write in plain words for a Blender novice:
   names and positions show; never invent a function, material or fabrication detail.
 Little explanation: the parts are taught by their own steps.
 
-Return JSON only: {"model":str,"assemblies":[{"title":str,"why":str,"parts":[part names]}]}`;
+Then cut each subassembly into sections, like the chapters of a good YouTube modeling video
+(user decision 2026-12-23):
+- A section is one result a learner can see when it is done (e.g. "Hollow the battery cavity",
+  "Drill the floor holes"). It holds parts that follow one another in the group; together they
+  take about 10 to 20 steps. A part with more steps is a section on its own; never split a part.
+- "title": a verb and the result, 2 to 5 words, that makes sense on its own. Never a generic
+  label (Intro, Overview, Details, Part 2), never only a part name. Name what the learner will
+  see in the model: parts that another part uses as Boolean cutters are named by what they cut
+  (e.g. "Size the pocket cutters", then "Cut the side pockets"); a part that only adds a modifier
+  is named by its effect ("Round the edges"). Titles in one group all differ.
+- The sections keep the group's part order; every part of the group is in exactly one section.
+
+Return JSON only: {"model":str,"assemblies":[{"title":str,"why":str,"parts":[part names],
+"sections":[{"title":str,"parts":[part names]}]}]}`;
 
 function normalize(reply, names){
   const known=new Set(names),seen=new Set(),out=[];
@@ -32,13 +45,32 @@ function normalize(reply, names){
     const parts=(Array.isArray(a?.parts)?a.parts:[]).filter(p=>known.has(p)&&!seen.has(p));
     parts.forEach(p=>seen.add(p));
     if(!parts.length)continue;
-    out.push({title:String(a.title||'Parts').trim().slice(0,40),why:String(a.why||'').trim().slice(0,140),parts});
+    out.push({title:String(a.title||'Parts').trim().slice(0,40),why:String(a.why||'').trim().slice(0,140),parts,sections:a.sections});
   }
   // A part the model left out joins the group of the part recorded just before it.
   names.forEach((p,i)=>{if(seen.has(p))return;const prev=names.slice(0,i).reverse().find(q=>seen.has(q));
     const g=prev?out.find(a=>a.parts.includes(prev)):out[0];if(g){g.parts.splice(g.parts.indexOf(prev)+1,0,p)}else out.push({title:'Parts',why:'',parts:[p]});seen.add(p)});
+  out.forEach(a=>{const secs=normalizeSections(a.sections,a.parts);delete a.sections;
+    if(secs.length){a.sections=secs;a.parts=secs.flatMap(x=>x.parts)}});
   const model=String(reply?.model||'').replace(/\s+/g,' ').trim().slice(0,40);
   return model?{model,assemblies:out}:{assemblies:out};
+}
+
+// A group's sections (user decision 2026-12-23: one visible result each, named like the chapters of a
+// video): each part once, in sections that follow one another; a part left out joins the section of the
+// part before it.
+function normalizeSections(sections,parts){
+  const seen=new Set(),out=[];
+  for(const x of Array.isArray(sections)?sections:[]){
+    if(!x||typeof x!=='object')continue;
+    const ps=(Array.isArray(x.parts)?x.parts:[]).filter(p=>parts.includes(p)&&!seen.has(p));
+    const title=String(x.title||'').replace(/\s+/g,' ').trim().slice(0,40);
+    if(ps.length&&title){ps.forEach(p=>seen.add(p));out.push({title,parts:ps})}
+  }
+  if(!out.length)return out;
+  parts.forEach((p,i)=>{if(seen.has(p))return;const prev=parts.slice(0,i).reverse().find(q=>seen.has(q));
+    const sec=out.find(x=>x.parts.includes(prev))||out[0];sec.parts.splice(sec.parts.includes(prev)?sec.parts.indexOf(prev)+1:0,0,p);seen.add(p)});
+  return out;
 }
 
 module.exports = async (req,res) => {
