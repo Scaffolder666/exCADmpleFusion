@@ -65,3 +65,12 @@ test('sections are cut and named like video chapters, and become the Notes secti
   const r=viewer.applyAssemblies(m,out);
   assert.deepEqual(r.content.follow_units.map(u=>[u.title,u.step_ids]),[['Hollow the cavity',['1','2','3']],['Drill the holes',['4','5']]]);
 });
+
+test('a part that comes back after its section stays in the section before it',()=>{
+  const op=(id,object,changed=[])=>({id,operator:'Op',args:{object,changed}});
+  const ops=[op('1','Block'),op('2','Bores'),op('3','Block',[['Object','Bores']]),op('4','Pan')];
+  const m={id:'m',operations:ops,frames:{},content:{chapters:[],steps:{},follow_units:ops.map(o=>({id:'u'+o.id,title:'T'+o.id,step_ids:[o.id]}))}};
+  const asm={assemblies:[{title:'Engine block',why:'',parts:['Block','Bores','Pan'],sections:[{title:'Shape the block',parts:['Block']},{title:'Cut the bores',parts:['Bores']},{title:'Fit the pan',parts:['Pan']}]}]};
+  const r=viewer.applyAssemblies(m,asm);
+  assert.deepEqual(r.content.follow_units.map(u=>[u.title,u.step_ids]),[['Shape the block',['1']],['Cut the bores',['2','3']],['Fit the pan',['4']]]);
+});
