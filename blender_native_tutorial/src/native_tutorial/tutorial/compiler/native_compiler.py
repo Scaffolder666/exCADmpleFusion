@@ -824,6 +824,7 @@ def _object_transform(obj,step):
         r=bpy.ops.object.transform_apply(location=a['location'],rotation=a['rotation'],scale=a['scale'])
         if 'FINISHED' not in r:raise RuntimeError('Apply failed')
         return obj,_held(obj,step)
+    if a.get('moves'):return _object_moves(obj,step)
     kind=a['transform'];start=obj.matrix_world.copy();frames=[];orient=a.get('orient','GLOBAL')
     for i in range(OBJECT_SAMPLES):
         f=i/(OBJECT_SAMPLES-1)
@@ -837,6 +838,24 @@ def _object_transform(obj,step):
         frame=_capture(obj,None);frame['selected_faces']=[];frame['selected_edges']=[]
         frames.append(frame)
     return obj,_held(obj,step,frames)
+
+
+def _object_moves(obj,step):
+    """Several moves of one kind in a row, as one step (S X, S Y, S Z; user
+    decision 2026-12-23): each runs with Blender's own operator in turn, its
+    frames follow the last one's, and "stages" keeps where the part is after
+    each, so the player ticks the learner's moves one by one."""
+    frames,stages=[],[]
+    for m in step['args']['moves']:
+        one=dict(step,args={**step['args'],**m,'moves':None})
+        _,held=_object_transform(obj,one)
+        frames+=held.get('frames') or []
+        me,done=_evaluated_mesh(obj);w=obj.matrix_world;pts=[w@v.co for v in me.vertices];done()
+        stages.append({'id':step['object'],'part':step.get('part',''),'count':len(pts),
+                       'lo':[round(min(p[i] for p in pts),5) for i in range(3)],
+                       'hi':[round(max(p[i] for p in pts),5) for i in range(3)]})
+    out=_held(obj,step,frames);out['stages']=stages
+    return obj,out
 
 
 IMAGE_MAX=640

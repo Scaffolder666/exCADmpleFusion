@@ -573,6 +573,9 @@ class RecordedLessonTests(unittest.TestCase):
         self.assertEqual([x['id'] for x in out['steps']], ['b:add', 'b:2', 'a:add', 'a:2'])
         self.assertEqual(out['title'], 'Duck')
         self.assertEqual([x['title'] for x in out['decisions'][0]['sections']], ['Round the base', 'Place the lid'])
+        d = out['decisions'][0]                                       # renamed and described in the Studio
+        self.assertEqual(d['title'], 'Body')
+        self.assertTrue(d['reasoning'].startswith('The shell.') and 'The shell.' in d['script'][0]['speech'])
         self.assertEqual((out['steps'][3]['title'], out['steps'][3]['how']), ('Slide the lid back', 'Press G, then Y.'))
         self.assertEqual(out['steps'][1]['why'], 'Soft edges print cleaner.')
         self.assertEqual(lesson['steps'][0]['id'], 'a:add')          # the input is not changed
@@ -679,6 +682,57 @@ class RecordedLessonTests(unittest.TestCase):
         schema.validate_spec({'format': schema.FORMAT, 'base': {'kind': 'empty'}, 'steps': [
             {'id': 'a', 'operator': 'object.primitive_add', 'mode': 'OBJECT', 'select': 'none', 'object': 'p1',
              'args': {'kind': 'cube', 'params': {}, 'location': [0, 0, 0], 'rotation': [0, 0, 0]}}]})
+
+
+class MergedMoveTests(unittest.TestCase):
+    """S X, S Y, S Z on one part are one step (user decision 2026-12-23): in the
+    Studio, in the Blender lesson and in the player, each move still ticked."""
+    def _rec(self, op, value, ob='Bolt', **props):
+        return {'op': op, 'mode': 'OBJECT', 'object': ob, 'props': {'value': value, **props}}
+
+    def test_merge_rule(self):
+        steps = [dict(r, seq=k) for k, r in enumerate([
+            {'op': 'mesh.primitive_cube_add', 'mode': 'OBJECT', 'object': 'Bolt', 'props': {}},
+            self._rec('transform.resize', [2, 1, 1]), self._rec('transform.resize', [1, 3, 1]),
+            self._rec('transform.resize', [1, 1, 4]),
+            self._rec('transform.rotate', 0.5, orient_axis='X'), self._rec('transform.rotate', 0.25, orient_axis='Y'),
+            self._rec('transform.translate', [1, 0, 0]), self._rec('transform.translate', [0, 2, 0], ob='Nut'),
+            self._rec('transform.translate', [0, 0, 3], ob='Nut')])]
+        out = RL.merge_moves(steps)
+        self.assertEqual([s['op'] for s in out], ['mesh.primitive_cube_add', 'transform.resize', 'transform.rotate',
+                                                  'transform.rotate', 'transform.translate', 'transform.translate'])
+        size = out[1]
+        self.assertEqual(size['props']['value'], [2, 3, 4])        # scales multiply
+        self.assertEqual((size['seq'], size['seqs'], len(size['moves'])), (1, [1, 2, 3], 3))
+        self.assertEqual(out[5]['props']['value'], [0, 2, 3])     # moves add; another part never joins
+        self.assertNotIn('moves', out[2])                          # turns about different axes stay apart
+
+    def test_lesson_step_and_player_actions(self):
+        from native_tutorial.tutorial.modules.modeling_action.actions import object_actions
+        rec = {'steps': [{'op': 'mesh.primitive_cube_add', 'mode': 'OBJECT', 'object': 'Bolt', 'props': {}},
+                         self._rec('transform.resize', [2, 1, 1]), self._rec('transform.resize', [1, 3, 1])]}
+        parts, _, _ = RL.convert(rec)
+        step = parts['Bolt'][1]
+        self.assertEqual(step['args']['moves'], [{'transform': 'resize', 'value': [2, 1, 1], 'orient_axis': 'Z'},
+                                                 {'transform': 'resize', 'value': [1, 3, 1], 'orient_axis': 'Z'}])
+        place = lambda hi: {'id': step['object'], 'part': 'Bolt', 'count': 8, 'lo': [0, 0, 0], 'hi': hi}
+        compiled = dict(step, placements=[place([2, 3, 1])], stages=[place([2, 1, 1]), place([2, 3, 1])])
+        acts = object_actions(compiled)
+        self.assertEqual([a['key'] for a in acts], ['obj_resize', 'obj_resize:2'])
+        self.assertIn('X 2', acts[0]['label']);self.assertIn('Y 3', acts[1]['label'])
+        # the first move stays ticked after the second one: either place counts
+        self.assertEqual(acts[0]['check']['places'], compiled['stages'])
+        self.assertEqual(acts[1]['check']['places'], compiled['stages'][1:])
+
+    def test_schema_accepts_moves_only_of_the_same_kind(self):
+        base = {'id': 'p1:2', 'operator': 'object.transform', 'mode': 'OBJECT', 'object': 'p1', 'select': 'none',
+                'args': {'transform': 'resize', 'value': [2, 3, 1], 'orient_axis': 'Z', 'location': [0, 0, 0],
+                         'moves': [{'transform': 'resize', 'value': [2, 1, 1], 'orient_axis': 'Z'},
+                                   {'transform': 'resize', 'value': [1, 3, 1], 'orient_axis': 'Z'}]}}
+        schema._validate_object_step(base, 'p1:2')
+        bad = json.loads(json.dumps(base));bad['args']['moves'][1]['transform'] = 'translate'
+        with self.assertRaises(ValueError):
+            schema._validate_object_step(bad, 'p1:2')
 
 
 class TeacherReferenceTests(unittest.TestCase):

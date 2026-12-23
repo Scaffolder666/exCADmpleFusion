@@ -187,6 +187,17 @@ def object_actions(step,mm=None):
                         'you':'Open the panel at the bottom left and set '+text.replace('  ·  ',', '),
                         'check':at})
         return out
+    if op=='object.transform' and a.get('moves') and step.get('stages'):
+        # S X, S Y, S Z as one step (user decision 2026-12-23): one action per move, ticked
+        # once the part is where that move, or a later one, puts it
+        st=step['stages'];out=[]
+        for k,m in enumerate(a['moves']):
+            one=object_actions(dict(step,args={**a,**m,'moves':None},stages=None),mm)
+            if not one:return []
+            x=dict(one[0],key=one[0]['key']+('' if k==0 else f':{k+1}'),check={'type':'obj_at','place':st[k],'places':st[k:]})
+            if k:x['say']='Then '+x['say'][0].lower()+x['say'][1:]
+            out.append(x)
+        return out
     if op=='object.transform':
         key,name,verb={'translate':('G','Move','move'),'rotate':('R','Rotate','turn'),
                        'resize':('S','Scale','scale')}[a['transform']]

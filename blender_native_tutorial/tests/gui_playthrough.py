@@ -252,7 +252,8 @@ def do_obj(nt, step, need):
     elif need == 'part_place' and op == 'object.primitive_add':
         pass                            # set in the same Add above
     elif need.startswith('obj_'):       # G / R / S, typed value, Enter
-        kind = need[4:]
+        kind, _, nth = need[4:].partition(':')      # obj_resize:2: the second of S X, S Y, S Z in one step
+        if a.get('moves'):a = {**a, **a['moves'][int(nth or 1) - 1]}
         o = a.get('orient', 'GLOBAL')     # G Z Z: the part's own axis
         if kind == 'rotate':    # typed in the viewport, R Y 60 turns +60: the view's operator stores -value
             bpy.ops.transform.rotate(value=-a['value'], orient_axis=a['orient_axis'], orient_type=o)
@@ -368,7 +369,8 @@ def build_object_step(nt, step):
     if step['operator'] in ('object.part_add', 'object.primitive_add'):
         for need in ('add', 'part_place'):do_obj(nt, step, need)
     elif step['operator'] == 'object.transform':
-        do_obj(nt, step, 'obj_'+step['args']['transform'])
+        for k in range(len(step['args'].get('moves') or [0])):       # each move in turn, as the learner types them
+            do_obj(nt, step, 'obj_'+step['args']['transform']+(':%d' % (k + 1) if k else ''))
     elif step['operator'] == 'object.transform_apply':
         do_obj(nt, step, 'apply')
     elif step['operator'] == 'object.place':
@@ -485,7 +487,7 @@ def step():
             need = next((it['key'] for it in turn.get('checklist') or () if not it['done']), turn['needs'][0])
             if turn['ok_at']:
                 acts['done'].update(turn['needs']);return .3
-            if step.get('mode') in WHOLE_PART and acts.get('did_need') != need and need in OBJ_DOABLE:
+            if step.get('mode') in WHOLE_PART and acts.get('did_need') != need and need.partition(':')[0] in OBJ_DOABLE:
                 acts['did'] = time.monotonic();acts['did_need'] = need
                 with bpy.context.temp_override(window=win, area=area, region=region):do_obj(nt, step, need)
                 return .3

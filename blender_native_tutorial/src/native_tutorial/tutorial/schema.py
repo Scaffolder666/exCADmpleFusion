@@ -147,7 +147,7 @@ OBJECT_OPS={'object.part_add':{'kind','size','location'},
             # Add a mesh shape (Shift+A) with its panel settings; Move, Rotate or
             # Scale the whole part with typed values; Apply its scale (Ctrl+A).
             'object.primitive_add':{'kind','params','location','rotation'},
-            'object.transform':{'transform','value','orient_axis','location','orient'},
+            'object.transform':{'transform','value','orient_axis','location','orient','moves'},
             'object.transform_apply':{'scale','rotation','location'},
             # Modifiers (2026-12-18): Properties ▸ Modifiers ▸ Add Modifier, its
             # settings typed in the panel, and Apply when the author applied it.
@@ -225,7 +225,7 @@ def _validate_curve(op,args,ident):
     if not ok():raise ValueError(f'Invalid curve step {ident}')
 
 
-OBJECT_OPTIONAL={'object.transform':{'orient'}}     # G Z Z: the part's own axis
+OBJECT_OPTIONAL={'object.transform':{'orient','moves'}}     # G Z Z: the part's own axis; S X, S Y, S Z in one step
 
 
 def _validate_object_step(step,ident):
@@ -266,6 +266,13 @@ def _validate_object_step(step,ident):
         value=args['value']
         if not (_vector3(value) if args['transform']!='rotate' else _finite(value) and abs(value)<=100):
             raise ValueError(f'Invalid transform value in step {ident}')
+        moves=args.get('moves')
+        if moves is not None:       # several moves of this kind in a row (user decision 2026-12-23)
+            if not isinstance(moves,list) or not 2<=len(moves)<=12:raise ValueError(f'Invalid moves in step {ident}')
+            for m in moves:
+                if not isinstance(m,dict) or set(m)-{'transform','value','orient_axis','orient'} or m.get('transform')!=args['transform']:
+                    raise ValueError(f'Invalid moves in step {ident}')
+                _validate_object_step({**step,'args':{**args,**m,'moves':None}},ident)
     if op=='object.transform_apply' and any(type(args[k]) is not bool for k in ('scale','rotation','location')):
         raise ValueError(f'Invalid apply in step {ident}')
     if op=='object.duplicate_linked' and (not isinstance(args['source'],str) or not args['source']):

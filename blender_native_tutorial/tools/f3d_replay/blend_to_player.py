@@ -16,6 +16,8 @@ from pathlib import Path
 
 import bpy
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))      # recording_to_lesson.merge_moves
+
 
 PLAYER_FORMAT = "excample.viewer.v1"
 MAX_STEPS = 20000         # a sanity bound only (a 25-part robot has about 3,000); the real limit is the snapshot size below
@@ -393,8 +395,10 @@ def _recorded_by_object(data, mesh_objects):
     def owner(name, hops=0):
         return owner(into[name], hops + 1) if name in into and hops < 50 else name
     out = {}
-    for seq, step in enumerate((data or {}).get("steps", [])):
-        step = dict(step, seq=seq)      # the recorded action's number: the Blender lesson's steps carry it too
+    # the recorded action's number: the Blender lesson's steps carry it too; S X, S Y, S Z on one
+    # part are one step, the same way the Blender lesson merges them (merge_moves)
+    from recording_to_lesson import merge_moves
+    for step in merge_moves([dict(step, seq=seq) for seq, step in enumerate((data or {}).get("steps", []))]):
         obj = names.get(owner(step.get("object")))
         if obj is None:
             continue
@@ -696,7 +700,7 @@ def _spin_text(props, mm, select):
             f"press {numpad} for the {view} view (Spin uses the view direction). "
             "It turns around the 3D cursor" + (", which sits at the world origin (Shift+S ▸ Cursor to World Origin "
                                                "if you moved it)" if at_origin else "") +
-            f". Press F3, type “spin” and press Enter. In the Adjust Last Operation panel (bottom left) set Steps {steps}, "
+            f". Press F3, type “spin”, Enter. In the Adjust Last Operation panel (bottom left) set Steps {steps}, "
             f"Angle {angle}°")
     if not at_origin:
         text += ", Center " + ", ".join(_length(c, mm) for c in center)
@@ -712,13 +716,13 @@ def _selection_text(step):
     before = step.get("before") or {}
     if "points" in before:              # a curve: control points, not vertices or faces
         if step.get("reselected") is False and step.get("follows_edit"):
-            return "Keep the selection from the last step."
+            return ""      # the selection stays as it was: nothing to say
         return _point_text(before)
     picked = _picks_text(step) if step.get("mode") == "EDIT" else ""
     if picked:
         return picked
     if step.get("reselected") is False and step.get("follows_edit"):
-        return "Keep the selection from the last step."
+        return ""
     mode = (step.get("select_mode") or ["VERT"])[0]
     if before.get("all"):
         return "Select all (A)."
@@ -750,12 +754,12 @@ def _move_text(props, mm, along_normal=False):
     value = props.get("value") or [0, 0, 0]
     if along_normal or props.get("orient_type") == "NORMAL":
         d = value[2] if len(value) > 2 else 0
-        return f"type {_length(d, mm)} and press Enter ({'outward' if d >= 0 else 'inward'})"
+        return f"type {_length(d, mm)}, Enter ({'outward' if d >= 0 else 'inward'})"
     moved = [(axis, v) for axis, v in zip("XYZ", value) if abs(v) > 1e-7]
     if len(moved) == 1:
-        return f"press {_axis(moved[0][0], props)}, type {_length(moved[0][1], mm)} and press Enter"
+        return f"then {_axis(moved[0][0], props)}, type {_length(moved[0][1], mm)}, Enter"
     if not moved:
-        return "press Enter without moving"
+        return "then Enter without moving"
     return "move it by " + ", ".join(f"{a} {_length(v, mm)}" for a, v in moved) + " (type each axis: X, value, Tab)"
 
 
@@ -807,6 +811,11 @@ def _naming_text(step, obj):
 
 def _teach(step, mm):
     """(title, how, tool) for one recorded step, in the words a beginner follows."""
+    if step.get("moves"):       # S X, S Y, S Z as one step (merge_moves): one sentence each, in order
+        parts = [_teach(dict(step, props=dict(step.get("props") or {}, **m), moves=None), mm) for m in step["moves"]]
+        hows = [h.strip() for _, h, _ in parts]
+        later = ["Then " + (h[len("Press "):] if h.startswith("Press ") else h[0].lower() + h[1:]) for h in hows[1:]]
+        return parts[0][0], " ".join([hows[0]] + later), parts[0][2]
     op, label, props = step.get("op", ""), step.get("label") or step.get("op"), step.get("props") or {}
     group, _, name = op.partition(".")
     select = _selection_text(step) if step.get("mode") == "EDIT" else ""
@@ -845,19 +854,19 @@ def _teach(step, mm):
         return ("Extrude", f"{select} Press E, {_move_text(move, mm)}.", "Extrude (E)")
     if op == "mesh.extrude_region_shrink_fatten":
         d = _macro(step, "transform.shrink_fatten").get("value", 0)
-        return ("Extrude along normals", f"{select} Press Alt+E ▸ Extrude Faces Along Normals, type {_length(d, mm)} and press Enter.",
+        return ("Extrude along normals", f"{select} Press Alt+E ▸ Extrude Faces Along Normals, type {_length(d, mm)}, Enter.",
                 "Extrude along normals")
     if op == "mesh.inset":
         extra = f", then press Ctrl and type depth {_length(props['depth'], mm)}" if props.get("depth") else ""
         each = " and press I again so each face gets its own inset" if props.get("use_individual") else ""
-        return ("Inset", f"{select} Press I{each}, type {_length(props.get('thickness', 0), mm)}{extra} and press Enter.",
+        return ("Inset", f"{select} Press I{each}, type {_length(props.get('thickness', 0), mm)}{extra}, Enter.",
                 "Inset (I)")
     if op == "mesh.bevel":
         vertices = props.get("affect") == "VERTICES"
         segments = props.get("segments")
         return ("Bevel", f"{select} Press {'Ctrl+Shift+B' if vertices else 'Ctrl+B'}, type "
                 f"{_length(props.get('offset', 0), mm)}" + (f", scroll the wheel to {segments} segments" if segments else "")
-                + " and press Enter.", "Bevel (Ctrl+B)")
+                + ", Enter.", "Bevel (Ctrl+B)")
     if op == "mesh.loopcut_slide":
         cuts = _macro(step, "mesh.loopcut").get("number_cuts", 1)
         slide = _macro(step, "transform.edge_slide").get("value", 0)
@@ -872,20 +881,20 @@ def _teach(step, mm):
         if step.get("mode") == "EDIT" and points is not None:
             what = "the point" if len(points) == 1 else "the points"
         if op == "transform.translate":
-            return ("Move", f"{select} Press G to move {what}, {_move_text(props, mm)}.", "Move (G)")
+            return ("Move", f"{select} Press G, {_move_text(props, mm)}.", "Move (G)")
         if op == "transform.shrink_fatten":
-            return ("Shrink/Fatten", f"{select} Press Alt+S, type {_length(props.get('value', 0), mm)} and press Enter.", "Shrink/Fatten")
+            return ("Shrink/Fatten", f"{select} Press Alt+S, type {_length(props.get('value', 0), mm)}, Enter.", "Shrink/Fatten")
         if op == "transform.resize":
             value = props.get("value") or [1, 1, 1]
             if max(value) - min(value) < 1e-6:
-                return ("Scale", f"{select} Press S to scale {what}, type {_number(value[0])} and press Enter.", "Scale (S)")
+                return ("Scale", f"{select} Press S, type {_number(value[0])}, Enter.", "Scale (S)")
             axes = [(a, v) for a, v in zip("XYZ", value) if abs(v - 1) > 1e-6]
             return ("Scale", f"{select} Press S, then " + "; ".join(f"{_axis(a, props)}, type {_number(v)}" for a, v in axes) +
-                    ", and press Enter.", "Scale (S)")
+                    ", Enter.", "Scale (S)")
         import math as _m
         axis = props.get("orient_axis", "Z")
-        return ("Rotate", f"{select} Press R, then {_axis(axis, props)}, type {_number(round(_m.degrees(props.get('value', 0)), 3))} "
-                "and press Enter.", "Rotate (R)")
+        return ("Rotate", f"{select} Press R, then {_axis(axis, props)}, type {_number(round(_m.degrees(props.get('value', 0)), 3))}, "
+                "Enter.", "Rotate (R)")
     if op in ("mesh.duplicate_move", "object.duplicate_move", "object.duplicate_move_linked"):
         key = "Alt+D" if op.endswith("linked") else "Shift+D"
         source = f"Select {step['source']}. " if step.get("source") and step.get("mode") != "EDIT" else ""
@@ -926,7 +935,7 @@ def _teach(step, mm):
         "curve.handle_type_set": ("Handle type", lambda: f"{select} Press V ▸ " +
                                   str(props.get("type", "AUTOMATIC")).replace("_", " ").title() + "."),
         "curve.switch_direction": ("Switch direction", lambda: f"{select} Segments ▸ Switch Direction."),
-        "transform.tilt": ("Tilt", lambda: f"{select} Press Ctrl+T, type {_number(round(__import__('math').degrees(props.get('value', 0)), 2))} and press Enter."),
+        "transform.tilt": ("Tilt", lambda: f"{select} Press Ctrl+T, type {_number(round(__import__('math').degrees(props.get('value', 0)), 2))}, Enter."),
         "object.join": ("Join", lambda: (f"Select {', '.join(step['joined'])}, then Shift+click {step['object']} last "
                                          f"so it is the active one, and press Ctrl+J: they become one object, "
                                          f"{step['object']}." if step.get("joined") else
@@ -1205,7 +1214,7 @@ def export_player(destination):
             frames[step_id] = mesh
             operations.append({"id": step_id, "operator": tool,
                                "args": {"object": obj.name, "recorded": {k: step.get(k) for k in
-                                                                       ("op", "props", "macros", "mode", "before", "seq")
+                                                                       ("op", "props", "macros", "mode", "before", "seq", "moves", "seqs")
                                                                        if step.get(k) is not None},
                                         "settings": {}, "changed": []},
                                "source_name": obj.name, "duration": 3, "execution_status": "recorded"})
@@ -1278,20 +1287,17 @@ def export_player(destination):
                 if advanced:
                     set_text += " Under Advanced: " + ", ".join(f"{name} {value}" for name, value in advanced) + "."
                 changed = changed + advanced
-                how = (f"Select {obj.name}. In Properties ▸ Modifiers (wrench), {_menu_path(modifier)}. {set_text} "
-                       f"Result: {_size_text(mesh, mm)}.")
+                how = f"Select {obj.name}. In Properties ▸ Modifiers (wrench), {_menu_path(modifier)}. {set_text}"
                 cutter = getattr(modifier, "object", None) if modifier.type == "BOOLEAN" else None
                 if cutter is not None and (cutter.hide_get() or cutter.hide_render):
-                    how = how[:how.rindex(" Result:")] + (f" Then select {cutter.name} and press H to hide it, "
-                                                          "so you see the cut.") + how[how.rindex(" Result:"):]
+                    how += f" Then hide {cutter.name} (select it, H) to see the cut."
                 copied = inherited.get(modifier.name)
                 if copied is not None and copied.type == modifier.type:
                     theirs = _changed(copied, mm) + _changed(copied, mm, True)
                     new = [(name, value) for name, value in changed if (name, value) not in theirs]
                     label = f"Adjust the copied {MODIFIER_LABELS.get(modifier.type, modifier.type.title()).split(' ')[0]}"
                     how = (f"Select {obj.name}. In Properties ▸ Modifiers (wrench), the {modifier.name} modifier came "
-                           f"with the copy of {source.name}: set " + ", ".join(f"{n} {v}" for n, v in new) +
-                           f". Result: {_size_text(mesh, mm)}.")
+                           f"with the copy of {source.name}: set " + ", ".join(f"{n} {v}" for n, v in new) + ".")
                 if modifier.type == "NODES" and str(settings.get("node_group", "")).startswith(SMOOTH_GROUPS):
                     label = "Smooth shading by angle"
                     how = (f"Select {obj.name}. Object menu ▸ Shade Auto Smooth: faces meeting at a small angle look smooth, "

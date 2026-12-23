@@ -2670,7 +2670,8 @@ def _object_check(spec):
     if spec['type']=='obj_linked':       # Alt+D: a linked copy of the part to copy
         return src is not None and active.data==src.data and active.data.users>=spec['users']
     if spec['type']=='obj_at':           # this part where it goes (typed Location / Rotation / Size)
-        return _same_place(item,spec['place'])
+        # one of several moves in a row (S X, S Y, S Z): done once the part is where it, or a later one, puts it
+        return any(_same_place(item,p) for p in spec.get('places') or [spec['place']])
     if spec['type']=='mod_on':           # a modifier on this part with the taught settings
         return _same_place(item,spec['place']) and any(_modifier_matches(m,spec) for m in active.modifiers)
     if spec['type']=='mod_applied':      # applied: the modifier is gone, its result is the mesh

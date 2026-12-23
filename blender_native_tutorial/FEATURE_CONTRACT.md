@@ -1849,3 +1849,29 @@ Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=t
 Desktop checks performed / remaining: local service with the installed player: V8 3 steps 19 s on first request, then 10 steps 22 s and 40 steps 89 s with Blender kept open; full robot 10 steps 83 s (opening the lesson), then 40 steps 130 s (about 3.3 s a step, against about 3 s a step of Studio playback). Robot screens at steps 190 and 209 show the whole model from the same view. Not yet run on Cloud Run.
 
 Known limitations or unintended effects: editing a step's text changes the lesson, so the next request opens it again (about 50 s for the robot); on the robot the capture is slightly slower than playback, so a long uninterrupted play can catch up with it.
+
+## Change report: Authoring logic — merged moves, plainer step text, touching parts, author titles (2026-12-23)
+
+Request (user): "我现在想要专门整一下authoring interface里面处理信息的逻辑", then "都改" for the four points offered; of the choices asked, "两边都合并（推荐）" (merge repeated small moves in the Studio and in the Blender player) and, for author edits, "改名字和说明" only (rename chapters and sections, edit their descriptions; no merging, splitting or moving).
+
+Target feature IDs: the recorded-.blend authoring path (`tools/f3d_replay/blend_to_player.py`, `tools/f3d_replay/recording_to_lesson.py`), the Studio page on `history-based-studio` (`partsSummary`, `api/assemble.js`, Notes editing), and in the player only Object Mode transform steps (`native_compiler.py`, `modules/modeling_action/actions.py`, `runtime/blender_adapter.py`, `schema.py`).
+
+Protected neighboring features: STEP generation and its prompt (`puree_ui/extension/step_worker.py`) are unchanged, so `GenerationPromptTests` needed no change; learner autonomy is unchanged (a merged step still waits for the learner to make each move); every other step kind plays as before; the AI's role stays grouping and naming.
+
+Files changed and why:
+- `recording_to_lesson.py`: `merge_moves` joins back-to-back Object Mode moves, scales or turns of one part with the same orientation (and the same axis, for turns) into one step listing each move (`args.moves`); `convert` uses it.
+- `blend_to_player.py`: uses the same merge, so the Studio and the player agree; a merged step reads "Press S, type 0.12, Enter. Then S, then Z, type 15, Enter."; keystroke text is shorter ("Press G, then X, type 300 mm, Enter."); "Keep the selection from the last step." is no longer written; a modifier step no longer ends with "Result: W × D × H mm", and a hidden Boolean cutter reads "Then hide X (select it, H) to see the cut."
+- `native_compiler.py`: a merged step runs each move in turn and keeps the part's placement after each (`stages`).
+- `actions.py`: a merged step has one sub-action per move (`obj_resize`, `obj_resize:2`, …), each checked against its stage or a later one (checks are live, so a later move does not untick an earlier one).
+- `blender_adapter.py`: `obj_at` accepts a list of places.
+- `schema.py`: `object.transform` accepts `moves` (2–12 moves of one kind, each validated as its own step).
+- Studio (`history-based-studio`): the parts summary sent to the grouping AI lists, for each part, the parts it touches (boxes meet or overlap within 1% of the model); the prompt says to use it. The Source Timeline lists every command of a merged step. Chapter and section titles stop at 40 characters and descriptions at 140 while typing (what the Blender lesson keeps); renaming a section refreshes the hierarchy.
+- `tests/test_course.py`: `MergedMoveTests` (merge rule, lesson step and player sub-actions, schema); the export test asserts the chapter title and description. `tests/gui_playthrough.py` performs each move of a merged step.
+
+Behavior changes approved by user: repeated small moves appear as one step with one tick per move in Studio and player; plainer, shorter step text; grouping sees which parts touch; author renames and descriptions reach the Blender lesson.
+
+Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py`: 363 passed, 9 skipped; Studio `node --test` assemble (7, incl. the new touch test)/plan/translate: 0 failures. V8 export: 318 steps, 60 merged, all 48 parts taught, final shapes exact. Robot Studio package: 2651 → about 1609 steps. Grouping with and without the touch list (gemini, 3 runs each): touching pairs kept in one group V8 23/23/30% → 32/30/23%, robot 63/58/58% → 65/61/60% — a small, noisy gain.
+
+Desktop checks performed / remaining: full GUI walkthrough of the merged V8 lesson under Xvfb (installed player, `rec-v8merge`): merged steps 4 (scale, then scale Z) and 7 (move X, Y, Z) were each performed move by move and passed; the run was still in progress (step 44 of 318) when this report was written. Not yet watched on a real desktop.
+
+Known limitations or unintended effects: only moves with no other action between them are merged; a learner who makes the moves in another order is not counted until the part reaches a recorded stage.

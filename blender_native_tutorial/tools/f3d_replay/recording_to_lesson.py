@@ -337,6 +337,43 @@ def _primitive(rec, ob_id, part, obj_loc):
             "title": "Add %s %s (Shift+A) for the %s" % (_a(name), name, part)}
 
 
+MOVES = ("transform.translate", "transform.resize", "transform.rotate")
+
+
+def _joins(a, b):
+    """b repeats a's Object Mode move on the same part: S X then S Y, G Y then G Z."""
+    pa, pb = a.get("props") or {}, b.get("props") or {}
+    return (a.get("object") == b.get("object") and a.get("mode") == b.get("mode") == "OBJECT"
+            and a.get("op") == b.get("op") in MOVES and not a.get("macros") and not b.get("macros")
+            and "value" in pa and "value" in pb and pa.get("orient_type") == pb.get("orient_type")
+            and (a["op"] != "transform.rotate" or pa.get("orient_axis", "Z") == pb.get("orient_axis", "Z")))
+
+
+def merge_moves(steps):
+    """Consecutive Object Mode moves of one kind on one part as one step (user
+    decision 2026-12-23): its "moves" are the recorded ones in order, its value
+    their sum (move, turn) or product (scale), "before" the first one's and
+    everything else the last one's. Steps keep their recorded "seq": a merged
+    step has its first move's, and "seqs" lists them all."""
+    out = []
+    for st in steps:
+        if out and _joins(out[-1], st):
+            a = out[-1]
+            moves = (a.get("moves") or [a["props"]]) + [st["props"]]
+            va, vb = a["props"]["value"], st["props"]["value"]
+            if st["op"] == "transform.resize":
+                value = [x * y for x, y in zip(va, vb)]
+            elif st["op"] == "transform.rotate":
+                value = va + vb
+            else:
+                value = [x + y for x, y in zip(va, vb)]
+            out[-1] = dict(st, props=dict(st["props"], value=value), moves=moves, before=a.get("before"),
+                           seq=a.get("seq"), seqs=(a.get("seqs") or [a.get("seq")]) + [st.get("seq")])
+        else:
+            out.append(st)
+    return out
+
+
 def _object_transform(rec, base):
     op, props = rec["op"], rec.get("props") or {}
     local = props.get("orient_type") == "LOCAL"      # G Z Z: along the part's own axis
@@ -351,6 +388,9 @@ def _object_transform(rec, base):
     args = {"transform": kind, "value": v, "orient_axis": axis, "location": [0.0, 0.0, 0.0]}
     if local:
         args["orient"] = "LOCAL"
+    if rec.get("moves"):        # several moves of one kind, one after another (merge_moves)
+        args["moves"] = [{"transform": kind, "value": _r(m.get("value")), "orient_axis": m.get("orient_axis", axis),
+                          **({"orient": "LOCAL"} if local else {})} for m in rec["moves"]]
     return {**base, "operator": "object.transform", "args": args,
             "select": "none", "mode": "OBJECT", "title": t}
 
@@ -456,8 +496,8 @@ def convert(data, give=(), start=()):
     """(steps, report): lesson steps for every part, in the order the author
     built them; parts with a tool the player cannot replay are listed in report."""
     by_part = {}
-    for seq, rec in enumerate(data.get("steps", [])):
-        by_part.setdefault(rec.get("object"), []).append(dict(rec, seq=seq))
+    for rec in merge_moves([dict(rec, seq=seq) for seq, rec in enumerate(data.get("steps", []))]):
+        by_part.setdefault(rec.get("object"), []).append(rec)
     out, report, part_mods = {}, {}, {}
     # every recorded object's id, taught or given, so a modifier can name another part
     ids = {name: part_id(list(by_part), name) for name in by_part}
