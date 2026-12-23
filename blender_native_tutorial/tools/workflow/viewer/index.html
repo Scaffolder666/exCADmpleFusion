@@ -439,29 +439,32 @@ function tweenMesh(i,t){const A=M.frames[M.operations[i].id],P=tweenPlan(i);
 const AID_COLOR=0x3fb950;let aidObj=null,aidFor=null;const aidCache={};
 function aidMat(){return new THREE.MeshBasicMaterial({color:AID_COLOR,depthTest:false,transparent:true,opacity:.95})}
 function arrow3(a,b,r){const d=new THREE.Vector3().subVectors(b,a),len=d.length();if(len<r*.01)return null;
-  const g=new THREE.Group(),head=Math.min(len*.45,r*.08),w=r*.014,dir=d.clone().normalize(),q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),dir);
+  const g=new THREE.Group(),head=Math.min(len*.45,r*.16),w=r*.028,dir=d.clone().normalize(),q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),dir);
   const shaft=new THREE.Mesh(new THREE.CylinderGeometry(w,w,len-head,12),aidMat());shaft.position.copy(a).addScaledVector(dir,(len-head)/2);shaft.quaternion.copy(q);
   const cone=new THREE.Mesh(new THREE.ConeGeometry(w*3,head,16),aidMat());cone.position.copy(b).addScaledVector(dir,-head/2);cone.quaternion.copy(q);
   g.add(shaft,cone);return g}
-function buildAid(i){const P=tweenPlan(i),A=M.frames[M.operations[i].id],{r}=bounds(M);if(!P||P.kind==='grow')return null;
+function buildAid(i){const P=tweenPlan(i),A=M.frames[M.operations[i].id],R=bounds(M).r;if(!P||P.kind==='grow')return null;
+  const part=new THREE.Box3();for(let k=0;k<A.v.length/3;k++)part.expandByPoint(new THREE.Vector3(A.v[3*k],A.v[3*k+1],A.v[3*k+2]));
+  const r=Math.min(R*.25,Math.max(R*.04,part.getSize(new THREE.Vector3()).length()*.6));   // arrows sized by the part, so a small part is not buried
   const V=(arr,k)=>new THREE.Vector3(arr[3*k],arr[3*k+1],arr[3*k+2]),g=new THREE.Group();
   if(P.kind==='turn'){const c=new THREE.Vector3();for(const k of P.moved)c.add(V(P.from,k));c.multiplyScalar(1/P.moved.length);
-    let rad=0;for(const k of P.moved){const v=V(P.from,k);rad=Math.max(rad,Math.hypot(v.getComponent(P.u)-P.px,v.getComponent(P.w)-P.py))}rad=Math.max(rad*1.3,r*.16);const span=Math.sign(P.a)*Math.max(Math.abs(P.a),1.7);   // shows which way it turns, not how far
+    let rad=0;for(const k of P.moved){const v=V(P.from,k);rad=Math.max(rad,Math.hypot(v.getComponent(P.u)-P.px,v.getComponent(P.w)-P.py))}rad=Math.max(rad*1.3,r*.3);const span=Math.sign(P.a)*Math.max(Math.abs(P.a),1.7);   // shows which way it turns, not how far
     const pt=t=>{const v=new THREE.Vector3();const a0=Math.atan2(c.getComponent(P.w)-P.py,c.getComponent(P.u)-P.px)-span/2,a=a0+span*t;
       v.setComponent(P.u,P.px+rad*Math.cos(a));v.setComponent(P.w,P.py+rad*Math.sin(a));v.setComponent(P.ax,c.getComponent(P.ax));return v};
     const pts=[];for(let k=0;k<=32;k++)pts.push(pt(k/32*.86));
-    g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),48,r*.014,8,false),aidMat()));
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),48,r*.028,8,false),aidMat()));
     const h=arrow3(pt(.8),pt(1),r);if(h)g.add(h.children[1]);return g}
   // the vertices that changed, before and after
-  const moved=[];for(let k=0;k<A.v.length/3;k++)if(V(P.from,k).distanceTo(V(A.v,k))>r*1e-4)moved.push(k);if(!moved.length)return null;
+  const moved=[];for(let k=0;k<A.v.length/3;k++)if(V(P.from,k).distanceTo(V(A.v,k))>R*1e-5)moved.push(k);if(!moved.length)return null;
   const box=(arr)=>{const b=new THREE.Box3();for(const k of moved)b.expandByPoint(V(arr,k));return b};
   const b0=box(P.from),b1=box(A.v),c0=b0.getCenter(new THREE.Vector3()),c1=b1.getCenter(new THREE.Vector3()),s0=b0.getSize(new THREE.Vector3()),s1=b1.getSize(new THREE.Vector3());
   const op=M.operations[i].args?.recorded?.op||'';
-  if(/resize/.test(op)){for(let ax=0;ax<3;ax++){const d=s1.getComponent(ax)-s0.getComponent(ax);if(Math.abs(d)<Math.max(r*.004,s0.getComponent(ax)*.02))continue;
-      for(const sg of [1,-1]){const e=new THREE.Vector3().setComponent(ax,sg),out=c1.clone().addScaledVector(e,Math.max(s0.getComponent(ax),s1.getComponent(ax))/2+r*.03),L=Math.max(Math.abs(d)/2,r*.14);
+  if(/resize/.test(op)){for(let ax=0;ax<3;ax++){const d=s1.getComponent(ax)-s0.getComponent(ax);if(Math.abs(d)<Math.max(R*1e-4,s0.getComponent(ax)*.02))continue;
+      for(const sg of [1,-1]){const e=new THREE.Vector3().setComponent(ax,sg),out=c1.clone().addScaledVector(e,Math.max(s0.getComponent(ax),s1.getComponent(ax))/2+r*.06),L=Math.max(Math.abs(d)/2,r*.35);
         const a=d>0?out:out.clone().addScaledVector(e,L),b=d>0?out.clone().addScaledVector(e,L):out,h=arrow3(a,b,r);if(h)g.add(h)}}
     return g.children.length?g:null}
-  const h=arrow3(c0,c1,r);if(h)g.add(h);return g.children.length?g:null}
+  const d=c1.clone().sub(c0),len=d.length();if(len<R*1e-4)return null;   // a short move still gets an arrow long enough to read
+  const h=arrow3(c1.clone().addScaledVector(d.normalize(),-Math.max(len,r*.6)),c1,r);if(h)g.add(h);return g.children.length?g:null}
 function setAid(i){const want=M.provenance?.history_limit&&M.frames[M.operations[i]?.id]?.v?.length&&M.operations[i].args?.recorded?.op!=='start'?M.id+'|'+i:null;
   if(aidFor===want&&aidObj?.parent===S)return;if(aidObj)S.remove(aidObj);aidObj=null;aidFor=want;if(want==null)return;
   const k=want;if(!(k in aidCache))aidCache[k]=buildAid(i);aidObj=aidCache[k];if(aidObj){aidObj.renderOrder=999;aidObj.traverse(o=>o.renderOrder=999);S.add(aidObj)}}
