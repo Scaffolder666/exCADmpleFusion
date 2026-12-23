@@ -40,6 +40,7 @@ select.blue{appearance:none;padding-right:28px;background:var(--blue) url("data:
 #bbig{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.82);display:grid;place-items:center;padding:24px;cursor:zoom-out}#bbig img{max-width:100%;max-height:100%;border-radius:6px}
 #bwait{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#303030;color:#d8d8d8;font-size:14px;text-align:center;padding:0 24px}   /* in place of the picture until it is ready (user request 2026-12-23) */
 #bwait[hidden]{display:none}
+.strip{display:flex;align-items:center;gap:6px;overflow-x:auto;margin:6px 0 14px;padding-bottom:4px}.strip figure{margin:0;flex:0 0 118px}.strip img{width:118px;aspect-ratio:4/3;object-fit:cover;border-radius:6px;background:var(--sub);box-shadow:0 1px 3px rgba(0,0,0,.15)}.strip figcaption{font-size:11px;color:#556;text-align:center;margin-top:2px}.strip .arr{color:#8a93a6;font-size:18px;flex:none}.strip figure[data-go]{cursor:pointer}
 .vis.ba,.sbody .vis.ba{grid-template-columns:minmax(0,1fr)}.barow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}.barow figure{margin:0}.barow figcaption{font-size:12px;font-weight:600;color:#556;margin-top:4px;text-align:center;letter-spacing:.02em}.vis.ba .hints{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
 #trans .tl.log code{font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:#1d2433}
 #trans .tl.log small{color:#6b7280}
@@ -752,8 +753,14 @@ function stepBlock(i,s,printable){const o=M.operations[i],t=text(o),e=t._e,ed=ed
     else if(det)h+=`<div class="vis ba"><div class="barow"><figure><img class="main" alt="Before step ${i-s.start+1}" src="${beforeThumb(i)}"><figcaption>Before</figcaption></figure><figure><img class="main" alt="After step ${i-s.start+1}" src="${stepThumb(i,true)}"><figcaption>After</figcaption></figure></div><div class="hints">${detailTiles(i)}</div></div>`;
     else h+=`<div class="vis${det?' det':''}"><img class="main gif" alt="Step ${i-s.start+1} as it happens" data-gif="${i}" src="${stepThumb(i,true)}"><div class="hints">${det?detailTiles(i):verbose?hints:`<button class="showh" data-h="${i}">Show hints</button><div class="hwrap" hidden>${hints}</div>`}</div></div>`}
   return h+'</div></li>'}
+// A section of several recorded steps: the whole change at a glance, Before → after each step → After
+// (user request 2026-12-23: some changes take several commands, so show the ones in between too).
+function sectionStrip(s){if(!M.provenance?.history_limit||s.end<=s.start)return '';
+  const has=i=>M.frames[M.operations[i].id]?.v?.length,idx=[];for(let i=s.start;i<=s.end;i++)if(has(i))idx.push(i);if(idx.length<2)return '';
+  const fig=(src,cap,i)=>`<figure${i!=null?` data-go="${i}"`:''}><img alt="${esc(cap)}" src="${src}"><figcaption>${esc(cap)}</figcaption></figure>`;
+  return `<div class="strip">${fig(beforeThumb(idx[0]),'Before')}${idx.map((i,k)=>'<span class="arr">→</span>'+fig(stepThumb(i,true),k===idx.length-1?'After':'Step '+(i-s.start+1),i)).join('')}</div>`}
 function section(s,printable){const ed=editing?'true':'false';
-  let h=`<div class="sec"><h3 contenteditable="${ed}" data-u="${s.ustart}">${esc(s.title)}</h3><ol class="steps">`;
+  let h=`<div class="sec"><h3 contenteditable="${ed}" data-u="${s.ustart}">${esc(s.title)}</h3>${printable?'':sectionStrip(s)}<ol class="steps">`;
   for(let i=s.start;i<=s.end;i++)h+=stepBlock(i,s,printable);
   return h+'</ol></div>'}
 let gifTimer=null;
@@ -883,6 +890,7 @@ $('ghost').onchange=()=>{shown=null;seek(time)};
 $('hideH').onclick=()=>{folded=true;setHier($('cols').classList.contains('nohier'))};
 $('full').onclick=()=>{const f=$('cols').classList.toggle('fullnotes');$('full').setAttribute('aria-label',f?'Back to three panels':'Expand notes')};
 $('outB').onclick=()=>exportBlenderLesson();
+$('notes').addEventListener('click',e=>{const f=e.target.closest('.strip figure[data-go]');if(f)seek(T[+f.dataset.go].start+.01,true)});
 $('vBl').onclick=()=>setVideoMode('blender');$('v3d').onclick=()=>setVideoMode('3d');
 $('bview').onclick=()=>{playing=false;setPlay();const d=document.createElement('div');d.id='bbig';d.setAttribute('role','dialog');d.setAttribute('aria-label','Blender view, enlarged');
   const im=new Image();im.src=$('bview').src;im.alt=$('bview').alt;d.appendChild(im);const close=()=>{d.remove();document.removeEventListener('keydown',esc)};
