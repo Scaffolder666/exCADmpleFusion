@@ -177,6 +177,7 @@ kbd{font:600 12px/1 system-ui,sans-serif;min-width:24px;padding:5px 6px;border-r
 #full{background:none;border:1px solid var(--line);border-radius:5px;width:34px;height:34px;display:grid;place-items:center;padding:0;color:var(--mute)}
 #full svg{width:18px;height:18px}
 .cols.fullnotes{grid-template-columns:minmax(0,1fr)}.cols.fullnotes>:not(#notesP){display:none}
+.recap{margin:14px 0 4px;padding:10px 14px;border-radius:8px;background:#eef8f1;color:#1f5b35;font-size:15px}
 [contenteditable=true]{background:var(--bluebg);border-radius:3px;outline:1px dashed var(--blue)}
 .edact{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
 .edact button{font-size:11.5px;border:1px dashed var(--blue);color:var(--blue);background:none;border-radius:5px;padding:3px 8px;min-height:28px}
@@ -685,6 +686,14 @@ function renderHier(){
 const OPC={Subtract:'#ffe1e1',Union:'#fde4fb',Intersect:'#efe4ff',Mirror:'#dfeeff',Array:'#ddf5e6',Bevel:'#fff1cc'};
 let gview=null;
 function secNums(gs){const secs=sections(),l=gs.map(g=>secLabel(secs[g]).replace('Section ',''));return l.length>1?l[0]+'–'+l.at(-1):l[0]||''}
+// Which chapters must come first (user request 2026-12-23, after NoteIt's sequential/parallel structure):
+// chapter k needs chapter j when a part of k uses a part made in j (a Boolean cutter, a mirror or array
+// object). Read from the recording, never guessed. Chapters that need nothing can be built in any order.
+function chapterNeeds(){const secs=sections(),home={},needs=chapters().map(()=>new Set());
+  secs.forEach(x=>{for(let i=x.start;i<=x.end;i++){const n=objName(M.operations[i]);if(n&&!(n in home))home[n]=x.ch}});
+  secs.forEach(x=>{for(let i=x.start;i<=x.end;i++)for(const [k,v] of (M.operations[i].args?.changed||[]))
+    if(USES.test(k)&&typeof v==='string'&&v in home&&home[v]!==x.ch)needs[x.ch].add(home[v])});
+  return needs.map(z=>[...z].sort((a,b)=>a-b))}
 function graphModel(){
   const chs=chapters(),secs=sections(),isMod=g=>!!M.operations[secs[g].start]?.args?.modifier;
   const parts=[],by={},nd=o=>Object.assign({kids:[]},o);
@@ -713,8 +722,9 @@ function graphModel(){
   // grouped model: the tutorial's outline (user decision 2026-12-23) — chapters, and the open chapter's
   // sections, each with its step count and the parts it makes; one structure for Tree and Notes
   const n=(k,w)=>k+' '+w+(k>1?'s':'');
+  const need=asm?chapterNeeds():[];
   const kids=asm?chs.map((c,k)=>{const gs=secs.map((x,g)=>x.ch===k?g:-1).filter(g=>g>=0),open=gs.includes(secSel);
-      return nd({type:'asm',label:c.title,num:String(k+1),sub:n(gs.length,'section')+' · '+n(c.end-c.start+1,'step'),gs,end:c.end,
+      return nd({type:'asm',label:c.title,num:String(k+1),sub:n(gs.length,'section')+' · '+n(c.end-c.start+1,'step'),gs,end:c.end,needs:need[k],before:need.map((z,j)=>z.includes(k)?j:-1).filter(j=>j>=0),
         kids:open?gs.map(g=>{const x=secs[g],ps=[];for(let i=x.start;i<=x.end;i++){const p=objName(M.operations[i]);if(p&&!ps.includes(p))ps.push(p)}
           return nd({type:'part',label:x.title,num:secLabel(x).replace('Section ',''),sub:n(x.end-x.start+1,'step')+' · '+(ps.length>2?ps[0]+' +'+(ps.length-1):ps.join(', ')),gs:[g],end:x.end})}):[]})})
     :tops.map(q=>q.top);
@@ -724,14 +734,15 @@ function wrapText(t,w,n){const out=[];let line='';for(const word of String(t).sp
     if(!line)line=word;else if((line+' '+word).length<=w)line+=' '+word;else{out.push(line);line=word}}
   if(line)out.push(line);if(out.length>n){out.length=n;out[n-1]=out[n-1].slice(0,w-1)+'…'}
   return out.map(l=>l.length>w?l.slice(0,w-1)+'…':l)}
-function layoutGraph(root,panel=300){const size={root:[200,64],asm:[200,74],part:[190,74],op:[132,58],step:[150,44]},GX=22,GY=58;let nodes=[],edges=[];
+function layoutGraph(root,panel=300){const size={root:[200,64],asm:[200,88],part:[190,74],op:[132,58],step:[150,44]},GX=22,GY=58;let nodes=[],edges=[];
   const width=n=>{n.w=size[n.type][0];n.h=size[n.type][1];const kw=n.kids.reduce((a,k)=>a+width(k),0)+GX*Math.max(0,n.kids.length-1);return n.span=Math.max(n.w,kw)};
   const place=(n,left,y)=>{n.x=left+n.span/2;n.y=y;nodes.push(n);let x=left+(n.span-(n.kids.reduce((a,k)=>a+k.span,0)+GX*Math.max(0,n.kids.length-1)))/2;
     n.kids.forEach(k=>{place(k,x,y+n.h+GY);edges.push([n,k]);x+=k.span+GX})};
   width(root);
   const kids=root.kids,tall=n=>n.h+(n.kids.length?GY+Math.max(...n.kids.map(tall)):0);
   if(kids[0]?.type==='asm'){   // subassemblies: one column of groups on a spine; the open group's parts wrap in rows under it
-    const L=14,IN=34,PIN=IN+18,GAP=16,wt=Math.max(...kids.flatMap(g=>g.kids.map(k=>k.span)),panel/0.7-28-PIN);
+    const pairs=kids.flatMap((g,k)=>(g.needs||[]).map(j=>[j,k])),A=pairs.length?14+8*Math.min(pairs.length,8):0;
+    const L=14+A,IN=34+A,PIN=IN+18,GAP=16,wt=Math.max(...kids.flatMap(g=>g.kids.map(k=>k.span)),panel/0.7-28-PIN);
     root.x=root.w/2;root.y=0;nodes.push(root);let y=root.h+GAP,W=root.w;
     kids.forEach(g=>{g.x=IN+g.w/2;g.y=y;nodes.push(g);edges.push([root,g,`M${L} ${root.h}V${y+g.h/2}H${IN}`]);W=Math.max(W,IN+g.w);y+=g.h+GAP;
       if(!g.kids.length)return;y+=GY/2;
@@ -739,7 +750,9 @@ function layoutGraph(root,panel=300){const size={root:[200,64],asm:[200,74],part
       rows.forEach(r=>{let x=PIN;const bus=y-GY/2+6;
         r.forEach(k=>{place(k,x,y);edges.push([g,k,`M${IN+16} ${g.y+g.h}V${bus}H${k.x}V${y}`]);x+=k.span+GX});W=Math.max(W,x-GX);y+=Math.max(...r.map(tall))+GY});
       y+=GAP-GY/2});
-    return {nodes,edges,W,H:y,wide:true}}
+    const arcs=pairs.map(([j,k],i)=>{const a=kids[j],b=kids[k],ya=a.y+a.h-14,yb=b.y+b.h-14,x=L-8-8*(i%8);
+      return `M${IN} ${ya}H${x}V${yb}H${IN-6}`});
+    return {nodes,edges,W,H:y,wide:true,arcs}}
   if(kids.length<=8){place(root,0,0);return {nodes,edges,W:root.span,H:Math.max(...nodes.map(n=>n.y+n.h))}}
   // Many parts: rows of parts under one bus line, shaped to the panel
   const rowsFor=wt=>{const rows=[[]];let w=0;kids.forEach(k=>{if(rows.at(-1).length&&w+GX+k.span>wt){rows.push([]);w=0}w+=(rows.at(-1).length?GX:0)+k.span;rows.at(-1).push(k)});return rows},
@@ -760,6 +773,7 @@ function renderGraph(){const box=$('tree'),bw=box.clientWidth||300,bh=box.client
       gview.k=k;gview.x=bw/2-(top.x+on.x)/2*k;gview.y=48-top.y*k}}
   else if(on){const sx=on.x*gview.k+gview.x,sy=on.y*gview.k+gview.y;if(sx<0||sx>bw||sy<0||sy>bh){gview.x=bw/2-on.x*gview.k;gview.y=bh/3-on.y*gview.k}}
   let e='',n='';
+  (G.arcs||[]).forEach(d=>{e+=`<path d="${d}" fill="none" stroke="#d9822b" stroke-width="1.6" stroke-dasharray="5 3" marker-end="url(#needA)"/>`});
   G.edges.forEach(([a,b,bus])=>{const y1=a.y+a.h,y2=b.y,m=(y1+y2)/2;e+=`<path d="${bus||`M${a.x} ${y1}C${a.x} ${m},${b.x} ${m},${b.x} ${y2}`}" fill="none" stroke="#9aa0b2" stroke-width="1.2"/>`});
   G.nodes.forEach((d,i)=>{const sel=d===on,cy=d.y+d.h/2,stroke=sel?'var(--blue)':'#8b90a3',sw=sel?3:1.2;
     let body='';
@@ -771,10 +785,11 @@ function renderGraph(){const box=$('tree'),bw=box.clientWidth||300,bh=box.client
       src=im?(M.native?'':M.provenance?.history_limit&&d.type==='part'?partThumb(d.end):stepThumb(d.end)):'';
       body=`<rect x="${d.x-d.w/2}" y="${d.y}" width="${d.w}" height="${d.h}" rx="${d.type==='root'?14:8}" fill="${d.type==='root'?'#f3f0ff':sel?'#eaf1ff':d.type==='asm'?'#f6f7fa':'#fff'}" stroke="${stroke}" stroke-width="${sw}"/>`+
         (im?`<image ${M.native?`data-nt="${d.end},${d.end},112,84"`:`href="${src}"`} x="${d.x-d.w/2+6}" y="${d.y+(d.h-44)/2}" width="58" height="44" preserveAspectRatio="xMidYMid meet"/>`:'')+
-        (()=>{const fs=d.type==='root'?16:13.5,room=d.x+d.w/2-tx-8,L=wrapText(d.label,Math.max(6,Math.floor(room/(fs*.56))),2),S=(d.sub||'').length>Math.floor(room/6)?(d.sub||'').slice(0,Math.floor(room/6)-1)+'…':(d.sub||''),y0=cy-(L.length-1)*8-3;
-          return L.map((l,k)=>`<text x="${tx}" y="${y0+k*16}" font-size="${fs}" font-weight="700" fill="#1d1f27">${esc(l)}</text>`).join('')+`<text x="${tx}" y="${y0+(L.length-1)*16+17}" font-size="11" fill="#5b6070">${esc(S)}</text>`})()}
+        (()=>{const fs=d.type==='root'?16:13.5,room=d.x+d.w/2-tx-8,L=wrapText(d.label,Math.max(6,Math.floor(room/(fs*.56))),2),S=(d.sub||'').length>Math.floor(room/6)?(d.sub||'').slice(0,Math.floor(room/6)-1)+'…':(d.sub||''),y0=cy-(L.length-1)*8-3-(d.type==='asm'?8:0);
+          const N=d.type==='asm'?(d.needs?.length?`<text x="${tx}" y="${y0+(L.length-1)*16+33}" font-size="11" font-weight="700" fill="#b4621b">After ${esc(d.needs.map(j=>j+1).join(', '))}</text>`:d.before?.length?`<text x="${tx}" y="${y0+(L.length-1)*16+33}" font-size="11" font-weight="700" fill="#b4621b">Before ${esc(d.before.map(j=>j+1).join(', '))}</text>`:`<text x="${tx}" y="${y0+(L.length-1)*16+33}" font-size="11" fill="#3a8a55">Any order</text>`):'';
+          return L.map((l,k)=>`<text x="${tx}" y="${y0+k*16}" font-size="${fs}" font-weight="700" fill="#1d1f27">${esc(l)}</text>`).join('')+`<text x="${tx}" y="${y0+(L.length-1)*16+17}" font-size="11" fill="#5b6070">${esc(S)}</text>`+N})()}
     n+=`<g class="gn" data-i="${i}" role="button" aria-label="${esc((d.num?'Section '+d.num+': ':'')+d.label+(d.sub?', '+d.sub:''))}"><title>${esc((d.num?d.num+' ':'')+d.label)}</title>${body}${badge}</g>`});
-  box.innerHTML=`<svg role="img" aria-label="How the model is built"><g id="gv" transform="translate(${gview.x} ${gview.y}) scale(${gview.k})">${e}${n}</g></svg>
+  box.innerHTML=`<svg role="img" aria-label="How the model is built"><defs><marker id="needA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#d9822b"/></marker></defs><g id="gv" transform="translate(${gview.x} ${gview.y}) scale(${gview.k})">${e}${n}</g></svg>
     <div class="gctl"><button data-z="out" aria-label="Zoom out">−</button><button data-z="in" aria-label="Zoom in">+</button><button data-z="fit" aria-label="Show all" title="Show all">⤢</button></div>`;
   if(M.native)fillNatThumbs(box);
   const apply=()=>box.querySelector('#gv').setAttribute('transform',`translate(${gview.x} ${gview.y}) scale(${gview.k})`);
@@ -845,7 +860,7 @@ function renderNotes(){$('outB').hidden=!(M.blender_lesson||M.content.assemblies
   let h='';const ed=editing?'true':'false';
   if(inter){const s=secs[secSel],c=chs[s.ch],mine=secs.filter(x=>x.ch===s.ch);
     const A=M.content.assemblies?.[s.ch],part=objName(M.operations[s.start]);
-    h+=`<div class="chap"><span class="chn">${A?'Chapter':'Part'} ${s.ch+1} of ${chs.length}</span><span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span><span class="chs">${A?'Section '+(mine.indexOf(s)+1)+' of '+mine.length:mine.length>1?`Stage ${mine.indexOf(s)+1} of ${mine.length}`:''}</span></div>`+(A&&(whyOf(s.ch)||editing)?`<p class="chwhy" contenteditable="${ed}" data-why="${c.start}">${esc(whyOf(s.ch))}</p>`:'')+section(s,false);
+    h+=`<div class="chap"><span class="chn">${A?'Chapter':'Part'} ${s.ch+1} of ${chs.length}</span><span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span><span class="chs">${A?'Section '+(mine.indexOf(s)+1)+' of '+mine.length:mine.length>1?`Stage ${mine.indexOf(s)+1} of ${mine.length}`:''}</span></div>`+(A&&(whyOf(s.ch)||editing)?`<p class="chwhy" contenteditable="${ed}" data-why="${c.start}">${esc(whyOf(s.ch))}</p>`:'')+section(s,false)+(A&&s===mine.at(-1)?`<p class="recap"><b>Done:</b> ${esc(recapText(s.ch).replace(/^That finishes /,''))}</p>`:'');
     const nx=secs[secSel+1];if(nx&&!editing)h+=`<button class="nextsec" data-g="${secSel+1}">Next: ${esc(nx.title)} ›</button>`}
   else chs.forEach((c,k)=>{h+=`<div class="chap big">CHAPTER ${k+1}: <span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span></div>`;secs.forEach(s=>{if(s.ch===k)h+=section(s,true)})});
   $('notes').innerHTML=h;wireNotes();if(inter&&img&&!M.native)startGifs();else clearInterval(gifTimer)}
@@ -870,6 +885,13 @@ function wireNotes(){const n=$('notes');
 // The author's grouping, in the format the Blender converter reads (recording_to_lesson.py
 // assemble / run --groups reuse NAME.lesson.assemblies.json instead of asking the AI): group
 // titles and descriptions as edited here, each part in the first group that builds it.
+// The line spoken as a chapter ends (user decision 2026-12-23, after NoteIt): what was built, what comes next.
+// Same words as recording_to_lesson.chapter_recap, so the Blender lesson says what the Notes show.
+function recapText(k){const chs=chapters(),c=chs[k],ps=[];if(!c)return '';
+  for(let i=c.start;i<=c.end;i++){const n=objName(M.operations[i]);if(n&&!ps.includes(n))ps.push(n)}
+  const t=c.title,name=/^.[a-z]/.test(t)?t[0].toLowerCase()+t.slice(1):t,
+    made=ps.length?': '+ps.slice(0,4).join(', ')+(ps.length>4?' and '+(ps.length-4)+' more':''):'';
+  return 'That finishes the '+name+made+'.'+(chs[k+1]?' Next: '+chs[k+1].title+'.':' The model is complete.')}
 function whyOf(k){const c=chapters()[k],e=st().chapters.find(x=>x.start===c?.start);
   return e&&e.why!==undefined?e.why:(M.content.chapters.find(x=>x.step_ids[0]===M.operations[c?.start]?.id)?.why??M.content.assemblies?.[k]?.why??'')}
 function outlineAssemblies(){const seen=new Set(),secs=sections();
