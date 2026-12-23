@@ -9,6 +9,9 @@
     },
     "api/assemble.js": {
       "maxDuration": 300
+    },
+    "api/wording.js": {
+      "maxDuration": 300
     }
   }
 }

@@ -16,7 +16,7 @@ Sections
   can see when it is done, about 10 to 20 steps of parts that follow one another.
   A part with more steps is a section on its own; never split a part.
 
-Names (plain words for a Blender novice)
+Names (for a 14-year-old who has never used Blender: plain, direct words)
 - "model": the model's name, at most 3 words (e.g. "V8 engine"); never a file name.
 - Chapter "title": at most 3 words, a noun (e.g. "Crank train", "Cooling").
 - Chapter "why": one sentence, at most 12 words, saying what the chapter does. Never invent a function or material.
