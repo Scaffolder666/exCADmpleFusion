@@ -559,6 +559,26 @@ class RecordedLessonTests(unittest.TestCase):
         for phrase in ('subassembly by subassembly', 'Every part appears exactly once', 'never invent a function', 'Little explanation', 'never a file name'):
             self.assertIn(phrase, RL.ASSEMBLY_PROMPT)
 
+    def test_sections_named_like_video_chapters(self):
+        # user decision 2026-12-23: each group is cut into sections of about 10-20 steps, each named
+        # by the result a learner sees (verb + result), like the chapters of a YouTube modeling video
+        reply = {'assemblies': [{'title': 'Body', 'why': '', 'parts': ['A', 'B', 'C', 'D'],
+                                 'sections': [{'title': 'Hollow the  cavity', 'parts': ['C', 'A', 'Ghost']},
+                                              {'title': '', 'parts': ['D']}, {'title': 'Drill the holes', 'parts': ['D', 'A']}, 'x']}]}
+        a = RL.normalize_assemblies(reply, ['A', 'B', 'C', 'D'])['assemblies'][0]
+        self.assertEqual(a['sections'], [{'title': 'Hollow the cavity', 'parts': ['C', 'A', 'B']},   # B follows A
+                                         {'title': 'Drill the holes', 'parts': ['D']}])
+        self.assertEqual(a['parts'], ['C', 'A', 'B', 'D'])                  # the group follows its sections
+        plain = RL.normalize_assemblies({'assemblies': [{'title': 'Body', 'parts': ['A']}]}, ['A'])['assemblies'][0]
+        self.assertNotIn('sections', plain)                                  # no sections: as before
+        steps = [{'id': i, 'part': p, 'operator': 'object.transform', 'tool': 'T', 'group_index': 0}
+                 for i, p in (('c1', 'C'), ('a1', 'A'), ('b1', 'B'), ('d1', 'D'), ('d2', 'D'))]
+        ch = RL.assembly_chapters(steps, [a])[0]
+        self.assertEqual([(x['title'], x['step_ids']) for x in ch['sections']],
+                         [('Hollow the cavity', ['c1', 'a1', 'b1']), ('Drill the holes', ['d1', 'd2'])])
+        for phrase in ('YouTube', '10 to 20 steps', 'a verb and the result', 'never split a part', 'Never a generic'):
+            self.assertIn(phrase, RL.ASSEMBLY_PROMPT)
+
     def test_project_card_pictures_build_up_the_whole_model(self):
         src = (Path(__file__).parent.parent / 'src/native_tutorial/tutorial/runtime/blender_adapter.py').read_text()
         body = src[src.index('def _thumb_triangles'):src.index('def _step_thumb')]

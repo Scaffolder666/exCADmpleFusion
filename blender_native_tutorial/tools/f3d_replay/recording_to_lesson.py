@@ -769,7 +769,20 @@ Write in plain words for a Blender novice:
   names and positions show; never invent a function, material or fabrication detail.
 Little explanation: the parts are taught by their own steps.
 
-Return JSON only: {"model":str,"assemblies":[{"title":str,"why":str,"parts":[part names]}]}"""
+Then cut each subassembly into sections, like the chapters of a good YouTube modeling video
+(user decision 2026-12-23):
+- A section is one result a learner can see when it is done (e.g. "Hollow the battery cavity",
+  "Drill the floor holes"). It holds parts that follow one another in the group; together they
+  take about 10 to 20 steps. A part with more steps is a section on its own; never split a part.
+- "title": a verb and the result, 2 to 5 words, that makes sense on its own. Never a generic
+  label (Intro, Overview, Details, Part 2), never only a part name. Name what the learner will
+  see in the model: parts that another part uses as Boolean cutters are named by what they cut
+  (e.g. "Size the pocket cutters", then "Cut the side pockets"); a part that only adds a modifier
+  is named by its effect ("Round the edges"). Titles in one group all differ.
+- The sections keep the group's part order; every part of the group is in exactly one section.
+
+Return JSON only: {"model":str,"assemblies":[{"title":str,"why":str,"parts":[part names],
+"sections":[{"title":str,"parts":[part names]}]}]}"""
 
 
 def assembly_parts(steps, expect=None):
@@ -814,7 +827,8 @@ def normalize_assemblies(reply, names):
         seen.update(parts)
         if parts:
             out.append({"title": str(a.get("title") or "Parts").strip()[:40],
-                        "why": str(a.get("why") or "").strip()[:140], "parts": parts})
+                        "why": str(a.get("why") or "").strip()[:140], "parts": parts,
+                        "sections": a.get("sections")})
     for i, p in enumerate(names):
         if p in seen:
             continue
@@ -825,8 +839,37 @@ def normalize_assemblies(reply, names):
         else:
             g["parts"].insert(g["parts"].index(prev) + 1 if prev in g["parts"] else len(g["parts"]), p)
         seen.add(p)
+    for a in out:
+        sections = normalize_sections(a.pop("sections"), a["parts"])
+        if sections:
+            a["sections"] = sections
+            a["parts"] = [p for sec in sections for p in sec["parts"]]
     model = re.sub(r"\s+", " ", str((reply or {}).get("model") or "")).strip()[:40]
     return dict({"assemblies": out}, **({"model": model} if model else {}))
+
+
+def normalize_sections(sections, parts):
+    """A group's sections: each of its parts once, in sections that follow one
+    another; a part the AI left out joins the section of the part before it."""
+    seen, out = set(), []
+    for sec in sections or []:
+        if not isinstance(sec, dict):
+            continue
+        ps = [p for p in (sec.get("parts") or []) if p in parts and p not in seen]
+        title = re.sub(r"\s+", " ", str(sec.get("title") or "")).strip()[:40]
+        if ps and title:
+            seen.update(ps)
+            out.append({"title": title, "parts": ps})
+    if not out:
+        return []
+    for i, p in enumerate(parts):
+        if p in seen:
+            continue
+        prev = next((q for q in reversed(parts[:i]) if q in seen), None)
+        sec = next((x for x in out if prev in x["parts"]), out[0])
+        sec["parts"].insert(sec["parts"].index(prev) + 1 if prev in sec["parts"] else 0, p)
+        seen.add(p)
+    return out
 
 
 def ask_assemblies(title, parts, model=None, key=None):
@@ -888,7 +931,26 @@ def assembly_chapters(steps, assemblies):
                        "script": [{"step_id": sts[0]["id"], "phase": "TOOL", "target": "overview",
                                    "title": a["title"][:120], "caption": "", "speech": speech.strip()[:600],
                                    "confirm": False}]})
+        sections = chapter_sections(sts, a, assemblies)
+        if sections:
+            result[-1]["sections"] = sections
     return result
+
+
+def chapter_sections(steps, group, assemblies):
+    """A chapter's sections in step order: runs of steps whose part is in the same
+    AI section (a part moved here by a dependency keeps its own section's title)."""
+    title = {p: sec["title"] for a in assemblies for sec in a.get("sections") or [] for p in sec["parts"]}
+    title.update({p: sec["title"] for sec in group.get("sections") or [] for p in sec["parts"]})
+    if not group.get("sections"):
+        return []
+    out = []
+    for st in steps:
+        t = title.get(st["part"]) or (out[-1]["title"] if out else group["sections"][0]["title"])
+        if not out or out[-1]["title"] != t:
+            out.append({"title": t, "step_ids": []})
+        out[-1]["step_ids"].append(st["id"])
+    return out
 
 
 def assemble(lesson_path, expect_path, out_path, assemblies_path=None):
