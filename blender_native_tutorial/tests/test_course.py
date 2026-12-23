@@ -572,10 +572,10 @@ class RecordedLessonTests(unittest.TestCase):
         plain = RL.normalize_assemblies({'assemblies': [{'title': 'Body', 'parts': ['A']}]}, ['A'])['assemblies'][0]
         self.assertNotIn('sections', plain)                                  # no sections: as before
         steps = [{'id': i, 'part': p, 'operator': 'object.transform', 'tool': 'T', 'group_index': 0}
-                 for i, p in (('c1', 'C'), ('a1', 'A'), ('b1', 'B'), ('d1', 'D'), ('d2', 'D'))]
+                 for i, p in (('c1', 'C'), ('a1', 'A'), ('b1', 'B'), ('d1', 'D'), ('c2', 'C'), ('d2', 'D'))]
         ch = RL.assembly_chapters(steps, [a])[0]
-        self.assertEqual([(x['title'], x['step_ids']) for x in ch['sections']],
-                         [('Hollow the cavity', ['c1', 'a1', 'b1']), ('Drill the holes', ['d1', 'd2'])])
+        self.assertEqual([(x['title'], x['step_ids']) for x in ch['sections']],     # c2 comes back: stays in the section before it
+                         [('Hollow the cavity', ['c1', 'a1', 'b1']), ('Drill the holes', ['d1', 'c2', 'd2'])])
         for phrase in ('YouTube', '10 to 20 steps', 'a verb and the result', 'never split a part', 'Never a generic'):
             self.assertIn(phrase, RL.ASSEMBLY_PROMPT)
 

@@ -944,9 +944,14 @@ def chapter_sections(steps, group, assemblies):
     title.update({p: sec["title"] for sec in group.get("sections") or [] for p in sec["parts"]})
     if not group.get("sections"):
         return []
-    out = []
+    out, closed = [], set()
     for st in steps:
         t = title.get(st["part"]) or (out[-1]["title"] if out else group["sections"][0]["title"])
+        if out and out[-1]["title"] != t:
+            if t in closed:     # a part back after its section closed (a Boolean waiting for its cutter)
+                t = out[-1]["title"]
+            else:
+                closed.add(out[-1]["title"])
         if not out or out[-1]["title"] != t:
             out.append({"title": t, "step_ids": []})
         out[-1]["step_ids"].append(st["id"])
