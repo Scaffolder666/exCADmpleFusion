@@ -148,8 +148,8 @@ def run_blend(data, name):
                            if line.startswith(("ValueError:", "RuntimeError:"))), None)
             raise RuntimeError(reason or "Blender could not read this file. " + text[-800:])
         package = json.load(open(out))
-        if package.get("models") and package["models"][0].get("provenance", {}).get("history_limit"):
-            _attach_lesson(package["models"][0], src, work)     # a recorded .blend: its Blender lesson too
+        if package.get("models") and package["models"][0].get("provenance", {}).get("recorded_step_count"):
+            _attach_lesson(package["models"][0], src, work)     # only a .blend with Recorder steps has a lesson
         return package
     finally:
         shutil.rmtree(work, ignore_errors=True)
