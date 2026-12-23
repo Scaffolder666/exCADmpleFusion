@@ -177,6 +177,9 @@ kbd{font:600 12px/1 system-ui,sans-serif;min-width:24px;padding:5px 6px;border-r
 #full{background:none;border:1px solid var(--line);border-radius:5px;width:34px;height:34px;display:grid;place-items:center;padding:0;color:var(--mute)}
 #full svg{width:18px;height:18px}
 .cols.fullnotes{grid-template-columns:minmax(0,1fr)}.cols.fullnotes>:not(#notesP){display:none}
+.chrel{margin:4px 0;color:#b4621b;font-weight:700;font-size:14px}.chparts{margin:8px 0;font-size:14px;color:#3b3f4c}
+.chsecs{list-style:none;padding:0;margin:10px 0;display:grid;gap:8px}.chsec{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;width:100%;text-align:left;padding:10px 14px;border:1px solid #d6d9e2;border-radius:8px;background:#fff;cursor:pointer;font:inherit}
+.chsec:hover,.chsec:focus-visible{border-color:var(--blue);background:var(--bluebg)}.chsec .n{grid-row:span 2;font-weight:700;color:#5b6070}.chsec .t{font-weight:700;font-size:16px}.chsec .m{font-size:13px;color:#5b6070}
 .recap{margin:14px 0 4px;padding:10px 14px;border-radius:8px;background:#eef8f1;color:#1f5b35;font-size:15px}
 [contenteditable=true]{background:var(--bluebg);border-radius:3px;outline:1px dashed var(--blue)}
 .edact{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
@@ -217,9 +220,9 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
     </section>
     <button class="hide" id="hideH" aria-expanded="true">HIDE HIERARCHY</button>
     <section class="pane" id="hier">
-      <div class="ph"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="9" y="3" width="6" height="5"/><rect x="3" y="16" width="6" height="5"/><rect x="15" y="16" width="6" height="5"/><path d="M12 8v4M6 16v-4h12v4"/></svg>TUTORIAL MAP</h2>
+      <div class="ph"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="9" y="3" width="6" height="5"/><rect x="3" y="16" width="6" height="5"/><rect x="15" y="16" width="6" height="5"/><path d="M12 8v4M6 16v-4h12v4"/></svg><span id="hierTitle">TUTORIAL MAP</span></h2>
         <div class="seg2" role="group" aria-label="Hierarchy view"><button id="hTree" class="on">Tree</button><button id="hLay">Layers</button></div></div>
-      <p class="small-note">Order numbers show the current tutorial sequence. Dashed arrows show prerequisites found in the source. No arrow means no prerequisite was recorded; reorderability is unknown.</p>
+      <p class="small-note" id="hierKey"></p>
       <div id="tree"></div>
     </section>
     <section class="pane" id="notesP">
@@ -247,7 +250,7 @@ const pct=x=>x==null?'–':(x*100).toFixed(x<0.01?2:1)+'%';
 const nameOf=m=>{const [part,method]=m.id.split('__'),p=part.split('_');
   const n=NAMES[p.slice(0,2).join('_')]||NAMES[p[0]]||m.title;return method?`${n} \u00b7 ${method} ${METHODS[method]||''}`.trim():n};
 const ICON_NOTE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 9h6M9 13h6"/></svg>';
-let DATA,M,T=[],TOTAL=1,time=0,playing=false,cur=0,secSel=0,img=true,inter=true,verbose=false,editing=false,edits={},shown=null;
+let DATA,M,T=[],TOTAL=1,time=0,playing=false,cur=0,secSel=0,chapView=null,img=true,inter=true,verbose=false,editing=false,edits={},shown=null;
 
 /* ----- content = rule content + edits (same document format apply_edits.py reads) ----- */
 function base(m){const ids=m.operations.map(o=>o.id),c=m.content;
@@ -671,7 +674,12 @@ function partOf(title){const m=/^(.*?) \((tool for (.+?) ▸ .*|continued|\+(\d+
   if(!m)return {name:title,kind:''};
   return {name:m[1],kind:m[3]?'tool for '+m[3]:m[2]==='continued'?'continued':'+'+m[4]+(m[4]==='1'?' copy':' copies')}}
 function img44(i){return M.native?`<img alt="" data-nt="${i},${i},88,66">`:(stepThumb(i)?`<img alt="" src="${stepThumb(i)}">`:'<span class="noimg"></span>')}
+// The map's title and key say what the graph is (2026-12-23): a tutorial organized into chapters, or the
+// model's own building process when nothing has grouped it yet. One key, not words repeated on every card.
+const KEY_MAP='Numbers: the current teaching order. Grey lines: what a chapter contains. Orange dashed arrows: a prerequisite recorded in the source (a part used as a cutter, mirror or array object). No arrow means none was recorded, not that the order can change.',
+  KEY_PROCESS='How the model was built: each part from its own steps; a modifier wraps what came before it. Not yet organized into chapters.';
 function renderHier(){
+  const grouped=!!M.content.assemblies;$('hierTitle').textContent=grouped?'TUTORIAL MAP':'MODELING PROCESS';$('hierKey').textContent=grouped?KEY_MAP:KEY_PROCESS;
   $('tree').classList.toggle('layers',hierMode==='layers');
   if(hierMode==='layers'){$('tree').classList.remove('native-tree','graph');renderLayers();renderChain();return}
   $('tree').classList.remove('native-tree');$('tree').classList.add('graph');renderGraph();renderChain()}
@@ -761,7 +769,7 @@ function layoutGraph(root,panel=300){const size={root:[200,64],asm:[200,88],part
 function hex(w,h){const c=h/2;return `M${-w/2+c*.55} ${-h/2}H${w/2-c*.55}L${w/2} 0L${w/2-c*.55} ${h/2}H${-w/2+c*.55}L${-w/2} 0Z`}
 function renderGraph(){const box=$('tree'),bw=box.clientWidth||300,bh=box.clientHeight||300,G=layoutGraph(graphModel(),bw-24);
   const fitv=()=>{const k=Math.min(1,(bw-24)/(G.W+28),G.wide?1:(bh-24)/G.H);return {k,x:(bw-G.W*k)/2+(G.wide?7*k:0),y:12}};
-  const on=G.nodes.filter(n=>n.gs.includes(secSel)).pop();
+  const on=chapView!=null?G.nodes.find(n=>n.type==='asm'&&+n.num===chapView+1):G.nodes.filter(n=>n.gs.includes(secSel)).pop();
   if(!gview||gview.id!==M.id){gview={id:M.id,...fitv()};if(G.wide&&on)gview.y=Math.min(12,bh/3-on.y*gview.k);else if(on&&gview.k<.6){   // too small to read: open on the whole branch of the current part (Tree is the first view, 2026-12-18)
       const has=n=>n===on||n.kids.some(has),top=G.nodes[0].kids.find(has)||on,k=.75;
       gview.k=k;gview.x=bw/2-(top.x+on.x)/2*k;gview.y=48-top.y*k}}
@@ -780,7 +788,7 @@ function renderGraph(){const box=$('tree'),bw=box.clientWidth||300,bh=box.client
       body=`<rect x="${d.x-d.w/2}" y="${d.y}" width="${d.w}" height="${d.h}" rx="${d.type==='root'?14:8}" fill="${d.type==='root'?'#f3f0ff':sel?'#eaf1ff':d.type==='asm'?'#f6f7fa':'#fff'}" stroke="${stroke}" stroke-width="${sw}"/>`+
         (im?`<image ${M.native?`data-nt="${d.end},${d.end},112,84"`:`href="${src}"`} x="${d.x-d.w/2+6}" y="${d.y+(d.h-44)/2}" width="58" height="44" preserveAspectRatio="xMidYMid meet"/>`:'')+
         (()=>{const fs=d.type==='root'?16:13.5,room=d.x+d.w/2-tx-8,L=wrapText(d.label,Math.max(6,Math.floor(room/(fs*.56))),2),S=(d.sub||'').length>Math.floor(room/6)?(d.sub||'').slice(0,Math.floor(room/6)-1)+'…':(d.sub||''),y0=cy-(L.length-1)*8-3-(d.type==='asm'?8:0);
-          const N=d.type==='asm'?(d.needs?.length?`<text x="${tx}" y="${y0+(L.length-1)*16+33}" font-size="11" font-weight="700" fill="#b4621b">Requires ${esc(d.needs.map(j=>j+1).join(', '))}</text>`:d.before?.length?`<text x="${tx}" y="${y0+(L.length-1)*16+33}" font-size="11" font-weight="700" fill="#b4621b">Needed by ${esc(d.before.map(j=>j+1).join(', '))}</text>`:`<text x="${tx}" y="${y0+(L.length-1)*16+33}" font-size="11" fill="#3a8a55">No recorded link</text>`):'';
+          const N=d.type==='asm'?(d.needs?.length?`<text x="${tx}" y="${y0+(L.length-1)*16+33}" font-size="11" font-weight="700" fill="#b4621b">Requires Ch. ${esc(d.needs.map(j=>j+1).join(', '))}</text>`:d.before?.length?`<text x="${tx}" y="${y0+(L.length-1)*16+33}" font-size="11" font-weight="700" fill="#b4621b">Needed by Ch. ${esc(d.before.map(j=>j+1).join(', '))}</text>`:''):'';
           return L.map((l,k)=>`<text x="${tx}" y="${y0+k*16}" font-size="${fs}" font-weight="700" fill="#1d1f27">${esc(l)}</text>`).join('')+`<text x="${tx}" y="${y0+(L.length-1)*16+17}" font-size="11" fill="#5b6070">${esc(S)}</text>`+N})()}
     n+=`<g class="gn" data-i="${i}" role="button" aria-label="${esc((d.num?(d.type==='asm'?'Chapter ':'Section ')+d.num+': ':'')+d.label+(d.sub?', '+d.sub:''))}"><title>${esc((d.num?d.num+' ':'')+d.label)}</title>${body}${badge}</g>`});
   box.innerHTML=`<svg role="img" aria-label="How the model is built"><defs><marker id="needA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#d9822b"/></marker></defs><g id="gv" transform="translate(${gview.x} ${gview.y}) scale(${gview.k})">${e}${n}</g></svg>
@@ -795,7 +803,8 @@ function renderGraph(){const box=$('tree'),bw=box.clientWidth||300,bh=box.client
   svg.onpointermove=ev=>{if(!drag)return;const dx=ev.clientX-drag.x,dy=ev.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4){drag.moved=true;box.classList.add('drag')}
     if(drag.moved){gview.x=drag.gx+dx;gview.y=drag.gy+dy;apply()}};
   svg.onpointerup=()=>{const d=drag;drag=null;box.classList.remove('drag');if(!d||d.moved||!d.t)return;
-    const node=G.nodes[+d.t.dataset.i];if(!node.gs.length)return;secSel=node.gs[0];seek(T[sections()[secSel].start].start+.01,true);renderHier();renderNotes()};
+    const node=G.nodes[+d.t.dataset.i];if(!node.gs.length)return;chapView=node.type==='asm'?+node.num-1:null;   // a chapter opens its overview; a section its steps
+    secSel=node.gs[0];seek(T[sections()[secSel].start].start+.01,true);renderHier();renderNotes();$('notes').scrollTop=0};
   box.onkeydown=null}
 function secLabel(s){const n=sections().filter(x=>x.ch===s.ch).length;return n>1?`Section ${s.ch+1}.${s.j}`:`Section ${s.ch+1}`}
 function renderChain(){const s=sections()[secSel];if(!s||!$('chain'))return;
@@ -846,20 +855,35 @@ let gifTimer=null;
 function startGifs(){clearInterval(gifTimer);if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
   const els=[...document.querySelectorAll('#notes img[data-gif]')];if(!els.length)return;let f=0;
   gifTimer=setInterval(()=>{f++;els.forEach(el=>{if(!el.isConnected)return;const a=stepAnim(+el.dataset.gif);el.src=a[f%(a.length+2)]||a[a.length-1]})},450)}
+// Chapter overview (2026-12-23): what the author sees on clicking a chapter in the map. Its title and
+// description are edited here as in a section; a section in the list opens its steps.
+function chapterOverview(k,ed){const chs=chapters(),c=chs[k],secs=sections(),mine=secs.map((x,g)=>[x,g]).filter(([x])=>x.ch===k),
+    nd=chapterNeeds(),need=nd[k],by=nd.map((z,j)=>z.includes(k)?j:-1).filter(j=>j>=0),parts=[];
+  for(let i=c.start;i<=c.end;i++){const n=objName(M.operations[i]);if(n&&!parts.includes(n))parts.push(n)}
+  const rel=[need.length?'Requires Ch. '+need.map(j=>j+1).join(', '):'',by.length?'Needed by Ch. '+by.map(j=>j+1).join(', '):''].filter(Boolean).join(' · ');
+  let h=`<div class="chap"><span class="chn">Chapter ${k+1} of ${chs.length}</span><span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span><span class="chs">${mine.length} section${mine.length>1?'s':''} · ${c.end-c.start+1} steps</span></div>`;
+  if(whyOf(k)||editing)h+=`<p class="chwhy" contenteditable="${ed}" data-why="${c.start}">${esc(whyOf(k))}</p>`;
+  if(rel)h+=`<p class="chrel">${esc(rel)}</p>`;
+  h+=`<p class="chparts"><b>Parts (${parts.length}):</b> ${esc(parts.join(', '))}</p><ol class="chsecs">`+mine.map(([x,g])=>{const ps=[];for(let i=x.start;i<=x.end;i++){const n=objName(M.operations[i]);if(n&&!ps.includes(n))ps.push(n)}
+      return `<li><button class="chsec" data-g="${g}"><span class="n">${esc(secLabel(x).replace('Section ',''))}</span><span class="t">${esc(x.title)}</span><span class="m">${x.end-x.start+1} steps · ${esc(ps.length>3?ps.slice(0,3).join(', ')+' +'+(ps.length-3):ps.join(', '))}</span></button></li>`}).join('')+'</ol>';
+  return h+`<p class="recap"><b>Done:</b> ${esc(recapText(k).replace(/^That finishes /,''))}</p>`}
 function renderNotes(){$('outB').hidden=!(M.blender_lesson||M.content.assemblies);const secs=sections(),chs=chapters();secSel=Math.max(0,Math.min(secSel,secs.length-1));
   $('tabs').hidden=!inter;
   $('tabs').innerHTML=secs.map((s,g)=>`<button role="tab" aria-selected="${g===secSel}" class="${g===secSel?'on':''}${g&&secs[g-1].ch!==s.ch?' newch':''}" data-g="${g}"><small>${secLabel(s).replace('Section ','')}</small>${esc(s.title)}</button>`).join('');
-  $('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{secSel=+b.dataset.g;seek(T[secs[secSel].start].start+.01,true);renderHier();renderNotes()});
+  $('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{chapView=null;secSel=+b.dataset.g;seek(T[secs[secSel].start].start+.01,true);renderHier();renderNotes()});
   const tb=$('tabs').querySelector('.on');if(tb){const tabs=$('tabs'),a=tabs.getBoundingClientRect(),b=tb.getBoundingClientRect();tabs.scrollLeft=Math.max(0,tabs.scrollLeft+b.left-a.left-a.width/2+b.width/2)}
   let h='';const ed=editing?'true':'false';
-  if(inter){const s=secs[secSel],c=chs[s.ch],mine=secs.filter(x=>x.ch===s.ch);
+  if(chapView!=null&&(!inter||!M.content.assemblies||secs[secSel]?.ch!==chapView))chapView=null;
+  if(inter&&chapView!=null)h=chapterOverview(chapView,ed);
+  else if(inter){const s=secs[secSel],c=chs[s.ch],mine=secs.filter(x=>x.ch===s.ch);
     const A=M.content.assemblies?.[s.ch],part=objName(M.operations[s.start]);
     h+=`<div class="chap"><span class="chn">${A?'Chapter':'Part'} ${s.ch+1} of ${chs.length}</span><span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span><span class="chs">${A?'Section '+(mine.indexOf(s)+1)+' of '+mine.length:mine.length>1?`Stage ${mine.indexOf(s)+1} of ${mine.length}`:''}</span></div>`+(A&&(whyOf(s.ch)||editing)?`<p class="chwhy" contenteditable="${ed}" data-why="${c.start}">${esc(whyOf(s.ch))}</p>`:'')+section(s,false)+(A&&s===mine.at(-1)?`<p class="recap"><b>Done:</b> ${esc(recapText(s.ch).replace(/^That finishes /,''))}</p>`:'');
     const nx=secs[secSel+1];if(nx&&!editing)h+=`<button class="nextsec" data-g="${secSel+1}">Next: ${esc(nx.title)} ›</button>`}
   else chs.forEach((c,k)=>{h+=`<div class="chap big">CHAPTER ${k+1}: <span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span></div>`;secs.forEach(s=>{if(s.ch===k)h+=section(s,true)})});
   $('notes').innerHTML=h;wireNotes();if(inter&&img&&!M.native)startGifs();else clearInterval(gifTimer)}
 function wireNotes(){const n=$('notes');
-  n.querySelectorAll('.nextsec').forEach(b=>b.onclick=()=>{secSel=+b.dataset.g;seek(T[sections()[secSel].start].start+.01,true);renderHier();renderNotes();n.scrollTop=0});
+  n.querySelectorAll('.chsec').forEach(b=>b.onclick=()=>{chapView=null;secSel=+b.dataset.g;seek(T[sections()[secSel].start].start+.01,true);renderHier();renderNotes();n.scrollTop=0});
+  n.querySelectorAll('.nextsec').forEach(b=>b.onclick=()=>{chapView=null;secSel=+b.dataset.g;seek(T[sections()[secSel].start].start+.01,true);renderHier();renderNotes();n.scrollTop=0});
   n.querySelectorAll('[data-seek]').forEach(e=>e.onclick=()=>seek(T[+e.dataset.seek].start+.01,true));
   n.querySelectorAll('.showh').forEach(b=>b.onclick=()=>{b.nextElementSibling.hidden=false;b.remove()});
   if(!editing)return;const S0=st();
@@ -928,7 +952,7 @@ async function groupNow(k,m){
   if(!a)try{const r=await fetch('/api/assemble',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:m.title,parts:partsSummary(m)})});
     if(!r.ok)return;a=await r.json();if(!a.assemblies?.length)return;asmCache[m.id]=a;try{localStorage.setItem('cadpipe-asm-v1',JSON.stringify(asmCache))}catch(e){}}catch(e){return}
   if(DATA.models[k]!==m)return;DATA.models[k]=applyAssemblies(m,a);if(M===m){M=DATA.models[k];time=0;cur=0;secSel=0;camPart=null;renderAll()}}
-function pick(k){M=DATA.models[k];markChanges();groupParts(k);M=DATA.models[k];
+function pick(k){chapView=null;M=DATA.models[k];markChanges();groupParts(k);M=DATA.models[k];
   $('stage').classList.toggle('source-model',!!M.native);const noMesh=!!M.native&&!M.provenance.geometry_available;$('stage').classList.toggle('no-mesh',noMesh);$('noMeshMessage').hidden=!noMesh;img=!noMesh;time=0;cur=0;secSel=0;playing=false;setPlay();fit();renderAll();$('cap').textContent=text(M.operations[0]).how||''}
 
 $('hLay').onclick=()=>setHierMode('layers');$('hTree').onclick=()=>setHierMode('tree');$('hLay').classList.toggle('on',hierMode==='layers');$('hTree').classList.toggle('on',hierMode==='tree');
