@@ -1,6 +1,6 @@
 <meta charset="utf-8">
 <title>CAD tutorial pipeline</title>
-<meta name="claude:search" content="Studio for CAD modeling tutorials made from a CAD model or a recorded Blender file. A 3D build video with a timed transcript, one tutorial outline of chapters and sections shown as a node tree and as notes, each step a numbered card with its text, picture and hints. Includes a whole-engine project built part by part. Edit Notes renames sections and edits step text while the modeling operations stay fixed.">
+<meta name="claude:search" content="Studio for CAD modeling tutorials made from a CAD model or a recorded Blender file. A 3D build video with a timed transcript, one tutorial outline of chapters, sections and steps shown as a node tree, as layers and as notes, each step a numbered card with its text, picture and hints. Includes a whole-engine project built part by part. Edit Notes renames sections and edits step text while the modeling operations stay fixed.">
 <meta name="claude:viewport-fit-sides" content="cover"><meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Questrial&display=swap" rel="stylesheet">
@@ -55,6 +55,21 @@ select.blue{appearance:none;padding-right:28px;background:var(--blue) url("data:
 #tree.graph{display:block;position:relative;overflow:hidden;padding:0;cursor:grab;touch-action:none;background:var(--panel);flex:3;min-height:380px}
 #tree.graph.drag{cursor:grabbing}
 #tree.graph svg{width:100%;height:100%;max-height:none;display:block}
+#tree.layers{display:block;overflow:auto;padding:6px 8px;align-items:stretch;position:relative}
+#hier .seg2 button{padding:4px 10px;min-height:30px}
+.lrow{display:grid;grid-template-columns:18px 44px minmax(0,1fr) auto;gap:8px;align-items:center;padding:4px 6px;border-radius:6px;cursor:pointer;font-size:13px}
+.lrow.l1{padding-left:28px}.lrow.l2{padding-left:50px}.lrow:hover{background:var(--sub)}.lrow.on{background:var(--bluebg)}.lrow.on .nm{color:var(--blue)}
+.lrow img,.lrow .noimg{width:44px;height:33px;object-fit:contain;background:var(--sub);border-radius:3px;display:block}
+.lrow .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lrow.l0 .nm{font-weight:600}
+.lrow .k{color:var(--mute);font-size:12px;white-space:nowrap}
+.lrow .caret{border:0;background:none;padding:0;width:18px;height:18px;color:var(--mute);cursor:pointer;transform:rotate(0);transition:transform .15s}
+.lrow .caret.shut{transform:rotate(-90deg)}
+.luse{border:0;background:none;cursor:pointer;color:var(--blue);font-size:12px;padding:0}
+.luse:hover{text-decoration:underline}
+@media(prefers-reduced-motion:reduce){.lrow .caret{transition:none}}
+.seg2{display:flex;background:var(--sub);border-radius:7px;padding:3px}
+.seg2 button{border:0;background:none;padding:6px 12px;border-radius:5px;min-height:32px}
+.seg2 button.on{background:var(--blue);color:#fff}
 .gn{cursor:pointer}.gn text{font-family:inherit}
 .gctl{position:absolute;right:8px;bottom:8px;display:flex;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:2px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .gctl button{border:0;background:none;min-width:32px;min-height:32px;border-radius:6px;color:var(--ink);font-size:16px;cursor:pointer}
@@ -196,7 +211,7 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
     <button class="hide" id="hideH" aria-expanded="true">HIDE HIERARCHY</button>
     <section class="pane" id="hier">
       <div class="ph"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="9" y="3" width="6" height="5"/><rect x="3" y="16" width="6" height="5"/><rect x="15" y="16" width="6" height="5"/><path d="M12 8v4M6 16v-4h12v4"/></svg>MODELING HIERARCHY</h2>
-</div>
+        <div class="seg2" role="group" aria-label="Hierarchy view"><button id="hTree" class="on">Tree</button><button id="hLay">Layers</button></div></div>
       <div id="tree"></div>
       <p class="small-note">Rows group related modeling tasks. Reading order follows source history; dependency independence is not yet verified.</p>
     </section>
@@ -515,13 +530,46 @@ function renderVideo(){const v=M.validation,best=v.runs.find(r=>r.solver===v.sol
   $('trans').querySelectorAll('.tl').forEach(e=>e.onclick=()=>seek(T[+e.dataset.i].start+.01,true));renderParts()}
 
 /* ----- (c) hierarchy: sections top to bottom; a chapter's sections side by side (NoteIt's vertical / horizontal structure) ----- */
-let shut={};
+let shut={},hierMode='tree';   // one outline (chapters → sections → steps), seen as a node tree or as layers (user decision 2026-12-23)
+try{hierMode=localStorage.getItem('cadpipe-hier-view')==='layers'?'layers':'tree'}catch(e){}
+function setHierMode(m){hierMode=m;try{localStorage.setItem('cadpipe-hier-view',m)}catch(e){}
+  $('hLay').classList.toggle('on',m==='layers');$('hTree').classList.toggle('on',m==='tree');renderHier()}
+// Layers: the same outline as the Tree, as one kind of row indented by level — chapter → section → step.
+// The open rows hold the selected step; any row opens or closes with its caret. A step that uses another
+// part (a Boolean's cutter, a Mirror's centre) names it in the right column, as a link.
+function renderLayers(){
+  const chs=chapters(),secs=sections(),key=M.id+'#l',closed=shut[key]||(shut[key]={});
+  const n=(k,w)=>k+' '+w+(k>1?'s':''),isOpen=(id,has)=>closed[id]===undefined?has:!closed[id];
+  const row=(lvl,id,open,on,end,name,k,data)=>`<div class="lrow l${lvl}${on?' on':''}" ${data}>`+
+    (id?`<button class="caret${open?'':' shut'}" data-t="${esc(id)}" aria-label="${open?'Close':'Open'} ${esc(name)}" aria-expanded="${open}">▾</button>`:'<span></span>')+
+    `${img44(end)}<span class="nm" title="${esc(name)}">${esc(name)}</span><span class="k">${k}</span></div>`;
+  const firstOf={};M.operations.forEach((o,i)=>{const p=objName(o);if(p&&firstOf[p]===undefined)firstOf[p]=i});
+  const stepRows=s=>{let h='';for(let i=s.start;i<=s.end;i++){const o=M.operations[i],t=text(o),tool=String(t.tool||o.operator||'').replace(/^Blender /,''),used=[];
+      for(const [k,v] of (o.args?.changed||[]))if(/^(Object|Mirror Object|Offset Object)$/.test(k)&&typeof v==='string'&&v!==objName(o)&&firstOf[v]!==undefined&&!used.includes(v))used.push(v);
+      const name=t.title||tool,same=name.toLowerCase().includes(tool.split(/[ (]/)[0].toLowerCase());   // "Scale" needs no "Scale (S)" beside it
+      h+=row(2,'',false,i===cur,i,name,[same?'':esc(tool),...used.map(v=>`<button class="luse" data-p="${esc(v)}">uses ${esc(v)}</button>`)].filter(Boolean).join(' · '),`data-i="${i}"`)}return h};
+  let h='';
+  chs.forEach((c,k)=>{const gs=secs.map((x,g)=>x.ch===k?g:-1).filter(g=>g>=0),has=gs.includes(secSel),id='c'+k,open=isOpen(id,has);
+    h+=row(0,id,open,has&&!open,c.end,`${k+1}. ${c.title}`,n(gs.length,'section')+' · '+n(c.end-c.start+1,'step'),`data-first="${gs[0]}"`);
+    if(open)gs.forEach(g=>{const x=secs[g],sid='s'+g,so=isOpen(sid,g===secSel);
+      h+=row(1,sid,so,g===secSel&&!so,x.end,`${secLabel(x).replace('Section ','')} ${x.title}`,n(x.end-x.start+1,'step'),`data-first="${g}"`)+(so?stepRows(x):'')})});
+  $('tree').innerHTML=h;
+  const go=g=>{if(g==null||g<0)return;secSel=g;seek(T[secs[g].start].start+.01,true);renderHier();renderNotes()};
+  $('tree').querySelectorAll('.caret').forEach(b=>b.onclick=e=>{e.stopPropagation();closed[b.dataset.t]=b.getAttribute('aria-expanded')==='true';renderHier()});
+  $('tree').querySelectorAll('.lrow[data-first]').forEach(r=>r.onclick=()=>{const t=r.querySelector('.caret')?.dataset.t;if(t)closed[t]=false;go(+r.dataset.first)});
+  $('tree').querySelectorAll('.lrow[data-i]').forEach(r=>r.onclick=()=>{const i=+r.dataset.i;secSel=secOf(i);seek(T[i].start+.01,true);renderHier();renderNotes()});
+  $('tree').querySelectorAll('.luse').forEach(b=>b.onclick=e=>{e.stopPropagation();go(secOf(firstOf[b.dataset.p]))});
+  if(M.native)fillNatThumbs($('tree'));
+  const on=$('tree').querySelector('.lrow.on');
+  if(on){const y=on.offsetTop-$('tree').scrollTop;if(y<0||y>$('tree').clientHeight-40)$('tree').scrollTop=Math.max(0,on.offsetTop-80)}}
 // A chapter title such as "Bores (tool for Block ▸ Bores)" or "Block (continued)": the part, and what it is.
 function partOf(title){const m=/^(.*?) \((tool for (.+?) ▸ .*|continued|\+(\d+) cop.*)\)$/.exec(title||'');
   if(!m)return {name:title,kind:''};
   return {name:m[1],kind:m[3]?'tool for '+m[3]:m[2]==='continued'?'continued':'+'+m[4]+(m[4]==='1'?' copy':' copies')}}
 function img44(i){return M.native?`<img alt="" data-nt="${i},${i},88,66">`:(stepThumb(i)?`<img alt="" src="${stepThumb(i)}">`:'<span class="noimg"></span>')}
 function renderHier(){
+  $('tree').classList.toggle('layers',hierMode==='layers');
+  if(hierMode==='layers'){$('tree').classList.remove('native-tree','graph');renderLayers();renderChain();return}
   $('tree').classList.remove('native-tree');$('tree').classList.add('graph');renderGraph();renderChain()}
 /* ----- Tree: a node graph after Treellis. A part is built by its own steps; each modifier wraps what came
    before it (Bores = Mirror(Array(cylinder))), and a Boolean also holds the part it cuts with. ----- */
@@ -724,6 +772,7 @@ async function groupParts(k){const m=DATA.models[k];if(!m.provenance?.history_li
   if(DATA.models[k]!==m)return;DATA.models[k]=applyAssemblies(m,a);if(M===m){M=DATA.models[k];time=0;cur=0;secSel=0;camPart=null;renderAll()}}
 function pick(k){M=DATA.models[k];$('stage').classList.toggle('source-model',!!M.native);const noMesh=!!M.native&&!M.provenance.geometry_available;$('stage').classList.toggle('no-mesh',noMesh);$('noMeshMessage').hidden=!noMesh;img=!noMesh;time=0;cur=0;secSel=0;playing=false;setPlay();fit();renderAll();$('cap').textContent=text(M.operations[0]).how||'';groupParts(k)}
 
+$('hLay').onclick=()=>setHierMode('layers');$('hTree').onclick=()=>setHierMode('tree');$('hLay').classList.toggle('on',hierMode==='layers');$('hTree').classList.toggle('on',hierMode==='tree');
 /* ----- controls ----- */
 $('play').onclick=()=>{if(time>=TOTAL)time=0;playing=!playing;setPlay()};
 $('nextb').onclick=()=>seek(T[Math.min(cur+1,T.length-1)].start+.01,true);
