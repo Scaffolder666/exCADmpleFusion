@@ -784,7 +784,7 @@ function authorTexts(){const out={},ed=st().steps;
 function stepKey(o){const seq=o?.args?.recorded?.seq;return seq!=null?String(seq):o?.args?.modifier?'mod:'+objName(o)+':'+o.args.modifier:null}
 // The left player's Blender view (user decision 2026-12-23): the real Blender window while the teacher shows
 // each step, captured by the Blender service (POST /view) from the lesson as edited here, one section at a time.
-const bframes={},bwant=new Set();
+const bframes={},bwant=new Set();   // frames by edit signature and step key; keys asked for
 function viewSig(){const o=JSON.stringify([M.content.assemblies?outlineAssemblies():null,authorTexts()]);let h=0;for(let i=0;i<o.length;i++)h=(h*31+o.charCodeAt(i))|0;return M.id+':'+h}
 let folded=false;   // the hierarchy is folded once when the Blender view first opens; the author can unfold it
 function setHier(open){$('cols').classList.toggle('nohier',!open);$('hideH').textContent=open?'HIDE HIERARCHY':'SHOW HIERARCHY';$('hideH').setAttribute('aria-expanded',String(open))}
@@ -796,19 +796,28 @@ function showBlender(){const on=!!M.blender_lesson;   // one view (user decision
   // A step with no Blender action of its own (a part's starting mesh) shows the next step that has one
   let at=cur,k=stepKey(M.operations[cur]);
   while(!k&&at+1<M.operations.length)k=stepKey(M.operations[++at]);
-  const sec=sections()[secOf(at)],sig=viewSig(),f=(bframes[sig]||{})[k];
-  if(f){if($('bview').src!==f)$('bview').src=f;$('bview').hidden=false;$('bwait').hidden=true;return}
+  const sig=viewSig(),f=(bframes[sig]||{})[k];
+  if(f){if($('bview').src!==f)$('bview').src=f;$('bview').hidden=false;$('bwait').hidden=true;pumpBlender();return}
   $('bview').hidden=true;$('bwait').hidden=false;
   if(!k){$('bwait').textContent='No Blender view for this step.';return}
   if(grouping===M){$('bwait').textContent='Grouping the steps…';return}
-  if(!sec)return;const want=sig+'|'+sec.start;
-  if(bwant.has(want)){$('bwait').textContent='Getting the Blender view of this section…';return}
-  bwant.add(want);$('bwait').textContent='Getting the Blender view of this section…';
-  const keys=[];for(let i=sec.start;i<=sec.end&&keys.length<40;i++){const x=stepKey(M.operations[i]);if(x&&!keys.includes(x))keys.push(x)}
+  $('bwait').textContent=bfail||'Getting the Blender view of this section…';pumpBlender()}
+// The whole tutorial, not one section (user report 2026-12-23): one request at a time (the service
+// runs one Blender per instance), the section in view first, then the next ones, so playback keeps up.
+const BLENDER_AHEAD=6;let bbusy=false,bfail='',bfailAt=0;
+function pumpBlender(){if(bbusy||!M?.blender_lesson||grouping===M||Date.now()-bfailAt<20000)return;   // after a failure, wait before asking again
+  const sig=viewSig(),got=bframes[sig]||(bframes[sig]={}),asked=bwant,secs=sections();
+  let at=cur;while(at+1<M.operations.length&&!stepKey(M.operations[at]))at++;
+  const s0=secOf(at),keys=[];
+  // the section in view alone (its first picture soon), later ones 40 steps a request (each request starts Blender once)
+  for(let g=s0;g<secs.length&&g<=s0+BLENDER_AHEAD&&keys.length<40&&!(g>s0&&keys.length&&g-1===s0);g++)
+    for(let i=secs[g].start;i<=secs[g].end&&keys.length<40;i++){const x=stepKey(M.operations[i]);if(x&&!got[x]&&!asked.has(sig+'|'+x)&&!keys.includes(x))keys.push(x)}
+  if(!keys.length)return;bbusy=true;keys.forEach(x=>asked.add(sig+'|'+x));const mine=M;
   fetch(REPLAY_URL.replace(/\/$/,'')+'/view',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({lesson:M.blender_lesson,outline:M.content.assemblies?outlineAssemblies():null,texts:authorTexts(),keys})})
-    .then(r=>r.json().then(d=>{if(!r.ok)throw new Error(d.error||('Blender service error '+r.status));Object.assign(bframes[sig]||(bframes[sig]={}),d.frames||{});showBlender()}))
-    .catch(e=>{bwant.delete(want);$('bwait').textContent='Blender view unavailable: '+e.message})}
+    .then(r=>r.json().then(d=>{if(!r.ok)throw new Error(d.error||('Blender service error '+r.status));Object.assign(got,d.frames||{});bfail=''}))
+    .catch(e=>{keys.forEach(x=>asked.delete(sig+'|'+x));bfail='Blender view unavailable: '+e.message;bfailAt=Date.now()})
+    .finally(()=>{bbusy=false;if(M===mine){showBlender();if(!bfail)pumpBlender()}})}
 async function exportBlenderLesson(){if(!M.blender_lesson)return exportOutline();
   const b=$('outB'),was=b.textContent;b.disabled=true;b.textContent='Exporting…';
   try{const r=await fetch(REPLAY_URL.replace(/\/$/,'')+'/lesson',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -832,7 +841,8 @@ async function groupNow(k,m){
   if(!a)try{const r=await fetch('/api/assemble',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:m.title,parts:partsSummary(m)})});
     if(!r.ok)return;a=await r.json();if(!a.assemblies?.length)return;asmCache[m.id]=a;try{localStorage.setItem('cadpipe-asm-v1',JSON.stringify(asmCache))}catch(e){}}catch(e){return}
   if(DATA.models[k]!==m)return;DATA.models[k]=applyAssemblies(m,a);if(M===m){M=DATA.models[k];time=0;cur=0;secSel=0;camPart=null;renderAll()}}
-function pick(k){M=DATA.models[k];$('stage').classList.toggle('source-model',!!M.native);const noMesh=!!M.native&&!M.provenance.geometry_available;$('stage').classList.toggle('no-mesh',noMesh);$('noMeshMessage').hidden=!noMesh;img=!noMesh;time=0;cur=0;secSel=0;playing=false;setPlay();fit();renderAll();$('cap').textContent=text(M.operations[0]).how||'';showBlender();groupParts(k)}
+function pick(k){M=DATA.models[k];groupParts(k);M=DATA.models[k];   // grouping first: the Blender view waits for the groups instead of fetching twice
+  $('stage').classList.toggle('source-model',!!M.native);const noMesh=!!M.native&&!M.provenance.geometry_available;$('stage').classList.toggle('no-mesh',noMesh);$('noMeshMessage').hidden=!noMesh;img=!noMesh;time=0;cur=0;secSel=0;playing=false;setPlay();fit();renderAll();$('cap').textContent=text(M.operations[0]).how||'';showBlender()}
 
 $('hLay').onclick=()=>setHierMode('layers');$('hTree').onclick=()=>setHierMode('tree');$('hLay').classList.toggle('on',hierMode==='layers');$('hTree').classList.toggle('on',hierMode==='tree');
 /* ----- controls ----- */
