@@ -179,13 +179,10 @@ kbd{font:600 12px/1 system-ui,sans-serif;min-width:24px;padding:5px 6px;border-r
 #full svg{width:18px;height:18px}
 .cols.fullnotes{grid-template-columns:minmax(0,1fr)}.cols.fullnotes>:not(#notesP){display:none}
 .chrel{margin:4px 0;color:#b4621b;font-weight:700;font-size:14px}.chparts{margin:8px 0;font-size:14px;color:#3b3f4c}
-.chimg{margin:0 0 12px}.chimg img{width:100%;border-radius:10px;display:block;background:#e9ebf1}
-.chtitle{display:flex;gap:10px;align-items:center;margin:0 0 4px;font-size:24px}.chnum{background:#5b6070;color:#fff;border-radius:999px;min-width:30px;height:30px;display:grid;place-items:center;font-size:15px}
-.chsecs{list-style:none;padding:0;margin:14px 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}.chsec{display:grid;grid-template-columns:auto 1fr;gap:6px 8px;width:100%;text-align:left;padding:8px;border:1px solid #d6d9e2;border-radius:8px;background:#fff;cursor:pointer;font:inherit}
-.chsec img{grid-column:1/-1;width:100%;border-radius:6px;background:#e9ebf1}.chsec .m{grid-column:1/-1}
+.chsum{display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr);gap:14px;align-items:start;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--line)}.chsum img{width:100%;border-radius:8px;background:#e9ebf1}.chsum .chap{margin:0}.chsum p{margin:3px 0}
+.inblender summary{cursor:pointer;font-weight:700}
 .chfacts{margin:2px 0 6px;color:#5b6070;font-size:14px}.chfacts b{color:#b4621b}
 .inblender{margin:14px 0;padding:12px 14px;border:1px solid #d6d9e2;border-radius:8px;background:#fff;font-size:14px}.inblender p{margin:6px 0 0}.inblender span{display:inline-block;min-width:44px;font-weight:700;color:#5b6070}
-.chsec:hover,.chsec:focus-visible{border-color:var(--blue);background:var(--bluebg)}.chsec .n{font-weight:700;color:#5b6070}.chsec .t{font-weight:700;font-size:16px}.chsec .m{font-size:13px;color:#5b6070}
 .recap{margin:14px 0 4px;padding:10px 14px;border-radius:8px;background:#eef8f1;color:#1f5b35;font-size:15px}
 [contenteditable=true]{background:var(--bluebg);border-radius:3px;outline:1px dashed var(--blue)}
 .edact{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
@@ -256,7 +253,7 @@ const pct=x=>x==null?'–':(x*100).toFixed(x<0.01?2:1)+'%';
 const nameOf=m=>{const [part,method]=m.id.split('__'),p=part.split('_');
   const n=NAMES[p.slice(0,2).join('_')]||NAMES[p[0]]||m.title;return method?`${n} \u00b7 ${method} ${METHODS[method]||''}`.trim():n};
 const ICON_NOTE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 9h6M9 13h6"/></svg>';
-let DATA,M,T=[],TOTAL=1,time=0,playing=false,cur=0,secSel=0,chapView=null,img=true,inter=true,verbose=false,editing=false,edits={},shown=null;
+let DATA,M,T=[],TOTAL=1,time=0,playing=false,cur=0,secSel=0,img=true,inter=true,verbose=false,editing=false,edits={},shown=null;
 
 /* ----- content = rule content + edits (same document format apply_edits.py reads) ----- */
 function base(m){const ids=m.operations.map(o=>o.id),c=m.content;
@@ -786,7 +783,7 @@ function layoutGraph(root,panel=300){const size={root:[200,64],asm:[200,74],part
 function hex(w,h){const c=h/2;return `M${-w/2+c*.55} ${-h/2}H${w/2-c*.55}L${w/2} 0L${w/2-c*.55} ${h/2}H${-w/2+c*.55}L${-w/2} 0Z`}
 function renderGraph(){const box=$('tree'),bw=box.clientWidth||300,bh=box.clientHeight||300,G=layoutGraph(graphModel(),bw-24);
   const fitv=()=>{const k=Math.min(1,(bw-24)/(G.W+28),G.wide?1:(bh-24)/G.H);return {k,x:(bw-G.W*k)/2+(G.wide?7*k:0),y:12}};
-  const on=chapView!=null?G.nodes.find(n=>n.type==='asm'&&+n.num===chapView+1):G.nodes.filter(n=>n.gs.includes(secSel)).pop();
+  const on=G.nodes.filter(n=>n.gs.includes(secSel)).pop();
   if(!gview||gview.id!==M.id){gview={id:M.id,...fitv()};if(G.wide&&on)gview.y=Math.min(12,bh/3-on.y*gview.k);else if(on&&gview.k<.6){   // too small to read: open on the whole branch of the current part (Tree is the first view, 2026-12-18)
       const has=n=>n===on||n.kids.some(has),top=G.nodes[0].kids.find(has)||on,k=.75;
       gview.k=k;gview.x=bw/2-(top.x+on.x)/2*k;gview.y=48-top.y*k}}
@@ -820,7 +817,7 @@ function renderGraph(){const box=$('tree'),bw=box.clientWidth||300,bh=box.client
   svg.onpointermove=ev=>{if(!drag)return;const dx=ev.clientX-drag.x,dy=ev.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4){drag.moved=true;box.classList.add('drag')}
     if(drag.moved){gview.x=drag.gx+dx;gview.y=drag.gy+dy;apply()}};
   svg.onpointerup=()=>{const d=drag;drag=null;box.classList.remove('drag');if(!d||d.moved||!d.t)return;
-    const node=G.nodes[+d.t.dataset.i];if(!node.gs.length)return;chapView=node.type==='asm'?+node.num-1:null;   // a chapter opens its overview; a section its steps
+    const node=G.nodes[+d.t.dataset.i];if(!node.gs.length)return;
     secSel=node.gs[0];seek(T[sections()[secSel].start].start+.01,true);renderHier();renderNotes();$('notes').scrollTop=0};
   box.onkeydown=null}
 function secLabel(s){const n=sections().filter(x=>x.ch===s.ch).length;return n>1?`Section ${s.ch+1}.${s.j}`:`Section ${s.ch+1}`}
@@ -874,43 +871,38 @@ function startGifs(){clearInterval(gifTimer);if(matchMedia('(prefers-reduced-mot
   gifTimer=setInterval(()=>{f++;els.forEach(el=>{if(!el.isConnected)return;const a=stepAnim(+el.dataset.gif);el.src=a[f%(a.length+2)]||a[a.length-1]})},450)}
 // Chapter overview (2026-12-23): what the author sees on clicking a chapter in the map. Its title and
 // description are edited here as in a section; a section in the list opens its steps.
-// Chapter overview: the picture first, then what the author is shaping for Blender: its sections, parts,
-// what it needs, and what the Blender player says as the chapter starts and ends.
 // Modes and tools of a step range, as the player will teach them: "Object Mode 18 · Edit Mode 13", "8× Scale (S), …".
 function howOf(i0,i1){const md={},tl={};for(let i=i0;i<=i1;i++){const o=M.operations[i],m=o.args?.recorded?.mode,t=String(o.operator||'').replace(/^Blender /,'');
     if(m)md[m]=(md[m]||0)+1;if(t&&t!=='Modifier settings')tl[t]=(tl[t]||0)+1}
   const modes=Object.entries(md).map(([m,n])=>(m==='EDIT'?'Edit Mode':m==='OBJECT'?'Object Mode':m)+' '+n).join(' · ');
   const tools=Object.entries(tl).sort((a,b)=>b[1]-a[1]).map(([t,n])=>(n>1?n+'× ':'')+t);
   return {modes,tools}}
-function chapterOverview(k,ed){const chs=chapters(),c=chs[k],mine=sections().map((x,g)=>[x,g]).filter(([x])=>x.ch===k),
-    need=chapterNeeds()[k],partsIn=(i0,i1)=>{const ps=[];for(let i=i0;i<=i1;i++){const n=objName(M.operations[i]);if(n&&!ps.includes(n))ps.push(n)}return ps},parts=partsIn(c.start,c.end);
-  let h=`<figure class="chimg"><img alt="${esc(c.title)} in the whole model" src="${chapterThumb(k,960,600)}"></figure>`+
-    `<h3 class="chtitle"><span class="chnum">${k+1}</span><span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span></h3>`+
-    `<p class="chfacts">Chapter ${k+1} of ${chs.length} · ${mine.length} section${mine.length>1?'s':''} · ${c.end-c.start+1} steps${need.length?` · <b>Needs Ch. ${need.map(j=>j+1).join(', ')}</b>`:''}</p>`;
-  if(whyOf(k)||editing)h+=`<p class="chwhy" contenteditable="${ed}" data-why="${c.start}">${esc(whyOf(k))}</p>`;
-  const how=howOf(c.start,c.end);
-  h+=`<p class="chparts"><b>Parts (${parts.length}):</b> ${esc(parts.join(', '))}</p>`+(how.modes?`<p class="chparts"><b>Modes:</b> ${esc(how.modes)}</p>`:'')+(how.tools.length?`<p class="chparts"><b>Tools:</b> ${esc(how.tools.join(', '))}</p>`:'');
-  h+='<ol class="chsecs">'+mine.map(([x,g])=>{const ps=partsIn(x.start,x.end);
-    return `<li><button class="chsec" data-g="${g}"><img alt="" src="${rangeThumb(x.start,x.end,480,300)}"><span class="n">${esc(secLabel(x).replace('Section ',''))}</span><span class="t">${esc(x.title)}</span><span class="m">${x.end-x.start+1} steps · ${esc(ps.join(', '))}</span>${(h=>`<span class="m">${esc([h.modes,h.tools.slice(0,5).join(', ')+(h.tools.length>5?' …':'')].filter(Boolean).join(' · '))}</span>`)(howOf(x.start,x.end))}</button></li>`}).join('')+'</ol>';
-  return h+`<div class="inblender"><b>In Blender</b><p><span>Start</span>Group ${k+1} of ${chs.length}: ${esc(c.title)}. ${esc(whyOf(k))}</p><p><span>End</span>${esc(recapText(k))}</p></div>`}
+// The chapter at the top of its sections' steps (user request 2026-12-23: steps stay the main view):
+// a small picture, the facts, modes and tools, and what Blender says as the chapter starts and ends.
+function chapterSummary(k,s,ed){const chs=chapters(),c=chs[k],mine=sections().filter(x=>x.ch===k),need=chapterNeeds()[k],parts=[],how=howOf(c.start,c.end);
+  for(let i=c.start;i<=c.end;i++){const n=objName(M.operations[i]);if(n&&!parts.includes(n))parts.push(n)}
+  return `<div class="chsum"><img alt="${esc(c.title)} in the whole model" src="${chapterThumb(k,360,240)}"><div>`+
+    `<div class="chap"><span class="chn">Chapter ${k+1} of ${chs.length}</span><span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span><span class="chs">Section ${mine.findIndex(x=>x.start===s.start)+1} of ${mine.length}</span></div>`+
+    `<p class="chfacts">${c.end-c.start+1} steps${need.length?` · <b>Needs Ch. ${need.map(j=>j+1).join(', ')}</b>`:''}</p>`+
+    ((whyOf(k)||editing)?`<p class="chwhy" contenteditable="${ed}" data-why="${c.start}">${esc(whyOf(k))}</p>`:'')+
+    `<p class="chparts"><b>Parts:</b> ${esc(parts.join(', '))}</p>`+(how.modes?`<p class="chparts"><b>Modes:</b> ${esc(how.modes)}</p>`:'')+
+    (how.tools.length?`<p class="chparts"><b>Tools:</b> ${esc(how.tools.join(', '))}</p>`:'')+
+    `<details class="inblender"><summary>In Blender</summary><p><span>Start</span>Group ${k+1} of ${chs.length}: ${esc(c.title)}. ${esc(whyOf(k))}</p><p><span>End</span>${esc(recapText(k))}</p></details></div></div>`}
 function renderNotes(){$('outB').hidden=!(M.blender_lesson||M.content.assemblies);const secs=sections(),chs=chapters();secSel=Math.max(0,Math.min(secSel,secs.length-1));
   $('tabs').hidden=!inter;
   $('tabs').innerHTML=secs.map((s,g)=>`<button role="tab" aria-selected="${g===secSel}" class="${g===secSel?'on':''}${g&&secs[g-1].ch!==s.ch?' newch':''}" data-g="${g}"><small>${secLabel(s).replace('Section ','')}</small>${esc(s.title)}</button>`).join('');
-  $('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{chapView=null;secSel=+b.dataset.g;seek(T[secs[secSel].start].start+.01,true);renderHier();renderNotes()});
+  $('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{secSel=+b.dataset.g;seek(T[secs[secSel].start].start+.01,true);renderHier();renderNotes()});
   const tb=$('tabs').querySelector('.on');if(tb){const tabs=$('tabs'),a=tabs.getBoundingClientRect(),b=tb.getBoundingClientRect();tabs.scrollLeft=Math.max(0,tabs.scrollLeft+b.left-a.left-a.width/2+b.width/2)}
   let h='';const ed=editing?'true':'false';
-  if(chapView!=null&&(!inter||!M.content.assemblies||secs[secSel]?.ch!==chapView))chapView=null;
-  $('tabs').hidden=!inter||chapView!=null;   // the overview lists its own sections
-  if(inter&&chapView!=null)h=chapterOverview(chapView,ed);
-  else if(inter){const s=secs[secSel],c=chs[s.ch],mine=secs.filter(x=>x.ch===s.ch);
+  $('tabs').hidden=!inter;
+  if(inter){const s=secs[secSel],c=chs[s.ch],mine=secs.filter(x=>x.ch===s.ch);
     const A=M.content.assemblies?.[s.ch],part=objName(M.operations[s.start]);
-    h+=`<div class="chap"><span class="chn">${A?'Chapter':'Part'} ${s.ch+1} of ${chs.length}</span><span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span><span class="chs">${A?'Section '+(mine.indexOf(s)+1)+' of '+mine.length:mine.length>1?`Stage ${mine.indexOf(s)+1} of ${mine.length}`:''}</span></div>`+(A&&(whyOf(s.ch)||editing)?`<p class="chwhy" contenteditable="${ed}" data-why="${c.start}">${esc(whyOf(s.ch))}</p>`:'')+section(s,false)+(A&&s===mine.at(-1)?`<p class="recap"><b>Done:</b> ${esc(recapText(s.ch).replace(/^That finishes /,''))}</p>`:'');
+    h+=(A?chapterSummary(s.ch,s,ed):`<div class="chap"><span class="chn">${A?'Chapter':'Part'} ${s.ch+1} of ${chs.length}</span><span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span><span class="chs">${A?'Section '+(mine.indexOf(s)+1)+' of '+mine.length:mine.length>1?`Stage ${mine.indexOf(s)+1} of ${mine.length}`:''}</span></div>`+(A&&(whyOf(s.ch)||editing)?`<p class="chwhy" contenteditable="${ed}" data-why="${c.start}">${esc(whyOf(s.ch))}</p>`:''))+section(s,false)+(A&&s===mine.at(-1)?`<p class="recap"><b>Done:</b> ${esc(recapText(s.ch).replace(/^That finishes /,''))}</p>`:'');
     const nx=secs[secSel+1];if(nx&&!editing)h+=`<button class="nextsec" data-g="${secSel+1}">Next: ${esc(nx.title)} ›</button>`}
   else chs.forEach((c,k)=>{h+=`<div class="chap big">CHAPTER ${k+1}: <span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span></div>`;secs.forEach(s=>{if(s.ch===k)h+=section(s,true)})});
   $('notes').innerHTML=h;wireNotes();if(inter&&img&&!M.native)startGifs();else clearInterval(gifTimer)}
 function wireNotes(){const n=$('notes');
-  n.querySelectorAll('.chsec').forEach(b=>b.onclick=()=>{chapView=null;secSel=+b.dataset.g;seek(T[sections()[secSel].start].start+.01,true);renderHier();renderNotes();n.scrollTop=0});
-  n.querySelectorAll('.nextsec').forEach(b=>b.onclick=()=>{chapView=null;secSel=+b.dataset.g;seek(T[sections()[secSel].start].start+.01,true);renderHier();renderNotes();n.scrollTop=0});
+  n.querySelectorAll('.nextsec').forEach(b=>b.onclick=()=>{secSel=+b.dataset.g;seek(T[sections()[secSel].start].start+.01,true);renderHier();renderNotes();n.scrollTop=0});
   n.querySelectorAll('[data-seek]').forEach(e=>e.onclick=()=>seek(T[+e.dataset.seek].start+.01,true));
   n.querySelectorAll('.showh').forEach(b=>b.onclick=()=>{b.nextElementSibling.hidden=false;b.remove()});
   if(!editing)return;const S0=st();
@@ -979,7 +971,7 @@ async function groupNow(k,m){
   if(!a)try{const r=await fetch('/api/assemble',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:m.title,parts:partsSummary(m)})});
     if(!r.ok)return;a=await r.json();if(!a.assemblies?.length)return;asmCache[m.id]=a;try{localStorage.setItem('cadpipe-asm-v1',JSON.stringify(asmCache))}catch(e){}}catch(e){return}
   if(DATA.models[k]!==m)return;DATA.models[k]=applyAssemblies(m,a);if(M===m){M=DATA.models[k];time=0;cur=0;secSel=0;camPart=null;renderAll()}}
-function pick(k){chapView=null;M=DATA.models[k];markChanges();groupParts(k);M=DATA.models[k];
+function pick(k){M=DATA.models[k];markChanges();groupParts(k);M=DATA.models[k];
   $('stage').classList.toggle('source-model',!!M.native);const noMesh=!!M.native&&!M.provenance.geometry_available;$('stage').classList.toggle('no-mesh',noMesh);$('noMeshMessage').hidden=!noMesh;img=!noMesh;time=0;cur=0;secSel=0;playing=false;setPlay();fit();renderAll();$('cap').textContent=text(M.operations[0]).how||''}
 
 $('hLay').onclick=()=>setHierMode('layers');$('hTree').onclick=()=>setHierMode('tree');$('hLay').classList.toggle('on',hierMode==='layers');$('hTree').classList.toggle('on',hierMode==='tree');
