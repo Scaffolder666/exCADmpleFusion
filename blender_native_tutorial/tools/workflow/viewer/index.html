@@ -674,12 +674,11 @@ function partOf(title){const m=/^(.*?) \((tool for (.+?) ▸ .*|continued|\+(\d+
   if(!m)return {name:title,kind:''};
   return {name:m[1],kind:m[3]?'tool for '+m[3]:m[2]==='continued'?'continued':'+'+m[4]+(m[4]==='1'?' copy':' copies')}}
 function img44(i){return M.native?`<img alt="" data-nt="${i},${i},88,66">`:(stepThumb(i)?`<img alt="" src="${stepThumb(i)}">`:'<span class="noimg"></span>')}
-// The map's title and key say what the graph is (2026-12-23): a tutorial organized into chapters, or the
-// model's own building process when nothing has grouped it yet. One key, not words repeated on every card.
-const KEY_MAP='Numbers: the current teaching order. Grey lines: what a chapter contains. Orange dashed arrows: a prerequisite recorded in the source (a part used as a cutter, mirror or array object). No arrow means none was recorded, not that the order can change.',
-  KEY_PROCESS='How the model was built: each part from its own steps; a modifier wraps what came before it. Not yet organized into chapters.';
+// Panel title says what the cards are (chapters or parts); one short key, only when there are arrows.
+const KEY_NEEDS='<svg width="34" height="10" aria-hidden="true"><path d="M1 5h26" stroke="#d9822b" stroke-width="2" stroke-dasharray="4 3"/><path d="M26 1l7 4-7 4z" fill="#d9822b"/></svg> needs the chapter it starts from';
 function renderHier(){
-  const grouped=!!M.content.assemblies;$('hierTitle').textContent=grouped?'TUTORIAL MAP':'MODELING PROCESS';$('hierKey').textContent=grouped?KEY_MAP:KEY_PROCESS;
+  const grouped=!!M.content.assemblies;$('hierTitle').textContent=grouped?'CHAPTERS':'PARTS';
+  $('hierKey').innerHTML=grouped&&chapterNeeds().some(n=>n.length)?KEY_NEEDS:'';$('hierKey').hidden=!$('hierKey').innerHTML;
   $('tree').classList.toggle('layers',hierMode==='layers');
   if(hierMode==='layers'){$('tree').classList.remove('native-tree','graph');renderLayers();renderChain();return}
   $('tree').classList.remove('native-tree');$('tree').classList.add('graph');renderGraph();renderChain()}
@@ -788,7 +787,7 @@ function renderGraph(){const box=$('tree'),bw=box.clientWidth||300,bh=box.client
       body=`<rect x="${d.x-d.w/2}" y="${d.y}" width="${d.w}" height="${d.h}" rx="${d.type==='root'?14:8}" fill="${d.type==='root'?'#f3f0ff':sel?'#eaf1ff':d.type==='asm'?'#f6f7fa':'#fff'}" stroke="${stroke}" stroke-width="${sw}"/>`+
         (im?`<image ${M.native?`data-nt="${d.end},${d.end},112,84"`:`href="${src}"`} x="${d.x-d.w/2+6}" y="${d.y+(d.h-44)/2}" width="58" height="44" preserveAspectRatio="xMidYMid meet"/>`:'')+
         (()=>{const fs=d.type==='root'?16:13.5,room=d.x+d.w/2-tx-8,L=wrapText(d.label,Math.max(6,Math.floor(room/(fs*.56))),2),S=(d.sub||'').length>Math.floor(room/6)?(d.sub||'').slice(0,Math.floor(room/6)-1)+'…':(d.sub||''),y0=cy-(L.length-1)*8-3-(d.type==='asm'?8:0);
-          const N=d.type==='asm'?(d.needs?.length?`<text x="${tx}" y="${y0+(L.length-1)*16+33}" font-size="11" font-weight="700" fill="#b4621b">Requires Ch. ${esc(d.needs.map(j=>j+1).join(', '))}</text>`:d.before?.length?`<text x="${tx}" y="${y0+(L.length-1)*16+33}" font-size="11" font-weight="700" fill="#b4621b">Needed by Ch. ${esc(d.before.map(j=>j+1).join(', '))}</text>`:''):'';
+          const N=d.type==='asm'?(d.needs?.length?`<text x="${tx}" y="${y0+(L.length-1)*16+33}" font-size="11" font-weight="700" fill="#b4621b">Needs Ch. ${esc(d.needs.map(j=>j+1).join(', '))}</text>`:''):'';
           return L.map((l,k)=>`<text x="${tx}" y="${y0+k*16}" font-size="${fs}" font-weight="700" fill="#1d1f27">${esc(l)}</text>`).join('')+`<text x="${tx}" y="${y0+(L.length-1)*16+17}" font-size="11" fill="#5b6070">${esc(S)}</text>`+N})()}
     n+=`<g class="gn" data-i="${i}" role="button" aria-label="${esc((d.num?(d.type==='asm'?'Chapter ':'Section ')+d.num+': ':'')+d.label+(d.sub?', '+d.sub:''))}"><title>${esc((d.num?d.num+' ':'')+d.label)}</title>${body}${badge}</g>`});
   box.innerHTML=`<svg role="img" aria-label="How the model is built"><defs><marker id="needA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#d9822b"/></marker></defs><g id="gv" transform="translate(${gview.x} ${gview.y}) scale(${gview.k})">${e}${n}</g></svg>
@@ -858,15 +857,15 @@ function startGifs(){clearInterval(gifTimer);if(matchMedia('(prefers-reduced-mot
 // Chapter overview (2026-12-23): what the author sees on clicking a chapter in the map. Its title and
 // description are edited here as in a section; a section in the list opens its steps.
 function chapterOverview(k,ed){const chs=chapters(),c=chs[k],secs=sections(),mine=secs.map((x,g)=>[x,g]).filter(([x])=>x.ch===k),
-    nd=chapterNeeds(),need=nd[k],by=nd.map((z,j)=>z.includes(k)?j:-1).filter(j=>j>=0),parts=[];
+    nd=chapterNeeds(),need=nd[k],parts=[];
   for(let i=c.start;i<=c.end;i++){const n=objName(M.operations[i]);if(n&&!parts.includes(n))parts.push(n)}
-  const rel=[need.length?'Requires Ch. '+need.map(j=>j+1).join(', '):'',by.length?'Needed by Ch. '+by.map(j=>j+1).join(', '):''].filter(Boolean).join(' · ');
+  const rel=need.length?'Needs Ch. '+need.map(j=>j+1).join(', '):'';
   let h=`<div class="chap"><span class="chn">Chapter ${k+1} of ${chs.length}</span><span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span><span class="chs">${mine.length} section${mine.length>1?'s':''} · ${c.end-c.start+1} steps</span></div>`;
   if(whyOf(k)||editing)h+=`<p class="chwhy" contenteditable="${ed}" data-why="${c.start}">${esc(whyOf(k))}</p>`;
   if(rel)h+=`<p class="chrel">${esc(rel)}</p>`;
   h+=`<p class="chparts"><b>Parts (${parts.length}):</b> ${esc(parts.join(', '))}</p><ol class="chsecs">`+mine.map(([x,g])=>{const ps=[];for(let i=x.start;i<=x.end;i++){const n=objName(M.operations[i]);if(n&&!ps.includes(n))ps.push(n)}
       return `<li><button class="chsec" data-g="${g}"><span class="n">${esc(secLabel(x).replace('Section ',''))}</span><span class="t">${esc(x.title)}</span><span class="m">${x.end-x.start+1} steps · ${esc(ps.length>3?ps.slice(0,3).join(', ')+' +'+(ps.length-3):ps.join(', '))}</span></button></li>`}).join('')+'</ol>';
-  return h+`<p class="recap"><b>Done:</b> ${esc(recapText(k).replace(/^That finishes /,''))}</p>`}
+  return h}
 function renderNotes(){$('outB').hidden=!(M.blender_lesson||M.content.assemblies);const secs=sections(),chs=chapters();secSel=Math.max(0,Math.min(secSel,secs.length-1));
   $('tabs').hidden=!inter;
   $('tabs').innerHTML=secs.map((s,g)=>`<button role="tab" aria-selected="${g===secSel}" class="${g===secSel?'on':''}${g&&secs[g-1].ch!==s.ch?' newch':''}" data-g="${g}"><small>${secLabel(s).replace('Section ','')}</small>${esc(s.title)}</button>`).join('');

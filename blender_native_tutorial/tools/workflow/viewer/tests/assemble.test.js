@@ -16,9 +16,14 @@ const html=fs.readFileSync(__dirname+'/../index.html','utf8');
 const src=html.slice(html.indexOf('const USES='),html.indexOf('\n\n',html.indexOf('function applyAssemblies')));
 const viewer=new Function(`const objName=o=>o?.args?.object||o?.source_name||'';${src};return {partsSummary,applyAssemblies}`)();
 
-test('prompt asks for subassemblies a person builds, every part once, little explanation',()=>{
-  for(const s of ['subassembly by subassembly','4 to 8 subassemblies','main body or frame first','Every part appears exactly once','never invent a function','Little explanation','never a file name'])
+test('prompt asks for 4 to 8 chapters, main body first, every part once, short names',()=>{
+  for(const s of ['4 to 8 chapters','Main body first','Every part appears exactly once','Never invent a function','never a file name','at most 3 words','at most 4 words'])
     assert.ok(handler.PROMPT.includes(s),s);
+});
+
+test('prompt holds only instructions for the model: no dates, notes to ourselves or non-English text',()=>{
+  assert.doesNotMatch(handler.PROMPT,/20\d\d-\d\d|user (decision|request)/i);
+  assert.match(handler.PROMPT,/^[\x00-\x7f]*$/);
 });
 
 test('normalize drops unknown and repeated parts and keeps every recorded part',()=>{
