@@ -790,12 +790,15 @@ function showBlender(){const on=!!M.blender_lesson&&vmode==='blender';$('vmode')
   $('vBl').classList.toggle('on',vmode==='blender');$('v3d').classList.toggle('on',vmode!=='blender');
   if(!on){$('bview').hidden=$('bwait').hidden=true;return}
   $('viewSourceNote').textContent='The real Blender window while the teacher shows each step, captured by the exCAMple player on the Blender service from this tutorial as edited here.';
-  const sig=viewSig(),k=stepKey(M.operations[cur]),f=(bframes[sig]||{})[k];
+  // A step with no Blender action of its own (a part's starting mesh) shows the next step that has one
+  let at=cur,k=stepKey(M.operations[cur]);
+  while(!k&&at+1<M.operations.length)k=stepKey(M.operations[++at]);
+  const sec=sections()[secOf(at)],sig=viewSig(),f=(bframes[sig]||{})[k];
   if(f){if($('bview').src!==f)$('bview').src=f;$('bview').hidden=false;$('bwait').hidden=true;return}
   $('bview').hidden=true;$('bwait').hidden=false;
   if(!k){$('bwait').textContent='No Blender view for this step.';return}
   if(grouping===M){$('bwait').textContent='Grouping the steps…';return}
-  const sec=sections()[secOf(cur)];if(!sec)return;const want=sig+'|'+sec.start;
+  if(!sec)return;const want=sig+'|'+sec.start;
   if(bwant.has(want)){$('bwait').textContent='Getting the Blender view of this section…';return}
   bwant.add(want);$('bwait').textContent='Getting the Blender view of this section…';
   const keys=[];for(let i=sec.start;i<=sec.end&&keys.length<40;i++){const x=stepKey(M.operations[i]);if(x&&!keys.includes(x))keys.push(x)}
