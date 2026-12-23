@@ -43,7 +43,8 @@ select.blue{appearance:none;padding-right:28px;background:var(--blue) url("data:
 .bar{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:8px;padding:6px 10px;background:linear-gradient(transparent,rgba(0,0,0,.7));color:#fff;font-size:12px}
 .bar button{background:none;border:0;color:#fff;width:32px;height:32px;display:grid;place-items:center;padding:0}
 .bar button svg{width:18px;height:18px}
-.bar input[type=range]{flex:1;accent-color:#e33}
+.bar input[type=range]{flex:1;accent-color:#e33}.seekw{flex:1;display:flex;flex-direction:column;gap:3px}.seekw input{width:100%}
+#chseg{display:flex;gap:3px;height:5px}#chseg i{background:rgba(255,255,255,.45);border-radius:2px;cursor:pointer}#chseg i.on{background:#fff}#chseg:empty{display:none}
 .bar label{display:flex;gap:4px;align-items:center;white-space:nowrap}
 .note-src{font-size:12px;color:var(--mute);padding:6px 16px 0;margin:0}
 .tr-h{font-size:17px;font-weight:500;padding:14px 16px 8px;margin:0;letter-spacing:.02em}
@@ -178,8 +179,11 @@ kbd{font:600 12px/1 system-ui,sans-serif;min-width:24px;padding:5px 6px;border-r
 #full svg{width:18px;height:18px}
 .cols.fullnotes{grid-template-columns:minmax(0,1fr)}.cols.fullnotes>:not(#notesP){display:none}
 .chrel{margin:4px 0;color:#b4621b;font-weight:700;font-size:14px}.chparts{margin:8px 0;font-size:14px;color:#3b3f4c}
-.chsecs{list-style:none;padding:0;margin:10px 0;display:grid;gap:8px}.chsec{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;width:100%;text-align:left;padding:10px 14px;border:1px solid #d6d9e2;border-radius:8px;background:#fff;cursor:pointer;font:inherit}
-.chsec:hover,.chsec:focus-visible{border-color:var(--blue);background:var(--bluebg)}.chsec .n{grid-row:span 2;font-weight:700;color:#5b6070}.chsec .t{font-weight:700;font-size:16px}.chsec .m{font-size:13px;color:#5b6070}
+.chimg{margin:0 0 12px}.chimg img{width:100%;border-radius:10px;display:block;background:#e9ebf1}
+.chtitle{display:flex;gap:10px;align-items:center;margin:0 0 4px;font-size:24px}.chnum{background:#5b6070;color:#fff;border-radius:999px;min-width:30px;height:30px;display:grid;place-items:center;font-size:15px}
+.chsecs{list-style:none;padding:0;margin:14px 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}.chsec{display:grid;grid-template-columns:auto 1fr;gap:6px 8px;width:100%;text-align:left;padding:8px;border:1px solid #d6d9e2;border-radius:8px;background:#fff;cursor:pointer;font:inherit}
+.chsec img{grid-column:1/-1;width:100%;border-radius:6px;background:#e9ebf1}
+.chsec:hover,.chsec:focus-visible{border-color:var(--blue);background:var(--bluebg)}.chsec .n{font-weight:700;color:#5b6070}.chsec .t{font-weight:700;font-size:16px}.chsec .m{font-size:13px;color:#5b6070}
 .recap{margin:14px 0 4px;padding:10px 14px;border-radius:8px;background:#eef8f1;color:#1f5b35;font-size:15px}
 [contenteditable=true]{background:var(--bluebg);border-radius:3px;outline:1px dashed var(--blue)}
 .edact{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
@@ -206,7 +210,7 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
           <button id="play" aria-label="Play"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg></button>
           <button id="nextb" aria-label="Next step"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5v14l10-7zM17 5h2v14h-2z"/></svg></button>
           <span id="clock">0:00 / 0:00</span>
-          <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Seek">
+          <div class="seekw"><div id="chseg"></div><input type="range" id="seek" min="0" max="1000" value="0" aria-label="Seek"></div>
           <label><input type="checkbox" id="ghost" checked> original</label>
         </div>
       </div>
@@ -491,6 +495,15 @@ function thumb(mesh,w,h,ctx,base,below,whole){if(!window.THREE)return '';
   if(M.provenance?.history_limit&&mesh.v?.length&&ctx&&!whole)({c,r}=partView(mesh));   // ...framed on this part, the model around it (user request 2026-12-19)
   const cam=new THREE.PerspectiveCamera(35,w/h,r/50,r*40);cam.up.set(0,0,1);cam.position.set(c.x+r*1.45,c.y-r*1.95,c.z+r*(below?-1.3:1.3));cam.lookAt(c);
   thumbR.setClearColor(0xe9ebf1);thumbR.render(sc,cam);return thumbR.domElement.toDataURL('image/jpeg',.85)}
+// A chapter as a picture (2026-12-23): the whole model see-through, the chapter's parts in colour as they end.
+function chapterThumb(k,w,h){const c=chapters()[k];return c?rangeThumb(c.start,c.end,w,h):''}
+function rangeThumb(i0,i1,w,h){if(!window.THREE||!M.provenance?.history_limit||!M.reference?.v?.length)return stepThumb(i1);
+  const key=M.id+'r'+i0+'-'+i1+'-'+w;if(thumbs[key])return thumbs[key];
+  const ops=M.operations,objOf=o=>o.args?.object||o.source_name,mine=new Set(),last=new Map();
+  for(let i=i0;i<=i1;i++)mine.add(objOf(ops[i]));
+  ops.forEach(o=>{const n=objOf(o);if(mine.has(n)&&M.frames[o.id]?.t?.length)last.set(n,o.id)});
+  const ctx=new THREE.Group();ctx.add(goalGhost().clone());for(const id of last.values())ctx.add(group(M.frames[id],false,THUMB_NEW));
+  return thumbs[key]=thumb({v:[],t:[],s:[]},w,h,ctx,null,false,true)}
 function stepThumb(i,big){if(M.native&&(!M.provenance.geometry_available||!M.frames[M.operations[i].id]?.t?.length))return '';const k=M.id+i+(big?'b':'');return thumbs[k]||(thumbs[k]=big&&M.provenance?.history_limit&&M.frames[M.operations[i].id]?.v?.length?wholeThumb(i,480,360):M.ctx?projThumb(i,big?480:192,big?360:144):thumb(M.frames[M.operations[i].id],big?480:192,big?360:144,ctxMesh(i),null,below(i)))}
 // F3D blocks: the final model with the bodies of a step range in red and the
 // rest see-through, framed on the red part. Bodies come from the feature's
@@ -676,7 +689,10 @@ function partOf(title){const m=/^(.*?) \((tool for (.+?) ▸ .*|continued|\+(\d+
 function img44(i){return M.native?`<img alt="" data-nt="${i},${i},88,66">`:(stepThumb(i)?`<img alt="" src="${stepThumb(i)}">`:'<span class="noimg"></span>')}
 // Panel title says what the cards are (chapters or parts); one short key, only when there are arrows.
 const KEY_NEEDS='<svg width="34" height="10" aria-hidden="true"><path d="M1 5h26" stroke="#d9822b" stroke-width="2" stroke-dasharray="4 3"/><path d="M26 1l7 4-7 4z" fill="#d9822b"/></svg> needs the chapter it starts from';
-function renderHier(){
+function renderSegs(){const box=$('chseg');if(!box)return;const chs=M.content.assemblies?chapters():[],k=sections()[secSel]?.ch;
+  box.innerHTML=chs.map((c,j)=>`<i class="${j===k?'on':''}" style="flex:${T[c.end].end-T[c.start].start}" title="${j+1}. ${esc(c.title)}" data-s="${T[c.start].start}"></i>`).join('');
+  box.querySelectorAll('i').forEach(e=>e.onclick=()=>seek(+e.dataset.s+.01,true))}
+function renderHier(){renderSegs();
   const grouped=!!M.content.assemblies;$('hierTitle').textContent=grouped?'CHAPTERS':'PARTS';
   $('hierKey').innerHTML=grouped&&chapterNeeds().some(n=>n.length)?KEY_NEEDS:'';$('hierKey').hidden=!$('hierKey').innerHTML;
   $('tree').classList.toggle('layers',hierMode==='layers');
@@ -725,9 +741,9 @@ function graphModel(){
   const n=(k,w)=>k+' '+w+(k>1?'s':'');
   const need=asm?chapterNeeds():[];
   const kids=asm?chs.map((c,k)=>{const gs=secs.map((x,g)=>x.ch===k?g:-1).filter(g=>g>=0),open=gs.includes(secSel);
-      return nd({type:'asm',label:c.title,num:String(k+1),sub:n(gs.length,'section')+' · '+n(c.end-c.start+1,'step'),gs,end:c.end,needs:need[k],before:need.map((z,j)=>z.includes(k)?j:-1).filter(j=>j>=0),
+      return nd({type:'asm',label:c.title,num:String(k+1),sub:'',gs,end:c.end,needs:need[k],before:need.map((z,j)=>z.includes(k)?j:-1).filter(j=>j>=0),
         kids:open?gs.map(g=>{const x=secs[g],ps=[];for(let i=x.start;i<=x.end;i++){const p=objName(M.operations[i]);if(p&&!ps.includes(p))ps.push(p)}
-          return nd({type:'part',label:x.title,num:secLabel(x).replace('Section ',''),sub:n(x.end-x.start+1,'step')+' · '+(ps.length>2?ps[0]+' +'+(ps.length-1):ps.join(', ')),gs:[g],end:x.end})}):[]})})
+          return nd({type:'part',label:x.title,num:secLabel(x).replace('Section ',''),sub:'',gs:[g],end:x.end})}):[]})})
     :tops.map(q=>q.top);
   return nd({type:'root',label:M.title||'Model',sub:asm?n(chs.length,'chapter')+' · '+n(secs.length,'section'):parts.length+(parts.length>1?' parts':' part'),gs:[],end:M.operations.length-1,kids})}
 // words on at most n lines of about w characters; the last line ends in … when words are left
@@ -735,7 +751,7 @@ function wrapText(t,w,n){const out=[];let line='';for(const word of String(t).sp
     if(!line)line=word;else if((line+' '+word).length<=w)line+=' '+word;else{out.push(line);line=word}}
   if(line)out.push(line);if(out.length>n){out.length=n;out[n-1]=out[n-1].slice(0,w-1)+'…'}
   return out.map(l=>l.length>w?l.slice(0,w-1)+'…':l)}
-function layoutGraph(root,panel=300){const size={root:[200,64],asm:[200,88],part:[190,74],op:[132,58],step:[150,44]},GX=22,GY=58;let nodes=[],edges=[];
+function layoutGraph(root,panel=300){const size={root:[200,64],asm:[200,74],part:[190,74],op:[132,58],step:[150,44]},GX=22,GY=58;let nodes=[],edges=[];
   const width=n=>{n.w=size[n.type][0];n.h=size[n.type][1];const kw=n.kids.reduce((a,k)=>a+width(k),0)+GX*Math.max(0,n.kids.length-1);return n.span=Math.max(n.w,kw)};
   const place=(n,left,y)=>{n.x=left+n.span/2;n.y=y;nodes.push(n);let x=left+(n.span-(n.kids.reduce((a,k)=>a+k.span,0)+GX*Math.max(0,n.kids.length-1)))/2;
     n.kids.forEach(k=>{place(k,x,y+n.h+GY);edges.push([n,k]);x+=k.span+GX})};
@@ -783,11 +799,11 @@ function renderGraph(){const box=$('tree'),bw=box.clientWidth||300,bh=box.client
       <text x="${d.x}" y="${cy-3}" text-anchor="middle" font-size="15" font-weight="700" fill="#1d1f27">${esc(d.label)}</text>
       <text x="${d.x}" y="${cy+14}" text-anchor="middle" font-size="11" fill="#5b6070">${esc(d.sub||'')}</text>`;
     else{const im=d.type!=='step'&&d.type!=='root',tx=im?d.x-d.w/2+70:d.x-d.w/2+10,
-      src=im?(M.native?'':M.provenance?.history_limit&&d.type==='part'?partThumb(d.end):stepThumb(d.end)):'';
+      src=im?(M.native?'':d.type==='asm'?chapterThumb(+d.num-1,192,144):M.content.assemblies&&d.gs.length===1&&d.type==='part'?rangeThumb(sections()[d.gs[0]].start,sections()[d.gs[0]].end,192,144):M.provenance?.history_limit&&d.type==='part'?partThumb(d.end):stepThumb(d.end)):'';
       body=`<rect x="${d.x-d.w/2}" y="${d.y}" width="${d.w}" height="${d.h}" rx="${d.type==='root'?14:8}" fill="${d.type==='root'?'#f3f0ff':sel?'#eaf1ff':d.type==='asm'?'#f6f7fa':'#fff'}" stroke="${stroke}" stroke-width="${sw}"/>`+
         (im?`<image ${M.native?`data-nt="${d.end},${d.end},112,84"`:`href="${src}"`} x="${d.x-d.w/2+6}" y="${d.y+(d.h-44)/2}" width="58" height="44" preserveAspectRatio="xMidYMid meet"/>`:'')+
-        (()=>{const fs=d.type==='root'?16:13.5,room=d.x+d.w/2-tx-8,L=wrapText(d.label,Math.max(6,Math.floor(room/(fs*.56))),2),S=(d.sub||'').length>Math.floor(room/6)?(d.sub||'').slice(0,Math.floor(room/6)-1)+'…':(d.sub||''),y0=cy-(L.length-1)*8-3-(d.type==='asm'?8:0);
-          const N=d.type==='asm'?(d.needs?.length?`<text x="${tx}" y="${y0+(L.length-1)*16+33}" font-size="11" font-weight="700" fill="#b4621b">Needs Ch. ${esc(d.needs.map(j=>j+1).join(', '))}</text>`:''):'';
+        (()=>{const fs=d.type==='root'?16:13.5,room=d.x+d.w/2-tx-8,L=wrapText(d.label,Math.max(6,Math.floor(room/(fs*.56))),2),S=(d.sub||'').length>Math.floor(room/6)?(d.sub||'').slice(0,Math.floor(room/6)-1)+'…':(d.sub||''),y0=cy-(L.length-1)*8-3+(d.sub?0:8);
+          const N='';
           return L.map((l,k)=>`<text x="${tx}" y="${y0+k*16}" font-size="${fs}" font-weight="700" fill="#1d1f27">${esc(l)}</text>`).join('')+`<text x="${tx}" y="${y0+(L.length-1)*16+17}" font-size="11" fill="#5b6070">${esc(S)}</text>`+N})()}
     n+=`<g class="gn" data-i="${i}" role="button" aria-label="${esc((d.num?(d.type==='asm'?'Chapter ':'Section ')+d.num+': ':'')+d.label+(d.sub?', '+d.sub:''))}"><title>${esc((d.num?d.num+' ':'')+d.label)}</title>${body}${badge}</g>`});
   box.innerHTML=`<svg role="img" aria-label="How the model is built"><defs><marker id="needA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#d9822b"/></marker></defs><g id="gv" transform="translate(${gview.x} ${gview.y}) scale(${gview.k})">${e}${n}</g></svg>
@@ -856,16 +872,11 @@ function startGifs(){clearInterval(gifTimer);if(matchMedia('(prefers-reduced-mot
   gifTimer=setInterval(()=>{f++;els.forEach(el=>{if(!el.isConnected)return;const a=stepAnim(+el.dataset.gif);el.src=a[f%(a.length+2)]||a[a.length-1]})},450)}
 // Chapter overview (2026-12-23): what the author sees on clicking a chapter in the map. Its title and
 // description are edited here as in a section; a section in the list opens its steps.
-function chapterOverview(k,ed){const chs=chapters(),c=chs[k],secs=sections(),mine=secs.map((x,g)=>[x,g]).filter(([x])=>x.ch===k),
-    nd=chapterNeeds(),need=nd[k],parts=[];
-  for(let i=c.start;i<=c.end;i++){const n=objName(M.operations[i]);if(n&&!parts.includes(n))parts.push(n)}
-  const rel=need.length?'Needs Ch. '+need.map(j=>j+1).join(', '):'';
-  let h=`<div class="chap"><span class="chn">Chapter ${k+1} of ${chs.length}</span><span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span><span class="chs">${mine.length} section${mine.length>1?'s':''} · ${c.end-c.start+1} steps</span></div>`;
+function chapterOverview(k,ed){const c=chapters()[k],mine=sections().map((x,g)=>[x,g]).filter(([x])=>x.ch===k);
+  let h=`<figure class="chimg"><img alt="${esc(c.title)} in the whole model" src="${chapterThumb(k,960,600)}"></figure>`+
+    `<h3 class="chtitle"><span class="chnum">${k+1}</span><span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span></h3>`;
   if(whyOf(k)||editing)h+=`<p class="chwhy" contenteditable="${ed}" data-why="${c.start}">${esc(whyOf(k))}</p>`;
-  if(rel)h+=`<p class="chrel">${esc(rel)}</p>`;
-  h+=`<p class="chparts"><b>Parts (${parts.length}):</b> ${esc(parts.join(', '))}</p><ol class="chsecs">`+mine.map(([x,g])=>{const ps=[];for(let i=x.start;i<=x.end;i++){const n=objName(M.operations[i]);if(n&&!ps.includes(n))ps.push(n)}
-      return `<li><button class="chsec" data-g="${g}"><span class="n">${esc(secLabel(x).replace('Section ',''))}</span><span class="t">${esc(x.title)}</span><span class="m">${x.end-x.start+1} steps · ${esc(ps.length>3?ps.slice(0,3).join(', ')+' +'+(ps.length-3):ps.join(', '))}</span></button></li>`}).join('')+'</ol>';
-  return h}
+  return h+'<ol class="chsecs">'+mine.map(([x,g])=>`<li><button class="chsec" data-g="${g}" title="${x.end-x.start+1} steps"><img alt="" src="${rangeThumb(x.start,x.end,480,300)}"><span class="n">${esc(secLabel(x).replace('Section ',''))}</span><span class="t">${esc(x.title)}</span></button></li>`).join('')+'</ol>'}
 function renderNotes(){$('outB').hidden=!(M.blender_lesson||M.content.assemblies);const secs=sections(),chs=chapters();secSel=Math.max(0,Math.min(secSel,secs.length-1));
   $('tabs').hidden=!inter;
   $('tabs').innerHTML=secs.map((s,g)=>`<button role="tab" aria-selected="${g===secSel}" class="${g===secSel?'on':''}${g&&secs[g-1].ch!==s.ch?' newch':''}" data-g="${g}"><small>${secLabel(s).replace('Section ','')}</small>${esc(s.title)}</button>`).join('');
