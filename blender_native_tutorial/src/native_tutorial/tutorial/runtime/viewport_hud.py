@@ -152,8 +152,9 @@ class PlayerHUD:
             if not parts:return '',None
             done=sum(q.get('state')=='done' for q in parts)
             k=next((i for i,q in enumerate(parts) if q.get('state')=='now'),None)
-            if k is not None:return f'part {k+1} of {len(parts)}',done/len(parts)
-            return (f'✓ {len(parts)} parts' if done==len(parts) else f'{len(parts)} parts'),None
+            unit=step.get('unit') or 'part'     # 'section' once a group is cut into sections (2026-12-23)
+            if k is not None:return f'{unit} {k+1} of {len(parts)}',done/len(parts)
+            return (f'✓ {len(parts)} {unit}s' if done==len(parts) else f'{len(parts)} {unit}s'),None
         listed=outline(steps[active]) if 0<active<len(steps) else []
         ROW=22
         extra=len(listed)*ROW+(6 if listed else 0)

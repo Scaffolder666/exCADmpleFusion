@@ -768,6 +768,21 @@ class HierarchyAndAidTests(unittest.TestCase):
                          ['1 earlier', 'Scale (S) ×3', 'Move (G)', 'Inset', 'Extrude', 'Bevel', '+1 more'])
         self.assertEqual([r['state'] for r in rows], ['earlier', 'done', 'now', 'next', 'next', 'next', 'more'])
 
+    def test_group_cut_into_sections_lists_sections(self):
+        # user decision 2026-12-23: the player shows the same outline as the Studio — chapter -> section -> step
+        f = _adapter_functions('_use_sections', '_substeps')['_use_sections']
+        ops = [{'id': i, 'part': p, 'title': t} for i, p, t in
+               (('a1', 'A', 'Add a Cube'), ('a2', 'A', 'Scale (S)'), ('b1', 'B', 'Add a Cube'), ('b2', 'B', 'Bevel'), ('c1', 'C', 'Add a Cylinder'))]
+        d = {'start': 0, 'end': 4, 'sections': [{'title': 'Shape the corners', 'step_ids': ['a1', 'a2']},
+                                                 {'title': 'Round the edges', 'step_ids': ['b1', 'b2', 'c1']}]}
+        f(d, ops, 3)
+        self.assertEqual(d['parts'], [{'name': 'Shape the corners', 'state': 'done'}, {'name': 'Round the edges', 'state': 'now'}])
+        self.assertEqual(d['unit'], 'section')
+        self.assertEqual([(r['title'], r['state']) for r in d['substeps']],      # every step of the section, any part
+                         [('Add a Cube', 'done'), ('Bevel', 'now'), ('Add a Cylinder', 'next')])
+        hud = (ROOT / 'src/native_tutorial/tutorial/runtime/viewport_hud.py').read_text()
+        self.assertIn("unit=step.get('unit') or 'part'", hud)
+
     def test_aids_cover_object_and_edit_changes(self):
         f = _adapter_functions('aids_for', '_change', '_length', '_signed')['aids_for']
         frame = {'vertices': [[0, 0, 0]], 'faces': []}

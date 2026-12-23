@@ -536,6 +536,24 @@ def _substeps(ops,d,part,op_index,name):
     return shown
 
 
+def _use_sections(d,ops,op_index):
+    """A group cut into sections (user decision 2026-12-23: the tutorial's one outline,
+    chapter -> section -> step, named like video chapters): the rows under the group card
+    are its sections, each done, being made or still to come, and the section being made
+    lists its small steps."""
+    index={op.get('id'):k for k,op in enumerate(ops)}
+    spans=[(str(x.get('title') or 'Section'),index.get(x['step_ids'][0]),index.get(x['step_ids'][-1]))
+           for x in d['sections'] if x.get('step_ids')]
+    spans=[x for x in spans if x[1] is not None and x[2] is not None]
+    if not spans:return
+    d['parts']=[{'name':t,'state':'now' if a<=op_index<=b else 'done' if b<op_index else 'next'} for t,a,b in spans]
+    d['unit']='section'
+    d['tools']=[q['name'] for q in d['parts']]
+    now=next(((a,b) for t,a,b in spans if a<=op_index<=b),None)
+    if now:d['substeps']=_substeps(ops,{'start':now[0],'end':now[1]},'',op_index,lambda m:'')
+    else:d.pop('substeps',None)
+
+
 def _hud_state():
     if S.get('studio_mode') and S.get('studio_state'):return S['studio_state']()
     spec=S['lesson'] or {'steps':[]}
@@ -561,6 +579,7 @@ def _hud_state():
             d['parts']=[{'name':n,'state':'now' if n==now else 'done' if k<op_index else 'next'} for n,k in last.items()]
             d['tools']=[q['name'] for q in d['parts']]
             if now:d['substeps']=_substeps(ops,d,now,op_index,name)
+            if d.get('sections'):_use_sections(d,ops,op_index)
     overview=bool(S.get('overview_active'))
     overview_view=_orientation_presentation(spec,S.get('orientation_index',0)) if spec['steps'] else {'text':''}
     return {'ready':bool(S['lesson']),'playing':S['playing'],
