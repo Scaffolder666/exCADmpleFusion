@@ -60,6 +60,12 @@ def blender_version():
         return "unavailable: %s" % e
 
 
+# One throwaway Blender at a time per instance (uploads, F3D replays, plans), beside the resident
+# viewer: requests run in threads (Cloud Run --concurrency 4), so an export or a page's other
+# calls are not queued behind a long Blender view (user report 2026-12-23).
+HEAVY = threading.Semaphore(1)
+
+
 def run_replay(extract_bytes):
     work = tempfile.mkdtemp(prefix="replay-")
     try:
@@ -301,7 +307,9 @@ class Handler(BaseHTTPRequestHandler):
             from urllib.parse import parse_qs, urlparse
             name = (parse_qs(urlparse(self.path).query).get("name") or ["model.blend"])[0]
             try:
-                return self.reply(200, run_blend(data, name))
+                with HEAVY:
+                    out = run_blend(data, name)
+                return self.reply(200, out)
             except subprocess.TimeoutExpired:
                 return self.reply(504, {"error": "Blender took longer than %d s on this file." % TIMEOUT})
             except Exception as e:
@@ -341,7 +349,9 @@ class Handler(BaseHTTPRequestHandler):
             except (ValueError, KeyError, TypeError):
                 return self.reply(400, {"error": "Send {extract, plan} as JSON."})
             try:
-                return self.reply(200, run_plan(extract, plan))
+                with HEAVY:
+                    out = run_plan(extract, plan)
+                return self.reply(200, out)
             except subprocess.TimeoutExpired:
                 return self.reply(504, {"error": "Blender plan exceeded %d s." % TIMEOUT})
             except Exception as e:
@@ -353,7 +363,9 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             return self.reply(400, {"error": "Body is not JSON."})
         try:
-            self.reply(200, run_replay(data))
+            with HEAVY:
+                out = run_replay(data)
+            self.reply(200, out)
         except subprocess.TimeoutExpired:
             self.reply(504, {"error": "Blender replay exceeded %d s." % TIMEOUT})
         except Exception as e:

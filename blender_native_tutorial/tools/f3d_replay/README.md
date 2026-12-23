@@ -106,7 +106,7 @@ lessons for recorded .blend files with it):
 ```
 
 ```bash
-gcloud run deploy excadmple-replay --source . --region us-central1 --memory 8Gi --cpu 4 --timeout 3600 --concurrency 1 --max-instances 2 --session-affinity --allow-unauthenticated --set-env-vars ALLOWED_ORIGINS=https://excadmplefusion.vercel.app
+gcloud run deploy excadmple-replay --source . --region us-central1 --memory 8Gi --cpu 4 --timeout 3600 --concurrency 4 --max-instances 2 --session-affinity --allow-unauthenticated --set-env-vars ALLOWED_ORIGINS=https://excadmplefusion.vercel.app
 ```
 
 Then set `window.EXCAMPLE_REPLAY_URL` in the viewer to the service URL.
