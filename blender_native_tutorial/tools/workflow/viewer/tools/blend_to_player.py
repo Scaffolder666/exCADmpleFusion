@@ -18,7 +18,7 @@ import bpy
 
 
 PLAYER_FORMAT = "excample.viewer.v1"
-MAX_STEPS = 2000          # a sanity bound only; the real limit is the snapshot size below
+MAX_STEPS = 20000         # a sanity bound only (a 25-part robot has about 3,000); the real limit is the snapshot size below
 MAX_FRAME_VERTICES = 350_000
 MODIFIER_FIELDS = {
     "BEVEL": ("width", "segments", "limit_method", "angle_limit", "offset_type"),
@@ -393,7 +393,8 @@ def _recorded_by_object(data, mesh_objects):
     def owner(name, hops=0):
         return owner(into[name], hops + 1) if name in into and hops < 50 else name
     out = {}
-    for step in (data or {}).get("steps", []):
+    for seq, step in enumerate((data or {}).get("steps", [])):
+        step = dict(step, seq=seq)      # the recorded action's number: the Blender lesson's steps carry it too
         obj = names.get(owner(step.get("object")))
         if obj is None:
             continue
@@ -1205,7 +1206,7 @@ def export_player(destination):
             frames[step_id] = mesh
             operations.append({"id": step_id, "operator": tool,
                                "args": {"object": obj.name, "recorded": {k: step.get(k) for k in
-                                                                       ("op", "props", "macros", "mode", "before")
+                                                                       ("op", "props", "macros", "mode", "before", "seq")
                                                                        if step.get(k) is not None},
                                         "settings": {}, "changed": []},
                                "source_name": obj.name, "duration": 3, "execution_status": "recorded"})
