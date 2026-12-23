@@ -876,15 +876,22 @@ function startGifs(){clearInterval(gifTimer);if(matchMedia('(prefers-reduced-mot
 // description are edited here as in a section; a section in the list opens its steps.
 // Chapter overview: the picture first, then what the author is shaping for Blender: its sections, parts,
 // what it needs, and what the Blender player says as the chapter starts and ends.
+// Modes and tools of a step range, as the player will teach them: "Object Mode 18 · Edit Mode 13", "8× Scale (S), …".
+function howOf(i0,i1){const md={},tl={};for(let i=i0;i<=i1;i++){const o=M.operations[i],m=o.args?.recorded?.mode,t=String(o.operator||'').replace(/^Blender /,'');
+    if(m)md[m]=(md[m]||0)+1;if(t&&t!=='Modifier settings')tl[t]=(tl[t]||0)+1}
+  const modes=Object.entries(md).map(([m,n])=>(m==='EDIT'?'Edit Mode':m==='OBJECT'?'Object Mode':m)+' '+n).join(' · ');
+  const tools=Object.entries(tl).sort((a,b)=>b[1]-a[1]).map(([t,n])=>(n>1?n+'× ':'')+t);
+  return {modes,tools}}
 function chapterOverview(k,ed){const chs=chapters(),c=chs[k],mine=sections().map((x,g)=>[x,g]).filter(([x])=>x.ch===k),
     need=chapterNeeds()[k],partsIn=(i0,i1)=>{const ps=[];for(let i=i0;i<=i1;i++){const n=objName(M.operations[i]);if(n&&!ps.includes(n))ps.push(n)}return ps},parts=partsIn(c.start,c.end);
   let h=`<figure class="chimg"><img alt="${esc(c.title)} in the whole model" src="${chapterThumb(k,960,600)}"></figure>`+
     `<h3 class="chtitle"><span class="chnum">${k+1}</span><span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span></h3>`+
     `<p class="chfacts">Chapter ${k+1} of ${chs.length} · ${mine.length} section${mine.length>1?'s':''} · ${c.end-c.start+1} steps${need.length?` · <b>Needs Ch. ${need.map(j=>j+1).join(', ')}</b>`:''}</p>`;
   if(whyOf(k)||editing)h+=`<p class="chwhy" contenteditable="${ed}" data-why="${c.start}">${esc(whyOf(k))}</p>`;
-  h+=`<p class="chparts"><b>Parts (${parts.length}):</b> ${esc(parts.join(', '))}</p>`;
+  const how=howOf(c.start,c.end);
+  h+=`<p class="chparts"><b>Parts (${parts.length}):</b> ${esc(parts.join(', '))}</p>`+(how.modes?`<p class="chparts"><b>Modes:</b> ${esc(how.modes)}</p>`:'')+(how.tools.length?`<p class="chparts"><b>Tools:</b> ${esc(how.tools.join(', '))}</p>`:'');
   h+='<ol class="chsecs">'+mine.map(([x,g])=>{const ps=partsIn(x.start,x.end);
-    return `<li><button class="chsec" data-g="${g}"><img alt="" src="${rangeThumb(x.start,x.end,480,300)}"><span class="n">${esc(secLabel(x).replace('Section ',''))}</span><span class="t">${esc(x.title)}</span><span class="m">${x.end-x.start+1} steps · ${esc(ps.join(', '))}</span></button></li>`}).join('')+'</ol>';
+    return `<li><button class="chsec" data-g="${g}"><img alt="" src="${rangeThumb(x.start,x.end,480,300)}"><span class="n">${esc(secLabel(x).replace('Section ',''))}</span><span class="t">${esc(x.title)}</span><span class="m">${x.end-x.start+1} steps · ${esc(ps.join(', '))}</span>${(h=>`<span class="m">${esc([h.modes,h.tools.slice(0,5).join(', ')+(h.tools.length>5?' …':'')].filter(Boolean).join(' · '))}</span>`)(howOf(x.start,x.end))}</button></li>`}).join('')+'</ol>';
   return h+`<div class="inblender"><b>In Blender</b><p><span>Start</span>Group ${k+1} of ${chs.length}: ${esc(c.title)}. ${esc(whyOf(k))}</p><p><span>End</span>${esc(recapText(k))}</p></div>`}
 function renderNotes(){$('outB').hidden=!(M.blender_lesson||M.content.assemblies);const secs=sections(),chs=chapters();secSel=Math.max(0,Math.min(secSel,secs.length-1));
   $('tabs').hidden=!inter;
