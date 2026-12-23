@@ -21,6 +21,9 @@ button:focus-visible,select:focus-visible,[contenteditable]:focus-visible{outlin
 .cols{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 30px minmax(0,.8fr) minmax(0,1.35fr);gap:10px;min-height:760px}
 .cols.nohier{grid-template-columns:minmax(0,1fr) 30px minmax(0,1.6fr)}
 .cols.nohier #hier{display:none}
+/* Layout C (user choice 2026-12-23): the Blender view gets the width; the hierarchy folds to its rail */
+.cols.bwide.nohier{grid-template-columns:minmax(0,1.6fr) 30px minmax(0,1fr)}
+.cols.bwide:not(.nohier){grid-template-columns:minmax(0,1.3fr) 30px minmax(0,.7fr) minmax(0,1fr)}
 .pane{background:var(--panel);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;min-height:0;height:max(760px,calc(100vh - 90px));overflow:hidden}
 .ph{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
 .ph h2{margin:0;font-size:17px;font-weight:500;letter-spacing:.02em;flex:1;display:flex;align-items:center;gap:8px}
@@ -780,7 +783,10 @@ function stepKey(o){const seq=o?.args?.recorded?.seq;return seq!=null?String(seq
 let vmode='blender';try{vmode=localStorage.getItem('cadpipe-video-view')||'blender'}catch(e){}
 const bframes={},bwant=new Set();
 function viewSig(){const o=JSON.stringify([M.content.assemblies?outlineAssemblies():null,authorTexts()]);let h=0;for(let i=0;i<o.length;i++)h=(h*31+o.charCodeAt(i))|0;return M.id+':'+h}
+let folded=false;   // the hierarchy is folded once when the Blender view first opens; the author can unfold it
+function setHier(open){$('cols').classList.toggle('nohier',!open);$('hideH').textContent=open?'HIDE HIERARCHY':'SHOW HIERARCHY';$('hideH').setAttribute('aria-expanded',String(open))}
 function showBlender(){const on=!!M.blender_lesson&&vmode==='blender';$('vmode').hidden=!M.blender_lesson;
+  $('cols').classList.toggle('bwide',on);if(on&&!folded){folded=true;setHier(false)}
   $('vBl').classList.toggle('on',vmode==='blender');$('v3d').classList.toggle('on',vmode!=='blender');
   if(!on){$('bview').hidden=$('bwait').hidden=true;return}
   $('viewSourceNote').textContent='The real Blender window while the teacher shows each step, captured by the exCAMple player on the Blender service from this tutorial as edited here.';
@@ -829,7 +835,7 @@ $('play').onclick=()=>{if(time>=TOTAL)time=0;playing=!playing;setPlay()};
 $('nextb').onclick=()=>seek(T[Math.min(cur+1,T.length-1)].start+.01,true);
 $('seek').oninput=e=>seek(+e.target.value/1000*TOTAL,true);
 $('ghost').onchange=()=>{shown=null;seek(time)};
-$('hideH').onclick=()=>{const c=$('cols').classList.toggle('nohier');$('hideH').textContent=c?'SHOW HIERARCHY':'HIDE HIERARCHY';$('hideH').setAttribute('aria-expanded',String(!c))};
+$('hideH').onclick=()=>{folded=true;setHier($('cols').classList.contains('nohier'))};
 $('full').onclick=()=>{const f=$('cols').classList.toggle('fullnotes');$('full').setAttribute('aria-label',f?'Back to three panels':'Expand notes')};
 $('outB').onclick=()=>exportBlenderLesson();
 $('bview').onclick=()=>{playing=false;setPlay();const d=document.createElement('div');d.id='bbig';d.setAttribute('role','dialog');d.setAttribute('aria-label','Blender view, enlarged');
