@@ -389,11 +389,29 @@ function init3d(){if(!window.THREE)return;const el=$('stage');
 // A recorded .blend: when the step moves to another part, the camera glides to
 // that part with the model around it, keeping the learner's view direction (2026-12-19).
 let camPart=null,camGoal=null;
-function followPart(){if(!M?.provenance?.history_limit||!CT)return;const o=M.operations[cur],n=objName(o),f=M.frames[o?.id];if(!n||n===camPart||!f?.v?.length)return;camPart=n;
-  const {c,r}=partView(f),dir=C.position.clone().sub(CT.target).normalize();camGoal={t:c.clone(),pos:c.clone().add(dir.multiplyScalar(r*3.6)),k:0};
+// Auto view: each step frames what it changes (the part before and after the step) and turns so the change is seen:
+// a move, scale or extrude from the side of its axis, an inset or bevel facing the face.
+const SIDE_OPS=/^(transform\.(translate|resize|shrink_fatten)|mesh\.(extrude|spin|duplicate)|object\.duplicate)/,FACE_OPS=/^mesh\.(inset|bevel|subdivide|loopcut|delete|merge)/;
+function stepBox(i){const o=M.operations[i],n=objName(o),f=M.frames[o?.id];if(!n||!f?.v?.length)return null;const b=new THREE.Box3(),add=v=>{for(let k=0;k<v.length;k+=3)b.expandByPoint(new THREE.Vector3(v[k],v[k+1],v[k+2]))};add(f.v);
+  for(let j=i-1;j>=0;j--)if(objName(M.operations[j])===n){const g=M.frames[M.operations[j].id];if(g?.v?.length)add(g.v);break}
+  return {c:b.getCenter(new THREE.Vector3()),r:b.getSize(new THREE.Vector3()).length()*.5||bounds(M).r*.1}}
+function stepDir(o,d){const r=o?.args?.recorded,op=r?.op||'',ax=r?.props?.constraint_axis,nv=r?.before?.normal;
+  const axis=ax&&ax.filter(Boolean).length===1?new THREE.Vector3(...[0,1,2].map(k=>ax[k]?1:0)):SIDE_OPS.test(op)&&/extrude|shrink/.test(op)&&nv?new THREE.Vector3(...nv).normalize():null;
+  if(SIDE_OPS.test(op)&&axis){const dot=d.dot(axis);if(Math.abs(dot)>.6){let q=d.clone().sub(axis.clone().multiplyScalar(dot));
+      if(q.length()<.1)q=new THREE.Vector3(0,0,1).cross(axis).length()>.1?new THREE.Vector3(0,0,1).cross(axis).cross(axis).negate():new THREE.Vector3(1,-1,0);
+      return q.normalize().multiplyScalar(.85).add(axis.clone().multiplyScalar(Math.sign(dot)*.5)).normalize()}}
+  if(FACE_OPS.test(op)&&nv){const n=new THREE.Vector3(...nv).normalize();if(d.dot(n)<.5)return n.clone().multiplyScalar(1.4).add(d).normalize()}
+  return d}
+let camStep=-1;
+function followPart(){if(!M?.provenance?.history_limit||!CT||cur===camStep)return;camStep=cur;const o=M.operations[cur],box=stepBox(cur);if(!box)return;camPart=objName(o);
+  const m=bounds(M),r=Math.min(m.r,Math.max(box.r*1.15,m.r*.12)),d0=C.position.clone().sub(CT.target).normalize(),d=stepDir(o,d0);
+  const half=THREE.MathUtils.degToRad(C.fov/2),fit=Math.min(half,Math.atan(Math.tan(half)*C.aspect)),dist=r/Math.sin(fit)*1.1;
+  const now=C.position.distanceTo(CT.target);
+  if(d.dot(d0)>.995&&box.c.distanceTo(CT.target)<r*.15&&dist/now>.8&&dist/now<1.25)return;     // already shows it: keep still
+  camGoal={t:box.c.clone(),pos:box.c.clone().add(d.multiplyScalar(dist)),k:0};
   if(matchMedia('(prefers-reduced-motion: reduce)').matches){CT.target.copy(camGoal.t);C.position.copy(camGoal.pos);camGoal=null}}
 function glide(dt){if(!camGoal)return;camGoal.k+=dt;const a=1-Math.exp(-dt*5);CT.target.lerp(camGoal.t,a);C.position.lerp(camGoal.pos,a);if(camGoal.k>1.6){CT.target.copy(camGoal.t);C.position.copy(camGoal.pos);camGoal=null}}
-function fit(){if(!CT)return;camPart=null;camGoal=null;const {c,r}=bounds(M);CT.target.copy(c);C.position.set(c.x+r*1.9,c.y-r*2.6,c.z+r*1.7);C.near=r/50;C.far=r*40;C.updateProjectionMatrix()}
+function fit(){if(!CT)return;camPart=null;camGoal=null;camStep=-1;const {c,r}=bounds(M);CT.target.copy(c);C.position.set(c.x+r*1.9,c.y-r*2.6,c.z+r*1.7);C.near=r/50;C.far=r*40;C.updateProjectionMatrix()}
 // A recorded .blend step in motion (user request 2026-12-23): between the shape before and after the step,
 // with the after's faces. Same vertices: they slide (a rotation turns about its axis); new vertices that all
 // moved the same way (an extrude) are pulled out of where they started; a new part grows from its centre.
