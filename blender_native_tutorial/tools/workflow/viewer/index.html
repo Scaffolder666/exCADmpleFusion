@@ -22,8 +22,6 @@ button:focus-visible,select:focus-visible,[contenteditable]:focus-visible{outlin
 .cols.nohier{grid-template-columns:minmax(0,1fr) 30px minmax(0,1.6fr)}
 .cols.nohier #hier{display:none}
 /* Layout C (user choice 2026-12-23): the Blender view gets the width; the hierarchy folds to its rail */
-.cols.bwide.nohier{grid-template-columns:minmax(0,1.6fr) 30px minmax(0,1fr)}
-.cols.bwide:not(.nohier){grid-template-columns:minmax(0,1.3fr) 30px minmax(0,.7fr) minmax(0,1fr)}
 .pane{background:var(--panel);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;min-height:0;height:max(760px,calc(100vh - 90px));overflow:hidden}
 .ph{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
 .ph h2{margin:0;font-size:17px;font-weight:500;letter-spacing:.02em;flex:1;display:flex;align-items:center;gap:8px}
@@ -35,18 +33,10 @@ select.blue{appearance:none;padding-right:28px;background:var(--blue) url("data:
 .vsub{padding:0 16px 10px;color:var(--mute);font-size:12.5px;margin:0}
 #stage{position:relative;margin:0 16px;aspect-ratio:16/10;background:#15171c;border-radius:4px;overflow:hidden;flex:none}
 #stage canvas{display:block;width:100%;height:100%}
-#bview{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#303030}
-#bview{cursor:zoom-in}
-#bbig{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.82);display:grid;place-items:center;padding:24px;cursor:zoom-out}#bbig img{max-width:100%;max-height:100%;border-radius:6px}
-#bwait{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#303030;color:#d8d8d8;font-size:14px;text-align:center;padding:0 24px}   /* in place of the picture until it is ready (user request 2026-12-23) */
-#bwait[hidden]{display:none}
 .strip{display:flex;align-items:center;gap:6px;overflow-x:auto;margin:6px 0 14px;padding-bottom:4px}.strip figure{margin:0;flex:0 0 118px}.strip img{width:118px;aspect-ratio:4/3;object-fit:cover;border-radius:6px;background:var(--sub);box-shadow:0 1px 3px rgba(0,0,0,.15)}.strip figcaption{font-size:11px;color:#556;text-align:center;margin-top:2px}.strip .arr{color:#8a93a6;font-size:18px;flex:none}.strip figure[data-go]{cursor:pointer}
 .vis.ba,.sbody .vis.ba{grid-template-columns:minmax(0,1fr)}.barow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}.barow figure{margin:0}.barow figcaption{font-size:12px;font-weight:600;color:#556;margin-top:4px;text-align:center;letter-spacing:.02em}.vis.ba .hints{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
 #trans .tl.log code{font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:#1d2433}
 #trans .tl.log small{color:#6b7280}
-#bwait.load::before{content:'';width:34px;height:34px;border-radius:50%;border:3px solid #555;border-top-color:#e8e8e8;animation:bspin 1s linear infinite}
-@keyframes bspin{to{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){#bwait.load::before{animation:none}}
 .ph .seg2 button{padding:4px 10px;min-height:30px}
 .cap{margin:0 16px;background:#15171c;color:#fff;font-size:13px;line-height:1.45;padding:8px 12px 10px;border-radius:0 0 4px 4px;border-top:1px solid #2a2d35;min-height:3.4em;max-height:7.6em;overflow-y:auto;text-align:left}
 #stage:has(+ .cap){border-radius:4px 4px 0 0}
@@ -203,13 +193,12 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
   <div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>exCAMple Authoring Studio</div>
   <div class="cols" id="cols">
     <section class="pane" id="videoP">
-      <div class="ph"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z" fill="currentColor"/></svg>CAD MODEL</h2><div class="seg2" id="vmode" role="group" aria-label="Video view" hidden><button id="vBl" class="on" title="The real Blender window while the teacher shows each step">Blender</button><button id="v3d" title="The 3D shape after each step (drag to orbit)">3D</button></div><select class="blue" id="part" aria-label="Part"></select></div>
+      <div class="ph"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z" fill="currentColor"/></svg>CAD MODEL</h2><select class="blue" id="part" aria-label="Part"></select></div>
       <p class="vtitle" id="vtitle">Loading…</p>
       <p class="vsub" id="vsub"></p>
       <div id="stage">
         <div id="noMeshMessage" hidden><strong>3D replay not available yet</strong><br>Real Fusion history is loaded. Use the transcript or hierarchy to browse the extracted operations. The source file did not provide a usable final mesh.</div>
-        <img id="bview" hidden alt="Blender while the teacher shows this step" title="Click to enlarge"><div id="bwait" hidden></div>
-        <div class="bar">
+                <div class="bar">
           <button id="play" aria-label="Play"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg></button>
           <button id="nextb" aria-label="Next step"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5v14l10-7zM17 5h2v14h-2z"/></svg></button>
           <span id="clock">0:00 / 0:00</span>
@@ -257,7 +246,7 @@ const pct=x=>x==null?'–':(x*100).toFixed(x<0.01?2:1)+'%';
 const nameOf=m=>{const [part,method]=m.id.split('__'),p=part.split('_');
   const n=NAMES[p.slice(0,2).join('_')]||NAMES[p[0]]||m.title;return method?`${n} \u00b7 ${method} ${METHODS[method]||''}`.trim():n};
 const ICON_NOTE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 9h6M9 13h6"/></svg>';
-let DATA,M,T=[],TOTAL=1,time=0,playing=false,cur=0,secSel=0,img=true,inter=true,verbose=false,editing=false,edits={},db=null,saveTimer=null,shown=null;
+let DATA,M,T=[],TOTAL=1,time=0,playing=false,cur=0,secSel=0,img=true,inter=true,verbose=false,editing=false,edits={},shown=null;
 
 /* ----- content = rule content + edits (same document format apply_edits.py reads) ----- */
 function base(m){const ids=m.operations.map(o=>o.id),c=m.content;
@@ -322,15 +311,7 @@ try{edits=JSON.parse(localStorage.getItem('cadpipe-edits-v1')||'{}')||{}}catch(e
 function persist(){
   try{localStorage.setItem('cadpipe-edits-v1',JSON.stringify(edits))}catch(e){}
   $('save').hidden=false;
-  if(!db){$('save').textContent='Edits are kept in this browser.';return}
-  clearTimeout(saveTimer);
-  saveTimer=setTimeout(async()=>{const body=JSON.parse(JSON.stringify(st()));body.workflow_operations_hash=M.validation.operations_hash;body.saved_at=new Date().toString();
-    $('save').textContent='Saving…';
-    try{await db.doc('edits/'+M.id).set(body);$('save').textContent='Saved. Only the notes changed; the modeling operations are fixed.'}
-    catch(e){$('save').textContent='Could not save ('+(e.code||'error')+'); edits stay in this browser.'}},700)}
-async function connect(){try{db=await window.claude?.use?.('db');if(!db)return;
-  for(const m of DATA.models){try{const s=await db.doc('edits/'+m.id).get();if(s.exists&&!s.metadata.fromCache){const d={...s.data()};delete d.saved_at;delete d.workflow_operations_hash;edits[m.id]=JSON.parse(JSON.stringify(d))}}catch(e){}}
-  if(!editing)renderAll()}catch(e){}}
+  $('save').textContent='Edits are kept in this browser.'}
 
 /* ----- 3D ----- */
 let R,S,C,CT,obj,ghost,ctxObj,thumbR;const thumbs={},ctxCache={};
@@ -602,14 +583,13 @@ function detailTiles(i){const o=M.operations[i],f=M.frames[o.id],k=M.id+'d'+i,v=
     <figure class="dt"><img alt="Close-up of the ${esc(name)}" src="${close}"><figcaption><b>Close-up${below(i)?', from below':''}</b> ${esc(name)}${sel?': red = what this step changes':''}</figcaption></figure>
     ${v?`<figure class="dt"><img alt="${esc(v.n)} view" src="${ortho}"><figcaption><b>${v.n} view</b><span class="ks">${v.ctrl?KEY('Ctrl'):''}${KEY('Numpad '+v.key)}</span>see the change straight on</figcaption></figure>`:''}</div>`}
 function partThumb(i){const k=M.id+'p'+i,f=M.frames[M.operations[i].id];return thumbs[k]||(thumbs[k]=f?.v?.length?thumb(f,192,144):stepThumb(i))}
-function refThumb(){const k=M.id+'ref';return thumbs[k]||(thumbs[k]=thumb(M.reference,192,144))}
 
 /* ----- timeline ----- */
 function buildTimeline(){let t=0;T=M.operations.map(o=>{const d=+(text(o).duration||3);const r={start:t,end:t+d};t+=d;return r});TOTAL=t||1}
 function stepAt(t){const i=T.findIndex(r=>t<r.end);return i<0?T.length-1:i}
 function seek(t,fromUser){time=Math.max(0,Math.min(TOTAL,t));const i=stepAt(time),p=Math.min(.999,(time-T[i].start)/(T[i].end-T[i].start));
   showFrame(i,p);$('seek').value=Math.round(time/TOTAL*1000);$('clock').textContent=mmss(time)+' / '+mmss(TOTAL);
-  if(i!==cur||fromUser){cur=i;$('cap').textContent=text(M.operations[i]).how||'';syncStep();showBlender()}}
+  if(i!==cur||fromUser){cur=i;$('cap').textContent=text(M.operations[i]).how||'';syncStep()}}
 function syncStep(){
   document.querySelectorAll('#trans .tl').forEach(e=>e.classList.toggle('on',+e.dataset.i===cur));
   const on=document.querySelector('#trans .tl.on'),box=$('trans');
@@ -897,49 +877,7 @@ function authorTexts(){const out={},ed=st().steps;
     const key=stepKey(o);if(key)out[key]={...out[key],...v}}
   return out}
 function stepKey(o){const seq=o?.args?.recorded?.seq;return seq!=null?String(seq):o?.args?.modifier?'mod:'+objName(o)+':'+o.args.modifier:null}
-// The left player's Blender view (user decision 2026-12-23): the real Blender window while the teacher shows
-// each step, captured by the Blender service (POST /view) from the lesson as edited here, one section at a time.
-const bframes={},bwant=new Set();   // frames by edit signature and step key; keys asked for
-function viewSig(){const o=JSON.stringify([M.content.assemblies?outlineAssemblies():null,authorTexts()]);let h=0;for(let i=0;i<o.length;i++)h=(h*31+o.charCodeAt(i))|0;return M.id+':'+h}
-let folded=false;   // the hierarchy is folded once when the Blender view first opens; the author can unfold it
 function setHier(open){$('cols').classList.toggle('nohier',!open);$('hideH').textContent=open?'HIDE HIERARCHY':'SHOW HIERARCHY';$('hideH').setAttribute('aria-expanded',String(open))}
-// Blender | 3D (user decision 2026-12-23, restored the same day): the real Blender window, or the 3D shape with its ghost.
-let vmode='blender';try{vmode=localStorage.getItem('cadpipe-video-view')||'blender'}catch(e){}
-function setVideoMode(m){vmode=m;try{localStorage.setItem('cadpipe-video-view',m)}catch(e){}renderVideo();showBlender()}
-// The Blender view is off (user decision 2026-12-23: too slow and not steady enough); the 3D view, with the
-// steps in motion, is the video. Set BLENDER_VIEW to bring back the Blender | 3D switch.
-const BLENDER_VIEW=false;
-function showBlender(){const on=BLENDER_VIEW&&!!M.blender_lesson&&vmode==='blender';$('vmode').hidden=!(BLENDER_VIEW&&M.blender_lesson);
-  $('vBl').classList.toggle('on',on);$('v3d').classList.toggle('on',!on);
-  $('cols').classList.toggle('bwide',on);if(on&&!folded){folded=true;setHier(false)}
-  $('ghost').parentElement.hidden=on;   // the 3D view's ghost switch; the Blender view has its own
-  if(!on){$('bview').hidden=$('bwait').hidden=true;return}
-  $('viewSourceNote').textContent='The real Blender window while the teacher shows each step, captured by the exCAMple player on the Blender service from this tutorial as edited here.';
-  // A step with no Blender action of its own (a part's starting mesh) shows the next step that has one
-  let at=cur,k=stepKey(M.operations[cur]);
-  while(!k&&at+1<M.operations.length)k=stepKey(M.operations[++at]);
-  const sig=viewSig(),f=(bframes[sig]||{})[k];
-  if(f){if($('bview').src!==f)$('bview').src=f;$('bview').hidden=false;$('bwait').hidden=true;pumpBlender();return}
-  $('bview').hidden=true;$('bwait').hidden=false;$('bwait').classList.toggle('load',!!k&&!bfail);
-  if(!k){$('bwait').textContent='No Blender view for this step.';return}
-  if(grouping===M){$('bwait').textContent='Loading the Blender view… (grouping the steps first)';return}
-  $('bwait').textContent=bfail||'Loading the Blender view…';pumpBlender()}
-// The whole tutorial, not one section (user report 2026-12-23): one request at a time (the service
-// runs one Blender per instance), the section in view first, then the next ones, so playback keeps up.
-const BLENDER_AHEAD=6;let bbusy=false,bfail='',bfailAt=0;
-function pumpBlender(){if(!BLENDER_VIEW||bbusy||!M?.blender_lesson||grouping===M||Date.now()-bfailAt<20000)return;   // after a failure, wait before asking again
-  const sig=viewSig(),got=bframes[sig]||(bframes[sig]={}),asked=bwant,secs=sections();
-  let at=cur;while(at+1<M.operations.length&&!stepKey(M.operations[at]))at++;
-  const s0=secOf(at),keys=[];
-  // the section in view alone (its first picture soon), later ones 40 steps a request (each request starts Blender once)
-  for(let g=s0;g<secs.length&&g<=s0+BLENDER_AHEAD&&keys.length<40&&!(g>s0&&keys.length&&g-1===s0);g++)
-    for(let i=secs[g].start;i<=secs[g].end&&keys.length<40;i++){const x=stepKey(M.operations[i]);if(x&&!got[x]&&!asked.has(sig+'|'+x)&&!keys.includes(x))keys.push(x)}
-  if(!keys.length)return;bbusy=true;keys.forEach(x=>asked.add(sig+'|'+x));const mine=M;
-  fetch(REPLAY_URL.replace(/\/$/,'')+'/view',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({lesson:M.blender_lesson,outline:M.content.assemblies?outlineAssemblies():null,texts:authorTexts(),keys})})
-    .then(r=>r.json().then(d=>{if(!r.ok)throw new Error(d.error||('Blender service error '+r.status));Object.assign(got,d.frames||{});bfail=''}))
-    .catch(e=>{keys.forEach(x=>asked.delete(sig+'|'+x));bfail='Blender view unavailable: '+e.message;bfailAt=Date.now()})
-    .finally(()=>{bbusy=false;if(M===mine){showBlender();if(!bfail)pumpBlender()}})}
 async function exportBlenderLesson(){if(!M.blender_lesson)return exportOutline();
   const b=$('outB'),was=b.textContent;b.disabled=true;b.textContent='Exporting…';
   try{const r=await fetch(REPLAY_URL.replace(/\/$/,'')+'/lesson',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -952,19 +890,18 @@ async function exportBlenderLesson(){if(!M.blender_lesson)return exportOutline()
   finally{b.disabled=false;b.textContent=was}}
 function renderTabsOnly(){const secs=sections();$('tabs').querySelectorAll('button').forEach((b,g)=>{const s=secs[g];if(s)b.innerHTML=`<small>${secLabel(s).replace('Section ','')}</small>${esc(s.title)}`})}
 
-function renderAll(){buildTimeline();renderVideo();secSel=Math.max(0,Math.min(secSel,sections().length-1));renderHier();renderNotes();shown=null;seek(time);showBlender()}
+function renderAll(){buildTimeline();renderVideo();secSel=Math.max(0,Math.min(secSel,sections().length-1));renderHier();renderNotes();shown=null;seek(time)}
 // A recorded multi-part .blend is regrouped into subassemblies by AI once, then cached; rules stay if it fails.
 let asmCache={};try{asmCache=JSON.parse(localStorage.getItem('cadpipe-asm-v1')||'{}')||{}}catch(e){}
-let grouping=null;   // the model being regrouped: its Blender view waits for the groups
 async function groupParts(k){const m=DATA.models[k];if(!m.provenance?.history_limit||m.content.assemblies||new Set(m.operations.map(objName)).size<6)return;
-  grouping=m;try{await groupNow(k,m)}finally{if(grouping===m){grouping=null;showBlender()}}}
+  await groupNow(k,m)}
 async function groupNow(k,m){
   let a=asmCache[m.id];
   if(!a)try{const r=await fetch('/api/assemble',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:m.title,parts:partsSummary(m)})});
     if(!r.ok)return;a=await r.json();if(!a.assemblies?.length)return;asmCache[m.id]=a;try{localStorage.setItem('cadpipe-asm-v1',JSON.stringify(asmCache))}catch(e){}}catch(e){return}
   if(DATA.models[k]!==m)return;DATA.models[k]=applyAssemblies(m,a);if(M===m){M=DATA.models[k];time=0;cur=0;secSel=0;camPart=null;renderAll()}}
-function pick(k){M=DATA.models[k];markChanges();groupParts(k);M=DATA.models[k];   // grouping first: the Blender view waits for the groups instead of fetching twice
-  $('stage').classList.toggle('source-model',!!M.native);const noMesh=!!M.native&&!M.provenance.geometry_available;$('stage').classList.toggle('no-mesh',noMesh);$('noMeshMessage').hidden=!noMesh;img=!noMesh;time=0;cur=0;secSel=0;playing=false;setPlay();fit();renderAll();$('cap').textContent=text(M.operations[0]).how||'';showBlender()}
+function pick(k){M=DATA.models[k];markChanges();groupParts(k);M=DATA.models[k];
+  $('stage').classList.toggle('source-model',!!M.native);const noMesh=!!M.native&&!M.provenance.geometry_available;$('stage').classList.toggle('no-mesh',noMesh);$('noMeshMessage').hidden=!noMesh;img=!noMesh;time=0;cur=0;secSel=0;playing=false;setPlay();fit();renderAll();$('cap').textContent=text(M.operations[0]).how||''}
 
 $('hLay').onclick=()=>setHierMode('layers');$('hTree').onclick=()=>setHierMode('tree');$('hLay').classList.toggle('on',hierMode==='layers');$('hTree').classList.toggle('on',hierMode==='tree');
 /* ----- controls ----- */
@@ -972,14 +909,10 @@ $('play').onclick=()=>{if(time>=TOTAL)time=0;playing=!playing;setPlay()};
 $('nextb').onclick=()=>seek(T[Math.min(cur+1,T.length-1)].start+.01,true);
 $('seek').oninput=e=>seek(+e.target.value/1000*TOTAL,true);
 $('ghost').onchange=()=>{shown=null;seek(time)};
-$('hideH').onclick=()=>{folded=true;setHier($('cols').classList.contains('nohier'))};
+$('hideH').onclick=()=>{setHier($('cols').classList.contains('nohier'))};
 $('full').onclick=()=>{const f=$('cols').classList.toggle('fullnotes');$('full').setAttribute('aria-label',f?'Back to three panels':'Expand notes')};
 $('outB').onclick=()=>exportBlenderLesson();
 $('notes').addEventListener('click',e=>{const f=e.target.closest('.strip figure[data-go]');if(f)seek(T[+f.dataset.go].start+.01,true)});
-$('vBl').onclick=()=>setVideoMode('blender');$('v3d').onclick=()=>setVideoMode('3d');
-$('bview').onclick=()=>{playing=false;setPlay();const d=document.createElement('div');d.id='bbig';d.setAttribute('role','dialog');d.setAttribute('aria-label','Blender view, enlarged');
-  const im=new Image();im.src=$('bview').src;im.alt=$('bview').alt;d.appendChild(im);const close=()=>{d.remove();document.removeEventListener('keydown',esc)};
-  const esc=e=>{if(e.key==='Escape')close()};d.onclick=close;document.addEventListener('keydown',esc);document.body.appendChild(d)};
 $('editB').onclick=()=>{editing=!editing;$('editB').textContent=editing?'Done':'Edit Notes';if(editing){playing=false;setPlay();$('save').hidden=false;$('save').textContent='Editing: click any title or step text to change it. The steps and their order stay fixed.'}renderNotes()};
 document.addEventListener('keydown',e=>{if(e.target.closest('[contenteditable=true],input,select'))return;if(e.key===' '){e.preventDefault();$('play').click()}if(e.key==='ArrowRight')$('nextb').click();if(e.key==='ArrowLeft')seek(T[Math.max(cur-1,0)].start+.01,true)});
 
@@ -1261,9 +1194,6 @@ async function runAiPlans(){
   finally{aiRunning=null;$('aiPlan').disabled=false}}
 function aiSummary(extract){const v=Object.values(extract.ai_plans||{});
   return v.length?`${v.filter(x=>!x.fallback).length} of ${v.length} bodies fully built from an AI plan; ${v.filter(x=>x.fallback&&!x.whole_body).length} with a given detail; ${v.filter(x=>x.whole_body).length} given whole`:''}
-function aiRows(extract){return Object.values(extract.ai_plans||{}).slice(0,8).map(x=>({label:'AI · '+x.body,
-  value:x.error?x.note:(x.result.features.filter(f=>f.ok).map(f=>f.name).concat(x.fallback?['given detail '+x.given_pct+'%']:[]).join(' → ')+' · '+x.note),
-  state:x.error||x.whole_body?'fail':x.fallback?'warn':'pass'}))}
 function historyAsNote(extract, filename){
   if(extract?.format!=='excadmple-extract'||!Array.isArray(extract.features)||!extract.features.length)
     throw new Error((extract?.source?.history_note?extract.source.history_note+' ':'')+'Fusion returned no real timeline features. No tutorial note was generated.');
