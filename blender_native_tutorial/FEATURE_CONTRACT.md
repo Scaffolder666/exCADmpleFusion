@@ -1806,3 +1806,23 @@ Known limitations or unintended effects: steps without a number (subdivide, merg
 - Desktop checks: local service, robot body lesson with the AI outline: 6 frames in 29 s including the compile; in headless Chromium the video showed "Getting the Blender view of this section…", then the section's 18 frames (the Lower body frame card, "section 1 of 6", the teacher's cursor and "Scale (S) ▸ type X 80 ▸ Enter").
 - Full robot (same day, "机器人的教程不应该是从头到尾嘛"): the whole Open Duck Mini .blend (273 parts) went through the flow end to end. The Studio's grouping endpoint took up to 600 parts (was 200) and 290 s (Gemini took about 260 s): 8 chapters, 151 sections ("Inner trunk frame" … "Head and antenna"). In the Studio the video showed the real Blender view; Export lesson gave one 3,024-step lesson (1.3 MB), imported into the Library and played on Xvfb to step 28 with no Python errors ("ROBOTIC DUCK · INNER TRUNK FRAME · section 2 of 9"). The service image was built and run locally with Docker (one sandbox-only change: trusting this sandbox's proxy certificate); /blend and /view answered from the container. Size limits at the robot's density per step: the 2 MB lesson file and the 150 MB compiled lesson both run out at about 4,500–5,000 steps, so the robot needs no splitting; a larger model would be exported in parts.
 - Known limitations: about 2.8 s per step, so a section of 18 steps takes about a minute the first time; frames are kept only while the page is open. The capture session has no learner model, so earlier parts appear as the teacher's traced outline rather than solid parts the learner would have built.
+
+## Change report: The whole model as a faint ghost from the first step (2026-12-23)
+
+Request (user): "之前很好的一点就是说，它有那个模型的虚影嘛。理论上来说，是不是其实我 Blender 的模式里面也应该从一开始就有那种模型的虚影啊".
+
+Target feature IDs: the teacher's part references in project lessons (`runtime/blender_adapter.py` `_draw_references`).
+
+Protected neighboring features: parts built so far, the goal outline of the part being taught, the fade aid and the Edit Mode target ghost are unchanged; the overview is unchanged (it already shows every part); STEP, Fusion and single-part lessons are unchanged (references need `project`); learner autonomy unchanged: the ghost is drawn only, nothing is added to or changed in the learner's scene, selection, mode, tool or Undo; STEP generation and its prompt are unchanged.
+
+Files changed and why:
+- `blender_adapter.py`: `future_parts` lists the parts not started before the current step, each at its finished shape; `_future_references` caches their meshes per step; `_draw_references` draws them as faint dashed lines only (`FUTURE_EDGE`, fainter than built parts; no fill, so a 273-part model stays cheap to draw).
+- `tests/test_course.py`: `test_whole_model_ghost_shows_parts_still_to_come`.
+
+Behavior changes approved by user: the finished model's outline is visible from the first step of a project lesson.
+
+Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py`: 360 passed, 9 skipped.
+
+Desktop checks performed / remaining: the installed player captured by `capture_view.py` (Xvfb) on the recorded V8 lesson at its first steps: the whole engine shows as faint dashed lines around the first cube. Not yet watched on a real desktop or on the full robot (273 parts) for drawing speed.
+
+Known limitations or unintended effects: a part made in several separate runs is shown at its last shape; the ghost is lines only, so it can look busy on dense models.

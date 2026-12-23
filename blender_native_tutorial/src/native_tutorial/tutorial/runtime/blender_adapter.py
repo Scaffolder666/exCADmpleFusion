@@ -3793,6 +3793,7 @@ REFERENCE_FILL=(.32,.36,.48)      # the teacher's finished parts: a faint see-th
 REFERENCE_ALPHA=(.14,.05,.03)     # (near the part being taught, far from it, faded by the teaching aid)
 REFERENCE_EDGE=((.80,.88,1.,.70),(.80,.88,1.,.22),(.80,.88,1.,.10))   # ... and their real edges as dashed lines (2026-12-18: quieter)
 REFERENCE_DASH=.008                # dash length, share of the finished model's size
+FUTURE_EDGE=(.80,.88,1.,.12)       # parts still to come, finished, as faint dashed lines: the whole model from the first step (user request 2026-12-23)
 
 
 def _part_references(p):
@@ -3808,6 +3809,30 @@ def _part_references(p):
         name=steps[i].get('object')
         if name is not None and name!=now and steps[i].get('frames'):last[name]=i
     return [_reference_mesh(lesson,i) for i in last.values()]
+
+
+def future_parts(lesson,index):
+    """{part: step of its finished shape} for the parts not started before step
+    `index` (nor the one taught at `index`): with the parts so far, the whole model."""
+    steps=lesson['steps'];now=steps[index].get('object')
+    started={st.get('object') for st in steps[:index]}
+    out={}
+    for i,st in enumerate(steps):
+        name=st.get('object')
+        if name is not None and name!=now and name not in started and st.get('frames'):out[name]=i
+    return out
+
+
+def _future_references(p):
+    """The parts still to come, finished (not in the overview, which shows them all). Cached per step."""
+    if S.get('overview_active'):return []
+    lesson=S['lesson'];key=(id(lesson),p['index'])
+    if _FUTURE_CACHE.get('key')!=key:
+        _FUTURE_CACHE.clear();_FUTURE_CACHE.update(key=key,refs=[_reference_mesh(lesson,i) for i in future_parts(lesson,p['index']).values()])
+    return _FUTURE_CACHE['refs']
+
+
+_FUTURE_CACHE={}
 
 
 def _reference_mesh(lesson,i):
@@ -3872,6 +3897,12 @@ def _draw_references(p,theme):
             pts=engine.dashed(ref['edges'],REFERENCE_DASH*_model_span())+np.array(offset,dtype=np.float32)
             ref['lines']=batch_for_shader(shader,'LINES',{'pos':pts});ref['line_offset']=offset
         shader.bind();shader.uniform_float('color',REFERENCE_EDGE[k]);ref['lines'].draw(shader)
+    for ref in _future_references(p):      # lines only: hundreds of parts stay cheap to draw
+        if not ref['edges']:continue
+        if ref.get('line_offset')!=offset:
+            pts=engine.dashed(ref['edges'],REFERENCE_DASH*_model_span())+np.array(offset,dtype=np.float32)
+            ref['lines']=batch_for_shader(shader,'LINES',{'pos':pts});ref['line_offset']=offset
+        shader.bind();shader.uniform_float('color',FUTURE_EDGE);ref['lines'].draw(shader)
 
 
 _GHOST_CACHE={}

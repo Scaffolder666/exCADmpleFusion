@@ -712,6 +712,21 @@ def _adapter_functions(*names):
 class HierarchyAndAidTests(unittest.TestCase):
     """Group -> part -> small steps, and the teacher's labelled aids (user request 2026-12-20)."""
 
+    def test_whole_model_ghost_shows_parts_still_to_come(self):
+        # User request 2026-12-23: the finished model as a faint ghost from the first step.
+        f = _adapter_functions('future_parts')['future_parts']
+        fr = [{'vertices': []}]
+        steps = [{'object': 'A', 'frames': fr}, {'object': 'A', 'frames': fr}, {'object': 'B', 'frames': fr},
+                 {'object': 'C', 'frames': fr}, {'object': 'C', 'frames': fr}, {'object': 'B', 'frames': fr}]
+        lesson = {'steps': steps}
+        self.assertEqual(f(lesson, 0), {'B': 5, 'C': 4})      # B's finished shape is its last step
+        self.assertEqual(f(lesson, 2), {'C': 4})              # A is built: drawn as a finished part instead
+        self.assertEqual(f(lesson, 3), {})                    # B was started, so it is a part so far
+        a = (ROOT / 'src/native_tutorial/tutorial/runtime/blender_adapter.py').read_text()
+        body = a[a.index('def _draw_references'):a.index('_GHOST_CACHE={}')]
+        self.assertIn('_future_references(p)', body)
+        self.assertNotIn('bpy.ops', body)                      # drawn only
+
     def test_multi_part_teacher_is_traced_in_place(self):
         # Elmer engines (2026-12-20): the dashed teacher model moved with the selected part.
         t = (ROOT / 'src/native_tutorial/tutorial/runtime/teacher.py').read_text()
