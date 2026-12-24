@@ -33,6 +33,10 @@ select.blue{appearance:none;padding-right:28px;background:var(--blue) url("data:
 .vsub{padding:0 16px 10px;color:var(--mute);font-size:12.5px;margin:0}
 #stage{position:relative;margin:0 16px;aspect-ratio:16/10;background:#15171c;border-radius:4px;overflow:hidden;flex:none}
 #stage canvas{display:block;width:100%;height:100%}
+/* Give the existing CAD viewport more room in the left panel. */
+#videoP #stage{aspect-ratio:4/5;max-height:65vh;min-height:240px;background:#e9ebf1;border-radius:8px}
+#videoP .bar{border-radius:0 0 8px 8px}
+
 .strip{display:flex;align-items:center;gap:6px;overflow-x:auto;margin:6px 0 14px;padding-bottom:4px}.strip figure{margin:0;flex:0 0 118px}.strip img{width:118px;aspect-ratio:4/3;object-fit:cover;border-radius:6px;background:var(--sub);box-shadow:0 1px 3px rgba(0,0,0,.15)}.strip figcaption{font-size:11px;color:#556;text-align:center;margin-top:2px}.strip .arr{color:#8a93a6;font-size:18px;flex:none}.strip figure[data-go]{cursor:pointer}
 .vis.ba,.sbody .vis.ba{grid-template-columns:minmax(0,1fr)}.barow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}.barow figure{margin:0}.barow figcaption{font-size:12px;font-weight:600;color:#556;margin-top:4px;text-align:center;letter-spacing:.02em}.vis.ba .hints{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
 #trans .tl.log code{font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:#1d2433}
@@ -48,6 +52,7 @@ select.blue{appearance:none;padding-right:28px;background:var(--blue) url("data:
 .bar label{display:flex;gap:4px;align-items:center;white-space:nowrap}
 .note-src{font-size:12px;color:var(--mute);padding:6px 16px 0;margin:0}
 .tr-h{font-size:17px;font-weight:500;padding:14px 16px 8px;margin:0;letter-spacing:.02em}
+.srcT{display:none!important}
 .srcT summary{cursor:pointer;color:var(--muted,#777)}
 #trans{flex:1;min-height:140px;border-top:1px solid var(--line)}
 .tl{display:grid;grid-template-columns:44px minmax(0,1fr) 24px;gap:10px;padding:8px 16px;font-size:13px;align-items:start;cursor:pointer}
@@ -552,7 +557,7 @@ function lights(sc){sc.add(new THREE.HemisphereLight(0xffffff,0x555a66,.8));cons
 function bounds(m){return boundsOf(m.reference)}
 function boundsOf(mesh){const v=mesh.v,b=new THREE.Box3();for(let i=0;i<v.length;i+=3)b.expandByPoint(new THREE.Vector3(v[i],v[i+1],v[i+2]));return {c:b.getCenter(new THREE.Vector3()),r:b.getSize(new THREE.Vector3()).length()*.5||1}}
 function init3d(){if(!window.THREE)return;const el=$('stage');
-  R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.setClearColor(0x15171c);el.prepend(R.domElement);
+  R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.setClearColor(0xe9ebf1);el.prepend(R.domElement);
   S=new THREE.Scene();lights(S);C=new THREE.PerspectiveCamera(35,1.6,.01,200);C.up.set(0,0,1);CT=new THREE.OrbitControls(C,R.domElement);CT.enableDamping=true;CT.addEventListener('start',()=>{camGoal=null});
   const ro=new ResizeObserver(()=>{const w=el.clientWidth,h=el.clientHeight;R.setSize(w,h,false);C.aspect=w/h;C.updateProjectionMatrix()});ro.observe(el)}
 // A recorded .blend: when the step moves to another part, the camera glides to
