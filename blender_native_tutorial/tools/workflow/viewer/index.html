@@ -184,6 +184,12 @@ kbd{font:600 12px/1 system-ui,sans-serif;min-width:24px;padding:5px 6px;border-r
 .chrel{margin:4px 0;color:#b4621b;font-weight:700;font-size:14px}.chparts{margin:8px 0;font-size:14px;color:#3b3f4c}
 .chsum{display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr);gap:14px;align-items:start;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--line)}.chsum img{width:100%;border-radius:8px;background:#e9ebf1}.chsum .chap{margin:0}.chsum p{margin:3px 0}
 .chneed{margin:2px 0 6px;color:#b4621b;font-size:14px}
+.ch-outline{margin:0 0 16px;border-bottom:1px solid var(--line);padding-bottom:12px}
+.ch-outline h4{margin:0 0 6px;font-size:13px;color:var(--mute)}
+.ch-outline button{display:flex;align-items:baseline;gap:8px;width:100%;text-align:left;padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);margin:4px 0}
+.ch-outline button.on{background:var(--bluebg);border-color:var(--blue)}
+.ch-outline .os-num{font-weight:700;color:var(--blue);flex:none}
+.ch-outline .os-count{margin-left:auto;font-size:12px;color:var(--mute);white-space:nowrap}
 .chfacts{margin:2px 0 6px;color:#5b6070;font-size:14px}.chfacts b{color:#b4621b}
 .recap{margin:14px 0 4px;padding:10px 14px;border-radius:8px;background:#eef8f1;color:#1f5b35;font-size:15px}
 [contenteditable=true]{border-radius:3px;cursor:text}
@@ -785,7 +791,7 @@ function renderSegs(){const box=$('chseg');if(!box)return;const chs=M.content.as
   box.querySelectorAll('i').forEach(e=>e.onclick=()=>seek(+e.dataset.s+.01,true))}
 function renderHier(){renderSegs();
   const grouped=!!M.content.assemblies;$('hierTitle').textContent=grouped?'CHAPTERS':'PARTS';
-  $('hierKey').innerHTML=grouped&&chapterNeeds().some(n=>n.length)?KEY_NEEDS:'';$('hierKey').hidden=!$('hierKey').innerHTML;
+  $('hierKey').innerHTML=grouped?'Lines show chapter and section membership.'+(chapterNeeds().some(n=>n.length)?'<br>'+KEY_NEEDS:'') :'';$('hierKey').hidden=!$('hierKey').innerHTML;
   $('tree').classList.toggle('layers',hierMode==='layers');
   if(hierMode==='layers'){$('tree').classList.remove('native-tree','graph');renderLayers();renderChain();return}
   $('tree').classList.remove('native-tree');$('tree').classList.add('graph');renderGraph();renderChain()}
@@ -840,7 +846,7 @@ function graphModel(){
   const n=(k,w)=>k+' '+w+(k>1?'s':'');
   const need=asm?chapterNeeds():[];
   const kids=asm?chs.map((c,k)=>{const gs=secs.map((x,g)=>x.ch===k?g:-1).filter(g=>g>=0),open=gs.includes(secSel);
-      return nd({type:'asm',label:c.title,num:String(k+1),sub:'',gs,end:c.end,needs:need[k],before:need.map((z,j)=>z.includes(k)?j:-1).filter(j=>j>=0),
+      return nd({type:'asm',label:c.title,num:String(k+1),sub:gs.length+' sections'+(need[k].length?' · refs '+need[k].map(j=>j+1).join(', '):''),gs,end:c.end,needs:need[k],before:need.map((z,j)=>z.includes(k)?j:-1).filter(j=>j>=0),
         kids:open?gs.map(g=>{const x=secs[g],ps=[];for(let i=x.start;i<=x.end;i++){const p=objName(M.operations[i]);if(p&&!ps.includes(p))ps.push(p)}
           return nd({type:'part',label:x.title,num:secLabel(x).replace('Section ',''),sub:'',gs:[g],end:x.end})}):[]})})
     :tops.map(q=>q.top);
@@ -992,20 +998,31 @@ function chapterSummary(k,s,ed){const chs=chapters(),c=chs[k],mine=sections().fi
     `<div class="chap"><span class="chn">Chapter ${k+1} of ${chs.length}</span><span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span></div>`+`<p class="chfacts">${c.end-c.start+1} steps</p>`+(need.length?`<p class="chneed">${esc(needText(k))}</p>`:'')+
     ((whyOf(k)||editing)?`<p class="chwhy" contenteditable="${ed}" data-why="${c.start}">${esc(whyOf(k))}</p>`:'')+
     `</div></div>`}
+// Section navigation doubles as a compact chapter overview.
+function chapterOutline(k){
+  const rows=sections().map((s,g)=>({s,g})).filter(x=>x.s.ch===k);
+  if(!rows.length)return '';
+  return '<div class="ch-outline"><h4>Sections in this chapter</h4>'+
+    rows.map(({s,g})=>`<button type="button" data-overview-g="${g}" class="${g===secSel?'on':''}" aria-current="${g===secSel?'true':'false'}"><span class="os-num">${esc(secLabel(s).replace('Section ',''))}</span><span>${esc(s.title)}</span><span class="os-count">${s.end-s.start+1} steps</span></button>`).join('')+'</div>';
+}
 function renderNotes(){if(M?.content?.assemblies)wordSections(secSel);$('outB').hidden=!(M.blender_lesson||M.content.assemblies);const secs=sections(),chs=chapters();secSel=Math.max(0,Math.min(secSel,secs.length-1));
-  $('tabs').hidden=!inter;
+  $('tabs').hidden=!inter||!!M.content.assemblies;
   $('tabs').innerHTML=secs.map((s,g)=>`<button role="tab" aria-selected="${g===secSel}" class="${g===secSel?'on':''}${g&&secs[g-1].ch!==s.ch?' newch':''}" data-g="${g}"><small>${secLabel(s).replace('Section ','')}</small>${esc(s.title)}</button>`).join('');
   $('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{secSel=+b.dataset.g;seek(T[secs[secSel].start].start+.01,true);renderHier();renderNotes()});
   const tb=$('tabs').querySelector('.on');if(tb){const tabs=$('tabs'),a=tabs.getBoundingClientRect(),b=tb.getBoundingClientRect();tabs.scrollLeft=Math.max(0,tabs.scrollLeft+b.left-a.left-a.width/2+b.width/2)}
   let h='';const ed=editing?'true':'false';
-  $('tabs').hidden=!inter;
+  $('tabs').hidden=!inter||!!M.content.assemblies;
   if(inter){const s=secs[secSel],c=chs[s.ch],mine=secs.filter(x=>x.ch===s.ch);
     const A=M.content.assemblies?.[s.ch],part=objName(M.operations[s.start]);
-    h+=(A?chapterSummary(s.ch,s,ed):`<div class="chap"><span class="chn">${A?'Chapter':'Part'} ${s.ch+1} of ${chs.length}</span><span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span><span class="chs">${A?'Section '+(mine.indexOf(s)+1)+' of '+mine.length:mine.length>1?`Stage ${mine.indexOf(s)+1} of ${mine.length}`:''}</span></div>`+(A&&(whyOf(s.ch)||editing)?`<p class="chwhy" contenteditable="${ed}" data-why="${c.start}">${esc(whyOf(s.ch))}</p>`:''))+section(s,false)+(A&&s===mine.at(-1)?`<p class="recap"><b>Done:</b> ${esc(recapText(s.ch).replace(/^That finishes /,''))}</p>`:'');
+    h+=(A?chapterSummary(s.ch,s,ed):`<div class="chap"><span class="chn">${A?'Chapter':'Part'} ${s.ch+1} of ${chs.length}</span><span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span><span class="chs">${A?'Section '+(mine.indexOf(s)+1)+' of '+mine.length:mine.length>1?`Stage ${mine.indexOf(s)+1} of ${mine.length}`:''}</span></div>`+(A&&(whyOf(s.ch)||editing)?`<p class="chwhy" contenteditable="${ed}" data-why="${c.start}">${esc(whyOf(s.ch))}</p>`:''))+(A?chapterOutline(s.ch):'')+section(s,false)+(A&&s===mine.at(-1)?`<p class="recap"><b>Done:</b> ${esc(recapText(s.ch).replace(/^That finishes /,''))}</p>`:'');
     const nx=secs[secSel+1];if(nx&&!editing)h+=`<button class="nextsec" data-g="${secSel+1}">Next: ${esc(nx.title)} ›</button>`}
   else chs.forEach((c,k)=>{h+=`<div class="chap big">CHAPTER ${k+1}: <span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span></div>`;secs.forEach(s=>{if(s.ch===k)h+=section(s,true)})});
   $('notes').innerHTML=h;wireNotes();if(inter&&img&&!M.native)startGifs();else clearInterval(gifTimer)}
 function wireNotes(){const n=$('notes');
+  n.querySelectorAll('[data-overview-g]').forEach(b=>b.onclick=()=>{
+    secSel=+b.dataset.overviewG;seek(T[sections()[secSel].start].start+.01,true);
+    renderHier();renderNotes();
+  });
   n.querySelectorAll('.nextsec').forEach(b=>b.onclick=()=>{secSel=+b.dataset.g;seek(T[sections()[secSel].start].start+.01,true);renderHier();renderNotes();n.scrollTop=0});
   n.querySelectorAll('[data-seek]').forEach(e=>e.onclick=()=>seek(T[+e.dataset.seek].start+.01,true));
   n.querySelectorAll('.showh').forEach(b=>b.onclick=()=>{b.nextElementSibling.hidden=false;b.remove()});
