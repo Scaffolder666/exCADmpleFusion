@@ -1010,7 +1010,7 @@ function layoutChapterTree(root){
     let yy=y+c.h+36;const spine=x-c.w/2-10;
     c.kids.forEach(sec=>{
       sec.x=x;sec.y=yy;sec.w=208;sec.h=90;nodes.push(sec);
-      edges.push([c,sec,'M'+spine+' '+(y+c.h/2)+'V'+(yy+45)+'H'+(x-104)]);
+      edges.push([c,sec,'M'+(x-104)+' '+(y+c.h/2)+'H'+spine+'V'+(yy+45)+'H'+(x-104)]);
       yy+=sec.h+gap;
     });
     H=Math.max(H,yy);
@@ -1063,7 +1063,7 @@ function renderGraph(){const box=$('tree');box.classList.remove('compact-tree','
   const fitv=()=>{const k=Math.min(1,(bw-24)/(G.W+28),G.wide?1:(bh-24)/G.H);return {k,x:(bw-G.W*k)/2+(G.wide?7*k:0),y:12}};
   const on=G.nodes.find(n=>n.stepIndex===cur)||G.nodes.filter(n=>n.gs.includes(secSel)).pop();
   if((!gview||gview.id!==M.id)&&M.blender_lesson&&on){
-    const k=.72;gview={id:M.id,k,x:bw/2-on.x*k,y:12};
+    const k=M.content.assemblies?.length===1?Math.min(1,(bw-24)/230):.85;gview={id:M.id,k,x:bw/2-on.x*k,y:12};
   }else if(!gview||gview.id!==M.id){gview={id:M.id,...fitv()};if(G.wide&&on)gview.y=Math.min(12,bh/3-on.y*gview.k);else if(on&&gview.k<.6){   // too small to read: open on the whole branch of the current part (Tree is the first view, 2026-12-18)
       const has=n=>n===on||n.kids.some(has),top=G.nodes[0].kids.find(has)||on,k=.75;
       gview.k=k;gview.x=bw/2-(top.x+on.x)/2*k;gview.y=48-top.y*k}}
