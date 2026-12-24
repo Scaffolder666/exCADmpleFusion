@@ -267,26 +267,29 @@ function sections(){   // the learner's follow units, cut at chapter boundaries,
   return out}
 function wordOf(o){const w=words[M.id+':'+stepKey(o)],r=M.content.steps[o.id]||{};return w&&w.d===(r.how||'')?w:null}   // only for the same draft
 function text(o){const r=M.content.steps[o.id]||{},w=wordOf(o)||{},e=st().steps[o.id]||{};return {...r,...w,...e,_e:e}}
-// Plain wording from the AI (/api/wording), one section at a time, kept per model in the browser. The draft from
+// Plain wording from the AI (/api/wording), one chapter per call (at most WORD_BATCH steps), kept per model in the browser. The draft from
 // the recording stays underneath; a step the AI could not word faithfully keeps it. Author edits come on top.
-let words={},wordQueue=[],wordBusy=0,wordOff=false,wordDone=[];const WORD_AT_ONCE=4;try{words=JSON.parse(localStorage.getItem('cadpipe-words-v1')||'{}')||{}}catch(e){}
-function wordSections(from){if(wordOff||!M?.provenance?.history_limit)return;const secs=sections(),order=[...secs.keys()].sort((a,b)=>(a<from)-(b<from)||a-b);
-  for(const g of order){const x=secs[g],ops=M.operations.slice(x.start,x.end+1).filter(o=>stepKey(o));
-    if(ops.some(o=>!wordOf(o))&&!wordQueue.some(q=>q.m===M&&q.g===g))wordQueue.push({m:M,g,x,ops})}
+let words={},wordQueue=[],wordBusy=0,wordOff=false,wordDone=[];const WORD_AT_ONCE=4,WORD_BATCH=150;try{words=JSON.parse(localStorage.getItem('cadpipe-words-v1')||'{}')||{}}catch(e){}
+function wordSections(from){if(wordOff||!M?.provenance?.history_limit)return;const secs=sections(),first=secs[from]?.ch??0,by=new Map();
+  secs.forEach((x,g)=>{if(!by.has(x.ch))by.set(x.ch,[]);by.get(x.ch).push(g)});
+  for(const ch of [...by.keys()].sort((a,b)=>(a<first)-(b<first)||a-b)){
+    const ops=by.get(ch).flatMap(g=>M.operations.slice(secs[g].start,secs[g].end+1).filter(o=>stepKey(o)).map(o=>({o,g,sec:secs[g].title})));
+    if(!ops.some(x=>!wordOf(x.o))||wordQueue.some(q=>q.m===M&&q.ch===ch))continue;
+    for(let i=0;i<ops.length;i+=WORD_BATCH)wordQueue.push({m:M,ch,ops:ops.slice(i,i+WORD_BATCH)})}
   wordNext()}
-// Up to four sections at once; wordingDone() resolves when nothing is queued or running (export waits for it).
+// Up to four calls at once; wordingDone() resolves when nothing is queued or running (export waits for it).
 function wordingDone(){return wordBusy||wordQueue.length?new Promise(r=>wordDone.push(r)):Promise.resolve()}
 async function wordNext(){if(wordOff){wordQueue=[]}
   if(!wordBusy&&!wordQueue.length){wordDone.splice(0).forEach(r=>r());return}
   while(wordBusy<WORD_AT_ONCE&&wordQueue.length&&!wordOff)wordOne(wordQueue.shift())}
 async function wordOne(q){wordBusy++;const m=q.m;
-  try{const chs=chapters(),body={model:m.title,chapter:chs[q.x.ch]?.title,section:q.x.title,
-      steps:q.ops.map(o=>{const r=m.content.steps[o.id]||{};return {key:stepKey(o),part:objName(o),mode:o.args?.recorded?.mode||'',title:r.title||'',how:r.how||''}})};
+  try{const body={model:m.title,chapter:chapters()[q.ch]?.title,
+      steps:q.ops.map(({o,sec})=>{const r=m.content.steps[o.id]||{};return {key:stepKey(o),section:sec,part:objName(o),mode:o.args?.recorded?.mode||'',title:r.title||'',how:r.how||''}})};
     const r=await fetch('/api/wording',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     if(!r.ok){wordOff=true;return}
     const out=await r.json(),draft=Object.fromEntries(body.steps.map(x=>[x.key,x.how]));for(const x of out.steps||[])words[m.id+':'+x.key]=x.kept?{kept:true,d:draft[x.key]}:{title:x.title,how:x.how,_ai:true,d:draft[x.key]};
     try{localStorage.setItem('cadpipe-words-v1',JSON.stringify(words))}catch(e){}
-    if(M===m&&!editing&&secSel===q.g)renderNotes()}
+    if(M===m&&!editing&&q.ops.some(x=>x.g===secSel))renderNotes()}
   catch(e){wordOff=true}finally{wordBusy--;wordNext()}}
 function ruleChapter(c){return M.content.chapters.find(x=>x.step_ids[0]===M.operations[c.start].id&&x.step_ids[x.step_ids.length-1]===M.operations[c.end].id)}
 function secOf(i){return sections().findIndex(s=>i>=s.start&&i<=s.end)}

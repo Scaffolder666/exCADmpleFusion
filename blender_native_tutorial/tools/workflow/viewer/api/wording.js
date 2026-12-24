@@ -1,4 +1,4 @@
-// POST /api/wording: one section's steps -> plainer titles and instructions (Gemini).
+// POST /api/wording: one chapter's steps -> plainer titles and instructions (Gemini).
 // Only the wording changes; a step whose reply drops a number, key or part name keeps its draft.
 const PROMPT=require('./_prompts/wording.js');
 const {checkWording}=require('./_lib/wording.js');
@@ -10,13 +10,13 @@ module.exports = async (req,res) => {
   const key=process.env.GEMINI_API_KEY||process.env.GOOGLE_API_KEY;
   if(!key)return res.status(503).json({error:'AI wording is not configured (GEMINI_API_KEY).'});
   const steps=req.body?.steps;
-  if(!Array.isArray(steps)||!steps.length||steps.length>80)return res.status(400).json({error:'Send 1–80 steps.'});
-  const clean=steps.map(s=>({key:String(s?.key||''),part:String(s?.part||''),mode:String(s?.mode||''),title:String(s?.title||'').slice(0,200),how:String(s?.how||'').slice(0,600)}));
+  if(!Array.isArray(steps)||!steps.length||steps.length>150)return res.status(400).json({error:'Send 1–150 steps.'});
+  const clean=steps.map(s=>({key:String(s?.key||''),section:String(s?.section||'').slice(0,120),part:String(s?.part||''),mode:String(s?.mode||''),title:String(s?.title||'').slice(0,200),how:String(s?.how||'').slice(0,600)}));
   if(clean.some(s=>!s.key))return res.status(400).json({error:'Every step needs a key.'});
   try{
     const model=process.env.GEMINI_WORDING_MODEL||process.env.GEMINI_ASSEMBLE_MODEL||'gemini-3.8-flash';
-    const body={model:req.body.model||null,chapter:req.body.chapter||null,section:req.body.section||null,steps:clean};
-    const out=await geminiJson({key,model,system:PROMPT,user:JSON.stringify(body),temperature:.3,timeout:120000});
+    const body={model:req.body.model||null,chapter:req.body.chapter||null,steps:clean};
+    const out=await geminiJson({key,model,system:PROMPT,user:JSON.stringify(body),temperature:.3,timeout:280000});
     return res.status(200).json({steps:checkWording(out,clean)});
   }catch(e){return res.status(502).json({error:e.gemini?e.message:'AI wording failed: '+String(e.message||e).slice(0,200)})}
 };
