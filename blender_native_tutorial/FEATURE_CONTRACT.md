@@ -1946,7 +1946,7 @@ Files changed and why: when a recorded lesson's step has a `how` (only the Studi
 
 Behavior changes approved by user: the AI's plain instruction is the card's text in recorded lessons.
 
-Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py`: 366 passed, 9 skipped before the new test; `puree_ui/test_teacher_presentation.py`: 97 passed with it. V8 GUI walkthrough of the lesson exported from the live Studio (AI wording): see the commit turn.
+Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py`: 366 passed, 9 skipped before the new test; `puree_ui/test_teacher_presentation.py`: 97 passed with it. V8 GUI walkthrough of the lesson exported from the live Studio (AI wording): PASS (stops 1, tips 2, turns 82, cues 1399, 3701 s).
 
 Desktop checks performed / remaining: screenshot of V8 step 21 under xvfb shows the AI sentence on the card and the keys at the cursor. A first attempt keyed on the lesson's `method`, which the compiler overwrites; it now keys on `rec`.
 
