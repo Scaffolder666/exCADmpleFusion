@@ -432,6 +432,13 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
   #notes{max-height:70vh}
 }
 
+
+/* The map key shares the same swatch colors as the teaching tiles. */
+.map-key{margin:0 12px 8px;border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:11px;color:var(--mute)}
+.map-key summary{cursor:pointer;font-weight:650;color:var(--ink)}
+.map-key-items{display:flex;flex-wrap:wrap;gap:5px 10px;margin-top:6px}
+.map-key-item{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.map-key-swatch{width:14px;height:14px;border:1px solid #8b5cf6;border-radius:3px;display:inline-block;box-sizing:border-box}
 </style>
 
 <div class="app">
@@ -468,6 +475,9 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
       <div class="ph"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="9" y="3" width="6" height="5"/><rect x="3" y="16" width="6" height="5"/><rect x="15" y="16" width="6" height="5"/><path d="M12 8v4M6 16v-4h12v4"/></svg><span id="hierTitle">TUTORIAL MAP</span></h2>
         <div class="seg2" role="group" aria-label="Hierarchy view"><button id="hTree" class="on">Tree</button><button id="hLay">Layers</button></div></div>
       <p class="small-note" id="hierKey"></p>
+      <details class="map-key" id="mapLegend" hidden open>
+        <summary>Color key</summary><div class="map-key-items" id="mapLegendItems"></div>
+      </details>
       <div id="tree"></div>
     </section>
     <section class="pane" id="notesP">
@@ -1054,6 +1064,11 @@ function renderSegs(){const box=$('chseg');if(!box)return;const chs=M.content.as
 function renderHier(){renderSegs();
   const grouped=!!M.content.assemblies;$('hierTitle').textContent=grouped?'CHAPTERS':'PARTS';
   $('hierKey').innerHTML=grouped?'Lines show chapter and section membership.'+(chapterNeeds().some(n=>n.length)?'<br>'+KEY_NEEDS:'') :'';$('hierKey').hidden=!$('hierKey').innerHTML;
+  $('mapLegend').hidden=!M.blender_lesson||hierMode!=='tree';
+  if(!$('mapLegendItems').children.length){
+    const entries=[['reason','Reason'],['tool','Tool'],['selection','Selection'],['action','Action'],['check','Result'],['tip','Tip'],['warning','Warning'],['high','Emphasized']];
+    $('mapLegendItems').innerHTML=entries.map(([kind,label])=>'<span class="map-key-item"><i class="map-key-swatch" aria-hidden="true" style="background:'+(kind==='high'?'#6d28d9':tileColors[kind])+'"></i>'+label+'</span>').join('');
+  }
   $('tree').classList.toggle('layers',hierMode==='layers');
   if(hierMode==='layers'){$('tree').classList.remove('native-tree','graph');renderLayers();renderChain();return}
   $('tree').classList.remove('native-tree');$('tree').classList.add('graph');renderGraph();renderChain()}
