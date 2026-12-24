@@ -265,13 +265,14 @@ function sections(){   // the learner's follow units, cut at chapter boundaries,
   const chs=chapters(),us=ranges(st().units),out=[];
   chs.forEach((c,k)=>{let j=0;us.forEach(u=>{const a=Math.max(u.start,c.start),b=Math.min(u.end,c.end);if(a<=b){j++;out.push({ch:k,j,start:a,end:b,title:u.start===a?u.title:u.title+' (cont.)',ustart:u.start})}})});
   return out}
-function text(o){const r=M.content.steps[o.id]||{},w=words[M.id+':'+stepKey(o)]||{},e=st().steps[o.id]||{};return {...r,...w,...e,_e:e}}
+function wordOf(o){const w=words[M.id+':'+stepKey(o)],r=M.content.steps[o.id]||{};return w&&w.d===(r.how||'')?w:null}   // only for the same draft
+function text(o){const r=M.content.steps[o.id]||{},w=wordOf(o)||{},e=st().steps[o.id]||{};return {...r,...w,...e,_e:e}}
 // Plain wording from the AI (/api/wording), one section at a time, kept per model in the browser. The draft from
 // the recording stays underneath; a step the AI could not word faithfully keeps it. Author edits come on top.
 let words={},wordQueue=[],wordBusy=0,wordOff=false,wordDone=[];const WORD_AT_ONCE=4;try{words=JSON.parse(localStorage.getItem('cadpipe-words-v1')||'{}')||{}}catch(e){}
 function wordSections(from){if(wordOff||!M?.provenance?.history_limit)return;const secs=sections(),order=[...secs.keys()].sort((a,b)=>(a<from)-(b<from)||a-b);
   for(const g of order){const x=secs[g],ops=M.operations.slice(x.start,x.end+1).filter(o=>stepKey(o));
-    if(ops.some(o=>!words[M.id+':'+stepKey(o)])&&!wordQueue.some(q=>q.m===M&&q.g===g))wordQueue.push({m:M,g,x,ops})}
+    if(ops.some(o=>!wordOf(o))&&!wordQueue.some(q=>q.m===M&&q.g===g))wordQueue.push({m:M,g,x,ops})}
   wordNext()}
 // Up to four sections at once; wordingDone() resolves when nothing is queued or running (export waits for it).
 function wordingDone(){return wordBusy||wordQueue.length?new Promise(r=>wordDone.push(r)):Promise.resolve()}
@@ -283,7 +284,7 @@ async function wordOne(q){wordBusy++;const m=q.m;
       steps:q.ops.map(o=>{const r=m.content.steps[o.id]||{};return {key:stepKey(o),part:objName(o),mode:o.args?.recorded?.mode||'',title:r.title||'',how:r.how||''}})};
     const r=await fetch('/api/wording',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     if(!r.ok){wordOff=true;return}
-    const out=await r.json();for(const x of out.steps||[])words[m.id+':'+x.key]=x.kept?{kept:true}:{title:x.title,how:x.how,_ai:true};
+    const out=await r.json(),draft=Object.fromEntries(body.steps.map(x=>[x.key,x.how]));for(const x of out.steps||[])words[m.id+':'+x.key]=x.kept?{kept:true,d:draft[x.key]}:{title:x.title,how:x.how,_ai:true,d:draft[x.key]};
     try{localStorage.setItem('cadpipe-words-v1',JSON.stringify(words))}catch(e){}
     if(M===m&&!editing&&secSel===q.g)renderNotes()}
   catch(e){wordOff=true}finally{wordBusy--;wordNext()}}
@@ -982,7 +983,7 @@ function exportOutline(){const a=outlineAssemblies(),blob=new Blob([JSON.stringi
 // (chapters, sections, why) and every step text the author changed, keyed by the recorded action it
 // came from (args.recorded.seq; a saved modifier by part and name). The service applies them without AI.
 function authorTexts(){const out={},ed=st().steps;
-  for(const o of M.operations){const e={...(words[M.id+':'+stepKey(o)]?._ai?words[M.id+':'+stepKey(o)]:{}),...(ed[o.id]||{})},v={};for(const f of ['title','how','why'])if(e[f])v[f]=e[f];if(!Object.keys(v).length)continue;
+  for(const o of M.operations){const w=wordOf(o),e={...(w?._ai?{title:w.title,how:w.how}:{}),...(ed[o.id]||{})},v={};for(const f of ['title','how','why'])if(e[f])v[f]=e[f];if(!Object.keys(v).length)continue;
     const key=stepKey(o);if(key)out[key]={...out[key],...v}}
   return out}
 function stepKey(o){const seq=o?.args?.recorded?.seq;return seq!=null?String(seq):o?.args?.modifier?'mod:'+objName(o)+':'+o.args.modifier:null}
