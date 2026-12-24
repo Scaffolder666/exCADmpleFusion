@@ -28,6 +28,9 @@ TOL_SPAN=.005        # positions: 0.5 % of the model's size (a cutter 2 mm off c
 # positions within 4 % of the model's size.
 TOL_DRAG=.15
 TOL_DRAG_SPAN=.04
+TOL_SEEN=.03         # a smaller change than this share of the part cannot be judged by eye
+TOL_SIZE=.25          # a whole part's size, by eye
+TOL_PLACE=.03         # a whole part's place, by eye: 3 % of the model so far
 COLOUR={'X':'red','Y':'green','Z':'blue'}
 EXTENT={'X':'wide','Y':'deep','Z':'tall'}
 
@@ -148,6 +151,42 @@ def _deg(v):
     return ', '.join(format(math.degrees(float(x)),'.4g')+'°' for x in v)
 
 
+def box_fits(lo,hi,want,start=None,model=0.):
+    """A part sized and placed by hand, by eye (user request 2026-12-24: close is right).
+    Its size is within a quarter each way, and each side of its box is near where it goes: within
+    15 % of the part's size that way, or 3 % of the model (less for a small part). `start` is the part's box
+    before the step: a side that visibly has to move counts only past half way."""
+    sizes=[h-l for l,h in zip(want['lo'],want['hi'])];span=max(sizes) or 1.
+    if any(abs((h-l)-size)>TOL_SIZE*size+1e-4*span for l,h,size in zip(lo,hi,sizes)):return False
+    for side,now in (('lo',lo),('hi',hi)):
+        for i,size in enumerate(sizes):
+            target=want[side][i];tol=max(TOL_DRAG*size,min(TOL_PLACE*model,TOL_SIZE*span))
+            before=start[side][i] if start and abs(start[side][i]-target)>TOL_SEEN*span else None
+            if not _near(now[i],target,tol,before):return False
+    return True
+
+
+def box_of(vertices):
+    return {'lo':[min(v[i] for v in vertices) for i in range(3)],'hi':[max(v[i] for v in vertices) for i in range(3)]}
+
+
+def start_box(step):
+    """The part before a step that moves, turns or sizes it, or None."""
+    frames=step.get('frames')
+    return box_of(frames[0]['vertices']) if step.get('operator')=='object.transform' and frames else None
+
+
+HAND={'translate':('Move tool','drag the {} arrow'),'rotate':('Rotate tool','turn the {} ring'),'resize':('Scale tool','drag the {} handle')}
+
+
+def _by_hand(a):
+    """The same change with the mouse ('Scale tool  ▸  drag the red handle'), or '' when no single handle does it."""
+    axis=a['orient_axis'] if a['transform']=='rotate' else _typed_transform(a,None)[:1]
+    if axis not in COLOUR or a.get('orient')=='LOCAL':return ''
+    tool,move=HAND[a['transform']]
+    return tool+'  ▸  '+move.format(COLOUR[axis])
+
+
 def object_actions(step,mm=None):
     """Whole-part actions in Object Mode (project lessons, 2026-12-16): add the
     next part where it goes, turn it into place, or copy a part with Alt+D and
@@ -156,7 +195,8 @@ def object_actions(step,mm=None):
     places={p['id']:p for p in step.get('placements') or []}
     mine=places.get(step.get('object'))
     if mine is None:return []
-    at={'type':'obj_at','place':mine}
+    at={'type':'obj_at','place':mine};start=start_box(step)
+    if start:at['start']=start
     if op=='object.part_add':
         kind=a['kind'].title()
         fields=[('Size',_len(a['size'],mm)),('Location',_lenvec(a['location'],mm))]
@@ -195,7 +235,7 @@ def object_actions(step,mm=None):
         for k,m in enumerate(a['moves']):
             one=object_actions(dict(step,args={**a,**m,'moves':None},stages=None),mm)
             if not one:return []
-            x=dict(one[0],key=one[0]['key']+('' if k==0 else f':{k+1}'),check={'type':'obj_at','place':st[k],'places':st[k:]})
+            x=dict(one[0],key=one[0]['key']+('' if k==0 else f':{k+1}'),check={'type':'obj_at','place':st[k],'places':st[k:],'start':st[k-1] if k else start_box(step)})
             if k:x['say']='Then '+x['say'][0].lower()+x['say'][1:]
             out.append(x)
         return out
@@ -206,7 +246,7 @@ def object_actions(step,mm=None):
         local=''
         if a.get('orient')=='LOCAL' and typed[:1] in 'XYZ':     # the axis twice: the part's own axis
             typed=typed[0]+' '+typed;local=f' Pressing {typed[0]} twice uses the part’s own {typed[0]} axis, not the world’s.'
-        return [{'key':'obj_'+a['transform'],'keycap':key,'label':f'{name} ({key})  ▸  type {typed}  ▸  Enter','anchor':None,
+        return [{'key':'obj_'+a['transform'],'keycap':key,'label':f'{name} ({key})  ▸  type {typed}  ▸  Enter','anchor':None,'hand':_by_hand(a),
                  'say':f'With the part selected in Object Mode I press {key} to {verb} it, type {typed} and press Enter.{local}',
                  'again':f'{key}, {typed}, Enter.','you':f'Press {key}, type {typed}, then Enter',
                  'check':at}]
@@ -221,6 +261,7 @@ def object_actions(step,mm=None):
     if op=='object.duplicate':
         src=places.get(a['source'])
         if src is None:return []
+        at['start']=src                 # a fresh copy still sits on its source: not moved yet
         key,name=('Alt+D','Duplicate Linked') if a['linked'] else ('Shift+D','Duplicate')
         typed=_typed_transform({'transform':'translate','value':a['value']},mm)
         local=a['orient']=='LOCAL'

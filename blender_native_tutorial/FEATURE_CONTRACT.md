@@ -2022,4 +2022,22 @@ Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=t
 
 Desktop checks performed / remaining: first 5 steps of a trial lesson (the recorded Radial engine's first chapter, 45 steps) under xvfb in Blender 5.3, screenshots looked at, the bottom line opened by calling its action. No full walkthrough; the bottom line was not clicked with a mouse.
 
-Known limitations or unintended effects: whole-part sizes and places must still be within 3 % of the part's size, so a drag by eye usually does not count and the learner needs the folded values. A very small starting shape is drawn larger than life in the picture. The Studio does not write `do` yet; the trial texts came from a separate script and the generation prompt is unchanged.
+Known limitations or unintended effects: (whole-part sizes and places had to be within 3 % of the part's size; changed by the next report.) A very small starting shape is drawn larger than life in the picture. The Studio does not write `do` yet; the trial texts came from a separate script and the generation prompt is unchanged.
+
+## Change report: Sizing and placing whole parts by eye counts as right (2026-12-24)
+
+Request (user): "对，拉到差不多就算对了" (yes, dragging it close enough is right).
+
+Target feature IDs: F12 (the checks of whole-part actions and the hint at the cursor).
+
+Protected neighboring features: parts made by typed values are recognised first and exactly as before; the teacher's model stays exact; modifier settings are still checked as typed and still shown; checks only read, the learner's parts are never corrected (F17).
+
+Files changed and why: `modules/modeling_action/actions.py`: `box_fits` (size within 25 % each way, each side of the box within 15 % of the part's size or 3 % of the model so far, less for small parts; a visible change counts only past half way), the box before the step in the check, `hand` (the same change with the mouse). `runtime/blender_adapter.py`: `_same_place` accepts either way, `_match_places` pairs exact parts first and then the closest, the cursor says "Scale tool ▸ drag the red handle" on task cards until the exact values are opened. `tests/gui_playthrough.py`: `EXCAM_TEST_ROUGH` also applies to whole parts. `puree_ui/test_by_hand.py` (new).
+
+Behavior changes approved by user: as in the request. It applies to every recorded and project lesson, not only to lessons with task cards.
+
+Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py`: 385 passed, 9 skipped. Calculated over the whole Radial lesson with sizes 8 % off and places 1 % of the model off: 11 of 461 moves refused, all on parts 2 to 4 mm large.
+
+Desktop checks performed / remaining: the whole first chapter of the recorded Radial engine (45 steps) under xvfb in Blender 5.3, played to the end three times by the simulated learner: by typed values, and with sizes 8 % and places 1 % of the model too far or too short. The simulated learner's part is set to the lesson's shape at Edit Mode steps, so a slip does not carry past those. A small V8 lesson stops at step 7 (an Edit Mode "scale_x" that is not ticked); it stops at the same step with the code before this change. The Phone Stand walkthrough stops in a similar place (step 4). Neither is explained yet.
+
+Known limitations or unintended effects: small parts still need care or the exact values. A change too small to see (under 3 % of the part) may be ticked before the learner does it. Growing a 2 mm cube to 50 mm takes several drags of the handle; no person has tried it. The teacher still says the keys and numbers aloud.

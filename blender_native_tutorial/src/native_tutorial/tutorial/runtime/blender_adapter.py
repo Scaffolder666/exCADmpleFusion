@@ -1141,8 +1141,10 @@ def _draw_teacher_gesture():
         # under it (user request 2026-12-24).
         task=_task_name(p['index']) if stage=='OPERATE' else ''
         head=_fit_text(task,size,free-20-28*k);small=round(15*k) if task else size
-        if task and _step_do(p['index']) and not (S.get('turn') or {}).get('more_open') and op_actions.is_typing(label):
-            label=_step_label(p['index'])     # what is being done; sizes and keys show once the card's bottom line is open
+        if task and step['operator']=='object.transform' and _step_do(p['index']) and not (S.get('turn') or {}).get('more_open') and op_actions.is_typing(label):
+            # Sized or placed by eye: how to do it with the mouse. Sizes and keys show once the card's bottom line is open;
+            # settings that must be typed (a modifier's numbers) always show.
+            label=(_current_sub(p) or {}).get('hand') or _step_label(p['index'])
         label=_fit_text(label,small,free-20-extra)
         lw=min(free-20,max(_measure(label,small)+extra,_measure(head,size)+28*k if task else 0));lh=(68 if task else 44)*k
         lx=max(8,min(free-lw-8,x+44*k));ly=max(8,min(region.height-lh-8,y-90*k))
@@ -2577,7 +2579,7 @@ def _check_turn(first,last):
     return result['reason'],logic.score(result),logic.feedback(result,key,mm)
 
 
-OBJECT_TOL=.03     # a placed part's box: within 3 % of its own size (typed numbers, 4 digits)
+OBJECT_TOL=.03     # a placed part's box as typed: within 3 % of its own size; by hand: op_actions.box_fits
 
 
 def _scene_parts():
@@ -2652,7 +2654,20 @@ def _is_part(obj,place):
     return any(it[0]==obj and _same_place(it,place) for it in _scene_parts())
 
 
-def _same_place(item,want):
+def _same_place(item,want,start=None):
+    """The part is where it goes: as typed, or near enough by hand (op_actions.box_fits)."""
+    return _exact_place(item,want) or op_actions.box_fits(item[2],item[3],want,start,_model_span())
+
+
+def _model_span():
+    """The size of the teacher's model so far (the parts placed by the step at hand)."""
+    turn=S.get('turn');steps=S['lesson']['steps']
+    index=turn['last'] if turn and turn['last']!=START else engine.position(S['lesson'],S['elapsed'])['index']
+    boxes=[p for p in steps[index].get('placements') or [] if not p.get('given')]
+    return max((max(b['hi'][i] for b in boxes)-min(b['lo'][i] for b in boxes) for i in range(3)),default=0.) if boxes else 0.
+
+
+def _exact_place(item,want):
     import numpy as np
     _,n,lo,hi=item       # the box only: a hand-built part may have a few more or fewer points
     span=max(h-l for l,h in zip(want['lo'],want['hi'])) or 1.
@@ -2660,14 +2675,28 @@ def _same_place(item,want):
     return bool(np.all(np.abs(lo-np.array(want['lo']))<=tol) and np.all(np.abs(hi-np.array(want['hi']))<=tol))
 
 
-def _match_places(wanted,parts):
-    """Greedy one-to-one match of the parts that should be in place."""
-    free=list(parts);missing=[]
+def _match_places(wanted,parts,starts=None):
+    """One-to-one match of the parts that should be in place: exact ones first,
+    then each of the rest with the closest part near enough by hand. `starts`:
+    {part id: its box before the step}, for the part the step moves."""
+    free=list(parts);rest=[]
     for want in wanted:
-        hit=next((it for it in free if _same_place(it,want)),None)
-        if hit is None:missing.append(want)
+        hit=next((it for it in free if _exact_place(it,want)),None)
+        if hit is None:rest.append(want)
         else:free.remove(hit)
+    off=lambda it,want:sum(abs(float(a)-b) for a,b in zip([*it[2],*it[3]],[*want['lo'],*want['hi']]))
+    missing=[]
+    for want in rest:
+        near=[it for it in free if _same_place(it,want,(starts or {}).get(want.get('id')))]
+        if near:free.remove(min(near,key=lambda it:off(it,want)))
+        else:missing.append(want)
     return missing
+
+
+def _starts(step):
+    """{part id: box before the step} for the part a step moves, turns or sizes."""
+    box=op_actions.start_box(step)
+    return {step.get('object'):box} if box else {}
 
 
 def _check_objects(last):
@@ -2677,7 +2706,7 @@ def _check_objects(last):
     places=S['lesson']['steps'][last].get('placements') or []
     wanted=[p for p in places if not p.get('given')]    # given parts are the teacher's only
     if not wanted:return ('match',None,[]) if places else ('error',None,[])
-    missing=_match_places(wanted,_scene_parts())
+    missing=_match_places(wanted,_scene_parts(),_starts(S['lesson']['steps'][last]))
     if not missing:return 'match',None,[f'All {len(wanted)} parts are in place.']
     return 'place',None,[f'{len(wanted)-len(missing)} of {len(wanted)} parts are in place.']
 
@@ -2695,14 +2724,14 @@ def _object_check(spec):
     # Each item stays done once done (the card ticks them in order): the part
     # to copy is clicked, or the active object already shares its mesh (it is
     # a linked copy of it, even after being moved).
-    src=next((it[0] for it in _scene_parts() if _same_place(it,spec['place'])),None) if 'place' in spec else None
-    if spec['type']=='obj_pick':
-        return src is not None and active.data==src.data
-    if spec['type']=='obj_linked':       # Alt+D: a linked copy of the part to copy
-        return src is not None and active.data==src.data and active.data.users>=spec['users']
+    if spec['type'] in ('obj_pick','obj_linked'):
+        parts=_scene_parts();place=spec['place']
+        src=[it for it in parts if _exact_place(it,place)] or [it for it in parts if _same_place(it,place)]
+        # obj_linked: Alt+D, a linked copy of the part to copy
+        return any(active.data==it[0].data for it in src) and (spec['type']=='obj_pick' or active.data.users>=spec['users'])
     if spec['type']=='obj_at':           # this part where it goes (typed Location / Rotation / Size)
         # one of several moves in a row (S X, S Y, S Z): done once the part is where it, or a later one, puts it
-        return any(_same_place(item,p) for p in spec.get('places') or [spec['place']])
+        return any(_same_place(item,p,spec.get('start')) for p in spec.get('places') or [spec['place']])
     if spec['type']=='mod_on':           # a modifier on this part with the taught settings
         return _same_place(item,spec['place']) and any(_modifier_matches(m,spec) for m in active.modifiers)
     if spec['type']=='mod_applied':      # applied: the modifier is gone, its result is the mesh

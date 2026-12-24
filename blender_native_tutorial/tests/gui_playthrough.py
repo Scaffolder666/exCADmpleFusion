@@ -12,7 +12,7 @@ first-visit stop, and fails on any Python error. It needs a display; headless:
 
 Prints 'GUI PLAYTHROUGH PASS' and exits 0, or exits 1. Not a Metal/macOS check.
 """
-import bpy, os, sys, time, traceback, importlib
+import bpy, math, os, sys, time, traceback, importlib
 from mathutils import Vector
 
 T0 = time.monotonic()
@@ -219,7 +219,7 @@ def built(nt, step, mine):
     to one, as the player's own check does: a 246 mm plate is not also a
     260 mm cube that is still 2 mm thick (CSWA 7.2, 2026-12-19)."""
     wanted = [p for p in step['placements'] if not p.get('given')]
-    missing = nt._match_places(wanted, nt._scene_parts())
+    missing = nt._match_places(wanted, nt._scene_parts(), nt._starts(step))
     same = lambda p: all(abs(a - b) < 1e-6 for a, b in zip(p['lo'] + p['hi'], mine['lo'] + mine['hi']))
     return not any(same(p) for p in missing)
 
@@ -255,6 +255,12 @@ def do_obj(nt, step, need):
     elif need.startswith('obj_'):       # G / R / S, typed value, Enter
         kind, _, nth = need[4:].partition(':')      # obj_resize:2: the second of S X, S Y, S Z in one step
         if a.get('moves'):a = {**a, **a['moves'][int(nth or 1) - 1]}
+        if ROUGH != 1.:                   # by eye: one move too far, the next one short
+            # A size is off by that share. A place is aimed at the goal on screen, however far the part
+            # travels: off by an eighth of that share of the model's size (8 % -> 1 %).
+            r = ROUGH if int(nth or 1) % 2 else 2 - ROUGH;slip = (r - 1)/8*nt._model_span()
+            a = {**a, 'value': a['value']*r if kind == 'rotate' else [x*r if x != 1. else x for x in a['value']] if kind == 'resize'
+                 else [x + math.copysign(min(abs(slip), abs(x)*.4), x*slip) if x else x for x in a['value']]}
         o = a.get('orient', 'GLOBAL')     # G Z Z: the part's own axis
         if kind == 'rotate':    # typed in the viewport, R Y 60 turns +60: the view's operator stores -value
             bpy.ops.transform.rotate(value=-a['value'], orient_axis=a['orient_axis'], orient_type=o)
