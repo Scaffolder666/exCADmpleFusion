@@ -1125,9 +1125,9 @@ function sameTaskLabel(title,task){
 }
 function stepBlock(i,s,printable){const o=M.operations[i],t=text(o),e=t._e,ed=editing?'true':'false',task=taskDo(o,t);
   let h=`<li class="stb ${i===cur?'on':''}" data-i="${i}"><button class="num" data-seek="${i}" aria-label="Play step ${i-s.start+1}">${i-s.start+1}</button><div class="sbody">${!editing&&task&&sameTaskLabel(t.title,task)?'':`<p class="stt" contenteditable="${ed}" data-f="title" data-id="${o.id}">${esc(t.title)}</p>`}${task||editing&&o.args?.recorded?`<p class="stask" contenteditable="${ed}" data-f="do" data-id="${o.id}">${esc(task)}</p>`:''}<p class="sth"${!editing&&((task&&!detail)||(M.provenance?.history_limit&&!detail&&(cmdOf(i).val||cmdOf(i).rows)))?' hidden':''}><span contenteditable="${ed}" data-f="how" data-id="${o.id}">${esc(t.how||'')}</span>${(e.title||e.how||e.do)?'<span class="edited">edited</span>':''}</p>`;
-  if(M.provenance?.history_limit){const tw=toolWhy(o),nw=firstUse(i);
-    if(t.why||editing)h+=`<p class="swhy"><span contenteditable="${ed}" data-f="why" data-id="${o.id}">${esc(t.why||'')}</span></p>`;
-    if(tw&&(detail||nw))h+=`<p class="stool">${nw?'<b>New tool</b> · ':''}${esc(String(o.operator||'').replace(/^Blender /,''))}: ${esc(tw)}</p>`}
+  if(M.provenance?.history_limit){
+    if(e.why)h+=`<p class="swhy"><span contenteditable="${ed}" data-f="why" data-id="${o.id}">${esc(t.why||'')}</span></p>`;
+}
   const kp=stepKeys(i);if(kp.length&&(verbose||t.emphasis==='key'))h+=`<div class="kp"><b class="h">Key points:</b><ol>${kp.map(k=>`<li>${esc(k)}</li>`).join('')}</ol></div>`;
   if(verbose)h+=`<div class="verb">Operation: ${esc(o.operator)} · ${esc(argSentence(o))}</div>`;
   if(editing&&i>0){const sb=st().units.some(u=>u.start===i),cb=st().chapters.some(c=>c.start===i);
@@ -1164,7 +1164,7 @@ function startGifs(){clearInterval(gifTimer);if(matchMedia('(prefers-reduced-mot
 function chapterSummary(k,s,ed){const chs=chapters(),c=chs[k],mine=sections().filter(x=>x.ch===k),need=chapterNeeds()[k];
   return `<div class="chsum"><img alt="${esc(c.title)} in the whole model" src="${chapterThumb(k,360,240)}"><div>`+
     `<div class="chap"><span class="chn">Chapter ${k+1} of ${chs.length}</span><span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span></div>`+`<p class="chfacts">${c.end-c.start+1} steps</p>`+(need.length?`<p class="chneed">${esc(needText(k))}</p>`:'')+
-    ((whyOf(k)||editing)?`<p class="chwhy" contenteditable="${ed}" data-why="${c.start}">${esc(whyOf(k))}</p>`:'')+
+    ((st().chapters.find(x=>x.start===c.start)?.why)?`<p class="chwhy" contenteditable="${ed}" data-why="${c.start}">${esc(whyOf(k))}</p>`:'')+
     `</div></div>`}
 // Section navigation doubles as a compact chapter overview.
 function chapterOutline(k){
@@ -1182,7 +1182,7 @@ function renderNotes(){if(M?.content?.assemblies)wordSections(secSel);$('outB').
   $('tabs').hidden=!inter||!!M.content.assemblies;
   if(inter){const s=secs[secSel],c=chs[s.ch],mine=secs.filter(x=>x.ch===s.ch);
     const A=M.content.assemblies?.[s.ch],part=objName(M.operations[s.start]);
-    h+=(A?chapterSummary(s.ch,s,ed):`<div class="chap"><span class="chn">${A?'Chapter':'Part'} ${s.ch+1} of ${chs.length}</span><span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span><span class="chs">${A?'Section '+(mine.indexOf(s)+1)+' of '+mine.length:mine.length>1?`Stage ${mine.indexOf(s)+1} of ${mine.length}`:''}</span></div>`+(A&&(whyOf(s.ch)||editing)?`<p class="chwhy" contenteditable="${ed}" data-why="${c.start}">${esc(whyOf(s.ch))}</p>`:''))+(A?chapterOutline(s.ch):'')+section(s,false)+(A&&s===mine.at(-1)?`<p class="recap"><b>Done:</b> ${esc(recapText(s.ch).replace(/^That finishes /,''))}</p>`:'');
+    h+=(A?chapterSummary(s.ch,s,ed):`<div class="chap"><span class="chn">${A?'Chapter':'Part'} ${s.ch+1} of ${chs.length}</span><span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span><span class="chs">${A?'Section '+(mine.indexOf(s)+1)+' of '+mine.length:mine.length>1?`Stage ${mine.indexOf(s)+1} of ${mine.length}`:''}</span></div>`+(A&&st().chapters.find(x=>x.start===c.start)?.why?`<p class="chwhy" contenteditable="${ed}" data-why="${c.start}">${esc(whyOf(s.ch))}</p>`:''))+section(s,false)+(A&&s===mine.at(-1)?`<p class="recap"><b>Done:</b> ${esc(recapText(s.ch).replace(/^That finishes /,''))}</p>`:'');
     const nx=secs[secSel+1];if(nx&&!editing)h+=`<button class="nextsec" data-g="${secSel+1}">Next: ${esc(nx.title)} ›</button>`}
   else chs.forEach((c,k)=>{h+=`<div class="chap big">CHAPTER ${k+1}: <span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span></div>`;secs.forEach(s=>{if(s.ch===k)h+=section(s,true)})});
   $('notes').innerHTML=h;wireNotes();if(inter&&img&&!M.native)startGifs();else clearInterval(gifTimer)}
