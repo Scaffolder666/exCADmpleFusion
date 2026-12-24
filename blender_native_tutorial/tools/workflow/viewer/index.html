@@ -298,6 +298,17 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
 .ct-denied{outline:1px dashed #c17b25}
 .ct-ghost{position:fixed;pointer-events:none;z-index:9999;border-radius:6px;background:#e6f2ff;padding:7px 10px;box-shadow:0 4px 14px #0003}
 .ct-ghost-ok{background:#6d28d9;color:white}
+
+.compact-tree .ct-thumb{width:42px;height:32px;object-fit:contain;flex:none;border-radius:4px;background:#e9ebf1}
+.compact-tree .ct-section-name{display:flex;align-items:center;gap:5px;min-width:0;line-height:1.25}
+.compact-tree .ct-chapter-head .ct-thumb{width:44px;height:34px}
+.compact-tree .ct-step-group{display:contents}
+.compact-tree .ct-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.compact-tree .ct-step{width:auto;height:auto;min-height:60px;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:3px;text-align:left;padding:4px;line-height:1.2;font-size:11px;min-width:0}
+.compact-tree .ct-step .ct-thumb{width:100%;height:50px}
+.compact-tree .ct-step span{overflow-wrap:anywhere}
+.compact-tree .ct-note{align-self:start;justify-self:start;min-height:24px}
+.ct-thumb.ct-no-image{visibility:hidden}
 </style>
 
 <div class="app">
@@ -2042,6 +2053,27 @@ function wireTreeTiles(box,G){
 const tileColors={reason:'#e9d5ff',tool:'#fde68a',selection:'#fed7aa',action:'#bfdbfe',check:'#bbf7d0'};
 const tileShort={reason:'Why',tool:'Tool',selection:'Select',action:'How',check:'Check'};
 function tileLetter(i){let out='';for(let n=i+1;n;n=Math.floor((n-1)/26))out=String.fromCharCode(65+(n-1)%26)+out;return out}
+// Render the actual recorded geometry in the compact cards as it enters view.
+function fillCompactImages(box){
+  const images=[...box.querySelectorAll('img[data-ct-thumb]')];
+  const draw=img=>{
+    if(!img.isConnected||img.dataset.drawn)return;img.dataset.drawn='1';
+    const [a,b]=img.dataset.ctThumb.split(',').map(Number);
+    try{
+      const src=M.native?natThumb(a,b,112,84):a===b?stepThumb(a):rangeThumb(a,b,112,84);
+      if(src)img.src=src;else img.classList.add('ct-no-image');
+    }catch(e){img.classList.add('ct-no-image')}
+  };
+  if(!('IntersectionObserver' in window)){images.forEach(draw);return}
+  const observer=new IntersectionObserver(entries=>{
+    for(const e of entries){if(e.isIntersecting){observer.unobserve(e.target);draw(e.target)}}
+    if(!box.contains(images[0]))observer.disconnect();
+  },{root:box,rootMargin:'120px'});
+  images.forEach(img=>observer.observe(img));
+  // Disconnect observers attached to a previous render.
+  box._compactImageObserver?.disconnect();box._compactImageObserver=observer;
+}
+function compactImage(a,b){return '<img class="ct-thumb" alt="" data-ct-thumb="'+a+','+b+'">'}
 function renderCompactTree(box){
   box.classList.remove('teaching-enabled');box.classList.add('compact-tree');
   const secs=sections(),chs=chapters(),active=secs[secSel]?.ch??0;
@@ -2050,23 +2082,23 @@ function renderCompactTree(box){
   let html='<div class="ct-root">'+esc(M.title||'Model')+'</div><div class="ct-branches">';
   chs.forEach((c,k)=>{
     const open=k===active,needs=chapterNeeds()[k]||[];
-    html+='<div class="ct-chapter"><button type="button" class="ct-chapter-head '+(open?'ct-open':'')+'" data-ct-ch="'+k+'"><b>'+ (k+1)+'</b><span>'+esc(c.title)+'</span>'+(needs.length?'<small title="Requires chapters '+needs.map(n=>n+1).join(', ')+'">← '+needs.map(n=>n+1).join(', ')+'</small>':'')+'</button>';
+    html+='<div class="ct-chapter"><button type="button" class="ct-chapter-head '+(open?'ct-open':'')+'" data-ct-ch="'+k+'">'+compactImage(c.start,c.end)+'<b>'+ (k+1)+'</b><span>'+esc(c.title)+'</span>'+(needs.length?'<small title="Requires chapters '+needs.map(n=>n+1).join(', ')+'">← '+needs.map(n=>n+1).join(', ')+'</small>':'')+'</button>';
     if(open){
       html+='<div class="ct-sections">';
       secs.forEach((sec,g)=>{if(sec.ch!==k)return;
         const key=targetSection(sec),selected=g===secSel;
-        html+='<section class="ct-section '+(selected?'ct-active':'')+'" data-ct-section="'+g+'"><div class="ct-section-head"><button type="button" class="ct-section-name" data-ct-select="'+g+'"><b>'+secLabel(sec).replace('Section ','')+'</b> '+esc(sec.title)+'</button><button type="button" class="ct-add" data-ct-add="'+g+'" aria-label="Add teaching block to section" title="Add teaching block">+</button></div>';
+        html+='<section class="ct-section '+(selected?'ct-active':'')+'" data-ct-section="'+g+'"><div class="ct-section-head"><button type="button" class="ct-section-name" data-ct-select="'+g+'">'+compactImage(sec.start,sec.end)+'<b>'+secLabel(sec).replace('Section ','')+'</b> '+esc(sec.title)+'</button><button type="button" class="ct-add" data-ct-add="'+g+'" aria-label="Add teaching block to section" title="Add teaching block">+</button></div>';
         html+='<div class="ct-tiles">';
         for(let i=sec.start;i<=sec.end;i++){
           const sk=targetStep(i),title=text(M.operations[i]).title||M.operations[i].operator;
-          html+='<div class="ct-step-group"><button type="button" class="ct-step '+(cur===i?'ct-current':'')+'" data-ct-step="'+i+'" title="'+esc(title)+'" aria-label="'+esc('Step '+(i-sec.start+1)+': '+title)+'">'+tileLetter(i-sec.start)+'</button>'+notes(sk)+'</div>';
+          html+='<div class="ct-step-group"><button type="button" class="ct-step '+(cur===i?'ct-current':'')+'" data-ct-step="'+i+'" title="'+esc(title)+'" aria-label="'+esc('Step '+(i-sec.start+1)+': '+title)+'">'+compactImage(i,i)+'<span>'+esc(title)+'</span></button>'+notes(sk)+'</div>';
         }
         html+=notes(key)+'</div><div class="ct-menu" hidden></div></section>';
       });
       html+='</div>';
     }
     html+='</div>';
-  });box.innerHTML=html+'</div>';
+  });box.innerHTML=html+'</div>';fillCompactImages(box);
   const chooseSection=g=>{const sec=secs[g];if(!sec)return;secSel=g;seek(T[sec.start].start+.01,true);graphTeachingTarget=targetSection(sec);renderHier();renderNotes();$('notes').scrollTop=0};
   box.querySelectorAll('[data-ct-ch]').forEach(b=>b.onclick=()=>{const g=secs.findIndex(s=>s.ch===+b.dataset.ctCh);chooseSection(g)});
   box.querySelectorAll('[data-ct-select]').forEach(b=>b.onclick=()=>chooseSection(+b.dataset.ctSelect));
