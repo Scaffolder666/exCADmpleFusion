@@ -449,6 +449,22 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
 .tree-select-box{fill:#2563eb22;stroke:#2563eb;stroke-width:1;pointer-events:none}
 .tree-expand{cursor:pointer}
 
+
+/* The separators occupy the existing gutters between the three panes. */
+.pane-resizer{display:flex;align-items:center;justify-content:center;cursor:col-resize;touch-action:none;outline-offset:-2px;user-select:none}
+.pane-resizer::before{content:"";width:3px;height:36px;border-radius:4px;background:var(--line);transition:background .12s}
+.pane-resizer:hover::before,.pane-resizer:focus-visible::before,.pane-resizer.resizing::before{background:var(--blue)}
+body.pane-resizing,body.pane-resizing *{cursor:col-resize!important;user-select:none!important}
+@media(min-width:901px){
+  .cols:not(.fullnotes){grid-template-columns:minmax(0,var(--pane-a,1.05fr)) 12px minmax(0,var(--pane-b,1fr)) 12px minmax(0,var(--pane-c,1.45fr));gap:0}
+  .cols:not(.fullnotes)>.pane{height:calc(100dvh - 118px);min-height:530px}
+}
+@media(max-width:900px){
+  .cols:not(.fullnotes){grid-template-columns:minmax(0,1fr);gap:10px}
+  .pane-resizer{display:none}
+  .cols>#notesP{grid-column:auto}
+  .cols>.pane{height:auto;min-height:0}
+}
 </style>
 
 <div class="app">
@@ -480,7 +496,7 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
       </section>
       <div id="trans" hidden></div>
     </section>
-    <button class="hide" id="hideH" aria-expanded="true">HIDE HIERARCHY</button>
+    <div class="pane-resizer" data-resize="0" role="separator" aria-label="Resize CAD and Chapters" aria-orientation="vertical" tabindex="0"></div>
     <section class="pane" id="hier">
       <div class="ph"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="9" y="3" width="6" height="5"/><rect x="3" y="16" width="6" height="5"/><rect x="15" y="16" width="6" height="5"/><path d="M12 8v4M6 16v-4h12v4"/></svg><span id="hierTitle">TUTORIAL MAP</span></h2>
         <div class="seg2" role="group" aria-label="Hierarchy view"><button id="hTree" class="on">Tree</button><button id="hLay">Layers</button></div></div>
@@ -494,6 +510,7 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
       </div>
       <div id="tree"></div>
     </section>
+    <div class="pane-resizer" data-resize="1" role="separator" aria-label="Resize Chapters and Notes" aria-orientation="vertical" tabindex="0"></div>
     <section class="pane" id="notesP">
       <div class="ph"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>NOTES</h2>
         <button id="lvB" aria-pressed="false" title="Concise: what to do and why. Detailed: full sentences and what each tool does.">Detailed</button><button id="outB" hidden title="Download this tutorial as edited here, for the Blender player (EXCAMPLE > Library > add file)">Export lesson</button><button class="blue" id="editB">Edit Notes</button><button id="full" aria-label="Expand notes" title="Expand notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
@@ -1416,7 +1433,6 @@ function authorTexts(){const out={},ed=st().steps;
     const key=stepKey(o);if(key)out[key]={...out[key],...v}}
   return out}
 function stepKey(o){const seq=o?.args?.recorded?.seq;return seq!=null?String(seq):o?.args?.modifier?'mod:'+objName(o)+':'+o.args.modifier:null}
-function setHier(open){$('cols').classList.toggle('nohier',!open);$('hideH').textContent=open?'HIDE HIERARCHY':'SHOW HIERARCHY';$('hideH').setAttribute('aria-expanded',String(open))}
 async function exportBlenderLesson(){if(!M.blender_lesson)return exportOutline();
   const b=$('outB'),was=b.textContent;b.disabled=true;b.textContent='Exporting…';
   try{if(M.content.assemblies){wordSections(secSel);b.textContent='Writing steps…';await wordingDone();b.textContent='Exporting…'}const r=await fetch(REPLAY_URL.replace(/\/$/,'')+'/lesson',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -1448,7 +1464,32 @@ $('play').onclick=()=>{if(time>=TOTAL)time=0;playing=!playing;setPlay()};
 $('nextb').onclick=()=>seek(T[Math.min(cur+1,T.length-1)].start+.01,true);
 $('seek').oninput=e=>seek(+e.target.value/1000*TOTAL,true);
 $('ghost').onchange=()=>{shown=null;seek(time)};
-$('hideH').onclick=()=>{setHier($('cols').classList.contains('nohier'))};
+// Resize neighboring panes while keeping the third pane unchanged.
+(function setupPaneResizing(){
+  const cols=$('cols'),handles=[...cols.querySelectorAll('[data-resize]')],vars=['--pane-a','--pane-b','--pane-c'];
+  const panes=[$('videoP'),$('hier'),$('notesP')];
+  const apply=widths=>widths.forEach((w,i)=>cols.style.setProperty(vars[i],w+'fr'));
+  try{const saved=JSON.parse(localStorage.getItem('excam-pane-widths')||'null');
+    if(Array.isArray(saved)&&saved.length===3&&saved.every(w=>Number.isFinite(w)&&w>0))apply(saved)}catch(e){}
+  const save=()=>{try{localStorage.setItem('excam-pane-widths',JSON.stringify(panes.map(p=>p.getBoundingClientRect().width)))}catch(e){}};
+  const resize=(index,delta,widths)=>{
+    const min=[190,210,260],pair=widths[index]+widths[index+1];
+    const a=Math.max(min[index],Math.min(pair-min[index+1],widths[index]+delta));
+    if(pair<min[index]+min[index+1])return;
+    const next=widths.slice();next[index]=a;next[index+1]=pair-a;apply(next)
+  };
+  handles.forEach(h=>{
+    const index=+h.dataset.resize;let drag=null;
+    h.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();
+      drag={x:e.clientX,widths:panes.map(p=>p.getBoundingClientRect().width)};
+      h.setPointerCapture(e.pointerId);h.classList.add('resizing');document.body.classList.add('pane-resizing')};
+    h.onpointermove=e=>{if(drag)resize(index,e.clientX-drag.x,drag.widths)};
+    const end=()=>{if(!drag)return;drag=null;h.classList.remove('resizing');document.body.classList.remove('pane-resizing');save()};
+    h.onpointerup=end;h.onpointercancel=end;h.onlostpointercapture=end;
+    h.onkeydown=e=>{if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;e.preventDefault();
+      resize(index,(e.key==='ArrowLeft'?-1:1)*(e.shiftKey?40:12),panes.map(p=>p.getBoundingClientRect().width));save()};
+  })
+})();
 $('full').onclick=()=>{const f=$('cols').classList.toggle('fullnotes');$('full').setAttribute('aria-label',f?'Back to three panels':'Expand notes')};
 $('outB').onclick=()=>exportBlenderLesson();
 $('notes').addEventListener('click',e=>{const f=e.target.closest('.strip figure[data-go]');if(f)seek(T[+f.dataset.go].start+.01,true)});
