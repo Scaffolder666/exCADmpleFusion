@@ -931,7 +931,7 @@ function stepKeys(i){const o=M.operations[i],t=text(o),out=[];
   if(verbose){out.push(`Tool: ${t.tool}${t.shortcut?' ('+t.shortcut+')':''}.`);if(t.tool_why)out.push(t.tool_why);if(t.tip)out.push('Tip: '+t.tip)}
   return out}
 function stepBlock(i,s,printable){const o=M.operations[i],t=text(o),e=t._e,ed=editing?'true':'false';
-  let h=`<li class="stb ${i===cur?'on':''}" data-i="${i}"><button class="num" data-seek="${i}" aria-label="Play step ${i-s.start+1}">${i-s.start+1}</button><div class="sbody"><p class="stt" contenteditable="${ed}" data-f="title" data-id="${o.id}">${esc(t.title)}</p><p class="sth"${M.provenance?.history_limit&&!detail&&!editing&&(cmdOf(i).keys.length||cmdOf(i).menu)?' hidden':''}><span contenteditable="${ed}" data-f="how" data-id="${o.id}">${esc(t.how||'')}</span>${(e.title||e.how)?'<span class="edited">edited</span>':''}</p>`;
+  let h=`<li class="stb ${i===cur?'on':''}" data-i="${i}"><button class="num" data-seek="${i}" aria-label="Play step ${i-s.start+1}">${i-s.start+1}</button><div class="sbody"><p class="stt" contenteditable="${ed}" data-f="title" data-id="${o.id}">${esc(t.title)}</p><p class="sth"${M.provenance?.history_limit&&!detail&&!editing&&(cmdOf(i).val||cmdOf(i).rows)?' hidden':''}><span contenteditable="${ed}" data-f="how" data-id="${o.id}">${esc(t.how||'')}</span>${(e.title||e.how)?'<span class="edited">edited</span>':''}</p>`;
   if(M.provenance?.history_limit){const tw=toolWhy(o),nw=firstUse(i);
     if(t.why||editing)h+=`<p class="swhy"><b>Why</b> <span contenteditable="${ed}" data-f="why" data-id="${o.id}">${esc(t.why||'')}</span></p>`;
     if(tw&&(detail||nw))h+=`<p class="stool">${nw?'<b>New tool</b> · ':''}${esc(String(o.operator||'').replace(/^Blender /,''))}: ${esc(tw)}</p>`}
