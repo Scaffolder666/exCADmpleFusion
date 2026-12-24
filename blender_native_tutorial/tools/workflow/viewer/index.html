@@ -1914,25 +1914,33 @@ $('vtitle').textContent='Open a generated tutorial JSON to begin.';
 // Teaching annotations live on the existing tutorial graph.
 let graphTeachingTarget=null;
 const authorSide=()=>{const s=st();return s.teachingV1||(s.teachingV1={notes:{},custom:[]})};
+// Optional author annotations. Recorded steps and their images remain the base lesson.
 const noteTemplates=[
-  {kind:'reason',label:'Design reason',body:'Explain how this shape supports the design goal. Add the reason from the source notes.'},
-  {kind:'tool',label:'Tool explanation',body:'Explain what the tool does here and why it is used. Add the tool name if needed.'},
-  {kind:'selection',label:'Selection guide',body:'Check that the intended object or geometry is selected before applying the operation.'},
-  {kind:'action',label:'How to',body:'Describe the actions and recorded values needed for this step.'},
-  {kind:'check',label:'Result check',body:'Compare the result with the preview before continuing.'}
+  {kind:'selection',label:'Selection',body:'Describe the geometry to select for this step.'},
+  {kind:'tool',label:'Tool',body:'Explain the tool setting or behavior relevant to this step.'},
+  {kind:'check',label:'Result',body:'Describe the visible result to check before continuing.'},
+  {kind:'tip',label:'Tip',body:'Add a useful modeling tip for this step.'},
+  {kind:'warning',label:'Warning',body:'Describe a specific mistake to avoid in this step.'}
 ];
 const teachingIcons={
   reason:'<path d="M12 3a6 6 0 0 0-4 10.5V17h8v-3.5A6 6 0 0 0 12 3ZM9 20h6"/>',
   tool:'<path d="M14 5a6 6 0 0 0-7 8L3 18l3 3 5-5a6 6 0 0 0 8-7l-4 3-3-3z"/>',
   selection:'<path stroke-dasharray="3 2" d="M4 4h16v16H4z"/><path d="m9 8 7 5-4 1-2 4z"/>',
   action:'<path d="M5 5l14 7-7 2-3 6z"/>',
-  check:'<path d="m4 12 5 5L20 6"/>'
+  check:'<path d="m4 12 5 5L20 6"/>',
+  tip:'<path d="M9 18h6m-5 3h4M8 14a6 6 0 1 1 8 0l-1 2H9z"/>',
+  warning:'<path d="M12 3 22 21H2zM12 9v5m0 3v1"/>'
 };
 function teachingIcon(kind){return '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+(teachingIcons[kind]||teachingIcons.action)+'</svg>'}
 const targetStep=i=>'step:'+i, targetSection=s=>'section:'+s.ch+':'+s.ustart;
 function teachingItems(key){return authorSide().notes[key]||[]}
-function teachingPreview(key){return teachingItems(key).map((n,j)=>(!editing&&['tool','reason'].includes(n.kind))||(n.level==='hidden'&&graphTeachingTarget!==key)?'': 
+function teachingPreview(key){return teachingItems(key).map((n,j)=>(!editing&&!n.authored&&['tool','reason'].includes(n.kind))||(n.level==='hidden'&&graphTeachingTarget!==key)?'': 
   '<p class="teaching-note '+(n.level==='high'?'strong':'')+'" data-teaching-key="'+esc(key)+'" data-teaching-index="'+j+'"><b>'+esc(n.label)+'</b> · '+esc(n.body)+'</p>').join('')}
+function addAuthoredTemplate(key,template){
+  const body=prompt(template.label+' for this '+(key.startsWith('step:')?'step':'section'), '');
+  if(!body?.trim())return false;
+  graphTeachingTarget=key;teachingAdd(key,{...template,body:body.trim(),authored:true});return true
+}
 function teachingAdd(key,n){if(!key||!n?.body)return;
   const a=authorSide(),list=a.notes[key]||(a.notes[key]=[]);
   if(!list.some(x=>x.kind===n.kind&&x.body===n.body))list.push({...n,level:'normal'});
@@ -2008,7 +2016,7 @@ function wireTeachingGraph(box,G){
       menu.style.left=Math.max(4,Math.min(br.width-155,pr.left-br.left))+'px';
       menu.style.top=Math.max(4,Math.min(br.height-180,pr.bottom-br.top+3))+'px';
       noteTemplates.forEach(n=>{const b=document.createElement('button');b.textContent=n.label;
-        b.onclick=()=>{graphTeachingTarget=key;close();teachingAdd(key,n)};menu.append(b)});
+        b.onclick=()=>{close();addAuthoredTemplate(key,n)};menu.append(b)});
       const b=document.createElement('button');b.textContent='Close';b.onclick=close;menu.append(b);
     };
     el.append(plus);
@@ -2087,8 +2095,8 @@ function wireTreeTiles(box,G){
 }
 
 // Compact authoring view: the section owns its tiles. No global palette.
-const tileColors={reason:'#e9d5ff',tool:'#fde68a',selection:'#fed7aa',action:'#bfdbfe',check:'#bbf7d0'};
-const tileShort={reason:'Why',tool:'Tool',selection:'Select',action:'How',check:'Check'};
+const tileColors={reason:'#e9d5ff',tool:'#fde68a',selection:'#fed7aa',action:'#bfdbfe',check:'#bbf7d0',tip:'#e9d5ff',warning:'#fecaca'};
+const tileShort={reason:'Why',tool:'Tool',selection:'Select',action:'How',check:'Result',tip:'Tip',warning:'Warning'};
 function tileLetter(i){let out='';for(let n=i+1;n;n=Math.floor((n-1)/26))out=String.fromCharCode(65+(n-1)%26)+out;return out}
 // Render the actual recorded geometry in the compact cards as it enters view.
 function fillCompactImages(box){
@@ -2159,7 +2167,8 @@ function renderCompactTree(box){
     menu.hidden=false;
     menu.querySelectorAll('[data-template]').forEach(x=>x.onclick=()=>{
       const key=menu.querySelector('select').value==='step'?stepKey:sectionKey;
-      graphTeachingTarget=key;teachingAdd(key,noteTemplates[+x.dataset.template]);$('notes').scrollTop=0;
+      const template=noteTemplates[+x.dataset.template];
+      if(addAuthoredTemplate(key,template))$('notes').scrollTop=0;
     });
   });
   // Drag a letter to an adjacent section boundary, or a teaching tile to a
