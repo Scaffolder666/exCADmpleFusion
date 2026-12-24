@@ -129,7 +129,7 @@ select.blue{appearance:none;padding-right:28px;background:var(--blue) url("data:
 .sbody{background:var(--sub);border-radius:12px;padding:12px 14px 14px}
 .stb.on .sbody{box-shadow:inset 0 0 0 2px var(--blue)}
 .stt{margin:0 0 4px;font-weight:700;font-size:15.5px}
-.sth{margin:0;font-size:14.5px;line-height:1.6}
+.stask{margin:2px 0 5px;font-size:15px;line-height:1.5;color:#334155}.stask:empty[contenteditable=true]{min-height:1.5em;outline:1px dashed #cbd5e1}.sth{margin:0;font-size:14.5px;line-height:1.6}
 .swhy{margin:3px 0 0;font-size:14px;color:#0f766e}.stool{margin:3px 0 0;font-size:13.5px;color:#475569}.stool b{color:#b45309}
 .parth{list-style:none;margin:14px 0 4px;padding:7px 10px;background:#eef4ff;border-radius:8px}.parth b{color:#2563eb;margin-right:8px}.parth span{color:#334155}
 #lvB[aria-pressed=true]{background:#1d4ed8;color:#fff}
@@ -244,6 +244,7 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
 <script>window.EXCAMPLE_REPLAY_URL='https://excadmple-replay-931604795288.us-central1.run.app'</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="assets/task_words.js"></script>
 <script>
 {
 const NAMES={R_21822:'Rocker bearing',R_116762:'L-bracket with 8 holes',S_45007:'Plate with fillet and holes',S_119123:'Turned body with steps',R_37040:'Base plate (podstawa)',
@@ -937,8 +938,10 @@ function stepKeys(i){const o=M.operations[i],t=text(o),out=[];
   if(t.emphasis==='key')out.push('Key step: watch the result closely.');
   if(verbose){out.push(`Tool: ${t.tool}${t.shortcut?' ('+t.shortcut+')':''}.`);if(t.tool_why)out.push(t.tool_why);if(t.tip)out.push('Tip: '+t.tip)}
   return out}
-function stepBlock(i,s,printable){const o=M.operations[i],t=text(o),e=t._e,ed=editing?'true':'false';
-  let h=`<li class="stb ${i===cur?'on':''}" data-i="${i}"><button class="num" data-seek="${i}" aria-label="Play step ${i-s.start+1}">${i-s.start+1}</button><div class="sbody"><p class="stt" contenteditable="${ed}" data-f="title" data-id="${o.id}">${esc(t.title)}</p><p class="sth"${M.provenance?.history_limit&&!detail&&!editing&&(cmdOf(i).val||cmdOf(i).rows)?' hidden':''}><span contenteditable="${ed}" data-f="how" data-id="${o.id}">${esc(t.how||'')}</span>${(e.title||e.how)?'<span class="edited">edited</span>':''}</p>`;
+// The card sentence is derived from the recorded operation; author edits take priority.
+function taskDo(o,t){return t.do||window.ExcamTaskWords?.task(o.args?.recorded,objName(o))||''}
+function stepBlock(i,s,printable){const o=M.operations[i],t=text(o),e=t._e,ed=editing?'true':'false',task=taskDo(o,t);
+  let h=`<li class="stb ${i===cur?'on':''}" data-i="${i}"><button class="num" data-seek="${i}" aria-label="Play step ${i-s.start+1}">${i-s.start+1}</button><div class="sbody"><p class="stt" contenteditable="${ed}" data-f="title" data-id="${o.id}">${esc(t.title)}</p>${task||editing&&o.args?.recorded?`<p class="stask" contenteditable="${ed}" data-f="do" data-id="${o.id}">${esc(task)}</p>`:''}<p class="sth"${!editing&&((task&&!detail)||(M.provenance?.history_limit&&!detail&&(cmdOf(i).val||cmdOf(i).rows)))?' hidden':''}><span contenteditable="${ed}" data-f="how" data-id="${o.id}">${esc(t.how||'')}</span>${(e.title||e.how||e.do)?'<span class="edited">edited</span>':''}</p>`;
   if(M.provenance?.history_limit){const tw=toolWhy(o),nw=firstUse(i);
     if(t.why||editing)h+=`<p class="swhy"><span contenteditable="${ed}" data-f="why" data-id="${o.id}">${esc(t.why||'')}</span></p>`;
     if(tw&&(detail||nw))h+=`<p class="stool">${nw?'<b>New tool</b> · ':''}${esc(String(o.operator||'').replace(/^Blender /,''))}: ${esc(tw)}</p>`}
@@ -1036,7 +1039,7 @@ function exportOutline(){const a=outlineAssemblies(),blob=new Blob([JSON.stringi
 // (chapters, sections, why) and every step text the author changed, keyed by the recorded action it
 // came from (args.recorded.seq; a saved modifier by part and name). The service applies them without AI.
 function authorTexts(){const out={},ed=st().steps;
-  for(const o of M.operations){const w=wordOf(o),e={...(w?._ai?{title:w.title,how:w.how}:{}),...(w?.why?{why:w.why}:{}),...(ed[o.id]||{})},v={};for(const f of ['title','how','why'])if(e[f])v[f]=e[f];if(!Object.keys(v).length)continue;
+  for(const o of M.operations){const w=wordOf(o),e={...(w?._ai?{title:w.title,how:w.how}:{}),...(w?.why?{why:w.why}:{}),do:taskDo(o,{}),...(ed[o.id]||{})},v={};for(const f of ['title','do','how','why'])if(e[f])v[f]=e[f];if(!Object.keys(v).length)continue;
     const key=stepKey(o);if(key)out[key]={...out[key],...v}}
   return out}
 function stepKey(o){const seq=o?.args?.recorded?.seq;return seq!=null?String(seq):o?.args?.modifier?'mod:'+objName(o)+':'+o.args.modifier:null}
