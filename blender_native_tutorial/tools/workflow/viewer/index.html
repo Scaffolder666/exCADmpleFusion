@@ -440,10 +440,10 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
 .map-key-item{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .map-key-swatch{width:14px;height:14px;border:1px solid #8b5cf6;border-radius:3px;display:inline-block;box-sizing:border-box}
 
-.tree-editbar{display:flex;flex-wrap:wrap;align-items:center;gap:5px;padding:7px 12px;border-bottom:1px solid var(--line);font-size:11px}
+.tree-editbar{position:fixed;z-index:100;min-width:145px;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:7px;box-shadow:0 4px 14px #18243c25;font-size:12px}
 .tree-editbar[hidden]{display:none!important}
-.tree-editbar button{font:inherit;border:1px solid var(--line);background:var(--panel);border-radius:5px;padding:4px 7px;color:var(--ink)}
-.tree-editbar button[aria-pressed=true]{background:var(--bluebg);border-color:var(--blue);color:var(--blue)}
+.tree-editbar button{display:block;width:100%;text-align:left;font:inherit;border:0;background:transparent;border-radius:4px;padding:6px 9px;color:var(--ink)}
+.tree-editbar button:hover:not(:disabled){background:var(--bluebg)}
 .tree-editbar button:disabled{opacity:.45}
 #tree .gn.tree-picked>rect:first-child{stroke:#2563eb;stroke-width:3}
 .tree-select-box{fill:#2563eb22;stroke:#2563eb;stroke-width:1;pointer-events:none}
@@ -489,10 +489,8 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
         <summary>Color key</summary><div class="map-key-items" id="mapLegendItems"></div>
       </details>
       <div class="tree-editbar" id="treeEditBar" hidden>
-        <button id="treeSelectTool" aria-pressed="true">Select</button><button id="treePanTool" aria-pressed="false">Pan</button>
         <button id="treeGroupSection">Group as Section</button><button id="treeGroupChapter">Group as Chapter</button>
         <button id="treeSplit">Split before</button><button id="treeRename">Rename</button><button id="treeUndo">Undo</button>
-        <span id="treeEditHint" role="status"></span>
       </div>
       <div id="tree"></div>
     </section>
@@ -1080,8 +1078,9 @@ function renderSegs(){const box=$('chseg');if(!box)return;const chs=M.content.as
 function renderHier(){renderSegs();
   const grouped=!!M.content.assemblies;$('hierTitle').textContent=grouped?'CHAPTERS':'PARTS';
   $('hierKey').innerHTML=grouped?'Lines show chapter and section membership.'+(chapterNeeds().some(n=>n.length)?'<br>'+KEY_NEEDS:'') :'';$('hierKey').hidden=!$('hierKey').innerHTML;
+  if(M.blender_lesson&&hierMode==='tree')$('hierKey').hidden=true;
   $('mapLegend').hidden=!M.blender_lesson||hierMode!=='tree';
-  $('treeEditBar').hidden=!M.blender_lesson||hierMode!=='tree';
+  $('treeEditBar').hidden=true;
   if(!$('mapLegendItems').children.length){
     const entries=[['reason','Reason'],['tool','Tool'],['selection','Selection'],['action','Action'],['check','Result'],['tip','Tip'],['warning','Warning'],['high','Emphasized']];
     $('mapLegendItems').innerHTML=entries.map(([kind,label])=>'<span class="map-key-item"><i class="map-key-swatch" aria-hidden="true" style="background:'+(kind==='high'?'#6d28d9':tileColors[kind])+'"></i>'+label+'</span>').join('');
@@ -2510,9 +2509,7 @@ function treeBarUpdate(){
   $('treeGroupChapter').disabled=!r||r.kind!=='section';
   $('treeSplit').disabled=!(q.steps.length===1&&!q.secs.length&&!q.chs.length&&sections()[secOf(q.steps[0])].start<q.steps[0]);
   $('treeRename').disabled=!single;$('treeUndo').disabled=!treeUndo.length;
-  $('treeSelectTool').setAttribute('aria-pressed',String(treeTool==='select'));
-  $('treePanTool').setAttribute('aria-pressed',String(treeTool==='pan'));
-  $('treeEditHint').textContent=treePicked.size?treePicked.size+' selected · Ctrl/⌘ click to add':'Drag background to select · + expands steps';
+
 }
 function wireTreeSelection(box,G,svg){
   if(!M.blender_lesson||!svg)return;
@@ -2590,8 +2587,20 @@ function wireTreeSelection(box,G,svg){
     paint()
   };
   svg.onpointercancel=()=>{drag?.rect?.remove();drag=null;paint()};
-  $('treeSelectTool').onclick=()=>{treeTool='select';paint()};
-  $('treePanTool').onclick=()=>{treeTool='pan';paint()};
+  const menu=$('treeEditBar');
+  const close=()=>{menu.hidden=true};
+  svg.oncontextmenu=e=>{
+    e.preventDefault();
+    const node=hit(e),key=node?treeNodeKey(node):'';
+    if(key&&!treePicked.has(key)){treePicked=new Set([key]);paint()}
+    if(!key&&!treePicked.size){close();return}
+    menu.hidden=false;
+    menu.style.left=Math.max(4,Math.min(e.clientX,window.innerWidth-menu.offsetWidth-4))+'px';
+    menu.style.top=Math.max(4,Math.min(e.clientY,window.innerHeight-menu.offsetHeight-4))+'px';
+  };
+  menu.onclick=close;
+  document.addEventListener('pointerdown',e=>{if(!menu.contains(e.target))close()},{once:true});
+  menu.onkeydown=e=>{if(e.key==='Escape')close()};
   $('treeGroupSection').onclick=()=>{const r=treeRange();if(!r||r.kind!=='step')return;
     const title=prompt('Section name','New section');if(title?.trim())treeGroup('section',r.start,r.end,title.trim())};
   $('treeGroupChapter').onclick=()=>{const r=treeRange();if(!r||r.kind!=='section')return;
