@@ -235,6 +235,7 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
 .gn.drop-on rect,.gn.teaching-selected rect{stroke:#7c3aed;stroke-width:3}
 .gn.drop-on path{stroke:#7c3aed;stroke-width:3}
 
+.graph-note-chip{cursor:grab;touch-action:none;border:1px dashed #8b5cf6!important}.graph-note-chip.carrying{cursor:grabbing;background:var(--bluebg)}
 </style>
 
 <div class="app">
@@ -1846,7 +1847,25 @@ function wireTeachingGraph(box,G){
   const chips=document.createElement('div');chips.className='graph-chips';
   [...noteTemplates,...authorSide().custom].forEach(n=>{
     const chip=document.createElement('button');chip.type='button';chip.textContent=n.label;chip.title=n.body;
-    teachingDrag(chip,{type:'note',note:n});chip.onclick=()=>teachingAdd(target,n);chips.append(chip)
+    chip.className='graph-note-chip';let gesture=null,skipClick=false,hover=null;
+    const clear=()=>{if(hover)hover.classList.remove('drop-on');hover=null;chip.classList.remove('carrying')};
+    chip.onpointerdown=e=>{if(e.button!==0)return;gesture={x:e.clientX,y:e.clientY,moved:false};skipClick=false;chip.setPointerCapture(e.pointerId)};
+    chip.onpointermove=e=>{if(!gesture)return;
+      if(Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)>5)gesture.moved=true;
+      if(!gesture.moved)return;chip.classList.add('carrying');
+      if(hover)hover.classList.remove('drop-on');
+      const hit=document.elementFromPoint(e.clientX,e.clientY)?.closest('.gn');
+      hover=hit&&box.contains(hit)&&graphTarget(G.nodes[+hit.dataset.i])?hit:null;
+      if(hover)hover.classList.add('drop-on')
+    };
+    chip.onpointerup=e=>{if(!gesture)return;const moved=gesture.moved;
+      const hit=document.elementFromPoint(e.clientX,e.clientY)?.closest('.gn');
+      const key=hit&&box.contains(hit)?graphTarget(G.nodes[+hit.dataset.i]):null;
+      gesture=null;skipClick=moved;clear();
+      if(moved&&key){graphTeachingTarget=key;teachingAdd(key,n)}
+    };
+    chip.onpointercancel=()=>{gesture=null;skipClick=true;clear()};
+    chip.onclick=()=>{if(skipClick){skipClick=false;return}teachingAdd(target,n)};chips.append(chip)
   });
   const add=document.createElement('button');add.textContent='+ Note';add.onclick=()=>{
     const body=prompt('Teaching note');if(!body?.trim())return;
