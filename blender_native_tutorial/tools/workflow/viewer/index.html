@@ -922,7 +922,9 @@ function hex(w,h){const c=h/2;return `M${-w/2+c*.55} ${-h/2}H${w/2-c*.55}L${w/2}
 function renderGraph(){const box=$('tree'),bw=box.clientWidth||300,bh=Math.max(180,(box.clientHeight||300)-(M.blender_lesson?110:0)),G=layoutGraph(graphModel(),bw-24);
   const fitv=()=>{const k=Math.min(1,(bw-24)/(G.W+28),G.wide?1:(bh-24)/G.H);return {k,x:(bw-G.W*k)/2+(G.wide?7*k:0),y:12}};
   const on=G.nodes.find(n=>n.stepIndex===cur)||G.nodes.filter(n=>n.gs.includes(secSel)).pop();
-  if(!gview||gview.id!==M.id){gview={id:M.id,...fitv()};if(G.wide&&on)gview.y=Math.min(12,bh/3-on.y*gview.k);else if(on&&gview.k<.6){   // too small to read: open on the whole branch of the current part (Tree is the first view, 2026-12-18)
+  if((!gview||gview.id!==M.id)&&M.blender_lesson&&on){
+    const k=.72;gview={id:M.id,k,x:bw/2-on.x*k,y:12};
+  }else if(!gview||gview.id!==M.id){gview={id:M.id,...fitv()};if(G.wide&&on)gview.y=Math.min(12,bh/3-on.y*gview.k);else if(on&&gview.k<.6){   // too small to read: open on the whole branch of the current part (Tree is the first view, 2026-12-18)
       const has=n=>n===on||n.kids.some(has),top=G.nodes[0].kids.find(has)||on,k=.75;
       gview.k=k;gview.x=bw/2-(top.x+on.x)/2*k;gview.y=48-top.y*k}}
   else if(on){const sx=on.x*gview.k+gview.x,sy=on.y*gview.k+gview.y;if(sx<0||sx>bw||sy<0||sy>bh){gview.x=bw/2-on.x*gview.k;gview.y=bh/3-on.y*gview.k}}
