@@ -20,7 +20,12 @@
       const verb=changed.length&&changed.every(x=>x>1)?'Enlarge':changed.length&&changed.every(x=>x>=0&&x<1)?'Shrink':'Resize';
       return sentence(verb+' '+target+(axes.length===1?' along '+axes[0]:''));
     }
-    if(op==='transform.translate')return sentence('Move '+target+axis);
+    if(op==='transform.translate'){
+      const i=axes.length===1?'XYZ'.indexOf(axes[0]):-1, v=Array.isArray(p.value)?p.value[i]:null;
+      const direction=i>=0&&typeof v==='number'&&Math.abs(v)>1e-9?
+        ' in the '+(v>0?'positive':'negative')+' '+axes[0]+' direction':axis;
+      return sentence('Move '+target+direction);
+    }
     if(op==='transform.rotate'){
       const a=/^[XYZ]$/.test(p.orient_axis||'')?p.orient_axis:axes.length===1?axes[0]:'';
       return sentence('Rotate '+target+(a?' around '+a:''));

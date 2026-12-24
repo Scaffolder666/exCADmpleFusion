@@ -13,7 +13,7 @@ test('scale direction follows the actual factors',()=>{
   r.props.value=[2,.5,1];assert.equal(task(r,'Bearing'),'Resize the selected geometry along X.');
 });
 test('names, axes and unsupported operations remain grounded',()=>{
-  assert.equal(task({op:'transform.translate',mode:'OBJECT',props:{constraint_axis:[false,true,false]}},'Rod'),'Move Rod along Y.');
+  assert.equal(task({op:'transform.translate',mode:'OBJECT',props:{constraint_axis:[false,true,false],value:[0,-2,0]}},'Rod'),'Move Rod in the negative Y direction.');
   assert.equal(task({op:'transform.rotate',mode:'OBJECT',props:{orient_axis:'Z'}},'Rod'),'Rotate Rod around Z.');
   assert.equal(task({op:'mesh.primitive_circle_add',mode:'EDIT'},'Screw'),'Add a circle to the mesh.');
   assert.equal(task({op:'unknown'},'Rod'),'');
