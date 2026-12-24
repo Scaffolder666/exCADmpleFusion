@@ -2005,3 +2005,21 @@ Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=t
 Desktop checks performed / remaining: first 5 steps of the recorded Radial lesson under xvfb in Blender 5.3, screenshots looked at. No full walkthrough was run.
 
 Known limitations or unintended effects: section names are as written when the lesson was generated ("Model the base plate"); chapter names still name parts ("Engine stand"). The turn card still explains steps by shortcuts. Both wait for the user's decision.
+
+## Change report: Step cards show a picture and what to do; sizes and keys are folded away (2026-12-24)
+
+Request (user): "主要是要做什么而不是数值" (what to do matters, not the values); on the mock-up: "那个图我觉得非常好，信息量也对"; then asked to see it for real.
+
+Target feature IDs: F12 (the turn card and the teacher cursor's label), draw-only.
+
+Protected neighboring features: only steps that carry the new optional text `do` use the new card, all other lessons keep theirs; Replay, Skip/Next, status lines, checks, holds and spoken text unchanged; the picture is drawn from the lesson's own meshes and nothing of the learner's is read or written for it (F17).
+
+Files changed and why: `visuals/step_picture.py` (new): grey is what is there, purple is what the step makes, arrows show growing and moving. `runtime/blender_adapter.py`: `_draw_task_card`, `_step_picture`, `_step_do`; the cursor's second line names the step in place of keys and numbers until the card's bottom line is opened, mouse moves ("Drag the yellow handle…") stay. `modules/modeling_action/actions.py`: `is_typing`. `tools/f3d_replay/recording_to_lesson.py`: an author's text may carry `do`. Tests: `tests/test_step_picture.py` (new), `puree_ui/test_teacher_presentation.py`, `puree_ui/test_adaptive_turns.py`.
+
+Behavior changes approved by user: as in the request.
+
+Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py`: 380 passed, 9 skipped.
+
+Desktop checks performed / remaining: first 5 steps of a trial lesson (the recorded Radial engine's first chapter, 45 steps) under xvfb in Blender 5.3, screenshots looked at, the bottom line opened by calling its action. No full walkthrough; the bottom line was not clicked with a mouse.
+
+Known limitations or unintended effects: whole-part sizes and places must still be within 3 % of the part's size, so a drag by eye usually does not count and the learner needs the folded values. A very small starting shape is drawn larger than life in the picture. The Studio does not write `do` yet; the trial texts came from a separate script and the generation prompt is unchanged.

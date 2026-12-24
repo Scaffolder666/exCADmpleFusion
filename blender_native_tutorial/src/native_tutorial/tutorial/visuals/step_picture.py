@@ -1,0 +1,221 @@
+"""The small before/after picture on a step card, drawn from the lesson's own meshes.
+
+Grey is what is there already, purple is what this step makes. Nothing is read from
+or written to the learner's scene."""
+import math
+
+import numpy as np
+
+EYE = (.55, -.85, .62)          # the same 3/4 view as the library and navigation pictures
+GREY = (.70, .73, .78)
+CONTEXT = (.86, .88, .91)
+PURPLE = (.62, .46, .93)
+EDGE = (.27, .30, .35, 1.)
+PURPLE_EDGE = (.44, .28, .80, 1.)
+PAPER = (.945, .937, .973)       # the card's picture well
+MIN_START = .24                 # a tiny starting shape is drawn at least this big next to its goal
+MAX_EDGE_FACES = 6000
+SHARP = math.cos(math.radians(25))
+
+
+def _mesh(frame):
+    frame = frame.get('shown') or frame
+    vertices = np.asarray(frame['vertices'], dtype=np.float64).reshape(-1, 3)
+    faces = frame['faces']
+    triangles = frame.get('triangles') or [
+        (f[0], f[i], f[i + 1]) for f in faces for i in range(1, len(f) - 1)]
+    return vertices, faces, np.asarray(triangles, dtype=np.int64).reshape(-1, 3)
+
+
+def _normals(tri):
+    n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+
+
+def _edges(vertices, faces):
+    """The lines a drawing would show: borders and sharp folds."""
+    if len(faces) > MAX_EDGE_FACES:
+        return np.zeros((0, 3))
+    seen = {}
+    for face in faces:
+        p = vertices[list(face)]
+        n = np.cross(p, np.roll(p, -1, axis=0)).sum(axis=0)
+        n = n / max(np.linalg.norm(n), 1e-12)
+        for a, b in zip(face, list(face[1:]) + [face[0]]):
+            seen.setdefault((min(a, b), max(a, b)), []).append(n)
+    keep = [e for e, ns in seen.items() if len(ns) != 2 or float(ns[0] @ ns[1]) < SHARP]
+    return vertices[np.asarray(keep, dtype=np.int64)].reshape(-1, 3) if keep else np.zeros((0, 3))
+
+
+def _plane_keys(vertices, triangles, unit):
+    """One key per triangle for the plane it lies in, to tell old surface from new."""
+    tri = vertices[triangles]
+    n = _normals(tri)
+    offset = np.einsum('ij,ij->i', n, tri[:, 0]) / unit
+    return [tuple(np.round((*a, b), 2) + 0.) for a, b in zip(n, offset)]
+
+
+def _cutters(steps):
+    """Parts already used to cut another part: they are tools, not the model."""
+    used = set()
+    for step in steps:
+        target = ((step.get('args') or {}).get('settings') or {}).get('object')
+        if isinstance(target, dict) and target.get('part'):
+            used.add(target['part'])
+    return used
+
+
+def scene(steps, first, last, allowed=None):
+    """What to draw for steps first..last: {'context', 'before', 'after', 'moved', 'arrows'}.
+
+    `before`/`after` are (vertices, faces, triangles); `new` flags the triangles of
+    `after` this step made. `moved` is true when the whole part changed size or place."""
+    name = steps[last].get('object')
+    after = _mesh(steps[last]['frames'][-1])
+    earlier = [s for s in steps[:first] if s.get('object') == name and s.get('frames')]
+    before = _mesh(earlier[-1]['frames'][-1]) if earlier else None
+    cutters = _cutters(steps[:last + 1])
+    context = {}
+    for step in steps[:first]:
+        part = step.get('object')
+        if part != name and part not in cutters and step.get('frames') and (allowed is None or step.get('id') in allowed):
+            context[part] = _mesh(step['frames'][-1])
+    out = {'context': list(context.values()), 'before': before, 'after': after, 'moved': False, 'arrows': []}
+    if before is None:
+        out['new'] = np.ones(len(after[2]), dtype=bool)
+        return out
+    same = before[0].shape == after[0].shape and np.allclose(before[0], after[0], atol=1e-6)
+    if same:                        # only a setting changed: the whole part is what the step is about
+        out['new'] = np.ones(len(after[2]), dtype=bool)
+        return out
+    unit = max(float(np.ptp(after[0], axis=0).max()), 1e-9)
+    old = set(_plane_keys(before[0], before[2], unit))
+    new = np.array([k not in old for k in _plane_keys(after[0], after[2], unit)], dtype=bool)
+    lo0, hi0, lo1, hi1 = before[0].min(0), before[0].max(0), after[0].min(0), after[0].max(0)
+    operator = steps[last].get('operator')
+    if operator == 'object.transform':
+        out['moved'] = True
+        size = float(np.ptp(before[0], axis=0).max())
+        if size < MIN_START * unit and not np.allclose(hi0 - lo0, hi1 - lo1, rtol=.01, atol=1e-6):
+            middle = (lo0 + hi0) / 2            # drawn larger than life, so the start can be seen
+            before = (middle + (before[0] - middle) * MIN_START * unit / max(size, 1e-9), *before[1:])
+            out['before'] = before
+            lo0, hi0 = before[0].min(0), before[0].max(0)
+        out['new'] = np.ones(len(after[2]), dtype=bool)
+        out['arrows'] = _arrows(lo0, hi0, lo1, hi1, unit)
+    else:
+        if len(after[0]) == 2 * len(before[0]) or not new.any():
+            # copies: everything that is not where the part was before
+            c = after[0][after[2]].mean(axis=1)
+            new = ((c < lo0 - 1e-3 * unit) | (c > hi0 + 1e-3 * unit)).any(axis=1)
+        out['new'] = new
+    return out
+
+
+def _arrows(lo0, hi0, lo1, hi1, unit):
+    """Where the part grows to (one arrow per clearly growing direction) or moves to."""
+    c0, c1 = (lo0 + hi0) / 2, (lo1 + hi1) / 2
+    if np.linalg.norm(c1 - c0) > .02 * unit and np.allclose(hi0 - lo0, hi1 - lo1, rtol=.01, atol=1e-6):
+        return [(c0, c1)]
+    arrows = []
+    for axis, side in ((0, 1), (1, -1), (2, 1)):       # the sides that face the viewer
+        grow = (hi1[axis] - lo1[axis]) - (hi0[axis] - lo0[axis])
+        if grow < .3 * unit:
+            continue
+        start, end = c0.copy(), c1.copy()
+        start[axis] = hi0[axis] if side > 0 else lo0[axis]
+        end[axis] = hi1[axis] if side > 0 else lo1[axis]
+        arrows.append((start + (end - start) * .08, start + (end - start) * .85))
+    return arrows
+
+
+def view(points, aspect):
+    """(4x4 matrix as rows, project) framing all points in a picture of this aspect."""
+    eye = np.asarray(EYE) / np.linalg.norm(EYE)
+    right = np.cross((0, 0, 1), eye)
+    right /= np.linalg.norm(right)
+    up = np.cross(eye, right)
+    uv = np.stack([points @ right, points @ up], axis=1)
+    lo, hi = uv.min(0), uv.max(0)
+    middle, size = (lo + hi) / 2, np.maximum(hi - lo, 1e-9)
+    depth = points @ eye
+    d0, d1 = float(depth.min()), float(depth.max())
+    half = max(size[1] / 2, size[0] / 2 / aspect) * 1.14
+    sx, sy, sz = 1 / (half * aspect), 1 / half, -1 / max(d1 - d0, 1e-9) * .98 * 2
+    rows = [[*(right * sx), -middle[0] * sx], [*(up * sy), -middle[1] * sy],
+            [*(eye * sz), -(d0 + d1) / 2 * sz], [0, 0, 0, 1]]
+
+    def project(p):              # 0..1 in the picture
+        p = np.asarray(p, dtype=float)
+        return (((p @ right - middle[0]) * sx + 1) / 2, ((p @ up - middle[1]) * sy + 1) / 2)
+    return rows, project
+
+
+def shades(tri, colour, alpha=1.):
+    """Per-corner RGBA with simple light, so a shape reads as solid."""
+    eye = np.asarray(EYE) / np.linalg.norm(EYE)
+    light = eye + np.array((-.35, .2, .65))
+    light /= np.linalg.norm(light)
+    n = _normals(tri)
+    n = np.where((n @ eye)[:, None] < 0, -n, n)
+    k = np.clip(.62 + .46 * (n @ light), 0, 1.06)[:, None]
+    rgb = np.clip(k * np.asarray(colour), 0, 1)
+    rgba = np.concatenate([rgb, np.full((len(rgb), 1), alpha)], axis=1)
+    return np.repeat(rgba, 3, axis=0).astype(np.float32)
+
+
+def render(steps, first, last, width, height, allowed=None):
+    """(GPUOffScreen, arrows in 0..1 picture coordinates). Needs a draw context."""
+    import gpu
+    from gpu_extras.batch import batch_for_shader
+    from mathutils import Matrix
+    data = scene(steps, first, last, allowed)
+    shown = [data['after']] + ([data['before']] if data['moved'] else []) + data['context']
+    rows, project = view(np.concatenate([m[0] for m in shown]), width / height)
+    off = gpu.types.GPUOffScreen(width, height)
+    fill = gpu.shader.from_builtin('SMOOTH_COLOR')
+    line = gpu.shader.from_builtin('UNIFORM_COLOR')
+
+    def faces(mesh, colour, alpha=1., only=None):
+        tri = mesh[0][mesh[2] if only is None else mesh[2][only]]
+        if len(tri):
+            fill.bind()
+            batch_for_shader(fill, 'TRIS', {'pos': tri.reshape(-1, 3).astype(np.float32),
+                                            'color': shades(tri, colour, alpha)}).draw(fill)
+
+    def edges(mesh, colour):
+        points = _edges(mesh[0], mesh[1])
+        if len(points):
+            line.bind()
+            line.uniform_float('color', colour)
+            batch_for_shader(line, 'LINES', {'pos': points.astype(np.float32)}).draw(line)
+
+    with off.bind():
+        gpu.state.active_framebuffer_get().clear(color=(*PAPER, 1.), depth=1.)
+        gpu.state.depth_test_set('LESS_EQUAL')
+        gpu.state.depth_mask_set(True)
+        gpu.state.line_width_set(2.)
+        with gpu.matrix.push_pop(), gpu.matrix.push_pop_projection():
+            gpu.matrix.load_matrix(Matrix.Identity(4))
+            gpu.matrix.load_projection_matrix(Matrix(rows))
+            for mesh in data['context']:
+                faces(mesh, CONTEXT)
+                edges(mesh, (*EDGE[:3], .45))
+            if data['moved']:
+                gpu.state.active_framebuffer_get().clear(depth=1.)     # the part shows even inside another one
+                faces(data['before'], GREY)
+                edges(data['before'], EDGE)
+                gpu.state.blend_set('ALPHA')
+                gpu.state.depth_mask_set(False)      # see-through goal: the part stays visible inside it
+                gpu.state.depth_test_set('NONE')
+                faces(data['after'], PURPLE, .26)
+                edges(data['after'], PURPLE_EDGE)
+            else:
+                faces(data['after'], GREY, only=~data['new'])
+                faces(data['after'], PURPLE, only=data['new'])
+                edges(data['after'], EDGE)
+        gpu.state.blend_set('ALPHA')
+        gpu.state.depth_test_set('NONE')
+        gpu.state.depth_mask_set(False)
+        gpu.state.line_width_set(1.)
+    return off, [(project(a), project(b)) for a, b in data['arrows']]

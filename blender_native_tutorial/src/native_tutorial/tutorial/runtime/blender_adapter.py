@@ -37,7 +37,7 @@ from mathutils import Matrix, Vector
 from .. import engine
 from ... import turn_check, op_actions, tutorial
 from . import viewport_hud, teacher, guidance, teaching, attention, camera, blender_look, adapt, compilation, scene_units
-from ..visuals import blender_draw
+from ..visuals import blender_draw, step_picture
 TOUR=guidance.Tour()
 TEACHER=teacher.Teacher()
 
@@ -1141,6 +1141,8 @@ def _draw_teacher_gesture():
         # under it (user request 2026-12-24).
         task=_task_name(p['index']) if stage=='OPERATE' else ''
         head=_fit_text(task,size,free-20-28*k);small=round(15*k) if task else size
+        if task and _step_do(p['index']) and not (S.get('turn') or {}).get('more_open') and op_actions.is_typing(label):
+            label=_step_label(p['index'])     # what is being done; sizes and keys show once the card's bottom line is open
         label=_fit_text(label,small,free-20-extra)
         lw=min(free-20,max(_measure(label,small)+extra,_measure(head,size)+28*k if task else 0));lh=(68 if task else 44)*k
         lx=max(8,min(free-lw-8,x+44*k));ly=max(8,min(region.height-lh-8,y-90*k))
@@ -2882,6 +2884,8 @@ def _draw_turn_card():
     why_lines=[turn.get('you')] if turn.get('action') and turn.get('phase')!='show' and turn.get('you') else [] if turn.get('action') else [turn['explain']] if turn.get('explain') and not ok else turn.get('feedback') if ok else (_differs_feedback(turn) if _helped(turn,'why') else None)
     # A recorded lesson whose author (or the Studio's AI) wrote the step in plain words: the card shows those words in
     # place of the action label (user request 2026-12-24); the exact keys stay in the hint at the cursor.
+    if turn.get('action') and turn['first']!=START and _step_do(turn['first']):
+        return _draw_task_card(turn,status,ok,replay_hint,(left,bottom,right,top),k)
     told=_told_how(turn)
     if told:what=label;label='';why_lines=[told]     # the step's name moves into the row beside the buttons
     if turn.get('more') and turn.get('more_open') and why_lines is not None:why_lines=list(why_lines)+[turn['more']]
@@ -2947,6 +2951,84 @@ def _draw_turn_card():
             S['turn_buttons'][action]=rect
             bx-=gap
     finally:gpu.state.blend_set('NONE')
+
+def _step_do(index):
+    """What this step does to the shape, in one plain sentence without keys or numbers, if the lesson has it."""
+    return str(S['lesson']['steps'][index].get('do') or '').strip()
+
+
+_PICTURES={}
+
+
+def _step_picture(first,last,w,h):
+    """The step card's before/after picture (offscreen, arrows), drawn once per step and size."""
+    key=(id(S['lesson']),first,last,w,h)
+    if key not in _PICTURES:
+        if len(_PICTURES)>24:_PICTURES.clear()
+        lesson=S['lesson']
+        try:
+            d=engine.design_decisions(lesson)[engine.decision_index(lesson,first)]
+            chapter={st.get('id') for st in lesson['steps'][d['start']:d['end']+1]}
+            _PICTURES[key]=step_picture.render(lesson['steps'],first,last,w,h,chapter)
+        except Exception as exc:
+            print('[EXCAMPLE] step picture:',exc);_PICTURES[key]=None
+    return _PICTURES[key]
+
+
+def _draw_task_card(turn,status,ok,replay_hint,window,k):
+    """The step card of a lesson written as tasks (user request 2026-12-24): a picture, what to do in
+    one sentence, and the exact sizes and keys folded away in the bottom line."""
+    left,bottom,right,_=window;first,last=turn['first'],turn['last'];step=S['lesson']['steps'][first]
+    ts=round(20*k);fs=round(17*k);ss=round(14*k);pad=16*k;bh=36*k;gap=8*k
+    w=min(right-left-20*k,690*k);pw,ph=round(min(210*k,w*.33)),round(140*k)
+    picture=_step_picture(first,last,pw,ph)
+    tx=pad+(pw+18*k if picture else 0)
+    buttons=[('TURN_REPLAY','↺'),('TURN_SKIP','Next  ›' if ok else 'Skip  ›')]
+    bws=[max(bh,_measure(text,fs)+26*k) for _,text in buttons]
+    title=_wrap_px(_step_label(first),w-tx-pad-sum(bws)-gap*len(bws)-8*k,ts,2)
+    text=_wrap_px(_step_do(first),w-tx-pad,fs,3)
+    exact=str(step.get('how') or '').strip();opened=bool(turn.get('more_open')) and bool(exact)
+    keys=_wrap_px(exact,w-2*pad,ss,4) if opened else []
+    foot=(32*k+len(keys)*ss*1.4+(6*k if keys else 0)) if exact else 0
+    body=max(ph if picture else 0,max(bh,len(title)*ts*1.25)+12*k+len(text)*fs*1.4+(fs*1.5 if status else 0))
+    h=pad*2+body+foot;x=left+(right-left-w)/2;y=bottom+24*k
+    S['turn_card_rect']=(x,y,w,h)
+    gpu.state.blend_set('ALPHA')
+    try:
+        point=_focus_point_in_view(bpy.context) if not ok and _spotlight_on() else None
+        if point:
+            a=.75+.25*math.sin(time.monotonic()*5)
+            _arrow(x+24*k,y+h,point[0]+6*k,point[1]-(4*k if point[1]>y+h else 0),k*1.4,(1.,.78,.05,a))
+        _card(x,y,w,h,k)
+        _rrect(x,y+h-6*k,w,6*k,3*k,(.16,.62,.32,1) if ok else (TEACHER_SOLID+(1.,) if turn.get('phase')=='show' else ACCENT))
+        up=y+h-pad
+        if picture:
+            px,py=x+pad,up-ph
+            _rrect(px-5*k,py-5*k,pw+10*k,ph+10*k,9*k,(*step_picture.PAPER,1))     # a rounded frame around the square picture
+            _draw_texture(picture[0].texture_color,px,py,pw,ph)
+            for a,b in picture[1]:_arrow(px+a[0]*pw,py+a[1]*ph,px+b[0]*pw,py+b[1]*ph,.55*k,ACCENT)
+        bx=x+w-pad;row=up-bh
+        for (action,caption),bw in reversed(list(zip(buttons,bws))):
+            bx-=bw;rect=(bx,row,bw,bh);primary=action=='TURN_SKIP'
+            if replay_hint and not primary:_rrect(bx-5*k,row-5*k,bw+10*k,bh+10*k,bh/2+5*k,SELECT_GUIDE)
+            if not primary:_rrect(bx-1.5*k,row-1.5*k,bw+3*k,bh+3*k,bh/2+1.5*k,(.30,.39,.47,1))
+            _rrect(*rect,bh/2,ACCENT if primary else (1,1,1,1))
+            _font(bx+(bw-_measure(caption,fs))/2,row+(bh-fs)/2+3*k,caption,fs,(1,1,1,1) if primary else (.30,.39,.47,1))
+            S['turn_buttons'][action]=rect;bx-=gap
+        base=up-(bh+ts)/2+3*k
+        for line in title:_font(x+tx,base,line,ts,ACCENT);base-=ts*1.25
+        base=min(base+ts*1.25,row)-12*k-fs
+        for line in text:_font(x+tx,base,line,fs,INK);base-=fs*1.4
+        if status:_font(x+tx,base-fs*.1,status,fs,(.16,.55,.28,1) if ok else ACCENT)
+        if exact:
+            line_y=y+pad*.6+foot-4*k
+            _rect(x+pad,line_y,w-2*pad,max(1,k),(.89,.90,.92,1))
+            _font(x+pad,line_y-22*k,'Hide sizes and shortcuts' if opened else 'Exact sizes and shortcuts  +',ss,(.40,.44,.50,1))
+            S['turn_buttons']['TURN_MORE']=(x+pad,line_y-30*k,w-2*pad,28*k)
+            base=line_y-30*k-ss
+            for line in keys:_font(x+pad,base,line,ss,(.30,.34,.40,1));base-=ss*1.4
+    finally:gpu.state.blend_set('NONE')
+
 
 def _told_how(turn):
     """The author's plain-words instruction for an action turn of a recorded lesson, if the export carried one."""

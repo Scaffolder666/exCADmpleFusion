@@ -611,6 +611,12 @@ class MouseTeachingTests(unittest.TestCase):
 
 class TeacherCueTests(unittest.TestCase):
     """The hand says one thing at a time, in the teacher's own colour (user request 2026-12-24)."""
+    def test_keys_and_numbers_are_told_from_mouse_moves(self):
+        for label in ('Scale (S)  ▸  type X 25.4  ▸  Enter','Type X 25.4','Press Enter','Press Ctrl+A','Count 4'):
+            self.assertTrue(OPS['is_typing'](label),label)
+        for label in ('Drag the yellow handle to round the edge','Modifiers (wrench)','Click the Base'):
+            self.assertFalse(OPS['is_typing'](label),label)
+
     def test_label_becomes_single_actions(self):
         parts=OPS['cue_parts']
         self.assertEqual(parts('Scale (S)  ▸  type X 3.175  ▸  Enter'),['Press S','Type X 3.175','Press Enter'])

@@ -850,6 +850,11 @@ def cue_parts(label):
 CUE_SECONDS=.9      # long enough for a beginner to read two or three words
 
 
+def is_typing(label):
+    """The label is about keys or numbers ('Type X 25.4', 'Scale (S)', 'Press Enter'), not a move of the mouse."""
+    return bool(re.search(r'\d|\b[Tt]ype\b|\bEnter\b|\b[Pp]ress\b|\((?:Ctrl|Shift|Alt|[A-Z]\))',label))
+
+
 def cue_now(label,seconds,progress=0.):
     """The part of the label to show `seconds` after the action began; the last
     one stays. `progress` (0..1) hurries it when no hold follows the action."""

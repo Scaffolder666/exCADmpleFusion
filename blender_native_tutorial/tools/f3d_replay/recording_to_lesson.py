@@ -922,7 +922,7 @@ def author_lesson(lesson, outline=None, texts=None):
     once, in the Studio; the Blender player only plays what the Studio exports).
     `outline` is the Studio's outline (chapters with their sections and parts, the format
     of its Export outline); `texts` maps a recorded action ("rec" on a step, or
-    "mod:PART:MODIFIER" for a saved modifier) to the author's {title, how, why}.
+    "mod:PART:MODIFIER" for a saved modifier) to the author's {title, do, how, why} (`do`: what the step does, one sentence without keys or numbers).
     The recorded steps, their numbers and their order inside a part never change."""
     lesson = json.loads(json.dumps(lesson))
     if outline and outline.get("assemblies"):
@@ -936,7 +936,7 @@ def author_lesson(lesson, outline=None, texts=None):
         st = _step_for(lesson["steps"], str(key))
         if st is None or not isinstance(edit, dict):
             continue
-        for f in ("title", "how", "why"):
+        for f in ("title", "do", "how", "why"):
             v = re.sub(r"\s+", " ", str(edit.get(f) or "")).strip()
             if v:
                 st[f] = v[:300 if f == "title" else 1000]
