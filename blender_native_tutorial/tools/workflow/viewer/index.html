@@ -254,6 +254,9 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
 #tree.graph .graph-teaching small{display:flex;align-items:center;justify-content:space-between}
 #tree.graph .graph-teaching small button{padding:1px 6px;font-size:12px}
 #tree.graph .graph-note-control svg{width:16px;height:16px}
+
+#notes .teaching-detail{display:block;padding:9px;margin-bottom:10px;background:var(--panel);border:1px solid #c4b5fd;border-radius:8px}
+#notes .teaching-detail .graph-note-control{margin:4px 0 8px}
 </style>
 
 <div class="app">
@@ -1903,14 +1906,6 @@ function wireTeachingGraph(box,G){
     const n={kind:'custom-'+Date.now(),label:'Custom note',body:body.trim()};
     authorSide().custom.push(n);teachingAdd(target,n)
   };label.append(add);bar.append(chips);
-  const items=graphNotes(target);
-  if(items.length){const list=document.createElement('div');list.className='graph-chips';
-    items.forEach((n,j)=>{const row=document.createElement('div');row.className='graph-note-control';
-      row.innerHTML='<b>'+esc(n.label)+'</b><select aria-label="Emphasis"><option value="high">Emphasize</option><option value="normal">Normal</option><option value="hidden">Hide</option></select><button aria-label="Remove note">×</button><textarea aria-label="Teaching text" rows="2"></textarea>';
-      const sel=row.querySelector('select');sel.value=n.level;sel.onchange=()=>{n.level=sel.value;persist();renderHier();renderNotes()};
-      const input=row.querySelector('textarea');input.value=n.body;input.onchange=()=>{if(input.value.trim()){n.body=input.value.trim();persist();renderNotes()}};
-      row.querySelector('button').onclick=()=>{items.splice(j,1);persist();renderHier();renderNotes()};list.append(row)
-    });bar.append(list)}
   box.append(bar);
   box.querySelectorAll('.gn').forEach(el=>{
     const d=G.nodes[+el.dataset.i],key=graphTarget(d);if(!key)return;
@@ -1946,6 +1941,22 @@ authorTexts=function(){
     const v=out[key]||(out[key]={}),base=v.how||text(o).how||'';
     v.how=[base,...notes.map(n=>(n.level==='high'?'Key point · ':'')+n.label+': '+n.body)].filter(Boolean).join(' ');
   });return out
+};
+
+const originalRenderTeachingNotes=renderNotes;
+renderNotes=function(){
+  originalRenderTeachingNotes();
+  if(!M?.blender_lesson)return;
+  const target=graphTeachingTarget||targetSection(sections()[secSel]);
+  const items=graphNotes(target);
+  if(items.length){const list=document.createElement('div');list.className='graph-chips';
+    items.forEach((n,j)=>{const row=document.createElement('div');row.className='graph-note-control';
+      row.innerHTML='<b>'+esc(n.label)+'</b><select aria-label="Emphasis"><option value="high">Emphasize</option><option value="normal">Normal</option><option value="hidden">Hide</option></select><button aria-label="Remove note">×</button><textarea aria-label="Teaching text" rows="2"></textarea>';
+      const sel=row.querySelector('select');sel.value=n.level;sel.onchange=()=>{n.level=sel.value;persist();renderHier();renderNotes()};
+      const input=row.querySelector('textarea');input.value=n.body;input.onchange=()=>{if(input.value.trim()){n.body=input.value.trim();persist();renderNotes()}};
+      row.querySelector('button').onclick=()=>{items.splice(j,1);persist();renderHier();renderNotes()};list.append(row)
+    });$('notes').prepend(list);list.classList.add('teaching-detail')}
+
 };
 
 }
