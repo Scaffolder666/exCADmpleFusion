@@ -334,6 +334,11 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
 #notes .stt{font-size:15px;font-weight:650;line-height:1.35}
 #notes .stask,#notes .sth{line-height:1.5}
 
+
+/* Thumbnails remain on chapter and section headings. */
+.compact-tree .ct-tiles{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.compact-tree .ct-step-group{display:flex;flex-direction:row;align-items:center;gap:4px}
+.compact-tree .ct-step{width:30px;height:30px;min-height:30px;display:grid;place-items:center;padding:0;font-size:12px}
 </style>
 
 <div class="app">
@@ -2116,7 +2121,7 @@ function renderCompactTree(box){
         html+='<div class="ct-tiles">';
         for(let i=sec.start;i<=sec.end;i++){
           const sk=targetStep(i),title=text(M.operations[i]).title||M.operations[i].operator;
-          html+='<div class="ct-step-group"><button type="button" class="ct-step '+(cur===i?'ct-current':'')+'" data-ct-step="'+i+'" title="'+esc(title)+'" aria-label="'+esc('Step '+(i-sec.start+1)+': '+title)+'">'+compactImage(i,i)+'<span>'+esc(title)+'</span></button>'+notes(sk)+'</div>';
+          html+='<div class="ct-step-group"><button type="button" class="ct-step '+(cur===i?'ct-current':'')+'" data-ct-step="'+i+'" title="'+esc(title)+'" aria-label="'+esc('Step '+(i-sec.start+1)+': '+title)+'">' +tileLetter(i-sec.start)+'</button>'+notes(sk)+'</div>';
         }
         html+=notes(key)+'</div><div class="ct-menu" hidden></div></section>';
       });
