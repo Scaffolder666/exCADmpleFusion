@@ -223,6 +223,18 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
 .teaching-note{font-size:13px;border-left:3px solid var(--line);padding:5px 9px;margin:7px 0;color:var(--mute)}
 .teaching-note.strong{border-color:var(--blue);color:var(--fg);background:var(--bluebg)}
 
+
+#tree.graph.teaching-enabled{display:flex;flex-direction:column}
+#tree.graph.teaching-enabled>svg{height:0;flex:1;min-height:150px;order:2}
+.graph-teaching{order:1;padding:7px 9px;border-bottom:1px solid var(--line);background:var(--panel);cursor:auto;touch-action:auto;max-height:130px;overflow:auto}
+.graph-teaching small{display:block;color:var(--mute);font-size:11px;margin-bottom:4px}
+.graph-chips{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.graph-chips button,.graph-note-control select{font-size:11px;padding:4px 6px}
+.graph-chips button[draggable=true]{cursor:grab;border:1px dashed #8b5cf6}
+.graph-note-control{font-size:11px;display:flex;align-items:center;gap:4px}
+.gn.drop-on rect,.gn.teaching-selected rect{stroke:#7c3aed;stroke-width:3}
+.gn.drop-on path{stroke:#7c3aed;stroke-width:3}
+
 </style>
 
 <div class="app">
@@ -725,6 +737,7 @@ function seek(t,fromUser){time=Math.max(0,Math.min(TOTAL,t));const i=stepAt(time
   showFrame(i,p);$('seek').value=Math.round(time/TOTAL*1000);$('clock').textContent=mmss(time)+' / '+mmss(TOTAL);
   if(i!==cur||fromUser){cur=i;$('cap').textContent=text(M.operations[i]).how||'';syncStep()}}
 function syncStep(){
+  if(M?.blender_lesson)graphTeachingTarget=targetStep(cur);
   document.querySelectorAll('#trans .tl').forEach(e=>e.classList.toggle('on',+e.dataset.i===cur));
   const on=document.querySelector('#trans .tl.on'),box=$('trans');
   if(on){const top=on.offsetTop-box.offsetTop;if(top<box.scrollTop||top>box.scrollTop+box.clientHeight-40)box.scrollTop=top-40}
@@ -906,9 +919,9 @@ function layoutGraph(root,panel=300){const size={root:[200,64],asm:[200,74],part
     y+=GY+Math.max(...r.map(tall))});
   return {nodes,edges,W:best.W,H:y-GY,wide:true}}
 function hex(w,h){const c=h/2;return `M${-w/2+c*.55} ${-h/2}H${w/2-c*.55}L${w/2} 0L${w/2-c*.55} ${h/2}H${-w/2+c*.55}L${-w/2} 0Z`}
-function renderGraph(){const box=$('tree'),bw=box.clientWidth||300,bh=box.clientHeight||300,G=layoutGraph(graphModel(),bw-24);
+function renderGraph(){const box=$('tree'),bw=box.clientWidth||300,bh=Math.max(180,(box.clientHeight||300)-(M.blender_lesson?110:0)),G=layoutGraph(graphModel(),bw-24);
   const fitv=()=>{const k=Math.min(1,(bw-24)/(G.W+28),G.wide?1:(bh-24)/G.H);return {k,x:(bw-G.W*k)/2+(G.wide?7*k:0),y:12}};
-  const on=G.nodes.filter(n=>n.gs.includes(secSel)).pop();
+  const on=G.nodes.find(n=>n.stepIndex===cur)||G.nodes.filter(n=>n.gs.includes(secSel)).pop();
   if(!gview||gview.id!==M.id){gview={id:M.id,...fitv()};if(G.wide&&on)gview.y=Math.min(12,bh/3-on.y*gview.k);else if(on&&gview.k<.6){   // too small to read: open on the whole branch of the current part (Tree is the first view, 2026-12-18)
       const has=n=>n===on||n.kids.some(has),top=G.nodes[0].kids.find(has)||on,k=.75;
       gview.k=k;gview.x=bw/2-(top.x+on.x)/2*k;gview.y=48-top.y*k}}
@@ -940,11 +953,25 @@ function renderGraph(){const box=$('tree'),bw=box.clientWidth||300,bh=box.client
   svg.onwheel=ev=>{ev.preventDefault();const r=svg.getBoundingClientRect();zoom(ev.deltaY<0?1.12:.89,ev.clientX-r.left,ev.clientY-r.top)};
   svg.onpointerdown=ev=>{drag={x:ev.clientX,y:ev.clientY,gx:gview.x,gy:gview.y,moved:false,t:ev.target.closest('.gn')};svg.setPointerCapture(ev.pointerId)};
   svg.onpointermove=ev=>{if(!drag)return;const dx=ev.clientX-drag.x,dy=ev.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4){drag.moved=true;box.classList.add('drag')}
-    if(drag.moved){gview.x=drag.gx+dx;gview.y=drag.gy+dy;apply()}};
-  svg.onpointerup=()=>{const d=drag;drag=null;box.classList.remove('drag');if(!d||d.moved||!d.t)return;
-    const node=G.nodes[+d.t.dataset.i];if(!node.gs.length)return;
-    secSel=node.gs[0];seek(T[sections()[secSel].start].start+.01,true);renderHier();renderNotes();$('notes').scrollTop=0};
-  box.onkeydown=null}
+    if(!drag.moved)return;
+    const source=drag.t?G.nodes[+drag.t.dataset.i]:null;
+    if(M.blender_lesson&&source?.stepIndex!=null){
+      box.querySelectorAll('.gn.drop-on').forEach(x=>x.classList.remove('drop-on'));
+      const hit=document.elementFromPoint(ev.clientX,ev.clientY)?.closest('.gn'),dest=hit?G.nodes[+hit.dataset.i]:null;
+      if(dest&&dest.gs.length===1&&Math.abs(dest.gs[0]-source.gs[0])===1)hit.classList.add('drop-on');
+    }else{gview.x=drag.gx+dx;gview.y=drag.gy+dy;apply()}};
+  svg.onpointercancel=()=>{drag=null;box.classList.remove('drag');box.querySelectorAll('.gn.drop-on').forEach(x=>x.classList.remove('drop-on'))};
+  svg.onpointerup=ev=>{const d=drag;drag=null;box.classList.remove('drag');if(!d||!d.t)return;
+    const node=G.nodes[+d.t.dataset.i];
+    if(d.moved){const hit=document.elementFromPoint(ev.clientX,ev.clientY)?.closest('.gn'),dest=hit?G.nodes[+hit.dataset.i]:null;
+      box.querySelectorAll('.gn.drop-on').forEach(x=>x.classList.remove('drop-on'));
+      if(node.stepIndex!=null&&dest?.gs.length===1&&boundaryMove(node.stepIndex,dest.gs[0])){
+        secSel=secOf(node.stepIndex);seek(T[node.stepIndex].start+.01,true);renderAll();
+      }return}
+    if(!node.gs.length)return;
+    secSel=node.gs[0];seek(T[node.stepIndex??sections()[secSel].start].start+.01,true);
+    graphTeachingTarget=graphTarget(node);renderHier();renderNotes();$('notes').scrollTop=0};
+  box.onkeydown=null;wireTeachingGraph(box,G)}
 function secLabel(s){const n=sections().filter(x=>x.ch===s.ch).length;return n>1?`Section ${s.ch+1}.${s.j}`:`Section ${s.ch+1}`}
 function renderChain(){const s=sections()[secSel];if(!s||!$('chain'))return;
   if(M.native){let h=`<div class="ck head"><img alt="" data-nt="${s.start},${s.end},92,68"><span>${esc(secLabel(s))}</span></div>`;
@@ -1742,8 +1769,8 @@ $('studioInspect').onchange=async e=>{
   finally{e.target.value=''}
 };
 $('vtitle').textContent='Open a generated tutorial JSON to begin.';
-// Teaching annotations are authoring metadata. Recorded operations remain unchanged.
-let authorMap=false, authorTarget=null;
+// Teaching annotations live on the existing tutorial graph.
+let graphTeachingTarget=null;
 const authorSide=()=>{const s=st();return s.teachingV1||(s.teachingV1={notes:{},custom:[]})};
 const noteTemplates=[
   {kind:'check',label:'Result check',body:'Compare the result with the preview before continuing.'},
@@ -1779,64 +1806,70 @@ function boundaryMove(i,dest){
   if(notes[old]){notes[now]=[...(notes[now]||[]),...notes[old]];delete notes[old]}
   persist();return true
 }
-function renderAuthorMap(){
-  const box=$('tree'),ss=sections(),cs=chapters(),s=ss[secSel];if(!s)return;
-  box.className='author-map';box.innerHTML='';
-  const noteList=[...noteTemplates,...authorSide().custom];
-  const bank=document.createElement('div');bank.className='teach-bank';
-  bank.innerHTML='<b>Teaching notes</b><small>Drag a note onto a section or step. Or select a target and use Attach.</small><small>Section boundary changes are a Studio preview. Lesson export groups by part; notes export as step text.</small>';
-  noteList.forEach(n=>{const row=document.createElement('div');row.className='teach-item';
-    row.innerHTML='<span>'+esc(n.label)+'</span><button type="button">Attach</button>';
-    row.title=n.body;teachingDrag(row,{type:'note',note:n});
-    row.querySelector('button').onclick=()=>teachingAdd(authorTarget||targetStep(cur),n);bank.append(row)});
-  const add=document.createElement('button');add.textContent='Add custom note';add.onclick=()=>{
-    const body=prompt('Teaching note for the selected target');if(!body?.trim())return;
-    authorSide().custom.push({kind:'custom-'+Date.now(),label:'Custom note',body:body.trim()});persist();renderAuthorMap()};bank.append(add);box.append(bank);
-  cs.forEach((c,k)=>{const ch=document.createElement('details');ch.open=k===s.ch;
-    ch.innerHTML='<summary>'+esc((k+1)+'. '+c.title)+'</summary>';
-    ss.forEach((x,g)=>{if(x.ch!==k)return;
-      const sec=document.createElement('div');sec.className='teach-section'+(g===secSel?' active':'');
-      const key=targetSection(x);
-      sec.innerHTML='<button class="teach-select" type="button">'+esc(secLabel(x)+' · '+x.title)+'</button><small>Drop a note here or a boundary step from an adjacent section.</small>';
-      sec.querySelector('button').onclick=()=>{authorTarget=key;secSel=g;seek(T[x.start].start+.01,true);renderHier();renderNotes()};
-      teachingDrop(sec,data=>{if(data.type==='note')teachingAdd(key,data.note);
-        else if(data.type==='step'&&boundaryMove(data.i,g)){secSel=secOf(data.i);renderAll()}
-        else{$('save').hidden=false;$('save').textContent='Only a boundary step can move between adjacent sections in this version.'}});
-      ch.append(sec);
-      if(g===secSel)for(let i=x.start;i<=x.end;i++){
-        const row=document.createElement('div');row.className='teach-step'+(i===cur?' active':'');
-        row.innerHTML='<button type="button">'+esc((i-x.start+1)+'. '+(text(M.operations[i]).title||M.operations[i].operator))+'</button>';
-        row.querySelector('button').onclick=()=>{authorTarget=targetStep(i);seek(T[i].start+.01,true);renderHier();renderNotes()};
-        teachingDrag(row,{type:'step',i});teachingDrop(row,d=>{if(d.type==='note')teachingAdd(targetStep(i),d.note)});
-        const items=teachingItems(targetStep(i));
-        if(items.length){const list=document.createElement('div');list.className='teach-attached';
-          items.forEach((n,j)=>{const line=document.createElement('div');line.innerHTML='<span>'+esc(n.label)+'</span><select aria-label="Emphasis"><option value="high">Emphasize</option><option value="normal">Normal</option><option value="hidden">Hide</option></select><button aria-label="Remove note">×</button>';
-            const sel=line.querySelector('select');sel.value=n.level;sel.onchange=()=>{n.level=sel.value;persist();renderNotes()};
-            line.querySelector('button').onclick=()=>{items.splice(j,1);persist();renderHier();renderNotes()};list.append(line)});row.append(list)}
-        ch.append(row)
-      }
-    });box.append(ch)
-  });
-  const key=authorTarget||targetStep(cur);if(teachingItems(key).length&&key.startsWith('section:')){
-    const div=document.createElement('div');div.className='teach-bank';div.innerHTML='<b>Selected section notes</b>';
-    teachingItems(key).forEach((n,j)=>{const line=document.createElement('div');line.className='teach-item';line.innerHTML='<span>'+esc(n.label)+'</span><select aria-label="Section note emphasis"><option value="high">Emphasize</option><option value="normal">Normal</option><option value="hidden">Hide</option></select><button>Remove</button>';
-      const sel=line.querySelector('select');sel.value=n.level;sel.onchange=()=>{n.level=sel.value;persist();renderNotes()};
-      line.querySelector('button').onclick=()=>{teachingItems(key).splice(j,1);persist();renderHier();renderNotes()};div.append(line)});box.prepend(div)}
-}
-const originalRenderHier=renderHier;
-renderHier=function(){
-  const enabled=!!M?.blender_lesson;
-  let b=$('authorMapToggle');if(!b){b=document.createElement('button');b.id='authorMapToggle';b.type='button';
-    $('hierKey').before(b);b.onclick=()=>{authorMap=!authorMap;authorTarget=null;renderHier()}};
-  b.hidden=!enabled;b.textContent=authorMap?'Back to map':'Edit structure';b.setAttribute('aria-pressed',String(authorMap));
-  if(enabled&&authorMap){$('hierTitle').textContent='AUTHOR TREE';$('hierKey').hidden=true;renderAuthorMap();return}
-  $('tree').classList.remove('author-map');originalRenderHier()
+
+// Show the selected section's nearby steps directly under its graph node.
+const originalGraphModel=graphModel;
+graphModel=function(){
+  const root=originalGraphModel();if(!M?.blender_lesson)return root;
+  let parent=null,depth=-1;
+  const visit=(n,d)=>{if(n.type!=='root'&&n.gs.includes(secSel)&&d>depth){parent=n;depth=d}
+    n.kids.forEach(x=>visit(x,d+1))};visit(root,0);
+  const sec=sections()[secSel];if(!parent||!sec)return root;
+  const start=Math.max(sec.start,Math.min(cur-1,sec.end-3)),end=Math.min(sec.end,start+3);
+  for(let i=start;i<=end;i++)parent.kids.push({type:'step',label:text(M.operations[i]).title||M.operations[i].operator,
+    sub:'Step '+(i-sec.start+1),gs:[secSel],end:i,stepIndex:i,kids:[]});
+  return root
 };
+function graphTarget(d){
+  if(d.stepIndex!=null)return targetStep(d.stepIndex);
+  if(d.type==='root'||!d.gs.length)return null;
+  if(d.type==='asm')return 'chapter:'+((+d.num)-1);
+  return targetSection(sections()[d.gs[0]])
+}
+function graphNotes(key){return teachingItems(key)}
+function graphPreview(key){return teachingPreview(key)}
+function wireTeachingGraph(box,G){
+  if(!M.blender_lesson)return;
+  box.classList.add('teaching-enabled');
+  const bar=document.createElement('div');bar.className='graph-teaching';
+  const target=graphTeachingTarget||targetSection(sections()[secSel]);
+  const label=document.createElement('small');label.textContent='Drag a note onto a node, or drag a boundary step to an adjacent section · selected: '+(target.startsWith('step:')?'step':target.startsWith('chapter:')?'chapter':'section');
+  bar.append(label);
+  const chips=document.createElement('div');chips.className='graph-chips';
+  [...noteTemplates,...authorSide().custom].forEach(n=>{
+    const chip=document.createElement('button');chip.type='button';chip.textContent=n.label;chip.title=n.body;
+    teachingDrag(chip,{type:'note',note:n});chip.onclick=()=>teachingAdd(target,n);chips.append(chip)
+  });
+  const add=document.createElement('button');add.textContent='+ Note';add.onclick=()=>{
+    const body=prompt('Teaching note');if(!body?.trim())return;
+    const n={kind:'custom-'+Date.now(),label:'Custom note',body:body.trim()};
+    authorSide().custom.push(n);teachingAdd(target,n)
+  };chips.append(add);bar.append(chips);
+  const items=graphNotes(target);
+  if(items.length){const list=document.createElement('div');list.className='graph-chips';
+    items.forEach((n,j)=>{const row=document.createElement('span');row.className='graph-note-control';
+      row.innerHTML=esc(n.label)+' <select aria-label="Emphasis"><option value="high">Emphasize</option><option value="normal">Normal</option><option value="hidden">Hide</option></select><button aria-label="Remove note">×</button>';
+      const sel=row.querySelector('select');sel.value=n.level;sel.onchange=()=>{n.level=sel.value;persist();renderHier();renderNotes()};
+      row.querySelector('button').onclick=()=>{items.splice(j,1);persist();renderHier();renderNotes()};list.append(row)
+    });bar.append(list)}
+  box.append(bar);
+  box.querySelectorAll('.gn').forEach(el=>{
+    const d=G.nodes[+el.dataset.i],key=graphTarget(d);if(!key)return;
+    if(key===target)el.classList.add('teaching-selected');
+    const count=graphNotes(key).filter(n=>n.level!=='hidden').length;
+    if(count){const badge=document.createElementNS('http://www.w3.org/2000/svg','circle');
+      badge.setAttribute('cx',d.x+d.w/2-7);badge.setAttribute('cy',d.y+7);badge.setAttribute('r',5);
+      badge.setAttribute('fill','#7c3aed');el.append(badge)}
+    teachingDrop(el,data=>{if(data.type==='note'){graphTeachingTarget=key;teachingAdd(key,data.note)}});
+  })
+}
 const originalStepBlock=stepBlock;
 stepBlock=function(i,s,printable){
   const html=originalStepBlock(i,s,printable),extra=teachingPreview(targetStep(i));
   return extra?html.replace(/<\/div><\/li>$/,extra+'</div></li>'):html
 };
+const originalChapterSummary=chapterSummary;
+chapterSummary=function(k,s,ed){return originalChapterSummary(k,s,ed)+teachingPreview('chapter:'+k)};
 const originalSection=section;
 section=function(s,printable){return originalSection(s,printable).replace('<ol class="steps">',teachingPreview(targetSection(s))+'<ol class="steps">')};
 const originalAuthorTexts=authorTexts;
@@ -1844,7 +1877,7 @@ authorTexts=function(){
   const out=originalAuthorTexts();
   M.operations.forEach((o,i)=>{
     const key=stepKey(o);if(!key)return;
-    const s=sections().find(x=>x.start===i),notes=[...teachingItems(targetStep(i)),...(s?teachingItems(targetSection(s)):[])].filter(n=>n.level!=='hidden');
+    const s=sections().find(x=>x.start===i),notes=[...teachingItems(targetStep(i)),...(s?teachingItems(targetSection(s)):[]),...(chapters().filter(c=>c.start===i).flatMap(c=>teachingItems('chapter:'+chapters().indexOf(c))))].filter(n=>n.level!=='hidden');
     if(!notes.length)return;
     const v=out[key]||(out[key]={}),base=v.how||text(o).how||'';
     v.how=[base,...notes.map(n=>(n.level==='high'?'Key point · ':'')+n.label+': '+n.body)].filter(Boolean).join(' ');
