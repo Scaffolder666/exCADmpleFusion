@@ -465,6 +465,10 @@ body.pane-resizing,body.pane-resizing *{cursor:col-resize!important;user-select:
   .cols>#notesP{grid-column:auto}
   .cols>.pane{height:auto;min-height:0}
 }
+
+.tree-group-frame{fill:#e9eef7;fill-opacity:.52;stroke:#c6d0e0;stroke-width:1;pointer-events:none}
+.tree-group-frame.section-frame{fill:#f4f6fc;fill-opacity:.7;stroke:#b9c6dc;stroke-dasharray:4 3}
+.tree-group-frame.group-picked{stroke:#3978e6;stroke-width:2;fill:#dce9ff;fill-opacity:.65}
 </style>
 
 <div class="app">
@@ -1241,6 +1245,21 @@ function renderGraph(){const box=$('tree');box.classList.remove('compact-tree','
       gview.k=k;gview.x=bw/2-(top.x+on.x)/2*k;gview.y=48-top.y*k}}
   else if(on){const sx=on.x*gview.k+gview.x,sy=on.y*gview.k+gview.y;if(sx<0||sx>bw||sy<0||sy>bh){gview.x=bw/2-on.x*gview.k;gview.y=bh/3-on.y*gview.k}}
   let e='',n='';
+  // Subtle boundaries show the same chapter/section membership as the outline.
+  if(M.blender_lesson&&G.wide&&G.nodes[0]?.kids?.[0]?.type==='asm'){
+    const frame=(d,left,top,width,height,cls)=>{
+      const key=treeNodeKey(d);
+      return `<rect class="tree-group-frame ${cls}${treePicked.has(key)?' group-picked':''}" data-group-key="${esc(key)}" x="${left}" y="${top}" width="${width}" height="${height}" rx="12"/>`
+    };
+    G.nodes[0].kids.forEach(ch=>{
+      const bottom=Math.max(ch.y+ch.h,...ch.kids.flatMap(sec=>[sec.y+sec.h,...(sec.kids||[]).map(n=>n.y+n.h)]));
+      e+=frame(ch,ch.x-116,ch.y-14,232,bottom-ch.y+26,'chapter-frame');
+      ch.kids.filter(sec=>sec.kids?.length).forEach(sec=>{
+        const bottom=Math.max(sec.y+sec.h,...sec.kids.map(n=>n.y+n.h));
+        e+=frame(sec,sec.x-108,sec.y-10,216,bottom-sec.y+18,'section-frame')
+      })
+    })
+  }
   (G.arcs||[]).forEach(d=>{e+=`<path d="${d}" fill="none" stroke="#d9822b" stroke-width="1.6" stroke-dasharray="5 3" marker-end="url(#needA)"/>`});
   G.edges.forEach(([a,b,bus])=>{const y1=a.y+a.h,y2=b.y,m=(y1+y2)/2;e+=`<path d="${bus||`M${a.x} ${y1}C${a.x} ${m},${b.x} ${m},${b.x} ${y2}`}" fill="none" stroke="#9aa0b2" stroke-width="1.2"/>`});
   G.nodes.forEach((d,i)=>{const sel=d===on,cy=d.y+d.h/2-(M.blender_lesson&&d.type!=='root'?10:0),stroke=sel?'var(--blue)':'#8b90a3',sw=sel?3:1.2;
@@ -2555,7 +2574,7 @@ function treeBarUpdate(){
 function wireTreeSelection(box,G,svg){
   if(!M.blender_lesson||!svg)return;
   if(treeModel!==M.id){treeModel=M.id;treePicked.clear();treeExpanded.clear();treeUndo=[]}
-  const paint=()=>{box.querySelectorAll('.gn').forEach(el=>el.classList.toggle('tree-picked',treePicked.has(treeNodeKey(G.nodes[+el.dataset.i]))));treeBarUpdate()};
+  const paint=()=>{box.querySelectorAll('.gn').forEach(el=>el.classList.toggle('tree-picked',treePicked.has(treeNodeKey(G.nodes[+el.dataset.i]))));box.querySelectorAll('[data-group-key]').forEach(el=>el.classList.toggle('group-picked',treePicked.has(el.dataset.groupKey)));treeBarUpdate()};
   const hit=e=>{const el=document.elementFromPoint(e.clientX,e.clientY)?.closest('.gn');return el&&box.contains(el)?G.nodes[+el.dataset.i]:null};
   box.querySelectorAll('[data-tree-expand]').forEach(el=>{
     el.onpointerdown=e=>e.stopPropagation();
