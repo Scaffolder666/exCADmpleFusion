@@ -15,8 +15,9 @@ module.exports = async (req,res) => {
   if(new Set(names).size!==names.length||names.some(n=>!n))return res.status(400).json({error:'Part names must be unique.'});
   try{
     const model=process.env.GEMINI_ASSEMBLE_MODEL||'gemini-3.8-flash';
-    const out=await geminiJson({key,model,system:PROMPT,user:JSON.stringify({title:req.body.title||null,parts}),temperature:.2,timeout:290000});
-    return res.status(200).json(normalize(out,names));
+    const usage={};
+    const out=await geminiJson({key,model,system:PROMPT,user:JSON.stringify({title:req.body.title||null,parts}),temperature:.2,usage,timeout:290000});
+    return res.status(200).json({...normalize(out,names),usage});
   }catch(e){return res.status(502).json({error:e.gemini?e.message:'AI grouping failed: '+String(e.message||e).slice(0,200)})}
 };
 module.exports.PROMPT=PROMPT;

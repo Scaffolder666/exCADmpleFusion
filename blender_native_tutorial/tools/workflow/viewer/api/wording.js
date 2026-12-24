@@ -16,8 +16,9 @@ module.exports = async (req,res) => {
   try{
     const model=process.env.GEMINI_WORDING_MODEL||process.env.GEMINI_ASSEMBLE_MODEL||'gemini-3.8-flash';
     const body={model:req.body.model||null,chapter:req.body.chapter||null,steps:clean};
-    const out=await geminiJson({key,model,system:PROMPT,user:JSON.stringify(body),temperature:.3,timeout:280000});
-    return res.status(200).json({steps:checkWording(out,clean),parts:checkGoals(out,clean)});
+    const usage={};
+    const out=await geminiJson({key,model,system:PROMPT,user:JSON.stringify(body),temperature:.3,usage,timeout:280000});
+    return res.status(200).json({steps:checkWording(out,clean),parts:checkGoals(out,clean),usage});
   }catch(e){return res.status(502).json({error:e.gemini?e.message:'AI wording failed: '+String(e.message||e).slice(0,200)})}
 };
 module.exports.PROMPT=PROMPT;
