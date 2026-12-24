@@ -1742,10 +1742,6 @@ $('studioInspect').onchange=async e=>{
   finally{e.target.value=''}
 };
 $('vtitle').textContent='Open a generated tutorial JSON to begin.';
-}
-</script>
-
-<script>
 // Teaching annotations are authoring metadata. Recorded operations remain unchanged.
 let authorMap=false, authorTarget=null;
 const authorSide=()=>{const s=st();return s.teachingV1||(s.teachingV1={notes:{},custom:[]})};
@@ -1855,4 +1851,5 @@ authorTexts=function(){
   });return out
 };
 
+}
 </script>
