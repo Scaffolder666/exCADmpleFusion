@@ -204,7 +204,26 @@ kbd{font:600 12px/1 system-ui,sans-serif;min-width:24px;padding:5px 6px;border-r
 @media(max-width:1180px){html,body{height:auto}.cols,.cols.nohier{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.hide{display:none}.cols>#notesP{grid-column:1/-1}.app{height:auto}#trans,#notes,#chain{max-height:560px}#tree{min-height:240px}}
 @media(max-width:720px){.cols,.cols.nohier{grid-template-columns:minmax(0,1fr)}.vis{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree .hier-row{display:flex;gap:6px;overflow-x:auto;padding:6px 0 9px}#tree.native-tree .hier-row button{flex:0 0 116px;border:1px solid var(--line);background:var(--panel);padding:6px;display:flex;flex-direction:column;gap:5px}#tree.native-tree .hier-row button.on{border:2px solid var(--blue);background:var(--bluebg)}.hier-row img,.node-no-image{width:100%;height:58px;object-fit:contain;background:var(--sub);display:grid;place-items:center;color:var(--mute)}.tl .ts{font-size:12px}#studioReadiness{display:none!important}#studioDetails{margin-left:auto}#studioStatus{flex:1;min-width:180px}#studioProgress{flex-basis:100%;padding:5px 2px 6px;min-width:0}.progress-head{display:flex;justify-content:space-between;gap:10px;font-size:13px;margin-bottom:7px}.progress-head span,#progressDetail{color:var(--mute);font-variant-numeric:tabular-nums}.progress-track{position:relative;height:7px;background:var(--sub);border-radius:10px;overflow:hidden}.progress-track #progressFill{height:100%;background:var(--blue);border-radius:10px;transition:width .25s}.progress-track.is-running:after{content:"";position:absolute;top:0;bottom:0;width:15%;left:var(--phase-start,0%);background:linear-gradient(90deg,transparent,var(--blue),transparent);animation:studioPulse 1.6s ease-in-out infinite alternate}.progress-track.is-error #progressFill{background:#b42318}.progress-track.is-paused #progressFill{background:#9a6700}.progress-labels{display:grid;grid-template-columns:repeat(4,1fr);font-size:11px;color:var(--mute);margin:5px 0 3px}.progress-labels span.active{color:var(--blue);font-weight:700}.progress-labels span.done{color:#16804a}@keyframes studioPulse{from{transform:translateX(0);opacity:.25}to{transform:translateX(65%);opacity:.9}}@media(prefers-reduced-motion:reduce){.progress-track.is-running:after{animation:none}}</style>
+body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree .hier-row{display:flex;gap:6px;overflow-x:auto;padding:6px 0 9px}#tree.native-tree .hier-row button{flex:0 0 116px;border:1px solid var(--line);background:var(--panel);padding:6px;display:flex;flex-direction:column;gap:5px}#tree.native-tree .hier-row button.on{border:2px solid var(--blue);background:var(--bluebg)}.hier-row img,.node-no-image{width:100%;height:58px;object-fit:contain;background:var(--sub);display:grid;place-items:center;color:var(--mute)}.tl .ts{font-size:12px}#studioReadiness{display:none!important}#studioDetails{margin-left:auto}#studioStatus{flex:1;min-width:180px}#studioProgress{flex-basis:100%;padding:5px 2px 6px;min-width:0}.progress-head{display:flex;justify-content:space-between;gap:10px;font-size:13px;margin-bottom:7px}.progress-head span,#progressDetail{color:var(--mute);font-variant-numeric:tabular-nums}.progress-track{position:relative;height:7px;background:var(--sub);border-radius:10px;overflow:hidden}.progress-track #progressFill{height:100%;background:var(--blue);border-radius:10px;transition:width .25s}.progress-track.is-running:after{content:"";position:absolute;top:0;bottom:0;width:15%;left:var(--phase-start,0%);background:linear-gradient(90deg,transparent,var(--blue),transparent);animation:studioPulse 1.6s ease-in-out infinite alternate}.progress-track.is-error #progressFill{background:#b42318}.progress-track.is-paused #progressFill{background:#9a6700}.progress-labels{display:grid;grid-template-columns:repeat(4,1fr);font-size:11px;color:var(--mute);margin:5px 0 3px}.progress-labels span.active{color:var(--blue);font-weight:700}.progress-labels span.done{color:#16804a}@keyframes studioPulse{from{transform:translateX(0);opacity:.25}to{transform:translateX(65%);opacity:.9}}@media(prefers-reduced-motion:reduce){.progress-track.is-running:after{animation:none}}
+#authorMapToggle{align-self:flex-start;margin:4px 0 8px;font-size:12px}
+#tree.author-map{display:block;overflow:auto;min-height:220px;padding:8px;flex:3;cursor:auto;touch-action:auto}
+.teach-bank,.teach-section,.teach-step{border:1px solid var(--line);border-radius:8px;padding:8px;margin:5px 0;background:var(--panel)}
+.teach-bank{background:var(--sub)}
+.teach-bank small,.teach-section small{display:block;color:var(--mute);font-size:11px;margin:4px 0}
+.teach-item,.teach-attached>div{display:flex;align-items:center;justify-content:space-between;gap:5px;margin:5px 0;font-size:12px}
+.teach-item{cursor:grab}
+.author-map details{margin:8px 0 8px 4px;border-left:2px solid var(--line);padding-left:8px}
+.author-map summary{cursor:pointer;font-weight:700;font-size:13px;padding:5px}
+.teach-select,.teach-step>button{border:0;background:transparent;text-align:left;width:100%;font-size:12px;color:var(--fg)}
+.teach-select{font-weight:700}
+.teach-step{margin-left:12px;cursor:grab}
+.teach-section.active,.teach-step.active{border-color:var(--blue);background:var(--bluebg)}
+.author-map .drop-on{outline:2px solid var(--blue);background:var(--bluebg)}
+.teach-attached select{font-size:11px;max-width:95px}
+.teaching-note{font-size:13px;border-left:3px solid var(--line);padding:5px 9px;margin:7px 0;color:var(--mute)}
+.teaching-note.strong{border-color:var(--blue);color:var(--fg);background:var(--bluebg)}
+
+</style>
 
 <div class="app">
   <div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>exCAMple Authoring Studio</div>
@@ -1724,4 +1743,116 @@ $('studioInspect').onchange=async e=>{
 };
 $('vtitle').textContent='Open a generated tutorial JSON to begin.';
 }
+</script>
+
+<script>
+// Teaching annotations are authoring metadata. Recorded operations remain unchanged.
+let authorMap=false, authorTarget=null;
+const authorSide=()=>{const s=st();return s.teachingV1||(s.teachingV1={notes:{},custom:[]})};
+const noteTemplates=[
+  {kind:'check',label:'Result check',body:'Compare the result with the preview before continuing.'},
+  {kind:'selection',label:'Selection tip',body:'Check that the intended object or geometry is selected before applying the operation.'},
+  {kind:'parameter',label:'Parameter reminder',body:'Check the recorded values and units before confirming.'}
+];
+const targetStep=i=>'step:'+i, targetSection=s=>'section:'+s.ch+':'+s.ustart;
+function teachingItems(key){return authorSide().notes[key]||[]}
+function teachingPreview(key){return teachingItems(key).filter(n=>n.level!=='hidden').map(n=>
+  '<p class="teaching-note '+(n.level==='high'?'strong':'')+'"><b>'+esc(n.label)+'</b> · '+esc(n.body)+'</p>').join('')}
+function teachingAdd(key,n){if(!key||!n?.body)return;
+  const a=authorSide(),list=a.notes[key]||(a.notes[key]=[]);
+  if(!list.some(x=>x.kind===n.kind&&x.body===n.body))list.push({...n,level:'normal'});
+  persist();renderHier();renderNotes()}
+function teachingDrop(el,handler){
+  el.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('application/x-excam-teaching')){e.preventDefault();e.dataTransfer.dropEffect='copy';el.classList.add('drop-on')}});
+  el.addEventListener('dragleave',()=>el.classList.remove('drop-on'));
+  el.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();el.classList.remove('drop-on');
+    try{handler(JSON.parse(e.dataTransfer.getData('application/x-excam-teaching')))}catch(err){$('save').hidden=false;$('save').textContent='Could not apply this item.'}});
+}
+function teachingDrag(el,data){el.draggable=true;el.addEventListener('dragstart',e=>{
+  e.stopPropagation();e.dataTransfer.setData('application/x-excam-teaching',JSON.stringify(data));e.dataTransfer.effectAllowed='copy'})}
+function boundaryMove(i,dest){
+  const ss=sections(),from=ss.findIndex(s=>i>=s.start&&i<=s.end),a=ss[from],b=ss[dest];
+  if(!a||!b||a.ch!==b.ch||Math.abs(from-dest)!==1)return false;
+  const boundary=dest>from?b.ustart:a.ustart,units=st().units,u=units.find(x=>x.start===boundary);
+  if(!u||b.start!==b.ustart&&dest>from)return false;
+  if(dest>from&&i===a.end&&a.end>a.start&&b.start===u.start)u.start--;
+  else if(dest<from&&i===a.start&&a.end>a.start&&a.start===u.start)u.start++;
+  else return false;
+  // The section identity follows its boundary, including its attached teaching notes.
+  const old='section:'+a.ch+':'+boundary,now='section:'+a.ch+':'+u.start,notes=authorSide().notes;
+  if(notes[old]){notes[now]=[...(notes[now]||[]),...notes[old]];delete notes[old]}
+  persist();return true
+}
+function renderAuthorMap(){
+  const box=$('tree'),ss=sections(),cs=chapters(),s=ss[secSel];if(!s)return;
+  box.className='author-map';box.innerHTML='';
+  const noteList=[...noteTemplates,...authorSide().custom];
+  const bank=document.createElement('div');bank.className='teach-bank';
+  bank.innerHTML='<b>Teaching notes</b><small>Drag a note onto a section or step. Or select a target and use Attach.</small><small>Section boundary changes are a Studio preview. Lesson export groups by part; notes export as step text.</small>';
+  noteList.forEach(n=>{const row=document.createElement('div');row.className='teach-item';
+    row.innerHTML='<span>'+esc(n.label)+'</span><button type="button">Attach</button>';
+    row.title=n.body;teachingDrag(row,{type:'note',note:n});
+    row.querySelector('button').onclick=()=>teachingAdd(authorTarget||targetStep(cur),n);bank.append(row)});
+  const add=document.createElement('button');add.textContent='Add custom note';add.onclick=()=>{
+    const body=prompt('Teaching note for the selected target');if(!body?.trim())return;
+    authorSide().custom.push({kind:'custom-'+Date.now(),label:'Custom note',body:body.trim()});persist();renderAuthorMap()};bank.append(add);box.append(bank);
+  cs.forEach((c,k)=>{const ch=document.createElement('details');ch.open=k===s.ch;
+    ch.innerHTML='<summary>'+esc((k+1)+'. '+c.title)+'</summary>';
+    ss.forEach((x,g)=>{if(x.ch!==k)return;
+      const sec=document.createElement('div');sec.className='teach-section'+(g===secSel?' active':'');
+      const key=targetSection(x);
+      sec.innerHTML='<button class="teach-select" type="button">'+esc(secLabel(x)+' · '+x.title)+'</button><small>Drop a note here or a boundary step from an adjacent section.</small>';
+      sec.querySelector('button').onclick=()=>{authorTarget=key;secSel=g;seek(T[x.start].start+.01,true);renderHier();renderNotes()};
+      teachingDrop(sec,data=>{if(data.type==='note')teachingAdd(key,data.note);
+        else if(data.type==='step'&&boundaryMove(data.i,g)){secSel=secOf(data.i);renderAll()}
+        else{$('save').hidden=false;$('save').textContent='Only a boundary step can move between adjacent sections in this version.'}});
+      ch.append(sec);
+      if(g===secSel)for(let i=x.start;i<=x.end;i++){
+        const row=document.createElement('div');row.className='teach-step'+(i===cur?' active':'');
+        row.innerHTML='<button type="button">'+esc((i-x.start+1)+'. '+(text(M.operations[i]).title||M.operations[i].operator))+'</button>';
+        row.querySelector('button').onclick=()=>{authorTarget=targetStep(i);seek(T[i].start+.01,true);renderHier();renderNotes()};
+        teachingDrag(row,{type:'step',i});teachingDrop(row,d=>{if(d.type==='note')teachingAdd(targetStep(i),d.note)});
+        const items=teachingItems(targetStep(i));
+        if(items.length){const list=document.createElement('div');list.className='teach-attached';
+          items.forEach((n,j)=>{const line=document.createElement('div');line.innerHTML='<span>'+esc(n.label)+'</span><select aria-label="Emphasis"><option value="high">Emphasize</option><option value="normal">Normal</option><option value="hidden">Hide</option></select><button aria-label="Remove note">×</button>';
+            const sel=line.querySelector('select');sel.value=n.level;sel.onchange=()=>{n.level=sel.value;persist();renderNotes()};
+            line.querySelector('button').onclick=()=>{items.splice(j,1);persist();renderHier();renderNotes()};list.append(line)});row.append(list)}
+        ch.append(row)
+      }
+    });box.append(ch)
+  });
+  const key=authorTarget||targetStep(cur);if(teachingItems(key).length&&key.startsWith('section:')){
+    const div=document.createElement('div');div.className='teach-bank';div.innerHTML='<b>Selected section notes</b>';
+    teachingItems(key).forEach((n,j)=>{const line=document.createElement('div');line.className='teach-item';line.innerHTML='<span>'+esc(n.label)+'</span><select aria-label="Section note emphasis"><option value="high">Emphasize</option><option value="normal">Normal</option><option value="hidden">Hide</option></select><button>Remove</button>';
+      const sel=line.querySelector('select');sel.value=n.level;sel.onchange=()=>{n.level=sel.value;persist();renderNotes()};
+      line.querySelector('button').onclick=()=>{teachingItems(key).splice(j,1);persist();renderHier();renderNotes()};div.append(line)});box.prepend(div)}
+}
+const originalRenderHier=renderHier;
+renderHier=function(){
+  const enabled=!!M?.blender_lesson;
+  let b=$('authorMapToggle');if(!b){b=document.createElement('button');b.id='authorMapToggle';b.type='button';
+    $('hierKey').before(b);b.onclick=()=>{authorMap=!authorMap;authorTarget=null;renderHier()}};
+  b.hidden=!enabled;b.textContent=authorMap?'Back to map':'Edit structure';b.setAttribute('aria-pressed',String(authorMap));
+  if(enabled&&authorMap){$('hierTitle').textContent='AUTHOR TREE';$('hierKey').hidden=true;renderAuthorMap();return}
+  $('tree').classList.remove('author-map');originalRenderHier()
+};
+const originalStepBlock=stepBlock;
+stepBlock=function(i,s,printable){
+  const html=originalStepBlock(i,s,printable),extra=teachingPreview(targetStep(i));
+  return extra?html.replace(/<\/div><\/li>$/,extra+'</div></li>'):html
+};
+const originalSection=section;
+section=function(s,printable){return originalSection(s,printable).replace('<ol class="steps">',teachingPreview(targetSection(s))+'<ol class="steps">')};
+const originalAuthorTexts=authorTexts;
+authorTexts=function(){
+  const out=originalAuthorTexts();
+  M.operations.forEach((o,i)=>{
+    const key=stepKey(o);if(!key)return;
+    const s=sections().find(x=>x.start===i),notes=[...teachingItems(targetStep(i)),...(s?teachingItems(targetSection(s)):[])].filter(n=>n.level!=='hidden');
+    if(!notes.length)return;
+    const v=out[key]||(out[key]={}),base=v.how||text(o).how||'';
+    v.how=[base,...notes.map(n=>(n.level==='high'?'Key point · ':'')+n.label+': '+n.body)].filter(Boolean).join(' ');
+  });return out
+};
+
 </script>
