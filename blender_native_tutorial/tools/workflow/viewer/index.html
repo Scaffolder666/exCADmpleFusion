@@ -53,6 +53,14 @@ select.blue{appearance:none;padding-right:28px;background:var(--blue) url("data:
 .note-src{font-size:12px;color:var(--mute);padding:6px 16px 0;margin:0}
 .tr-h{font-size:17px;font-weight:500;padding:14px 16px 8px;margin:0;letter-spacing:.02em}
 .srcT{display:none!important}
+.source-time{margin:12px 16px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+.source-time-head{display:flex;align-items:baseline;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.source-time-head strong{font-size:14px}.source-time-head span,.source-time-ticks{font-size:11px;color:var(--mute);font-variant-numeric:tabular-nums}
+.source-time-track{display:flex;gap:2px;min-height:26px}
+.source-time-track button{flex:1 1 0;min-width:0;padding:2px;border:1px solid #b7a2ed;border-radius:4px;background:#eee7ff;color:#50319b;font-size:11px;font-weight:600}
+.source-time-track button.on{background:#7445d4;color:white;border-color:#7445d4}
+.source-time-ticks{position:relative;height:16px;margin-top:4px}.source-time-ticks span{position:absolute;transform:translateX(-50%)}.source-time-ticks span:first-child{transform:none}.source-time-ticks span:last-child{transform:translateX(-100%)}
+
 .srcT summary{cursor:pointer;color:var(--muted,#777)}
 #trans{flex:1;min-height:140px;border-top:1px solid var(--line)}
 .tl{display:grid;grid-template-columns:44px minmax(0,1fr) 24px;gap:10px;padding:8px 16px;font-size:13px;align-items:start;cursor:pointer}
@@ -373,8 +381,12 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
       <p class="tr-h" id="partsH" hidden>PARTS</p>
       <p class="small-note" id="partsNote" hidden></p>
       <div class="scroll parts" id="parts" hidden></div>
-      <details class="srcT"><summary class="tr-h">SOURCE TIMELINE</summary>
-      <div class="scroll" id="trans"></div></details>
+      <section class="source-time" id="sourceTime" hidden aria-label="Source timeline">
+        <div class="source-time-head"><strong>Source Timeline</strong><span id="sourceTimeRange"></span></div>
+        <div class="source-time-track" id="sourceTimeTrack"></div>
+        <div class="source-time-ticks" id="sourceTimeTicks"></div>
+      </section>
+      <div id="trans" hidden></div>
     </section>
     <button class="hide" id="hideH" aria-expanded="true">HIDE HIERARCHY</button>
     <section class="pane" id="hier">
@@ -846,10 +858,38 @@ function detailTiles(i){const o=M.operations[i],f=M.frames[o.id],k=M.id+'d'+i,v=
 function partThumb(i){const k=M.id+'p'+i,f=M.frames[M.operations[i].id];return thumbs[k]||(thumbs[k]=f?.v?.length?thumb(f,192,144):stepThumb(i))}
 
 /* ----- timeline ----- */
-function buildTimeline(){let t=0;T=M.operations.map(o=>{const d=+(text(o).duration||3);const r={start:t,end:t+d};t+=d;return r});TOTAL=t||1}
+function buildTimeline(){let t=0;T=M.operations.map(o=>{const d=+(text(o).duration||3);const r={start:t,end:t+d};t+=d;return r});TOTAL=t||1;renderSourceTime()}
+// The compact strip links to the same step times used by the player.
+function renderSourceTime(){
+  const panel=$('sourceTime'),track=$('sourceTimeTrack'),ticks=$('sourceTimeTicks');
+  panel.hidden=!T.length;if(!T.length)return;
+  let ranges;
+  if(T.length<=12)ranges=T.map((t,i)=>({start:i,end:i,label:String.fromCharCode(65+i),title:text(M.operations[i]).title||'Step '+(i+1)}));
+  else {
+    const cs=chapters();
+    ranges=cs.length>1&&cs.length<=12?cs.map((c,i)=>({start:c.start,end:c.end,label:String(i+1),title:c.title})):
+      Array.from({length:Math.min(10,T.length)},(_,i)=>({start:0,end:0,label:String(i+1),title:''}));
+    if(!(cs.length>1&&cs.length<=12)){
+      const n=ranges.length;
+      ranges.forEach((r,i)=>{r.start=Math.floor(i*T.length/n);r.end=Math.floor((i+1)*T.length/n)-1;r.title='Steps '+(r.start+1)+'–'+(r.end+1)});
+    }
+  }
+  $('sourceTimeRange').textContent=mmss(0)+' – '+mmss(TOTAL)+' · '+T.length+' steps';
+  track.innerHTML=ranges.map(r=>'<button type="button" data-start="'+r.start+'" data-end="'+r.end+'" style="flex-grow:'+Math.max(.001,T[r.end].end-T[r.start].start)+'" title="'+esc(r.title)+'" aria-label="'+esc(r.title)+'">'+esc(r.label)+'</button>').join('');
+  track.querySelectorAll('button').forEach(b=>b.onclick=()=>seek(T[+b.dataset.start].start+.01,true));
+  const count=Math.min(4,ranges.length);
+  ticks.innerHTML=Array.from({length:count+1},(_,i)=>'<span style="left:'+(100*i/count)+'%">'+mmss(TOTAL*i/count)+'</span>').join('');
+  syncSourceTime(cur)
+}
+function syncSourceTime(i){
+  $('sourceTimeTrack').querySelectorAll('button').forEach(b=>{
+    const on=i>=+b.dataset.start&&i<=+b.dataset.end;b.classList.toggle('on',on);
+    if(on)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');
+  })
+}
 function stepAt(t){const i=T.findIndex(r=>t<r.end);return i<0?T.length-1:i}
 function seek(t,fromUser){time=Math.max(0,Math.min(TOTAL,t));const i=stepAt(time),p=Math.min(.999,(time-T[i].start)/(T[i].end-T[i].start));
-  showFrame(i,p);$('seek').value=Math.round(time/TOTAL*1000);$('clock').textContent=mmss(time)+' / '+mmss(TOTAL);
+  showFrame(i,p);if(i!==cur||fromUser)syncSourceTime(i);$('seek').value=Math.round(time/TOTAL*1000);$('clock').textContent=mmss(time)+' / '+mmss(TOTAL);
   if(i!==cur||fromUser){cur=i;$('cap').textContent=text(M.operations[i]).how||'';syncStep()}}
 function syncStep(){
   if(M?.blender_lesson)graphTeachingTarget=targetStep(cur);
