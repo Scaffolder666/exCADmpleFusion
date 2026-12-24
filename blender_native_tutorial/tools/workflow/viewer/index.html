@@ -265,6 +265,39 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
 #tree.graph .gn.tile-source{opacity:.45}
 .tree-tile-ghost{max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #tree.graph .gn[aria-label^=":"]{cursor:grab}
+
+#tree.graph.compact-tree{display:block;overflow:auto;cursor:auto;touch-action:pan-y;padding:12px;min-height:250px}
+.compact-tree .ct-root{border:1px solid var(--line);border-radius:9px;background:#f3f0ff;padding:10px;font-size:13px;font-weight:700}
+.ct-branches,.ct-sections{border-left:2px solid #c5c9d5;margin-left:9px;padding-left:12px}
+.ct-chapter{margin-top:10px}
+.ct-chapter-head,.ct-section-name{border:0;background:transparent;color:var(--fg);text-align:left}
+.ct-chapter-head{display:flex;align-items:center;gap:7px;width:100%;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--panel);font-weight:650}
+.ct-chapter-head b,.ct-section-name b{font-size:10px;background:#e8eaf0;color:#42495a;border-radius:5px;padding:3px 5px}
+.ct-chapter-head small{margin-left:auto;color:#a65e12}
+.ct-chapter-head.ct-open{border-color:#a5b4fc}
+.ct-section{border:1px solid var(--line);border-radius:9px;background:var(--panel);padding:7px;margin:8px 0}
+.ct-section.ct-active{border-color:#8b83dd;background:#faf9ff}
+.ct-section-head{display:flex;align-items:center;gap:3px}
+.ct-section-name{flex:1;font-size:12px;font-weight:650;padding:2px}
+.ct-add{padding:1px 6px;border:1px solid var(--line);background:var(--panel);border-radius:5px}
+.ct-tiles,.ct-step-group{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+.ct-tiles{margin-top:7px}
+.ct-step,.ct-note{touch-action:none;cursor:grab;border-radius:6px;border:1px solid #9dbce7;background:#e6f2ff;color:#17436e;font-size:12px;font-weight:650;padding:5px}
+.ct-step{width:30px;height:30px;display:grid;place-items:center}
+.ct-step.ct-current{outline:2px solid var(--blue);outline-offset:1px}
+.ct-note{background:var(--tile,#ede9fe);color:#43316b;border-color:#c4b5fd;font-size:10px;min-height:27px}
+.ct-note.ct-high{border:2px solid #6d28d9}
+.ct-menu{border-top:1px solid var(--line);margin-top:7px;padding-top:6px}
+.ct-menu:not([hidden]){display:grid;gap:4px}
+.ct-menu label{font-size:11px;color:var(--mute)}
+.ct-menu select{font:inherit}
+.ct-menu button{display:flex;gap:6px;align-items:center;text-align:left;font-size:11px}
+.ct-menu i{width:12px;height:12px;border-radius:3px}
+.ct-carry{opacity:.45}
+.ct-drop{outline:2px solid #7c3aed!important;background:#ede9fe!important}
+.ct-denied{outline:1px dashed #c17b25}
+.ct-ghost{position:fixed;pointer-events:none;z-index:9999;border-radius:6px;background:#e6f2ff;padding:7px 10px;box-shadow:0 4px 14px #0003}
+.ct-ghost-ok{background:#6d28d9;color:white}
 </style>
 
 <div class="app">
@@ -955,7 +988,7 @@ function layoutGraph(root,panel=300){const size={root:[200,64],asm:[200,74],part
     y+=GY+Math.max(...r.map(tall))});
   return {nodes,edges,W:best.W,H:y-GY,wide:true}}
 function hex(w,h){const c=h/2;return `M${-w/2+c*.55} ${-h/2}H${w/2-c*.55}L${w/2} 0L${w/2-c*.55} ${h/2}H${-w/2+c*.55}L${-w/2} 0Z`}
-function renderGraph(){const box=$('tree'),bw=box.clientWidth||300,bh=Math.max(180,(box.clientHeight||300)-(M.blender_lesson?110:0)),G=layoutGraph(graphModel(),bw-24);
+function renderGraph(){const box=$('tree');if(M.blender_lesson)return renderCompactTree(box);box.classList.remove('compact-tree');const bw=box.clientWidth||300,bh=Math.max(180,(box.clientHeight||300)-(M.blender_lesson?110:0)),G=layoutGraph(graphModel(),bw-24);
   const fitv=()=>{const k=Math.min(1,(bw-24)/(G.W+28),G.wide?1:(bh-24)/G.H);return {k,x:(bw-G.W*k)/2+(G.wide?7*k:0),y:12}};
   const on=G.nodes.find(n=>n.stepIndex===cur)||G.nodes.filter(n=>n.gs.includes(secSel)).pop();
   if((!gview||gview.id!==M.id)&&M.blender_lesson&&on){
@@ -2003,6 +2036,88 @@ function wireTreeTiles(box,G){
     }
   },true);
   svg.addEventListener('pointercancel',e=>{if(drag){clear();drag=null;e.stopImmediatePropagation()}},true);
+}
+
+// Compact authoring view: the section owns its tiles. No global palette.
+const tileColors={reason:'#e9d5ff',tool:'#fde68a',selection:'#fed7aa',action:'#bfdbfe',check:'#bbf7d0'};
+const tileShort={reason:'Why',tool:'Tool',selection:'Select',action:'How',check:'Check'};
+function tileLetter(i){let out='';for(let n=i+1;n;n=Math.floor((n-1)/26))out=String.fromCharCode(65+(n-1)%26)+out;return out}
+function renderCompactTree(box){
+  box.classList.remove('teaching-enabled');box.classList.add('compact-tree');
+  const secs=sections(),chs=chapters(),active=secs[secSel]?.ch??0;
+  const noteTile=(n,key,j)=>'<button type="button" class="ct-note '+(n.level==='high'?'ct-high':'')+'" style="--tile:'+ (tileColors[n.kind]||'#e9d5ff')+'" data-ct-note="'+esc(key)+'" data-n="'+j+'" title="'+esc(n.label+': '+n.body)+'">'+esc(tileShort[n.kind]||n.label)+'</button>';
+  const notes=key=>teachingItems(key).map((n,j)=>n.level==='hidden'?'':noteTile(n,key,j)).join('');
+  let html='<div class="ct-root">'+esc(M.title||'Model')+'</div><div class="ct-branches">';
+  chs.forEach((c,k)=>{
+    const open=k===active,needs=chapterNeeds()[k]||[];
+    html+='<div class="ct-chapter"><button type="button" class="ct-chapter-head '+(open?'ct-open':'')+'" data-ct-ch="'+k+'"><b>'+ (k+1)+'</b><span>'+esc(c.title)+'</span>'+(needs.length?'<small title="Requires chapters '+needs.map(n=>n+1).join(', ')+'">← '+needs.map(n=>n+1).join(', ')+'</small>':'')+'</button>';
+    if(open){
+      html+='<div class="ct-sections">';
+      secs.forEach((sec,g)=>{if(sec.ch!==k)return;
+        const key=targetSection(sec),selected=g===secSel;
+        html+='<section class="ct-section '+(selected?'ct-active':'')+'" data-ct-section="'+g+'"><div class="ct-section-head"><button type="button" class="ct-section-name" data-ct-select="'+g+'"><b>'+secLabel(sec).replace('Section ','')+'</b> '+esc(sec.title)+'</button><button type="button" class="ct-add" data-ct-add="'+g+'" aria-label="Add teaching block to section" title="Add teaching block">+</button></div>';
+        html+='<div class="ct-tiles">';
+        for(let i=sec.start;i<=sec.end;i++){
+          const sk=targetStep(i),title=text(M.operations[i]).title||M.operations[i].operator;
+          html+='<div class="ct-step-group"><button type="button" class="ct-step '+(cur===i?'ct-current':'')+'" data-ct-step="'+i+'" title="'+esc(title)+'" aria-label="'+esc('Step '+(i-sec.start+1)+': '+title)+'">'+tileLetter(i-sec.start)+'</button>'+notes(sk)+'</div>';
+        }
+        html+=notes(key)+'</div><div class="ct-menu" hidden></div></section>';
+      });
+      html+='</div>';
+    }
+    html+='</div>';
+  });box.innerHTML=html+'</div>';
+  const chooseSection=g=>{const sec=secs[g];if(!sec)return;secSel=g;seek(T[sec.start].start+.01,true);graphTeachingTarget=targetSection(sec);renderHier();renderNotes();$('notes').scrollTop=0};
+  box.querySelectorAll('[data-ct-ch]').forEach(b=>b.onclick=()=>{const g=secs.findIndex(s=>s.ch===+b.dataset.ctCh);chooseSection(g)});
+  box.querySelectorAll('[data-ct-select]').forEach(b=>b.onclick=()=>chooseSection(+b.dataset.ctSelect));
+  box.querySelectorAll('[data-ct-step]').forEach(b=>b.onclick=()=>{
+    const i=+b.dataset.ctStep;secSel=secOf(i);seek(T[i].start+.01,true);graphTeachingTarget=targetStep(i);renderHier();renderNotes();
+    document.querySelector('#notes .stb[data-i="'+i+'"]')?.scrollIntoView({block:'nearest'});
+  });
+  box.querySelectorAll('[data-ct-note]').forEach(b=>b.onclick=()=>{
+    const key=b.dataset.ctNote;graphTeachingTarget=key;
+    if(key.startsWith('step:')){const i=+key.slice(5);secSel=secOf(i);seek(T[i].start+.01,true);graphTeachingTarget=key}
+    renderHier();renderNotes();$('notes').scrollTop=0;
+  });
+  box.querySelectorAll('[data-ct-add]').forEach(b=>b.onclick=()=>{
+    const g=+b.dataset.ctAdd,sec=secs[g],menu=b.closest('.ct-section').querySelector('.ct-menu'),was=menu.hidden;
+    box.querySelectorAll('.ct-menu').forEach(m=>m.hidden=true);if(!was)return;
+    const useStep=cur>=sec.start&&cur<=sec.end,sectionKey=targetSection(sec),stepKey=targetStep(cur);
+    menu.innerHTML='<label>Add to <select aria-label="Block destination"><option value="section">Section</option>'+(useStep?'<option value="step">Step '+tileLetter(cur-sec.start)+'</option>':'')+'</select></label>'+
+      noteTemplates.map((n,j)=>'<button type="button" data-template="'+j+'"><i style="background:'+tileColors[n.kind]+'"></i>'+esc(n.label)+'</button>').join('');
+    menu.hidden=false;
+    menu.querySelectorAll('[data-template]').forEach(x=>x.onclick=()=>{
+      const key=menu.querySelector('select').value==='step'?stepKey:sectionKey;
+      graphTeachingTarget=key;teachingAdd(key,noteTemplates[+x.dataset.template]);$('notes').scrollTop=0;
+    });
+  });
+  // Drag a letter to an adjacent section boundary, or a teaching tile to a
+  // section or letter. Capture on the button keeps touch and mouse consistent.
+  box.querySelectorAll('[data-ct-step],[data-ct-note]').forEach(b=>{
+    let d=null,ghost=null,hover=null,suppress=false;
+    const clear=()=>{ghost?.remove();ghost=null;hover?.classList.remove('ct-drop','ct-denied');hover=null;b.classList.remove('ct-carry')};
+    const destination=e=>{const el=document.elementFromPoint(e.clientX,e.clientY),secEl=el?.closest('[data-ct-section]');
+      if(!secEl||!box.contains(secEl))return null;
+      const g=+secEl.dataset.ctSection,step=el.closest('[data-ct-step]'),note=el.closest('[data-ct-note]');
+      return {g,el:step||secEl,key:step?targetStep(+step.dataset.ctStep):targetSection(secs[g]),note};};
+    b.onpointerdown=e=>{if(e.button!==0)return;d={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};suppress=false;b.setPointerCapture(e.pointerId)};
+    b.onpointermove=e=>{if(!d||d.id!==e.pointerId)return;
+      if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>5)d.moved=true;if(!d.moved)return;
+      b.classList.add('ct-carry');if(!ghost){ghost=document.createElement('div');ghost.className='ct-ghost';ghost.textContent=b.textContent;document.body.append(ghost)}
+      ghost.style.left=(e.clientX+12)+'px';ghost.style.top=(e.clientY+12)+'px';
+      if(hover)hover.classList.remove('ct-drop','ct-denied');
+      const dst=destination(e),ok=dst&&(b.dataset.ctStep!=null?canMoveBoundary(+b.dataset.ctStep,dst.g):true);
+      hover=dst?.el||null;if(hover)hover.classList.add(ok?'ct-drop':'ct-denied');ghost.classList.toggle('ct-ghost-ok',!!ok);
+    };
+    b.onpointerup=e=>{if(!d)return;const moved=d.moved,dst=destination(e);d=null;suppress=moved;clear();if(!moved||!dst)return;
+      if(b.dataset.ctStep!=null){const i=+b.dataset.ctStep;if(canMoveBoundary(i,dst.g)&&boundaryMove(i,dst.g)){
+        secSel=secOf(i);seek(T[i].start+.01,true);renderAll();}}
+      else{const key=b.dataset.ctNote,j=+b.dataset.n,to=dst.key,before=dst.note&&dst.note.dataset.ctNote===to?+dst.note.dataset.n:null;
+        if(moveTeachingTile(key,j,to,before)){graphTeachingTarget=to;renderHier();renderNotes();}}
+    };
+    b.onpointercancel=()=>{d=null;suppress=true;clear()};
+    const click=b.onclick;b.onclick=e=>{if(suppress){suppress=false;return}click?.(e)};
+  });
 }
 const originalStepBlock=stepBlock;
 stepBlock=function(i,s,printable){
