@@ -749,7 +749,6 @@ def stage_chapters(steps, sections=None):
     """One chapter per run of (stage, section): "Layout · Engine block". The
     first chapter of a stage says what the stage is for. Pops the "stage" and
     "section" marks design_order left on the steps."""
-    from collections import Counter
     names = [sec["title"] for sec in sections or ()]
     runs = []
     for st in steps:
@@ -769,11 +768,8 @@ def stage_chapters(steps, sections=None):
             seen.add(k)
             speech = "Stage %d of %d: %s. %s " % (used.index(k) + 1, len(used), stage, why)
         speech += "%s: %s." % (group or "Now", _listing(parts))
-        tools = Counter(st.get("tool") or st["operator"] for st in sts)
         result.append({"id": "c%d" % (n + 1), "title": title[:120],
-                       "reasoning": ("%s. Parts: %s. Blender: %d operations (%s)." % (
-                           why, ", ".join(parts), len(sts),
-                           ", ".join("%d× %s" % (v, t) for t, v in tools.most_common())))[:1800],
+                       "reasoning": (why.rstrip(".") + ".")[:1800],      # what a learner reads; counts stay out
                        "source": "rule-generated", "step_ids": [st["id"] for st in sts],
                        "script": [{"step_id": sts[0]["id"], "phase": "TOOL", "target": "overview",
                                    "title": title[:120], "caption": "", "speech": speech.strip()[:600],
@@ -861,7 +857,6 @@ def assembly_order(steps, assemblies):
 def assembly_chapters(steps, assemblies):
     """One chapter per subassembly: its title, and one short spoken line (shown
     as the card's caption, spoken = shown). Pops the "group_index" marks."""
-    from collections import Counter
     runs = []
     for st in steps:
         g = st.pop("group_index")
@@ -874,11 +869,8 @@ def assembly_chapters(steps, assemblies):
         parts = list(dict.fromkeys(re.sub(r"\.\d{3}$", "", st["part"]) for st in sts))
         made.append(parts)
         speech = "Group %d of %d: %s. %s" % (n + 1, len(runs), a["title"], a.get("why") or "")
-        tools = Counter(st.get("tool") or st["operator"] for st in sts)
         result.append({"id": "c%d" % (n + 1), "title": a["title"][:120],
-                       "reasoning": ("%s Parts: %s. Blender: %d operations (%s)." % (
-                           a.get("why") or a["title"] + ".", ", ".join(parts), len(sts),
-                           ", ".join("%d× %s" % (v, t) for t, v in tools.most_common())))[:1800],
+                       "reasoning": (a.get("why") or a["title"] + ".")[:1800],      # what a learner reads; counts stay out
                        "source": "ai-inferred", "step_ids": [st["id"] for st in sts],
                        "script": [{"step_id": sts[0]["id"], "phase": "TOOL", "target": "overview",
                                    "title": a["title"][:120], "caption": "", "speech": speech.strip()[:600],
