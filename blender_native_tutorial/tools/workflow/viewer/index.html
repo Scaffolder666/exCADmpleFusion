@@ -130,6 +130,9 @@ select.blue{appearance:none;padding-right:28px;background:var(--blue) url("data:
 .stb.on .sbody{box-shadow:inset 0 0 0 2px var(--blue)}
 .stt{margin:0 0 4px;font-weight:700;font-size:15.5px}
 .sth{margin:0;font-size:14.5px;line-height:1.6}
+.swhy{margin:3px 0 0;font-size:14px;color:#0f766e}.swhy b{font-weight:700;margin-right:4px}.stool{margin:3px 0 0;font-size:13.5px;color:#475569}.stool b{color:#b45309}
+.parth{list-style:none;margin:14px 0 4px;padding:7px 10px;background:#eef4ff;border-radius:8px}.parth b{color:#2563eb;margin-right:8px}.parth span{color:#334155}
+#lvB[aria-pressed=true]{background:#1d4ed8;color:#fff}
 .sbody .vis{margin:12px 0 0;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
 .sbody .vis .main{border:0;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.15);background:var(--panel)}
 .showh{background:none;border:1px dashed var(--line);border-radius:8px;color:var(--blue)}
@@ -229,7 +232,7 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
     </section>
     <section class="pane" id="notesP">
       <div class="ph"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>NOTES</h2>
-        <button id="outB" hidden title="Download this tutorial as edited here, for the Blender player (EXCAMPLE > Library > add file)">Export lesson</button><button class="blue" id="editB">Edit Notes</button><button id="full" aria-label="Expand notes" title="Expand notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
+        <button id="lvB" aria-pressed="false" title="Concise: what to do and why. Detailed: full sentences and what each tool does.">Detailed</button><button id="outB" hidden title="Download this tutorial as edited here, for the Blender player (EXCAMPLE > Library > add file)">Export lesson</button><button class="blue" id="editB">Edit Notes</button><button id="full" aria-label="Expand notes" title="Expand notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
       <p class="save" id="save" hidden></p>
       <div class="tabs" id="tabs" role="tablist"></div>
       <div class="scroll" id="notes"></div>
@@ -252,7 +255,7 @@ const pct=x=>x==null?'–':(x*100).toFixed(x<0.01?2:1)+'%';
 const nameOf=m=>{const [part,method]=m.id.split('__'),p=part.split('_');
   const n=NAMES[p.slice(0,2).join('_')]||NAMES[p[0]]||m.title;return method?`${n} \u00b7 ${method} ${METHODS[method]||''}`.trim():n};
 const ICON_NOTE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 9h6M9 13h6"/></svg>';
-let DATA,M,T=[],TOTAL=1,time=0,playing=false,cur=0,secSel=0,img=true,inter=true,verbose=false,editing=false,edits={},shown=null;
+let DATA,M,T=[],TOTAL=1,time=0,playing=false,cur=0,secSel=0,img=true,inter=true,verbose=false,detail=false,editing=false,edits={},shown=null;
 
 /* ----- content = rule content + edits (same document format apply_edits.py reads) ----- */
 function base(m){const ids=m.operations.map(o=>o.id),c=m.content;
@@ -287,7 +290,7 @@ async function wordOne(q){wordBusy++;const m=q.m;
       steps:q.ops.map(({o,sec})=>{const r=m.content.steps[o.id]||{};return {key:stepKey(o),section:sec,part:objName(o),mode:o.args?.recorded?.mode||'',title:r.title||'',how:r.how||''}})};
     const r=await fetch('/api/wording',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     if(!r.ok){wordOff=true;return}
-    const out=await r.json(),draft=Object.fromEntries(body.steps.map(x=>[x.key,x.how]));for(const x of out.steps||[])words[m.id+':'+x.key]=x.kept?{kept:true,d:draft[x.key]}:{title:x.title,how:x.how,_ai:true,d:draft[x.key]};
+    const out=await r.json(),draft=Object.fromEntries(body.steps.map(x=>[x.key,x.how]));for(const x of out.steps||[])words[m.id+':'+x.key]={...(x.kept?{kept:true}:{title:x.title,how:x.how,_ai:true}),...(x.why?{why:x.why}:{}),d:draft[x.key]};for(const [n,g] of Object.entries(out.parts||{}))words[m.id+':part:'+n]={goal:g};
     try{localStorage.setItem('cadpipe-words-v1',JSON.stringify(words))}catch(e){}
     if(M===m&&!editing&&q.ops.some(x=>x.g===secSel))renderNotes()}
   catch(e){wordOff=true}finally{wordBusy--;wordNext()}}
@@ -588,6 +591,40 @@ const MENU={'mesh.subdivide':'Right-click ▸ Subdivide','object.shade_smooth':'
 const KEYS={'transform.translate':['G'],'transform.resize':['S'],'transform.rotate':['R'],'mesh.extrude_region_move':['E'],'mesh.extrude_region_shrink_fatten':['Alt','E'],
   'mesh.inset':['I'],'mesh.bevel':['Ctrl','B'],'mesh.loopcut_slide':['Ctrl','R'],'mesh.delete':['X'],'mesh.duplicate_move':['Shift','D'],'object.duplicate_move':['Shift','D'],
   'object.duplicate_move_linked':['Alt','D'],'object.join':['Ctrl','J'],'object.transform_apply':['Ctrl','A'],'mesh.merge':['M'],'transform.shrink_fatten':['Alt','S'],'mesh.subdivide':[],'object.shade_smooth':[],'mesh.bridge_edge_loops':[]};
+/* What each tool does, in one plain line: written once, used for every model (no AI). A tool missing here shows
+   no line; the step still has its own reason. */
+const TOOL_WHY={
+ 'mesh.primitive_':'starts a part from a simple shape you can size exactly','curve.primitive_':'starts a curve that a tube or path can follow',
+ 'transform.translate':'moves it; typing the distance puts it exactly in place','transform.resize':'changes its size; typing the factor makes it exact',
+ 'transform.rotate':'turns it around one axis by an exact angle','object.transform_apply':'makes the current size the new normal, so later tools measure real sizes',
+ 'mesh.extrude_region_move':'pulls a face out and builds new sides behind it','mesh.extrude_context_move':'pulls a face out and builds new sides behind it',
+ 'mesh.extrude_region_shrink_fatten':'pushes faces out along the way they face','transform.shrink_fatten':'pushes faces in or out along the way they face',
+ 'mesh.inset':'makes a smaller face inside a face, a border to build from','mesh.bevel':'rounds or cuts a sharp edge into a softer one',
+ 'mesh.loopcut_slide':'adds a ring of edges around the part, so it can bend or be shaped there','mesh.loopcut':'adds a ring of edges around the part, so it can bend or be shaped there',
+ 'mesh.subdivide':'splits faces into smaller ones, for more detail','mesh.bridge_edge_loops':'joins two open edge rings with a tube of faces',
+ 'mesh.spin':'sweeps a profile around a center, like a lathe','mesh.merge':'joins several points into one','mesh.remove_doubles':'joins points that sit on top of each other',
+ 'mesh.delete':'removes what is selected','mesh.dissolve_edges':'removes edges but keeps the surface','mesh.dissolve_faces':'joins faces into one','mesh.dissolve_verts':'removes points but keeps the surface','mesh.dissolve_limited':'cleans away edges that do not change the shape',
+ 'mesh.edge_face_add':'fills the selected points or edges with a face','mesh.fill_grid':'fills a hole with a neat grid of faces','mesh.flip_normals':'turns faces to point the other way',
+ 'mesh.normals_make_consistent':'makes all faces point outward','mesh.separate':'splits the selection off into its own part','mesh.knife_tool':'cuts new edges across faces by hand',
+ 'mesh.duplicate_move':'copies the selection inside the same part','transform.edge_slide':'slides edges along the surface','transform.tilt':'tilts a curve point',
+ 'object.duplicate_move':'copies the whole part, with the same shape and settings','object.duplicate':'copies the whole part, with the same shape and settings',
+ 'object.duplicate_move_linked':'copies the part but keeps one shared shape: edit one, all change','object.join':'puts several parts together into one part',
+ 'object.convert':'turns it into an ordinary mesh you can edit face by face','object.modifier_apply':'makes the modifier\'s result permanent',
+ 'object.shade_smooth':'makes the surface look smooth without changing its shape','object.shade_flat':'shows every face flat again','object.shade_auto_smooth':'smooths curved areas and keeps sharp corners','object.shade_smooth_by_angle':'smooths curved areas and keeps sharp corners',
+ 'object.subdivision_set':'smooths the shape with more, smaller faces','curve.extrude_move':'adds a new point to the end of the curve','curve.subdivide':'adds points between curve points',
+ 'curve.cyclic_toggle':'closes the curve into a loop','curve.make_segment':'joins two curve ends','curve.switch_direction':'reverses which way the curve runs','curve.handle_type_set':'changes how the curve bends at a point','curve.delete':'removes curve points',
+ 'mod:Boolean':'a modifier that cuts one part out of another, and can be changed later','mod:Array':'a modifier that copies the part in a row; one value moves all copies',
+ 'mod:Mirror':'a modifier that copies the part to the other side, perfectly matched','mod:Bevel':'a modifier that rounds edges, and can be changed later',
+ 'mod:Solidify':'a modifier that gives a thin surface a real thickness','mod:Subdivision Surface':'a modifier that smooths the shape with more faces',
+ 'mod:Screw':'a modifier that sweeps a profile around an axis, like a lathe','mod:Weld':'a modifier that joins points that touch','mod:Curve':'a modifier that bends the part along a curve',
+ 'mod:Simple Deform':'a modifier that twists, bends or tapers the part','mod:Displace':'a modifier that pushes the surface in and out','mod:Weighted Normal':'a modifier that makes flat faces look crisp',
+ 'mod:Smooth by Angle':'smooths curved areas and keeps sharp corners','mod:Triangulate':'a modifier that splits faces into triangles','mod:Decimate':'a modifier that uses fewer faces',
+ 'mod:Wireframe':'a modifier that turns edges into thin bars','mod:Skin':'a modifier that grows a thick shape around edges','mod:Lattice':'a modifier that bends the part with a cage','mod:Shrinkwrap':'a modifier that wraps the part onto another'};
+function toolKey(o){if(o.args?.modifier)return 'mod:'+String(o.operator||'').replace(/^Blender /,'').replace(/ \(.*\)$/,'');
+  const op=o.args?.recorded?.op||'';return /^(mesh|curve)\.primitive_/.test(op)?op.replace(/primitive_.*/,'primitive_'):op}
+function toolWhy(o){return TOOL_WHY[toolKey(o)]||''}
+// The first step of the model that uses each tool: there the tool is new and gets its line even in Concise.
+function firstUse(i){const k=toolKey(M.operations[i]);return !!k&&!M.operations.slice(0,i).some(x=>toolKey(x)===k)}
 // The command as keys and a typed value, or a menu path.
 function cmdOf(i){const o=M.operations[i],r=o.args?.recorded,op=r?.op||'',p=r?.props||{};let keys=KEYS[op]?[...KEYS[op]]:[],menu=MENU[op]||'',val='';
   if(/^transform\.(translate|resize)$/.test(op)){keys.push(...axisKeys(p.constraint_axis));val=vecText(p.value,p.constraint_axis)}
@@ -894,7 +931,10 @@ function stepKeys(i){const o=M.operations[i],t=text(o),out=[];
   if(verbose){out.push(`Tool: ${t.tool}${t.shortcut?' ('+t.shortcut+')':''}.`);if(t.tool_why)out.push(t.tool_why);if(t.tip)out.push('Tip: '+t.tip)}
   return out}
 function stepBlock(i,s,printable){const o=M.operations[i],t=text(o),e=t._e,ed=editing?'true':'false';
-  let h=`<li class="stb ${i===cur?'on':''}" data-i="${i}"><button class="num" data-seek="${i}" aria-label="Play step ${i-s.start+1}">${i-s.start+1}</button><div class="sbody"><p class="stt" contenteditable="${ed}" data-f="title" data-id="${o.id}">${esc(t.title)}</p><p class="sth"><span contenteditable="${ed}" data-f="how" data-id="${o.id}">${esc(t.how||'')}</span>${(e.title||e.how)?'<span class="edited">edited</span>':''}</p>`;
+  let h=`<li class="stb ${i===cur?'on':''}" data-i="${i}"><button class="num" data-seek="${i}" aria-label="Play step ${i-s.start+1}">${i-s.start+1}</button><div class="sbody"><p class="stt" contenteditable="${ed}" data-f="title" data-id="${o.id}">${esc(t.title)}</p><p class="sth"${M.provenance?.history_limit&&!detail&&!editing&&(cmdOf(i).keys.length||cmdOf(i).menu)?' hidden':''}><span contenteditable="${ed}" data-f="how" data-id="${o.id}">${esc(t.how||'')}</span>${(e.title||e.how)?'<span class="edited">edited</span>':''}</p>`;
+  if(M.provenance?.history_limit){const tw=toolWhy(o),nw=firstUse(i);
+    if(t.why||editing)h+=`<p class="swhy"><b>Why</b> <span contenteditable="${ed}" data-f="why" data-id="${o.id}">${esc(t.why||'')}</span></p>`;
+    if(tw&&(detail||nw))h+=`<p class="stool">${nw?'<b>New tool</b> · ':''}${esc(String(o.operator||'').replace(/^Blender /,''))}: ${esc(tw)}</p>`}
   const kp=stepKeys(i);if(kp.length&&(verbose||t.emphasis==='key'))h+=`<div class="kp"><b class="h">Key points:</b><ol>${kp.map(k=>`<li>${esc(k)}</li>`).join('')}</ol></div>`;
   if(verbose)h+=`<div class="verb">Operation: ${esc(o.operator)} · ${esc(argSentence(o))}</div>`;
   if(editing&&i>0){const sb=st().units.some(u=>u.start===i),cb=st().chapters.some(c=>c.start===i);
@@ -916,7 +956,10 @@ function sectionStrip(s){if(!M.provenance?.history_limit||s.end<=s.start)return 
   return `<div class="strip">${fig(beforeThumb(idx[0]),'Before')}${idx.map((i,k)=>'<span class="arr">→</span>'+fig(stepThumb(i,true),k===idx.length-1?'After':'Step '+(i-s.start+1),i)).join('')}</div>`}
 function section(s,printable){const ed=editing?'true':'false';
   let h=`<div class="sec"><h3 contenteditable="${ed}" data-u="${s.ustart}">${esc(s.title)}</h3>${printable?'':sectionStrip(s)}<ol class="steps">`;
-  for(let i=s.start;i<=s.end;i++)h+=stepBlock(i,s,printable);
+  for(let i=s.start;i<=s.end;i++){const n=objName(M.operations[i]);
+    if(M.provenance?.history_limit&&n&&(i===s.start||objName(M.operations[i-1])!==n)){const g=words[M.id+':part:'+n]?.goal;
+      h+=`<li class="parth"><b>${esc(n)}</b>${g?`<span>${esc(g)}</span>`:''}</li>`}
+    h+=stepBlock(i,s,printable)}
   return h+'</ol></div>'}
 let gifTimer=null;
 function startGifs(){clearInterval(gifTimer);if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
@@ -986,7 +1029,7 @@ function exportOutline(){const a=outlineAssemblies(),blob=new Blob([JSON.stringi
 // (chapters, sections, why) and every step text the author changed, keyed by the recorded action it
 // came from (args.recorded.seq; a saved modifier by part and name). The service applies them without AI.
 function authorTexts(){const out={},ed=st().steps;
-  for(const o of M.operations){const w=wordOf(o),e={...(w?._ai?{title:w.title,how:w.how}:{}),...(ed[o.id]||{})},v={};for(const f of ['title','how','why'])if(e[f])v[f]=e[f];if(!Object.keys(v).length)continue;
+  for(const o of M.operations){const w=wordOf(o),e={...(w?._ai?{title:w.title,how:w.how}:{}),...(w?.why?{why:w.why}:{}),...(ed[o.id]||{})},v={};for(const f of ['title','how','why'])if(e[f])v[f]=e[f];if(!Object.keys(v).length)continue;
     const key=stepKey(o);if(key)out[key]={...out[key],...v}}
   return out}
 function stepKey(o){const seq=o?.args?.recorded?.seq;return seq!=null?String(seq):o?.args?.modifier?'mod:'+objName(o)+':'+o.args.modifier:null}
@@ -1026,6 +1069,7 @@ $('hideH').onclick=()=>{setHier($('cols').classList.contains('nohier'))};
 $('full').onclick=()=>{const f=$('cols').classList.toggle('fullnotes');$('full').setAttribute('aria-label',f?'Back to three panels':'Expand notes')};
 $('outB').onclick=()=>exportBlenderLesson();
 $('notes').addEventListener('click',e=>{const f=e.target.closest('.strip figure[data-go]');if(f)seek(T[+f.dataset.go].start+.01,true)});
+$('lvB').onclick=()=>{detail=!detail;$('lvB').setAttribute('aria-pressed',String(detail));renderNotes()};
 $('editB').onclick=()=>{editing=!editing;$('editB').textContent=editing?'Done':'Edit Notes';if(editing){playing=false;setPlay();$('save').hidden=false;$('save').textContent='Editing: click any title or step text to change it. The steps and their order stay fixed.'}renderNotes()};
 document.addEventListener('keydown',e=>{if(e.target.closest('[contenteditable=true],input,select'))return;if(e.key===' '){e.preventDefault();$('play').click()}if(e.key==='ArrowRight')$('nextb').click();if(e.key==='ArrowLeft')seek(T[Math.max(cur-1,0)].start+.01,true)});
 

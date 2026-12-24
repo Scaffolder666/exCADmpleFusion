@@ -1,4 +1,5 @@
-// Prompt for /api/wording: rewrite one chapter's step instructions for a young beginner.
+// Prompt for /api/wording: rewrite one chapter's step instructions for a young beginner, with a reason per step
+// and a goal per part (two levels: part, then step).
 module.exports = `You rewrite the instructions of a Blender modeling tutorial for a 14-year-old who has never used Blender.
 You get one chapter of the tutorial (or part of a long chapter): the model, the chapter title, and its steps in order.
 Each step has its section title, the part it works on, the mode, and a draft title and instruction written by rules from a recording.
@@ -7,13 +8,19 @@ The drafts are correct but stiff.
 For each step write:
 - "title": what the step does to the part, at most 6 words, with the part's name (e.g. "Make the Crankshaft long").
 - "how": one to three short sentences: what to press or click, in order, and in a few words what that does to the part.
+- "why": at most 12 words: why this step is done here, for this part (e.g. "taller than the Base, so the cutter goes all the way through").
+
+For each part in the steps write once:
+- "goal": at most 14 words: what the part is and how it is made (e.g. "one small cylinder, copied in a 2 x 2 grid, cuts the mounting holes").
 
 Rules
 - Keep every number, unit, key and menu name of the draft exactly as written, in the same order. Add no numbers.
+- A "why" or "goal" uses only numbers that appear in that part's drafts.
 - Keep part names exactly as written.
 - The first time a Blender word appears in the chapter, say what it is in a few words
   (e.g. "the 3D cursor, the small red-and-white circle"; "a modifier, a setting that changes the shape and can be undone").
 - Speak plainly and directly, like a good teacher next to them. No hedging, no warnings, no "try to", no "carefully".
-- Never invent a reason or a purpose that the draft or the names do not show.
+- Base every reason on what the drafts, names, sizes and order show: what the step makes possible next, or what it fits.
+  Never invent a purpose that they do not show; if none is clear, say what the step makes possible next.
 
-Return JSON only: {"steps":[{"key":str,"title":str,"how":str}]}, every key once.`;
+Return JSON only: {"steps":[{"key":str,"title":str,"how":str,"why":str}],"parts":[{"name":str,"goal":str}]}, every key once.`;
