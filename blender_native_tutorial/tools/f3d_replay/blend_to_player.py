@@ -1105,6 +1105,10 @@ def export_player(destination):
         for other, modifier in _tools(obj):
             users.setdefault(other.name, []).append((obj.name, modifier))
     recording = _load_recording()
+    # The Recorder notes the millimetres per unit the author worked in; the Blender lesson uses the same number
+    # (source_scale), so the Studio's step text does too (Radial: scene scale 1 m, recorded 1 mm per unit).
+    if recording and float(recording.get("mm_per_unit") or 0) > 0:
+        mm = float(recording["mm_per_unit"])
     recorded = _recorded_by_object(recording, mesh_objects)
     items = _plan(mesh_objects, users, mm, recorded)
     planned = sum(1 if "plain" in item else len(_shape_modifiers(item["obj"])) +
@@ -1355,7 +1359,7 @@ def export_player(destination):
               "objects_with_modifiers": sum(bool(obj.modifiers) for obj in mesh_objects),
               "modifier_stages": sum(len(obj.modifiers) for obj in mesh_objects),
               "observed_steps": len(operations),
-              "recorded_steps": sum(len(v) for v in recorded.values()), "mm_per_blender_unit": _mm_per_unit(), "manual_edit_history": "not available from a standard .blend file",
+              "recorded_steps": sum(len(v) for v in recorded.values()), "mm_per_blender_unit": mm, "manual_edit_history": "not available from a standard .blend file",
               "geometry": "captured at each observed modifier prefix using Blender's evaluated dependency graph"}
     model = {"id": "blender-source-" + _safe_id(Path(source_path).stem),
              "title": Path(source_path).stem or "Blender model", "operations": operations,
