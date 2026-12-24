@@ -857,7 +857,7 @@ class AuthorWordsOnCardTests(unittest.TestCase):
     def test_task_card_leads_with_the_task_and_folds_the_keys_away(self):
         src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
         body=src.split('def _draw_task_card')[1].split('\ndef ')[0]
-        self.assertIn("text=_wrap_px(_step_do(first)",body)
+        self.assertIn("else _step_do(first),w-tx-pad",body)
         self.assertIn("keys=_wrap_px(exact,w-2*pad,ss,4) if opened else []",body)
         self.assertIn("S['turn_buttons']['TURN_MORE']",body)        # the bottom line opens and closes them
         self.assertIn("if turn.get('action') and turn['first']!=START and _step_do(turn['first'])",src)   # other lessons keep their card

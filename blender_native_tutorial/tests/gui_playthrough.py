@@ -55,6 +55,7 @@ SPIN_DONE = {}     # step id -> the Spin settings typed so far (the Adjust panel
 
 STAGE_SHOTS = {int(x) for x in os.environ.get('EXCAM_TEST_STAGE_SHOTS', '').split(',') if x.strip()}   # optional: steps shot at every stage (teacher)
 ROUGH = float(os.environ.get('EXCAM_TEST_ROUGH', '1'))   # e.g. 1.1: drags 10 % off, as by hand
+WRONG_TURN = bool(os.environ.get('EXCAM_TEST_WRONG_TURN'))     # turn each part the wrong way first
 
 
 def pick(step):
@@ -495,6 +496,20 @@ def step():
             need = next((it['key'] for it in turn.get('checklist') or () if not it['done']), turn['needs'][0])
             if turn['ok_at']:
                 acts['done'].update(turn['needs']);return .3
+            if need == 'look' and acts.get('did_need') != need:
+                # The side to click faces away: this learner turns the view until it shows.
+                acts['did'] = time.monotonic();acts['did_need'] = need
+                normal = nt.camera.selection_normal(step['frames'][0]) or (0, 1, 0)
+                area.spaces.active.region_3d.view_rotation = nt.Vector((normal[0]+.3, normal[1]+.2, normal[2]+.4)).to_track_quat('Z', 'Y')
+                log('  turned the view toward', [round(x, 2) for x in normal]);return .5
+            wrong = state.setdefault('wrong_turns', {})
+            if need == 'obj_rotate' and WRONG_TURN and wrong.get(key, 0) != 'back':
+                # First the wrong way: this must not be ticked, unless the part looks the same either way.
+                a = dict(step['args']);first = key not in wrong
+                if not first and time.monotonic()-wrong[key] < 2.5:return .3
+                with bpy.context.temp_override(window=win, area=area, region=region):do_obj(nt, dict(step, args=dict(a, value=-a['value'] if first else a['value'])), need)
+                log('  turned', step['part'], 'the wrong way' if first else 'back: the wrong turn was not ticked')
+                wrong[key] = time.monotonic() if first else 'back';return .3
             if step.get('mode') in WHOLE_PART and acts.get('did_need') != need and need.partition(':')[0] in OBJ_DOABLE:
                 acts['did'] = time.monotonic();acts['did_need'] = need
                 with bpy.context.temp_override(window=win, area=area, region=region):do_obj(nt, step, need)

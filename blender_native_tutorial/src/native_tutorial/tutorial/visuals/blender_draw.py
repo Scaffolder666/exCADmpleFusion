@@ -121,6 +121,30 @@ def wrap_px(text, width, size, max_lines):
     return [line for line in lines if line]
 
 
+def curved_arrow(points, unit, color):
+    """Draw a thick arrow along a path of 2D points, its head on the last one."""
+    path = [Vector(p) for p in points]
+    head, tip = 22*unit, path[-1]
+    body = [p for p in path[:-1] if (tip-p).length > head*.8]
+    if len(body) < 2:
+        return arrow(*path[0], *tip, unit, color)
+    towards = (tip-body[-1]).normalized()
+    body.append(tip-towards*head*.9)
+    sides = []
+    for a, b in zip([body[0]]+body[:-1], body[1:]+[tip]):
+        d = (b-a).normalized()
+        sides.append(Vector((-d.y, d.x))*3.2*unit)
+    vertices = []
+    for a, b, m, n in zip(body, body[1:], sides, sides[1:]):
+        vertices += [tuple(a+m), tuple(a-m), tuple(b+n), tuple(a-m), tuple(b-n), tuple(b+n)]
+    base, across = tip-towards*head, Vector((-towards.y, towards.x))*13*unit
+    vertices += [tuple(tip), tuple(base+across), tuple(base-across)]
+    batch = batch_for_shader(shader(), 'TRIS', {'pos': vertices})
+    shader().bind()
+    shader().uniform_float('color', color)
+    batch.draw(shader())
+
+
 def arrow(ax, ay, bx, by, unit, color):
     """Draw a thick 2D arrow whose head touches the target."""
     direction = Vector((bx-ax, by-ay))

@@ -1,14 +1,31 @@
 """The before/after picture on a task card: what it marks as new, and where its arrows point."""
 import importlib.util
+import math
 from pathlib import Path
+import sys
+import types
 import unittest
 
 import numpy as np
 
-SOURCE = Path(__file__).resolve().parents[1] / 'src/native_tutorial/tutorial/visuals/step_picture.py'
-_spec = importlib.util.spec_from_file_location('step_picture', SOURCE)
-picture = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(picture)
+ROOT = Path(__file__).resolve().parents[1] / 'src/native_tutorial/tutorial'
+
+
+def load(name):
+    """A player module on its own: its packages import Blender, which the tests do not have."""
+    full = 'player.' + name
+    for package in ('player', full.rpartition('.')[0]):
+        sys.modules.setdefault(package, types.ModuleType(package)).__path__ = []
+    spec = importlib.util.spec_from_file_location(full, ROOT / (name.replace('.', '/') + '.py'))
+    module = sys.modules[full] = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    setattr(sys.modules[full.rpartition('.')[0]], full.rpartition('.')[2], module)
+    return module
+
+
+turning = load('runtime.turning')
+camera = load('runtime.camera')
+picture = load('visuals.step_picture')
 
 FACES = [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]]
 
@@ -58,6 +75,51 @@ class StepPictureTests(unittest.TestCase):
         for p in points:
             u, v = project(p)
             self.assertTrue(0 < u < 1 and 0 < v < 1)
+
+
+WEDGE = [[0, 0, 0], [6, 0, 0], [6, 0, 2], [0, 2, 0], [6, 2, 0], [6, 2, 2]]
+X = np.array([1., 0., 0.])
+
+
+class TurnTests(unittest.TestCase):
+    def turned(self, points, degrees):
+        return turning.rotated(points, X, math.radians(degrees), np.zeros(3))
+
+    def test_a_wedge_turned_the_other_way_is_not_right(self):
+        goal = self.turned(WEDGE, 90)
+        self.assertTrue(turning.in_place(goal, goal, WEDGE))
+        self.assertFalse(turning.faces_right(self.turned(WEDGE, -90), goal, WEDGE))
+        self.assertFalse(turning.faces_right(WEDGE, goal, WEDGE))
+
+    def test_a_few_degrees_off_is_right(self):
+        goal = self.turned(WEDGE, 90)
+        for slip in (-5, 5):
+            self.assertTrue(turning.in_place(self.turned(WEDGE, 90 + slip), goal, WEDGE))
+
+    def test_an_even_part_is_right_either_way(self):
+        rod = [[x, 3 * math.cos(k), 3 * math.sin(k)] for x in (-1, 1) for k in np.linspace(0, math.tau, 24, endpoint=False)]
+        goal = turning.rotated(rod, np.array([0., 0., 1.]), math.pi / 2, np.zeros(3))
+        self.assertTrue(turning.faces_right(turning.rotated(rod, np.array([0., 0., 1.]), -math.pi / 2, np.zeros(3)), goal, rod))
+
+    def test_the_curved_arrow_goes_the_way_the_part_turns(self):
+        before = box((0, 0, 0), (2, 2, 10))
+        after = {'vertices': [list(p) for p in turning.rotated(before['vertices'], X, math.radians(90), np.zeros(3))], 'faces': FACES}
+        steps = [step('a', 'p1', 'object.primitive_add', before), step('b', 'p1', 'object.transform', after, transform='rotate')]
+        (arrow,) = picture.scene(steps, 1, 1)['arrows']
+        self.assertGreater(len(arrow), 2)
+        first, last = arrow[0], arrow[-1]
+        self.assertGreater(float(np.cross(first, last)[0]), 0)         # the positive way round X
+
+
+class InSightTests(unittest.TestCase):
+    def test_only_a_face_turned_away_is_out_of_sight(self):
+        block = box((0, 0, 0), (2, 2, 2))
+        eye = (4, -8, 6)
+        self.assertTrue(camera.in_sight(dict(block, selected_faces=[1]), eye))        # the top
+        self.assertFalse(camera.in_sight(dict(block, selected_faces=[0]), eye))       # the bottom
+        self.assertFalse(camera.in_sight(dict(block, selected_edges=[[0, 3]]), (6, 0, 6)))
+        self.assertTrue(camera.in_sight(dict(block, selected_edges=[[4, 5]]), eye))
+        self.assertTrue(camera.in_sight(block, eye))                                  # nothing to click
 
 
 if __name__ == '__main__':

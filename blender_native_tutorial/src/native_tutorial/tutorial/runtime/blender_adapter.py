@@ -36,7 +36,7 @@ from bpy_extras.view3d_utils import location_3d_to_region_2d
 from mathutils import Matrix, Vector
 from .. import engine
 from ... import turn_check, op_actions, tutorial
-from . import viewport_hud, teacher, guidance, teaching, attention, camera, blender_look, adapt, compilation, scene_units
+from . import viewport_hud, teacher, guidance, teaching, attention, camera, blender_look, adapt, compilation, scene_units, turning
 from ..visuals import blender_draw, step_picture
 TOUR=guidance.Tour()
 TEACHER=teacher.Teacher()
@@ -344,7 +344,9 @@ def _request_teacher_focus(pos,decision,beat):
         frame=pos['step']['frames'][-1 if beat.get('target')=='result' else 0]
         model=frame['vertices']
     target=camera.focus_target(model,camera.selection_points(frame),kind,tuple(TEACHER.offset))
-    if target:TEACHER.request_focus(key,target[0],target[1],camera.selection_normal(frame),found[1])
+    # The first time the place faces away the learner turns the view (the 'look' action); after that the teacher does.
+    own=kind=='detail' and not _free() and _level_at(pos['index']) in adapt.FINE_LEVELS and not _practice().get('looked')
+    if target:TEACHER.request_focus(key,target[0],target[1],None if own else camera.selection_normal(frame),found[1])
 
 
 def _request_curve_focus(pos):
@@ -1113,6 +1115,7 @@ def _draw_teacher_gesture():
         click=True
     else:
         pos=end if end is not None else start;label='Confirm';click=True
+    if _looking():label,key,click='Turn the view  ▸  hold the mouse wheel and drag',None,False
     x,y=pos
     if not (12<x<region.width-12 and 12<y<region.height-12):return
     gpu.state.blend_set('ALPHA')
@@ -1751,6 +1754,7 @@ def _learner_vert_count():
 def _action_done(index,action,turn=None):
     """Read-only: has the learner done this UI action in their own Blender?"""
     step=S['lesson']['steps'][index]
+    if action=='look':return _target_in_sight(index) or _action_done(index,'select',turn)
     if _object_step(step):
         win,_,_=_learner_window()
         active=win.view_layer.objects.active if win else None
@@ -1780,12 +1784,29 @@ def _action_done(index,action,turn=None):
     return _sub_done(index,action)
 
 
-ACTION_ANCHORS={'mode':'mode','selectmode':'selectmode','select':'model'}
+ACTION_ANCHORS={'mode':'mode','selectmode':'selectmode','select':'model','look':'model'}
+
+
+def _looking():
+    """The view has to be turned first: the side to click faces away."""
+    turn=S.get('turn') or {}
+    return 'look' in turn.get('needs',()) and not turn.get('ok_at') and not _action_done(turn['first'],'look',turn)
+
+
+def _target_in_sight(index):
+    """Read-only: does the learner's view show the side to click?"""
+    try:
+        _,area,_=_learner_window()
+        eye=area.spaces.active.region_3d.view_matrix.inverted().translation
+        offset=TEACHER.offset
+        return camera.in_sight(S['lesson']['steps'][index]['frames'][0],tuple(e-o for e,o in zip(eye,offset)))
+    except Exception:return True
 
 
 def _action_text(step,action):
     sub=_sub(step,action)
     if sub:return sub['label']
+    if action=='look':return 'Turn the view  ▸  hold the mouse wheel and drag'
     if action=='mode' and step.get('part_switch') and (_curve_edit(step) or not _object_step(step)):
         return 'Object Mode  ▸  click the '+step['part_switch']['part']+'  ▸  Edit Mode'
     if action=='mode':return 'Mode menu  ▸  '+('Object Mode' if _object_step(step) and not _curve_edit(step) else 'Edit Mode')
@@ -1813,6 +1834,9 @@ def _action_explain(step,action,first):
         if first:return presented['teacher']
         if sub:return sub['again']
     if sub:return sub['say'] if first else sub['again']
+    if action=='look':
+        return ('The place we need is on the side we cannot see. I hold the mouse wheel down and drag, and the view turns around the model. The model itself does not move.'
+                if first else 'It is on the hidden side, so I turn the view.')
     if action=='mode' and _curve_edit(step) and not step.get('part_switch'):
         return ('A curve is shaped by its control points. In Edit Mode I can click them and move them. I switch to Edit Mode up here.'
                 if first else 'Edit Mode, to reach the curve\'s points.')
@@ -1844,7 +1868,7 @@ def _action_explain(step,action,first):
     return 'I click the '+one+' that changes'+(', then hold Shift and click the others.' if n>1 else '.')
 
 
-def _you_do(step,action):
+def _you_do(step,action,spoken=True):
     """The learner's instruction for one action: plain words, no 'Your turn'
     (user feedback 2026-12-10); the mouse first, keys only as an aside."""
     presented=_presented_action(step,action)
@@ -1853,6 +1877,9 @@ def _you_do(step,action):
     if hand:return hand[1].rstrip('.')
     if presented:return presented['learner'].replace('Your turn: ','').rstrip('.')
     if sub:return sub['you'].replace('Your turn: ','').rstrip('.')
+    if action=='look':
+        return ('hold the mouse wheel down and drag, until you see the flashing part from the front'
+                +('' if spoken and _practice().get('looked') else '. No wheel? Drag the ball with the coloured dots at the top right'))
     if action=='mode' and _object_step(step) and not _curve_edit(step):return 'switch to Object Mode in the menu at the top left'
     if action=='mode' and step.get('part_switch'):
         return 'switch to Object Mode, click the '+step['part_switch']['part']+', then switch to Edit Mode'
@@ -2025,6 +2052,8 @@ def _maybe_action_hold(pos,now,late=False):
         needs=[a for a in adapt.holds_at(level,point,groups,teacher.tool_after_select(pos['step'])) if _action_applies(pos['step'],a)]
         if needs and 'mode' not in needs and _action_applies(pos['step'],'mode') and not _action_done(pos['index'],'mode'):
             needs.insert(0,'mode')    # the learner left Edit Mode: Tab first, said on the card too
+        if 'select' in needs and pos['step'].get('select') not in ('all_faces','all_edges','all_verts') and not _action_done(pos['index'],'look'):
+            needs.insert(needs.index('select'),'look')     # it faces away: turn the view first (user request 2026-12-24)
         if not needs or all(_action_done(pos['index'],a) for a in needs):continue
         if TEACHER.voice_pending():held.discard(key);return True    # never cut a sentence: hold once it ends
         said=S.setdefault('explained',set())
@@ -2039,7 +2068,9 @@ def _maybe_action_hold(pos,now,late=False):
             m=blender_look.select_mode(pos['step'].get('select'))
             explain=f"We are in {blender_look.SELECT_LABELS[m]} select, so a click picks a whole {({'VERT':'point','EDGE':'edge','FACE':'face'})[m]}. "+explain
         said.update(said_key(a) for a in needs)
-        S['turn']={'explain':explain,'you':_you_line(pos['step'],needs),'phase':'show',
+        you=_you_line(pos['step'],needs)
+        if 'look' in needs:_practice()['looked']=True
+        S['turn']={'explain':explain,'you':you,'phase':'show',
                    'first':pos['index'],'last':pos['index'],'action':point,'needs':needs,'since':now,'ok_at':None,
                    'next_check':now,'state':'waiting','level':level,'gesture_key':TEACHER.gesture_key,
                    'frozen':TEACHER.gesture_progress()*TEACHER.gesture_duration(),'verts':_learner_vert_count()}
@@ -2540,7 +2571,7 @@ def _check_turn(first,last):
     teacher's size and position, then judged on the design move, not on exact
     numbers (turn_check). Reads only."""
     if _object_step(S['lesson']['steps'][last]):
-        return _check_objects(last)
+        return _check_objects(first,last)
     win,_,_=_learner_window()
     obj=win.view_layer.objects.active if win else None
     if obj is None or obj.type!='MESH':return 'no_mesh',None,[]
@@ -2687,6 +2718,43 @@ def _exact_place(item,want):
     return bool(np.all(np.abs(lo-np.array(want['lo']))<=tol) and np.all(np.abs(hi-np.array(want['hi']))<=tol))
 
 
+def _world_points(o):
+    """Read-only: a part's points in the scene, as (n, 3), or None."""
+    import numpy as np
+    if o.type=='CURVE':
+        co=_curve_drawn(o)
+        if co is None:return None
+    else:
+        co=np.empty(len(o.data.vertices)*3,dtype=np.float64);o.data.vertices.foreach_get('co',co);co=co.reshape(-1,3)
+    m=np.array(o.matrix_world,dtype=np.float64)
+    return co@m[:3,:3].T+m[:3,3]
+
+
+def _placed(item,want,spec):
+    """One whole-part action done: in place by its box, and for a turn also turned the right way. A part turned
+    by eye, a few degrees off, fills a wider box and is judged by its shape instead."""
+    ok=_same_place(item,want,spec.get('start'));shape=spec.get('shape')
+    last=shape and want is (spec.get('places') or [spec['place']])[-1]      # the shape is known for the step's end only
+    if not last or ok and not spec.get('turned'):return ok
+    points=_world_points(item[0])
+    if points is None:return ok
+    if ok:return turning.faces_right(points,shape[1],shape[0])
+    return turning.in_place(points,shape[1],shape[0],op_actions.TOL_PLACE*_model_span())
+
+
+def _turned_wrong(first,last):
+    """Parts turned in steps first..last that now face another way than the teacher's."""
+    steps=S['lesson']['steps'];wrong=[]
+    turned={st.get('object') for st in steps[first:last+1] if st.get('operator')=='object.transform' and (st.get('args') or {}).get('transform')=='rotate'}
+    for part in turned:
+        done=[st for st in steps[first:last+1] if st.get('object')==part and st.get('frames')][-1]
+        want=next((p for p in steps[last].get('placements') or [] if p.get('id')==part and not p.get('given')),None)
+        item=next((it for it in _scene_parts() if want and _same_place(it,want)),None)
+        points=_world_points(item[0]) if item else None
+        if points is not None and not turning.faces_right(points,done['frames'][-1]['vertices']):wrong.append(want)
+    return wrong
+
+
 def _match_places(wanted,parts,starts=None):
     """One-to-one match of the parts that should be in place: exact ones first,
     then each of the rest with the closest part near enough by hand. `starts`:
@@ -2711,14 +2779,23 @@ def _starts(step):
     return {step.get('object'):box} if box else {}
 
 
-def _check_objects(last):
+def _by_shape(want,parts,last):
+    """A part turned a few degrees off fills a wider box: judged by its shape at this point of the lesson."""
+    shape=next((st['frames'][-1]['vertices'] for st in reversed(S['lesson']['steps'][:last+1]) if st.get('object')==want.get('id') and st.get('frames')),None)
+    if shape is None:return False
+    tol=op_actions.TOL_PLACE*_model_span()
+    return any(turning.in_place(p,shape,None,tol) for p in (_world_points(it[0]) for it in parts) if p is not None)
+
+
+def _check_objects(first,last):
     """(state, score, feedback) for whole-part turns: every part that should
     be in the scene by now is there, with its shape and place (any object
     name, any order). Reads only."""
     places=S['lesson']['steps'][last].get('placements') or []
     wanted=[p for p in places if not p.get('given')]    # given parts are the teacher's only
     if not wanted:return ('match',None,[]) if places else ('error',None,[])
-    missing=_match_places(wanted,_scene_parts(),_starts(S['lesson']['steps'][last]))
+    parts=_scene_parts();missing=_match_places(wanted,parts,_starts(S['lesson']['steps'][last]))
+    missing=[w for w in missing if not _by_shape(w,parts,last)]+_turned_wrong(first,last)
     if not missing:return 'match',None,[f'All {len(wanted)} parts are in place.']
     return 'place',None,[f'{len(wanted)-len(missing)} of {len(wanted)} parts are in place.']
 
@@ -2743,7 +2820,7 @@ def _object_check(spec):
         return any(active.data==it[0].data for it in src) and (spec['type']=='obj_pick' or active.data.users>=spec['users'])
     if spec['type']=='obj_at':           # this part where it goes (typed Location / Rotation / Size)
         # one of several moves in a row (S X, S Y, S Z): done once the part is where it, or a later one, puts it
-        return any(_same_place(item,p,spec.get('start')) for p in spec.get('places') or [spec['place']])
+        return any(_placed(item,p,spec) for p in spec.get('places') or [spec['place']])
     if spec['type']=='mod_on':           # a modifier on this part with the taught settings
         return _same_place(item,spec['place']) and any(_modifier_matches(m,spec) for m in active.modifiers)
     if spec['type']=='mod_applied':      # applied: the modifier is gone, its result is the mesh
@@ -3026,8 +3103,10 @@ def _draw_task_card(turn,status,ok,replay_hint,window,k):
     tx=pad+(pw+18*k if picture else 0)
     buttons=[('TURN_REPLAY','↺'),('TURN_SKIP','Next  ›' if ok else 'Skip  ›')]
     bws=[max(bh,_measure(text,fs)+26*k) for _,text in buttons]
-    title=_wrap_px(_step_label(first),w-tx-pad-sum(bws)-gap*len(bws)-8*k,ts,2)
-    text=_wrap_px(_step_do(first),w-tx-pad,fs,3)
+    looking=not ok and _looking()
+    title=_wrap_px('Look at the other side' if looking else _step_label(first),w-tx-pad-sum(bws)-gap*len(bws)-8*k,ts,2)
+    text=_wrap_px(_you_do(step,'look',False)[0].upper()+_you_do(step,'look',False)[1:]+'.' if looking else _step_do(first),w-tx-pad,fs,3)
+    if looking:status=''
     exact=str(step.get('how') or '').strip();opened=bool(turn.get('more_open')) and bool(exact)
     keys=_wrap_px(exact,w-2*pad,ss,4) if opened else []
     foot=(32*k+len(keys)*ss*1.4+(6*k if keys else 0)) if exact else 0
@@ -3047,7 +3126,10 @@ def _draw_task_card(turn,status,ok,replay_hint,window,k):
             px,py=x+pad,up-ph
             _rrect(px-5*k,py-5*k,pw+10*k,ph+10*k,9*k,(*step_picture.PAPER,1))     # a rounded frame around the square picture
             _draw_texture(picture[0].texture_color,px,py,pw,ph)
-            for a,b in picture[1]:_arrow(px+a[0]*pw,py+a[1]*ph,px+b[0]*pw,py+b[1]*ph,.55*k,ACCENT)
+            for points in picture[1]:
+                at=[(px+p[0]*pw,py+p[1]*ph) for p in points]
+                if len(at)>2:blender_draw.curved_arrow(at,.55*k,ACCENT)      # a turn
+                else:_arrow(*at[0],*at[1],.55*k,ACCENT)
         bx=x+w-pad;row=up-bh
         for (action,caption),bw in reversed(list(zip(buttons,bws))):
             bx-=bw;rect=(bx,row,bw,bh);primary=action=='TURN_SKIP'

@@ -6,6 +6,8 @@ import math
 
 import numpy as np
 
+from ..runtime import turning
+
 EYE = (.55, -.85, .62)          # the same 3/4 view as the library and navigation pictures
 GREY = (.70, .73, .78)
 CONTEXT = (.86, .88, .91)
@@ -15,6 +17,7 @@ PURPLE_EDGE = (.44, .28, .80, 1.)
 PAPER = (.945, .937, .973)       # the card's picture well
 MIN_START = .24                 # a tiny starting shape is drawn at least this big next to its goal
 MAX_EDGE_FACES = 6000
+SMALL = .25                     # a part smaller than this share of the others is drawn alone when it is edited
 SHARP = math.cos(math.radians(25))
 
 
@@ -102,14 +105,34 @@ def scene(steps, first, last, allowed=None):
             out['before'] = before
             lo0, hi0 = before[0].min(0), before[0].max(0)
         out['new'] = np.ones(len(after[2]), dtype=bool)
-        out['arrows'] = _arrows(lo0, hi0, lo1, hi1, unit)
+        turn = (steps[last].get('args') or {}).get('transform') == 'rotate' and turning.motion(before[0], after[0])
+        if turn:
+            out['context'] = []             # the part alone, large enough to see which way it turns
+            out['arrows'] = [_turn_arrow(before[0], *turn[:2])]
+        else:
+            out['arrows'] = _arrows(lo0, hi0, lo1, hi1, unit)
     else:
         if len(after[0]) == 2 * len(before[0]) or not new.any():
             # copies: everything that is not where the part was before
             c = after[0][after[2]].mean(axis=1)
             new = ((c < lo0 - 1e-3 * unit) | (c > hi0 + 1e-3 * unit)).any(axis=1)
         out['new'] = new
+        around = [m[0] for m in out['context']]
+        if around and unit < SMALL * float(np.ptp(np.concatenate(around), axis=0).max()):
+            out['context'] = []             # a change on a small part would be lost next to the others
+        out['eye'] = _eye(after, new)
     return out
+
+
+def _eye(mesh, new):
+    """The usual 3/4 view, from the back or a side when what is new faces away."""
+    normals = _normals(mesh[0][mesh[2][new]])
+    if not len(normals):
+        return EYE
+    x, y, z = EYE
+    views = [EYE, (-x, y, z), (x, -y, z), (-x, -y, z), (x, y, -z), (x, -y, -z)]
+    seen = [float((normals @ np.asarray(v) > .1).mean()) for v in views]
+    return EYE if seen[0] > .2 else views[int(np.argmax(seen))]
 
 
 def _arrows(lo0, hi0, lo1, hi1, unit):
@@ -129,9 +152,21 @@ def _arrows(lo0, hi0, lo1, hi1, unit):
     return arrows
 
 
-def view(points, aspect):
+def _turn_arrow(points, axis, angle):
+    """A curved arrow the way the part turns, over its top (around its front when it turns like a wheel lying flat)."""
+    middle = (points.min(0) + points.max(0)) / 2
+    out = points - middle
+    radius = 1.2 * float(np.linalg.norm(out - np.outer(out @ axis, axis), axis=1).max())
+    towards = np.asarray(EYE if abs(axis[2]) > .7 else (0, 0, 1), dtype=float)
+    towards = towards - axis * (towards @ axis)
+    top = middle + towards / np.linalg.norm(towards) * radius
+    sweep = min(max(angle, math.radians(70)), math.radians(130))        # which way matters here, not how far
+    return tuple(turning.rotated(top[None], axis, a, middle)[0] for a in np.linspace(-sweep / 2, sweep / 2, 17))
+
+
+def view(points, aspect, eye=EYE):
     """(4x4 matrix as rows, project) framing all points in a picture of this aspect."""
-    eye = np.asarray(EYE) / np.linalg.norm(EYE)
+    eye = np.asarray(eye) / np.linalg.norm(eye)
     right = np.cross((0, 0, 1), eye)
     right /= np.linalg.norm(right)
     up = np.cross(eye, right)
@@ -151,9 +186,9 @@ def view(points, aspect):
     return rows, project
 
 
-def shades(tri, colour, alpha=1.):
+def shades(tri, colour, alpha=1., eye=EYE):
     """Per-corner RGBA with simple light, so a shape reads as solid."""
-    eye = np.asarray(EYE) / np.linalg.norm(EYE)
+    eye = np.asarray(eye) / np.linalg.norm(eye)
     light = eye + np.array((-.35, .2, .65))
     light /= np.linalg.norm(light)
     n = _normals(tri)
@@ -165,13 +200,14 @@ def shades(tri, colour, alpha=1.):
 
 
 def render(steps, first, last, width, height, allowed=None):
-    """(GPUOffScreen, arrows in 0..1 picture coordinates). Needs a draw context."""
+    """(GPUOffScreen, arrows as points in 0..1 picture coordinates). Needs a draw context."""
     import gpu
     from gpu_extras.batch import batch_for_shader
     from mathutils import Matrix
     data = scene(steps, first, last, allowed)
+    eye = data.get('eye', EYE)
     shown = [data['after']] + ([data['before']] if data['moved'] else []) + data['context']
-    rows, project = view(np.concatenate([m[0] for m in shown]), width / height)
+    rows, project = view(np.concatenate([m[0] for m in shown] + [np.asarray(a) for a in data['arrows'] if len(a) > 2]), width / height, eye)
     off = gpu.types.GPUOffScreen(width, height)
     fill = gpu.shader.from_builtin('SMOOTH_COLOR')
     line = gpu.shader.from_builtin('UNIFORM_COLOR')
@@ -181,7 +217,7 @@ def render(steps, first, last, width, height, allowed=None):
         if len(tri):
             fill.bind()
             batch_for_shader(fill, 'TRIS', {'pos': tri.reshape(-1, 3).astype(np.float32),
-                                            'color': shades(tri, colour, alpha)}).draw(fill)
+                                            'color': shades(tri, colour, alpha, eye)}).draw(fill)
 
     def edges(mesh, colour):
         points = _edges(mesh[0], mesh[1])
@@ -218,4 +254,4 @@ def render(steps, first, last, width, height, allowed=None):
         gpu.state.depth_test_set('NONE')
         gpu.state.depth_mask_set(False)
         gpu.state.line_width_set(1.)
-    return off, [(project(a), project(b)) for a, b in data['arrows']]
+    return off, [tuple(project(p) for p in arrow) for arrow in data['arrows']]

@@ -9,6 +9,7 @@ import math
 DEFAULT_EYE=(0.45,-0.72,0.53)   # 3/4 view: front-right, above
 LEARNER_GRACE=1.5               # seconds of learner silence before refocusing
 FOCUS_SECONDS=0.9
+IN_SIGHT=.12                    # a face seen flatter than this (about 7 degrees) is as good as hidden
 
 
 def _add(a,b):return tuple(x+y for x,y in zip(a,b))
@@ -59,6 +60,24 @@ def selection_normal(frame):
             n[0]+=(a[1]-b[1])*(a[2]+b[2]);n[1]+=(a[2]-b[2])*(a[0]+b[0]);n[2]+=(a[0]-b[0])*(a[1]+b[1])
         total=_add(total,n)
     return normalize(total)
+
+
+def in_sight(frame,eye):
+    """Whether any selected face or edge looks toward the eye position. True when nothing is selected.
+
+    Only which way it faces: something else may still stand in front of it."""
+    verts,faces=frame.get('vertices',[]),frame.get('faces',[])
+    chosen=[f for f in frame.get('selected_faces',[]) if isinstance(f,int) and 0<=f<len(faces)]
+    if not chosen:
+        edges={frozenset(e) for e in frame.get('selected_edges',[])}
+        chosen=[i for i,f in enumerate(faces) if any(frozenset(e) in edges for e in zip(f,list(f[1:])+[f[0]]))] if edges else []
+    if not chosen:return True
+    for i in chosen:
+        n=selection_normal({'vertices':verts,'faces':faces,'selected_faces':[i]})
+        points=[verts[j] for j in faces[i]]
+        to_eye=normalize(_sub(eye,_mul(tuple(map(sum,zip(*points))),1/len(points))))
+        if n is None or to_eye is None or _dot(n,to_eye)>IN_SIGHT:return True
+    return False
 
 
 def focus_target(model_points,selected_points,kind,offset=(0,0,0)):

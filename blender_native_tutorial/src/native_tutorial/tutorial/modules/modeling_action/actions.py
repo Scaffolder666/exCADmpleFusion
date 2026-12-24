@@ -177,7 +177,7 @@ def start_box(step):
     return box_of(frames[0]['vertices']) if step.get('operator')=='object.transform' and frames else None
 
 
-HAND={'translate':('Move tool','drag the {} arrow'),'rotate':('Rotate tool','turn the {} ring'),'resize':('Scale tool','drag the {} handle')}
+HAND={'translate':('Move tool','drag the {} arrow'),'rotate':('Rotate tool','turn the {} ring, holding Ctrl'),'resize':('Scale tool','drag the {} handle')}
 
 
 def _by_hand(a):
@@ -206,6 +206,10 @@ def hand_lines(step,sub):
             return (f'It has to grow a lot. I point right next to it, press S and then {axis}, pull the mouse away until it matches the coloured shape, and click.',
                     f'Point right next to it, press S and then {axis}, pull the mouse away until it matches the coloured shape, and click')
         tool,move=(x.strip() for x in sub['hand'].split('▸'))
+        if a.get('transform')=='rotate':
+            ring=move.replace(', holding Ctrl','')
+            return (f'I take the {tool} from the toolbar and {ring} the way the curved arrow shows. With Ctrl held down it turns in small even steps, so it stops exactly right.',
+                    f'Take the {tool} from the toolbar on the left, hold Ctrl and {ring} the way the curved arrow shows, until it matches the coloured shape')
         return (f'I take the {tool} from the toolbar and {move} until it matches the coloured shape.',
                 f'Take the {tool} from the toolbar on the left and {move} until it matches the coloured shape')
     if sub['key']=='apply':
@@ -224,7 +228,9 @@ def object_actions(step,mm=None):
     mine=places.get(step.get('object'))
     if mine is None:return []
     at={'type':'obj_at','place':mine};start=start_box(step)
-    if start:at['start']=start
+    if start:
+        at.update(start=start,shape=[step['frames'][0]['vertices'],step['frames'][-1]['vertices']])
+        if (a.get('transform')=='rotate'):at['turned']=True      # its box alone does not say which way it was turned
     if op=='object.part_add':
         kind=a['kind'].title()
         fields=[('Size',_len(a['size'],mm)),('Location',_lenvec(a['location'],mm))]

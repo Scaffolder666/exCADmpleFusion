@@ -83,6 +83,7 @@ All paths below are relative to `blender_native_tutorial/`. This is the current 
 | `src/native_tutorial/compiler_cli.py` | Compatibility entry point for the package compiler CLI | Existing build and subprocess callers |
 | `src/native_tutorial/tutorial/runtime/teacher.py` | Reference frame state, offset/framing, virtual gesture timing, speech rendering/playback | F10, F12, F14–F17; no learner object/scene/tool/selection mutation |
 | `src/native_tutorial/tutorial/runtime/camera.py` | Pure framing targets, view direction choice, easing and learner-idle rule | F14; no Blender API |
+| `src/native_tutorial/tutorial/runtime/turning.py` | Which way a turned part faces, and the turn between two meshes | F12; no Blender API |
 | `src/native_tutorial/tutorial/runtime/blender_look.py` | Pure Blender-look vocabulary: mode/select-mode, modal header text, Adjust Last Operation rows, toolbar slot estimate | F11, F12; no Blender API |
 | `src/native_tutorial/op_actions.py` | Lazy compatibility facade for `tutorial/modules/modeling_action/actions.py` | F17; pure logic |
 | `src/native_tutorial/turn_check.py` | Lazy compatibility facade for `tutorial/modules/target_selection/` and `tutorial/modules/verification_recovery/` | F12, F17; pure logic |
@@ -2056,6 +2057,24 @@ Behavior changes approved by user: as in the request. The S way for large growth
 
 Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py`: 389 passed, 9 skipped. The two tests about a step's start read the source text, they do not run it.
 
-Desktop checks performed / remaining: under xvfb in Blender 5.3, simulated learner. The small V8 lesson, which stopped at step 7, plays to the end; the same run with the old code still stops. The Phone Stand passes step 4, where it stopped; it then stopped at step 9 because the script's mesh swap counted as an added cube (script fixed). Full runs of the Phone Stand and of the Radial engine's first chapter with the final code were still going when this was written. With simulated mouse events one pull of the Scale handle made a 2 mm cube about 1.8 times larger; S from 25 pixels away made it 26 times larger.
+Desktop checks performed / remaining: under xvfb in Blender 5.3, simulated learner. The small V8 lesson, which stopped at step 7, plays to the end; the same run with the old code still stops. The Phone Stand, which stopped at step 4, plays to the end after a fix to the script (its mesh swap counted as an added cube). The Radial engine's first chapter (45 steps, sizes 8 % off) plays to the end. With simulated mouse events one pull of the Scale handle made a 2 mm cube about 1.8 times larger; S from 25 pixels away made it 26 times larger.
 
 Known limitations or unintended effects: no person has tried the S way. Large growth needs two keys, so its spoken line names them. The generation prompt is unchanged: it does not write `do`.
+
+## Change report: Turning parts and turning the view (2026-12-24)
+
+Request (user): modeling also needs turning ("有时候建模也要转角度对吧"); then "要" (yes) to both proposals: turning parts, and turning the view.
+
+Target feature IDs: F12 (turn picture, check of a turned part, hints and spoken lines), F14 (the learner turns the view the first time).
+
+Protected neighboring features: only the view is read for the new action, and the player does not turn it (F17); model checks stay read-only; sizes and places keep their tolerances; lessons without `do` keep their cards.
+
+Files changed and why: `runtime/turning.py` (new): compares how far a part reaches in 64 directions, so a part turned the other way is told apart, a part that looks the same either way is right either way, and about ten degrees off is still right. `runtime/blender_adapter.py`: `_placed`, `_by_shape`, `_turned_wrong` use it; a new action `look` ("hold the mouse wheel and drag") comes before a selection that faces away and is done once that side is in sight; at a first-visit stop the teacher leaves the view alone until the learner has done this once, then turns it as before. `runtime/camera.py`: `in_sight`. `visuals/step_picture.py`, `visuals/blender_draw.py`: a curved arrow the way the part turns, that part alone; an edited side is drawn from where it can be seen, and a small edited part alone. `modules/modeling_action/actions.py`: the hint and voice for turning, with Ctrl held for even steps. `tests/gui_playthrough.py`: turns the view, and with `EXCAM_TEST_WRONG_TURN` turns parts the wrong way first. Tests: `tests/test_step_picture.py`.
+
+Behavior changes approved by user: as in the request. The stricter check of turned parts and the `look` action apply to every lesson, not only to those with task cards.
+
+Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py`: 394 passed, 9 skipped. Calculated on real lessons: all 59 turns of the Radial engine and all 31 of the V8 are accepted when right; the wrong way is refused in 19 and 18 of them, and looks the same in the others (cylinders). Five degrees off is accepted everywhere but on one fan blade.
+
+Desktop checks performed / remaining: an 18-step trial from the Radial crankcase with hand-written `do` texts under xvfb in Blender 5.3, simulated learner: a cylinder tilted the wrong way was not ticked and was ticked once put right; the `look` action appeared for a screw's back face and was ticked after the view turned. The script turns the view by setting it; separately, a real wheel drag of 400 pixels turned Blender's view by 121 degrees. The Rotate tool's ring was not dragged with a mouse. No person has tried it.
+
+Known limitations or unintended effects: `look` knows which way a face points, not whether another part stands in front. When faces on two sides must be selected, one in sight is enough. The EXCAMPLE panel can cover the ball at the top right. In 14 of the Radial engine's 33 face selections the face points away from the usual view. The generation prompt is unchanged.
