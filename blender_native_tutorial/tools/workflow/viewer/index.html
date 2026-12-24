@@ -439,6 +439,23 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
 .map-key-items{display:flex;flex-wrap:wrap;gap:5px 10px;margin-top:6px}
 .map-key-item{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .map-key-swatch{width:14px;height:14px;border:1px solid #8b5cf6;border-radius:3px;display:inline-block;box-sizing:border-box}
+
+/* Spatial authoring board */
+#board[hidden],#tree[hidden],#boardControls[hidden]{display:none!important}
+#board{flex:1;min-height:260px;overflow:auto;background:#f4f6fa;border-bottom:1px solid var(--line)}
+.board-surface{position:relative;min-width:270px;min-height:360px;touch-action:none;user-select:none;background-image:radial-gradient(#bdc5d4 1px,transparent 1px);background-size:16px 16px}
+.board-frame{position:absolute;width:226px;border:1.5px solid #a9b6d1;border-radius:10px;background:#f9fbffed;box-shadow:0 2px 5px #26365314;box-sizing:border-box;padding:9px}
+.board-head{display:flex;align-items:center;gap:6px;cursor:grab;font-size:12px;font-weight:650;padding:3px 1px 9px;overflow-wrap:anywhere}
+.board-head b{color:#395993;background:#e2eaff;border-radius:4px;padding:2px 5px;flex:none}
+.board-steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.board-step{border:1px solid #9dbce7;border-radius:5px;background:#e6f2ff;color:#17436e;height:30px;padding:0;font-size:12px;cursor:pointer}
+.board-step[aria-pressed=true]{outline:2px solid #2563eb;background:#c4dcff}
+.board-frame.tile-drop{outline:2px solid #6d28d9;background:#ede9fe}
+.board-marquee{position:absolute;border:1px solid #2563eb;background:#2563eb22;pointer-events:none;z-index:20}
+#boardControls{padding:8px 12px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;border-bottom:1px solid var(--line);font-size:12px}
+#boardControls button,#boardControls select,#boardControls input{font:inherit;border:1px solid var(--line);border-radius:5px;padding:5px 7px;background:var(--panel);color:var(--ink);min-width:0}
+#boardControls button:disabled{opacity:.45;cursor:default}
+#boardControls small{width:100%;color:var(--mute)}
 </style>
 
 <div class="app">
@@ -473,11 +490,22 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
     <button class="hide" id="hideH" aria-expanded="true">HIDE HIERARCHY</button>
     <section class="pane" id="hier">
       <div class="ph"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="9" y="3" width="6" height="5"/><rect x="3" y="16" width="6" height="5"/><rect x="15" y="16" width="6" height="5"/><path d="M12 8v4M6 16v-4h12v4"/></svg><span id="hierTitle">TUTORIAL MAP</span></h2>
-        <div class="seg2" role="group" aria-label="Hierarchy view"><button id="hTree" class="on">Tree</button><button id="hLay">Layers</button></div></div>
+        <div class="seg2" role="group" aria-label="Hierarchy view"><button id="hTree" class="on">Tree</button><button id="hLay">Layers</button><button id="hBoard" hidden>Board</button></div></div>
       <p class="small-note" id="hierKey"></p>
       <details class="map-key" id="mapLegend" hidden open>
         <summary>Color key</summary><div class="map-key-items" id="mapLegendItems"></div>
       </details>
+      <div id="boardControls" hidden>
+        <select id="boardChapter" aria-label="Board chapter"></select>
+        <button id="boardGroup">Group into Section</button>
+        <button id="boardChapterGroup">Make Chapter</button>
+        <button id="boardSplit">Split before</button>
+        <button id="boardRename">Rename</button>
+        <button id="boardUndo">Undo</button>
+        <button id="boardReset">Arrange</button>
+        <small id="boardHint" role="status"></small>
+      </div>
+      <div id="board" hidden></div>
       <div id="tree"></div>
     </section>
     <section class="pane" id="notesP">
@@ -1022,7 +1050,7 @@ function renderVideo(){const v=M.validation,best=v.runs.find(r=>r.solver===v.sol
 let shut={},hierMode='tree';   // one outline (chapters → sections → steps), seen as a node tree or as layers (user decision 2026-12-23)
 try{hierMode=localStorage.getItem('cadpipe-hier-view')==='layers'?'layers':'tree'}catch(e){}
 function setHierMode(m){hierMode=m;try{localStorage.setItem('cadpipe-hier-view',m)}catch(e){}
-  $('hLay').classList.toggle('on',m==='layers');$('hTree').classList.toggle('on',m==='tree');renderHier()}
+  $('hLay').classList.toggle('on',m==='layers');$('hTree').classList.toggle('on',m==='tree');$('hBoard').classList.toggle('on',m==='board');renderHier()}
 // Layers: the same outline as the Tree, as one kind of row indented by level — chapter → section → step.
 // The open rows hold the selected step; any row opens or closes with its caret. A step that uses another
 // part (a Boolean's cutter, a Mirror's centre) names it in the right column, as a link.
@@ -1064,11 +1092,16 @@ function renderSegs(){const box=$('chseg');if(!box)return;const chs=M.content.as
 function renderHier(){renderSegs();
   const grouped=!!M.content.assemblies;$('hierTitle').textContent=grouped?'CHAPTERS':'PARTS';
   $('hierKey').innerHTML=grouped?'Lines show chapter and section membership.'+(chapterNeeds().some(n=>n.length)?'<br>'+KEY_NEEDS:'') :'';$('hierKey').hidden=!$('hierKey').innerHTML;
+  $('hBoard').hidden=!M.blender_lesson;
+  if(hierMode==='board'&&!M.blender_lesson)hierMode='tree';
+  const boardMode=hierMode==='board';
+  $('board').hidden=!boardMode;$('boardControls').hidden=!boardMode;$('tree').hidden=boardMode;
   $('mapLegend').hidden=!M.blender_lesson||hierMode!=='tree';
   if(!$('mapLegendItems').children.length){
     const entries=[['reason','Reason'],['tool','Tool'],['selection','Selection'],['action','Action'],['check','Result'],['tip','Tip'],['warning','Warning'],['high','Emphasized']];
     $('mapLegendItems').innerHTML=entries.map(([kind,label])=>'<span class="map-key-item"><i class="map-key-swatch" aria-hidden="true" style="background:'+(kind==='high'?'#6d28d9':tileColors[kind])+'"></i>'+label+'</span>').join('');
   }
+  if(boardMode){renderBoard();return}
   $('tree').classList.toggle('layers',hierMode==='layers');
   if(hierMode==='layers'){$('tree').classList.remove('native-tree','graph');renderLayers();renderChain();return}
   $('tree').classList.remove('native-tree');$('tree').classList.add('graph');renderGraph();renderChain()}
@@ -1419,7 +1452,7 @@ async function groupNow(k,m){
 function pick(k){M=DATA.models[k];markChanges();groupParts(k);M=DATA.models[k];
   $('stage').classList.toggle('source-model',!!M.native);const noMesh=!!M.native&&!M.provenance.geometry_available;$('stage').classList.toggle('no-mesh',noMesh);$('noMeshMessage').hidden=!noMesh;img=!noMesh;time=0;cur=0;secSel=0;playing=false;setPlay();fit();renderAll();$('cap').textContent=text(M.operations[0]).how||''}
 
-$('hLay').onclick=()=>setHierMode('layers');$('hTree').onclick=()=>setHierMode('tree');$('hLay').classList.toggle('on',hierMode==='layers');$('hTree').classList.toggle('on',hierMode==='tree');
+$('hBoard').onclick=()=>setHierMode('board');$('hLay').onclick=()=>setHierMode('layers');$('hTree').onclick=()=>setHierMode('tree');$('hLay').classList.toggle('on',hierMode==='layers');$('hTree').classList.toggle('on',hierMode==='tree');
 /* ----- controls ----- */
 $('play').onclick=()=>{if(time>=TOTAL)time=0;playing=!playing;setPlay()};
 $('nextb').onclick=()=>seek(T[Math.min(cur+1,T.length-1)].start+.01,true);
@@ -2414,6 +2447,204 @@ renderNotes=function(){
     preview.replaceWith(row);
   });
 };
+
+// Board positions are presentation only. Lesson order remains the recorded order.
+let boardSelection=new Set(),boardChapterIndex=-1,boardModel='',boardHistory=[];
+function boardPositions(){
+  const state=st();return state.boardPositions||(state.boardPositions={})
+}
+function boardSnapshot(){
+  const state=st();
+  boardHistory.push(JSON.stringify({units:state.units,chapters:state.chapters,positions:state.boardPositions||{},notes:authorSide().notes}));
+  if(boardHistory.length>30)boardHistory.shift()
+}
+// Change section boundaries without changing operations or losing section notes.
+function boardSetBoundary(start,end,title){
+  const old=sections(),ch=old.find(s=>start>=s.start&&start<=s.end)?.ch;
+  const chapter=chapters()[ch];
+  if(!chapter||end>chapter.end||end<start)return false;
+  const state=st(),units=state.units.map(u=>({...u}));
+  const after=old.find(s=>end+1>=s.start&&end+1<=s.end);
+  const keepAfter=after&&end+1<=chapter.end;
+  const nextChapter=chapters()[ch+1];
+  const ensure=(i,name)=>{if(!units.some(u=>u.start===i))units.push({start:i,title:name})};
+  const nextOld=nextChapter&&old.find(s=>s.ch===ch+1);
+  const nextTitle=nextOld?.title;
+  for(let k=units.length-1;k>=0;k--)if(units[k].start>start&&units[k].start<=end)units.splice(k,1);
+  ensure(start,title);
+  units.find(u=>u.start===start).title=title;
+  if(keepAfter)ensure(end+1,after.title);
+  if(nextChapter&&nextTitle)ensure(nextChapter.start,nextTitle);
+  boardSnapshot();
+  state.units=units.sort((a,b)=>a.start-b.start);
+  const notes=authorSide().notes,oldNotes={...notes},now=sections();
+  old.forEach(a=>{delete notes[targetSection(a)]});
+  old.forEach(a=>{
+    const key=targetSection(a),items=oldNotes[key];if(!items)return;
+    const dest=now.find(b=>b.ch===a.ch&&a.start>=b.start&&a.start<=b.end);
+    if(dest){const k=targetSection(dest);notes[k]=[...(notes[k]||[]),...items]}
+  });
+  persist();return true
+}
+function boardSelectionInfo(){
+  const a=[...boardSelection].sort((x,y)=>x-y),ss=sections();
+  const sec=a.length?ss.find(s=>a[0]>=s.start&&a[0]<=s.end):null;
+  const contiguous=a.length>0&&a.every((v,i)=>!i||v===a[i-1]+1);
+  const chapter=chapters()[boardChapterIndex];
+  return {a,sec,contiguous,chapter,canGroup:!!(contiguous&&chapter&&a[0]>=chapter.start&&a.at(-1)<=chapter.end),
+    canSplit:!!(a.length===1&&sec&&a[0]>sec.start),
+    canRename:!!(a.length&&sec&&a.every(i=>i>=sec.start&&i<=sec.end))}
+}
+function boardUpdateControls(){
+  const q=boardSelectionInfo();
+  $('boardGroup').disabled=!q.canGroup;$('boardSplit').disabled=!q.canSplit;$('boardRename').disabled=!q.canRename;
+  const ss=sections(),first=q.a[0],last=q.a.at(-1);
+  const aligned=q.canGroup&&ss.some(s=>s.start===first)&&ss.some(s=>s.end===last);
+  $('boardChapterGroup').disabled=!aligned||(first===q.chapter?.start&&last===q.chapter?.end);
+  $('boardUndo').disabled=!boardHistory.length;
+  $('boardHint').textContent=q.a.length?q.a.length+' step(s) selected'+(!q.contiguous?' · Select consecutive steps to group.':''):'Drag on the background to select steps. Drop consecutive steps onto an adjacent section, or drag a section header to move its frame.';
+  $('board').querySelectorAll('[data-board-step]').forEach(b=>b.setAttribute('aria-pressed',String(boardSelection.has(+b.dataset.boardStep))))
+}
+function renderBoard(){
+  if(boardModel!==M.id){boardModel=M.id;boardChapterIndex=-1;boardSelection.clear();boardHistory=[]}
+  const chs=chapters(),ss=sections();
+  if(boardChapterIndex<0||boardChapterIndex>=chs.length)boardChapterIndex=ss[secSel]?.ch??0;
+  const chapter=chs[boardChapterIndex];if(!chapter)return;
+  const select=$('boardChapter');
+  select.innerHTML=chs.map((c,k)=>'<option value="'+k+'">'+(k+1)+'. '+esc(c.title)+'</option>').join('');
+  select.value=String(boardChapterIndex);
+  select.onchange=()=>{boardChapterIndex=+select.value;boardSelection.clear();renderBoard()};
+  const box=$('board'),positions=boardPositions(),surface=document.createElement('div');
+  surface.className='board-surface';box.replaceChildren(surface);
+  const list=ss.filter(s=>s.ch===boardChapterIndex);let y=14;
+  list.forEach((sec,k)=>{
+    const key=boardChapterIndex+':'+sec.start,defaultY=y;
+    const height=45+Math.ceil((sec.end-sec.start+1)/5)*35;
+    y+=height+16;
+    const pos=positions[key]||{x:14,y:defaultY};
+    const frame=document.createElement('section');frame.className='board-frame';
+    frame.style.left=pos.x+'px';frame.style.top=pos.y+'px';
+    frame.innerHTML='<div class="board-head" title="Drag section frame"><b>'+esc(secLabel(sec).replace('Section ',''))+'</b><span>'+esc(sec.title)+'</span></div><div class="board-steps">'+
+      Array.from({length:sec.end-sec.start+1},(_,j)=>{const i=sec.start+j;return '<button class="board-step" data-board-step="'+i+'" title="'+esc(text(M.operations[i]).title||'Step '+(i+1))+'" aria-label="Step '+(i+1)+'">'+tileLetter(j)+'</button>'}).join('')+'</div>';
+    frame.dataset.boardSection=String(sec.start);
+    surface.append(frame);
+    // A contiguous selection can be dropped on an adjacent section.
+    const dropRange=()=>{
+      const q=boardSelectionInfo();
+      if(!q.canGroup||q.chapter.start!==chapter.start)return null;
+      const a=q.a[0],b=q.a.at(-1);
+      if(b<sec.start-1||a>sec.end+1||a>=sec.start&&b<=sec.end)return null;
+      return {start:Math.min(a,sec.start),end:Math.max(b,sec.end)}
+    };
+    frame.ondragover=e=>{if(dropRange()){e.preventDefault();frame.classList.add('tile-drop')}};
+    frame.ondragleave=e=>{if(!frame.contains(e.relatedTarget))frame.classList.remove('tile-drop')};
+    frame.ondrop=e=>{e.preventDefault();frame.classList.remove('tile-drop');const r=dropRange();
+      if(r&&boardSetBoundary(r.start,r.end,sec.title)){boardSelection.clear();renderBoard();renderNotes()}};
+    const head=frame.querySelector('.board-head');
+    head.onpointerdown=e=>{
+      if(e.button!==0)return;e.preventDefault();e.stopPropagation();head.setPointerCapture(e.pointerId);
+      const x=e.clientX,y=e.clientY,left=pos.x,top=pos.y;
+      head.onpointermove=m=>{pos.x=Math.max(0,left+m.clientX-x);pos.y=Math.max(0,top+m.clientY-y);frame.style.left=pos.x+'px';frame.style.top=pos.y+'px';resize()};
+      head.onpointerup=()=>{positions[key]=pos;head.onpointermove=null;head.onpointerup=null;persist()};
+      head.onpointercancel=()=>{pos.x=left;pos.y=top;frame.style.left=left+'px';frame.style.top=top+'px';head.onpointermove=null;resize()}
+    };
+    frame.querySelectorAll('[data-board-step]').forEach(b=>{
+      b.draggable=true;
+      b.ondragstart=e=>{
+        const i=+b.dataset.boardStep;
+        if(!boardSelection.has(i))boardSelection=new Set([i]);
+        boardUpdateControls();e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain','excam-board-steps')
+      };
+      b.ondragend=()=>surface.querySelectorAll('.tile-drop').forEach(el=>el.classList.remove('tile-drop'));
+      b.onclick=e=>{
+      const i=+b.dataset.boardStep;
+      if(e.shiftKey&&boardSelection.size){const anchor=[...boardSelection].at(-1);for(let j=Math.min(anchor,i);j<=Math.max(anchor,i);j++)boardSelection.add(j)}
+      else if(e.ctrlKey||e.metaKey){boardSelection.has(i)?boardSelection.delete(i):boardSelection.add(i)}
+      else{boardSelection=new Set([i]);secSel=secOf(i);seek(T[i].start+.01,true);renderNotes()}
+      boardUpdateControls()
+      }
+    })
+  });
+  function resize(){
+    let w=box.clientWidth,h=360;
+    surface.querySelectorAll('.board-frame').forEach(f=>{w=Math.max(w,f.offsetLeft+f.offsetWidth+14);h=Math.max(h,f.offsetTop+f.offsetHeight+14)});
+    surface.style.width=w+'px';surface.style.height=h+'px'
+  }
+  resize();
+  let marquee=null;
+  surface.onpointerdown=e=>{
+    if(e.target!==surface||e.button!==0)return;
+    const r=surface.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+    if(!e.ctrlKey&&!e.metaKey&&!e.shiftKey)boardSelection.clear();
+    const el=document.createElement('div');el.className='board-marquee';surface.append(el);
+    marquee={x,y,el,base:new Set(boardSelection)};surface.setPointerCapture(e.pointerId);boardUpdateControls()
+  };
+  surface.onpointermove=e=>{
+    if(!marquee)return;const r=surface.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+    const l=Math.min(x,marquee.x),t=Math.min(y,marquee.y),right=Math.max(x,marquee.x),bottom=Math.max(y,marquee.y);
+    Object.assign(marquee.el.style,{left:l+'px',top:t+'px',width:(right-l)+'px',height:(bottom-t)+'px'});
+    boardSelection=new Set(marquee.base);
+    surface.querySelectorAll('[data-board-step]').forEach(b=>{
+      const q=b.getBoundingClientRect();
+      if(q.right-r.left>=l&&q.left-r.left<=right&&q.bottom-r.top>=t&&q.top-r.top<=bottom)boardSelection.add(+b.dataset.boardStep)
+    });boardUpdateControls()
+  };
+  const finish=()=>{marquee?.el.remove();marquee=null};
+  surface.onpointerup=finish;surface.onpointercancel=finish;
+  $('boardGroup').onclick=()=>{
+    const q=boardSelectionInfo();if(!q.canGroup)return;
+    const title=prompt('Section name','New section');if(!title?.trim())return;
+    if(boardSetBoundary(q.a[0],q.a.at(-1),title.trim())){boardSelection.clear();renderBoard();renderNotes()}
+  };
+  // Promote complete consecutive sections to a chapter. Keep all existing notes.
+  $('boardChapterGroup').onclick=()=>{
+    const q=boardSelectionInfo(),first=q.a[0],last=q.a.at(-1);
+    if($('boardChapterGroup').disabled||!q.canGroup)return;
+    const title=prompt('Chapter name','New chapter');if(!title?.trim())return;
+    const oldSections=sections(),oldChapters=chapters(),state=st(),oldNotes={...authorSide().notes};
+    const original=state.chapters.find(c=>c.start===q.chapter.start);
+    if(!original)return;
+    boardSnapshot();
+    if(first===original.start)original.title=title.trim();
+    else state.chapters.push({start:first,title:title.trim()});
+    if(last<q.chapter.end)state.chapters.push({start:last+1,title:q.chapter.title+' (cont.)'});
+    state.chapters.sort((a,b)=>a.start-b.start);
+    const newSections=sections(),newChapters=chapters(),notes=authorSide().notes;
+    oldSections.forEach(s=>delete notes[targetSection(s)]);
+    oldChapters.forEach((c,k)=>delete notes['chapter:'+k]);
+    oldSections.forEach(s=>{
+      const dest=newSections.find(n=>s.start>=n.start&&s.start<=n.end),items=oldNotes[targetSection(s)];
+      if(dest&&items){const key=targetSection(dest);notes[key]=[...(notes[key]||[]),...items]}
+    });
+    oldChapters.forEach((c,k)=>{
+      const j=newChapters.findIndex(n=>c.start>=n.start&&c.start<=n.end),items=oldNotes['chapter:'+k];
+      if(j>=0&&items)notes['chapter:'+j]=[...(notes['chapter:'+j]||[]),...items]
+    });
+    state.boardPositions={};boardChapterIndex=newChapters.findIndex(c=>c.start===first);
+    boardSelection.clear();secSel=Math.max(0,newSections.findIndex(s=>s.start===first));
+    persist();renderBoard();renderNotes()
+  };
+  $('boardSplit').onclick=()=>{
+    const q=boardSelectionInfo();if(!q.canSplit)return;
+    if(boardSetBoundary(q.a[0],q.sec.end,q.sec.title+' (cont.)')){boardSelection.clear();renderBoard();renderNotes()}
+  };
+  $('boardRename').onclick=()=>{
+    const q=boardSelectionInfo();if(!q.canRename)return;
+    const title=prompt('Section name',q.sec.title);if(!title?.trim())return;
+    if(boardSetBoundary(q.sec.start,q.sec.end,title.trim())){renderBoard();renderNotes()}
+  };
+  $('boardUndo').onclick=()=>{
+    if(!boardHistory.length)return;
+    const snap=JSON.parse(boardHistory.pop());st().units=snap.units;st().chapters=snap.chapters;st().boardPositions=snap.positions;authorSide().notes=snap.notes;
+    boardChapterIndex=-1;
+    boardSelection.clear();persist();renderBoard();renderNotes()
+  };
+  $('boardReset').onclick=()=>{
+    Object.keys(positions).filter(k=>k.startsWith(boardChapterIndex+':')).forEach(k=>delete positions[k]);
+    persist();renderBoard()
+  };
+  boardUpdateControls()
+}
 
 }
 </script>
