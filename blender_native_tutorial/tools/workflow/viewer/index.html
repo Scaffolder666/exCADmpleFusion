@@ -236,6 +236,17 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
 .gn.drop-on path{stroke:#7c3aed;stroke-width:3}
 
 .graph-note-chip{cursor:grab;touch-action:none;border:1px dashed #8b5cf6!important}.graph-note-chip.carrying{cursor:grabbing;background:var(--bluebg)}
+
+.graph-teaching{max-height:220px;overflow:auto}
+.teaching-palette{display:flex;gap:7px;align-items:stretch;flex-wrap:wrap}
+.teaching-palette .graph-note-chip{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:65px;min-height:60px;padding:5px 3px;border:1px solid #c4b5fd!important;border-radius:8px;background:#f5f3ff;color:#5b21b6;font-size:10px;line-height:1.15;cursor:grab}
+.graph-note-chip svg,.teaching-ghost svg{width:23px;height:23px;flex:none}
+.teaching-palette .graph-note-chip:hover{background:#ede9fe;transform:translateY(-1px)}
+.teaching-ghost{position:fixed;z-index:9999;pointer-events:none;display:flex;align-items:center;gap:6px;background:#ede9fe;color:#5b21b6;border:1px solid #a78bfa;padding:8px;border-radius:8px;box-shadow:0 5px 18px #0003;font-size:12px}
+.teaching-ghost.over-target{background:#6d28d9;color:white}
+.gn.drop-on rect,.gn.drop-on path{fill:#ede9fe;stroke:#7c3aed;stroke-width:3.5}
+.graph-note-control{display:grid;grid-template-columns:1fr auto auto;width:100%;gap:4px;margin-top:5px}
+.graph-note-control textarea{grid-column:1/-1;width:100%;font:inherit;resize:vertical;border:1px solid var(--line);border-radius:5px;padding:4px}
 </style>
 
 <div class="app">
@@ -1782,10 +1793,20 @@ $('vtitle').textContent='Open a generated tutorial JSON to begin.';
 let graphTeachingTarget=null;
 const authorSide=()=>{const s=st();return s.teachingV1||(s.teachingV1={notes:{},custom:[]})};
 const noteTemplates=[
-  {kind:'check',label:'Result check',body:'Compare the result with the preview before continuing.'},
-  {kind:'selection',label:'Selection tip',body:'Check that the intended object or geometry is selected before applying the operation.'},
-  {kind:'parameter',label:'Parameter reminder',body:'Check the recorded values and units before confirming.'}
+  {kind:'reason',label:'Design reason',body:'Explain how this shape supports the design goal. Add the reason from the source notes.'},
+  {kind:'tool',label:'Tool explanation',body:'Explain what the tool does here and why it is used. Add the tool name if needed.'},
+  {kind:'selection',label:'Selection guide',body:'Check that the intended object or geometry is selected before applying the operation.'},
+  {kind:'action',label:'How to',body:'Describe the actions and recorded values needed for this step.'},
+  {kind:'check',label:'Result check',body:'Compare the result with the preview before continuing.'}
 ];
+const teachingIcons={
+  reason:'<path d="M12 3a6 6 0 0 0-4 10.5V17h8v-3.5A6 6 0 0 0 12 3ZM9 20h6"/>',
+  tool:'<path d="M14 5a6 6 0 0 0-7 8L3 18l3 3 5-5a6 6 0 0 0 8-7l-4 3-3-3z"/>',
+  selection:'<path stroke-dasharray="3 2" d="M4 4h16v16H4z"/><path d="m9 8 7 5-4 1-2 4z"/>',
+  action:'<path d="M5 5l14 7-7 2-3 6z"/>',
+  check:'<path d="m4 12 5 5L20 6"/>'
+};
+function teachingIcon(kind){return '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+(teachingIcons[kind]||teachingIcons.action)+'</svg>'}
 const targetStep=i=>'step:'+i, targetSection=s=>'section:'+s.ch+':'+s.ustart;
 function teachingItems(key){return authorSide().notes[key]||[]}
 function teachingPreview(key){return teachingItems(key).filter(n=>n.level!=='hidden').map(n=>
@@ -1842,51 +1863,60 @@ function wireTeachingGraph(box,G){
   box.classList.add('teaching-enabled');
   const bar=document.createElement('div');bar.className='graph-teaching';
   const target=graphTeachingTarget||targetSection(sections()[secSel]);
-  const label=document.createElement('small');label.textContent='Drag a note onto a node, or drag a boundary step to an adjacent section · selected: '+(target.startsWith('step:')?'step':target.startsWith('chapter:')?'chapter':'section');
+  const label=document.createElement('small');label.textContent='Drag a teaching block into a box';
   bar.append(label);
-  const chips=document.createElement('div');chips.className='graph-chips';
+  const chips=document.createElement('div');chips.className='graph-chips teaching-palette';
   [...noteTemplates,...authorSide().custom].forEach(n=>{
-    const chip=document.createElement('button');chip.type='button';chip.textContent=n.label;chip.title=n.body;
-    chip.className='graph-note-chip';let gesture=null,skipClick=false,hover=null;
-    const clear=()=>{if(hover)hover.classList.remove('drop-on');hover=null;chip.classList.remove('carrying')};
+    const chip=document.createElement('button');chip.type='button';chip.title=n.body;
+    chip.className='graph-note-chip';chip.innerHTML=teachingIcon(n.kind)+'<span>'+esc(n.label)+'</span>';
+    let gesture=null,skipClick=false,hover=null,ghost=null;
+    const clear=()=>{if(hover)hover.classList.remove('drop-on');hover=null;ghost?.remove();ghost=null;chip.classList.remove('carrying')};
+    const hitAt=e=>{const hit=document.elementFromPoint(e.clientX,e.clientY)?.closest('.gn');
+      return hit&&box.contains(hit)&&graphTarget(G.nodes[+hit.dataset.i])?hit:null};
     chip.onpointerdown=e=>{if(e.button!==0)return;gesture={x:e.clientX,y:e.clientY,moved:false};skipClick=false;chip.setPointerCapture(e.pointerId)};
     chip.onpointermove=e=>{if(!gesture)return;
       if(Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)>5)gesture.moved=true;
-      if(!gesture.moved)return;chip.classList.add('carrying');
-      if(hover)hover.classList.remove('drop-on');
-      const hit=document.elementFromPoint(e.clientX,e.clientY)?.closest('.gn');
-      hover=hit&&box.contains(hit)&&graphTarget(G.nodes[+hit.dataset.i])?hit:null;
-      if(hover)hover.classList.add('drop-on')
+      if(!gesture.moved)return;
+      chip.classList.add('carrying');
+      if(!ghost){ghost=document.createElement('div');ghost.className='teaching-ghost';ghost.innerHTML=teachingIcon(n.kind)+'<span>'+esc(n.label)+'</span>';document.body.append(ghost)}
+      ghost.style.left=(e.clientX+12)+'px';ghost.style.top=(e.clientY+12)+'px';
+      if(hover)hover.classList.remove('drop-on');hover=hitAt(e);
+      if(hover)hover.classList.add('drop-on');ghost.classList.toggle('over-target',!!hover)
     };
-    chip.onpointerup=e=>{if(!gesture)return;const moved=gesture.moved;
-      const hit=document.elementFromPoint(e.clientX,e.clientY)?.closest('.gn');
-      const key=hit&&box.contains(hit)?graphTarget(G.nodes[+hit.dataset.i]):null;
+    chip.onpointerup=e=>{if(!gesture)return;const moved=gesture.moved,hit=hitAt(e);
+      const key=hit?graphTarget(G.nodes[+hit.dataset.i]):null;
       gesture=null;skipClick=moved;clear();
       if(moved&&key){graphTeachingTarget=key;teachingAdd(key,n)}
     };
     chip.onpointercancel=()=>{gesture=null;skipClick=true;clear()};
     chip.onclick=()=>{if(skipClick){skipClick=false;return}teachingAdd(target,n)};chips.append(chip)
   });
-  const add=document.createElement('button');add.textContent='+ Note';add.onclick=()=>{
+  const add=document.createElement('button');add.textContent='+';add.title='Add custom teaching block';add.setAttribute('aria-label',add.title);add.onclick=()=>{
     const body=prompt('Teaching note');if(!body?.trim())return;
     const n={kind:'custom-'+Date.now(),label:'Custom note',body:body.trim()};
     authorSide().custom.push(n);teachingAdd(target,n)
   };chips.append(add);bar.append(chips);
   const items=graphNotes(target);
   if(items.length){const list=document.createElement('div');list.className='graph-chips';
-    items.forEach((n,j)=>{const row=document.createElement('span');row.className='graph-note-control';
-      row.innerHTML=esc(n.label)+' <select aria-label="Emphasis"><option value="high">Emphasize</option><option value="normal">Normal</option><option value="hidden">Hide</option></select><button aria-label="Remove note">×</button>';
+    items.forEach((n,j)=>{const row=document.createElement('div');row.className='graph-note-control';
+      row.innerHTML='<b>'+esc(n.label)+'</b><select aria-label="Emphasis"><option value="high">Emphasize</option><option value="normal">Normal</option><option value="hidden">Hide</option></select><button aria-label="Remove note">×</button><textarea aria-label="Teaching text" rows="2"></textarea>';
       const sel=row.querySelector('select');sel.value=n.level;sel.onchange=()=>{n.level=sel.value;persist();renderHier();renderNotes()};
+      const input=row.querySelector('textarea');input.value=n.body;input.onchange=()=>{if(input.value.trim()){n.body=input.value.trim();persist();renderNotes()}};
       row.querySelector('button').onclick=()=>{items.splice(j,1);persist();renderHier();renderNotes()};list.append(row)
     });bar.append(list)}
   box.append(bar);
   box.querySelectorAll('.gn').forEach(el=>{
     const d=G.nodes[+el.dataset.i],key=graphTarget(d);if(!key)return;
     if(key===target)el.classList.add('teaching-selected');
-    const count=graphNotes(key).filter(n=>n.level!=='hidden').length;
-    if(count){const badge=document.createElementNS('http://www.w3.org/2000/svg','circle');
-      badge.setAttribute('cx',d.x+d.w/2-7);badge.setAttribute('cy',d.y+7);badge.setAttribute('r',5);
-      badge.setAttribute('fill','#7c3aed');el.append(badge)}
+    const items=graphNotes(key).filter(n=>n.level!=='hidden');
+    items.slice(0,5).forEach((item,j)=>{
+      const ns='http://www.w3.org/2000/svg',g=document.createElementNS(ns,'g');
+      g.setAttribute('transform','translate('+(d.x+d.w/2-20-j*19)+' '+(d.y+3)+')');
+      g.setAttribute('pointer-events','none');
+      g.innerHTML='<title>'+esc(item.label)+'</title><rect width="17" height="17" rx="4" fill="'+(item.level==='high'?'#6d28d9':'#ede9fe')+'" stroke="#8b5cf6"/>'+
+        '<svg x="2" y="2" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="'+(item.level==='high'?'white':'#6d28d9')+'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+(teachingIcons[item.kind]||teachingIcons.action)+'</svg>';
+      el.append(g)
+    });
     teachingDrop(el,data=>{if(data.type==='note'){graphTeachingTarget=key;teachingAdd(key,data.note)}});
   })
 }
