@@ -257,6 +257,14 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
 
 #notes .teaching-detail{display:block;padding:9px;margin-bottom:10px;background:var(--panel);border:1px solid #c4b5fd;border-radius:8px}
 #notes .teaching-detail .graph-note-control{margin:4px 0 8px}
+
+#tree.graph .gn .attached-tile{cursor:grab;pointer-events:all}
+#tree.graph .gn.tile-drop rect:first-child{fill:#ddd6fe;stroke:#6d28d9;stroke-width:3}
+#tree.graph .gn.tile-drop path{stroke:#6d28d9;stroke-width:3}
+#tree.graph .gn.tile-invalid rect:first-child{stroke:#c17b25;stroke-width:2;stroke-dasharray:4 3}
+#tree.graph .gn.tile-source{opacity:.45}
+.tree-tile-ghost{max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tree.graph .gn[aria-label^=":"]{cursor:grab}
 </style>
 
 <div class="app">
@@ -967,7 +975,7 @@ function renderGraph(){const box=$('tree'),bw=box.clientWidth||300,bh=Math.max(1
       <text x="${d.x}" y="${cy+14}" text-anchor="middle" font-size="11" fill="#5b6070">${esc(d.sub||'')}</text>`;
     else{const im=d.type!=='step'&&d.type!=='root',tx=im?d.x-d.w/2+70:d.x-d.w/2+10,
       src=im?(M.native?'':d.type==='asm'?chapterThumb(+d.num-1,192,144):M.content.assemblies&&d.gs.length===1&&d.type==='part'?rangeThumb(sections()[d.gs[0]].start,sections()[d.gs[0]].end,192,144):M.provenance?.history_limit&&d.type==='part'?partThumb(d.end):stepThumb(d.end)):'';
-      body=`<rect x="${d.x-d.w/2}" y="${d.y}" width="${d.w}" height="${d.h}" rx="${d.type==='root'?14:8}" fill="${d.type==='root'?'#f3f0ff':sel?'#eaf1ff':d.type==='asm'?'#f6f7fa':'#fff'}" stroke="${stroke}" stroke-width="${sw}"/>`+
+      body=`<rect x="${d.x-d.w/2}" y="${d.y}" width="${d.w}" height="${d.h}" rx="${d.type==='root'?14:8}" fill="${d.type==='root'?'#f3f0ff':sel?'#eaf1ff':d.type==='asm'?'#f6f7fa':d.stepIndex!=null?'#e6f2ff':'#fff'}" stroke="${stroke}" stroke-width="${sw}"/>`+
         (im?`<image ${M.native?`data-nt="${d.end},${d.end},112,84"`:`href="${src}"`} x="${d.x-d.w/2+6}" y="${d.y+(d.h-44)/2}" width="58" height="44" preserveAspectRatio="xMidYMid meet"/>`:'')+
         (()=>{const fs=d.type==='root'?16:13.5,room=d.x+d.w/2-tx-8,L=wrapText(d.label,Math.max(6,Math.floor(room/(fs*.56))),2),S=(d.sub||'').length>Math.floor(room/6)?(d.sub||'').slice(0,Math.floor(room/6)-1)+'…':(d.sub||''),y0=cy-(L.length-1)*8-3+(d.sub?0:8);
           const N='';
@@ -1001,7 +1009,7 @@ function renderGraph(){const box=$('tree'),bw=box.clientWidth||300,bh=Math.max(1
     if(!node.gs.length)return;
     secSel=node.gs[0];seek(T[node.stepIndex??sections()[secSel].start].start+.01,true);
     graphTeachingTarget=graphTarget(node);renderHier();renderNotes();$('notes').scrollTop=0};
-  box.onkeydown=null;wireTeachingGraph(box,G)}
+  box.onkeydown=null;wireTeachingGraph(box,G);wireTreeTiles(box,G)}
 function secLabel(s){const n=sections().filter(x=>x.ch===s.ch).length;return n>1?`Section ${s.ch+1}.${s.j}`:`Section ${s.ch+1}`}
 function renderChain(){const s=sections()[secSel];if(!s||!$('chain'))return;
   if(M.native){let h=`<div class="ck head"><img alt="" data-nt="${s.start},${s.end},92,68"><span>${esc(secLabel(s))}</span></div>`;
@@ -1914,13 +1922,87 @@ function wireTeachingGraph(box,G){
     items.slice(0,5).forEach((item,j)=>{
       const ns='http://www.w3.org/2000/svg',g=document.createElementNS(ns,'g');
       g.setAttribute('transform','translate('+(d.x+d.w/2-20-j*19)+' '+(d.y+3)+')');
-      g.setAttribute('pointer-events','none');
-      g.innerHTML='<title>'+esc(item.label)+'</title><rect width="17" height="17" rx="4" fill="'+(item.level==='high'?'#6d28d9':'#ede9fe')+'" stroke="#8b5cf6"/>'+
+      g.setAttribute('data-teach-index',String(graphNotes(key).indexOf(item)));
+      g.setAttribute('class','attached-tile');
+      g.setAttribute('aria-label',item.label);
+      g.innerHTML='<title>'+esc(item.label)+'</title><rect width="17" height="17" rx="4" fill="'+(item.level==='high'?'#6d28d9':({reason:'#e9d5ff',tool:'#fde68a',selection:'#fed7aa',action:'#bfdbfe',check:'#bbf7d0'}[item.kind]||'#ede9fe'))+'" stroke="#8b5cf6"/>'+
         '<svg x="2" y="2" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="'+(item.level==='high'?'white':'#6d28d9')+'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+(teachingIcons[item.kind]||teachingIcons.action)+'</svg>';
       el.append(g)
     });
     teachingDrop(el,data=>{if(data.type==='note'){graphTeachingTarget=key;teachingAdd(key,data.note)}});
   })
+}
+
+// Direct manipulation of the rendered tiles. The recording is immutable. Moving a
+// step changes only an adjacent section boundary; teaching tiles can move freely.
+function canMoveBoundary(i,dest){
+  const ss=sections(),from=secOf(i),a=ss[from],b=ss[dest];
+  if(!a||!b||a.ch!==b.ch||Math.abs(from-dest)!==1||a.start===a.end)return false;
+  if(dest>from)return i===a.end&&b.start===b.ustart&&st().units.some(u=>u.start===b.ustart);
+  return i===a.start&&a.start===a.ustart&&st().units.some(u=>u.start===a.ustart);
+}
+function moveTeachingTile(from,index,to,before){
+  const notes=authorSide().notes,src=notes[from];if(!src||!src[index]||!to)return false;
+  const item=src[index],dst=notes[to]||(notes[to]=[]);
+  if(from!==to&&dst.some(n=>n.kind===item.kind&&n.body===item.body))return false;
+  src.splice(index,1);
+  let at=before==null?dst.length:before;
+  if(src===dst&&before!=null&&index<before)at--;
+  dst.splice(Math.max(0,Math.min(at,dst.length)),0,item);
+  persist();return true;
+}
+function wireTreeTiles(box,G){
+  if(!M.blender_lesson)return;
+  const svg=box.querySelector(':scope > svg');if(!svg)return;
+  let drag=null;
+  const clear=()=>{drag?.ghost?.remove();box.querySelectorAll('.tile-drop,.tile-source,.tile-invalid').forEach(e=>e.classList.remove('tile-drop','tile-source','tile-invalid'))};
+  const hit=e=>{const el=document.elementFromPoint(e.clientX,e.clientY);const node=el?.closest('.gn');
+    return node&&box.contains(node)?{el:node,d:G.nodes[+node.dataset.i],tile:el.closest('[data-teach-index]')}:null};
+  const valid=(h)=>{if(!h||!drag)return false;
+    if(drag.note)return !!graphTarget(h.d)&&!(drag.key!==graphTarget(h.d)&&graphNotes(graphTarget(h.d)).some(n=>n.kind===drag.note.kind&&n.body===drag.note.body));
+    return h.d.stepIndex==null&&h.d.gs.length===1&&canMoveBoundary(drag.step,h.d.gs[0])};
+  svg.addEventListener('pointerdown',e=>{
+    if(e.button!==0)return;
+    const h=hit(e);if(!h)return;
+    const key=graphTarget(h.d),tile=e.target.closest('[data-teach-index]'),idx=tile?+tile.dataset.teachIndex:null;
+    const note=idx==null?null:graphNotes(key)[idx],step=h.d.stepIndex;
+    if(!note&&step==null)return;
+    e.preventDefault();e.stopImmediatePropagation();
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,el:h.el,key,index:idx,note,step,moved:false};
+    svg.setPointerCapture(e.pointerId);
+  },true);
+  svg.addEventListener('pointermove',e=>{
+    if(!drag||e.pointerId!==drag.id)return;
+    e.stopImmediatePropagation();
+    if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>5)drag.moved=true;
+    if(!drag.moved)return;
+    if(!drag.ghost){drag.ghost=document.createElement('div');drag.ghost.className='teaching-ghost tree-tile-ghost';
+      drag.ghost.textContent=drag.note?drag.note.label:G.nodes[+drag.el.dataset.i].label;document.body.append(drag.ghost)}
+    drag.ghost.style.left=(e.clientX+12)+'px';drag.ghost.style.top=(e.clientY+12)+'px';
+    box.querySelectorAll('.tile-drop,.tile-invalid').forEach(x=>x.classList.remove('tile-drop','tile-invalid'));
+    drag.el.classList.add('tile-source');
+    const h=hit(e),ok=valid(h);if(h&&h.el!==drag.el)h.el.classList.add(ok?'tile-drop':'tile-invalid');
+    drag.ghost.classList.toggle('over-target',ok);
+    if(drag.ghost)drag.ghost.textContent=(drag.note?drag.note.label:G.nodes[+drag.el.dataset.i].label)+(h&&h.el!==drag.el?(ok?' → '+h.d.label:' · unavailable'):'');
+  },true);
+  svg.addEventListener('pointerup',e=>{
+    if(!drag||e.pointerId!==drag.id)return;
+    e.stopImmediatePropagation();
+    const d=drag,h=hit(e),ok=valid(h);clear();drag=null;
+    if(svg.hasPointerCapture(e.pointerId))svg.releasePointerCapture(e.pointerId);
+    if(!d.moved){
+      if(d.note){graphTeachingTarget=d.key;renderHier();renderNotes();return}
+      const i=d.step;secSel=secOf(i);seek(T[i].start+.01,true);graphTeachingTarget=targetStep(i);renderHier();renderNotes();return;
+    }
+    if(!ok)return;
+    if(d.note){
+      const key=graphTarget(h.d),before=h.tile?+h.tile.dataset.teachIndex:null;
+      if(moveTeachingTile(d.key,d.index,key,before)){graphTeachingTarget=key;renderHier();renderNotes()}
+    }else if(boundaryMove(d.step,h.d.gs[0])){
+      secSel=secOf(d.step);seek(T[d.step].start+.01,true);renderAll();
+    }
+  },true);
+  svg.addEventListener('pointercancel',e=>{if(drag){clear();drag=null;e.stopImmediatePropagation()}},true);
 }
 const originalStepBlock=stepBlock;
 stepBlock=function(i,s,printable){
