@@ -675,11 +675,25 @@ function refPart(id){const k=M.id+'|'+id;if(!ctxCache[k]){const g=geo({...M.pool
 function blendBuilt(i){if(!M.provenance?.history_limit)return null;
   const ops=M.operations,objOf=o=>o.args?.object||o.source_name;
   if(!M._hidden){M._hidden=new Set(ops.filter(o=>o.args?.object_state?.hidden_in_viewport).map(objOf))}
-  const now=objOf(ops[i]),last=new Map();
-  for(let j=0;j<i;j++){const n=objOf(ops[j]);if(n&&n!==now&&!M._hidden.has(n)&&M.frames[ops[j].id]?.t?.length)last.set(n,ops[j].id)}
+  const now=objOf(ops[i]),last=new Map(),section=sections()[secOf(i)];
+  for(let j=0;j<i;j++){
+    const n=objOf(ops[j]);if(n&&n!==now&&!M._hidden.has(n)&&M.frames[ops[j].id]?.t?.length)
+      last.set(n,{id:ops[j].id,inSection:!!section&&j>=section.start});
+  }
   if(!last.size)return null;const out=new THREE.Group();
-  for(const id of last.values()){const k=M.id+'|b|'+id;out.add((solidCache[k]||(solidCache[k]=group({...M.frames[id],s:[]},false))).clone())}
-  out.traverse(o=>{if(o.material){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.38;o.material.depthWrite=false}});   // see-through: the part being made may sit inside them
+  for(const {id,inSection} of last.values()){
+    // Completed objects in this section are solid blue-grey. Earlier sections
+    // remain translucent context so the current part stays easy to identify.
+    const k=M.id+'|b|'+id+(inSection?'|section':'|context');
+    if(!solidCache[k]){
+      const part=group({...M.frames[id],s:[]},false,inSection?[.43,.63,.83]:null);
+      if(!inSection)part.traverse(o=>{if(o.material){
+        o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.38;o.material.depthWrite=false
+      }});
+      solidCache[k]=part;
+    }
+    out.add(solidCache[k].clone());
+  }
   return out}
 function ctxMesh(i,mesh){if(M.provenance?.history_limit)return blendBuilt(i);const ids=ctxIds(i);if(!ids.length)return null;const out=new THREE.Group(),span=bounds(M).r*2,c=mesh&&boundsOf(mesh).c;
   for(const id of ids){const r=refPart(id),p=r.clone(),near=!c||r.userData.c.distanceTo(c)<.3*span;   // a clone: thumbnails use their own scene
