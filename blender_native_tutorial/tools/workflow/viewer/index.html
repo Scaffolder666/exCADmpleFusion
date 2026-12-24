@@ -339,6 +339,11 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
 .compact-tree .ct-tiles{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
 .compact-tree .ct-step-group{display:flex;flex-direction:row;align-items:center;gap:4px}
 .compact-tree .ct-step{width:30px;height:30px;min-height:30px;display:grid;place-items:center;padding:0;font-size:12px}
+
+.tree-note-add{cursor:pointer}
+.tree-note-menu{position:absolute;z-index:5;width:150px;padding:5px;background:var(--panel);border:1px solid var(--line);border-radius:6px;box-shadow:0 3px 10px #0002}
+.tree-note-menu:not([hidden]){display:grid;gap:3px}
+.tree-note-menu button{text-align:left;font-size:12px;padding:4px}
 </style>
 
 <div class="app">
@@ -992,7 +997,32 @@ function wrapText(t,w,n){const out=[];let line='';for(const word of String(t).sp
     if(!line)line=word;else if((line+' '+word).length<=w)line+=' '+word;else{out.push(line);line=word}}
   if(line)out.push(line);if(out.length>n){out.length=n;out[n-1]=out[n-1].slice(0,w-1)+'…'}
   return out.map(l=>l.length>w?l.slice(0,w-1)+'…':l)}
-function layoutGraph(root,panel=300){const size={root:[200,64],asm:[200,74],part:[190,74],op:[132,58],step:[150,44]},GX=22,GY=58;let nodes=[],edges=[];
+// Chapter and section nodes share one graph. Dashed links are recorded dependencies.
+function layoutChapterTree(root){
+  const chapters=root.kids, W=chapters.length*242+20, nodes=[root],edges=[],arcs=[];
+  root.w=200;root.h=64;root.x=W/2;root.y=0;
+  const pairs=chapters.flatMap((c,k)=>(c.needs||[]).map(j=>[j,k]));
+  const y=110+Math.min(pairs.length,12)*8, gap=16;
+  let H=y+90;
+  chapters.forEach((c,k)=>{
+    const x=121+k*242;c.x=x;c.y=y;c.w=208;c.h=90;nodes.push(c);
+    edges.push([root,c,'M'+root.x+' 64V78H'+x+'V'+y]);
+    let yy=y+c.h+36;const spine=x-c.w/2-10;
+    c.kids.forEach(sec=>{
+      sec.x=x;sec.y=yy;sec.w=208;sec.h=90;nodes.push(sec);
+      edges.push([c,sec,'M'+spine+' '+(y+c.h/2)+'V'+(yy+45)+'H'+(x-104)]);
+      yy+=sec.h+gap;
+    });
+    H=Math.max(H,yy);
+  });
+  pairs.forEach(([j,k],i)=>{
+    const a=chapters[j],b=chapters[k];if(!a||!b)return;
+    const lane=88+(i%12)*8;
+    arcs.push('M'+a.x+' '+a.y+'V'+lane+'H'+b.x+'V'+b.y);
+  });
+  return {nodes,edges,arcs,W,H,wide:true}
+}
+function layoutGraph(root,panel=300){if(M.blender_lesson&&root.kids[0]?.type==='asm')return layoutChapterTree(root);const size={root:[200,64],asm:[200,74],part:[190,74],op:[132,58],step:[150,44]},GX=22,GY=58;let nodes=[],edges=[];
   const stepColumn=n=>n.kids.length>0&&n.kids.every(k=>k.stepIndex!=null);
   const width=n=>{n.w=size[n.type][0];n.h=size[n.type][1];const widths=n.kids.map(width);
     const kw=stepColumn(n)?Math.max(...widths)+14:widths.reduce((a,k)=>a+k,0)+GX*Math.max(0,n.kids.length-1);
@@ -1029,7 +1059,7 @@ function layoutGraph(root,panel=300){const size={root:[200,64],asm:[200,74],part
     y+=GY+Math.max(...r.map(tall))});
   return {nodes,edges,W:best.W,H:y-GY,wide:true}}
 function hex(w,h){const c=h/2;return `M${-w/2+c*.55} ${-h/2}H${w/2-c*.55}L${w/2} 0L${w/2-c*.55} ${h/2}H${-w/2+c*.55}L${-w/2} 0Z`}
-function renderGraph(){const box=$('tree');if(M.blender_lesson)return renderCompactTree(box);box.classList.remove('compact-tree');const bw=box.clientWidth||300,bh=Math.max(180,(box.clientHeight||300)-(M.blender_lesson?110:0)),G=layoutGraph(graphModel(),bw-24);
+function renderGraph(){const box=$('tree');box.classList.remove('compact-tree','teaching-enabled');const bw=box.clientWidth||300,bh=Math.max(180,(box.clientHeight||300)-(M.blender_lesson?110:0)),G=layoutGraph(graphModel(),bw-24);
   const fitv=()=>{const k=Math.min(1,(bw-24)/(G.W+28),G.wide?1:(bh-24)/G.H);return {k,x:(bw-G.W*k)/2+(G.wide?7*k:0),y:12}};
   const on=G.nodes.find(n=>n.stepIndex===cur)||G.nodes.filter(n=>n.gs.includes(secSel)).pop();
   if((!gview||gview.id!==M.id)&&M.blender_lesson&&on){
@@ -1041,7 +1071,7 @@ function renderGraph(){const box=$('tree');if(M.blender_lesson)return renderComp
   let e='',n='';
   (G.arcs||[]).forEach(d=>{e+=`<path d="${d}" fill="none" stroke="#d9822b" stroke-width="1.6" stroke-dasharray="5 3" marker-end="url(#needA)"/>`});
   G.edges.forEach(([a,b,bus])=>{const y1=a.y+a.h,y2=b.y,m=(y1+y2)/2;e+=`<path d="${bus||`M${a.x} ${y1}C${a.x} ${m},${b.x} ${m},${b.x} ${y2}`}" fill="none" stroke="#9aa0b2" stroke-width="1.2"/>`});
-  G.nodes.forEach((d,i)=>{const sel=d===on,cy=d.y+d.h/2,stroke=sel?'var(--blue)':'#8b90a3',sw=sel?3:1.2;
+  G.nodes.forEach((d,i)=>{const sel=d===on,cy=d.y+d.h/2-(M.blender_lesson&&d.type!=='root'?10:0),stroke=sel?'var(--blue)':'#8b90a3',sw=sel?3:1.2;
     let body='';
     const badge=d.num?`<g transform="translate(${d.x-d.w/2+(d.type==='op'?14:4)} ${d.y-9})"><rect width="${d.num.length*7+12}" height="18" rx="9" fill="${sel?'var(--blue)':'#5b6070'}"/><text x="${(d.num.length*7+12)/2}" y="13" text-anchor="middle" font-size="11.5" font-weight="700" fill="#fff">${esc(d.num)}</text></g>`:'';
     if(d.type==='op')body=`<path d="${hex(d.w,d.h)}" transform="translate(${d.x} ${cy})" fill="${OPC[d.label]||'#eceef3'}" stroke="${stroke}" stroke-width="${sw}"/>
@@ -1050,7 +1080,7 @@ function renderGraph(){const box=$('tree');if(M.blender_lesson)return renderComp
     else{const im=d.type!=='step'&&d.type!=='root',tx=im?d.x-d.w/2+70:d.x-d.w/2+10,
       src=im?(M.native?'':d.type==='asm'?chapterThumb(+d.num-1,192,144):M.content.assemblies&&d.gs.length===1&&d.type==='part'?rangeThumb(sections()[d.gs[0]].start,sections()[d.gs[0]].end,192,144):M.provenance?.history_limit&&d.type==='part'?partThumb(d.end):stepThumb(d.end)):'';
       body=`<rect x="${d.x-d.w/2}" y="${d.y}" width="${d.w}" height="${d.h}" rx="${d.type==='root'?14:8}" fill="${d.type==='root'?'#f3f0ff':sel?'#eaf1ff':d.type==='asm'?'#f6f7fa':d.stepIndex!=null?'#e6f2ff':'#fff'}" stroke="${stroke}" stroke-width="${sw}"/>`+
-        (im?`<image ${M.native?`data-nt="${d.end},${d.end},112,84"`:`href="${src}"`} x="${d.x-d.w/2+6}" y="${d.y+(d.h-44)/2}" width="58" height="44" preserveAspectRatio="xMidYMid meet"/>`:'')+
+        (im?`<image ${M.native?`data-nt="${d.end},${d.end},112,84"`:`href="${src}"`} x="${d.x-d.w/2+6}" y="${d.y+(d.h-44)/2-(M.blender_lesson&&d.type!=='root'?10:0)}" width="58" height="44" preserveAspectRatio="xMidYMid meet"/>`:'')+
         (()=>{const fs=d.type==='root'?16:13.5,room=d.x+d.w/2-tx-8,L=wrapText(d.label,Math.max(6,Math.floor(room/(fs*.56))),2),S=(d.sub||'').length>Math.floor(room/6)?(d.sub||'').slice(0,Math.floor(room/6)-1)+'…':(d.sub||''),y0=cy-(L.length-1)*8-3+(d.sub?0:8);
           const N='';
           return L.map((l,k)=>`<text x="${tx}" y="${y0+k*16}" font-size="${fs}" font-weight="700" fill="#1d1f27">${esc(l)}</text>`).join('')+`<text x="${tx}" y="${y0+(L.length-1)*16+17}" font-size="11" fill="#5b6070">${esc(S)}</text>`+N})()}
@@ -1933,13 +1963,11 @@ function boundaryMove(i,dest){
 const originalGraphModel=graphModel;
 graphModel=function(){
   const root=originalGraphModel();if(!M?.blender_lesson)return root;
-  let parent=null,depth=-1;
-  const visit=(n,d)=>{if(n.type!=='root'&&n.gs.includes(secSel)&&d>depth){parent=n;depth=d}
-    n.kids.forEach(x=>visit(x,d+1))};visit(root,0);
-  const sec=sections()[secSel];if(!parent||!sec)return root;
-  const start=Math.max(sec.start,Math.min(cur-1,sec.end-3)),end=Math.min(sec.end,start+3);
-  for(let i=start;i<=end;i++)parent.kids.push({type:'step',label:text(M.operations[i]).title||M.operations[i].operator,
-    sub:'Step '+(i-sec.start+1),gs:[secSel],end:i,stepIndex:i,kids:[]});
+  const secs=sections();
+  root.kids.filter(n=>n.type==='asm').forEach(ch=>{
+    ch.kids=ch.gs.map(g=>{const sec=secs[g];return {type:'part',label:sec.title,
+      num:secLabel(sec).replace('Section ',''),sub:'',gs:[g],end:sec.end,kids:[]}});
+  });
   return root
 };
 function graphTarget(d){
@@ -1952,61 +1980,40 @@ function graphNotes(key){return teachingItems(key)}
 function graphPreview(key){return teachingPreview(key)}
 function wireTeachingGraph(box,G){
   if(!M.blender_lesson)return;
-  box.classList.add('teaching-enabled');
-  const bar=document.createElement('div');bar.className='graph-teaching';
-  const target=graphTeachingTarget||targetSection(sections()[secSel]);
-  const label=document.createElement('small');label.textContent='Drag a teaching block into a box';
-  bar.append(label);
-  const chips=document.createElement('div');chips.className='graph-chips teaching-palette';
-  [...noteTemplates,...authorSide().custom].forEach(n=>{
-    const chip=document.createElement('button');chip.type='button';chip.title=n.body;
-    chip.className='graph-note-chip';chip.innerHTML=teachingIcon(n.kind)+'<span>'+esc(n.label)+'</span>';
-    let gesture=null,skipClick=false,hover=null,ghost=null;
-    const clear=()=>{if(hover)hover.classList.remove('drop-on');hover=null;ghost?.remove();ghost=null;chip.classList.remove('carrying')};
-    const hitAt=e=>{const hit=document.elementFromPoint(e.clientX,e.clientY)?.closest('.gn');
-      return hit&&box.contains(hit)&&graphTarget(G.nodes[+hit.dataset.i])?hit:null};
-    chip.onpointerdown=e=>{if(e.button!==0)return;gesture={x:e.clientX,y:e.clientY,moved:false};skipClick=false;chip.setPointerCapture(e.pointerId)};
-    chip.onpointermove=e=>{if(!gesture)return;
-      if(Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)>5)gesture.moved=true;
-      if(!gesture.moved)return;
-      chip.classList.add('carrying');
-      if(!ghost){ghost=document.createElement('div');ghost.className='teaching-ghost';ghost.innerHTML=teachingIcon(n.kind)+'<span>'+esc(n.label)+'</span>';document.body.append(ghost)}
-      ghost.style.left=(e.clientX+12)+'px';ghost.style.top=(e.clientY+12)+'px';
-      if(hover)hover.classList.remove('drop-on');hover=hitAt(e);
-      if(hover)hover.classList.add('drop-on');ghost.classList.toggle('over-target',!!hover)
-    };
-    chip.onpointerup=e=>{if(!gesture)return;const moved=gesture.moved,hit=hitAt(e);
-      const key=hit?graphTarget(G.nodes[+hit.dataset.i]):null;
-      gesture=null;skipClick=moved;clear();
-      if(moved&&key){graphTeachingTarget=key;teachingAdd(key,n)}
-    };
-    chip.onpointercancel=()=>{gesture=null;skipClick=true;clear()};
-    chip.onclick=()=>{if(skipClick){skipClick=false;return}teachingAdd(target,n)};chips.append(chip)
-  });
-  const add=document.createElement('button');add.textContent='+';add.title='Add custom teaching block';add.setAttribute('aria-label',add.title);add.onclick=()=>{
-    const body=prompt('Teaching note');if(!body?.trim())return;
-    const n={kind:'custom-'+Date.now(),label:'Custom note',body:body.trim()};
-    authorSide().custom.push(n);teachingAdd(target,n)
-  };label.append(add);bar.append(chips);
-  box.append(bar);
+  const ns='http://www.w3.org/2000/svg';
+  const menu=document.createElement('div');menu.className='tree-note-menu';menu.hidden=true;
+  box.append(menu);
+  const close=()=>{menu.hidden=true;menu.innerHTML=''};
   box.querySelectorAll('.gn').forEach(el=>{
     const d=G.nodes[+el.dataset.i],key=graphTarget(d);if(!key)return;
-    if(key===target)el.classList.add('teaching-selected');
-    const items=graphNotes(key).filter(n=>n.level!=='hidden');
-    items.slice(0,5).forEach((item,j)=>{
-      const ns='http://www.w3.org/2000/svg',g=document.createElementNS(ns,'g');
-      g.setAttribute('transform','translate('+(d.x+d.w/2-20-j*19)+' '+(d.y+3)+')');
-      g.setAttribute('data-teach-index',String(graphNotes(key).indexOf(item)));
-      g.setAttribute('class','attached-tile');
-      g.setAttribute('aria-label',item.label);
-      g.innerHTML='<title>'+esc(item.label)+'</title><rect width="17" height="17" rx="4" fill="'+(item.level==='high'?'#6d28d9':({reason:'#e9d5ff',tool:'#fde68a',selection:'#fed7aa',action:'#bfdbfe',check:'#bbf7d0'}[item.kind]||'#ede9fe'))+'" stroke="#8b5cf6"/>'+
-        '<svg x="2" y="2" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="'+(item.level==='high'?'white':'#6d28d9')+'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+(teachingIcons[item.kind]||teachingIcons.action)+'</svg>';
-      el.append(g)
+    const items=graphNotes(key);
+    let slot=0;
+    items.forEach((item,j)=>{
+      if(item.level==='hidden')return;
+      const g=document.createElementNS(ns,'g'),x=d.x-d.w/2+8+slot*19;
+      if(x+17>d.x+d.w/2-25)return;
+      slot++;g.setAttribute('transform','translate('+x+' '+(d.y+d.h-21)+')');
+      g.setAttribute('data-teach-index',j);g.setAttribute('class','attached-tile');
+      g.innerHTML='<title>'+esc(item.label)+'</title><rect width="16" height="16" rx="3" fill="'+(item.level==='high'?'#6d28d9':(tileColors[item.kind]||'#ede9fe'))+'" stroke="#8b5cf6"/>';
+      el.append(g);
     });
-    teachingDrop(el,data=>{if(data.type==='note'){graphTeachingTarget=key;teachingAdd(key,data.note)}});
-  })
+    const plus=document.createElementNS(ns,'g');
+    plus.setAttribute('transform','translate('+(d.x+d.w/2-23)+' '+(d.y+d.h-22)+')');
+    plus.setAttribute('class','tree-note-add');plus.setAttribute('role','button');plus.setAttribute('aria-label','Add teaching block');
+    plus.innerHTML='<rect width="17" height="17" rx="3" fill="#f3f4f6" stroke="#8b90a3"/><text x="8.5" y="13" text-anchor="middle" font-size="14" fill="#555">+</text>';
+    plus.onpointerdown=e=>e.stopPropagation();
+    plus.onclick=e=>{
+      e.stopPropagation();close();menu.hidden=false;
+      const br=box.getBoundingClientRect(),pr=plus.getBoundingClientRect();
+      menu.style.left=Math.max(4,Math.min(br.width-155,pr.left-br.left))+'px';
+      menu.style.top=Math.max(4,Math.min(br.height-180,pr.bottom-br.top+3))+'px';
+      noteTemplates.forEach(n=>{const b=document.createElement('button');b.textContent=n.label;
+        b.onclick=()=>{graphTeachingTarget=key;close();teachingAdd(key,n)};menu.append(b)});
+      const b=document.createElement('button');b.textContent='Close';b.onclick=close;menu.append(b);
+    };
+    el.append(plus);
+  });
 }
-
 // Direct manipulation of the rendered tiles. The recording is immutable. Moving a
 // step changes only an adjacent section boundary; teaching tiles can move freely.
 function canMoveBoundary(i,dest){
