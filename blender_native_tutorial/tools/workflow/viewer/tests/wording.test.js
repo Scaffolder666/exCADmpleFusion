@@ -35,3 +35,23 @@ test('a reason or goal with a number the drafts do not have is dropped',()=>{
 test('prompt asks for a reason per step and a goal per part, from evidence only',()=>{
   for(const s of ['"why"','"goal"','only numbers that appear','Never invent a purpose'])assert.ok(handler.PROMPT.includes(s),s);
 });
+
+test('rejects changed axes, units, signs, added numbers and command order',()=>{
+  const step={key:'1',part:'Base',how:'Press S, then Z, type -15 mm, Enter.'};
+  for(const how of [
+    'Press S, then X, type -15 mm, Enter.',
+    'Press S, then Z, type -15 cm, Enter.',
+    'Press S, then Z, type 15 mm, Enter.',
+    'Press S, then Z, type -15 mm, Enter. Add 90.',
+    'Press Z, then S, type -15 mm, Enter.'
+  ]){
+    const [out]=checkWording({steps:[{key:'1',title:'Scale Base',how}]},[step]);
+    assert.equal(out.kept,true,how);
+  }
+  assert.equal(checkWording({steps:[{key:'1',title:'Scale Base',how:'Press S, then Z, type -15 mm, Enter to scale the Base.'}]},[step])[0].kept,undefined);
+});
+
+test('preserves menu paths',()=>{
+  const step={key:'1',part:'Base',how:'Choose Mesh ▸ Cube.'};
+  assert.equal(checkWording({steps:[{key:'1',title:'Add Base',how:'Choose Mesh ▸ Sphere.'}]},[step])[0].kept,true);
+});

@@ -1,12 +1,21 @@
 // Keep the model's wording only where it kept the draft's facts: every number, key and part name.
 // A reason ("why") or a part's goal may use only numbers that the part's drafts already contain.
-const NUM=/-?\d+(?:\.\d+)?/g, KEYS=/\b(?:Ctrl|Shift|Alt|Tab|Enter|F\d{1,2}|Numpad \d)\b/g;
-const facts=(how,part)=>[...(how.match(NUM)||[]),...(how.match(KEYS)||[]),...(part?[part]:[])];
+const NUM=/-?\d+(?:\.\d+)?/g;
 const flat=s=>String(s||'').replace(/\s+/g,' ').trim();
-
+// Preserve the ordered command tokens, including signs, units and axis keys.
+// Menu paths must also remain verbatim. The draft remains the fallback.
+function commandTokens(s){
+  const token=/(?:Ctrl|Shift|Alt|Cmd|Command)(?:\s*\+\s*(?:[A-Z0-9]|Tab|Enter))?\b|\b(?:Tab|Enter|Esc|Escape|Space|Numpad \d|F\d{1,2})\b|(?<![\w.])-?\d+(?:\.\d+)?(?:\s*(?:mm|cm|m|inches|inch|degrees?|°|px|mdeg)\b|\s*°)?|\b[A-Z]\b/g;
+  return [...String(s).matchAll(token)].map(m=>m[0].replace(/\s+/g,' '));
+}
+function menuPaths(s){
+  return [...String(s).matchAll(/[\w]+(?: [\w]+)*?(?:\s*▸\s*[\w]+(?: [\w]+)*)+/g)].map(m=>m[0].trim());
+}
 function keepsFacts(draft,text,part){
-  const left=String(text);
-  return facts(String(draft||''),part).every(f=>left.includes(f));
+  const d=String(draft||''),t=String(text||'');
+  return (!part||t.includes(part))&&
+    JSON.stringify(commandTokens(d))===JSON.stringify(commandTokens(t))&&
+    menuPaths(d).every(p=>t.includes(p));
 }
 function onlyKnownNumbers(text,known){return (String(text).match(NUM)||[]).every(n=>known.has(n.replace(/^-/,'')))}
 function numbersOf(drafts){return new Set(drafts.flatMap(d=>(String(d||'').match(NUM)||[]).map(n=>n.replace(/^-/,''))))}
@@ -16,7 +25,7 @@ function checkWording(reply,steps){
   const byPart={};for(const s of steps)(byPart[s.part]=byPart[s.part]||[]).push(s.how);
   return steps.map(s=>{
     const x=got.get(String(s.key)),title=flat(x?.title),how=flat(x?.how),why=flat(x?.why);
-    const ok=title&&how&&title.split(' ').length<=8&&how.length<=400&&keepsFacts(s.how,title+' '+how,s.part);
+    const ok=title&&how&&title.split(' ').length<=8&&how.length<=400&&keepsFacts(s.how,how,s.part&&!(title.includes(s.part))?s.part:'');
     const w=why&&why.split(' ').length<=20&&onlyKnownNumbers(why,numbersOf(byPart[s.part]))?{why}:{};
     return ok?{key:s.key,title,how,...w}:{key:s.key,kept:true,...w};
   });
@@ -30,4 +39,4 @@ function checkGoals(reply,steps){
   }
   return out;
 }
-module.exports={checkWording,checkGoals,keepsFacts};
+module.exports={checkWording,checkGoals,keepsFacts,commandTokens};

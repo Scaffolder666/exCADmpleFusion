@@ -8,3 +8,34 @@ test('every inline script in the Studio page parses',()=>{
   assert.ok(scripts.length>0);
   for(const s of scripts)assert.doesNotThrow(()=>new Function(s));
 });
+
+test('rerendering while wording is in flight does not duplicate chapter requests',async()=>{
+  const fs=require('node:fs');
+  const html=fs.readFileSync(__dirname+'/../index.html','utf8');
+  const src=html.slice(html.indexOf('let words='),html.indexOf('function ruleChapter'));
+  const make=new Function('deps',`
+    const {M,sections,chapters,stepKey,objName,localStorage,fetch}=deps;
+    let editing=false,secSel=0;
+    function wordOf(o){return words[M.id+':'+stepKey(o)]}
+    function renderNotes(){wordSections(0)}
+    ${src}
+    return {start:()=>wordSections(0),done:wordingDone};
+  `);
+  const sections=()=>Array.from({length:6},(_,i)=>({ch:i,start:i,end:i,title:'Section '+i}));
+  const M={id:'test',title:'test',provenance:{history_limit:true},content:{steps:{}},
+    operations:Array.from({length:6},(_,i)=>({id:String(i)}))};
+  const calls=[];
+  const app=make({M,sections,chapters:sections,stepKey:o=>o.id,objName:o=>o.id,
+    localStorage:{getItem:()=>null,setItem:()=>{}},
+    fetch:(_,opts)=>new Promise(resolve=>calls.push({body:JSON.parse(opts.body),resolve}))});
+  app.start();
+  const done=app.done();
+  for(let i=0;i<6;i++){
+    assert.ok(calls[i], 'expected request '+i);
+    const q=calls[i];
+    q.resolve({ok:true,json:async()=>({steps:q.body.steps.map(s=>({key:s.key,title:'Title',how:'How'})),parts:{}})});
+    await new Promise(r=>setImmediate(r));
+  }
+  await done;
+  assert.equal(calls.length,6);
+});

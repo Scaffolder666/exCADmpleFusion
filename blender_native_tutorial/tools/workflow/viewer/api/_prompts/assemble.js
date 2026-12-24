@@ -7,7 +7,7 @@ Chapters
 - Group the parts by understanding: a chapter is a set of parts that do one job a learner can name
   (e.g. "Crank train": crankshaft, rods, pistons). Decide by what each part is for, from its name;
   where a part sits only breaks ties. A spark plug sits in the head but belongs to ignition.
-- 4 to 8 chapters. Main body first, then the systems mounted on it, small add-ons last.
+- Use 4 to 8 chapters for large models. For small models use as few chapters as the distinct jobs justify, even one. Main body first, then the systems mounted on it, small add-ons last.
   Inside a chapter, the part the others attach to comes first.
 - A part that another part uses comes before it. Every part appears exactly once.
 
