@@ -2855,7 +2855,7 @@ def _draw_turn_card():
     # A recorded lesson whose author (or the Studio's AI) wrote the step in plain words: the card shows those words in
     # place of the action label (user request 2026-12-24); the exact keys stay in the hint at the cursor.
     told=_told_how(turn)
-    if told:what='';why_lines=[told]
+    if told:what=label;label='';why_lines=[told]     # the step's name moves into the row beside the buttons
     if turn.get('more') and turn.get('more_open') and why_lines is not None:why_lines=list(why_lines)+[turn['more']]
     labels=([] if turn['first']==START else [('TURN_REPLAY','↺')])+([('TURN_MORE','Less' if turn.get('more_open') else 'Tell me more')] if turn.get('more') else [])+(
         [('TURN_WHY','Why?')] if ok and why_lines and not turn.get('action') else [])+[('TURN_SKIP','Next  ›' if ok else 'Skip  ›')]
@@ -2878,7 +2878,8 @@ def _draw_turn_card():
     if status:w=max(w,min(right-left-20*k,_measure(status,bs)+2*pad))   # the status line is not wrapped
     notes_h=len(notes)*fs*1.35+(8*k if notes else 0)
     image_h=pic_h+(len(pic_caption)*fs*.95+6*k if pic_h else 0)
-    h=pad*2+bh+((bs+8*k) if status else 0)+notes_h+image_h+fs*1.6
+    lab_h=fs*1.6 if label else 0
+    h=pad*2+bh+((bs+8*k) if status else 0)+notes_h+image_h+lab_h
     x=left+(right-left-w)/2;y=bottom+24*k
     S['turn_card_rect']=(x,y,w,h)      # the teacher's caption keeps clear of it (next frame)
     gpu.state.blend_set('ALPHA')
@@ -2893,9 +2894,9 @@ def _draw_turn_card():
         _rrect(x,y+h-6*k,w,6*k,3*k,(.16,.62,.32,1) if ok else (TEACHER_SOLID+(1.,) if turn.get('phase')=='show' else ACCENT))
         lx=x+pad
         _font(lx,y+h-pad-fs+2*k,label,fs,ACCENT)
-        row=y+h-pad-bh-fs*1.6
+        row=y+h-pad-bh-lab_h
         _font(lx,row+(bh-ts)/2+3*k,title,ts,INK)
-        _font(lx+(_measure(title,ts)+14*k if title else 0),row+(bh-bs)/2+3*k,what,bs,(.30,.34,.40,1))
+        _font(lx+(_measure(title,ts)+14*k if title else 0),row+(bh-bs)/2+3*k,what,bs,ACCENT if told else (.30,.34,.40,1))
         base=y+pad
         for line in reversed(notes):
             _font(lx,base,line,fs,(.30,.34,.40,1));base+=fs*1.35

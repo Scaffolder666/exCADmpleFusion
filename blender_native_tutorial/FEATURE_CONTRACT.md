@@ -1950,4 +1950,4 @@ Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=t
 
 Desktop checks performed / remaining: screenshot of V8 step 21 under xvfb shows the AI sentence on the card and the keys at the cursor. A first attempt keyed on the lesson's `method`, which the compiler overwrites; it now keys on `rec`.
 
-Known limitations or unintended effects: the AI sentence covers the whole step, so on a step split into several turns (three scales) the same sentence stays while the cursor hint moves through the keys; the row that held the action label is left empty.
+Known limitations or unintended effects: the AI sentence covers the whole step, so on a step split into several turns (three scales) the same sentence stays while the cursor hint moves through the keys. Follow-up the same day (user: "要啊"): the step's name moved into the row beside the buttons, so the card has no empty row; checked under xvfb on V8 steps 21–22 (the full walkthrough was not rerun for this layout change).

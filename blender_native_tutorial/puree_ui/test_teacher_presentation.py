@@ -849,6 +849,7 @@ class AuthorWordsOnCardTests(unittest.TestCase):
     """A recorded lesson's author/AI instruction replaces the action label on the card (user request 2026-12-24)."""
     def test_card_uses_told_how_only_for_recorded_action_turns(self):
         src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
-        self.assertIn("if told:what='';why_lines=[told]",src)
+        self.assertIn("if told:what=label;label='';why_lines=[told]",src)
+        self.assertIn("lab_h=fs*1.6 if label else 0",src)     # no empty row on the card
         self.assertIn("not any('rec' in st for st in lesson['steps'])",src)     # STEP lessons keep their cards
         self.assertIn("if not turn.get('action') or turn['first']==START",src)
