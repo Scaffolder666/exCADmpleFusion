@@ -1195,9 +1195,9 @@ def export_player(destination):
             if used_vertices > MAX_FRAME_VERTICES:
                 raise ValueError("Recorded snapshots exceed the 350,000 vertex export limit.")
             if step["op"] == "start":
-                label, tool = "Starting mesh", "Existing mesh · recorded from here"
-                how = (f"Recording started with {obj.name}: a mesh of {len(mesh['v']) // 3} vertices, "
-                       f"{_size_text(mesh, mm)}. The steps below were recorded while it was modeled.")
+                label, tool = f"Start from the {obj.name}", "Existing mesh"
+                how = (f"The {obj.name} is already in the scene: a mesh of {len(mesh['v']) // 3} vertices, "
+                       f"{_size_text(mesh, mm)}. We shape it from here.")
             else:
                 step = dict(step, follows_edit=mode == "EDIT")
                 label, how, tool = _teach(step, mm)
@@ -1260,9 +1260,9 @@ def export_player(destination):
                 raise ValueError("Modifier snapshots exceed the 350,000 vertex export limit.")
             if modifier is None:
                 count = len(mesh["v"]) // 3
-                label = "Starting mesh"
-                how = (f"{obj.name} starts as a mesh of {count} vertices, {_size_text(mesh, mm)}. "
-                       "How it was modeled before the file was saved is not stored in a .blend file, so this step shows the shape only.")
+                label = f"The finished {obj.name}"
+                how = (f"The {obj.name} comes ready-made: a mesh of {count} vertices, {_size_text(mesh, mm)}. "
+                       "The file does not say how it was modeled, so copy its shape from the picture.")
                 if role:
                     how += (" It is used by " + ", ".join(f"the {m.name} modifier on {u}" for u, m in role) +
                             ("; it is hidden in the saved file." if obj.hide_get() or obj.hide_render else "."))
