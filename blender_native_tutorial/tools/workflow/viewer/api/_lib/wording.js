@@ -17,7 +17,7 @@ function checkWording(reply,steps){
   return steps.map(s=>{
     const x=got.get(String(s.key)),title=flat(x?.title),how=flat(x?.how),why=flat(x?.why);
     const ok=title&&how&&title.split(' ').length<=8&&how.length<=400&&keepsFacts(s.how,title+' '+how,s.part);
-    const w=why&&why.split(' ').length<=16&&onlyKnownNumbers(why,numbersOf(byPart[s.part]))?{why}:{};
+    const w=why&&why.split(' ').length<=20&&onlyKnownNumbers(why,numbersOf(byPart[s.part]))?{why}:{};
     return ok?{key:s.key,title,how,...w}:{key:s.key,kept:true,...w};
   });
 }
@@ -26,7 +26,7 @@ function checkGoals(reply,steps){
   const out={};
   for(const p of Array.isArray(reply?.parts)?reply.parts:[]){
     const name=String(p?.name||''),goal=flat(p?.goal);
-    if(byPart[name]&&goal&&goal.split(' ').length<=18&&onlyKnownNumbers(goal,numbersOf(byPart[name])))out[name]=goal;
+    if(byPart[name]&&goal&&goal.split(' ').length<=20&&onlyKnownNumbers(goal,numbersOf(byPart[name])))out[name]=goal;
   }
   return out;
 }

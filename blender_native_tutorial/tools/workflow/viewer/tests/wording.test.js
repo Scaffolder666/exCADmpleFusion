@@ -25,9 +25,9 @@ test('a reply that drops or changes a number keeps the draft; a faithful one is 
 test('a reason or goal with a number the drafts do not have is dropped',()=>{
   const {checkGoals}=require('../api/_lib/wording.js');
   const steps=[{key:'1',part:'MountHoles',how:'Press S, then Z, type 7.303, Enter.'},{key:'2',part:'MountHoles',how:'Set Count to 2.'}];
-  const out=checkWording({steps:[{key:'1',title:'Make MountHoles tall',how:'Press S, then Z, type 7.303, Enter.',why:'taller than the Base, so it cuts through'},
+  const out=checkWording({steps:[{key:'1',title:'Make MountHoles tall',how:'Press S, then Z, type 7.303, Enter.',why:'It is taller than the Base, so it cuts through.'},
                                  {key:'2',title:'Copy the MountHoles',how:'Set Count to 2.',why:'4 holes for 4 bolts'}]},steps);
-  assert.equal(out[0].why,'taller than the Base, so it cuts through');
+  assert.equal(out[0].why,'It is taller than the Base, so it cuts through.');
   assert.equal(out[1].why,undefined);
   assert.deepEqual(checkGoals({parts:[{name:'MountHoles',goal:'one cylinder copied 2 times each way'},{name:'Other',goal:'x'}]},steps),{MountHoles:'one cylinder copied 2 times each way'});
   assert.deepEqual(checkGoals({parts:[{name:'MountHoles',goal:'6 holes'}]},steps),{});
