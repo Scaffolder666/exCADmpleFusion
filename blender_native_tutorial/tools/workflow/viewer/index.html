@@ -309,6 +309,9 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
 .compact-tree .ct-step span{overflow-wrap:anywhere}
 .compact-tree .ct-note{align-self:start;justify-self:start;min-height:24px}
 .ct-thumb.ct-no-image{visibility:hidden}
+
+#notes .inline-teaching-editor{display:grid;grid-template-columns:1fr auto auto;gap:5px;padding:8px;margin:7px 0;border:1px solid var(--line);border-radius:6px}
+#notes .inline-teaching-editor textarea{grid-column:1/-1;width:100%;font:inherit;resize:vertical}
 </style>
 
 <div class="app">
@@ -1871,8 +1874,8 @@ const teachingIcons={
 function teachingIcon(kind){return '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+(teachingIcons[kind]||teachingIcons.action)+'</svg>'}
 const targetStep=i=>'step:'+i, targetSection=s=>'section:'+s.ch+':'+s.ustart;
 function teachingItems(key){return authorSide().notes[key]||[]}
-function teachingPreview(key){return teachingItems(key).filter(n=>n.level!=='hidden').map(n=>
-  '<p class="teaching-note '+(n.level==='high'?'strong':'')+'"><b>'+esc(n.label)+'</b> · '+esc(n.body)+'</p>').join('')}
+function teachingPreview(key){return teachingItems(key).map((n,j)=>n.level==='hidden'&&graphTeachingTarget!==key?'': 
+  '<p class="teaching-note '+(n.level==='high'?'strong':'')+'" data-teaching-key="'+esc(key)+'" data-teaching-index="'+j+'"><b>'+esc(n.label)+'</b> · '+esc(n.body)+'</p>').join('')}
 function teachingAdd(key,n){if(!key||!n?.body)return;
   const a=authorSide(),list=a.notes[key]||(a.notes[key]=[]);
   if(!list.some(x=>x.kind===n.kind&&x.body===n.body))list.push({...n,level:'normal'});
@@ -2107,15 +2110,17 @@ function renderCompactTree(box){
     document.querySelector('#notes .stb[data-i="'+i+'"]')?.scrollIntoView({block:'nearest'});
   });
   box.querySelectorAll('[data-ct-note]').forEach(b=>b.onclick=()=>{
-    const key=b.dataset.ctNote;graphTeachingTarget=key;
-    if(key.startsWith('step:')){const i=+key.slice(5);secSel=secOf(i);seek(T[i].start+.01,true);graphTeachingTarget=key}
-    renderHier();renderNotes();$('notes').scrollTop=0;
+    const key=b.dataset.ctNote;
+    if(key.startsWith('step:')){const i=+key.slice(5);secSel=secOf(i);seek(T[i].start+.01,true)}
+    else {const g=secs.findIndex(sec=>targetSection(sec)===key);if(g>=0){secSel=g;seek(T[secs[g].start].start+.01,true)}}
+    graphTeachingTarget=key;renderHier();renderNotes();
+    focusTeachingNote(key,+b.dataset.n);
   });
   box.querySelectorAll('[data-ct-add]').forEach(b=>b.onclick=()=>{
     const g=+b.dataset.ctAdd,sec=secs[g],menu=b.closest('.ct-section').querySelector('.ct-menu'),was=menu.hidden;
     box.querySelectorAll('.ct-menu').forEach(m=>m.hidden=true);if(!was)return;
     const useStep=cur>=sec.start&&cur<=sec.end,sectionKey=targetSection(sec),stepKey=targetStep(cur);
-    menu.innerHTML='<label>Add to <select aria-label="Block destination"><option value="section">Section</option>'+(useStep?'<option value="step">Step '+tileLetter(cur-sec.start)+'</option>':'')+'</select></label>'+
+    menu.innerHTML='<label>Add to <select aria-label="Block destination"><option value="section">Section</option>'+(useStep?'<option value="step">'+esc(text(M.operations[cur]).title||'Current step')+'</option>':'')+'</select></label>'+
       noteTemplates.map((n,j)=>'<button type="button" data-template="'+j+'"><i style="background:'+tileColors[n.kind]+'"></i>'+esc(n.label)+'</button>').join('');
     menu.hidden=false;
     menu.querySelectorAll('[data-template]').forEach(x=>x.onclick=()=>{
@@ -2172,20 +2177,27 @@ authorTexts=function(){
   });return out
 };
 
+// Tree selects a location. Edit its text in the matching place in Notes.
+function focusTeachingNote(key,index){
+  const el=[...$('notes').querySelectorAll('[data-teaching-key]')].find(e=>e.dataset.teachingKey===key&&+e.dataset.teachingIndex===index);
+  if(el){const box=$('notes');box.scrollTop+=el.getBoundingClientRect().top-box.getBoundingClientRect().top-12}
+}
 const originalRenderTeachingNotes=renderNotes;
 renderNotes=function(){
   originalRenderTeachingNotes();
   if(!M?.blender_lesson)return;
   const target=graphTeachingTarget||targetSection(sections()[secSel]);
-  const items=graphNotes(target);
-  if(items.length){const list=document.createElement('div');list.className='graph-chips';
-    items.forEach((n,j)=>{const row=document.createElement('div');row.className='graph-note-control';
-      row.innerHTML='<b>'+esc(n.label)+'</b><select aria-label="Emphasis"><option value="high">Emphasize</option><option value="normal">Normal</option><option value="hidden">Hide</option></select><button aria-label="Remove note">×</button><textarea aria-label="Teaching text" rows="2"></textarea>';
-      const sel=row.querySelector('select');sel.value=n.level;sel.onchange=()=>{n.level=sel.value;persist();renderHier();renderNotes()};
-      const input=row.querySelector('textarea');input.value=n.body;input.onchange=()=>{if(input.value.trim()){n.body=input.value.trim();persist();renderNotes()}};
-      row.querySelector('button').onclick=()=>{items.splice(j,1);persist();renderHier();renderNotes()};list.append(row)
-    });$('notes').prepend(list);list.classList.add('teaching-detail')}
-
+  $('notes').querySelectorAll('[data-teaching-key]').forEach(preview=>{
+    if(preview.dataset.teachingKey!==target)return;
+    const items=teachingItems(target),j=+preview.dataset.teachingIndex,n=items[j];if(!n)return;
+    const row=document.createElement('div');row.className='graph-note-control inline-teaching-editor';
+    row.dataset.teachingKey=target;row.dataset.teachingIndex=j;
+    row.innerHTML='<b>'+esc(n.label)+'</b><select aria-label="Emphasis"><option value="high">Emphasize</option><option value="normal">Normal</option><option value="hidden">Hide</option></select><button aria-label="Remove note">×</button><textarea aria-label="Teaching text" rows="2"></textarea>';
+    const sel=row.querySelector('select');sel.value=n.level;sel.onchange=()=>{n.level=sel.value;persist();renderHier();renderNotes()};
+    const input=row.querySelector('textarea');input.value=n.body;input.onchange=()=>{if(input.value.trim()){n.body=input.value.trim();persist()}else input.value=n.body};
+    row.querySelector('button').onclick=()=>{items.splice(j,1);persist();renderHier();renderNotes()};
+    preview.replaceWith(row);
+  });
 };
 
 }
