@@ -448,6 +448,9 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
 #tree .gn.tree-picked>rect:first-child{stroke:#2563eb;stroke-width:3}
 .tree-select-box{fill:#2563eb22;stroke:#2563eb;stroke-width:1;pointer-events:none}
 .tree-expand{cursor:pointer}
+#hier.tree-expanded{position:fixed;inset:16px;z-index:100;display:flex;flex-direction:column;box-shadow:0 0 0 100vmax #18243c55}
+#hier.tree-expanded #tree{flex:1;min-height:0}
+
 </style>
 
 <div class="app">
@@ -490,7 +493,7 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
       <div class="tree-editbar" id="treeEditBar" hidden>
         <button id="treeSelectTool" aria-pressed="true">Select</button><button id="treePanTool" aria-pressed="false">Pan</button>
         <button id="treeGroupSection">Group as Section</button><button id="treeGroupChapter">Group as Chapter</button>
-        <button id="treeSplit">Split before</button><button id="treeRename">Rename</button><button id="treeUndo">Undo</button>
+        <button id="treeSplit">Split before</button><button id="treeRename">Rename</button><button id="treeUndo">Undo</button><button id="treeExpand" aria-pressed="false">Expand Tree</button>
         <span id="treeEditHint" role="status"></span>
       </div>
       <div id="tree"></div>
@@ -1081,6 +1084,7 @@ function renderHier(){renderSegs();
   $('hierKey').innerHTML=grouped?'Lines show chapter and section membership.'+(chapterNeeds().some(n=>n.length)?'<br>'+KEY_NEEDS:'') :'';$('hierKey').hidden=!$('hierKey').innerHTML;
   $('mapLegend').hidden=!M.blender_lesson||hierMode!=='tree';
   $('treeEditBar').hidden=!M.blender_lesson||hierMode!=='tree';
+  if(hierMode!=='tree')$('hier').classList.remove('tree-expanded');
   if(!$('mapLegendItems').children.length){
     const entries=[['reason','Reason'],['tool','Tool'],['selection','Selection'],['action','Action'],['check','Result'],['tip','Tip'],['warning','Warning'],['high','Emphasized']];
     $('mapLegendItems').innerHTML=entries.map(([kind,label])=>'<span class="map-key-item"><i class="map-key-swatch" aria-hidden="true" style="background:'+(kind==='high'?'#6d28d9':tileColors[kind])+'"></i>'+label+'</span>').join('');
@@ -2589,6 +2593,11 @@ function wireTreeSelection(box,G,svg){
     paint()
   };
   svg.onpointercancel=()=>{drag?.rect?.remove();drag=null;paint()};
+  $('treeExpand').onclick=()=>{
+    const expanded=$('hier').classList.toggle('tree-expanded');
+    $('treeExpand').textContent=expanded?'Close expanded Tree':'Expand Tree';
+    $('treeExpand').setAttribute('aria-pressed',String(expanded));renderHier()
+  };
   $('treeSelectTool').onclick=()=>{treeTool='select';paint()};
   $('treePanTool').onclick=()=>{treeTool='pan';paint()};
   $('treeGroupSection').onclick=()=>{const r=treeRange();if(!r||r.kind!=='step')return;
