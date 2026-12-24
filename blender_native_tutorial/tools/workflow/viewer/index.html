@@ -333,6 +333,22 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
 #notes .sec h3{font-size:21px;font-weight:650;line-height:1.25}
 #notes .stt{font-size:15px;font-weight:650;line-height:1.35}
 #notes .stask,#notes .sth{line-height:1.5}
+
+/* Keep each step and its attached notes together in reading order. */
+.compact-tree .ct-tiles{display:flex;flex-direction:column;align-items:stretch;gap:0;margin-top:5px}
+.compact-tree .ct-step-group{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:3px 5px;padding:5px 0;border-top:1px solid var(--line)}
+.compact-tree .ct-step{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:8px;width:100%;height:auto;min-height:0;padding:4px 5px;text-align:left;border-color:transparent;background:transparent;border-radius:5px}
+.compact-tree .ct-step .ct-thumb{width:42px;height:32px;flex:0 0 42px}
+.compact-tree .ct-step span{font-size:12px;line-height:1.3;font-weight:600}
+.compact-tree .ct-step.ct-current{outline:1px solid var(--blue);background:var(--bluebg)}
+.compact-tree .ct-step-group>.ct-note{margin-left:0}
+.compact-tree .ct-step-group>.ct-note:first-of-type{margin-left:0}
+.compact-tree .ct-step-group:has(>.ct-note){padding-bottom:6px}
+.compact-tree .ct-step-group>.ct-note{margin-bottom:2px}
+.compact-tree .ct-section-tags{display:flex;flex-wrap:wrap;gap:4px;border-top:1px solid var(--line);padding-top:6px;margin-top:3px}
+.compact-tree .ct-note{font-size:10px;min-height:22px;padding:2px 6px;align-self:center}
+.compact-tree .ct-chapter-head.ct-open{background:var(--panel);border-color:var(--line)}
+.compact-tree .ct-section.ct-active{box-shadow:inset 2px 0 0 var(--blue);border-color:var(--line)}
 </style>
 
 <div class="app">
@@ -2117,7 +2133,7 @@ function renderCompactTree(box){
           const sk=targetStep(i),title=text(M.operations[i]).title||M.operations[i].operator;
           html+='<div class="ct-step-group"><button type="button" class="ct-step '+(cur===i?'ct-current':'')+'" data-ct-step="'+i+'" title="'+esc(title)+'" aria-label="'+esc('Step '+(i-sec.start+1)+': '+title)+'">'+compactImage(i,i)+'<span>'+esc(title)+'</span></button>'+notes(sk)+'</div>';
         }
-        html+=notes(key)+'</div><div class="ct-menu" hidden></div></section>';
+        const sectionNotes=notes(key);html+='</div>'+(sectionNotes?'<div class="ct-section-tags">'+sectionNotes+'</div>':'')+'<div class="ct-menu" hidden></div></section>';
       });
       html+='</div>';
     }
