@@ -1987,3 +1987,21 @@ Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=t
 Desktop checks performed / remaining: first 5 steps of the recorded Radial lesson under xvfb in Blender 5.3, screenshots of learner and teacher turns. No full walkthrough was run.
 
 Known limitations or unintended effects: a part whose goal fills the view leaves little of the view dark. The Phone Stand walkthrough stops at step 4 ("action hold did not tick move_y") with this change's predecessor and with the code before it; not caused by these changes, not yet explained.
+
+## Change report: The teacher's cursor names the task being completed (2026-12-24)
+
+Request (user): "鼠标上点的就是显示的应该是那个任务才对": the cursor should say which task is being completed, as in the tool the user likes, not only what is pressed.
+
+Target feature IDs: F12 (the teacher cursor's label), draw-only.
+
+Protected neighboring features: keys and values stay, as the smaller second line (one at a time while the teacher shows it, the full line on the learner's turn); checks, holds, cards and spoken text unchanged; nothing of the learner's is written (F17).
+
+Files changed and why: `runtime/blender_adapter.py`: `_task_name` (the step's section in the outline, else the step's own name); the label has two lines during an operation. `puree_ui/test_adaptive_turns.py`: one regression.
+
+Behavior changes approved by user: as in the request.
+
+Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py`: 373 passed, 9 skipped.
+
+Desktop checks performed / remaining: first 5 steps of the recorded Radial lesson under xvfb in Blender 5.3, screenshots looked at. No full walkthrough was run.
+
+Known limitations or unintended effects: section names are as written when the lesson was generated ("Model the base plate"); chapter names still name parts ("Engine stand"). The turn card still explains steps by shortcuts. Both wait for the user's decision.

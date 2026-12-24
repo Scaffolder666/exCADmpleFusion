@@ -625,6 +625,17 @@ class TeacherCueTests(unittest.TestCase):
         self.assertGreaterEqual(OPS['CUE_SECONDS'],.8)
         self.assertEqual([now(label,t) for t in (0,1,2,60)],['Press S','Type X 3','Press Enter','Press Enter'])
         self.assertEqual(now(label,0,1.),'Press Enter');self.assertEqual(now('',5),'')
+    def test_the_task_leads_and_the_key_is_the_small_line(self):
+        # User request 2026-12-24: the cursor names the task being completed, not only what is pressed.
+        src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
+        fn={n.name:ast.get_source_segment(src,n) for n in ast.parse(src).body if isinstance(n,ast.FunctionDef)}
+        steps=[{'id':'a','title':'Scale the Base'},{'id':'b','title':'Bevel'}]
+        lesson={'steps':steps,'decisions':[{'title':'Stand','sections':[{'title':'Model the base plate','step_ids':['a']}]}]}
+        env={'S':{'lesson':lesson},'_step_label':lambda i:steps[i]['title'],
+             'engine':type('E',(),{'design_decisions':staticmethod(lambda l:l['decisions']),'decision_index':staticmethod(lambda l,i:0)})}
+        exec(fn['_task_name'],env)
+        self.assertEqual([env['_task_name'](i) for i in (0,1)],['Model the base plate','Bevel'])
+        self.assertIn("_task_name(p['index']) if stage=='OPERATE'",fn['_draw_teacher_gesture'])
     def test_whole_line_stays_on_the_learners_turn(self):
         src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
         self.assertIn("get('phase')!='you':label=_cue(",src)

@@ -1137,15 +1137,28 @@ def _draw_teacher_gesture():
         # Clear of the EXCAMPLE panel (H-Quad 2026-12-21: "Modifier panel ▸ …"
         # ran behind it); a caption too long for the free view is shortened.
         free=max(200*k,_free_right(ctx));extra=28*k+(kw+10*k if key else 0)
-        label=_fit_text(label,size,free-20-extra)
-        lw=min(free-20,_measure(label,size)+extra);lh=44*k
+        # The task being completed leads; what the hand presses is the small line
+        # under it (user request 2026-12-24).
+        task=_task_name(p['index']) if stage=='OPERATE' else ''
+        head=_fit_text(task,size,free-20-28*k);small=round(15*k) if task else size
+        label=_fit_text(label,small,free-20-extra)
+        lw=min(free-20,max(_measure(label,small)+extra,_measure(head,size)+28*k if task else 0));lh=(68 if task else 44)*k
         lx=max(8,min(free-lw-8,x+44*k));ly=max(8,min(region.height-lh-8,y-90*k))
         if y<260*k:ly=min(region.height-lh-8,y+60*k)      # low on screen (the Adjust panel): above, clear of the turn card
         lx,ly=_clear_of(S.get('turn_card_rect'),lx,ly,lw,lh,region.width,region.height,10*k)
         _card(lx,ly,lw,lh,k,fill=TEACHER_HAND,border=(1,1,1,1),radius=16,line=2)
         if key:_keycap(lx+8*k,ly+6*k,key,click,k)
-        _font(lx+14*k+(kw+10*k if key else 0),ly+(lh-size)/2+3*k,label,size,(1,1,1,1))
+        _font(lx+14*k+(kw+10*k if key else 0),ly+13*k if task else ly+(lh-size)/2+3*k,label,small,(.90,.86,1.,1.) if task else (1,1,1,1))
+        if task:_font(lx+14*k,ly+lh-size-11*k,head,size,(1,1,1,1))
     finally:gpu.state.blend_set('NONE')
+
+
+def _task_name(index):
+    """The small task this step belongs to ('Model the base plate'): its section
+    in the outline, else the step's own name."""
+    lesson=S['lesson'];step=lesson['steps'][index];decision=engine.design_decisions(lesson)[engine.decision_index(lesson,index)]
+    section=next((x for x in decision.get('sections') or () if step.get('id') in (x.get('step_ids') or ())),None)
+    return str((section or {}).get('title') or '').strip() or _step_label(index)
 
 
 def _cue(index,label,progress):
