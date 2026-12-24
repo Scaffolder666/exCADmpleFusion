@@ -454,6 +454,8 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
 .board-marquee{position:absolute;border:1px solid #2563eb;background:#2563eb22;pointer-events:none;z-index:20}
 #boardControls{padding:8px 12px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;border-bottom:1px solid var(--line);font-size:12px}
 #boardControls button,#boardControls select,#boardControls input{font:inherit;border:1px solid var(--line);border-radius:5px;padding:5px 7px;background:var(--panel);color:var(--ink);min-width:0}
+#hier.board-expanded{position:fixed;inset:16px;z-index:100;display:flex;flex-direction:column;box-shadow:0 0 0 100vmax #18243c55}
+#hier.board-expanded #board{min-height:0}
 #boardControls button:disabled{opacity:.45;cursor:default}
 #boardControls small{width:100%;color:var(--mute)}
 </style>
@@ -502,7 +504,7 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
         <button id="boardSplit">Split before</button>
         <button id="boardRename">Rename</button>
         <button id="boardUndo">Undo</button>
-        <button id="boardReset">Arrange</button>
+        <button id="boardReset">Arrange</button><button id="boardExpand" aria-pressed="false">Expand board</button>
         <small id="boardHint" role="status"></small>
       </div>
       <div id="board" hidden></div>
@@ -1095,6 +1097,7 @@ function renderHier(){renderSegs();
   $('hBoard').hidden=!M.blender_lesson;
   if(hierMode==='board'&&!M.blender_lesson)hierMode='tree';
   const boardMode=hierMode==='board';
+  if(!boardMode){$('hier').classList.remove('board-expanded');$('boardExpand').textContent='Expand board';$('boardExpand').setAttribute('aria-pressed','false')}
   $('board').hidden=!boardMode;$('boardControls').hidden=!boardMode;$('tree').hidden=boardMode;
   $('mapLegend').hidden=!M.blender_lesson||hierMode!=='tree';
   if(!$('mapLegendItems').children.length){
@@ -2516,12 +2519,14 @@ function renderBoard(){
   select.onchange=()=>{boardChapterIndex=+select.value;boardSelection.clear();renderBoard()};
   const box=$('board'),positions=boardPositions(),surface=document.createElement('div');
   surface.className='board-surface';box.replaceChildren(surface);
-  const list=ss.filter(s=>s.ch===boardChapterIndex);let y=14;
+  const list=ss.filter(s=>s.ch===boardChapterIndex);
+  const columns=Math.max(1,Math.floor((box.clientWidth-14)/242)),heights=Array(columns).fill(14);
   list.forEach((sec,k)=>{
-    const key=boardChapterIndex+':'+sec.start,defaultY=y;
-    const height=45+Math.ceil((sec.end-sec.start+1)/5)*35;
-    y+=height+16;
-    const pos=positions[key]||{x:14,y:defaultY};
+    const key=boardChapterIndex+':'+sec.start;
+    const height=55+Math.ceil((sec.end-sec.start+1)/5)*35;
+    const col=heights.indexOf(Math.min(...heights)),defaultY=heights[col];
+    heights[col]+=height+16;
+    const pos=positions[key]||{x:14+col*242,y:defaultY};
     const frame=document.createElement('section');frame.className='board-frame';
     frame.style.left=pos.x+'px';frame.style.top=pos.y+'px';
     frame.innerHTML='<div class="board-head" title="Drag section frame"><b>'+esc(secLabel(sec).replace('Section ',''))+'</b><span>'+esc(sec.title)+'</span></div><div class="board-steps">'+
@@ -2638,6 +2643,11 @@ function renderBoard(){
     const snap=JSON.parse(boardHistory.pop());st().units=snap.units;st().chapters=snap.chapters;st().boardPositions=snap.positions;authorSide().notes=snap.notes;
     boardChapterIndex=-1;
     boardSelection.clear();persist();renderBoard();renderNotes()
+  };
+  $('boardExpand').onclick=()=>{
+    const expanded=$('hier').classList.toggle('board-expanded');
+    $('boardExpand').textContent=expanded?'Close expanded board':'Expand board';
+    $('boardExpand').setAttribute('aria-pressed',String(expanded));renderBoard()
   };
   $('boardReset').onclick=()=>{
     Object.keys(positions).filter(k=>k.startsWith(boardChapterIndex+':')).forEach(k=>delete positions[k]);
