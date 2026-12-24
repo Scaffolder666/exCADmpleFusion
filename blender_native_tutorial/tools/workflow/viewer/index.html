@@ -393,6 +393,7 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script src="assets/task_words.js"></script>
+<script src="assets/teaching_suggestions.js"></script>
 <script>
 {
 const NAMES={R_21822:'Rocker bearing',R_116762:'L-bracket with 8 holes',S_45007:'Plate with fillet and holes',S_119123:'Turned body with steps',R_37040:'Base plate (podstawa)',
@@ -1308,6 +1309,7 @@ function loadViewerPackage(d){
   if(!studioStarted){init3d();studioStarted=true;requestAnimationFrame(loop)}
   pick(0);
   $('studioStatus').textContent='Tutorial package loaded.';
+  if(M.blender_lesson)generateTeachingSuggestions(M);
 }
 const studio=document.createElement('div');
 studio.style.cssText='display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:var(--panel);border:1px solid var(--line);border-radius:8px';
@@ -1922,6 +1924,41 @@ const noteTemplates=[
   {kind:'tip',label:'Tip',body:'Add a useful modeling tip for this step.'},
   {kind:'warning',label:'Warning',body:'Describe a specific mistake to avoid in this step.'}
 ];
+// Generate optional teaching notes once per section. Existing author edits survive
+// retries, navigation, and reopening the draft.
+const teachingRequests=new Set();
+async function generateTeachingSuggestions(model){
+  const state=edits[model.id]||(edits[model.id]=base(model));
+  const store=state.teachingV1||(state.teachingV1={notes:{},custom:[]});
+  store.suggested ||= {};
+  const batches=TeachingSuggestions.requests(sections(),model.operations,(o,i)=>{
+    const t=text(o);return {title:t.title,how:t.how,mode:o.args?.recorded?.mode||''};
+  }).map(b=>b.filter(s=>!store.suggested[s.key])).filter(b=>b.length);
+  if(!batches.length||teachingRequests.has(model.id))return;
+  teachingRequests.add(model.id);
+  const status=document.createElement('small');
+  status.setAttribute('role','status');status.textContent='Suggesting optional teaching notes…';
+  $('studioStatus').after(status);
+  let failed=false;
+  try{
+    for(const batch of batches){
+      const baseline=TeachingSuggestions.snapshot(batch,store);
+      try{
+        const r=await fetch('/api/teaching',{method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({sections:batch}),signal:AbortSignal.timeout(130000)});
+        if(!r.ok)throw new Error('Suggestions unavailable');
+        const data=await r.json();
+        if(!Array.isArray(data.sections))throw new Error('Invalid suggestions');
+        if(TeachingSuggestions.apply(data,batch,store,baseline)){
+          try{localStorage.setItem('cadpipe-edits-v1',JSON.stringify(edits))}catch(e){}
+          if(M===model&&!editing){renderHier();renderNotes()}
+        }
+      }catch(e){failed=true}
+    }
+    status.textContent=failed?'Some optional suggestions were unavailable. You can still add notes in Edit Notes.':'Optional teaching notes are ready for review.';
+    setTimeout(()=>status.remove(),8000);
+  }finally{teachingRequests.delete(model.id)}
+}
 const teachingIcons={
   reason:'<path d="M12 3a6 6 0 0 0-4 10.5V17h8v-3.5A6 6 0 0 0 12 3ZM9 20h6"/>',
   tool:'<path d="M14 5a6 6 0 0 0-7 8L3 18l3 3 5-5a6 6 0 0 0 8-7l-4 3-3-3z"/>',

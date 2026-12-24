@@ -20,3 +20,29 @@ test('missing credentials fail cleanly',async()=>{
  let status,body;const res={setHeader(){},status(n){status=n;return this},json(x){body=x}};
  await mod.exports({method:'POST',body:{sections:input}},res);assert.equal(status,503);assert(body.error);
 });
+const suggestions=require('../assets/teaching_suggestions');
+test('requests are bounded and sample long sections across their range',()=>{
+ const sections=Array.from({length:14},(_,ch)=>({ch,ustart:0,start:0,end:99,title:'Section'}));
+ const batches=suggestions.requests(sections,Array.from({length:100},(_,i)=>i),i=>({title:String(i)}));
+ assert.deepEqual(batches.map(b=>b.length),[12,2]);
+ assert.equal(batches[0][0].steps.length,40);
+ assert.equal(batches[0][0].steps.at(-1).key,'step:99');
+});
+test('suggestions preserve author edits and do not repeat after reopening',()=>{
+ const batch=[{key:'section:0:0',steps:[{key:'step:0'}]}],store={notes:{},suggested:{}};
+ const baseline=suggestions.snapshot(batch,store);
+ const response={sections:[{key:'section:0:0',notes:[{kind:'check',body:'Check the rim.',level:'high',evidence:['step:0']}]}]};
+ assert.equal(suggestions.apply(response,batch,store,baseline),true);
+ assert.equal(store.notes['section:0:0'][0].level,'high');
+ assert.equal(suggestions.apply(response,batch,store,baseline),false);
+ const edited={notes:{},suggested:{}},before=suggestions.snapshot(batch,edited);
+ edited.notes['section:0:0']=[{body:'My note'}];
+ assert.equal(suggestions.apply(response,batch,edited,before),false);
+ assert.equal(edited.notes['section:0:0'][0].body,'My note');
+});
+test('reject unsupported evidence and remember a valid empty response',()=>{
+ const batch=[{key:'section:0:0',steps:[{key:'step:0'}]}],store={notes:{},suggested:{}};
+ suggestions.apply({sections:[{key:'section:0:0',notes:[{kind:'warning',body:'Unsupported',evidence:['step:2']}]}]},batch,store,suggestions.snapshot(batch,store));
+ assert.equal(store.notes['section:0:0'],undefined);
+ assert.equal(store.suggested['section:0:0'],true);
+});

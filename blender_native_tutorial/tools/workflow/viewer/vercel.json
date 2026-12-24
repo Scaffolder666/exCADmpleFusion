@@ -12,6 +12,9 @@
     },
     "api/wording.js": {
       "maxDuration": 300
+    },
+    "api/teaching.js": {
+      "maxDuration": 180
     }
   }
 }
