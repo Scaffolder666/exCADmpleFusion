@@ -4,6 +4,7 @@
   if(typeof module==='object'&&module.exports)module.exports=api;
   else root.TeachingSuggestions=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
+  const moduleKinds={designGoal:['reason','Goal & reason'],selectionMode:['selection','Selection & mode'],operations:['action','Essential operations'],checkRecovery:['check','Check & recovery']};
   const kinds=new Set(['selection','tool','check','tip','warning']);
   function requests(sections,operations,describe){
     const entries=sections.map(s=>{
@@ -22,11 +23,13 @@
     let changed=false;
     for(const section of response?.sections||[]){
       const evidence=allowed.get(section.key);
-      if(!evidence||!Array.isArray(section.notes)||store.suggested[section.key])continue;
+      if(!evidence||!Array.isArray(section.notes))continue;
+      const needsNotes=!store.suggested[section.key],needsModules=!store.modulesReady?.[section.key];
+      if(!needsNotes&&!needsModules)continue;
       // Keep changes made by the author while the request was in flight.
       if(JSON.stringify(store.notes[section.key]||[])!==baseline[section.key])continue;
       const result=[],seen=new Set();
-      for(const n of section.notes){
+      for(const n of needsNotes?section.notes:[]){
         if(result.length===2)break;
         if(!kinds.has(n?.kind)||seen.has(n.kind)||typeof n.body!=='string')continue;
         const body=n.body.trim().slice(0,400),refs=Array.isArray(n.evidence)?[...new Set(n.evidence.filter(k=>evidence.has(k)))]:[];
@@ -35,14 +38,42 @@
         result.push({kind:n.kind,label:({selection:'Selection',tool:'Tool',check:'Result',tip:'Tip',warning:'Warning'})[n.kind],
           body,level:n.level==='high'?'high':'normal',evidence:refs,origin:'ai'});
       }
+      if(needsModules&&Array.isArray(section.modules)){
+        const seenModules=new Set();
+        for(const m of section.modules){
+          const def=Object.prototype.hasOwnProperty.call(moduleKinds,m?.kind)?moduleKinds[m.kind]:null;
+          if(!def||seenModules.has(m.kind)||typeof m.body!=='string')continue;
+          const body=m.body.trim().slice(0,600),refs=Array.isArray(m.evidence)?[...new Set(m.evidence.filter(k=>evidence.has(k)))]:[];
+          if(!body||!refs.length)continue;
+          seenModules.add(m.kind);
+          if(!(store.notes[section.key]||[]).some(n=>n.module===m.kind))
+            result.push({kind:def[0],label:def[1],body,level:m.level==='high'?'high':'normal',evidence:refs,origin:'ai',module:m.kind});
+        }
+        (store.modulesReady||={})[section.key]=true;
+      }
       if(result.length)store.notes[section.key]=[...(store.notes[section.key]||[]),...result];
       store.suggested[section.key]=true;
       changed=true;
     }
+    if(changed)syncModules(store);
     return changed;
+  }
+  function syncModules(store){
+    if(!store?.notes)return;
+    const modules={};
+    for(const [key,notes] of Object.entries(store.notes)){
+      if(!Array.isArray(notes))continue;
+      const fields={};
+      for(const n of notes){
+        if(!Object.prototype.hasOwnProperty.call(moduleKinds,n.module))continue;
+        fields[n.module]={text:n.body,level:n.level||'normal',evidence:n.evidence||[]};
+      }
+      if(Object.keys(fields).length)modules[key]=fields;
+    }
+    if(Object.keys(modules).length||store.modules)store.modules=modules;
   }
   function snapshot(batch,store){
     return Object.fromEntries(batch.map(s=>[s.key,JSON.stringify(store.notes[s.key]||[])]));
   }
-  return {requests,apply,snapshot};
+  return {requests,apply,snapshot,syncModules};
 });

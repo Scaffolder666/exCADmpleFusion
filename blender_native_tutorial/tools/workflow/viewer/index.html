@@ -638,6 +638,7 @@ function applyAssemblies(m,asm){const runs=[];
 /* ----- persistence ----- */
 try{edits=JSON.parse(localStorage.getItem('cadpipe-edits-v1')||'{}')||{}}catch(e){edits={}}
 function persist(){
+  if(M&&edits[M.id]?.teachingV1)TeachingSuggestions.syncModules(edits[M.id].teachingV1);
   try{localStorage.setItem('cadpipe-edits-v1',JSON.stringify(edits))}catch(e){}
   $('save').hidden=false;
   $('save').textContent='Edits are kept in this browser.'}
@@ -1454,9 +1455,18 @@ function authorTexts(){const out={},ed=st().steps;
 function stepKey(o){const seq=o?.args?.recorded?.seq;return seq!=null?String(seq):o?.args?.modifier?'mod:'+objName(o)+':'+o.args.modifier:null}
 async function exportBlenderLesson(){if(!M.blender_lesson)return exportOutline();
   const b=$('outB'),was=b.textContent;b.disabled=true;b.textContent='Exporting…';
-  try{if(M.content.assemblies){wordSections(secSel);b.textContent='Writing steps…';await wordingDone();b.textContent='Exporting…'}const r=await fetch(REPLAY_URL.replace(/\/$/,'')+'/lesson',{method:'POST',headers:{'Content-Type':'application/json'},
+  try{b.textContent='Preparing notes…';await ensureTeachingSuggestions(M);if(M.content.assemblies){wordSections(secSel);b.textContent='Writing steps…';await wordingDone();b.textContent='Exporting…'}const r=await fetch(REPLAY_URL.replace(/\/$/,'')+'/lesson',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({lesson:M.blender_lesson,outline:M.content.assemblies?outlineAssemblies():null,texts:authorTexts()})});
     const L=await r.json().catch(()=>null);if(!r.ok||!L?.steps)throw new Error(L?.error||'The Blender service could not export this lesson ('+r.status+').');
+    // Keep structured authoring metadata alongside the player-compatible text.
+    TeachingSuggestions.syncModules(authorSide());
+    const modules=authorSide().modules||{};
+    L.teachingModules=sections().flatMap(s=>{
+      const fields=modules[targetSection(s)];if(!fields)return [];
+      const visible=Object.fromEntries(Object.entries(fields).filter(([,v])=>v.level!=='hidden'));
+      return Object.keys(visible).length?[{chapter:s.ch+1,section:s.j,title:s.title,
+        firstStep:stepKey(M.operations[s.start]),modules:visible}]:[];
+    });
     const blob=new Blob([JSON.stringify(L,null,1)],{type:'application/json'}),a=document.createElement('a');
     a.href=URL.createObjectURL(blob);a.download=(L.title||M.title||'model').replace(/[^A-Za-z0-9_-]+/g,'_')+'.lesson.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
     $('save').hidden=false;$('save').textContent='Lesson exported: open it in Blender with EXCAMPLE > Library > add file.'}
@@ -1527,7 +1537,7 @@ function loadViewerPackage(d){
   if(!studioStarted){init3d();studioStarted=true;requestAnimationFrame(loop)}
   pick(0);
   $('studioStatus').textContent='Tutorial package loaded.';
-  if(M.blender_lesson)generateTeachingSuggestions(M);
+  if(M.blender_lesson)ensureTeachingSuggestions(M);
 }
 const studio=document.createElement('div');
 studio.style.cssText='display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:var(--panel);border:1px solid var(--line);border-radius:8px';
@@ -2136,6 +2146,10 @@ let graphTeachingTarget=null;
 const authorSide=()=>{const s=st();return s.teachingV1||(s.teachingV1={notes:{},custom:[]})};
 // Optional author annotations. Recorded steps and their images remain the base lesson.
 const noteTemplates=[
+  {kind:'reason',module:'designGoal',label:'Goal & reason',body:'Describe the supported goal and why it matters.'},
+  {kind:'selection',module:'selectionMode',label:'Selection & mode',body:'Describe the geometry and mode to select.'},
+  {kind:'action',module:'operations',label:'Essential operations',body:'Describe the recorded actions and parameters.'},
+  {kind:'check',module:'checkRecovery',label:'Check & recovery',body:'Describe the visible result and any supported recovery.'},
   {kind:'selection',label:'Selection',body:'Describe the geometry to select for this step.'},
   {kind:'tool',label:'Tool',body:'Explain the tool setting or behavior relevant to this step.'},
   {kind:'check',label:'Result',body:'Describe the visible result to check before continuing.'},
@@ -2144,14 +2158,19 @@ const noteTemplates=[
 ];
 // Generate optional teaching notes once per section. Existing author edits survive
 // retries, navigation, and reopening the draft.
-const teachingRequests=new Set();
+const teachingRequests=new Set(),teachingPending=new Map();
+function ensureTeachingSuggestions(model){
+  if(teachingPending.has(model.id))return teachingPending.get(model.id);
+  const pending=generateTeachingSuggestions(model).finally(()=>teachingPending.delete(model.id));
+  teachingPending.set(model.id,pending);return pending
+}
 async function generateTeachingSuggestions(model){
   const state=edits[model.id]||(edits[model.id]=base(model));
   const store=state.teachingV1||(state.teachingV1={notes:{},custom:[]});
-  store.suggested ||= {};
+  store.suggested ||= {};store.modulesReady ||= {};
   const batches=TeachingSuggestions.requests(sections(),model.operations,(o,i)=>{
     const t=text(o);return {title:t.title,how:t.how,mode:o.args?.recorded?.mode||''};
-  }).map(b=>b.filter(s=>!store.suggested[s.key])).filter(b=>b.length);
+  }).map(b=>b.filter(s=>!store.suggested[s.key]||!store.modulesReady[s.key]).map(s=>({...s,modulesOnly:!!store.suggested[s.key]}))).filter(b=>b.length);
   if(!batches.length||teachingRequests.has(model.id))return;
   teachingRequests.add(model.id);
   const status=document.createElement('small');
@@ -2189,7 +2208,7 @@ const teachingIcons={
 function teachingIcon(kind){return '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+(teachingIcons[kind]||teachingIcons.action)+'</svg>'}
 const targetStep=i=>'step:'+i, targetSection=s=>'section:'+s.ch+':'+s.ustart;
 function teachingItems(key){return authorSide().notes[key]||[]}
-function teachingPreview(key){return teachingItems(key).map((n,j)=>(!editing&&!n.authored&&['tool','reason'].includes(n.kind))||(n.level==='hidden'&&graphTeachingTarget!==key)?'': 
+function teachingPreview(key){return teachingItems(key).map((n,j)=>(!editing&&!n.authored&&!n.module&&['tool','reason'].includes(n.kind))||(n.level==='hidden'&&graphTeachingTarget!==key)?'':
   '<p class="teaching-note '+(n.level==='high'?'strong':'')+'" data-teaching-key="'+esc(key)+'" data-teaching-index="'+j+'"><b>'+esc(n.label)+'</b> · '+esc(n.body)+'</p>').join('')}
 function addAuthoredTemplate(key,template){
   const body=prompt(template.label+' for this '+(key.startsWith('step:')?'step':'section'), '');

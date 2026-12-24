@@ -46,3 +46,35 @@ test('reject unsupported evidence and remember a valid empty response',()=>{
  assert.equal(store.notes['section:0:0'],undefined);
  assert.equal(store.suggested['section:0:0'],true);
 });
+
+test('procedural modules are grounded and synced after author edits',()=>{
+ const batch=[{key:'section:0:0',steps:[{key:'step:0'}]}],store={notes:{},suggested:{}};
+ const response={sections:[{key:'section:0:0',notes:[],modules:[
+   {kind:'designGoal',body:'Make the opening.',evidence:['step:0'],level:'high'},
+   {kind:'operations',body:'Invented operation.',evidence:['step:99']},
+   {kind:'designGoal',body:'Duplicate',evidence:['step:0']}
+ ]}]};
+ assert.equal(suggestions.apply(response,batch,store,suggestions.snapshot(batch,store)),true);
+ assert.equal(store.notes['section:0:0'].length,1);
+ assert.equal(store.modules['section:0:0'].designGoal.text,'Make the opening.');
+ store.notes['section:0:0'][0].body='Edited goal';
+ suggestions.syncModules(store);
+ assert.equal(store.modules['section:0:0'].designGoal.text,'Edited goal');
+});
+test('existing suggestions can receive modules without duplicating notes',()=>{
+ const batch=[{key:'s',steps:[{key:'step:0'}]}],store={notes:{s:[{kind:'tip',body:'Mine'}]},suggested:{s:true}};
+ const response={sections:[{key:'s',notes:[{kind:'tip',body:'Duplicate',evidence:['step:0']}],
+   modules:[{kind:'selectionMode',body:'Select the face.',evidence:['step:0']}]}]};
+ suggestions.apply(response,batch,store,suggestions.snapshot(batch,store));
+ assert.equal(store.notes.s.length,2);
+ assert.equal(store.modulesReady.s,true);
+ assert.equal(store.modules.s.selectionMode.text,'Select the face.');
+});
+test('API accepts supported modules with valid evidence only',()=>{
+ const result=clean(normalize({sections:[{key:'section:0:0',notes:[],modules:[
+   {kind:'checkRecovery',body:'Check the rim.',evidence:['1','bad']},
+   {kind:'invented',body:'No',evidence:['1']}
+ ]}]},input));
+ assert.equal(result[0].modules.length,1);
+ assert.deepEqual(result[0].modules[0].evidence,['1']);
+});
