@@ -81,6 +81,19 @@ WEDGE = [[0, 0, 0], [6, 0, 0], [6, 0, 2], [0, 2, 0], [6, 2, 0], [6, 2, 2]]
 X = np.array([1., 0., 0.])
 
 
+class HiddenSideTests(unittest.TestCase):
+    def test_a_smaller_face_on_the_back_is_marked_and_drawn_from_there(self):
+        before = box((0, 0, 0), (4, 4, 4))
+        inner = [[-1, 2, -1], [1, 2, -1], [1, 2, 1], [-1, 2, 1]]            # on the back (+Y) face, corners 3 2 6 7
+        after = {'vertices': before['vertices'] + inner,
+                 'faces': [f for f in FACES if f != [2, 3, 7, 6]] + [[3, 8, 9, 2], [2, 9, 10, 6], [6, 10, 11, 7], [7, 11, 8, 3], [8, 11, 10, 9]],
+                 'selected_faces': [9]}
+        steps = [step('a', 'p1', 'object.primitive_add', before), step('b', 'p1', 'mesh.inset', after)]
+        out = picture.scene(steps, 1, 1)
+        self.assertEqual(int(out['new'].sum()), 2)            # the inner square only
+        self.assertGreater(out['eye'][1], 0)                  # seen from the back
+
+
 class TurnTests(unittest.TestCase):
     def turned(self, points, degrees):
         return turning.rotated(points, X, math.radians(degrees), np.zeros(3))

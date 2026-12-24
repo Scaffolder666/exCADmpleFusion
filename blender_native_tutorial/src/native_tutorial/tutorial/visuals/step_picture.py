@@ -116,6 +116,11 @@ def scene(steps, first, last, allowed=None):
             # copies: everything that is not where the part was before
             c = after[0][after[2]].mean(axis=1)
             new = ((c < lo0 - 1e-3 * unit) | (c > hi0 + 1e-3 * unit)).any(axis=1)
+        if not new.any():               # drawn flat on a face that was there (a smaller circle on it): what is selected after it
+            frame = steps[last]['frames'][-1]
+            chosen = [set(frame['faces'][f]) for f in frame.get('selected_faces') or [] if f < len(frame['faces'])]
+            if 'shown' not in frame:
+                new = np.array([any(set(map(int, t)) <= f for f in chosen) for t in after[2]], dtype=bool)
         out['new'] = new
         around = [m[0] for m in out['context']]
         if around and unit < SMALL * float(np.ptp(np.concatenate(around), axis=0).max()):
