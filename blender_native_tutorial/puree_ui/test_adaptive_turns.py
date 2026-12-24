@@ -590,6 +590,28 @@ class MouseTeachingTests(unittest.TestCase):
         self.assertIn('if _drag_hint():return',self.fn['_draw_teacher_gesture'])
 
 
+class TeacherCueTests(unittest.TestCase):
+    """The hand says one thing at a time, in the teacher's own colour (user request 2026-12-24)."""
+    def test_label_becomes_single_actions(self):
+        parts=OPS['cue_parts']
+        self.assertEqual(parts('Scale (S)  ▸  type X 3.175  ▸  Enter'),['Press S','Type X 3.175','Press Enter'])
+        self.assertEqual(parts('Mesh  ▸  Duplicate  ▸  right-click'),['Mesh','Duplicate','Right-click'])
+        self.assertEqual(parts('Shift-click the parts, this one last  ▸  Ctrl+J')[-1],'Press Ctrl+J')
+        self.assertEqual(parts('Properties  ▸  Modifiers (wrench)  ▸  Add Modifier')[1],'Modifiers (wrench)')
+        self.assertEqual(parts('Face  ▸  Intersect (Boolean)')[1],'Intersect (Boolean)')
+        self.assertEqual(parts('Modifier panel  ▸  Count 4  ·  Constant Offset on'),['Modifier panel','Count 4','Constant Offset on'])
+        self.assertEqual(parts('Drag the red arrow right'),['Drag the red arrow right'])
+    def test_each_part_can_be_read_and_the_last_stays(self):
+        now=OPS['cue_now'];label='Scale (S)  ▸  type X 3  ▸  Enter'
+        self.assertGreaterEqual(OPS['CUE_SECONDS'],.8)
+        self.assertEqual([now(label,t) for t in (0,1,2,60)],['Press S','Type X 3','Press Enter','Press Enter'])
+        self.assertEqual(now(label,0,1.),'Press Enter');self.assertEqual(now('',5),'')
+    def test_whole_line_stays_on_the_learners_turn(self):
+        src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
+        self.assertIn("get('phase')!='you':label=_cue(",src)
+        self.assertIn('_cursor(x,y,2.2*k,(1,1,1,1),TEACHER_HAND)',src)
+
+
 class SpinGuidanceTests(unittest.TestCase):
     """Spin for learners who never used it (user request 2026-12-15): menu, then
     the Adjust panel's Center/Axis, Angle/Steps and Use Duplicates, each checked

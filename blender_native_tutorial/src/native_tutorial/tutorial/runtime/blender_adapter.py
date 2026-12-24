@@ -1105,6 +1105,9 @@ def _draw_teacher_gesture():
                 pos=cutter or end or start;label='Face ▸ Intersect (Boolean)'
         else:label='Execute '+step.get('tool','operation')
         if use:label=use['label']
+        # One thing at a time while the teacher does it (user request 2026-12-24);
+        # on the learner's turn the whole line stays, so no key is lost.
+        if (S.get('turn') or {}).get('phase')!='you':label=_cue(p['index'],label,lt if sub else t)
         click=True
     else:
         pos=end if end is not None else start;label='Confirm';click=True
@@ -1112,7 +1115,7 @@ def _draw_teacher_gesture():
     if not (12<x<region.width-12 and 12<y<region.height-12):return
     gpu.state.blend_set('ALPHA')
     try:
-        col=ACCENT;dark=INK;k=_k()
+        col=TEACHER_HAND;k=_k()
         if pick_hole:
             # The part being clicked stands out: the rest of the view dims a
             # little and a ring frames it (user request 2026-12-21). Draw-only.
@@ -1125,7 +1128,8 @@ def _draw_teacher_gesture():
             rr=(24+5*math.sin(time.monotonic()*7))*k
             for j in range(4):
                 _segments([(x+(rr+j*k)*math.cos(i*math.tau/40),y+(rr+j*k)*math.sin(i*math.tau/40)) for i in range(41)],col)
-        _cursor(x,y,2.2*k,dark,(1,1,1,1))
+        # The hand and what it says share the teacher's colour, apart from Blender's own white and grey.
+        _cursor(x,y,2.2*k,(1,1,1,1),TEACHER_HAND)
         if not label:return
         size=round(20*k);kw=_keycap_width(key,k) if key else 0
         # Clear of the EXCAMPLE panel (H-Quad 2026-12-21: "Modifier panel ▸ …"
@@ -1136,10 +1140,18 @@ def _draw_teacher_gesture():
         lx=max(8,min(free-lw-8,x+44*k));ly=max(8,min(region.height-lh-8,y-90*k))
         if y<260*k:ly=min(region.height-lh-8,y+60*k)      # low on screen (the Adjust panel): above, clear of the turn card
         lx,ly=_clear_of(S.get('turn_card_rect'),lx,ly,lw,lh,region.width,region.height,10*k)
-        _card(lx,ly,lw,lh,k,radius=10,line=2)
+        _card(lx,ly,lw,lh,k,fill=TEACHER_HAND,border=(1,1,1,1),radius=16,line=2)
         if key:_keycap(lx+8*k,ly+6*k,key,click,k)
-        _font(lx+14*k+(kw+10*k if key else 0),ly+(lh-size)/2+3*k,label,size,dark)
+        _font(lx+14*k+(kw+10*k if key else 0),ly+(lh-size)/2+3*k,label,size,(1,1,1,1))
     finally:gpu.state.blend_set('NONE')
+
+
+def _cue(index,label,progress):
+    """What the teacher's hand is doing right now, from the action's full label."""
+    now=time.monotonic();cue=S.get('cue')
+    if not cue or cue[0]!=(index,label):cue=S['cue']=((index,label),now)
+    held=not _free() and _level_at(index) in adapt.FINE_LEVELS     # a hold follows: there is time for every part
+    return op_actions.cue_now(label,now-cue[1],0. if held else progress)
 
 
 MODIFIER_KEYS=('mod_add','mod_set','mod_apply')
@@ -4072,6 +4084,7 @@ def _blender_theme():
     return t
 
 
+TEACHER_HAND=(.44,.28,.80,1.)   # the teacher's cursor and its label: the lavender's deep tone, readable under white text
 TEACHER_SOLID=(.72,.56,.95)   # lavender: the teacher's model never looks like the learner's grey (user feedback 2026-12-08);
                               # yellow focus marks the relevant target; orange remains Blender's own selection
 TRACE_ALPHA=.38      # the teacher's model is always there, semi-transparent (user-approved 2026-12-05)

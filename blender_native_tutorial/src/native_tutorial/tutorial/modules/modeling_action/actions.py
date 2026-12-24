@@ -16,6 +16,7 @@ participant prompts favor matching the visible teacher geometry.
 Each sub-action carries a check spec the player evaluates read-only on the
 learner's mesh (see __init__._sub_done).
 """
+import re
 
 ADD_KINDS={'mesh.primitive_cube_add':'Cube','mesh.primitive_cylinder_add':'Cylinder',
            'mesh.primitive_cone_add':'Cone','mesh.primitive_uv_sphere_add':'UV Sphere'}
@@ -822,3 +823,36 @@ def axis_frame(step,t,look):
             if op=='transform.resize':out[i][j]=m[j]+(vs[i][j]-m[j])*(1+(float(v[j])-1)*pr[j])
             else:out[i][j]=vs[i][j]+float(v[j])*pr[j]
     return dict(first,vertices=out)
+
+
+_KEY=re.compile(r'\(((?:(?:Shift|Ctrl|Alt)\+)*[A-Z])\)$')
+_BARE_KEY=re.compile(r'(?:(?:Shift|Ctrl|Alt)\+)+[A-Z]$|Enter$')
+
+
+def cue_parts(label):
+    """An action's label as the single things the hand does, in order, for the
+    teacher's cursor (user request 2026-12-24: say only the current one):
+    'Scale (S)  ▸  type X 3  ▸  Enter' -> 'Press S', 'Type X 3', 'Press Enter'."""
+    out=[]
+    text=str(label)
+    if '▸' in text:text=text.replace('  ·  ','▸')      # the panel's values, one by one
+    for part in (x.strip() for x in text.split('▸')):
+        if not part:continue
+        key=_KEY.search(part)
+        if key:part='Press '+key.group(1)
+        elif _BARE_KEY.match(part):part='Press '+part
+        elif part=='⌄':part='Click ⌄'
+        else:part=part[0].upper()+part[1:]
+        out.append(part)
+    return out
+
+
+CUE_SECONDS=.9      # long enough for a beginner to read two or three words
+
+
+def cue_now(label,seconds,progress=0.):
+    """The part of the label to show `seconds` after the action began; the last
+    one stays. `progress` (0..1) hurries it when no hold follows the action."""
+    parts=cue_parts(label)
+    if not parts:return ''
+    return parts[min(len(parts)-1,max(int(seconds/CUE_SECONDS),int(max(0.,progress)*len(parts))))]

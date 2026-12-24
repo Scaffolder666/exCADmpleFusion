@@ -1951,3 +1951,21 @@ Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=t
 Desktop checks performed / remaining: screenshot of V8 step 21 under xvfb shows the AI sentence on the card and the keys at the cursor. A first attempt keyed on the lesson's `method`, which the compiler overwrites; it now keys on `rec`.
 
 Known limitations or unintended effects: the AI sentence covers the whole step, so on a step split into several turns (three scales) the same sentence stays while the cursor hint moves through the keys. Follow-up the same day (user: "要啊"): the step's name moved into the row beside the buttons, so the card has no empty row; checked under xvfb on V8 steps 21–22 (the full walkthrough was not rerun for this layout change).
+
+## Change report: The teacher's cursor says one thing at a time, in its own colour (2026-12-24)
+
+Request (user): liked the cursor of another tool, where the pointer and its label share one colour and the label names only the current action; after seeing a before/after picture on a real player screenshot: "好多了！…你这一改明显多了".
+
+Target feature IDs: F12 (virtual teacher cursor and its label), draw-only.
+
+Protected neighboring features: the exact keys stay in full on the learner's turn; checks, holds, timing of the demonstration, cards, spotlight, arrows and spoken text are unchanged; nothing of the learner's is written (F17).
+
+Files changed and why: `tutorial/modules/modeling_action/actions.py`: `cue_parts` splits an action's label into single actions ("Scale (S) ▸ type X 3 ▸ Enter" becomes "Press S", "Type X 3", "Press Enter"; the values of a modifier panel one by one), `cue_now` picks the current one, each for at least 0.9 s. `runtime/blender_adapter.py`: `_cue`; the cursor, its click ring and its label are drawn in `TEACHER_HAND` (the teacher lavender's deep tone) with a white outline. `puree_ui/test_adaptive_turns.py`: `TeacherCueTests`.
+
+Behavior changes approved by user: colour of the cursor and label; one action at a time while the teacher demonstrates.
+
+Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py`: 370 passed, 9 skipped.
+
+Desktop checks performed / remaining: first 5 steps of the recorded Radial lesson under xvfb in Blender 5.3, screenshots of the teacher's and the learner's turn. A full walkthrough of a recorded lesson was not rerun for this change.
+
+Known limitations or unintended effects: for modifier steps the cursor still goes only as far as the viewport's edge nearest the Properties editor, or stays near the part when no such editor is open; it does not reach the real button. A long value list can still be on an earlier value when the learner's turn begins; the full line then appears.
