@@ -889,11 +889,17 @@ function wrapText(t,w,n){const out=[];let line='';for(const word of String(t).sp
   if(line)out.push(line);if(out.length>n){out.length=n;out[n-1]=out[n-1].slice(0,w-1)+'…'}
   return out.map(l=>l.length>w?l.slice(0,w-1)+'…':l)}
 function layoutGraph(root,panel=300){const size={root:[200,64],asm:[200,74],part:[190,74],op:[132,58],step:[150,44]},GX=22,GY=58;let nodes=[],edges=[];
-  const width=n=>{n.w=size[n.type][0];n.h=size[n.type][1];const kw=n.kids.reduce((a,k)=>a+width(k),0)+GX*Math.max(0,n.kids.length-1);return n.span=Math.max(n.w,kw)};
-  const place=(n,left,y)=>{n.x=left+n.span/2;n.y=y;nodes.push(n);let x=left+(n.span-(n.kids.reduce((a,k)=>a+k.span,0)+GX*Math.max(0,n.kids.length-1)))/2;
+  const stepColumn=n=>n.kids.length>0&&n.kids.every(k=>k.stepIndex!=null);
+  const width=n=>{n.w=size[n.type][0];n.h=size[n.type][1];const widths=n.kids.map(width);
+    const kw=stepColumn(n)?Math.max(...widths)+14:widths.reduce((a,k)=>a+k,0)+GX*Math.max(0,n.kids.length-1);
+    return n.span=Math.max(n.w,kw)};
+  const place=(n,left,y)=>{n.x=left+n.span/2;n.y=y;nodes.push(n);
+    if(stepColumn(n)){let yy=y+n.h+18;const spine=left+5;
+      n.kids.forEach(k=>{place(k,left+14,yy);edges.push([n,k,'M'+n.x+' '+(y+n.h)+'V'+(y+n.h+8)+'H'+spine+'V'+(yy+k.h/2)+'H'+(k.x-k.w/2)]);yy+=k.h+8});return}
+    let x=left+(n.span-(n.kids.reduce((a,k)=>a+k.span,0)+GX*Math.max(0,n.kids.length-1)))/2;
     n.kids.forEach(k=>{place(k,x,y+n.h+GY);edges.push([n,k]);x+=k.span+GX})};
   width(root);
-  const kids=root.kids,tall=n=>n.h+(n.kids.length?GY+Math.max(...n.kids.map(tall)):0);
+  const kids=root.kids,tall=n=>n.h+(stepColumn(n)?18+n.kids.reduce((a,k)=>a+tall(k)+8,0):n.kids.length?GY+Math.max(...n.kids.map(tall)):0);
   if(kids[0]?.type==='asm'){   // subassemblies: one column of groups on a spine; the open group's parts wrap in rows under it
     const pairs=kids.flatMap((g,k)=>(g.needs||[]).map(j=>[j,k])),A=pairs.length?14+8*Math.min(pairs.length,8):0;
     const L=14+A,IN=34+A,PIN=IN+18,GAP=16,wt=Math.max(...kids.flatMap(g=>g.kids.map(k=>k.span)),panel/0.7-28-PIN);
