@@ -1933,3 +1933,21 @@ Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=t
 Desktop checks performed / remaining: real Gemini output not yet seen: the Gemini key returns HTTP 402 (billing) both on Vercel and locally. The Blender player with an exported AI-worded lesson not yet run.
 
 Known limitations or unintended effects: the player's own runtime phrases (e.g. "In the modifier panel set Mirror Object Block", "Drag the white circle…") are templates, not AI text; the novice audit lists four of them for a later, approved change. The fact check is textual: it cannot tell if the AI explains a step wrongly while keeping its numbers.
+
+## Change report: The Blender card shows the author's plain words for recorded lessons (2026-12-24)
+
+Request (user): after the V8 walkthrough showed AI-written titles but template action lines ("Modifier panel ▸ Count 8 · Constant Offset on …"), asked whether the action line should also be the AI's instruction: "要".
+
+Target feature IDs: the learner turn card in `runtime/blender_adapter.py` (`_draw_turn_card`, new `_told_how`).
+
+Protected neighboring features: STEP-generated lessons are unchanged (the rule applies only to lessons whose steps carry a recorded action, `rec`); the hint at the cursor still shows the exact keys ("Scale (S) ▸ type X 1.2 ▸ Enter"); checks, spotlight, arrow, Skip, replay, selection status and Tell me more are unchanged; no learner data is touched.
+
+Files changed and why: when a recorded lesson's step has a `how` (only the Studio's author or AI wording sets one on a recorded lesson), the card shows it (up to 4 wrapped lines, card up to 640 px) in place of the action label and the "your turn" line. `puree_ui/test_teacher_presentation.py`: `AuthorWordsOnCardTests`.
+
+Behavior changes approved by user: the AI's plain instruction is the card's text in recorded lessons.
+
+Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py`: 366 passed, 9 skipped before the new test; `puree_ui/test_teacher_presentation.py`: 97 passed with it. V8 GUI walkthrough of the lesson exported from the live Studio (AI wording): see the commit turn.
+
+Desktop checks performed / remaining: screenshot of V8 step 21 under xvfb shows the AI sentence on the card and the keys at the cursor. A first attempt keyed on the lesson's `method`, which the compiler overwrites; it now keys on `rec`.
+
+Known limitations or unintended effects: the AI sentence covers the whole step, so on a step split into several turns (three scales) the same sentence stays while the cursor hint moves through the keys; the row that held the action label is left empty.

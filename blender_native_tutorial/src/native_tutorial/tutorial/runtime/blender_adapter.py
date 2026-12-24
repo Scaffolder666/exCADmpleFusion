@@ -2852,6 +2852,10 @@ def _draw_turn_card():
     # the learner card needs only the next action. Repeating the goal and full
     # explanation here made both cards dense (especially for Boolean steps).
     why_lines=[turn.get('you')] if turn.get('action') and turn.get('phase')!='show' and turn.get('you') else [] if turn.get('action') else [turn['explain']] if turn.get('explain') and not ok else turn.get('feedback') if ok else (_differs_feedback(turn) if _helped(turn,'why') else None)
+    # A recorded lesson whose author (or the Studio's AI) wrote the step in plain words: the card shows those words in
+    # place of the action label (user request 2026-12-24); the exact keys stay in the hint at the cursor.
+    told=_told_how(turn)
+    if told:what='';why_lines=[told]
     if turn.get('more') and turn.get('more_open') and why_lines is not None:why_lines=list(why_lines)+[turn['more']]
     labels=([] if turn['first']==START else [('TURN_REPLAY','↺')])+([('TURN_MORE','Less' if turn.get('more_open') else 'Tell me more')] if turn.get('more') else [])+(
         [('TURN_WHY','Why?')] if ok and why_lines and not turn.get('action') else [])+[('TURN_SKIP','Next  ›' if ok else 'Skip  ›')]
@@ -2861,8 +2865,8 @@ def _draw_turn_card():
     w=min(right-left-20*k,head+sum(bws)+gap*len(bws)+2*pad+20*k)
     notes=[]
     if why_lines and (turn.get('why') or not ok or turn.get('action')):     # before a match the teacher's reason shows directly
-        w=max(w,min(right-left-20*k,520*k))
-        for line in why_lines:notes+=_wrap_px(line,w-2*pad,fs,3)
+        w=max(w,min(right-left-20*k,(640 if told else 520)*k))
+        for line in why_lines:notes+=_wrap_px(line,w-2*pad,fs,4 if told else 3)
     picture=_illustration(turn.get('more_image')) if turn.get('more_open') and turn.get('more_image') else None
     pic_w=pic_h=0;pic_caption=[]
     if picture:
@@ -2914,6 +2918,14 @@ def _draw_turn_card():
             S['turn_buttons'][action]=rect
             bx-=gap
     finally:gpu.state.blend_set('NONE')
+
+def _told_how(turn):
+    """The author's plain-words instruction for an action turn of a recorded lesson, if the export carried one."""
+    lesson=S['lesson']
+    # A lesson made from a .blend recording: its steps carry the recorded action ('rec'); STEP lessons keep their cards.
+    if not turn.get('action') or turn['first']==START or not any('rec' in st for st in lesson['steps']):return ''
+    return str(lesson['steps'][turn['first']].get('how') or '').strip()
+
 
 def _differs_feedback(turn):
     """Why? before a match: the teacher's value and reason for this turn."""
