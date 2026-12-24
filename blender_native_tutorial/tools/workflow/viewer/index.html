@@ -344,6 +344,7 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
 #notes .chsum .chap{border:0;padding:0;letter-spacing:normal;font-size:16px;color:var(--ink);font-weight:700}
 #notes .chsum .chn{font-size:11px;letter-spacing:.04em;color:var(--mute)}
 #notes .sec h3{font-size:21px;font-weight:650;line-height:1.25}
+#notes .section-label{display:block;color:var(--mute);font-size:12px;font-weight:600;margin-top:8px}
 #notes .stt{font-size:15px;font-weight:650;line-height:1.35}
 #notes .stask,#notes .sth{line-height:1.5}
 
@@ -1214,7 +1215,7 @@ function sectionStrip(s){if(!M.provenance?.history_limit||s.end<=s.start)return 
   const fig=(src,cap,i)=>`<figure${i!=null?` data-go="${i}"`:''}><img alt="${esc(cap)}" src="${src}"><figcaption>${esc(cap)}</figcaption></figure>`;
   return `<div class="strip">${fig(beforeThumb(idx[0]),'Before')}${idx.map((i,k)=>'<span class="arr">→</span>'+fig(stepThumb(i,true),k===idx.length-1?'After':'Step '+(i-s.start+1),i)).join('')}</div>`}
 function section(s,printable){const ed=editing?'true':'false';
-  let h=`<div class="sec"><h3 contenteditable="${ed}" data-u="${s.ustart}">${esc(s.title)}</h3>${printable?'':sectionStrip(s)}<ol class="steps">`;
+  let h=`<div class="sec"><span class="section-label">${esc(secLabel(s))}</span><h3 contenteditable="${ed}" data-u="${s.ustart}">${esc(s.title)}</h3>${printable?'':sectionStrip(s)}<ol class="steps">`;
   for(let i=s.start;i<=s.end;i++){const n=objName(M.operations[i]);
     if(M.provenance?.history_limit&&n&&(i===s.start||objName(M.operations[i-1])!==n)){const g=words[M.id+':part:'+n]?.goal;
       h+=`<li class="parth"><b>${esc(n)}</b>${g?`<span>${esc(g)}</span>`:''}</li>`}
