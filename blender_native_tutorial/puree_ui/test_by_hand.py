@@ -36,12 +36,49 @@ class ByHandTests(unittest.TestCase):
 
     def test_the_mouse_way_names_the_handle(self):
         step = {'object': 'p1', 'operator': 'object.transform', 'placements': [dict(PLATE, id='p1')],
-                'args': {'transform': 'resize', 'value': [25, 1, 1], 'orient_axis': 'Z'}}
+                'do': 'Stretch the block.', 'args': {'transform': 'resize', 'value': [1.5, 1, 1], 'orient_axis': 'Z'}}
         self.assertEqual(OPS['object_actions'](step)[0]['hand'], 'Scale tool  ▸  drag the red handle')
+        step['args']['value'] = [25, 1, 1]                 # too much for the handle
+        self.assertEqual(OPS['object_actions'](step)[0]['hand'], 'Point next to the part  ▸  press S, X  ▸  pull away, click')
         step['args'] = {'transform': 'translate', 'value': [0, 0, 4], 'orient_axis': 'Z'}
         self.assertEqual(OPS['object_actions'](step)[0]['hand'], 'Move tool  ▸  drag the blue arrow')
         step['args']['orient'] = 'LOCAL'
         self.assertEqual(OPS['object_actions'](step)[0]['hand'], '')
+
+    def test_a_task_step_is_spoken_without_numbers(self):
+        for args in ({'transform': 'resize', 'value': [1.587, 1, 1], 'orient_axis': 'Z'},
+                     {'transform': 'resize', 'value': [1, 36.513, 1], 'orient_axis': 'Z'},
+                     {'transform': 'translate', 'value': [0, 23.812, 0], 'orient_axis': 'Z'},
+                     {'transform': 'translate', 'value': [3.5, 23.812, 0], 'orient_axis': 'Z'}):
+            step = {'object': 'p1', 'operator': 'object.transform', 'placements': [dict(PLATE, id='p1')],
+                    'do': 'Move it into the coloured shape.', 'args': args}
+            for line in OPS['hand_lines'](step, OPS['object_actions'](step)[0]):
+                self.assertNotRegex(line, r'\d|type|Enter')
+
+    def test_each_pull_of_a_merged_step_names_its_own_axis(self):
+        one = lambda v: {'transform': 'resize', 'value': v, 'orient_axis': 'Z'}
+        step = {'object': 'p1', 'operator': 'object.transform', 'placements': [dict(PLATE, id='p1')],
+                'do': 'Stretch the block.', 'stages': [dict(PLATE, id='p1')]*3,
+                'args': dict(one([25.4, 1.5, 4.763]), moves=[one([25.4, 1, 1]), one([1, 1.5, 1]), one([1, 1, 4.763])])}
+        lines = [OPS['hand_lines'](step, sub)[1] for sub in OPS['object_actions'](step)]
+        self.assertIn('press S and then X', lines[0])
+        self.assertIn('drag the green handle', lines[1])
+        self.assertIn('press S and then Z', lines[2])
+
+
+SOURCE = (Path(__file__).resolve().parents[1] / 'src/native_tutorial/tutorial/runtime/blender_adapter.py').read_text(encoding='utf8')
+
+
+class StartOfAStepTests(unittest.TestCase):
+    """An action done right is ticked, also after the shape was put right or the step is watched again."""
+    def test_start_is_taken_again_when_the_shape_was_replaced(self):
+        body = SOURCE.split('def _refresh_op_ref')[1].split('\ndef ')[0]
+        self.assertIn("now['count']<ref['count'] or", body)
+        self.assertIn(".startswith('transform.'):refs[index]=now", body)
+
+    def test_watching_again_keeps_where_the_step_began(self):
+        self.assertIn("S['replay_ref']=refs", SOURCE)
+        self.assertIn("ref.get('kept') and", SOURCE)
 
 
 if __name__ == '__main__':

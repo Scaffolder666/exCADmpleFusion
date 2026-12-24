@@ -30,6 +30,7 @@ TOL_DRAG=.15
 TOL_DRAG_SPAN=.04
 TOL_SEEN=.03         # a smaller change than this share of the part cannot be judged by eye
 TOL_SIZE=.25          # a whole part's size, by eye
+HANDLE_REACH=3.       # growing more than this takes several pulls of the Scale tool's handle
 TOL_PLACE=.03         # a whole part's place, by eye: 3 % of the model so far
 COLOUR={'X':'red','Y':'green','Z':'blue'}
 EXTENT={'X':'wide','Y':'deep','Z':'tall'}
@@ -183,8 +184,35 @@ def _by_hand(a):
     """The same change with the mouse ('Scale tool  ▸  drag the red handle'), or '' when no single handle does it."""
     axis=a['orient_axis'] if a['transform']=='rotate' else _typed_transform(a,None)[:1]
     if axis not in COLOUR or a.get('orient')=='LOCAL':return ''
+    if _grows_a_lot(a):return f'Point next to the part  ▸  press S, {axis}  ▸  pull away, click'
     tool,move=HAND[a['transform']]
     return tool+'  ▸  '+move.format(COLOUR[axis])
+
+
+def _grows_a_lot(a):
+    """Too much for the Scale tool's handle: one pull across the screen only makes a part about 1.8 times
+    larger, while S from next to the part reaches 26 times (measured in Blender 5.3 with mouse events)."""
+    return a['transform']=='resize' and max(abs(float(x)) for x in a['value'])>=HANDLE_REACH
+
+
+def hand_lines(step,sub):
+    """(teacher, learner) spoken lines for a step written as a task: how the hand does it, no numbers; keys only (S, axis) where the handle does not reach
+    (user request 2026-12-24). None when the action has no such way."""
+    a=step.get('args') or {}
+    if sub['key'].startswith('obj_') and step.get('operator')=='object.transform':
+        if not sub.get('hand'):return step['do'],step['do']
+        if sub.get('pull'):      # read from the action, not the step: one step can hold several pulls
+            axis=sub['pull']
+            return (f'It has to grow a lot. I point right next to it, press S and then {axis}, pull the mouse away until it matches the coloured shape, and click.',
+                    f'Point right next to it, press S and then {axis}, pull the mouse away until it matches the coloured shape, and click')
+        tool,move=(x.strip() for x in sub['hand'].split('▸'))
+        return (f'I take the {tool} from the toolbar and {move} until it matches the coloured shape.',
+                f'Take the {tool} from the toolbar on the left and {move} until it matches the coloured shape')
+    if sub['key']=='apply':
+        what=' and '.join(n for n,k in (('Location','location'),('Rotation','rotation'),('Scale','scale')) if a.get(k))
+        return (f'In the Object menu I choose Apply, then {what}. The part looks the same; Blender just takes this as its normal {what.lower()}.',
+                f'Open the Object menu at the top, then Apply, and choose {what}')
+    return None
 
 
 def object_actions(step,mm=None):
@@ -247,6 +275,7 @@ def object_actions(step,mm=None):
         if a.get('orient')=='LOCAL' and typed[:1] in 'XYZ':     # the axis twice: the part's own axis
             typed=typed[0]+' '+typed;local=f' Pressing {typed[0]} twice uses the part’s own {typed[0]} axis, not the world’s.'
         return [{'key':'obj_'+a['transform'],'keycap':key,'label':f'{name} ({key})  ▸  type {typed}  ▸  Enter','anchor':None,'hand':_by_hand(a),
+                 'pull':typed[:1] if _by_hand(a) and _grows_a_lot(a) else '',
                  'say':f'With the part selected in Object Mode I press {key} to {verb} it, type {typed} and press Enter.{local}',
                  'again':f'{key}, {typed}, Enter.','you':f'Press {key}, type {typed}, then Enter',
                  'check':at}]

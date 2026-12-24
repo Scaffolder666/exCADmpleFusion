@@ -97,7 +97,7 @@ def _time_set(t):
     TEACHER.step=None;TEACHER.focus_key=None;TEACHER.gesture_key=None
     TEACHER.focus_to=None;TEACHER.teacher_mode='OBJECT'
     S['tip_hold']=None
-    S['turn']=None;S['turn_passed']=None;S['replay_detail']=False;S['held_points']=set();TEACHER.gesture_frozen=None;S['step_sigs']={};S['op_ref']={};S['intro_done']=None;S['intro_speaking']=False
+    S['turn']=None;S['turn_passed']=None;S['replay_detail']=False;S['held_points']=set();TEACHER.gesture_frozen=None;S['step_sigs']={};S['op_ref']={};S['replay_ref']={};S['intro_done']=None;S['intro_speaking']=False
     pr=S.get('practice')
     if pr and pr.get('done') is not None and S['lesson'] and float(t)<engine.turn_end(S['lesson'],pr['done'])-1e-6:pr['done']=None
     S['intro_done']=None;S['chapter_intro']=None;S['intro_since']=None;S['intro_quiet']=None
@@ -194,7 +194,8 @@ def _tick():
             sigs=S.setdefault('step_sigs',{})
             if pos['index'] not in sigs:
                 sigs[pos['index']]=_learner_signature()   # the learner's model as the step begins
-                S.setdefault('op_ref',{})[pos['index']]=_learner_parts()    # for the operation's own actions (op_actions)
+                kept=(S.get('replay_ref') or {}).pop(pos['index'],None)
+                S.setdefault('op_ref',{})[pos['index']]=dict(kept,kept=True) if kept else _learner_parts()    # for the operation's own actions (op_actions)
             # Decide once per cue whether this is a first-visit stop, so the
             # spoken words and the card text stay identical.
             will_wait=bool(beat and beat.get('confirm') and TOUR.would_wait(teaching.cue_key(decision,beat),decision['id']))
@@ -1678,8 +1679,13 @@ def _refresh_op_ref(index):
     picking another part measures from that part, not the one before it."""
     now=_learner_parts();refs=S.setdefault('op_ref',{});ref=refs.get(index)
     if now is None:return
+    # Watching a step again after doing it: it is still done, measured from where it really began.
+    if ref and ref.get('kept') and ref.get('obj')==now.get('obj') and any(_sub_done(index,x['key']) for x in _subs(S['lesson']['steps'][index]) if x['check']['type'] in ('axis_factor','axis_move')):return
     if ref is None or ref.get('obj')!=now.get('obj'):refs[index]=now     # a part picked in this step starts afresh
     elif now['count']==ref['count']:ref.update(sel_lo=now['sel_lo'],sel_hi=now['sel_hi'])
+    # Scaling, moving and turning never change the number of points: another count means the learner put the
+    # shape right (or undid something) after the step began, so the old start no longer says anything.
+    elif now['count']<ref['count'] or S['lesson']['steps'][index].get('operator','').startswith('transform.'):refs[index]=now
 
 
 def _teacher_span(index):
@@ -1801,6 +1807,8 @@ def _action_explain(step,action,first):
     The learner's own instruction is _you_line."""
     presented=_presented_action(step,action)
     sub=_sub(step,action)
+    hand=op_actions.hand_lines(step,sub) if sub and step.get('do') else None
+    if hand:return hand[0]
     if presented:
         if first:return presented['teacher']
         if sub:return sub['again']
@@ -1841,6 +1849,8 @@ def _you_do(step,action):
     (user feedback 2026-12-10); the mouse first, keys only as an aside."""
     presented=_presented_action(step,action)
     sub=_sub(step,action)
+    hand=op_actions.hand_lines(step,sub) if sub and step.get('do') else None
+    if hand:return hand[1].rstrip('.')
     if presented:return presented['learner'].replace('Your turn: ','').rstrip('.')
     if sub:return sub['you'].replace('Your turn: ','').rstrip('.')
     if action=='mode' and _object_step(step) and not _curve_edit(step):return 'switch to Object Mode in the menu at the top left'
@@ -2327,7 +2337,9 @@ def _turn_action(action):
         if stats:stats['replays']+=1;stats['seconds']+=max(0.,time.monotonic()-turn['since'])
         old=pr['level'];pr['level']=adapt.finer(old);pr['streak']=0    # asking to see it again: smaller steps (2026-12-08)
         if adapt.demoted(old,pr['level']):S['callouts_hidden']=False
+        refs={i:r for i,r in (S.get('op_ref') or {}).items() if r and turn['first']<=i<=turn['last']}
         _time_set(engine.step_start(S['lesson'],turn['first']))
+        S['replay_ref']=refs
         S['replay_detail']=True       # a replayed turn is always explained in full
         S['replay_full']=turn['first']   # every action of the replayed step, with its concepts (2026-12-10)
         _play()

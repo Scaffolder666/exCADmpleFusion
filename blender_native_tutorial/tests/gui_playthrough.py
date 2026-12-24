@@ -461,6 +461,7 @@ def step():
                         with bpy.context.temp_override(window=win, area=area, region=region):
                             learner_mesh_from_frame(win.view_layer.objects.active, step['frames'][0], S['lesson'].get('project'))
                         log('  learner mesh set to the teacher state before', turn['first'], 'after skipped mouse actions')
+                        S.setdefault('op_ref', {})[turn['first']] = nt._learner_parts()    # the step begins here; the swap is not the learner's work
                 acts.update(key=key, at=(time.monotonic(), S['elapsed']), did=False, did_need=None, frozen=nt.TEACHER.gesture_progress());return .3   # a new hold: the same action (two Adds) is done again
             if abs(S['elapsed']-acts['at'][1]) > 1e-6:return finish(False, 'action hold did not hold playback')
             if abs(nt.TEACHER.gesture_progress()-acts['frozen']) > .02:return finish(False, 'teacher hand did not wait at the action')

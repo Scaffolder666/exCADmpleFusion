@@ -2041,3 +2041,21 @@ Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=t
 Desktop checks performed / remaining: the whole first chapter of the recorded Radial engine (45 steps) under xvfb in Blender 5.3, played to the end three times by the simulated learner: by typed values, and with sizes 8 % and places 1 % of the model too far or too short. The simulated learner's part is set to the lesson's shape at Edit Mode steps, so a slip does not carry past those. A small V8 lesson stops at step 7 (an Edit Mode "scale_x" that is not ticked); it stops at the same step with the code before this change. The Phone Stand walkthrough stops in a similar place (step 4). Neither is explained yet.
 
 Known limitations or unintended effects: small parts still need care or the exact values. A change too small to see (under 3 % of the part) may be ticked before the learner does it. Growing a 2 mm cube to 50 mm takes several drags of the handle; no person has tried it. The teacher still says the keys and numbers aloud.
+
+## Change report: Done actions are ticked again, large growth uses S, and task steps are spoken as tasks (2026-12-24)
+
+Request (user): "几个问题都改了" (fix all of them), the three problems listed under the previous report.
+
+Target feature IDs: F12 (the checks of Edit Mode actions, the cursor's hint) and the spoken lines of steps that carry `do`.
+
+Protected neighboring features: tolerances unchanged; lessons without `do` keep their spoken lines; checks only read, the learner's model is never changed (F17); recorded steps unchanged.
+
+Files changed and why: `runtime/blender_adapter.py`: `_refresh_op_ref` takes the start again when the number of points changed before a move or scale; Replay keeps where a step really began, so an action already done stays done; `_action_explain` and `_you_do` use `hand_lines`. `modules/modeling_action/actions.py`: `hand_lines` says the tool and the handle, no numbers; growing three times or more is taught as "point next to the part, press S and the axis, pull away, click", also in the cursor's hint. `tests/gui_playthrough.py`: after the script swaps in the teacher's mesh, the step's start is taken again. `puree_ui/test_by_hand.py`: regressions.
+
+Behavior changes approved by user: as in the request. The S way for large growth is the implementer's choice and applies to every lesson that shows the mouse way.
+
+Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py`: 389 passed, 9 skipped. The two tests about a step's start read the source text, they do not run it.
+
+Desktop checks performed / remaining: under xvfb in Blender 5.3, simulated learner. The small V8 lesson, which stopped at step 7, plays to the end; the same run with the old code still stops. The Phone Stand passes step 4, where it stopped; it then stopped at step 9 because the script's mesh swap counted as an added cube (script fixed). Full runs of the Phone Stand and of the Radial engine's first chapter with the final code were still going when this was written. With simulated mouse events one pull of the Scale handle made a 2 mm cube about 1.8 times larger; S from 25 pixels away made it 26 times larger.
+
+Known limitations or unintended effects: no person has tried the S way. Large growth needs two keys, so its spoken line names them. The generation prompt is unchanged: it does not write `do`.
