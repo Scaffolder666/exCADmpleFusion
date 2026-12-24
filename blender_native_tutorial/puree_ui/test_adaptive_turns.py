@@ -358,6 +358,25 @@ class SpotlightTests(unittest.TestCase):
         for name in ('_draw_spotlight','_model_hole','_dim_except','_focus_ui','_draw_real_ui','_learner_operating','_dim_on'):
             for bad in ('bpy.ops','select_set(','mode_set','.active=','undo_push'):
                 self.assertNotIn(bad,self.fn[name],(name,bad))
+    def test_part_being_changed_and_the_hand_stay_lit(self):
+        # User decision 2026-12-24: only the surroundings darken on the learner's turn.
+        self.assertIn("_change_box(turn['first'],turn['last'])",self.fn['_model_hole'])
+        self.assertIn('not _focus_ui()',self.fn['_hand_lit'])
+        body=self.fn['_draw_viewport_pixels']
+        self.assertLess(body.index('_draw_spotlight()'),body.index('if _hand_lit():_draw_teacher_gesture()'))
+        self.assertIn('if not _hand_lit():_draw_teacher_gesture()',body)
+        self.assertIn('if not _dim_on():_dim_except',self.fn['_draw_teacher_gesture'])      # never darkened twice
+    def test_soft_edge_adds_up_to_the_same_darkness(self):
+        seen=[];env={'DIM':(0.,0.,0.,.68),'_rect':lambda x,y,w,h,c:seen.append((x,y,w,h,c[3])),
+                     'gpu':type('G',(),{'state':type('T',(),{'blend_set':staticmethod(lambda *_:None)})})}
+        exec(self.fn['_dim_except'],env);env['_dim_except'](1000,800,(400,300,100,100),soft=50)
+        def light(px,py):
+            v=1.
+            for x,y,w,h,a in seen:
+                if x<=px<x+w and y<=py<y+h:v*=1-a
+            return v
+        self.assertEqual(light(450,350),1.);self.assertAlmostEqual(light(10,10),.32,2)
+        self.assertGreater(light(395,350),light(370,350));self.assertGreater(light(370,350),light(340,350))
     def test_no_repeated_checklist_in_a_one_action_hold(self):
         self.assertIn("if turn.get('action'):return",self.fn['_draw_turn_callouts'])
 

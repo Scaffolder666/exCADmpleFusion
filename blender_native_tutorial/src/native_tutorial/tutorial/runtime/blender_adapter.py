@@ -21,6 +21,7 @@ bl_info={
     'description':'Native Blender operation walkthrough in the SAME viewport while you keep modeling',
     'category':'3D View',
 }
+import itertools
 import bpy
 import blf
 import gpu
@@ -1119,7 +1120,8 @@ def _draw_teacher_gesture():
         if pick_hole:
             # The part being clicked stands out: the rest of the view dims a
             # little and a ring frames it (user request 2026-12-21). Draw-only.
-            _dim_except(region.width,region.height,pick_hole,PICK_DIM);_ring(*pick_hole,_dpi())
+            if not _dim_on():_dim_except(region.width,region.height,pick_hole,PICK_DIM)     # the learner's turn dims already
+            _ring(*pick_hole,_dpi())
             gpu.state.blend_set('ALPHA')
         if stage=='OPERATE' and (pos-drag_from).length>2:
             _arrow(drag_from.x,drag_from.y,x,y,k*.6,(col[0],col[1],col[2],.75))
@@ -1386,13 +1388,14 @@ def _draw_viewport_pixels():
     player=_hud_target(bpy.context) and not S.get('studio_mode') and S.get('studio_player')
     if player:
         _draw_teacher_blender_ui()
-        _draw_teacher_gesture()
+        if not _hand_lit():_draw_teacher_gesture()
         _draw_opening_window_spotlight()
     _draw_hud()
     if player:_draw_orientation_view_frame()
     if player:_draw_orientation_arrow()
     if player:
         _draw_spotlight()       # everything above is dimmed except where to look; the cards below stay bright
+        if _hand_lit():_draw_teacher_gesture()
         _draw_turn_card()
         _draw_step_banner()
         _draw_turn_callouts()
@@ -3066,8 +3069,15 @@ def _dim_on():
     return _spotlight_on() and not _learner_operating()
 
 
-def _dim_except(w,h,hole,color=DIM):
-    """Darken a region except `hole` = (x, y, w, h) in region pixels, or all of it."""
+def _dim_except(w,h,hole,color=DIM,soft=0.):
+    """Darken a region except `hole` = (x, y, w, h) in region pixels, or all of
+    it. With `soft`, the light fades out over that many pixels around the hole."""
+    if hole and soft:
+        n=10;x,y,hw,hh=hole;layer=tuple(color[:3])+(1-(1-color[3])**(1/n),)
+        for i in range(n):
+            g=soft*i/(n-1);x0=max(0.,x-g);y0=max(0.,y-g)
+            _dim_except(w,h,(x0,y0,min(w,x+hw+g)-x0,min(h,y+hh+g)-y0),layer)
+        return
     gpu.state.blend_set('ALPHA')
     try:
         if not hole:_rect(0,0,w,h,color);return
@@ -3108,12 +3118,31 @@ def _model_hole(region):
         elif not turn.get('action'):
             g=_ghost(S['lesson'],turn['first'],turn['last'])
             pts=[m@v for v in (g['changed'] or g['same'])]
+        elif 'select' not in turn.get('needs',()):
+            # Sizing, moving, turning, adding…: the part being changed stays lit,
+            # from where it is to where it goes (user decision 2026-12-24).
+            pts=[m@Vector(c) for c in _change_box(turn['first'],turn['last'])]
     xy=[q for q in (location_3d_to_region_2d(region,rv3d,p) for p in pts) if q is not None]
     if not xy:return None
     k=_k();pad=60*k
     x0=max(0.,min(q.x for q in xy)-pad);y0=max(0.,min(q.y for q in xy)-pad)
     x1=min(region.width,max(q.x for q in xy)+pad);y1=min(region.height,max(q.y for q in xy)+pad)
     return (x0,y0,x1-x0,y1-y0) if x1>x0 and y1>y0 else None
+
+
+def _change_box(first,last):
+    """Corners of the box around what these steps change, with its start."""
+    g=_ghost(S['lesson'],first,last)
+    if 'box' not in g:
+        ps=list(g['changed'] or g['same']);frame=S['lesson']['steps'][first]['frames'][0]
+        if ps and frame.get('selected_faces'):ps.append(Vector(engine.selected_centroid(frame)))
+        g['box']=[Vector(c) for c in itertools.product(*((min(p[i] for p in ps),max(p[i] for p in ps)) for i in range(3)))] if ps else []
+    return g['box']
+
+
+def _hand_lit():
+    """The place to look is on the model: the teacher's hand and its label stay bright too."""
+    return _dim_on() and not _focus_ui()
 
 
 def _draw_spotlight():
@@ -3125,7 +3154,7 @@ def _draw_spotlight():
     if S.get('overview_active') or not _spotlight_on() or bpy.context.region.type!='WINDOW':return
     region=bpy.context.region
     hole=None if _focus_ui() else _model_hole(region)
-    if _dim_on():_dim_except(region.width,region.height,hole)
+    if _dim_on():_dim_except(region.width,region.height,hole,soft=70*_k())
     elif hole:_ring(*hole,_dpi())        # operating: no darkening, the part to work on stays framed
 
 

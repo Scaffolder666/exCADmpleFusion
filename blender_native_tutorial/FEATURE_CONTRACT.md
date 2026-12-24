@@ -1969,3 +1969,21 @@ Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=t
 Desktop checks performed / remaining: first 5 steps of the recorded Radial lesson under xvfb in Blender 5.3, screenshots of the teacher's and the learner's turn. A full walkthrough of a recorded lesson was not rerun for this change.
 
 Known limitations or unintended effects: for modifier steps the cursor still goes only as far as the viewport's edge nearest the Properties editor, or stays near the part when no such editor is open; it does not reach the real button. A long value list can still be on an earlier value when the learner's turn begins; the full line then appears.
+
+## Change report: What is being changed stays lit, and the current step is solid purple (2026-12-24)
+
+Request (user): from before/after pictures of the player, approved "轮到你时，要改的零件保持亮" and "做到哪一步，用实心紫色标出来" ("其他都很好"). The third picture, keys drawn as keycaps, was not approved as drawn and is not built.
+
+Target feature IDs: F12, F13 (learner-turn spotlight and the panel's step list), draw-only.
+
+Protected neighboring features: the darkening still lifts when the learner starts operating; when the place to look is a real Blender control only that control is lit; cards, checks, holds and spoken text unchanged; nothing of the learner's is written (F17).
+
+Files changed and why: `runtime/blender_adapter.py`: `_model_hole` also covers sizing, moving, turning and adding (`_change_box`: from the start to the goal), `_dim_except` can fade out softly, the teacher's hand and label are drawn above the darkening when the place to look is on the model (`_hand_lit`). `runtime/viewport_hud.py`: `NOW`, the current small step is a solid bar with white text. `puree_ui/test_adaptive_turns.py`: two regressions.
+
+Behavior changes approved by user: as in the request.
+
+Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py`: 372 passed, 9 skipped.
+
+Desktop checks performed / remaining: first 5 steps of the recorded Radial lesson under xvfb in Blender 5.3, screenshots of learner and teacher turns. No full walkthrough was run.
+
+Known limitations or unintended effects: a part whose goal fills the view leaves little of the view dark. The Phone Stand walkthrough stops at step 4 ("action hold did not tick move_y") with this change's predecessor and with the code before it; not caused by these changes, not yet explained.

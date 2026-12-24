@@ -22,6 +22,7 @@ CHAPTER_COLORS = ((.56, .36, .71, 1.), (.27, .62, .57, 1.), (.88, .50, .47, 1.),
 PANEL_BG = (.965, .970, .976, 1.)
 INK = (.13, .16, .20, 1.)
 MUTED = (.45, .49, .55, 1.)
+NOW = (.44, .28, .80, 1.)      # the step being done: the same purple as the teacher's cursor (user decision 2026-12-24)
 
 
 def chapter_color(i):
@@ -355,10 +356,10 @@ class PlayerHUD:
                 continue
             if role=='substep':
                 state=item.get('value')
-                if selected:card(a,b,c,d,6,tint(color,.16),color,1.5)
+                if selected:card(a,b,c,d,6,NOW,NOW,1.5)
                 mark={'done':'✓','earlier':'✓','now':'▸','next':'·'}.get(state,'')
-                ink=MUTED if state in ('more','done','earlier') else tint(color,.85) if selected else INK
-                if mark:font(a+6,b+5,mark,11,tint(color,.8))
+                ink=(1,1,1,1) if selected else MUTED if state in ('more','done','earlier') else INK
+                if mark:font(a+6,b+5,mark,11,ink if selected else tint(color,.8))
                 font(a+20,b+5,fit(label,11,c-26),11,ink)
                 continue
             if role=='reason_card':
