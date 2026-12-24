@@ -1179,31 +1179,36 @@ function formatElapsed(start){const seconds=Math.floor((Date.now()-start)/1000);
 // on it with automatic scripts off and returns a viewer package; nothing is
 // stored there (2026-12-18).
 $('studioBlend').onchange=async e=>{
-  const f=e.target.files[0];e.target.value='';if(!f)return;
+  const input=e.target,f=input.files[0];input.value='';if(!f)return;
   const status=$('studioStatus'),start=Date.now();
   if(!REPLAY_URL){status.textContent='No Blender service is configured for this site.';return}
   const limit=30*1024*1024,tooBig='This .blend is larger than 30 MB even compressed. Save a copy with only the model, or use the local command (What a .blend can show).';
-  // An uncompressed .blend (it starts with BLENDER) is gzipped here first; Blender opens gzipped .blend files as they are.
-  let body=f;
-  if(f.size>8*1024*1024&&typeof CompressionStream==='function'&&new TextDecoder().decode(await f.slice(0,7).arrayBuffer())==='BLENDER'){
-    status.textContent=`Compressing ${f.name}…`;
-    body=await new Response(f.stream().pipeThrough(new CompressionStream('gzip'))).blob();
-  }
-  if(body.size>limit){status.textContent=tooBig;return}
-  const tick=setInterval(()=>status.textContent=`Blender is reading ${f.name}… ${formatElapsed(start)}`,1000);
-  status.textContent=`Uploading ${f.name} to Blender…`;
+  const controller=new AbortController();let tick=null,deadline=null;
+  input.disabled=true;
   try{
-    const r=await fetch(REPLAY_URL.replace(/\/$/,'')+'/blend?name='+encodeURIComponent(f.name),{method:'POST',headers:{'Content-Type':'application/octet-stream'},body});
-    // An older service answers 404 before reading the upload, which its front end turns into a bare 502.
+    let body=f;
+    if(f.size>8*1024*1024&&typeof CompressionStream==='function'&&new TextDecoder().decode(await f.slice(0,7).arrayBuffer())==='BLENDER'){
+      status.textContent=`Compressing ${f.name}…`;
+      body=await new Response(f.stream().pipeThrough(new CompressionStream('gzip'))).blob();
+    }
+    if(body.size>limit){status.textContent=tooBig;return}
+    const waiting=()=>status.textContent=`Waiting for Blender to read the model and build/check its lesson · ${formatElapsed(start)}`;
+    waiting();tick=setInterval(waiting,1000);
+    // This stops the browser waiting. The service may still be processing the request.
+    deadline=setTimeout(()=>controller.abort(),15*60*1000);
+    const r=await fetch(REPLAY_URL.replace(/\/$/,'')+'/blend?name='+encodeURIComponent(f.name),{
+      method:'POST',headers:{'Content-Type':'application/octet-stream'},body,signal:controller.signal});
     const out=await r.json().catch(()=>null);
-    if(r.status===404||!out)throw new Error('The Blender service does not accept .blend files yet (it needs the 2026-12-18 update). Meanwhile use the local command (What a .blend can show).');
-    if(!r.ok)throw new Error(out.error||('Blender service error '+r.status));
+    if(!r.ok)throw new Error(out?.error||('Blender service returned HTTP '+r.status+'.'));
+    if(!out)throw new Error('Blender service returned an unreadable response.');
     loadViewerPackage(out);
     const p=out.provenance||{},le=out.models?.[0]?.blender_lesson_error;
     status.textContent=p.recorded_steps?`${f.name}: ${p.objects} mesh objects, ${p.recorded_steps} recorded modeling steps, ${p.modifier_stages} modifier steps · read in ${formatElapsed(start)}.`:`${f.name}: ${p.objects} mesh objects, ${p.modifier_stages} modifier steps · read in ${formatElapsed(start)}. Earlier hand modeling is not stored in a .blend file unless it was recorded with the exCAMple Recorder.`;
     if(le)status.textContent+=' The Blender lesson could not be written: '+le;
-  }catch(err){status.textContent=err.message}
-  finally{clearInterval(tick)}
+  }catch(err){
+    status.textContent=controller.signal.aborted?'Stopped waiting for Blender after 15 minutes. The service may still be processing. Your current draft was kept.':
+      'Blender import failed: '+(err.message||'connection interrupted')+'. Your current draft was kept.';
+  }finally{clearInterval(tick);clearTimeout(deadline);input.disabled=false}
 };
 $('studioPackage').onchange=async e=>{
   try{const f=e.target.files[0];if(f){const data=JSON.parse(await f.text());if(data.format==='excadmple-extract')historyAsNote(data,data.source?.file||f.name);else loadViewerPackage(data)}}
