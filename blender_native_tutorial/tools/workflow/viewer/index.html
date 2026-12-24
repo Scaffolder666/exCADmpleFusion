@@ -247,6 +247,13 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
 .gn.drop-on rect,.gn.drop-on path{fill:#ede9fe;stroke:#7c3aed;stroke-width:3.5}
 .graph-note-control{display:grid;grid-template-columns:1fr auto auto;width:100%;gap:4px;margin-top:5px}
 .graph-note-control textarea{grid-column:1/-1;width:100%;font:inherit;resize:vertical;border:1px solid var(--line);border-radius:5px;padding:4px}
+
+#tree.graph .teaching-palette{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;align-items:stretch}
+#tree.graph .teaching-palette .graph-note-chip{width:100%;min-width:0;min-height:52px;padding:4px 2px;overflow-wrap:anywhere}
+#tree.graph .graph-note-chip>svg{width:22px;height:22px;max-height:22px;flex:0 0 22px}
+#tree.graph .graph-teaching small{display:flex;align-items:center;justify-content:space-between}
+#tree.graph .graph-teaching small button{padding:1px 6px;font-size:12px}
+#tree.graph .graph-note-control svg{width:16px;height:16px}
 </style>
 
 <div class="app">
@@ -1895,7 +1902,7 @@ function wireTeachingGraph(box,G){
     const body=prompt('Teaching note');if(!body?.trim())return;
     const n={kind:'custom-'+Date.now(),label:'Custom note',body:body.trim()};
     authorSide().custom.push(n);teachingAdd(target,n)
-  };chips.append(add);bar.append(chips);
+  };label.append(add);bar.append(chips);
   const items=graphNotes(target);
   if(items.length){const list=document.createElement('div');list.className='graph-chips';
     items.forEach((n,j)=>{const row=document.createElement('div');row.className='graph-note-control';
