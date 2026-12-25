@@ -9,11 +9,11 @@ function fixture(){
     operations:Array.from({length:20},(_,i)=>({id:String(i),args:{recorded:{}}})),
     frames:Object.fromEntries(Array.from({length:20},(_,i)=>[i,{v:[0]}]))};
   let visuals=0,thumbs=0;
-  const deps={M,cur:4,editing:false,verbose:false,img:true,detail:false,
+  const deps={stepLabel:(s,i)=>'1.1.'+(i-s.start+1),M,cur:4,editing:false,verbose:false,img:true,detail:false,
     text:()=>({_e:{},title:'Scale'}),taskDo:()=>'',sameTaskLabel:()=>false,
     esc:String,stepKeys:()=>[],cmdOf:()=>({}),stepVisual:()=>{visuals++;return 'visual'},
     beforeThumb:()=>{thumbs++;return 'before'},stepThumb:()=>{thumbs++;return 'after'}};
-  const make=new Function('d',`const {M,cur,editing,verbose,img,detail,text,taskDo,sameTaskLabel,esc,stepKeys,cmdOf,stepVisual,beforeThumb,stepThumb}=d;${step}\n${strip}\nreturn {stepBlock,sectionStrip}`);
+  const make=new Function('d',`const {M,cur,editing,verbose,img,detail,text,taskDo,sameTaskLabel,esc,stepKeys,cmdOf,stepVisual,beforeThumb,stepThumb,stepLabel}=d;${step}\n${strip}\nreturn {stepBlock,sectionStrip}`);
   return {ui:make(deps),counts:()=>({visuals,thumbs})};
 }
 test('recorded step visuals are inline on the active step',()=>{

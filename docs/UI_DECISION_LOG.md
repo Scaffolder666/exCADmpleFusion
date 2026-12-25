@@ -201,3 +201,7 @@ Show supplementary teaching information only when it adds a distinct, supported 
 ## 2026-12-25 — Place explanations where they help
 
 The step list already shows the operation sequence. Generated section-level Essential operations summaries are therefore omitted in reading view and export. Specific generated tips and checks appear beside their evidence step. Section goals and author-written notes remain at the section level. The original suggestions remain available in editing.
+
+## 2026-12-25 — Step numbers and teaching markers
+
+The map expands the active section into numbered steps such as 1.1.1 and 1.1.2. Notes uses the same numbers and one action sentence in the concise view. Teaching squares use the same note placement as Notes, so a square on a step opens its specific explanation. Detailed view retains command and selection guidance. This makes emphasis visible at the step where it helps the reader.

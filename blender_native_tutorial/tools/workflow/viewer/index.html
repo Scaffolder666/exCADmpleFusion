@@ -411,8 +411,9 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
 #notes .strip figure{flex-basis:100px}
 #notes .strip img{width:100px}
 /* Recorded lessons keep the outline readable. Full imagery loads on disclosure. */
-#notes .steps .compact-step{gap:8px;grid-template-columns:24px minmax(0,1fr);padding:0;margin:0 0 5px}
-#notes .compact-step .num{width:24px;height:24px;font-size:11px}
+#notes .steps .compact-step{gap:8px;grid-template-columns:44px minmax(0,1fr);padding:0;margin:0 0 5px}
+#notes .steps:has(.compact-step)::before{left:20px}
+#notes .compact-step .num{width:auto;min-width:40px;height:24px;padding:0 4px;font-size:10px;border-radius:12px}
 #notes .compact-step .sbody{padding:6px 9px;border-radius:6px;background:transparent;min-width:0}
 #notes .compact-step.on .sbody{background:var(--bluebg,#e8efff)}
 #notes .compact-step .stt,#notes .compact-step .stask,#notes .compact-step .sth{margin:0;line-height:1.35}
@@ -1262,25 +1263,25 @@ function wrapText(t,w,n){const out=[];let line='';for(const word of String(t).sp
   return out.map(l=>l.length>w?l.slice(0,w-1)+'…':l)}
 // Chapter and section nodes share one graph. Dashed links are recorded dependencies.
 function layoutChapterTree(root){
-  const chapters=root.kids,W=chapters.length*242+20,nodes=[root],edges=[],arcs=[],arcTitles=[],suggestedArcs=[];
+  const chapters=root.kids,W=chapters.length*312+20,nodes=[root],edges=[],arcs=[],arcTitles=[],suggestedArcs=[];
   root.w=200;root.h=64;root.x=W/2;root.y=0;
   const pairs=chapters.flatMap((c,k)=>(c.needs||[]).map(j=>[j,k]));
   const y=110+Math.min(pairs.length,12)*8;let H=y+90;
   chapters.forEach((c,k)=>{
-    const x=121+k*242;c.x=x;c.y=y;c.w=208;c.h=90;nodes.push(c);
+    const x=156+k*312;c.x=x;c.y=y;c.w=280;c.h=90;nodes.push(c);
     edges.push([root,c,'M'+root.x+' 64V78H'+x+'V'+y]);
-    let yy=y+c.h+36;const spine=x-114;
+    let yy=y+c.h+36;const spine=x-150;
     c.kids.forEach(sec=>{
-      sec.x=x;sec.y=yy;sec.w=208;sec.h=90;nodes.push(sec);
-      edges.push([c,sec,'M'+(x-104)+' '+(y+45)+'H'+spine+'V'+(yy+45)+'H'+(x-104)]);
+      sec.x=x;sec.y=yy;sec.w=280;sec.h=90;nodes.push(sec);
+      edges.push([c,sec,'M'+(x-140)+' '+(y+45)+'H'+spine+'V'+(yy+45)+'H'+(x-140)]);
       yy+=106;
       if(sec.kids?.length){
         const sy=yy;
         sec.kids.forEach((step,j)=>{
-          step.x=x+(j%2?50:-50);step.y=sy+Math.floor(j/2)*68;step.w=94;step.h=60;nodes.push(step);
+          step.x=x+(j%2?69:-69);step.y=sy+Math.floor(j/2)*84;step.w=132;step.h=76;nodes.push(step);
           edges.push([sec,step,'M'+x+' '+(sec.y+90)+'V'+(sy-5)+'H'+step.x+'V'+step.y]);
         });
-        yy+=Math.ceil(sec.kids.length/2)*68+12;
+        yy+=Math.ceil(sec.kids.length/2)*84+12;
       }
     });
     H=Math.max(H,yy);
@@ -1341,7 +1342,11 @@ function layoutGraph(root,panel=300){if(recordedStudio(M)&&root.kids[0]?.type===
     y+=GY+Math.max(...r.map(tall))});
   return {nodes,edges,W:best.W,H:y-GY,wide:true}}
 function hex(w,h){const c=h/2;return `M${-w/2+c*.55} ${-h/2}H${w/2-c*.55}L${w/2} 0L${w/2-c*.55} ${h/2}H${-w/2+c*.55}L${-w/2} 0Z`}
-function renderGraph(){const box=$('tree');box.classList.remove('compact-tree','teaching-enabled');const bw=box.clientWidth||300,bh=Math.max(180,(box.clientHeight||300)-(M.blender_lesson?110:0)),G=layoutGraph(graphModel(),bw-24);
+function renderGraph(){
+  if(treeModel!==M.id){treeModel=M.id;treePicked.clear();treeExpanded.clear();treeUndo=[];treeActiveSection=null}
+  const activeStart=sections()[secSel]?.start;
+  if(activeStart!==treeActiveSection){treeActiveSection=activeStart;if(activeStart!=null)treeExpanded.add(activeStart)}
+  const box=$('tree');box.classList.remove('compact-tree','teaching-enabled');const bw=box.clientWidth||300,bh=Math.max(180,(box.clientHeight||300)-(M.blender_lesson?110:0)),G=layoutGraph(graphModel(),bw-24);
   const fitv=()=>{const k=Math.min(1,(bw-24)/(G.W+28),G.wide?1:(bh-24)/G.H);return {k,x:(bw-G.W*k)/2+(G.wide?7*k:0),y:12}};
   const on=G.nodes.find(n=>n.stepIndex===cur)||G.nodes.filter(n=>n.gs.includes(secSel)).pop();
   if((!gview||gview.id!==M.id)&&M.blender_lesson&&on){
@@ -1359,10 +1364,10 @@ function renderGraph(){const box=$('tree');box.classList.remove('compact-tree','
     };
     G.nodes[0].kids.forEach(ch=>{
       const bottom=Math.max(ch.y+ch.h,...ch.kids.flatMap(sec=>[sec.y+sec.h,...(sec.kids||[]).map(n=>n.y+n.h)]));
-      e+=frame(ch,ch.x-116,ch.y-14,232,bottom-ch.y+26,'chapter-frame');
+      e+=frame(ch,ch.x-150,ch.y-14,300,bottom-ch.y+26,'chapter-frame');
       ch.kids.filter(sec=>sec.kids?.length).forEach(sec=>{
         const bottom=Math.max(sec.y+sec.h,...sec.kids.map(n=>n.y+n.h));
-        e+=frame(sec,sec.x-108,sec.y-10,216,bottom-sec.y+18,'section-frame')
+        e+=frame(sec,sec.x-144,sec.y-10,288,bottom-sec.y+18,'section-frame')
       })
     })
   }
@@ -1371,7 +1376,7 @@ function renderGraph(){const box=$('tree');box.classList.remove('compact-tree','
   G.edges.forEach(([a,b,bus])=>{const y1=a.y+a.h,y2=b.y,m=(y1+y2)/2;e+=`<path d="${bus||`M${a.x} ${y1}C${a.x} ${m},${b.x} ${m},${b.x} ${y2}`}" fill="none" stroke="#9aa0b2" stroke-width="1.2"/>`});
   G.nodes.forEach((d,i)=>{const sel=d===on,cy=d.y+d.h/2-(recordedStudio(M)&&d.type!=='root'?10:0),stroke=sel?'var(--blue)':'#8b90a3',sw=sel?3:1.2;
     let body='';
-    const badge=d.num&&d.stepIndex==null?`<g transform="translate(${d.x-d.w/2+(d.type==='op'?14:4)} ${d.y-9})"><rect width="${d.num.length*7+12}" height="18" rx="9" fill="${sel?'var(--blue)':'#5b6070'}"/><text x="${(d.num.length*7+12)/2}" y="13" text-anchor="middle" font-size="11.5" font-weight="700" fill="#fff">${esc(d.num)}</text></g>`:'';
+    const badge=d.num?`<g transform="translate(${d.x-d.w/2+(d.type==='op'?14:4)} ${d.y-9})"><rect width="${d.num.length*7+12}" height="18" rx="9" fill="${sel?'var(--blue)':'#5b6070'}"/><text x="${(d.num.length*7+12)/2}" y="13" text-anchor="middle" font-size="11.5" font-weight="700" fill="#fff">${esc(d.num)}</text></g>`:'';
     if(d.type==='op')body=`<path d="${hex(d.w,d.h)}" transform="translate(${d.x} ${cy})" fill="${OPC[d.label]||'#eceef3'}" stroke="${stroke}" stroke-width="${sw}"/>
       <text x="${d.x}" y="${cy-3}" text-anchor="middle" font-size="15" font-weight="700" fill="#1d1f27">${esc(d.label)}</text>
       <text x="${d.x}" y="${cy+14}" text-anchor="middle" font-size="11" fill="#5b6070">${esc(d.sub||'')}</text>`;
@@ -1379,14 +1384,14 @@ function renderGraph(){const box=$('tree');box.classList.remove('compact-tree','
       src=im?(M.native?'':d.type==='asm'?chapterThumb(+d.num-1,192,144):M.content.assemblies&&d.gs.length===1&&d.type==='part'?rangeThumb(sections()[d.gs[0]].start,sections()[d.gs[0]].end,192,144):M.provenance?.history_limit&&d.type==='part'?partThumb(d.end):stepThumb(d.end)):'';
       body=`<rect x="${d.x-d.w/2}" y="${d.y}" width="${d.w}" height="${d.h}" rx="${d.type==='root'?14:8}" fill="${d.type==='root'?'#f3f0ff':sel?'#eaf1ff':d.type==='asm'?'#f6f7fa':d.stepIndex!=null?'#e6f2ff':'#fff'}" stroke="${stroke}" stroke-width="${sw}"/>`+
         (im?`<image ${M.native?`data-nt="${d.end},${d.end},112,84"`:`href="${src}"`} x="${d.x-d.w/2+6}" y="${d.y+(d.h-44)/2-(recordedStudio(M)&&d.type!=='root'?10:0)}" width="58" height="44" preserveAspectRatio="xMidYMid meet"/>`:'')+
-        (()=>{const fs=d.type==='root'?16:13.5,room=d.x+d.w/2-tx-8,L=wrapText(d.label,Math.max(6,Math.floor(room/(fs*.56))),2),S=(d.sub||'').length>Math.floor(room/6)?(d.sub||'').slice(0,Math.floor(room/6)-1)+'…':(d.sub||''),y0=cy-(L.length-1)*8-3+(d.sub?0:8);
+        (()=>{const fs=d.type==='root'?16:13.5,room=d.x+d.w/2-tx-8,L=wrapText(d.label,Math.max(6,Math.floor(room/(fs*.56))),2),S=(d.sub||'').length>Math.floor(room/6)?(d.sub||'').slice(0,Math.floor(room/6)-1)+'…':(d.sub||''),y0=d.stepIndex!=null?d.y+33:cy-(L.length-1)*8-3+(d.sub?0:8);
           const N='';
           return L.map((l,k)=>`<text x="${tx}" y="${y0+k*16}" font-size="${fs}" font-weight="700" fill="#1d1f27">${esc(l)}</text>`).join('')+`<text x="${tx}" y="${y0+(L.length-1)*16+17}" font-size="11" fill="#5b6070">${esc(S)}</text>`+N})()}
     if(recordedStudio(M)&&d.type==='part'&&d.gs.length===1){
       const sec=sections()[d.gs[0]],x=d.x+d.w/2-24,y=d.y+5;
       body+=`<g class="tree-expand" data-tree-expand="${sec.start}" role="button" aria-label="Toggle steps"><rect x="${x}" y="${y}" width="19" height="19" rx="4" fill="#e5eaf4" stroke="#a4afc3"/><text x="${x+9.5}" y="${y+14}" text-anchor="middle" font-size="15" fill="#344563">${treeExpanded.has(sec.start)?'−':'+'}</text></g>`;
     }
-    n+=`<g class="gn"  data-i="${i}" role="button" aria-label="${esc((d.num?(d.type==='asm'?'Chapter ':'Section ')+d.num+': ':'')+d.label+(d.sub?', '+d.sub:''))}"><title>${esc((d.num?d.num+' ':'')+d.label)}</title>${body}${badge}</g>`});
+    n+=`<g class="gn"  data-i="${i}" role="button" aria-label="${esc((d.num?(d.stepIndex!=null?'Step ':d.type==='asm'?'Chapter ':'Section ')+d.num+': ':'')+d.label+(d.sub?', '+d.sub:''))}"><title>${esc((d.num?d.num+' ':'')+d.label)}</title>${body}${badge}</g>`});
   box.innerHTML=`<svg role="img" aria-label="How the model is built"><defs><marker id="needA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#d9822b"/></marker></defs><g id="gv" transform="translate(${gview.x} ${gview.y}) scale(${gview.k})">${e}${n}</g></svg>
     <div class="gctl"><button data-z="out" aria-label="Zoom out">−</button><button data-z="in" aria-label="Zoom in">+</button><button data-z="fit" aria-label="Show all" title="Show all">⤢</button></div>`;
   if(M.native)fillNatThumbs(box);
@@ -1416,7 +1421,8 @@ function renderGraph(){const box=$('tree');box.classList.remove('compact-tree','
     secSel=node.gs[0];seek(T[node.stepIndex??sections()[secSel].start].start+.01,true);
     graphTeachingTarget=graphTarget(node);renderHier();renderNotes();revealNoteStep(cur,node.stepIndex==null)};
   box.onkeydown=null;wireTeachingGraph(box,G);wireTreeTiles(box,G);wireTreeSelection(box,G,svg)}
-function secLabel(s){const n=sections().filter(x=>x.ch===s.ch).length;return n>1?`Section ${s.ch+1}.${s.j}`:`Section ${s.ch+1}`}
+function secLabel(s){return `Section ${s.ch+1}.${s.j}`}
+function stepLabel(s,i){return `${s.ch+1}.${s.j}.${i-s.start+1}`}
 function renderChain(){const s=sections()[secSel];if(!s||!$('chain'))return;
   if(M.native){let h=`<div class="ck head"><img alt="" data-nt="${s.start},${s.end},92,68"><span>${esc(secLabel(s))}</span></div>`;
     for(let i=s.start;i<=s.end;i++)h+=`<div class="ck" data-i="${i}" title="${esc(text(M.operations[i]).title||'')}"><img alt="" data-nt="${i},${i},92,68"><span>Step${i-s.start+1}</span></div>`;
@@ -1448,7 +1454,7 @@ function sameTaskLabel(title,task){
 const recordedStudio=m=>!!(m?.blender_lesson||m?.provenance?.history_limit);
 const compactStudio=()=>recordedStudio(M);
 function stepBlock(i,s,printable){const o=M.operations[i],t=text(o),e=t._e,ed=editing?'true':'false',task=taskDo(o,t);
-  let h=`<li class="stb ${compactStudio()&&!printable?'compact-step':''} ${i===cur?'on':''}" data-i="${i}"><button class="num" data-seek="${i}" aria-label="Play step ${i-s.start+1}">${i-s.start+1}</button><div class="sbody">${!editing&&task&&sameTaskLabel(t.title,task)?'':`<p class="stt" contenteditable="${ed}" data-f="title" data-id="${o.id}">${esc(t.title)}</p>`}${task||editing&&o.args?.recorded?`<p class="stask" contenteditable="${ed}" data-f="do" data-id="${o.id}">${esc(task)}</p>`:''}<p class="sth"${!editing&&((task&&!detail)||(M.provenance?.history_limit&&!detail&&(cmdOf(i).val||cmdOf(i).rows)))?' hidden':''}><span contenteditable="${ed}" data-f="how" data-id="${o.id}">${esc(t.how||'')}</span>${(e.title||e.how||e.do)?'<span class="edited">edited</span>':''}</p>`;
+  let h=`<li class="stb ${compactStudio()&&!printable?'compact-step':''} ${i===cur?'on':''}" data-i="${i}"><button class="num" data-seek="${i}" aria-label="Play step ${stepLabel(s,i)}">${stepLabel(s,i)}</button><div class="sbody">${!editing&&!detail?`<p class="stt">${esc(task||t.title||t.how||'')}</p>`:`${!editing&&task&&sameTaskLabel(t.title,task)?'':`<p class="stt" contenteditable="${ed}" data-f="title" data-id="${o.id}">${esc(t.title)}</p>`}${task||editing&&o.args?.recorded?`<p class="stask" contenteditable="${ed}" data-f="do" data-id="${o.id}">${esc(task)}</p>`:''}`}<p class="sth"${!editing&&((task&&!detail)||(M.provenance?.history_limit&&!detail&&(cmdOf(i).val||cmdOf(i).rows)))?' hidden':''}><span contenteditable="${ed}" data-f="how" data-id="${o.id}">${esc(t.how||'')}</span>${(e.title||e.how||e.do)?'<span class="edited">edited</span>':''}</p>`;
   if(M.provenance?.history_limit){
     if(e.why)h+=`<p class="swhy"><span contenteditable="${ed}" data-f="why" data-id="${o.id}">${esc(t.why||'')}</span></p>`;
 }
@@ -1468,7 +1474,7 @@ function stepVisual(i,s,printable){const o=M.operations[i],t=text(o);let h='';
       <div class="hc"><img alt="" src="${stepThumb(i)}"><b>Graphic Hints</b>: ${sel?'The red faces are the ones this step selects and changes.':'The image shows the part right after this step.'} In the video, the blue outline is the finished part, so you can see what is still missing.</div>`;
     const det=compactStudio()||M.provenance?.history_limit&&(o.args?.recorded||o.args?.modifier);
     if(printable)h+=`<div class="vis one"><img class="main" alt="Result of step ${i-s.start+1}" src="${stepThumb(i,true)}"></div>`;
-    else if(det)h+=`<div class="vis ba"><div class="barow">${M.provenance?.history_limit?recordedStepVisuals(i,s):`<figure><img class="main" alt="Before step ${i-s.start+1}" src="${beforeThumb(i)}"><figcaption>Before</figcaption></figure><figure><img class="main" alt="After step ${i-s.start+1}" src="${stepThumb(i,true)}"><figcaption>After</figcaption></figure>`}</div><div class="hints">${compactStudio()?elemTile(o)+cmdTile(i):detailTiles(i)}</div></div>`;
+    else if(det)h+=`<div class="vis ba"><div class="barow">${M.provenance?.history_limit?recordedStepVisuals(i,s):`<figure><img class="main" alt="Before step ${i-s.start+1}" src="${beforeThumb(i)}"><figcaption>Before</figcaption></figure><figure><img class="main" alt="After step ${i-s.start+1}" src="${stepThumb(i,true)}"><figcaption>After</figcaption></figure>`}</div>${detail||editing?`<div class="hints">${compactStudio()?elemTile(o)+cmdTile(i):detailTiles(i)}</div>`:''}</div>`;
     else h+=`<div class="vis${det?' det':''}"><img class="main gif" alt="Step ${i-s.start+1} as it happens" data-gif="${i}" src="${stepThumb(i,true)}"><div class="hints">${det?detailTiles(i):verbose||compactStudio()?hints:`<button class="showh" data-h="${i}">Show hints</button><div class="hwrap" hidden>${hints}</div>`}</div></div>`}
   return h}
 // Each section shows its own recorded operations in order. Never synthesize
@@ -2376,18 +2382,24 @@ function teachingItems(key){return authorSide().notes[key]||[]}
 function teachingLine(n,key,j){
   return '<p class="teaching-note '+(n.level==='high'?'strong':'')+'" data-teaching-key="'+esc(key)+'" data-teaching-index="'+j+'"><b>'+esc(n.label)+'</b> · '+esc(n.body)+'</p>'
 }
+function showTeaching(n,key){
+  if(editing||n.authored)return true;
+  if(n.level==='hidden'||n.origin==='recording'||n.module==='operations')return false;
+  if(!detail&&(n.module==='checkRecovery'||n.kind==='check'))return false;
+  return true
+}
 function teachingPreview(key){
   const s=!editing?sections().find(s=>targetSection(s)===key):null;
   return teachingItems(key).map((n,j)=>{
-    if(!editing&&s&&TeachingSuggestions.placement(n,s.start,s.end)!=='section')return '';
-    if((n.origin==='recording'&&!n.authored&&!editing)||(n.module==='checkRecovery'&&!detail&&!editing)||(!editing&&!n.authored&&!n.module&&['tool','reason'].includes(n.kind))||(n.level==='hidden'&&graphTeachingTarget!==key))return '';
+    if(s&&TeachingSuggestions.placement(n,s.start,s.end)!=='section')return '';
+    if(!showTeaching(n,key))return '';
     return teachingLine(n,key,j)
   }).join('')
 }
 function sectionStepTeaching(i,s){
   if(editing)return '';
   const key=targetSection(s);
-  return teachingItems(key).map((n,j)=>n.level!=='hidden'&&(detail||n.authored||(n.module!=='checkRecovery'&&n.kind!=='check'))&&TeachingSuggestions.placement(n,s.start,s.end)===i?teachingLine(n,key,j):'').join('')
+  return teachingItems(key).map((n,j)=>showTeaching(n,key)&&TeachingSuggestions.placement(n,s.start,s.end)===i?teachingLine(n,key,j):'').join('')
 }
 function addAuthoredTemplate(key,template){
   const body=prompt(template.label+' for this '+(key.startsWith('step:')?'step':'section'), '');
@@ -2426,11 +2438,11 @@ graphModel=function(){
   const root=originalGraphModel();if(!recordedStudio(M))return root;
   const secs=sections();
   root.kids.filter(n=>n.type==='asm').forEach(ch=>{
-    ch.kids=ch.gs.map(g=>{const sec=secs[g];return {type:'part',label:sec.title,
+    ch.kids=(ch.gs.includes(secSel)?ch.gs:[]).map(g=>{const sec=secs[g];return {type:'part',label:sec.title,
       num:secLabel(sec).replace('Section ',''),sub:'',gs:[g],end:sec.end,
       kids:treeExpanded.has(sec.start)?Array.from({length:sec.end-sec.start+1},(_,j)=>{
-        const i=sec.start+j;return {type:'step',label:'Step '+(j+1)+(text(M.operations[i]).title?' · '+text(M.operations[i]).title:''),
-          num:String(j+1),gs:[g],stepIndex:i,end:i,kids:[]}
+        const i=sec.start+j;return {type:'step',label:text(M.operations[i]).title||'Step '+(j+1),
+          num:stepLabel(sec,i),gs:[g],stepIndex:i,end:i,kids:[]}
       }):[]}});
   });
   return root
@@ -2442,6 +2454,24 @@ function graphTarget(d){
   return targetSection(sections()[d.gs[0]])
 }
 function graphNotes(key){return teachingItems(key)}
+// The same placement rules drive the map squares and the matching Notes lines.
+function mapTeachingEntries(d){
+  const key=graphTarget(d);if(!key)return [];
+  const entries=teachingItems(key).map((n,j)=>({n,key,j}));
+  const s=d.gs.length===1?sections()[d.gs[0]]:null;
+  if(d.stepIndex!=null&&s){
+    const sk=targetSection(s);
+    teachingItems(sk).forEach((n,j)=>{
+      if(TeachingSuggestions.placement(n,s.start,s.end)===d.stepIndex)
+        entries.push({n,key:sk,j})
+    })
+  }
+  return entries.filter(({n,key:k})=>{
+    if(!showTeaching(n,k))return false;
+    if(!editing&&d.stepIndex==null&&s&&TeachingSuggestions.placement(n,s.start,s.end)!=='section')return false;
+    return true
+  })
+}
 function graphPreview(key){return teachingPreview(key)}
 function wireTeachingGraph(box,G){
   if(!recordedStudio(M))return;
@@ -2451,15 +2481,15 @@ function wireTeachingGraph(box,G){
   const close=()=>{menu.hidden=true;menu.innerHTML=''};
   box.querySelectorAll('.gn').forEach(el=>{
     const d=G.nodes[+el.dataset.i],key=graphTarget(d);if(!key)return;
-    const items=graphNotes(key);
+    const items=mapTeachingEntries(d);
     let slot=0;
-    items.forEach((item,j)=>{
-      if(item.level==='hidden'||(item.origin==='recording'&&!item.authored&&!editing))return;
-      const g=document.createElementNS(ns,'g'),x=d.x-d.w/2+8+slot*19;
-      if(x+17>d.x+d.w/2-25)return;
-      slot++;g.setAttribute('transform','translate('+x+' '+(d.y+d.h-21)+')');
-      g.setAttribute('data-teach-index',j);g.setAttribute('class','attached-tile');
-      g.innerHTML='<title>'+esc(item.label)+'</title><rect width="16" height="16" rx="3" fill="'+(item.level==='high'?'#6d28d9':(tileColors[item.kind]||'#ede9fe'))+'" stroke="#8b5cf6"/>';
+    items.forEach(({n:item,key:noteKey,j})=>{
+      const g=document.createElementNS(ns,'g'),cols=d.stepIndex!=null?5:Math.max(1,Math.floor((d.w-34)/19)),
+        x=d.x-d.w/2+8+(slot%cols)*19,y=d.y+d.h-21-Math.floor(slot/cols)*19;
+      if(d.stepIndex==null&&x+17>d.x+d.w/2-25)return;
+      slot++;g.setAttribute('transform','translate('+x+' '+y+')');
+      g.setAttribute('data-teach-index',j);g.setAttribute('data-teach-key',noteKey);g.setAttribute('class','attached-tile');
+      g.innerHTML='<title>'+esc(item.label+': '+item.body)+'</title><rect width="16" height="16" rx="3" fill="'+(item.level==='high'?'#6d28d9':(tileColors[item.kind]||'#ede9fe'))+'" stroke="#8b5cf6"/>';
       el.append(g);
     });
     const plus=document.createElementNS(ns,'g');
@@ -2510,7 +2540,7 @@ function wireTreeTiles(box,G){
   svg.addEventListener('pointerdown',e=>{
     if(e.button!==0)return;
     const h=hit(e);if(!h)return;
-    const key=graphTarget(h.d),tile=e.target.closest('[data-teach-index]'),idx=tile?+tile.dataset.teachIndex:null;
+    const tile=e.target.closest('[data-teach-index]'),key=tile?.dataset.teachKey||graphTarget(h.d),idx=tile?+tile.dataset.teachIndex:null;
     const note=idx==null?null:graphNotes(key)[idx],step=h.d.stepIndex;
     if(!note)return;
     e.preventDefault();e.stopImmediatePropagation();
@@ -2537,7 +2567,10 @@ function wireTreeTiles(box,G){
     const d=drag,h=hit(e),ok=valid(h);clear();drag=null;
     if(svg.hasPointerCapture(e.pointerId))svg.releasePointerCapture(e.pointerId);
     if(!d.moved){
-      if(d.note){graphTeachingTarget=d.key;renderHier();renderNotes();return}
+      if(d.note){
+        if(d.step!=null){secSel=secOf(d.step);seek(T[d.step].start+.01,true)}
+        graphTeachingTarget=d.key;renderHier();renderNotes();focusTeachingNote(d.key,d.index);return
+      }
       const i=d.step;secSel=secOf(i);seek(T[i].start+.01,true);graphTeachingTarget=targetStep(i);renderHier();renderNotes();return;
     }
     if(!ok)return;
@@ -2705,7 +2738,7 @@ renderNotes=function(){
 };
 
 // Selection and grouping operate directly on the existing Tree SVG.
-let treeExpanded=new Set(),treePicked=new Set(),treeTool='select',treeUndo=[],treeModel='';
+let treeExpanded=new Set(),treePicked=new Set(),treeTool='select',treeUndo=[],treeModel='',treeActiveSection=null;
 document.addEventListener('pointerdown',e=>{const menu=$('treeEditBar');if(menu&&!menu.contains(e.target))menu.hidden=true});
 function treeNodeKey(d){
   if(d.stepIndex!=null)return 'step:'+d.stepIndex;
