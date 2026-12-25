@@ -24,6 +24,19 @@ test('recorded step visuals are inline on the active step',()=>{
   assert.match(f.ui.stepBlock(4,s,true),/visual/);
   assert.equal(f.counts().visuals,2);
 });
+test('recorded steps retain before and after previews when collapsed',()=>{
+  const f=fixture(),s={start:0,end:19};
+  const row=f.ui.stepBlock(5,s,false);
+  assert.match(row,/class="compact-preview" data-seek="5"/);
+  assert.match(row,/data-step-thumb="5" data-side="before">Before/);
+  assert.match(row,/data-step-thumb="5" data-side="after">After/);
+  assert.equal(f.counts().visuals,0);
+  assert.doesNotMatch(f.ui.stepBlock(5,s,true),/compact-preview/);
+});
+test('recorded active step uses only before and after geometry images',()=>{
+  const visual=html.slice(html.indexOf('function stepVisual('),html.indexOf('// A section of several recorded steps'));
+  assert.match(visual,/compactStudio\(\)\?elemTile\(o\)\+cmdTile\(i\):detailTiles\(i\)/);
+});
 test('long sections use a bounded set of overview images',()=>{
   const f=fixture(),out=f.ui.sectionStrip({start:0,end:19});
   assert.match(out,/compact-strip/);

@@ -181,3 +181,7 @@ The CAD caption now keeps its natural height and wraps. The left pane scrolls wh
 ## 2026-12-24 — Linked navigation
 
 Seeking in the CAD pane or selecting a section in the map brings the corresponding chapter and section into view. Notes scroll to the active step when it falls outside the visible area. Chapter selection shows its first section during navigation; chapter overview remains available in editing. Explicit navigation also works while editing. This keeps the three views aligned with the playhead.
+
+## 2026-12-25 — Before and after in recorded Notes
+
+Each recorded step keeps a small Before / After pair visible in the compact list. Selecting a step enlarges the pair and keeps text-based selection and command guidance. Extra close-up and orthographic images are omitted from these step cards. This responds to the author's request to compare changes across steps while keeping the list compact. Preview images load as they approach the visible Notes area. Implemented in viewer/index.html; visual verification pending.

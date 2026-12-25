@@ -418,6 +418,10 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
 #notes .compact-step .stt,#notes .compact-step .stask,#notes .compact-step .sth{margin:0;line-height:1.35}
 #notes .compact-step .stt{font-size:14px}
 #notes .compact-step .stask,#notes .compact-step .sth{font-size:13px}
+#notes .compact-preview{float:right;display:flex;gap:4px;padding:0;margin:0 0 4px 8px;border:0;background:transparent;cursor:pointer}
+#notes .compact-preview span{display:block;width:52px;font-size:10px;text-align:center;color:var(--mute)}
+#notes .compact-preview img{display:block;width:52px;height:39px;object-fit:contain;border:1px solid var(--line);border-radius:4px;background:var(--sub)}
+#notes .compact-step.on .compact-preview{display:none}
 #notes .step-detail{margin-top:5px;font-size:12px;color:var(--mute)}
 #notes .step-detail[hidden]{display:none!important}
 #notes .step-detail summary{cursor:pointer;width:fit-content}
@@ -1436,6 +1440,7 @@ function stepBlock(i,s,printable){const o=M.operations[i],t=text(o),e=t._e,ed=ed
   if(editing&&i>0){const sb=st().units.some(u=>u.start===i),cb=st().chapters.some(c=>c.start===i);
     h+=`<div class="edact"><button data-a="${sb?'unu':'u'}" data-i="${i}">${sb?'Merge into the previous section':'Start a new section here'}</button><button data-a="${cb?'unch':'ch'}" data-i="${i}">${cb?'Merge into the previous chapter':'Start a new chapter here'}</button></div>`}
   if(compactStudio()&&!printable&&img){
+    if(M.frames[o.id]?.v?.length)h=h.replace('<div class="sbody">',`<div class="sbody"><button type="button" class="compact-preview" data-seek="${i}" aria-label="Show step ${i-s.start+1}"><span><img alt="" data-step-thumb="${i}" data-side="before">Before</span><span><img alt="" data-step-thumb="${i}" data-side="after">After</span></button>`);
     h+=`<div class="step-detail" data-step-visual="${i}"${i===cur?"":" hidden"}>${i===cur?stepVisual(i,s,false):""}</div>`;
   }else h+=stepVisual(i,s,printable);
   return h+'</div></li>'}
@@ -1444,9 +1449,9 @@ function stepVisual(i,s,printable){const o=M.operations[i],t=text(o);let h='';
   if(img&&(!M.native||M.frames[o.id]?.t?.length)){const sel=(M.frames[o.id].s||[]).length;
     const hints=`<div class="hc"><img alt="" src="${stepThumb(i)}"><b>Text Hints</b>: ${esc((t.tool||'').toUpperCase())}${t.shortcut?' · '+esc(t.shortcut):''}</div>
       <div class="hc"><img alt="" src="${stepThumb(i)}"><b>Graphic Hints</b>: ${sel?'The red faces are the ones this step selects and changes.':'The image shows the part right after this step.'} In the video, the blue outline is the finished part, so you can see what is still missing.</div>`;
-    const det=M.provenance?.history_limit&&(o.args?.recorded||o.args?.modifier);
+    const det=compactStudio()||M.provenance?.history_limit&&(o.args?.recorded||o.args?.modifier);
     if(printable)h+=`<div class="vis one"><img class="main" alt="Result of step ${i-s.start+1}" src="${stepThumb(i,true)}"></div>`;
-    else if(det)h+=`<div class="vis ba"><div class="barow"><figure><img class="main" alt="Before step ${i-s.start+1}" src="${beforeThumb(i)}"><figcaption>Before</figcaption></figure><figure><img class="main" alt="After step ${i-s.start+1}" src="${stepThumb(i,true)}"><figcaption>After</figcaption></figure></div><div class="hints">${detailTiles(i)}</div></div>`;
+    else if(det)h+=`<div class="vis ba"><div class="barow"><figure><img class="main" alt="Before step ${i-s.start+1}" src="${beforeThumb(i)}"><figcaption>Before</figcaption></figure><figure><img class="main" alt="After step ${i-s.start+1}" src="${stepThumb(i,true)}"><figcaption>After</figcaption></figure></div><div class="hints">${compactStudio()?elemTile(o)+cmdTile(i):detailTiles(i)}</div></div>`;
     else h+=`<div class="vis${det?' det':''}"><img class="main gif" alt="Step ${i-s.start+1} as it happens" data-gif="${i}" src="${stepThumb(i,true)}"><div class="hints">${det?detailTiles(i):verbose||compactStudio()?hints:`<button class="showh" data-h="${i}">Show hints</button><div class="hwrap" hidden>${hints}</div>`}</div></div>`}
   return h}
 // A section of several recorded steps: the whole change at a glance, Before → after each step → After
@@ -1509,7 +1514,20 @@ function renderNotes(){notesLocation='section:'+secSel;if(M?.content?.assemblies
     const nx=secs[secSel+1];if(nx&&!editing)h+=`<button class="nextsec" data-g="${secSel+1}">Next: ${esc(nx.title)} ›</button>`}
   else chs.forEach((c,k)=>{h+=`<div class="chap big">CHAPTER ${k+1}: <span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span></div>`;secs.forEach(s=>{if(s.ch===k)h+=section(s,true)})});
   $('notes').innerHTML=h;wireNotes();if(inter&&img&&!M.native)startGifs();else clearInterval(gifTimer)}
-function wireNotes(){const n=$('notes');
+let noteThumbObserver=null;
+function loadNoteThumbs(n){
+  noteThumbObserver?.disconnect();noteThumbObserver=null;
+  const images=[...n.querySelectorAll('[data-step-thumb]')];
+  const load=el=>{if(el.getAttribute('src'))return;
+    const i=+el.dataset.stepThumb,before=el.dataset.side==='before',key=M.id+'preview'+i+el.dataset.side;
+    el.src=thumbs[key]||(thumbs[key]=M.provenance?.history_limit?wholeThumb(i,128,96,before?beforeMesh(i):undefined):before?beforeThumb(i):stepThumb(i))};
+  if(!('IntersectionObserver' in window)){images.forEach(load);return}
+  noteThumbObserver=new IntersectionObserver(entries=>entries.forEach(e=>{
+    if(e.isIntersecting){load(e.target);noteThumbObserver?.unobserve(e.target)}
+  }),{root:n,rootMargin:'100px'});
+  images.forEach(el=>noteThumbObserver.observe(el));
+}
+function wireNotes(){const n=$('notes');loadNoteThumbs(n);
   n.querySelectorAll('[data-overview-g]').forEach(b=>b.onclick=()=>{
     secSel=+b.dataset.overviewG;seek(T[sections()[secSel].start].start+.01,true);
     renderHier();renderNotes();
