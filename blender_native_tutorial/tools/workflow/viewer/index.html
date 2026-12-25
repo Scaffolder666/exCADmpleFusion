@@ -2387,7 +2387,7 @@ function teachingPreview(key){
 function sectionStepTeaching(i,s){
   if(editing)return '';
   const key=targetSection(s);
-  return teachingItems(key).map((n,j)=>n.level!=='hidden'&&TeachingSuggestions.placement(n,s.start,s.end)===i?teachingLine(n,key,j):'').join('')
+  return teachingItems(key).map((n,j)=>n.level!=='hidden'&&(detail||n.authored||(n.module!=='checkRecovery'&&n.kind!=='check'))&&TeachingSuggestions.placement(n,s.start,s.end)===i?teachingLine(n,key,j):'').join('')
 }
 function addAuthoredTemplate(key,template){
   const body=prompt(template.label+' for this '+(key.startsWith('step:')?'step':'section'), '');
