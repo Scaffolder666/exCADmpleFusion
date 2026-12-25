@@ -33,14 +33,26 @@ test('recorded steps retain before and after previews when collapsed',()=>{
   assert.equal(f.counts().visuals,0);
   assert.doesNotMatch(f.ui.stepBlock(5,s,true),/compact-preview/);
 });
-test('recorded active step uses only before and after geometry images',()=>{
-  const visual=html.slice(html.indexOf('function stepVisual('),html.indexOf('// A section of several recorded steps'));
+test('recorded active step retains command guidance alongside visuals',()=>{
+  const visual=html.slice(html.indexOf('function stepVisual('),html.indexOf('// Each section shows its own recorded operations'));
   assert.match(visual,/compactStudio\(\)\?elemTile\(o\)\+cmdTile\(i\):detailTiles\(i\)/);
 });
-test('long sections use a bounded set of overview images',()=>{
+test('sections retain every recorded step in order without eager rendering',()=>{
   const f=fixture(),out=f.ui.sectionStrip({start:0,end:19});
   assert.match(out,/compact-strip/);
-  assert.equal(f.counts().thumbs,4);
+  assert.equal(f.counts().thumbs,0);
+  assert.equal((out.match(/data-sequence-side="after"/g)||[]).length,20);
   assert.match(out,/data-go="4"/);
   assert.match(out,/data-go="19"/);
+});
+
+test('recorded intermediate meshes appear in order only when present',()=>{
+  const M={operations:[{id:'a'}],anim:{a:[{v:[1]},{v:[2]}]}};
+  const visuals=new Function('d',`const {M,esc,beforeThumb,stepThumb,wholeThumb}=d;${strip};return recordedStepVisuals`)({
+    M,esc:String,beforeThumb:()=> 'before',stepThumb:()=> 'after',wholeThumb:()=> 'middle'});
+  const out=visuals(0,{start:0});
+  assert.ok(out.indexOf('Before')<out.indexOf('Intermediate 1'));
+  assert.ok(out.indexOf('Intermediate 2')<out.indexOf('After'));
+  delete M.anim;
+  assert.doesNotMatch(visuals(0,{start:0}),/Intermediate/);
 });

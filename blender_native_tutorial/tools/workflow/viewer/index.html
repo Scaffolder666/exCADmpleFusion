@@ -437,6 +437,12 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
 #notes .compact-strip img{width:76px}
 #notes .compact-strip figcaption{font-size:10px}
 #notes .compact-strip .arr{font-size:13px}
+#notes .section-sequence{padding:4px 0 8px;align-items:flex-start}
+#notes .section-sequence figure{flex:0 0 76px}
+#notes .section-sequence .arr{align-self:center}
+#notes .sequence-title{display:block;overflow-wrap:anywhere;line-height:1.2;margin-top:2px;color:var(--mute)}
+#notes .barrow{overflow-x:auto}
+#notes .barrow figure{flex-shrink:0}
 
 @media(min-width:1181px){
   .cols{grid-template-columns:minmax(250px,1.05fr) 24px minmax(250px,1fr) minmax(360px,1.45fr)}
@@ -947,7 +953,7 @@ const TOOL_WHY={
  'mesh.duplicate_move':'copies the selection inside the same part','transform.edge_slide':'slides edges along the surface','transform.tilt':'tilts a curve point',
  'object.duplicate_move':'copies the whole part, with the same shape and settings','object.duplicate':'copies the whole part, with the same shape and settings',
  'object.duplicate_move_linked':'copies the part but keeps one shared shape: edit one, all change','object.join':'puts several parts together into one part',
- 'object.convert':'turns it into an ordinary mesh you can edit face by face','object.modifier_apply':'makes the modifier\'s result permanent',
+ 'object.convert':'turns it into an ordinary mesh you can edit face by face','object.modifier_apply':"makes the modifier's result permanent",
  'object.shade_smooth':'makes the surface look smooth without changing its shape','object.shade_flat':'shows every face flat again','object.shade_auto_smooth':'smooths curved areas and keeps sharp corners','object.shade_smooth_by_angle':'smooths curved areas and keeps sharp corners',
  'object.subdivision_set':'smooths the shape with more, smaller faces','curve.extrude_move':'adds a new point to the end of the curve','curve.subdivide':'adds points between curve points',
  'curve.cyclic_toggle':'closes the curve into a loop','curve.make_segment':'joins two curve ends','curve.switch_direction':'reverses which way the curve runs','curve.handle_type_set':'changes how the curve bends at a point','curve.delete':'removes curve points',
@@ -1110,7 +1116,7 @@ function renderVideo(){const v=M.validation,best=v.runs.find(r=>r.solver===v.sol
   if(M.native){$('vtitle').textContent=M.provenance.source;$('vsub').textContent=M.operations.length+' recorded Fusion operations';$('trans').innerHTML=M.operations.map((o,i)=>'<div class="tl" data-i="'+i+'"><span class="ts">'+String(i+1).padStart(3,'0')+'</span><span class="tx"><b>'+esc(o.source_name||o.operator)+'</b><br><small>'+esc(o.operator)+(o.component?' · '+esc(o.component):'')+'</small></span><span class="ic">'+ICON_NOTE+'</span></div>').join('');$('trans').querySelectorAll('.tl').forEach(e=>e.onclick=()=>seek(T[+e.dataset.i].start+.01,true));renderParts();return;}
 
   $('vtitle').textContent=nameOf(M)+' | '+M.operations.length+(M.provenance?.history_limit?(M.provenance.recorded_step_count?' Blender steps':' observed Blender file states'):M.native?' Fusion timeline items':' Blender operations');
-  const who=(M.content.generator||{}).name==='ai'?'chapters, turns and explanations organized by AI; the operations and how-to text are the rules\' ':'notes written by rules, no AI';
+  const who=(M.content.generator||{}).name==='ai'?'chapters, turns and explanations organized by AI; the operations and how-to text are the rules':'notes written by rules, no AI';
   if(M.provenance?.history_limit)$('vsub').textContent=M.provenance.recorded_step_count?`${M.provenance.object_count} mesh objects · ${M.provenance.recorded_step_count} recorded modeling steps · ${M.provenance.modifier_stage_count} modifier stages.`:`${M.provenance.object_count} mesh objects · ${M.provenance.modifier_stage_count} saved modifier stages. Manual edit order is not stored in a .blend file.`;else if(M.native)$('vsub').textContent=`Source history from ${M.provenance.source}; ${M.provenance.geometry_available?'mesh snapshots captured at timeline positions':'no mesh snapshots captured'}. ${M.provenance.unresolved_count} items have unresolved references/details. Blender conversion is not validated.`;
   else $('vsub').textContent=(v.runs.length?`Rebuilt ${v.grade} against the original (max deviation ${pct(best.metrics&&best.metrics.deviation_max)}, ${v.solver} Boolean)`:`Rebuilt: ${v.grade}`)+` · ${who}`;
   const lines=[],chs=chapters();
@@ -1462,22 +1468,28 @@ function stepVisual(i,s,printable){const o=M.operations[i],t=text(o);let h='';
       <div class="hc"><img alt="" src="${stepThumb(i)}"><b>Graphic Hints</b>: ${sel?'The red faces are the ones this step selects and changes.':'The image shows the part right after this step.'} In the video, the blue outline is the finished part, so you can see what is still missing.</div>`;
     const det=compactStudio()||M.provenance?.history_limit&&(o.args?.recorded||o.args?.modifier);
     if(printable)h+=`<div class="vis one"><img class="main" alt="Result of step ${i-s.start+1}" src="${stepThumb(i,true)}"></div>`;
-    else if(det)h+=`<div class="vis ba"><div class="barow"><figure><img class="main" alt="Before step ${i-s.start+1}" src="${beforeThumb(i)}"><figcaption>Before</figcaption></figure><figure><img class="main" alt="After step ${i-s.start+1}" src="${stepThumb(i,true)}"><figcaption>After</figcaption></figure></div><div class="hints">${compactStudio()?elemTile(o)+cmdTile(i):detailTiles(i)}</div></div>`;
+    else if(det)h+=`<div class="vis ba"><div class="barow">${M.provenance?.history_limit?recordedStepVisuals(i,s):`<figure><img class="main" alt="Before step ${i-s.start+1}" src="${beforeThumb(i)}"><figcaption>Before</figcaption></figure><figure><img class="main" alt="After step ${i-s.start+1}" src="${stepThumb(i,true)}"><figcaption>After</figcaption></figure>`}</div><div class="hints">${compactStudio()?elemTile(o)+cmdTile(i):detailTiles(i)}</div></div>`;
     else h+=`<div class="vis${det?' det':''}"><img class="main gif" alt="Step ${i-s.start+1} as it happens" data-gif="${i}" src="${stepThumb(i,true)}"><div class="hints">${det?detailTiles(i):verbose||compactStudio()?hints:`<button class="showh" data-h="${i}">Show hints</button><div class="hwrap" hidden>${hints}</div>`}</div></div>`}
   return h}
-// A section of several recorded steps: the whole change at a glance, Before → after each step → After
-// (user request 2026-12-23: some changes take several commands, so show the ones in between too).
-function sectionStrip(s){if(!M.provenance?.history_limit||s.end<=s.start)return '';
-  const has=i=>M.frames[M.operations[i].id]?.v?.length,idx=[];for(let i=s.start;i<=s.end;i++)if(has(i))idx.push(i);if(idx.length<2)return '';
-  const compact=compactStudio();
-  // The full sequence remains available through each step's details.
-  // Keep the section overview to a few representative frames.
-  if(compact&&idx.length>2){
-    const middle=idx.includes(cur)&&cur!==idx[0]&&cur!==idx.at(-1)?cur:idx[Math.floor(idx.length/2)];
-    idx.splice(0,idx.length,...new Set([idx[0],middle,idx.at(-1)]));
-  }
-  const fig=(src,cap,i)=>`<figure${i!=null?` data-go="${i}"`:''}><img alt="${esc(cap)}" src="${src}"><figcaption>${esc(cap)}</figcaption></figure>`;
-  return `<div class="strip ${compact?'compact-strip':''}">${fig(beforeThumb(idx[0]),'Before')}${idx.map((i,k)=>'<span class="arr">→</span>'+fig(stepThumb(i,true),k===idx.length-1?'After':'Step '+(i-s.start+1),i)).join('')}</div>`}
+// Each section shows its own recorded operations in order. Never synthesize
+// intermediate states when the recording contains only endpoints.
+function sectionStrip(s){if(!M.provenance?.history_limit)return '';
+  const ids=[];
+  for(let i=s.start;i<=s.end;i++)if(M.frames[M.operations[i].id]?.v?.length)ids.push(i);
+  if(!ids.length)return '';
+  const fig=(i,side,caption,title='')=>`<figure data-go="${i}" title="${esc(title)}"><img alt="${esc(caption)}" data-sequence-i="${i}" data-sequence-side="${side}"><figcaption>${esc(caption)}${title?`<span class="sequence-title">${esc(title)}</span>`:''}</figcaption></figure>`;
+  return `<div class="strip compact-strip section-sequence" aria-label="Recorded section sequence">`+
+    fig(s.start,'before','Before')+
+    ids.map(i=>'<span class="arr">→</span>'+fig(i,'after','Step '+(i-s.start+1),text(M.operations[i]).title)).join('')+
+    '</div>'
+}
+// Intermediate meshes are shown only when supplied by the recording.
+function recordedStepVisuals(i,s){
+  const o=M.operations[i],frames=(M.anim?.[o.id]||[]).filter(m=>m?.v?.length);
+  const fig=(src,label)=>`<figure><img class="main" alt="${esc(label)}" src="${src}"><figcaption>${esc(label)}</figcaption></figure>`;
+  return fig(beforeThumb(i),'Before')+frames.map((m,k)=>fig(wholeThumb(i,480,360,m),'Intermediate '+(k+1))).join('')+
+    fig(stepThumb(i,true),'After')
+}
 function section(s,printable,cardIndex=null){const ed=editing?'true':'false';
   const heading=cardIndex!=null&&!editing
     ?`<button type="button" class="note-section-heading" data-note-select="${cardIndex}"><span class="section-label">${esc(secLabel(s))}</span><strong>${esc(s.title)}</strong><small>${s.end-s.start+1} steps</small></button>`
@@ -1531,9 +1543,10 @@ function renderNotes(){const oldLocation=notesLocation,oldScroll=$('notes').scro
 let noteThumbObserver=null;
 function loadNoteThumbs(n){
   noteThumbObserver?.disconnect();noteThumbObserver=null;
-  const images=[...n.querySelectorAll('[data-step-thumb]')];
+  const images=[...n.querySelectorAll('[data-step-thumb],[data-sequence-i]')];
   const load=el=>{if(el.getAttribute('src'))return;
-    const i=+el.dataset.stepThumb,before=el.dataset.side==='before',key=M.id+'preview'+i+el.dataset.side;
+    const i=+(el.dataset.stepThumb??el.dataset.sequenceI),before=(el.dataset.side??el.dataset.sequenceSide)==='before',
+      key=M.id+'preview'+i+(before?'before':'after');
     el.src=thumbs[key]||(thumbs[key]=M.provenance?.history_limit?wholeThumb(i,128,96,before?beforeMesh(i):undefined):before?beforeThumb(i):stepThumb(i))};
   if(!('IntersectionObserver' in window)){images.forEach(load);return}
   noteThumbObserver=new IntersectionObserver(entries=>entries.forEach(e=>{

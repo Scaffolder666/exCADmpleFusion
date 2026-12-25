@@ -189,3 +189,7 @@ Each recorded step keeps a small Before / After pair visible in the compact list
 ## 2026-12-25 — Section cards in Notes
 
 The map provides the chapter and section framework. Notes now shows a separate card for each section in the current chapter, with its full ordered sequence of recorded steps. A section can contain any number of steps. Its overview strip includes intermediate states where available, and individual steps retain their Before / After pairs. Selecting a map section or a Notes heading moves the playhead and highlights the corresponding card. This addresses the user's confusion between section numbers and step numbers. Visual verification is pending.
+
+## 2026-12-25 — Complete section sequences
+
+The section overview now includes every available recorded step in order, with its title and navigation target. A horizontal strip keeps the section card compact. Expanded steps show recorded intermediate meshes when available, followed by the result. Endpoint-only recordings remain endpoint-only. Missing geometry is not reconstructed. This preserves the distinction between the section framework and its detailed operations.
