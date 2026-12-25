@@ -47,3 +47,14 @@ test('branch cards share a depth and long dependency edges bypass the card rows'
   const outside=Number(long[2].match(/H([\d.]+)/)[1]);
   assert.ok(outside>Math.max(...steps.map(n=>n.x+n.w/2)));
 });
+
+test('vertical seeking preserves horizontal alignment and puts the merge below its predecessors',()=>{
+  const code=html.slice(html.indexOf('function keepGraphNodeVisible('),html.indexOf('function renderGraph('));
+  const keep=new Function(code+';return keepGraphNodeVisible')();
+  const view={x:-80,y:12,k:.85};
+  const node={x:315,y:1708,w:168,h:156};
+  keep(view,node,405,680);
+  assert.equal(view.x,-80);
+  const visibleY=node.y*view.k+view.y;
+  assert.ok(visibleY>400&&visibleY+node.h*view.k<680);
+});

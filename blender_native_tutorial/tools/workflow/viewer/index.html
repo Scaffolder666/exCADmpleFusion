@@ -1400,6 +1400,12 @@ function layoutGraph(root,panel=300){if(recordedStudio(M)&&root.kids[0]?.type===
     y+=GY+Math.max(...r.map(tall))});
   return {nodes,edges,W:best.W,H:y-GY,wide:true}}
 function hex(w,h){const c=h/2;return `M${-w/2+c*.55} ${-h/2}H${w/2-c*.55}L${w/2} 0L${w/2-c*.55} ${h/2}H${-w/2+c*.55}L${-w/2} 0Z`}
+// Seeking vertically must not shift the horizontally centered parallel lanes.
+function keepGraphNodeVisible(view,node,width,height){
+  const sx=node.x*view.k+view.x,sy=node.y*view.k+view.y,half=node.w*view.k/2,h=node.h*view.k;
+  if(sx-half<0||sx+half>width)view.x=width/2-node.x*view.k;
+  if(sy<0||sy+h>height)view.y=Math.max(12,Math.min(height*.68,height-h-18))-node.y*view.k;
+}
 function renderGraph(){
   if(treeModel!==M.id){treeModel=M.id;treePicked.clear();treeExpanded.clear();treeUndo=[];treeActiveSection=null}
   const activeStart=sections()[secSel]?.start;
@@ -1417,7 +1423,7 @@ function renderGraph(){
   }else if(!gview||gview.id!==M.id){gview={id:M.id,...fitv()};if(G.wide&&on)gview.y=Math.min(12,bh/3-on.y*gview.k);else if(on&&gview.k<.6){   // too small to read: open on the whole branch of the current part (Tree is the first view, 2026-12-18)
       const has=n=>n===on||n.kids.some(has),top=G.nodes[0].kids.find(has)||on,k=.75;
       gview.k=k;gview.x=bw/2-(top.x+on.x)/2*k;gview.y=48-top.y*k}}
-  else if(on){const sx=on.x*gview.k+gview.x,sy=on.y*gview.k+gview.y;if(sx<0||sx>bw||sy<0||sy>bh){gview.x=bw/2-on.x*gview.k;gview.y=bh/3-on.y*gview.k}}
+  else if(on){keepGraphNodeVisible(gview,on,bw,bh)}
   let e='',n='';
   // Subtle boundaries show the same chapter/section membership as the outline.
   if(recordedStudio(M)&&G.wide&&G.nodes[0]?.kids?.[0]?.type==='asm'){
