@@ -359,116 +359,151 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
 .tree-note-menu:not([hidden]){display:grid;gap:3px}
 .tree-note-menu button{text-align:left;font-size:12px;padding:4px}
 
-/* Studio layout and reading comfort */
-:root{
-  --bg:light-dark(#f1f3f7,#14161d);
-  --panel:light-dark(#ffffff,#1d2029);
-  --sub:light-dark(#f4f6fa,#232733);
-  --line:light-dark(#dce1ea,#323747);
-  --mute:light-dark(#626b7b,#9aa0b2);
-  --blue:light-dark(#2869d8,#5a9bff);
-  --bluebg:light-dark(#eaf1ff,#1e2d4a);
-}
-.app{padding:16px clamp(12px,1.6vw,28px);gap:12px}
-.app>.brand{order:-1;font:600 clamp(22px,2vw,28px)/1.2 Helvetica,Arial,sans-serif;letter-spacing:-.035em;padding:2px 0}
-.app>div:has(#studioBlend){box-shadow:0 1px 2px #1828480a;border-color:var(--line)!important;padding:8px 12px!important}
-.cols{gap:12px;min-height:0}
-.pane{border-radius:12px;box-shadow:0 2px 8px #18284808}
-.ph{padding:12px 14px;gap:7px;flex-wrap:wrap}
-.ph h2{font:650 14px/1.3 Helvetica,Arial,sans-serif;letter-spacing:.055em;white-space:nowrap}
-.ph h2 svg{width:17px;height:17px;color:var(--mute);flex:none}
-.ph button:not(.blue),.ph select.blue{border-radius:7px}
-#notesP .ph button:not(.blue){min-height:32px;border:1px solid var(--line);background:var(--panel);padding:5px 9px;font-size:12px}
-#notesP .ph .blue{min-height:32px;padding:5px 10px;font-size:12px}
-#notesP .ph #full{width:32px;height:32px;padding:0}
-#notesP .ph button:hover:not(.blue),.seg2 button:not(.on):hover{background:var(--sub)}
-.seg2{padding:2px;border:1px solid var(--line);border-radius:8px}
-.seg2 button{min-height:28px!important;padding:4px 8px!important;font-size:12px}
-.vtitle{padding:13px 14px 3px;line-height:1.3}
-.vsub{padding:0 14px 10px;line-height:1.4}
-#videoP{overflow:auto}
-#videoP #stage{margin:0 14px;aspect-ratio:5/4;max-height:46vh;min-height:180px;border:1px solid var(--line);border-radius:9px}
-#videoP .cap{flex:0 0 auto;max-height:none;overflow:visible;overflow-wrap:anywhere;margin:8px 14px 0;border:1px solid var(--line);background:var(--sub);color:var(--ink);border-radius:8px;min-height:0;padding:9px 11px}
-#videoP .note-src{padding:7px 14px 0;line-height:1.45}
-#videoP .source-time{margin:10px 14px 14px;padding:10px;background:var(--sub)}
-.source-time-track button{border-radius:5px}
-#hierKey{font-size:12px;line-height:1.4}
-#tree.graph{min-height:180px;background:var(--sub)}
-#tree.graph.compact-tree{background:var(--panel);padding:10px}
-.gctl{border-radius:8px}
-#notes{padding:16px clamp(12px,1.5vw,24px) 32px;scrollbar-gutter:stable}
-#notes .chsum{grid-template-columns:minmax(76px,28%) minmax(0,1fr);gap:12px;padding-bottom:12px;margin-bottom:12px}
-#notes .chsum img{border:1px solid var(--line)}
-#notes .chsum .chap{display:flex;gap:5px 8px}
-#notes .chsum .chn{font-size:11px;white-space:nowrap}
-#notes .section-label{color:var(--blue);letter-spacing:.025em;margin-top:3px}
-#notes .sec h3{margin:3px 0 12px;font-size:clamp(18px,1.5vw,22px);line-height:1.25}
-#notes .sbody{background:var(--sub);border-radius:9px;padding:10px 12px 12px}
-#notes .steps .stb{gap:10px;padding-bottom:14px;grid-template-columns:28px minmax(0,1fr)}
-#notes .num{width:28px;height:28px;font-size:12px;border-width:1px}
-#notes .steps::before{left:13px}
-#notes .strip{gap:5px;scrollbar-width:thin}
-#notes .strip figure{flex-basis:100px}
-#notes .strip img{width:100px}
-/* Recorded lessons keep the outline readable. Full imagery loads on disclosure. */
-#notes .steps .compact-step{gap:8px;grid-template-columns:44px minmax(0,1fr);padding:0;margin:0 0 5px}
-#notes .steps:has(.compact-step)::before{left:20px}
-#notes .compact-step .num{width:auto;min-width:40px;height:24px;padding:0 4px;font-size:10px;border-radius:12px}
-#notes .compact-step .sbody{padding:8px 9px;border-radius:6px;background:var(--sub);min-width:0;display:flow-root;border:1px solid var(--line)}
-#notes .compact-step.on .sbody{background:var(--bluebg,#e8efff);border-color:var(--blue)}
-#notes .compact-step .stt,#notes .compact-step .stask,#notes .compact-step .sth{margin:0;line-height:1.35}
-#notes .compact-step .stt{font-size:14px}
-#notes .compact-step .stask,#notes .compact-step .sth{font-size:13px}
-#notes .compact-preview{float:right;display:flex;gap:4px;padding:0;margin:0 0 4px 8px;border:0;background:transparent;cursor:pointer}
-#notes .compact-preview span{display:block;width:clamp(74px,9vw,116px);font-size:10px;text-align:center;color:var(--mute)}
-#notes .compact-preview img{display:block;width:100%;aspect-ratio:4/3;object-fit:contain;border:1px solid var(--line);border-radius:4px;background:var(--sub)}
-#notes .step-detail{margin-top:5px;font-size:12px;color:var(--mute)}
-#notes .step-detail[hidden]{display:none!important}
-#notes .step-detail summary{cursor:pointer;width:fit-content}
-#notes .step-detail .vis{margin-top:6px}
-#notes .note-section-card{border:1px solid var(--line);border-radius:10px;margin:10px 0 16px;padding:10px 12px;background:var(--panel)}
-#notes .note-section-card.on{border-color:var(--blue)}
-#notes .note-section-card .sec{margin:0;padding:0;border:0}
-#notes .note-section-heading{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;border:0;background:transparent;text-align:left;padding:0;cursor:pointer;color:var(--ink)}
-#notes .note-section-heading strong{font-size:18px;line-height:1.25}
-#notes .note-section-heading small{color:var(--mute);font-size:11px}
-#notes .strip.compact-strip{margin:4px 0 9px;gap:4px}
-#notes .compact-strip figure{flex-basis:76px}
-#notes .compact-strip img{width:76px}
-#notes .compact-strip figcaption{font-size:10px}
-#notes .compact-strip .arr{font-size:13px}
-#notes .section-sequence{padding:4px 0 8px;align-items:flex-start}
-#notes .section-sequence figure{flex:0 0 76px}
-#notes .section-sequence .arr{align-self:center}
-#notes .sequence-title{display:block;overflow-wrap:anywhere;line-height:1.2;margin-top:2px;color:var(--mute)}
-#notes .barrow{overflow-x:auto}
-#notes .barrow figure{flex-shrink:0}
-
-@media(min-width:1181px){
-  .cols{grid-template-columns:minmax(250px,1.05fr) 24px minmax(250px,1fr) minmax(360px,1.45fr)}
-  .cols.nohier{grid-template-columns:minmax(250px,1fr) 24px minmax(360px,1.6fr)}
-  .cols:not(.fullnotes)>.pane{height:calc(100dvh - 118px);min-height:530px}
-}
-@media(min-width:1600px){
-  .cols{grid-template-columns:minmax(300px,1.1fr) 24px minmax(320px,1fr) minmax(400px,1.45fr)}
-}
-@media(max-width:1180px){
-  .cols{gap:10px}
-  .pane{min-height:440px}
-  .cols>#notesP{min-height:380px}
-}
-@media(max-width:720px){
-  .app{padding:10px;gap:9px}
-  .cols,.cols.nohier{grid-template-columns:minmax(0,1fr)}
-  .pane,.cols>#notesP{min-height:0}
-  #videoP #stage{max-height:42vh}
-  #tree.graph{min-height:260px}
-  #notes{max-height:70vh}
+/* Studio workspace */
+:root {
+  --bg: light-dark(#f5f6f7, #14171c);
+  --panel: light-dark(#fff, #1b1f26);
+  --sub: light-dark(#f5f7f9, #232934);
+  --ink: light-dark(#192330, #e7edf5);
+  --mute: light-dark(#556373, #aab7c7);
+  --line: light-dark(#dde3e9, #343e4b);
+  --blue: light-dark(#2858aa, #88b5ff);
+  --bluebg: light-dark(#ecf3ff, #233653);
+  --primary: light-dark(#254781, #3f66a8);
+  --graph-surface: light-dark(#f7f9fb, #171c23);
+  --graph-dot: light-dark(#d5dfe9, #303c49);
+  --graph-frame: light-dark(#edf2f8, #232d39);
+  --graph-edge: light-dark(#8294a8, #8296ad);
+  --graph-badge: light-dark(#4e6075, #4e6075);
 }
 
+body { font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif; }
+.app {
+  padding: 10px max(10px, env(safe-area-inset-right)) 10px max(10px, env(safe-area-inset-left));
+  gap: 10px;
+}
+.app > .brand {
+  order: -1;
+  padding: 0 6px;
+  font: 650 16px/1.25 system-ui, sans-serif;
+  letter-spacing: -.025em;
+}
+.brand svg { width: 20px; height: 20px; }
+.studio-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 0 6px; }
+.studio-tools > label { display: inline-flex; align-items: center; white-space: nowrap; cursor: pointer; }
+.studio-tools > label:has(#studioPackage) { background: var(--panel); color: var(--ink); border-color: var(--line); }
+.studio-tools a { color: var(--blue); text-underline-offset: 2px; }
+#studioStatus { flex: 1 1 180px; margin: 0; overflow-wrap: anywhere; color: var(--mute); }
+.blue { background: var(--primary); }
+.studio-tools .blue, .ph :is(button, select) {
+  min-height: 30px;
+  padding: 4px 9px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 550;
+}
+.ph select.blue {
+  padding-right: 23px;
+  max-width: 100%;
+  color: var(--ink);
+  background: var(--sub);
+  border-color: var(--line);
+  appearance: auto;
+}
+
+.cols { gap: 0; min-height: 0; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); overflow: hidden; }
+.pane { border: 0; border-radius: 0; box-shadow: none; }
+.ph { flex: none; min-height: 46px; padding: 7px 12px; gap: 5px; flex-wrap: wrap; }
+.ph h2 { font: 650 12px/1.3 system-ui, sans-serif; letter-spacing: .045em; white-space: nowrap; }
+.ph h2 svg { width: 16px; height: 16px; color: var(--mute); flex: none; }
+#notesP .ph button:not(.blue) { border-color: transparent; background: transparent; color: var(--mute); }
+#notesP .ph button:hover:not(.blue), #notesP .ph button[aria-pressed=true] { background: var(--sub); color: var(--ink); }
+#notesP .ph #full { width: 30px; height: 30px; padding: 0; }
+.seg2 { padding: 2px; border: 1px solid var(--line); border-radius: 6px; background: var(--sub); }
+#hier .seg2 button { min-height: 24px; padding: 2px 7px; border-radius: 4px; }
+.seg2 button.on { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px #111c2926; }
+
+#videoP { overflow: auto; }
+.vtitle { padding: 12px 12px 2px; font-size: 15px; line-height: 1.35; }
+.vsub, #videoP .note-src { padding: 0 12px 9px; font-size: 11px; line-height: 1.45; }
+#videoP #stage { margin: 0 12px; aspect-ratio: 5/4; max-height: 48vh; min-height: 165px; border: 1px solid var(--line); border-radius: 7px; }
+#videoP .bar { padding: 4px 6px; gap: 4px; border-radius: 0 0 6px 6px; }
+#videoP .bar button { width: 26px; height: 28px; }
+#videoP .cap{flex:0 0 auto;max-height:none;overflow:visible; margin: 8px 12px 0; padding: 8px 0 8px 10px; border: 0; border-left: 2px solid var(--line); border-radius: 0; background: none; color: var(--ink); min-height: 0; overflow-wrap: anywhere; font-size: 12px; }
+#videoP .source-time { margin: 12px; padding: 10px 0 0; background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+.source-time-head strong { font-size: 12px; }
+.source-time-track button { border-color: var(--line); background: var(--sub); color: var(--ink); }
+.source-time-track button.on { background: var(--primary); border-color: var(--primary); color: white; }
+
+#hierKey { font-size: 12px; line-height: 1.4; }
+#tree.graph {
+  min-height: 180px;
+  background-color: var(--graph-surface);
+  background-image: radial-gradient(var(--graph-dot) .7px, transparent .8px);
+  background-size: 16px 16px;
+}
+#tree.graph.compact-tree { background: var(--panel); padding: 10px; }
+.gctl { bottom: 12px; right: 12px; border-radius: 6px; box-shadow: 0 1px 3px #15233712; }
+.gctl button { min-width: 28px; min-height: 28px; }
+
+#notes { padding: 14px clamp(10px, 1.25vw, 20px) 26px; scrollbar-gutter: stable; container-type: inline-size; }
+#notes .chsum { grid-template-columns: minmax(76px,28%) minmax(0,1fr); gap: 10px; padding-bottom: 12px; margin-bottom: 12px; }
+#notes .chsum img { border: 1px solid var(--line); }
+#notes .chsum .chap { display: flex; gap: 5px 8px; }
+#notes .section-label { color: var(--blue); font-size: 11px; letter-spacing: .02em; }
+#notes .sec h3 { margin: 2px 0 10px; font-size: 18px; line-height: 1.25; }
+#notes .note-section-card { margin: 0 0 16px; padding: 0 0 14px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
+#notes .note-section-card .sec { margin: 0; padding: 0; border: 0; }
+#notes .note-section-heading { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 2px 8px; width: 100%; padding: 2px 0 6px; border: 0; background: none; text-align: left; color: var(--ink); }
+#notes .note-section-heading .section-label { grid-column: 1 / -1; }
+#notes .note-section-heading strong { font-size: 18px; line-height: 1.25; }
+#notes .note-section-heading small { color: var(--mute); font-size: 11px; white-space: nowrap; }
+#notes .strip.compact-strip { gap: 5px; margin: 3px 0 9px; padding: 2px 0 6px; align-items: flex-start; scrollbar-width: thin; }
+#notes .section-sequence figure { flex: 0 0 62px; }
+#notes .section-sequence img { width: 62px; border-radius: 4px; box-shadow: none; }
+#notes .section-sequence figcaption { font-size: 10px; color: var(--mute); }
+#notes .section-sequence .arr { align-self: center; font-size: 12px; }
+#notes .section-sequence .sequence-title { display: none; }
+#notes .parth { margin: 10px 0 4px; padding: 4px 0; background: none; font-size: 12px; }
+#notes .parth b { color: var(--ink); }
+#notes .parth span { color: var(--mute); }
+#notes .steps .compact-step { gap: 7px; grid-template-columns: 44px minmax(0,1fr); padding: 0; margin: 0 0 3px; }
+#notes .steps:has(.compact-step)::before { left: 21px; background: var(--line); }
+#notes .compact-step .num { width: 42px; height: 22px; margin-top: 8px; padding: 0 3px; font-size: 10px; font-variant-numeric: tabular-nums; border: 1px solid var(--line); border-radius: 5px; color: var(--mute); background: var(--panel); }
+#notes .compact-step.on .num { background: var(--primary); color: white; border-color: var(--primary); }
+#notes .compact-step .sbody { display: flow-root; padding: 7px 8px; border: 1px solid transparent; border-bottom-color: var(--line); border-radius: 5px; background: var(--panel); }
+#notes .compact-step.on .sbody { background: var(--bluebg); border-color: var(--blue); box-shadow: none; }
+#notes .compact-step :is(.stt,.stask,.sth) { margin: 0; line-height: 1.4; }
+#notes .compact-step .stt { font-size: 13px; }
+#notes .compact-step :is(.stask,.sth) { font-size: 12px; }
+#notes .compact-preview { float: right; padding: 0; margin: 0 0 0 8px; border: 0; background: none; }
+#notes .compact-preview span { display: block; width: clamp(55px, 22cqw, 92px); }
+#notes .compact-preview img { display: block; width: 100%; aspect-ratio: 4/3; object-fit: contain; border-radius: 4px; background: var(--sub); }
+#notes .step-detail { clear: both; margin-top: 5px; font-size: 12px; color: var(--mute); }
+#notes .step-detail[hidden] { display: none !important; }
+#notes .step-detail .vis { margin-top: 6px; }
+#notes .barrow { overflow-x: auto; }
+#notes .barrow figure { flex-shrink: 0; }
+
+@media (min-width: 901px) {
+  .app { display: grid; grid-template-columns: max-content minmax(0, 1fr); grid-template-rows: auto minmax(0,1fr); height: 100dvh; min-height: 540px; }
+  .app > .brand { align-self: center; }
+  .app > .cols { grid-column: 1 / -1; }
+  .cols > .pane { height: 100%; min-height: 0; }
+  .cols > #notesP { grid-column: auto; }
+  #notes { max-height: none; }
+}
+@media (max-width: 900px) {
+  .app { padding: 8px; }
+  .cols { gap: 0; }
+  .cols > .pane + .pane-resizer + .pane { border-top: 1px solid var(--line); }
+  #tree.graph { min-height: 380px; }
+  #notes { max-height: 70dvh; }
+}
 
 /* The map key shares the same swatch colors as the teaching tiles. */
-.map-key{margin:0 12px 8px;border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:11px;color:var(--mute)}
+.map-key{margin:0;border-bottom:1px solid var(--line);padding:5px 12px;font-size:11px;color:var(--mute)}
 .map-key summary{cursor:pointer;font-weight:650;color:var(--ink)}
 .map-key-items{display:flex;flex-wrap:wrap;gap:5px 10px;margin-top:6px}
 .map-key-item{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
@@ -488,22 +523,21 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
 
 /* The separators occupy the existing gutters between the three panes. */
 .pane-resizer{display:flex;align-items:center;justify-content:center;cursor:col-resize;touch-action:none;outline-offset:-2px;user-select:none}
-.pane-resizer::before{content:"";width:3px;height:36px;border-radius:4px;background:var(--line);transition:background .12s}
+.pane-resizer::before{content:"";width:1px;height:100%;background:var(--line);transition:background .12s}
 .pane-resizer:hover::before,.pane-resizer:focus-visible::before,.pane-resizer.resizing::before{background:var(--blue)}
 body.pane-resizing,body.pane-resizing *{cursor:col-resize!important;user-select:none!important}
 @media(min-width:901px){
-  .cols:not(.fullnotes){grid-template-columns:minmax(0,var(--pane-a,1.05fr)) 12px minmax(0,var(--pane-b,1fr)) 12px minmax(0,var(--pane-c,1.45fr));gap:0}
-  .cols:not(.fullnotes)>.pane{height:calc(100dvh - 118px);min-height:530px}
+  .cols:not(.fullnotes){grid-template-columns:minmax(0,var(--pane-a,.88fr)) 7px minmax(0,var(--pane-b,1.26fr)) 7px minmax(0,var(--pane-c,1.24fr));gap:0}
 }
 @media(max-width:900px){
-  .cols:not(.fullnotes){grid-template-columns:minmax(0,1fr);gap:10px}
+  .cols:not(.fullnotes){grid-template-columns:minmax(0,1fr);gap:0}
   .pane-resizer{display:none}
   .cols>#notesP{grid-column:auto}
   .cols>.pane{height:auto;min-height:0}
 }
 
-.tree-group-frame{fill:#e9eef7;fill-opacity:.52;stroke:#c6d0e0;stroke-width:1;pointer-events:none}
-.tree-group-frame.section-frame{fill:#f4f6fc;fill-opacity:.7;stroke:#b9c6dc;stroke-dasharray:4 3}
+.tree-group-frame{fill:var(--graph-frame);fill-opacity:.55;stroke:var(--line);stroke-width:1;pointer-events:none}
+.tree-group-frame.section-frame{fill:var(--panel);fill-opacity:.55;stroke:var(--graph-edge);stroke-opacity:.5;stroke-dasharray:4 4}
 .tree-group-frame.group-picked{stroke:#3978e6;stroke-width:2;fill:#dce9ff;fill-opacity:.65}
 </style>
 
@@ -1445,20 +1479,20 @@ function renderGraph(){
   }
   (G.arcs||[]).forEach((d,i)=>{e+=`<path d="${d}" fill="none" stroke="#d9822b" stroke-width="1.6" stroke-dasharray="5 3" marker-end="url(#needA)" style="pointer-events:stroke"><title>${esc(G.arcTitles?.[i]||'Chapter dependency')}</title></path>`});
   (G.suggestedArcs||[]).forEach(a=>{e+=`<path d="${a.d}" fill="none" stroke="#8056bd" stroke-width="1.6" stroke-dasharray="2 4" style="pointer-events:stroke"><title>${esc(a.title)}</title></path>`});
-  G.edges.forEach(([a,b,bus,kind])=>{const y1=a.y+a.h,y2=b.y,m=(y1+y2)/2,dep=kind==='dependency';e+=`<path ${dep?'data-step-dependency="true"':''} d="${bus||`M${a.x} ${y1}C${a.x} ${m},${b.x} ${m},${b.x} ${y2}`}" fill="none" stroke="${dep?'#687d9b':'#9aa0b2'}" stroke-width="${dep?1.65:1.2}"${dep?' marker-end="url(#stepA)"':''}/>`});
-  G.nodes.forEach((d,i)=>{const sel=d===on,cy=d.y+d.h/2-(recordedStudio(M)&&d.type!=='root'?10:0),stroke=sel?'var(--blue)':'#8b90a3',sw=sel?3:1.2;
+  G.edges.forEach(([a,b,bus,kind])=>{const y1=a.y+a.h,y2=b.y,m=(y1+y2)/2,dep=kind==='dependency';e+=`<path ${dep?'data-step-dependency="true"':''} d="${bus||`M${a.x} ${y1}C${a.x} ${m},${b.x} ${m},${b.x} ${y2}`}" fill="none" stroke="${dep?'var(--graph-edge)':'var(--line)'}" stroke-width="${dep?1.65:1.2}"${dep?' marker-end="url(#stepA)"':''}/>`});
+  G.nodes.forEach((d,i)=>{const sel=d===on,cy=d.y+d.h/2-(recordedStudio(M)&&d.type!=='root'?10:0),stroke=sel?'var(--blue)':'var(--graph-edge)',sw=sel?2:1;
     let body='';
-    const badge=d.num?`<g transform="translate(${d.x-d.w/2+(d.type==='op'?14:4)} ${d.y-9})"><rect width="${d.num.length*7+12}" height="18" rx="9" fill="${sel?'var(--blue)':'#5b6070'}"/><text x="${(d.num.length*7+12)/2}" y="13" text-anchor="middle" font-size="11.5" font-weight="700" fill="#fff">${esc(d.num)}</text></g>`:'';
+    const badge=d.num?`<g transform="translate(${d.x-d.w/2+(d.type==='op'?14:4)} ${d.y-9})"><rect width="${d.num.length*7+12}" height="18" rx="9" fill="${sel?'var(--primary)':'var(--graph-badge)'}"/><text x="${(d.num.length*7+12)/2}" y="13" text-anchor="middle" font-size="11.5" font-weight="700" fill="#fff">${esc(d.num)}</text></g>`:'';
     if(d.type==='op')body=`<path d="${hex(d.w,d.h)}" transform="translate(${d.x} ${cy})" fill="${OPC[d.label]||'#eceef3'}" stroke="${stroke}" stroke-width="${sw}"/>
-      <text x="${d.x}" y="${cy-3}" text-anchor="middle" font-size="15" font-weight="700" fill="#1d1f27">${esc(d.label)}</text>
-      <text x="${d.x}" y="${cy+14}" text-anchor="middle" font-size="11" fill="#5b6070">${esc(d.sub||'')}</text>`;
+      <text x="${d.x}" y="${cy-3}" text-anchor="middle" font-size="15" font-weight="700" fill="var(--ink)">${esc(d.label)}</text>
+      <text x="${d.x}" y="${cy+14}" text-anchor="middle" font-size="11" fill="var(--mute)">${esc(d.sub||'')}</text>`;
     else{const im=d.type!=='root'&&d.type!=='step',tx=im?d.x-d.w/2+70:d.x-d.w/2+10,
       src=im?(M.native?'':d.type==='asm'?chapterThumb(+d.num-1,192,144):M.content.assemblies&&d.gs.length===1&&d.type==='part'?rangeThumb(sections()[d.gs[0]].start,sections()[d.gs[0]].end,192,144):M.provenance?.history_limit&&d.type==='part'?partThumb(d.end):stepThumb(d.end)):'';
-      body=`<rect x="${d.x-d.w/2}" y="${d.y}" width="${d.w}" height="${d.h}" rx="${d.type==='root'?14:8}" fill="${d.type==='root'?'#f3f0ff':sel?'#eaf1ff':d.type==='asm'?'#f6f7fa':d.stepIndex!=null?'#e6f2ff':'#fff'}" stroke="${stroke}" stroke-width="${sw}"/>`+
+      body=`<rect x="${d.x-d.w/2}" y="${d.y}" width="${d.w}" height="${d.h}" rx="${d.type==='root'?14:8}" fill="${sel?'var(--bluebg)':d.type==='root'||d.type==='asm'?'var(--graph-frame)':'var(--panel)'}" stroke="${stroke}" stroke-width="${sw}"/>`+
         (im?`<image ${M.native?`data-nt="${d.end},${d.end},112,84"`:`href="${src}"`} x="${d.x-d.w/2+6}" y="${d.y+(d.h-44)/2-(recordedStudio(M)&&d.type!=='root'?10:0)}" width="58" height="44" preserveAspectRatio="xMidYMid meet"/>`:'')+
         (()=>{const fs=d.type==='root'?16:13.5,room=d.x+d.w/2-tx-8,L=wrapText(d.label,Math.max(6,Math.floor(room/(fs*.56))),2),S=(d.sub||'').length>Math.floor(room/6)?(d.sub||'').slice(0,Math.floor(room/6)-1)+'…':(d.sub||''),y0=d.stepIndex!=null?d.y+103:cy-(L.length-1)*8-3+(d.sub?0:8);
           const N='';
-          return L.map((l,k)=>`<text x="${tx}" y="${y0+k*16}" font-size="${fs}" font-weight="700" fill="#1d1f27">${esc(l)}</text>`).join('')+`<text x="${tx}" y="${y0+(L.length-1)*16+17}" font-size="11" fill="#5b6070">${esc(S)}</text>`+N})()}
+          return L.map((l,k)=>`<text x="${tx}" y="${y0+k*16}" font-size="${fs}" font-weight="700" fill="var(--ink)">${esc(l)}</text>`).join('')+`<text x="${tx}" y="${y0+(L.length-1)*16+17}" font-size="11" fill="var(--mute)">${esc(S)}</text>`+N})()}
     if(recordedStudio(M)&&d.stepIndex!=null){
       const x=d.x-d.w/2+8,y=d.y+7;
       const src=M.native?'':stepCardThumb(d.stepIndex);
@@ -1466,10 +1500,10 @@ function renderGraph(){
     }
     if(recordedStudio(M)&&d.type==='part'&&d.gs.length===1){
       const sec=sections()[d.gs[0]],x=d.x+d.w/2-24,y=d.y+5;
-      body+=`<g class="tree-expand" data-tree-expand="${sec.start}" role="button" aria-label="Toggle steps"><rect x="${x}" y="${y}" width="19" height="19" rx="4" fill="#e5eaf4" stroke="#a4afc3"/><text x="${x+9.5}" y="${y+14}" text-anchor="middle" font-size="15" fill="#344563">${treeExpanded.has(sec.start)?'−':'+'}</text></g>`;
+      body+=`<g class="tree-expand" data-tree-expand="${sec.start}" role="button" aria-label="Toggle steps"><rect x="${x}" y="${y}" width="19" height="19" rx="4" fill="var(--sub)" stroke="var(--line)"/><text x="${x+9.5}" y="${y+14}" text-anchor="middle" font-size="15" fill="var(--ink)">${treeExpanded.has(sec.start)?'−':'+'}</text></g>`;
     }
     n+=`<g class="gn"  data-i="${i}" role="button" aria-label="${esc((d.num?(d.stepIndex!=null?'Step ':d.type==='asm'?'Chapter ':'Section ')+d.num+': ':'')+d.label+(d.sub?', '+d.sub:''))}"><title>${esc((d.num?d.num+' ':'')+d.label)}</title>${body}${badge}</g>`});
-  box.innerHTML=`<svg role="img" aria-label="How the model is built"><defs><marker id="needA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#d9822b"/></marker><marker id="stepA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#687d9b"/></marker></defs><g id="gv" transform="translate(${gview.x} ${gview.y}) scale(${gview.k})">${e}${n}</g></svg>
+  box.innerHTML=`<svg role="img" aria-label="How the model is built"><defs><marker id="needA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#d9822b"/></marker><marker id="stepA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--graph-edge)"/></marker></defs><g id="gv" transform="translate(${gview.x} ${gview.y}) scale(${gview.k})">${e}${n}</g></svg>
     <div class="gctl"><button data-z="out" aria-label="Zoom out">−</button><button data-z="in" aria-label="Zoom in">+</button><button data-z="fit" aria-label="Show all" title="Show all">⤢</button></div>`;
   if(M.native)fillNatThumbs(box);
   const apply=()=>box.querySelector('#gv').setAttribute('transform',`translate(${gview.x} ${gview.y}) scale(${gview.k})`);
@@ -1783,7 +1817,7 @@ function loadViewerPackage(d){
   if(recordedStudio(M))ensureTeachingSuggestions(M);
 }
 const studio=document.createElement('div');
-studio.style.cssText='display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:var(--panel);border:1px solid var(--line);border-radius:8px';
+studio.className='studio-tools';
 studio.innerHTML='<label class="blue" style="cursor:pointer">Open draft<input id="studioPackage" type="file" accept=".json" hidden></label><label class="blue" style="cursor:pointer" title="Blender reads the file on the exCAMple server with its scripts turned off; nothing is kept">Upload Blender file (.blend)<input id="studioBlend" type="file" accept=".blend" hidden></label><a href="./docs/blender-source.html" target="_blank" rel="noopener" style="font-size:12px">What a .blend can show</a><label hidden style="display:none">Generate Note from F3D<input id="studioF3d" type="file" accept=".f3d" hidden></label><label hidden class="blue" style="cursor:pointer">Quick model check (local)<input id="studioInspect" type="file" accept=".f3d" hidden></label><button class="blue" id="resumeStudioJob" hidden>Resume extraction</button><button class="blue" id="exportNote" hidden>Save authoring draft</button><button class="blue" id="restoreDraft" style="display:none" hidden>Restore last draft</button><button class="blue" id="aiPlan" hidden>Plan unmatched bodies with AI</button><button class="blue" id="exportLesson" hidden>Download Blender lesson</button><div id="studioReadiness" hidden style="flex-basis:100%;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--panel)"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><strong id="readinessTitle">Model readiness</strong><span id="readinessBadge" style="font-size:12px;font-weight:700"></span></div><div id="readinessRows" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-top:10px"></div><small id="readinessNote" style="display:block;margin-top:10px;color:var(--mute)"></small></div><div id="studioProgress" hidden><div class="progress-head"><strong id="progressStage"></strong><span id="progressElapsed"></span></div><div class="progress-track" role="progressbar" aria-label="Authoring preparation" id="progressTrack"><div id="progressFill"></div></div><div class="progress-labels"><span>Upload</span><span>Fusion extraction</span><span>Download</span><span>Draft</span></div><small id="progressDetail"></small></div><span id="studioStatus" role="status" style="font-size:12px;color:var(--mute)">Upload a recorded .blend file to prepare your tutorial.</span><details id="studioDetails" hidden><summary>Technical extraction report</summary><pre id="studioReport" style="white-space:pre-wrap;max-height:220px;overflow:auto"></pre></details>';
 document.querySelector('.app').prepend(studio);
 function renderReadiness(title,badge,rows,note,tone='warn'){
