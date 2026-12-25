@@ -40,6 +40,19 @@ function keepView(){if(recorded()&&!playing&&!preview&&emphasisOf(cur).view&&tim
 let stopAt=null;
 function playStep(i){seek(T[i].start+.01,true);if(matchMedia('(prefers-reduced-motion: reduce)').matches){playing=false;stopAt=null;seek(T[i].end-.02,true)}else{playing=true;stopAt=T[i].end-.02}setPlay()}
 
+/* Voice: a section's name as it opens, the words of a clip, the sentence of a step. False: hold the playhead, she is still speaking. */
+function narrate(dt){const c=T[cur].clips.find(c=>time<c.end),o=M.operations[cur],t=text(o),end=c?c.end:T[cur].end;
+  if(!Voice.say(M.id+'|'+cur+(c?c.kind:''),c?c.say:(t.do||t.why)&&!/transform_apply/.test(o.args?.recorded?.op||'')?sayOf(cur):''))return false;
+  return !(Voice.busy()&&time+dt>=end-.03)}
+function wireVoice(){const b=$('voiceB'),show=()=>{const on=Voice.isOn();b.title=on?'Voice on':'Voice off';b.setAttribute('aria-pressed',String(on));
+    b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z" fill="currentColor"/>'+(on?'<path d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/>':'<path d="M16 9.500l5 5M21 9.500l-5 5"/>')+'</svg>'};
+  b.onclick=()=>{Voice.toggle();show()};show()}
+/* The floor of Blender's 3D view: its grid, the red X line and the green Y line through the origin. */
+let floor=null;
+function blenderFloor(){if(floor)S.remove(floor);floor=null;if(!recorded())return;const {r,c}=bounds(M),step=10**Math.floor(Math.log10(r)),n=Math.ceil((r*6+Math.hypot(c.x,c.y))/step),L=n*step,line=(a,color,opacity)=>new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(a.map(v=>new THREE.Vector3(...v))),new THREE.LineBasicMaterial({color,transparent:true,opacity,depthWrite:false}));
+  const g=[];for(let k=-n;k<=n;k++)if(k)g.push([k*step,-L,0],[k*step,L,0],[-L,k*step,0],[L,k*step,0]);
+  floor=new THREE.Group();floor.add(line(g,0x5c5c5c,.55),line([[-L,0,0],[L,0,0]],0x9c3b48,.9),line([[0,-L,0],[0,L,0]],0x64862f,.9));S.add(floor)}
+
 /* Outline and cards */
 // Written text with a part's file name ("CylHole2") says it in words ("cylinder hole 2").
 function plain(s){if(!(M._names instanceof Map))M._names=new Map([...new Set(M.operations.map(objName))].filter(n=>n&&/[a-z][A-Z]|\d|[._]/.test(n)).sort((a,b)=>b.length-a.length).map(n=>[n,Emphasis.partTitle(n).toLowerCase()]));
@@ -166,7 +179,7 @@ function startIntro(g){endIntro();if(!S||!CT||matchMedia('(prefers-reduced-motio
   const whole=bounds(M),near=ballOf(shapes),dir=new THREE.Vector3(.52,-.72,.46).normalize(),far=r=>r/Math.sin(Math.min(THREE.MathUtils.degToRad(C.fov/2),Math.atan(Math.tan(THREE.MathUtils.degToRad(C.fov/2))*C.aspect)));
   intro={t:0,parts:lit(shapes),ghost:goalGhost().clone(),from:[CT.target.clone(),C.position.clone()],whole:[whole.c,whole.c.clone().addScaledVector(dir,far(whole.r))],
     near:[near.c,near.c.clone().addScaledVector(dir,far(Math.max(near.r*1.15,whole.r*.12)))]};
-  S.add(intro.parts,intro.ghost);camGoal=null;$('secTitle').innerHTML=`<b>${esc(secLabel(s).replace('Section ',''))}</b>${esc(s.title)}`;$('secTitle').hidden=false;showCue(0);stepIntro(0)}
+  S.add(intro.parts,intro.ghost);camGoal=null;$('secTitle').innerHTML=`<b>${esc(secLabel(s).replace('Section ',''))}</b>${esc(s.title)}`;$('secTitle').hidden=false;showCue(0);Voice.say(M.id+'|s'+g,s.title+'.');stepIntro(0)}
 function stepIntro(dt){const n=intro;n.t+=dt;const ease=x=>{x=Math.max(0,Math.min(1,x));return x<.5?2*x*x:1-2*(1-x)**2},t=n.t;
   const [a,b,k]=t<INTRO.hold?[n.from,n.whole,ease(t/INTRO.whole)]:[n.whole,n.near,ease((t-INTRO.hold)/(INTRO.end-INTRO.hold-.2))];
   CT.target.lerpVectors(a[0],b[0],k);C.position.lerpVectors(a[1],b[1],k);
@@ -188,6 +201,7 @@ function partPicture(name){const s=sections()[secSel],key=partKey(name);if(thumb
 { // controls of the editing screen
   const line=$('line'),at=e=>{const r=line.getBoundingClientRect();endIntro();seek(Math.max(0,Math.min(.9999,(e.clientX-r.left)/r.width))*TOTAL,true)};let drag=false;
   line.onpointerdown=e=>{drag=true;line.setPointerCapture(e.pointerId);at(e)};line.onpointermove=e=>{if(drag)at(e)};line.onpointerup=line.onpointercancel=()=>{drag=false};
+  wireVoice();
   const [ed,pv]=$('modeSwitch').children,set=v=>{preview=v;ed.setAttribute('aria-pressed',String(!v));pv.setAttribute('aria-pressed',String(v));closeRowMenu();renderNotes()};
   ed.onclick=()=>set(false);pv.onclick=()=>set(true);$('undoB').onclick=undoOutline;
   document.addEventListener('pointerdown',e=>{if(rowMenu&&!rowMenu.contains(e.target)&&!e.target.closest('.more'))closeRowMenu()});

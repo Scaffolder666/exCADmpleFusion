@@ -574,6 +574,7 @@ body.pane-resizing,body.pane-resizing *{cursor:col-resize!important;user-select:
           <span id="clock">0:00 / 0:00</span>
           <div class="seekw"><div id="chseg"></div><input type="range" id="seek" min="0" max="1000" value="0" aria-label="Seek"></div>
           <label><input type="checkbox" id="ghost" checked> original</label>
+          <button id="voiceB" aria-label="Voice"></button>
         </div>
       </div>
       <div id="track" aria-label="This section, step by step"></div>
@@ -615,7 +616,7 @@ body.pane-resizing,body.pane-resizing *{cursor:col-resize!important;user-select:
 <script>window.EXCAMPLE_REPLAY_URL='https://excadmple-replay-931604795288.us-central1.run.app'</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-<script src="assets/emphasis.js"></script><script src="assets/blender_icons.js"></script>
+<script src="assets/emphasis.js"></script><script src="assets/voice.js"></script><script src="assets/blender_icons.js"></script>
 <script src="assets/grouping.js"></script>
 <script src="assets/teaching_suggestions.js"></script>
 <script>
@@ -792,8 +793,9 @@ function lights(sc){sc.add(new THREE.HemisphereLight(0xffffff,0x555a66,.8));cons
 function bounds(m){return boundsOf(m.reference)}
 function boundsOf(mesh){const v=mesh.v,b=new THREE.Box3();for(let i=0;i<v.length;i+=3)b.expandByPoint(new THREE.Vector3(v[i],v[i+1],v[i+2]));return {c:b.getCenter(new THREE.Vector3()),r:b.getSize(new THREE.Vector3()).length()*.5||1}}
 function init3d(){if(!window.THREE)return;const el=$('stage');
-  R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.setClearColor(0xf1eff8);el.prepend(R.domElement);
-  S=new THREE.Scene();lights(S);C=new THREE.PerspectiveCamera(35,1.6,.01,200);C.up.set(0,0,1);CT=new THREE.OrbitControls(C,R.domElement);CT.enableDamping=true;CT.addEventListener('start',()=>{camGoal=null;endIntro()});CT.addEventListener('end',keepView);
+  R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.setClearColor(0x3f3f3f);el.prepend(R.domElement);
+  S=new THREE.Scene();lights(S);   // the ground of Blender's own 3D view
+  C=new THREE.PerspectiveCamera(35,1.6,.01,200);C.up.set(0,0,1);CT=new THREE.OrbitControls(C,R.domElement);CT.enableDamping=true;CT.addEventListener('start',()=>{camGoal=null;endIntro()});CT.addEventListener('end',keepView);
   const ro=new ResizeObserver(()=>{const w=el.clientWidth,h=el.clientHeight;R.setSize(w,h,false);C.aspect=w/h;C.updateProjectionMatrix()});ro.observe(el)}
 // A recorded .blend: when the step moves to another part, the camera glides to
 // that part with the model around it, keeping the learner's view direction (2026-12-19).
@@ -825,7 +827,7 @@ function glide(dt){if(!camGoal)return;camGoal.k+=dt;
       q=new THREE.Quaternion().setFromUnitVectors(v.clone().normalize(),w.clone().normalize()),d=v.clone().normalize().applyQuaternion(new THREE.Quaternion().slerp(q,e));
     CT.target.lerpVectors(t0,camGoal.t,e);C.position.copy(CT.target).addScaledVector(d,v.length()+(w.length()-v.length())*e);if(x===1)camGoal=null;return}
   const a=1-Math.exp(-dt*5);CT.target.lerp(camGoal.t,a);C.position.lerp(camGoal.pos,a);if(camGoal.k>1.6){CT.target.copy(camGoal.t);C.position.copy(camGoal.pos);camGoal=null}}
-function fit(){if(!CT)return;camPart=null;camGoal=null;camStep=-1;const {c,r}=bounds(M);CT.target.copy(c);C.position.set(c.x+r*1.9,c.y-r*2.6,c.z+r*1.7);C.near=r/50;C.far=r*40;C.updateProjectionMatrix()}
+function fit(){if(!CT)return;blenderFloor();camPart=null;camGoal=null;camStep=-1;const {c,r}=bounds(M);CT.target.copy(c);C.position.set(c.x+r*1.9,c.y-r*2.6,c.z+r*1.7);C.near=r/50;C.far=r*40;C.updateProjectionMatrix()}
 // A recorded .blend step in motion (user request 2026-12-23): between the shape before and after the step,
 // with the after's faces. Same vertices: they slide (a rotation turns about its axis); new vertices that all
 // moved the same way (an extrude) are pulled out of where they started; a new part grows from its centre.
@@ -1145,7 +1147,7 @@ function revealNoteStep(i,sectionChanged){
   const r=row.getBoundingClientRect(),b=box.getBoundingClientRect();
   if(r.top<b.top||r.top>b.bottom-36)box.scrollTop+=r.top-b.top-8
 }
-function seek(t,fromUser){time=Math.max(0,Math.min(TOTAL,t));const i=stepAt(time),p=stepPhase(i);
+function seek(t,fromUser){if(fromUser)Voice.stop();time=Math.max(0,Math.min(TOTAL,t));const i=stepAt(time),p=stepPhase(i);
   showFrame(i,p);if(i!==cur||fromUser)syncSourceTime(i);$('seek').value=Math.round(time/TOTAL*1000);$('clock').textContent=mmss(time)+' / '+mmss(TOTAL);if(recorded()){placeHead();showCue(p)}
   if(i!==cur||fromUser){cur=i;$('cap').textContent=text(M.operations[i]).how||'';syncStep(!!fromUser)}}
 function syncStep(fromUser=false){
@@ -1171,7 +1173,7 @@ function syncStep(fromUser=false){
   }}
 let last=0;function loop(now){requestAnimationFrame(loop);const dt=Math.min(.1,(now-last)/1000);last=now;
   if(intro)stepIntro(dt);
-  else if(playing){if(stopAt!==null&&time+dt>=stopAt){playing=false;seek(stopAt);stopAt=null;setPlay()}else if(time>=TOTAL){playing=false;setPlay()}else seek(time+dt)}if(CT){if(!intro)followPart();glide(dt);if(recorded())moveCue();CT.update();R.render(S,C)}}
+  else if(playing&&(!recorded()||narrate(dt))){if(stopAt!==null&&time+dt>=stopAt){playing=false;seek(stopAt);stopAt=null;setPlay()}else if(time>=TOTAL){playing=false;setPlay()}else seek(time+dt)}else if(!playing&&recorded())Voice.stop();if(CT){if(!intro)followPart();glide(dt);if(recorded())moveCue();CT.update();R.render(S,C)}}
 function setPlay(){$('play').innerHTML=playing?'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>':'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg>';$('play').setAttribute('aria-label',playing?'Pause':'Play')}
 
 /* ----- (b) video title + transcript ----- */
@@ -1761,11 +1763,12 @@ function exportOutline(){const a=outlineAssemblies(),blob=new Blob([JSON.stringi
 // (chapters, sections, why) and every step text the author changed, keyed by the recorded action it
 // came from (args.recorded.seq; a saved modifier by part and name). The service applies them without AI.
 function authorTexts(){const out={},ed=st().steps;
-  for(const o of M.operations){const w=wordOf(o),e={...(w?._ai?{title:w.title,how:w.how}:{}),...(w?.do?{do:w.do}:{}),...(w?.why?{why:w.why}:{}),...(ed[o.id]||{})},v={};for(const f of ['title','do','how','why'])if(e[f])v[f]=e[f];if(!Object.keys(v).length)continue;
+  for(const o of M.operations){const w=wordOf(o),e={...(w?._ai?{title:w.title,how:w.how}:{}),...(w?.do?{do:w.do}:{}),...(w?.why?{why:w.why}:{}),...(ed[o.id]||{})},v={};for(const f of ['title','do','how','why'])if(e[f])v[f]=e[f];if(!Object.keys(v).length)continue;if(v.why)v.why_source=ed[o.id]?.why?'author-written':'ai-inferred';
     const key=stepKey(o);if(key)out[key]={...out[key],...v}}
   return out}
 function stepKey(o){const seq=o?.args?.recorded?.seq;return seq!=null?String(seq):o?.args?.modifier?'mod:'+objName(o)+':'+o.args.modifier:null}
-async function exportBlenderLesson(){if(!M.blender_lesson)return exportOutline();
+async function exportBlenderLesson(){if(!M.blender_lesson&&recorded()){$('save').hidden=false;$('save').textContent='This draft has no Blender lesson inside. Upload the .blend file, then export again.';return}
+  if(!M.blender_lesson)return exportOutline();
   const b=$('outB'),was=b.textContent;b.disabled=true;b.textContent='Exporting…';
   try{if(M.content.assemblies){wordSections(secSel,true);b.textContent='Writing steps…';await wordingDone();b.textContent='Exporting…'}const r=await fetch(REPLAY_URL.replace(/\/$/,'')+'/lesson',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({lesson:M.blender_lesson,outline:M.content.assemblies?outlineAssemblies():null,texts:authorTexts()})});
@@ -1782,7 +1785,7 @@ async function exportBlenderLesson(){if(!M.blender_lesson)return exportOutline()
     L.emphasis=emphasisExport();
     const blob=new Blob([JSON.stringify(L,null,1)],{type:'application/json'}),a=document.createElement('a');
     a.href=URL.createObjectURL(blob);a.download=(L.title||M.title||'model').replace(/[^A-Za-z0-9_-]+/g,'_')+'.lesson.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
-    $('save').hidden=false;$('save').textContent='Lesson exported: open it in Blender with EXCAMPLE > Library > add file.'}
+    $('save').hidden=false;$('save').textContent='Lesson exported. Drag the file into Blender\'s 3D view while the EXCAMPLE library is open, or pick it there under Design file.'}
   catch(e){$('save').hidden=false;$('save').textContent=e.message}
   finally{b.disabled=false;b.textContent=was}}
 function renderTabsOnly(){const secs=sections();$('tabs').querySelectorAll('button').forEach((b,g)=>{const s=secs[g];if(s)b.innerHTML=`<small>${secLabel(s).replace('Section ','')}</small>${esc(s.title)}`})}

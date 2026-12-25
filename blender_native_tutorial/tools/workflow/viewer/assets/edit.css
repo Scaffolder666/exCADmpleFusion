@@ -4,7 +4,7 @@
 .cols.rec #hier,.cols.rec [data-resize="1"],.rec #vtitle,.rec #vsub,.rec #cap,.rec #sourceTime,.rec .seekw,.rec #tabs,.rec #lvB,.rec #editB{display:none!important}
 .cols:not(.rec) :is(#modeSwitch,#undoB){display:none}
 .rec .bar{justify-content:flex-start}.rec .bar label{margin-left:auto}
-.rec #videoP #stage,#videoP .rec #stage,.cols.rec #stage{flex:1 1 auto;aspect-ratio:auto;max-height:none;min-height:300px;margin-top:10px;background:var(--well)}
+.rec #videoP #stage,#videoP .rec #stage,.cols.rec #stage{flex:1 1 auto;aspect-ratio:auto;max-height:none;min-height:300px;margin-top:10px;background:#3f3f3f}
 @media(min-width:901px){.cols.rec:not(.fullnotes){grid-template-columns:minmax(0,var(--rec-a,1.62fr)) 11px minmax(0,var(--rec-b,1fr))}}
 @media(max-width:900px){.cols.rec #stage{flex:none;height:58vh}}
 
@@ -98,3 +98,5 @@
 #cue .bb .bi{position:static}#track .ck .cp,.clip .cp{background:none}
 .clip .cp .bi{width:36px;height:36px;padding:5px;border-radius:7px}
 #track .ck::before{content:none}
+
+#voiceB[aria-pressed=false]{opacity:.6}.cols:not(.rec) #voiceB{display:none}

@@ -270,3 +270,13 @@ User decision: the author works as in a simple video editor, but the video is th
 - **Icons.** The hand-drawn icons are gone. Toolbar tools, added shapes, modifiers and modes use the icons of Blender 5.3 (GPL-2.0-or-later) on the dark ground they have there, from `make_blender_icons.py`. Where none was found, the key or the name is shown.
 - **Export.** Each clip has its sentence and seconds, a View clip also its camera. The Blender player does not play clips yet.
 - **Status.** Checked in a browser on Radial Engine, V8 and H-Quad. Not tried with authors.
+
+## 2026-12-25 — Blender's ground, a voice, and an export that Blender opens
+
+User decision: the player should have the background of Blender's own 3D view, the lesson needs a voice, and Blender must accept what is exported.
+
+- **Ground.** The dark grey of Blender's 3D view (measured on a screenshot), its grid, the red X line and the green Y line. Small pictures keep their pale ground.
+- **Voice.** The computer's own English voice, the most natural one installed (Ava Premium first), at the calm pace of the Blender player. It says a section's name, the words of a clip and the sentence of a step; the playhead waits for the end of a sentence. No AI and no cost. A button in the player turns it off; the choice is kept.
+- **Export.** Blender's file window and drag and drop now take a lesson, and it opens at once. Exports that contained reasons were refused by the player; fixed in the service. Clips are played in Blender.
+- **Old drafts.** A draft saved without a Blender lesson inside used to export only an outline; it now says to upload the .blend file again.
+- **Status.** Checked in a browser on Radial Engine, V8 and H-Quad with a stand-in voice; the real voice has not been heard. Not tried with authors.
