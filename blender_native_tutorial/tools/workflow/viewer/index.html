@@ -1224,6 +1224,7 @@ function setHierMode(m){if(!M)return;hierMode=m;try{localStorage.setItem('cadpip
 // part (a Boolean's cutter, a Mirror's centre) names it in the right column, as a link.
 function renderLayers(){
   const chs=chapters(),secs=sections(),key=M.id+'#l',closed=shut[key]||(shut[key]={});
+  const selected=editing&&recordedStudio(M)?graphTeachingTarget||targetSection(secs[secSel]):null;
   const n=(k,w)=>k+' '+w+(k>1?'s':''),isOpen=(id,has)=>closed[id]===undefined?has:!closed[id];
   const row=(lvl,id,open,on,end,name,k,data)=>`<div class="lrow l${lvl}${on?' on':''}" ${data}>`+
     (id?`<button class="caret${open?'':' shut'}" data-t="${esc(id)}" aria-label="${open?'Close':'Open'} ${esc(name)}" aria-expanded="${open}">▾</button>`:'<span></span>')+
@@ -1232,12 +1233,12 @@ function renderLayers(){
   const stepRows=s=>{let h='';for(let i=s.start;i<=s.end;i++){const o=M.operations[i],t=text(o),tool=String(t.tool||o.operator||'').replace(/^Blender /,''),used=[];
       for(const [k,v] of (o.args?.changed||[]))if(/^(Object|Mirror Object|Offset Object)$/.test(k)&&typeof v==='string'&&v!==objName(o)&&firstOf[v]!==undefined&&!used.includes(v))used.push(v);
       const name=t.title||tool,same=name.toLowerCase().includes(tool.split(/[ (]/)[0].toLowerCase());   // "Scale" needs no "Scale (S)" beside it
-      h+=row(2,'',false,i===cur,i,name,[same?'':esc(tool),...used.map(v=>`<button class="luse" data-p="${esc(v)}">uses ${esc(v)}</button>`)].filter(Boolean).join(' · '),`data-i="${i}"`)}return h};
+      h+=row(2,'',false,selected?selected===targetStep(i):i===cur,i,name,[same?'':esc(tool),...used.map(v=>`<button class="luse" data-p="${esc(v)}">uses ${esc(v)}</button>`)].filter(Boolean).join(' · '),`data-i="${i}"`)}return h};
   let h='';
   chs.forEach((c,k)=>{const gs=secs.map((x,g)=>x.ch===k?g:-1).filter(g=>g>=0),has=gs.includes(secSel),id='c'+k,open=isOpen(id,has);
-    h+=row(0,id,open,has&&!open,c.end,`${k+1}. ${c.title}`,n(gs.length,'section')+' · '+n(c.end-c.start+1,'step'),`data-first="${gs[0]}"`);
+    h+=row(0,id,open,selected==='chapter:'+k||has&&!open,c.end,`${k+1}. ${c.title}`,n(gs.length,'section')+' · '+n(c.end-c.start+1,'step'),`data-first="${gs[0]}"`);
     if(open)gs.forEach(g=>{const x=secs[g],sid='s'+g,so=isOpen(sid,g===secSel);
-      h+=row(1,sid,so,g===secSel&&!so,x.end,`${secLabel(x).replace('Section ','')} ${x.title}`,n(x.end-x.start+1,'step'),`data-first="${g}"`)+(so?stepRows(x):'')})});
+      h+=row(1,sid,so,selected===targetSection(x)||g===secSel&&!so,x.end,`${secLabel(x).replace('Section ','')} ${x.title}`,n(x.end-x.start+1,'step'),`data-first="${g}"`)+(so?stepRows(x):'')})});
   $('tree').innerHTML=h;
   const go=(g,kind='section')=>{
     const section=secs[g];if(!section)return;
@@ -1498,7 +1499,8 @@ function renderGraph(){
   if(activeStart!==treeActiveSection){treeActiveSection=activeStart;if(activeStart!=null)treeExpanded.add(activeStart)}
   const box=$('tree');box.classList.remove('compact-tree','teaching-enabled');const bw=box.clientWidth||300,bh=Math.max(180,(box.clientHeight||300)-(M.blender_lesson?110:0)),G=layoutGraph(graphModel(),bw-24);
   const fitv=()=>{const k=Math.min(1,(bw-24)/(G.W+28),G.wide?1:(bh-24)/G.H);return {k,x:(bw-G.W*k)/2+(G.wide?7*k:0),y:12}};
-  const on=G.nodes.find(n=>n.stepIndex===cur)||G.nodes.filter(n=>n.gs.includes(secSel)).pop();
+  const selected=editing&&recordedStudio(M)?graphTeachingTarget||targetSection(sections()[secSel]):null;
+  const on=(selected&&G.nodes.find(n=>graphTarget(n)===selected))||G.nodes.find(n=>n.stepIndex===cur)||G.nodes.filter(n=>n.gs.includes(secSel)).pop();
   if((!gview||gview.id!==M.id)&&recordedStudio(M)&&on){
     const active=G.nodes.find(n=>n.type==='part'&&n.gs.length===1&&n.gs[0]===secSel);
     const steps=active?.kids||[],left=Math.min(active?.x-140||on.x,...steps.map(n=>n.x-n.w/2)),
@@ -1862,7 +1864,7 @@ $('editB').onclick=()=>{
   editing=!editing;
   $('editB').textContent=recordedStudio(M)?(editing?'Preview':'Edit tutorial'):(editing?'Done':'Edit Notes');
   if(editing){playing=false;setPlay()}
-  renderNotes();
+  renderHier();renderNotes();
   if(!editing&&graphTeachingTarget?.startsWith('step:'))revealNoteStep(cur,false);
 };
 document.addEventListener('keydown',e=>{if(e.target.closest('[contenteditable=true],input,select,textarea,button,summary'))return;if(e.key===' '){e.preventDefault();$('play').click()}if(e.key==='ArrowRight')$('nextb').click();if(e.key==='ArrowLeft')seek(T[Math.max(cur-1,0)].start+.01,true)});
@@ -2924,11 +2926,16 @@ function renderAuthorInspector(){
   const fields=isStep?`<label>Instruction<textarea rows="3" data-author-field="do">${esc(taskDo(operation,current)||current.how||'')}</textarea></label>`+
     `<details><summary>Detailed instruction</summary><label>Detailed instruction<textarea rows="4" data-author-field="how">${esc(current.how||'')}</textarea></label></details>`:isChapter?
     `<label>Chapter purpose <span>(optional)</span><textarea rows="2" maxlength="140" data-author-field="why">${esc(chapterDraft?.why||'')}</textarea></label>`:'';
-  const own=teachingItems(key).map((note,j)=>({note,key,j}));
+  const own=teachingItems(key).flatMap((note,j)=>{
+    if(!note.authored&&(note.origin==='recording'||note.module==='operations'))return [];
+    if(!isStep&&!isChapter&&TeachingSuggestions.placement(note,scope.start,scope.end)!=='section')return [];
+    return [{note,key,j}];
+  });
   const inherited=isStep?teachingItems(targetSection(scope)).flatMap((note,j)=>
+    (note.authored||note.origin!=='recording'&&note.module!=='operations')&&
     TeachingSuggestions.placement(note,scope.start,scope.end)===index?[{note,key:targetSection(scope),j}]:[]):[];
   const notes=[...own,...inherited];
-  const options=noteTemplates.filter(item=>isStep?!item.module:isChapter?item.kind==='reason'||item.kind==='warning':!!item.module||item.kind==='tip'||item.kind==='warning');
+  const options=noteTemplates.filter(item=>isStep?!item.module:isChapter?item.kind==='reason'||item.kind==='warning':item.module&&item.module!=='operations'||item.kind==='tip'||item.kind==='warning');
   const noteInputs=notes.map(({note,key:noteKey,j},i)=>`<div class="author-tip" data-teaching-key="${esc(noteKey)}" data-teaching-index="${j}" data-tip="${i}">
     <div><label for="author-tip-${i}">${esc(note.label)}</label><select aria-label="${esc(note.label)} visibility"><option value="normal">Show</option><option value="high">Emphasize</option><option value="hidden">Hide</option></select><button type="button" data-remove aria-label="Remove ${esc(note.label)}">Remove</button></div>
     <textarea id="author-tip-${i}" rows="2">${esc(note.body)}</textarea></div>`).join('');
@@ -2973,7 +2980,7 @@ function renderAuthorInspector(){
     const body=row.querySelector('textarea');
     body.onchange=()=>{
       if(!body.value.trim()){body.value=note.body;return}
-      note.body=body.value.trim();note.authored=true;persist();
+      note.body=body.value.trim();if(noteKey===key)note.authored=true;persist();
     };
     row.querySelector('[data-remove]').onclick=()=>{
       teachingItems(noteKey).splice(j,1);persist();renderHier();renderNotes();
