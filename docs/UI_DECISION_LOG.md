@@ -177,3 +177,7 @@ Recorded viewer packages now use the existing teaching markers and color key as 
 Chapter summaries show named references in place of legacy “Do chapter N first” wording. The graph retains recorded dependency details. This avoids implying that an entire chapter must precede another when only one operation uses a reference. Saved text is preserved for editing and export.
 
 The CAD caption now keeps its natural height and wraps. The left pane scrolls when needed so long instructions remain readable.
+
+## 2026-12-24 — Linked navigation
+
+Seeking in the CAD pane or selecting a section in the map brings the corresponding chapter and section into view. Notes scroll to the active step when it falls outside the visible area. Chapter selection shows its first section during navigation; chapter overview remains available in editing. Explicit navigation also works while editing. This keeps the three views aligned with the playhead.
