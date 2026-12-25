@@ -109,6 +109,37 @@ class TurnTests(unittest.TestCase):
         for slip in (-5, 5):
             self.assertTrue(turning.in_place(self.turned(WEDGE, 90 + slip), goal, WEDGE))
 
+    def test_a_tilted_part_is_right_in_the_moves_after_the_turn(self):
+        # a small screw lying down, 7 degrees off, then moved in three goes: its box is wider, the part is right
+        screw = [[1.8 * math.cos(k), 1.8 * math.sin(k), z] for z in (-.6, .6) for k in np.linspace(0, math.tau, 16, endpoint=False)]
+        goal = self.turned(screw, 90)
+        end = goal + [16.7, -10.2, 38.1]
+        frames = lambda p: [{'vertices': [list(q) for q in p], 'faces': []}]
+        steps = [{'object': 'screw', 'frames': frames(goal)}, {'object': 'screw', 'frames': frames(end)}]
+        at = lambda p: {'id': 'screw', 'lo': list(np.min(p, axis=0)), 'hi': list(np.max(p, axis=0))}
+        start, first = at(goal), at(goal + [16.7, 0, 0])
+        shape = turning.shape_in_box(steps, first)
+        there = lambda d: turning.moved_there(self.turned(screw, 97) + d, shape, first, start, 2.)
+        self.assertTrue(there([17.4, 0, 0]))
+        self.assertFalse(there([0, 0, 0]))                         # not moved yet
+        self.assertFalse(there([8, 0, 0]))
+        click = {k: v for k, v in at(end).items() if k != 'id'}     # "click the screw": its place has no id
+        self.assertTrue(turning.moved_there(self.turned(screw, 97) + [16.7, -10.2, 38.1], turning.shape_in_box(steps, click), click, None, 2.))
+        near = at(goal + [1.9, 0, 0])                              # a short move, within what counts as close
+        shape_near = turning.shape_in_box(steps, near)
+        self.assertFalse(turning.moved_there(goal, shape_near, near, start, 2.))
+        self.assertTrue(turning.moved_there(goal + [1.6, 0, 0], shape_near, near, start, 2.))
+        self.assertFalse(turning.moved_there(np.array(screw) + [16.7, 0, 0], shape, first, start, 2.))      # not turned
+        self.assertFalse(turning.moved_there(goal, goal, at(goal), at(np.array(goal) * 1.1), 2.))           # a change of size has its own check
+
+    def test_a_part_a_little_too_long_may_still_be_a_few_degrees_off(self):
+        # a thin rod made 8 % too long, then turned 9.6 degrees too far: each is close, so both together are
+        rod = np.array([[math.cos(k), math.sin(k), z] for z in (-14.5, 14.5) for k in np.linspace(0, math.tau, 16, endpoint=False)])
+        goal = self.turned(rod, 120)
+        self.assertTrue(turning.in_place(self.turned(rod * [.92, .92, 1.08], 129.6), goal, rod))
+        self.assertFalse(turning.in_place(self.turned(rod * [.92, .92, 1.08], 135), goal, rod))
+        self.assertFalse(turning.in_place(self.turned(rod * [.92, .92, 1.08], -120), goal, rod))
+
     def test_an_even_part_is_right_either_way(self):
         rod = [[x, 3 * math.cos(k), 3 * math.sin(k)] for x in (-1, 1) for k in np.linspace(0, math.tau, 24, endpoint=False)]
         goal = turning.rotated(rod, np.array([0., 0., 1.]), math.pi / 2, np.zeros(3))

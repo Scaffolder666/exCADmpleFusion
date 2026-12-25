@@ -11,7 +11,7 @@ import hashlib
 import ast
 from pathlib import Path
 HERE=Path(__file__).resolve().parent
-VERSION='1.18.0'
+VERSION='1.18.1'
 
 def run(*args):
     print('+',' '.join(map(str,args)),flush=True)
@@ -78,7 +78,7 @@ def main():
                         ignore=shutil.ignore_patterns('__pycache__','*.pyc','*.log','*.rgba.z'))
         (stage/'blender_manifest.toml').write_text('''schema_version = "1.0.0"
 id = "excam_puree"
-version = "1.18.0"
+version = "1.18.1"
 name = "EXCAMPLE Native"
 tagline = "Interactive design reasoning in Blender"
 maintainer = "EXCAMPLE research prototype"
@@ -94,7 +94,7 @@ license = ["SPDX:GPL-3.0-or-later"]
     if not dest.is_file():raise SystemExit('Extension zip missing.')
     with zipfile.ZipFile(dest) as z:
         names=z.namelist()
-        for member in ('native_tutorial/__init__.py','native_tutorial/tutorial/runtime/blender_adapter.py','native_tutorial/tutorial/runtime/teacher.py','__init__.py'):
+        for member in ('native_tutorial/__init__.py','native_tutorial/tutorial/runtime/blender_adapter.py','native_tutorial/tutorial/runtime/teacher.py','native_tutorial/tutorial/visuals/icons/cube.icon','__init__.py'):
             actual=next((n for n in names if n==member or n.endswith('/'+member)),None)
             if not actual:raise SystemExit('Incomplete archive: '+member)
             if member=='native_tutorial/tutorial/runtime/blender_adapter.py' and b'TEACHER=teacher.Teacher()' not in z.read(actual):raise SystemExit('Archive contains stale backend')

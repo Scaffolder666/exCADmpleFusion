@@ -2054,6 +2054,9 @@ def _clip_view(clip,step,now):
 CLIP_EDGE=(.96,.62,.04,1)      # orange: what the author emphasizes, as in the Studio
 
 
+CLIP_ICONS=Path(__file__).resolve().parent.parent/'visuals'/'icons'
+
+
 def _draw_clip():
     """What the teacher says in a clip, large, with the tool's own icon and key (draw-only)."""
     c=S.get('clip')
@@ -2075,7 +2078,11 @@ def _draw_clip():
         tx=x+pad;ty=y+h-pad
         if icon:
             _toolbar_entries(ctx)
-            _tool_icon(tx,y+(h-icon)/2,icon,TEACHER.tool_id,k,(str(step.get('shortcut') or '') or str(step.get('tool') or ' '))[:1].upper());tx+=icon+pad
+            letter=(str(step.get('shortcut') or '') or str(step.get('tool') or ' '))[:1].upper();iy=y+(h-icon)/2
+            name=clips.icon(S['lesson'],c['step']);picture=_picture_file(CLIP_ICONS/(name+'.icon')) if name else None
+            _tool_icon(tx,iy,icon,None if picture else TEACHER.tool_id,k,'' if picture else letter)
+            if picture:_draw_texture(picture[0],tx+icon*.14,iy+icon*.14,icon*.72,icon*.72)
+            tx+=icon+pad
         if head:_font(tx,ty-small,head,small,ACCENT);ty-=small*1.7
         for n,l in enumerate(lines):_font(tx,ty-fs-n*fs*1.4+fs*.12,l,fs,INK)
     finally:gpu.state.blend_set('NONE')
@@ -2786,7 +2793,18 @@ def _is_part(obj,place):
 
 def _same_place(item,want,start=None):
     """The part is where it goes: as typed, or near enough by hand (op_actions.box_fits)."""
-    return _exact_place(item,want) or op_actions.box_fits(item[2],item[3],want,start,_model_span())
+    return _exact_place(item,want) or op_actions.box_fits(item[2],item[3],want,start,_model_span()) or _tilted_there(item,want,start)
+
+
+def _tilted_there(item,want,start):
+    """A part turned a few degrees off in an earlier step fills a wider box ever after, most of all a small
+    one: it is judged by its own shape and its middle, whatever is done with it next."""
+    tol=op_actions.TOL_PLACE*_model_span()
+    if not turning.middle_near(item[2],item[3],want,tol):return False
+    turn=S.get('turn');steps=S['lesson']['steps']
+    last=turn['last'] if turn and turn['last']!=START else engine.position(S['lesson'],S['elapsed'])['index']
+    shape=turning.shape_in_box(steps[:last+1],want);points=_world_points(item[0]) if shape is not None else None
+    return points is not None and turning.moved_there(points,shape,want,start,tol)
 
 
 def _model_span():
@@ -4515,7 +4533,10 @@ def _illustration(rel):
     lesson=S.get('lesson') or {}
     source=lesson.get('source')
     if not rel or not source:return None
-    path=Path(source).parent/(rel+'.rgba.z')
+    return _picture_file(Path(source).parent/(rel+'.rgba.z'))
+
+
+def _picture_file(path):
     key=str(path)
     if key in _TEX_CACHE:return _TEX_CACHE[key]
     result=None

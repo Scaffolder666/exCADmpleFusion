@@ -31,7 +31,8 @@ TOL_DRAG_SPAN=.04
 TOL_SEEN=.03         # a smaller change than this share of the part cannot be judged by eye
 TOL_SIZE=.25          # a whole part's size, by eye
 HANDLE_REACH=3.       # growing more than this takes several pulls of the Scale tool's handle
-TOL_PLACE=.03         # a whole part's place, by eye: 3 % of the model so far
+TOL_PLACE=.03         # a whole part's place, by eye: 3 % of the model so far,
+TOL_SMALL=.5          # but never more than half of the part itself (a screw on an engine)
 COLOUR={'X':'red','Y':'green','Z':'blue'}
 EXTENT={'X':'wide','Y':'deep','Z':'tall'}
 
@@ -155,13 +156,13 @@ def _deg(v):
 def box_fits(lo,hi,want,start=None,model=0.):
     """A part sized and placed by hand, by eye (user request 2026-12-24: close is right).
     Its size is within a quarter each way, and each side of its box is near where it goes: within
-    15 % of the part's size that way, or 3 % of the model (less for a small part). `start` is the part's box
+    15 % of the part's size that way, or 3 % of the model (at most half of a small part). `start` is the part's box
     before the step: a side that visibly has to move counts only past half way."""
     sizes=[h-l for l,h in zip(want['lo'],want['hi'])];span=max(sizes) or 1.
     if any(abs((h-l)-size)>TOL_SIZE*size+1e-4*span for l,h,size in zip(lo,hi,sizes)):return False
     for side,now in (('lo',lo),('hi',hi)):
         for i,size in enumerate(sizes):
-            target=want[side][i];tol=max(TOL_DRAG*size,min(TOL_PLACE*model,TOL_SIZE*span))
+            target=want[side][i];tol=max(TOL_DRAG*size,min(TOL_PLACE*model,TOL_SMALL*span))
             before=start[side][i] if start and abs(start[side][i]-target)>TOL_SEEN*span else None
             if not _near(now[i],target,tol,before):return False
     return True

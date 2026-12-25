@@ -8,8 +8,11 @@ import math
 import numpy as np
 
 TOL_REACH = .10          # of the part's longest side: about ten degrees off for a long part
+TOL_BIGGER = .25         # a part made this much too big or small is still judged by its turn alone
 TOL_SEEN = .02           # a smaller difference cannot be seen
-TOL_CENTRE = .05         # of the part's longest side, or the 3 % of the model used for places
+TOL_MOVED = .03          # a smaller move cannot be seen (as actions.TOL_SEEN)
+TOL_CENTRE = .05         # of the part's longest side, or the 3 % of the model used for places,
+TOL_SMALL = .5           # but at most half of a small part (as actions.TOL_SMALL)
 
 
 def _directions(n=64):
@@ -32,30 +35,33 @@ def reach(points):
     return ((points - middle(points)) @ DIRECTIONS.T).max(axis=0)
 
 
-def _close(now, want, tol, start):
+def _close(now, want, tol, start, seen):
     """Near enough, and past half way where the difference from the start can be seen."""
     limit = np.full(np.shape(want), tol, dtype=float)
     if start is not None:
         short = (want - start) * (want - now) > 0
-        limit = np.where(short & (np.abs(want - start) > tol), np.minimum(tol, .5 * np.abs(want - start)), limit)
+        limit = np.where(short & (np.abs(want - start) > seen), np.minimum(tol, .5 * np.abs(want - start)), limit)
     return np.abs(now - want) <= limit
 
 
 def faces_right(now, want, start=None):
-    """Whether the points `now` are turned like `want`. `start`: the part before the turn."""
+    """Whether the points `now` are turned like `want`. `start`: the part before the turn.
+    Its size had its own step: made a little too big or small, it is also compared at the right size."""
     now, want = np.asarray(now, dtype=float), np.asarray(want, dtype=float)
     span = float(np.ptp(want, axis=0).max()) or 1.
     here, goal = reach(now), reach(want)
+    others = [reach(other) for other in _others(start, want)]
+    size = goal.max() / max(here.max(), 1e-9)
+    return _alike(here, goal, others, span) or (1 / (1 + TOL_BIGGER) <= size <= 1 + TOL_BIGGER and _alike(here * size, goal, others, span))
+
+
+def _alike(here, goal, others, span):
     off = np.abs(here - goal).max()
     if off > TOL_REACH * span:
         return False
     # Near the goal is not enough for a small turn or a nearly even part: it must look more like the
     # goal than like the part not turned yet, or turned the other way.
-    for other in _others(start, want):
-        far = reach(other)
-        if np.abs(far - goal).max() > TOL_SEEN * span and off >= np.abs(here - far).max():
-            return False
-    return True
+    return not any(np.abs(far - goal).max() > TOL_SEEN * span and off >= np.abs(here - far).max() for far in others)
 
 
 def _others(start, want):
@@ -73,9 +79,47 @@ def in_place(now, want, start=None, model_tol=0.):
     """Turned like `want` and with its middle where `want` has it, by eye."""
     now, want = np.asarray(now, dtype=float), np.asarray(want, dtype=float)
     span = float(np.ptp(want, axis=0).max()) or 1.
-    tol = max(TOL_CENTRE * span, min(model_tol, .25 * span))
+    tol = max(TOL_CENTRE * span, min(model_tol, TOL_SMALL * span))
     before = middle(np.asarray(start, dtype=float)) if start is not None else None
-    return bool(_close(middle(now), middle(want), tol, before).all()) and faces_right(now, want, start)
+    return bool(_close(middle(now), middle(want), tol, before, TOL_MOVED * span).all()) and faces_right(now, want, start)
+
+
+def _box(box):
+    return np.asarray(box['lo'], dtype=float), np.asarray(box['hi'], dtype=float)
+
+
+def middle_near(lo, hi, want, model_tol):
+    """A quick first look, before a part's points are read."""
+    a, b = _box(want)
+    limit = max(TOL_CENTRE * (b - a).max(), min(model_tol, TOL_SMALL * (b - a).max())) * 1.5 + 1e-9
+    return bool((np.abs((np.asarray(lo) + hi) / 2 - (a + b) / 2) <= limit).all())
+
+
+def shape_in_box(steps, want):
+    """The teacher's part want['id'] as last seen with the size of the box `want`, put into that box, or None.
+    The place of a part to click has no id: then it is the last part of that size."""
+    lo, hi = _box(want)
+    span = float((hi - lo).max()) or 1.
+    for step in reversed(steps):
+        if want.get('id') not in (None, step.get('object')) or not step.get('frames'):
+            continue
+        points = np.asarray(step['frames'][-1]['vertices'], dtype=float)
+        if len(points) and np.abs(np.ptp(points, axis=0) - (hi - lo)).max() <= 2e-3 * span:
+            return points + (lo + hi) / 2 - middle(points)
+    return None
+
+
+def moved_there(now, shape, want, start=None, model_tol=0.):
+    """`now` has the teacher's shape at the box `want`. `start`: the box before a move; a step that turns or
+    sizes the part has its own checks."""
+    lo, hi = _box(want)
+    before = None
+    if start is not None:
+        a, b = _box(start)
+        if np.abs((b - a) - (hi - lo)).max() > 2e-3 * ((hi - lo).max() or 1.):
+            return False
+        before = shape + (a + b) / 2 - (lo + hi) / 2
+    return in_place(now, shape, before, model_tol)
 
 
 def motion(before, after):

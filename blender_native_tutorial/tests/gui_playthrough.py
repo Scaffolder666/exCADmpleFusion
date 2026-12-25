@@ -259,8 +259,10 @@ def do_obj(nt, step, need):
         if ROUGH != 1.:                   # by eye: one move too far, the next one short
             # A size is off by that share. A place is aimed at the goal on screen, however far the part
             # travels: off by an eighth of that share of the model's size (8 % -> 1 %).
+            # A turn is off by at most 8 degrees, which the eye sees.
+            # A place or size is off by at most 40 % of the change itself: more is not doing the step.
             r = ROUGH if int(nth or 1) % 2 else 2 - ROUGH;slip = (r - 1)/8*nt._model_span()
-            a = {**a, 'value': a['value']*r if kind == 'rotate' else [x*r if x != 1. else x for x in a['value']] if kind == 'resize'
+            a = {**a, 'value': a['value'] + math.copysign(min(abs(a['value']*(r - 1)), math.radians(8)), a['value']*(r - 1)) if kind == 'rotate' else [x + math.copysign(min(abs(x*(r - 1)), abs(x - 1)*.4), r - 1) for x in a['value']] if kind == 'resize'
                  else [x + math.copysign(min(abs(slip), abs(x)*.4), x*slip) if x else x for x in a['value']]}
         o = a.get('orient', 'GLOBAL')     # G Z Z: the part's own axis
         if kind == 'rotate':    # typed in the viewport, R Y 60 turns +60: the view's operator stores -value

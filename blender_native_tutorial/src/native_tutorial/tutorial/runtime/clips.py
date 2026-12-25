@@ -48,6 +48,26 @@ def by_step(lesson):
     return out
 
 
+# Blender's own icon for a step's tool, as in the Studio: (start of the tool's name, file in visuals/icons)
+ICONS=(('Scale','scale'),('Rotate','rotate'),('Move','move'),('Shrink/Fatten','fatten'),('Inset','inset'),('Extrude','extrude'),
+       ('Bevel Depth','curve'),('Bevel','bevel'),('Loop Cut','loop_cut'),('Spin','spin'),('Duplicate','duplicate'),('Delete','delete'),
+       ('Add Cube','cube'),('Add Cylinder','cylinder'),('Add Cone','cone'),('Add Circle','circle'),('Add UV Sphere','sphere'),
+       ('Add Ico Sphere','sphere'),('Add Torus','torus'),('Add Plane','plane'),('Add Grid','grid'),('Add Path','curve'),('Add Bézier','curve'))
+MODIFIERS=('boolean','array','mirror','bevel','solidify','subsurf')
+
+
+def icon(lesson,index):
+    """The icon's name, or None where Blender has none."""
+    step=lesson['steps'][index]
+    if str(step.get('operator')).startswith('object.modifier'):
+        name=(step.get('args') or {}).get('name')
+        kinds=[(s.get('args') or {}).get('type') for s in lesson['steps'][:index+1] if s.get('operator')=='object.modifier_add'
+               and s.get('object')==step.get('object') and (s.get('args') or {}).get('name')==name]
+        kind=str(kinds[-1] if kinds else '').lower()
+        return (kind if kind in MODIFIERS else 'modifier')+'_modifier'
+    return next((file for start,file in ICONS if str(step.get('tool') or '').startswith(start)),None)
+
+
 def tool_progress(q):
     """How far the step's own motion is while its tool is explained: it waits, runs once, is taken back."""
     return 0. if q<.2 else (q-.2)/.35 if q<.55 else 1. if q<.8 else 0.

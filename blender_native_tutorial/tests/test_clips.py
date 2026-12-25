@@ -56,3 +56,16 @@ def test_an_exported_lesson_is_told_from_design_notes(tmp_path):
     c = tmp_path / 'c.json'; c.write_text('not json')
     d = tmp_path / 'd.txt'; d.write_text('notes')
     assert [is_lesson_file(p) for p in (a, b, c, d)] == [True, False, False, False]
+
+
+def test_every_tool_icon_is_blenders_own_picture():
+    folder = SRC / 'native_tutorial/tutorial/visuals/icons'
+    for name in [f for _, f in clips.ICONS] + [m + '_modifier' for m in clips.MODIFIERS + ('modifier',)]:
+        assert (folder / (name + '.icon')).read_bytes()[:6] == b'EXIMG1', name
+
+
+def test_a_modifier_has_the_icon_of_its_kind_and_a_join_has_none():
+    steps = [{'operator': 'object.modifier_add', 'object': 'p1', 'tool': 'Add Modifier', 'args': {'type': 'BOOLEAN', 'name': 'Stud'}},
+             {'operator': 'object.modifier_set', 'object': 'p1', 'tool': 'Modifier', 'args': {'name': 'Stud'}},
+             {'operator': 'object.join', 'object': 'p1', 'tool': 'Join'}, {'operator': 'mesh.inset', 'object': 'p1', 'tool': 'Inset Faces'}]
+    assert [clips.icon({'steps': steps}, i) for i in range(4)] == ['boolean_modifier', 'boolean_modifier', None, 'inset']
