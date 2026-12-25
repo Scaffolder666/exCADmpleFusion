@@ -414,15 +414,14 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
 #notes .steps .compact-step{gap:8px;grid-template-columns:44px minmax(0,1fr);padding:0;margin:0 0 5px}
 #notes .steps:has(.compact-step)::before{left:20px}
 #notes .compact-step .num{width:auto;min-width:40px;height:24px;padding:0 4px;font-size:10px;border-radius:12px}
-#notes .compact-step .sbody{padding:6px 9px;border-radius:6px;background:transparent;min-width:0}
-#notes .compact-step.on .sbody{background:var(--bluebg,#e8efff)}
+#notes .compact-step .sbody{padding:8px 9px;border-radius:6px;background:var(--sub);min-width:0;display:flow-root;border:1px solid var(--line)}
+#notes .compact-step.on .sbody{background:var(--bluebg,#e8efff);border-color:var(--blue)}
 #notes .compact-step .stt,#notes .compact-step .stask,#notes .compact-step .sth{margin:0;line-height:1.35}
 #notes .compact-step .stt{font-size:14px}
 #notes .compact-step .stask,#notes .compact-step .sth{font-size:13px}
 #notes .compact-preview{float:right;display:flex;gap:4px;padding:0;margin:0 0 4px 8px;border:0;background:transparent;cursor:pointer}
-#notes .compact-preview span{display:block;width:52px;font-size:10px;text-align:center;color:var(--mute)}
-#notes .compact-preview img{display:block;width:52px;height:39px;object-fit:contain;border:1px solid var(--line);border-radius:4px;background:var(--sub)}
-#notes .compact-step.on .compact-preview{display:none}
+#notes .compact-preview span{display:block;width:clamp(74px,9vw,116px);font-size:10px;text-align:center;color:var(--mute)}
+#notes .compact-preview img{display:block;width:100%;aspect-ratio:4/3;object-fit:contain;border:1px solid var(--line);border-radius:4px;background:var(--sub)}
 #notes .step-detail{margin-top:5px;font-size:12px;color:var(--mute)}
 #notes .step-detail[hidden]{display:none!important}
 #notes .step-detail summary{cursor:pointer;width:fit-content}
@@ -876,6 +875,12 @@ function wholeThumb(i,w,h,mesh){return thumb(mesh||M.frames[M.operations[i].id],
 // (user request 2026-12-23: notes show the shape before and after each action, large).
 function beforeMesh(i){const ops=M.operations,obj=o=>o.args?.object||o.source_name,me=obj(ops[i]);
   for(let j=i-1;j>=0;j--)if(obj(ops[j])===me&&M.frames[ops[j].id]?.v?.length)return M.frames[ops[j].id];return {v:[],t:[],s:[]}}
+// Map and Notes use the same recorded result image and camera.
+function stepCardThumb(i){
+  const o=M.operations[i];if(!o||!M.frames[o.id]?.v?.length)return '';
+  const key=M.id+'|card|'+i;
+  return thumbs[key]||(thumbs[key]=M.provenance?.history_limit?wholeThumb(i,192,144):stepThumb(i))
+}
 function beforeThumb(i){const k=M.id+i+'B';return thumbs[k]||(thumbs[k]=wholeThumb(i,480,360,beforeMesh(i)))}
 function projThumb(i,w,h){return thumb(M.frames[M.operations[i].id],w,h,builtSoFar(i),THUMB_NEW,below(i))}
 function thumb(mesh,w,h,ctx,base,below,whole){if(!window.THREE)return '';
@@ -1088,7 +1093,7 @@ function syncStep(fromUser=false){
     renderChainSel();document.querySelectorAll('#notes .stb').forEach(e=>e.classList.toggle('on',+e.dataset.i===cur));
     document.querySelectorAll('#notes .note-section-card').forEach(e=>e.classList.toggle('on',+e.dataset.noteSection===secSel));
     document.querySelectorAll('#notes [data-step-visual]').forEach(d=>{
-      const active=+d.dataset.stepVisual===cur;d.hidden=!active;
+      const active=+d.dataset.stepVisual===cur&&(detail||editing);d.hidden=!active;
       if(active&&!d.dataset.loaded){const i=+d.dataset.stepVisual;d.innerHTML=stepVisual(i,sections()[secOf(i)],false);d.dataset.loaded='true'}
     });
     if(fromUser)renderHier();
@@ -1169,11 +1174,11 @@ function partOf(title){const m=/^(.*?) \((tool for (.+?) ▸ .*|continued|\+(\d+
 function img44(i){return M.native?`<img alt="" data-nt="${i},${i},88,66">`:(stepThumb(i)?`<img alt="" src="${stepThumb(i)}">`:'<span class="noimg"></span>')}
 // Panel title says what the cards are (chapters or parts); one short key, only when there are arrows.
 const KEY_NEEDS='<svg width="34" height="10" aria-hidden="true"><path d="M1 5h26" stroke="#d9822b" stroke-width="2" stroke-dasharray="4 3"/><path d="M26 1l7 4-7 4z" fill="#d9822b"/></svg> needs the chapter it starts from';
-function renderSegs(){const box=$('chseg');if(!box)return;const chs=M.content.assemblies?chapters():[],k=sections()[secSel]?.ch;
+function renderSegs(){const box=$('chseg');if(!box)return;const chs=M.content.assemblies||recordedStudio(M)?chapters():[],k=sections()[secSel]?.ch;
   box.innerHTML=chs.map((c,j)=>`<i class="${j===k?'on':''}" style="flex:${T[c.end].end-T[c.start].start}" title="${j+1}. ${esc(c.title)}" data-s="${T[c.start].start}"></i>`).join('');
   box.querySelectorAll('i').forEach(e=>e.onclick=()=>seek(+e.dataset.s+.01,true))}
 function renderHier(){renderSegs();
-  const grouped=!!M.content.assemblies;$('hierTitle').textContent=grouped?'CHAPTERS':'PARTS';
+  const grouped=!!M.content.assemblies||recordedStudio(M);$('hierTitle').textContent=grouped?'CHAPTERS':'PARTS';
   $('hierKey').innerHTML=grouped?'Lines show chapter and section membership.'+(chapterNeeds().some(n=>n.length)?'<br>'+KEY_NEEDS:'') :'';if((M.content.dependencySuggestions||[]).some(d=>d.basis==='inferred'))
     $('hierKey').innerHTML+='<br><span style="color:#8056bd">···</span> Suggested dependency';
   $('hierKey').hidden=!$('hierKey').innerHTML;
@@ -1269,6 +1274,9 @@ function sectionStepGraph(ops,start,end){
   for(let i=start;i<=end;i++){
     const o=ops[i],name=objName(o),refs=(o.args?.changed||[])
       .filter(([k,v])=>USES.test(k)&&typeof v==='string').map(([,v])=>v);
+    const rec=o.args?.recorded;
+    // A source is evidence only when the recorder explicitly identifies a duplicate.
+    if(rec?.op?.startsWith('object.duplicate')&&typeof rec.source==='string')refs.push(rec.source);
     const ps=[...new Set([name,...refs].map(n=>last.get(n)).filter(n=>n!=null))];
     parents.push(ps);depth.push(ps.length?1+Math.max(...ps.map(p=>depth[p-start])):0);
     if(name)last.set(name,i);
@@ -1277,14 +1285,16 @@ function sectionStepGraph(ops,start,end){
 }
 function layoutChapterTree(root){
   const chapters=root.kids,nodes=[root],edges=[],arcs=[],arcTitles=[],suggestedArcs=[];
-  const gap=18,sw=168,sh=130,rowGap=34;
+  const gap=24,sw=168,sh=156,rowGap=38;
   const graphs=new Map();
   for(const ch of chapters)for(const sec of ch.kids){
     if(!sec.kids?.length)continue;
     const range=sections()[sec.gs[0]],g=sectionStepGraph(M.operations,range.start,range.end);
     const rows=[];g.depth.forEach((d,j)=>(rows[d]??=[]).push(j));
-    const width=Math.max(280,...rows.map(r=>r.length*(sw+gap)-gap));
-    graphs.set(sec,{...g,rows,width,start:range.start});
+    const bodyWidth=Math.max(280,...rows.map(r=>r.length*(sw+gap)-gap));
+    const longEdges=g.parents.reduce((n,ps,j)=>n+ps.filter(p=>g.depth[j]-g.depth[p-range.start]>1).length,0);
+    const width=bodyWidth+2*(longEdges?14+longEdges*9:0);
+    graphs.set(sec,{...g,rows,width,bodyWidth,start:range.start});
   }
   const widths=chapters.map(ch=>Math.max(280,...ch.kids.map(s=>graphs.get(s)?.width||280)));
   const W=widths.reduce((a,w)=>a+w+32,0)+20;
@@ -1299,7 +1309,7 @@ function layoutChapterTree(root){
       sec.x=x;sec.y=yy;sec.w=280;sec.h=90;nodes.push(sec);
       edges.push([c,sec,'M'+x+' '+(c.y+c.h)+'V'+yy]);yy+=sec.h+24;
       const g=graphs.get(sec);if(!g)return;
-      const positioned=new Map();
+      const positioned=new Map();let longLane=0;
       g.rows.forEach((row,d)=>{
         const rowW=row.length*(sw+gap)-gap;
         row.forEach((j,col)=>{
@@ -1312,7 +1322,12 @@ function layoutChapterTree(root){
         if(!ps.length)edges.push([sec,step,'M'+x+' '+(sec.y+sec.h)+'V'+(yy-10)+'H'+step.x+'V'+step.y]);
         for(const p of ps){const from=positioned.get(p);if(!from)continue;
           const mid=step.y-16;
-          edges.push([from,step,'M'+from.x+' '+(from.y+sh)+'V'+mid+'H'+step.x+'V'+step.y]);
+          // A dependency that skips levels routes around the cards, not behind them.
+          const lane=x+g.bodyWidth/2+10+9*longLane;
+          const far=step.y-from.y>sh+rowGap+1;
+          const route=far?'V'+(from.y+sh+10)+'H'+lane+'V'+mid+'H'+step.x:'V'+mid+'H'+step.x;
+          if(far)longLane++;
+          edges.push([from,step,'M'+from.x+' '+(from.y+sh)+route+'V'+step.y,'dependency']);
         }
       });
       yy+=g.rows.length*(sh+rowGap)+12;
@@ -1408,7 +1423,7 @@ function renderGraph(){
   }
   (G.arcs||[]).forEach((d,i)=>{e+=`<path d="${d}" fill="none" stroke="#d9822b" stroke-width="1.6" stroke-dasharray="5 3" marker-end="url(#needA)" style="pointer-events:stroke"><title>${esc(G.arcTitles?.[i]||'Chapter dependency')}</title></path>`});
   (G.suggestedArcs||[]).forEach(a=>{e+=`<path d="${a.d}" fill="none" stroke="#8056bd" stroke-width="1.6" stroke-dasharray="2 4" style="pointer-events:stroke"><title>${esc(a.title)}</title></path>`});
-  G.edges.forEach(([a,b,bus])=>{const y1=a.y+a.h,y2=b.y,m=(y1+y2)/2;e+=`<path d="${bus||`M${a.x} ${y1}C${a.x} ${m},${b.x} ${m},${b.x} ${y2}`}" fill="none" stroke="#9aa0b2" stroke-width="1.2"/>`});
+  G.edges.forEach(([a,b,bus,kind])=>{const y1=a.y+a.h,y2=b.y,m=(y1+y2)/2,dep=kind==='dependency';e+=`<path ${dep?'data-step-dependency="true"':''} d="${bus||`M${a.x} ${y1}C${a.x} ${m},${b.x} ${m},${b.x} ${y2}`}" fill="none" stroke="${dep?'#687d9b':'#9aa0b2'}" stroke-width="${dep?1.65:1.2}"${dep?' marker-end="url(#stepA)"':''}/>`});
   G.nodes.forEach((d,i)=>{const sel=d===on,cy=d.y+d.h/2-(recordedStudio(M)&&d.type!=='root'?10:0),stroke=sel?'var(--blue)':'#8b90a3',sw=sel?3:1.2;
     let body='';
     const badge=d.num?`<g transform="translate(${d.x-d.w/2+(d.type==='op'?14:4)} ${d.y-9})"><rect width="${d.num.length*7+12}" height="18" rx="9" fill="${sel?'var(--blue)':'#5b6070'}"/><text x="${(d.num.length*7+12)/2}" y="13" text-anchor="middle" font-size="11.5" font-weight="700" fill="#fff">${esc(d.num)}</text></g>`:'';
@@ -1419,20 +1434,20 @@ function renderGraph(){
       src=im?(M.native?'':d.type==='asm'?chapterThumb(+d.num-1,192,144):M.content.assemblies&&d.gs.length===1&&d.type==='part'?rangeThumb(sections()[d.gs[0]].start,sections()[d.gs[0]].end,192,144):M.provenance?.history_limit&&d.type==='part'?partThumb(d.end):stepThumb(d.end)):'';
       body=`<rect x="${d.x-d.w/2}" y="${d.y}" width="${d.w}" height="${d.h}" rx="${d.type==='root'?14:8}" fill="${d.type==='root'?'#f3f0ff':sel?'#eaf1ff':d.type==='asm'?'#f6f7fa':d.stepIndex!=null?'#e6f2ff':'#fff'}" stroke="${stroke}" stroke-width="${sw}"/>`+
         (im?`<image ${M.native?`data-nt="${d.end},${d.end},112,84"`:`href="${src}"`} x="${d.x-d.w/2+6}" y="${d.y+(d.h-44)/2-(recordedStudio(M)&&d.type!=='root'?10:0)}" width="58" height="44" preserveAspectRatio="xMidYMid meet"/>`:'')+
-        (()=>{const fs=d.type==='root'?16:13.5,room=d.x+d.w/2-tx-8,L=wrapText(d.label,Math.max(6,Math.floor(room/(fs*.56))),2),S=(d.sub||'').length>Math.floor(room/6)?(d.sub||'').slice(0,Math.floor(room/6)-1)+'…':(d.sub||''),y0=d.stepIndex!=null?d.y+91:cy-(L.length-1)*8-3+(d.sub?0:8);
+        (()=>{const fs=d.type==='root'?16:13.5,room=d.x+d.w/2-tx-8,L=wrapText(d.label,Math.max(6,Math.floor(room/(fs*.56))),2),S=(d.sub||'').length>Math.floor(room/6)?(d.sub||'').slice(0,Math.floor(room/6)-1)+'…':(d.sub||''),y0=d.stepIndex!=null?d.y+103:cy-(L.length-1)*8-3+(d.sub?0:8);
           const N='';
           return L.map((l,k)=>`<text x="${tx}" y="${y0+k*16}" font-size="${fs}" font-weight="700" fill="#1d1f27">${esc(l)}</text>`).join('')+`<text x="${tx}" y="${y0+(L.length-1)*16+17}" font-size="11" fill="#5b6070">${esc(S)}</text>`+N})()}
     if(recordedStudio(M)&&d.stepIndex!=null){
       const x=d.x-d.w/2+8,y=d.y+7;
-      const src=M.native?'':stepThumb(d.stepIndex);
-      body+=`<image ${M.native?`data-nt="${d.stepIndex},${d.stepIndex},152,72"`:`href="${src}"`} x="${x}" y="${y}" width="152" height="72" preserveAspectRatio="xMidYMid meet"/>`;
+      const src=M.native?'':stepCardThumb(d.stepIndex);
+      body+=`<image ${M.native?`data-nt="${d.stepIndex},${d.stepIndex},192,144"`:`href="${src}"`} x="${x}" y="${y}" width="152" height="85" preserveAspectRatio="xMidYMid meet"/>`;
     }
     if(recordedStudio(M)&&d.type==='part'&&d.gs.length===1){
       const sec=sections()[d.gs[0]],x=d.x+d.w/2-24,y=d.y+5;
       body+=`<g class="tree-expand" data-tree-expand="${sec.start}" role="button" aria-label="Toggle steps"><rect x="${x}" y="${y}" width="19" height="19" rx="4" fill="#e5eaf4" stroke="#a4afc3"/><text x="${x+9.5}" y="${y+14}" text-anchor="middle" font-size="15" fill="#344563">${treeExpanded.has(sec.start)?'−':'+'}</text></g>`;
     }
     n+=`<g class="gn"  data-i="${i}" role="button" aria-label="${esc((d.num?(d.stepIndex!=null?'Step ':d.type==='asm'?'Chapter ':'Section ')+d.num+': ':'')+d.label+(d.sub?', '+d.sub:''))}"><title>${esc((d.num?d.num+' ':'')+d.label)}</title>${body}${badge}</g>`});
-  box.innerHTML=`<svg role="img" aria-label="How the model is built"><defs><marker id="needA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#d9822b"/></marker></defs><g id="gv" transform="translate(${gview.x} ${gview.y}) scale(${gview.k})">${e}${n}</g></svg>
+  box.innerHTML=`<svg role="img" aria-label="How the model is built"><defs><marker id="needA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#d9822b"/></marker><marker id="stepA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#687d9b"/></marker></defs><g id="gv" transform="translate(${gview.x} ${gview.y}) scale(${gview.k})">${e}${n}</g></svg>
     <div class="gctl"><button data-z="out" aria-label="Zoom out">−</button><button data-z="in" aria-label="Zoom in">+</button><button data-z="fit" aria-label="Show all" title="Show all">⤢</button></div>`;
   if(M.native)fillNatThumbs(box);
   const apply=()=>box.querySelector('#gv').setAttribute('transform',`translate(${gview.x} ${gview.y}) scale(${gview.k})`);
@@ -1503,8 +1518,9 @@ function stepBlock(i,s,printable){const o=M.operations[i],t=text(o),e=t._e,ed=ed
   if(editing&&i>0){const sb=st().units.some(u=>u.start===i),cb=st().chapters.some(c=>c.start===i);
     h+=`<div class="edact"><button data-a="${sb?'unu':'u'}" data-i="${i}">${sb?'Merge into the previous section':'Start a new section here'}</button><button data-a="${cb?'unch':'ch'}" data-i="${i}">${cb?'Merge into the previous chapter':'Start a new chapter here'}</button></div>`}
   if(compactStudio()&&!printable&&img){
-    if(M.frames[o.id]?.v?.length)h=h.replace('<div class="sbody">',`<div class="sbody"><button type="button" class="compact-preview" data-seek="${i}" aria-label="Show step ${i-s.start+1}"><span><img alt="" data-step-thumb="${i}" data-side="after">Step ${i-s.start+1}</span></button>`);
-    h+=`<div class="step-detail" data-step-visual="${i}"${i===cur?"":" hidden"}>${i===cur?stepVisual(i,s,false):""}</div>`;
+    if(M.frames[o.id]?.v?.length)h=h.replace('<div class="sbody">',`<div class="sbody"><button type="button" class="compact-preview" data-seek="${i}" aria-label="Show step ${stepLabel(s,i)}"><span><img alt="Result of step ${stepLabel(s,i)}" data-step-thumb="${i}" data-side="after"></span></button>`);
+    const expanded=i===cur&&(detail||editing);
+    h+=`<div class="step-detail" data-step-visual="${i}"${expanded?"":" hidden"}>${expanded?stepVisual(i,s,false):""}</div>`;
   }else h+=stepVisual(i,s,printable);
   return h+'</div></li>'}
 function stepVisual(i,s,printable){const o=M.operations[i],t=text(o);let h='';
@@ -1582,7 +1598,7 @@ function renderNotes(){const oldLocation=notesLocation,oldScroll=$('notes').scro
   }
   if(inter){const s=secs[secSel],c=chs[s.ch],mine=secs.filter(x=>x.ch===s.ch);
     const A=M.content.assemblies?.[s.ch],part=objName(M.operations[s.start]);
-    h+=(M.blender_lesson?`<p class="notes-context">Chapter ${s.ch+1} · ${esc(c.title)}</p>`:A?chapterSummary(s.ch,s,ed):`<div class="chap"><span class="chn">${A?'Chapter':'Part'} ${s.ch+1} of ${chs.length}</span><span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span><span class="chs">${A?'Section '+(mine.indexOf(s)+1)+' of '+mine.length:mine.length>1?`Stage ${mine.indexOf(s)+1} of ${mine.length}`:''}</span></div>`+(A&&st().chapters.find(x=>x.start===c.start)?.why?`<p class="chwhy" contenteditable="${ed}" data-why="${c.start}">${esc(chapterDisplayWhy(s.ch))}</p>`:''))+(compactStudio()?secs.map((x,g)=>x.ch===s.ch?section(x,false,g):'').join(''):section(s,false))+(!M.blender_lesson&&A&&s===mine.at(-1)?`<p class="recap"><b>Done:</b> ${esc(recapText(s.ch).replace(/^That finishes /,''))}</p>`:'');
+    h+=(compactStudio()?`<p class="notes-context">Chapter ${s.ch+1} · ${esc(c.title)}</p>`:A?chapterSummary(s.ch,s,ed):`<div class="chap"><span class="chn">${A?'Chapter':'Part'} ${s.ch+1} of ${chs.length}</span><span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span><span class="chs">${A?'Section '+(mine.indexOf(s)+1)+' of '+mine.length:mine.length>1?`Stage ${mine.indexOf(s)+1} of ${mine.length}`:''}</span></div>`+(A&&st().chapters.find(x=>x.start===c.start)?.why?`<p class="chwhy" contenteditable="${ed}" data-why="${c.start}">${esc(chapterDisplayWhy(s.ch))}</p>`:''))+(compactStudio()?secs.map((x,g)=>x.ch===s.ch?section(x,false,g):'').join(''):section(s,false))+(!M.blender_lesson&&A&&s===mine.at(-1)?`<p class="recap"><b>Done:</b> ${esc(recapText(s.ch).replace(/^That finishes /,''))}</p>`:'');
     const nx=secs[secSel+1];if(nx&&!editing&&!compactStudio())h+=`<button class="nextsec" data-g="${secSel+1}">Next: ${esc(nx.title)} ›</button>`}
   else chs.forEach((c,k)=>{h+=`<div class="chap big">CHAPTER ${k+1}: <span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span></div>`;secs.forEach(s=>{if(s.ch===k)h+=section(s,true)})});
   $('notes').innerHTML=h;wireNotes();if(inter&&compactStudio()){if(oldLocation===notesLocation)$('notes').scrollTop=oldScroll;else revealNoteStep(cur,true)}if(inter&&img&&!M.native)startGifs();else clearInterval(gifTimer)}
@@ -1593,7 +1609,7 @@ function loadNoteThumbs(n){
   const load=el=>{if(el.getAttribute('src'))return;
     const i=+(el.dataset.stepThumb??el.dataset.sequenceI),before=(el.dataset.side??el.dataset.sequenceSide)==='before',
       key=M.id+'preview'+i+(before?'before':'after');
-    el.src=thumbs[key]||(thumbs[key]=M.provenance?.history_limit?wholeThumb(i,128,96,before?beforeMesh(i):undefined):before?beforeThumb(i):stepThumb(i))};
+    el.src=before?(thumbs[key]||(thumbs[key]=M.provenance?.history_limit?wholeThumb(i,128,96,beforeMesh(i)):beforeThumb(i))):stepCardThumb(i)};
   if(!('IntersectionObserver' in window)){images.forEach(load);return}
   noteThumbObserver=new IntersectionObserver(entries=>entries.forEach(e=>{
     if(e.isIntersecting){load(e.target);noteThumbObserver?.unobserve(e.target)}
@@ -2475,9 +2491,14 @@ function boundaryMove(i,dest){
 // Show the selected section's nearby steps directly under its graph node.
 const originalGraphModel=graphModel;
 graphModel=function(){
-  const root=originalGraphModel();if(!recordedStudio(M))return root;
-  const secs=sections();
-  root.kids.filter(n=>n.type==='asm').forEach(ch=>{
+  if(!recordedStudio(M))return originalGraphModel();
+  const secs=sections(),chs=chapters(),need=chapterNeeds();
+  // A recorded draft gets the same chapter/section map even when optional AI grouping is unavailable.
+  const root={type:'root',label:M.title||'Model',sub:chs.length+' chapters · '+secs.length+' sections',gs:[],end:M.operations.length-1,kids:chs.map((c,k)=>{
+    const gs=secs.map((sec,g)=>sec.ch===k?g:-1).filter(g=>g>=0);
+    return {type:'asm',label:c.title,num:String(k+1),sub:gs.length+' sections',gs,end:c.end,needs:need[k],kids:[]}
+  })};
+  root.kids.forEach(ch=>{
     ch.kids=(ch.gs.includes(secSel)?ch.gs:[]).map(g=>{const sec=secs[g];return {type:'part',label:sec.title,
       num:secLabel(sec).replace('Section ',''),sub:'',gs:[g],end:sec.end,
       kids:treeExpanded.has(sec.start)?Array.from({length:sec.end-sec.start+1},(_,j)=>{

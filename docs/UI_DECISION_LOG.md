@@ -208,4 +208,8 @@ The map expands the active section into numbered steps such as 1.1.1 and 1.1.2. 
 
 ## 2026-12-25 — Dependencies and pictures within sections
 
-The expanded section shows individual step cards with recorded geometry. Steps editing the same object follow its latest recorded state, and object references can join separate branches. Links express available recording evidence and do not establish independence when references are missing. Notes keeps a consistent result preview per step and shows the available sequence on selection.
+The expanded section shows individual step cards with recorded geometry. Steps editing the same object follow its latest recorded state, and object references can join separate branches. Unrelated operations remain separate. These links express available recording evidence and do not establish independence when references are missing. Notes keeps a consistent result preview per step and shows the available sequence on selection.
+
+## 2026-12-25 — Uniform step cards and explicit graph edges
+
+The default Notes card uses a single result image with its action and shared step number; selecting it changes the highlight, not its visual format. Detailed view still exposes available recorded before/intermediate/after states and command guidance. The map and Notes use identical result-image rendering. Within sections, directed edges represent recorded state transitions or references, and long links are routed outside intermediate cards. Explicitly recorded duplication sources are retained by the Blender exporter; absent sources are not guessed. The same map is available for drafts that lack optional AI grouping. This is a presentation and evidence-preservation change, not a change to ordering or geometry.

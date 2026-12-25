@@ -1206,7 +1206,7 @@ def export_player(destination):
             frames[step_id] = mesh
             operations.append({"id": step_id, "operator": tool,
                                "args": {"object": obj.name, "recorded": {k: step.get(k) for k in
-                                                                       ("op", "props", "macros", "mode", "before", "seq")
+                                                                       ("op", "props", "macros", "mode", "before", "seq", "source")
                                                                        if step.get(k) is not None},
                                         "settings": {}, "changed": []},
                                "source_name": obj.name, "duration": 3, "execution_status": "recorded"})
