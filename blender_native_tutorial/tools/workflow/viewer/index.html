@@ -410,6 +410,24 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
 #notes .strip{gap:5px;scrollbar-width:thin}
 #notes .strip figure{flex-basis:100px}
 #notes .strip img{width:100px}
+/* Recorded lessons keep the outline readable. Full imagery loads on disclosure. */
+#notes .steps .compact-step{gap:8px;grid-template-columns:24px minmax(0,1fr);padding:0;margin:0 0 5px}
+#notes .compact-step .num{width:24px;height:24px;font-size:11px}
+#notes .compact-step .sbody{padding:6px 9px;border-radius:6px;background:transparent;min-width:0}
+#notes .compact-step.on .sbody{background:var(--bluebg,#e8efff)}
+#notes .compact-step .stt,#notes .compact-step .stask,#notes .compact-step .sth{margin:0;line-height:1.35}
+#notes .compact-step .stt{font-size:14px}
+#notes .compact-step .stask,#notes .compact-step .sth{font-size:13px}
+#notes .step-detail{margin-top:5px;font-size:12px;color:var(--mute)}
+#notes .step-detail[hidden]{display:none!important}
+#notes .step-detail summary{cursor:pointer;width:fit-content}
+#notes .step-detail .vis{margin-top:6px}
+#notes .strip.compact-strip{margin:4px 0 9px;gap:4px}
+#notes .compact-strip figure{flex-basis:76px}
+#notes .compact-strip img{width:76px}
+#notes .compact-strip figcaption{font-size:10px}
+#notes .compact-strip .arr{font-size:13px}
+
 @media(min-width:1181px){
   .cols{grid-template-columns:minmax(250px,1.05fr) 24px minmax(250px,1fr) minmax(360px,1.45fr)}
   .cols.nohier{grid-template-columns:minmax(250px,1fr) 24px minmax(360px,1.6fr)}
@@ -445,6 +463,8 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
 .tree-editbar button{display:block;width:100%;text-align:left;font:inherit;border:0;background:transparent;border-radius:4px;padding:6px 9px;color:var(--ink)}
 .tree-editbar button:hover:not(:disabled){background:var(--bluebg)}
 .tree-editbar button:disabled{opacity:.45}
+.tree-editbar button[hidden]{display:none!important}
+.notes-context{margin:0 0 8px;color:var(--muted,#606a7a);font-size:12px;line-height:1.4}
 #tree .gn.tree-picked>rect:first-child{stroke:#2563eb;stroke-width:3}
 .tree-select-box{fill:#2563eb22;stroke:#2563eb;stroke-width:1;pointer-events:none}
 .tree-expand{cursor:pointer}
@@ -504,7 +524,7 @@ body.pane-resizing,body.pane-resizing *{cursor:col-resize!important;user-select:
       <div class="ph"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="9" y="3" width="6" height="5"/><rect x="3" y="16" width="6" height="5"/><rect x="15" y="16" width="6" height="5"/><path d="M12 8v4M6 16v-4h12v4"/></svg><span id="hierTitle">TUTORIAL MAP</span></h2>
         <div class="seg2" role="group" aria-label="Hierarchy view"><button id="hTree" class="on">Tree</button><button id="hLay">Layers</button></div></div>
       <p class="small-note" id="hierKey"></p>
-      <details class="map-key" id="mapLegend" hidden open>
+      <details class="map-key" id="mapLegend" hidden>
         <summary>Color key</summary><div class="map-key-items" id="mapLegendItems"></div>
       </details>
       <div class="tree-editbar" id="treeEditBar" hidden>
@@ -631,7 +651,7 @@ function applyAssemblies(m,asm){const runs=[];
     if(last?.sc&&last.sc!==sc)closedSec.add(last.sc);
     const same=u&&last&&(sc?last.sc===sc&&last.ch===u.ch:u===last);
     if(same)units.at(-1).step_ids.push(o.id);else units.push({id:(sc?'sec':(u?.id||o.id))+'~'+units.length,title:sc?.title||u?.title||m.content.steps?.[o.id]?.title||o.operator,step_ids:[o.id]});last=u});
-  return {...m,id:m.id+'~asm',title:asm.model||m.title,operations:ops,content:{...m.content,chapters,follow_units:units,assemblies:asm.assemblies}}}
+  return {...m,id:m.id+'~asm',title:asm.model||m.title,operations:ops,content:{...m.content,chapters,follow_units:units,assemblies:asm.assemblies,dependencySuggestions:asm.dependencies||[]}}}
 
 
 /* ----- persistence ----- */
@@ -1026,12 +1046,17 @@ function seek(t,fromUser){time=Math.max(0,Math.min(TOTAL,t));const i=stepAt(time
   showFrame(i,p);if(i!==cur||fromUser)syncSourceTime(i);$('seek').value=Math.round(time/TOTAL*1000);$('clock').textContent=mmss(time)+' / '+mmss(TOTAL);
   if(i!==cur||fromUser){cur=i;$('cap').textContent=text(M.operations[i]).how||'';syncStep()}}
 function syncStep(){
-  if(M?.blender_lesson)graphTeachingTarget=targetStep(cur);
+  if(recordedStudio(M))graphTeachingTarget=targetStep(cur);
   document.querySelectorAll('#trans .tl').forEach(e=>e.classList.toggle('on',+e.dataset.i===cur));
   const on=document.querySelector('#trans .tl.on'),box=$('trans');
   if(on){const top=on.offsetTop-box.offsetTop;if(top<box.scrollTop||top>box.scrollTop+box.clientHeight-40)box.scrollTop=top-40}
   const s=secOf(cur);if(s!==secSel&&!editing){secSel=s;renderHier();renderNotes()}
-  else{renderChainSel();document.querySelectorAll('#notes .stb').forEach(e=>e.classList.toggle('on',+e.dataset.i===cur))}}
+  else{renderChainSel();document.querySelectorAll('#notes .stb').forEach(e=>e.classList.toggle('on',+e.dataset.i===cur));
+    document.querySelectorAll('#notes [data-step-visual]').forEach(d=>{
+      const active=+d.dataset.stepVisual===cur;d.hidden=!active;
+      if(active&&!d.dataset.loaded){const i=+d.dataset.stepVisual;d.innerHTML=stepVisual(i,sections()[secOf(i)],false);d.dataset.loaded='true'}
+    })
+  }}
 let last=0;function loop(now){requestAnimationFrame(loop);const dt=Math.min(.1,(now-last)/1000);last=now;
   if(playing){if(time>=TOTAL){playing=false;setPlay()}else seek(time+dt)}if(CT){followPart();glide(dt);CT.update();R.render(S,C)}}
 function setPlay(){$('play').innerHTML=playing?'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>':'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg>';$('play').setAttribute('aria-label',playing?'Pause':'Play')}
@@ -1112,9 +1137,11 @@ function renderSegs(){const box=$('chseg');if(!box)return;const chs=M.content.as
   box.querySelectorAll('i').forEach(e=>e.onclick=()=>seek(+e.dataset.s+.01,true))}
 function renderHier(){renderSegs();
   const grouped=!!M.content.assemblies;$('hierTitle').textContent=grouped?'CHAPTERS':'PARTS';
-  $('hierKey').innerHTML=grouped?'Lines show chapter and section membership.'+(chapterNeeds().some(n=>n.length)?'<br>'+KEY_NEEDS:'') :'';$('hierKey').hidden=!$('hierKey').innerHTML;
-  if(M.blender_lesson&&hierMode==='tree')$('hierKey').hidden=true;
-  $('mapLegend').hidden=!M.blender_lesson||hierMode!=='tree';
+  $('hierKey').innerHTML=grouped?'Lines show chapter and section membership.'+(chapterNeeds().some(n=>n.length)?'<br>'+KEY_NEEDS:'') :'';if((M.content.dependencySuggestions||[]).some(d=>d.basis==='inferred'))
+    $('hierKey').innerHTML+='<br><span style="color:#8056bd">···</span> Suggested dependency';
+  $('hierKey').hidden=!$('hierKey').innerHTML;
+  if(recordedStudio(M)&&hierMode==='tree')$('hierKey').hidden=true;
+  $('mapLegend').hidden=!recordedStudio(M)||hierMode!=='tree';
   $('treeEditBar').hidden=true;
   if(!$('mapLegendItems').children.length){
     const entries=[['reason','Reason'],['tool','Tool'],['selection','Selection'],['action','Action'],['check','Result'],['tip','Tip'],['warning','Warning'],['high','Emphasized']];
@@ -1186,7 +1213,7 @@ function wrapText(t,w,n){const out=[];let line='';for(const word of String(t).sp
   return out.map(l=>l.length>w?l.slice(0,w-1)+'…':l)}
 // Chapter and section nodes share one graph. Dashed links are recorded dependencies.
 function layoutChapterTree(root){
-  const chapters=root.kids,W=chapters.length*242+20,nodes=[root],edges=[],arcs=[],arcTitles=[];
+  const chapters=root.kids,W=chapters.length*242+20,nodes=[root],edges=[],arcs=[],arcTitles=[],suggestedArcs=[];
   root.w=200;root.h=64;root.x=W/2;root.y=0;
   const pairs=chapters.flatMap((c,k)=>(c.needs||[]).map(j=>[j,k]));
   const y=110+Math.min(pairs.length,12)*8;let H=y+90;
@@ -1210,9 +1237,25 @@ function layoutChapterTree(root){
     H=Math.max(H,yy);
   });
   pairs.forEach(([j,k],i)=>{const a=chapters[j],b=chapters[k];if(a&&b){arcs.push('M'+a.x+' '+a.y+'V'+(88+(i%12)*8)+'H'+b.x+'V'+b.y);arcTitles.push(needText(k))}});
-  return {nodes,edges,arcs,arcTitles,W,H,wide:true}
+  // Suggested links remain separate from recorded prerequisites.
+  const home=new Map();
+  sections().forEach(sec=>{for(let i=sec.start;i<=sec.end;i++){
+    const name=objName(M.operations[i]);if(name&&!home.has(name))home.set(name,sec.ch)
+  }});
+  const shown=new Set(pairs.map(([a,b])=>a+':'+b));
+  for(const link of M.content.dependencySuggestions||[]){
+    if(link.basis!=='inferred')continue;
+    const a=home.get(link.from),b=home.get(link.to),key=a+':'+b;
+    if(a==null||b==null||a===b||shown.has(key))continue;
+    shown.add(key);
+    const from=chapters[a],to=chapters[b];if(!from||!to)continue;
+    const lane=82+(suggestedArcs.length%3)*5;
+    suggestedArcs.push({d:'M'+from.x+' '+from.y+'V'+lane+'H'+to.x+'V'+to.y,
+      title:'Suggested: '+link.from+' → '+link.to+' · '+(link.why||'')});
+  }
+  return {nodes,edges,arcs,arcTitles,suggestedArcs,W,H,wide:true}
 }
-function layoutGraph(root,panel=300){if(M.blender_lesson&&root.kids[0]?.type==='asm')return layoutChapterTree(root);const size={root:[200,64],asm:[200,74],part:[190,74],op:[132,58],step:[150,44]},GX=22,GY=58;let nodes=[],edges=[];
+function layoutGraph(root,panel=300){if(recordedStudio(M)&&root.kids[0]?.type==='asm')return layoutChapterTree(root);const size={root:[200,64],asm:[200,74],part:[190,74],op:[132,58],step:[150,44]},GX=22,GY=58;let nodes=[],edges=[];
   const stepColumn=n=>n.kids.length>0&&n.kids.every(k=>k.stepIndex!=null);
   const width=n=>{n.w=size[n.type][0];n.h=size[n.type][1];const widths=n.kids.map(width);
     const kw=stepColumn(n)?Math.max(...widths)+14:widths.reduce((a,k)=>a+k,0)+GX*Math.max(0,n.kids.length-1);
@@ -1260,7 +1303,7 @@ function renderGraph(){const box=$('tree');box.classList.remove('compact-tree','
   else if(on){const sx=on.x*gview.k+gview.x,sy=on.y*gview.k+gview.y;if(sx<0||sx>bw||sy<0||sy>bh){gview.x=bw/2-on.x*gview.k;gview.y=bh/3-on.y*gview.k}}
   let e='',n='';
   // Subtle boundaries show the same chapter/section membership as the outline.
-  if(M.blender_lesson&&G.wide&&G.nodes[0]?.kids?.[0]?.type==='asm'){
+  if(recordedStudio(M)&&G.wide&&G.nodes[0]?.kids?.[0]?.type==='asm'){
     const frame=(d,left,top,width,height,cls)=>{
       const key=treeNodeKey(d);
       return `<rect class="tree-group-frame ${cls}${treePicked.has(key)?' group-picked':''}" data-group-key="${esc(key)}" x="${left}" y="${top}" width="${width}" height="${height}" rx="12"/>`
@@ -1275,8 +1318,9 @@ function renderGraph(){const box=$('tree');box.classList.remove('compact-tree','
     })
   }
   (G.arcs||[]).forEach((d,i)=>{e+=`<path d="${d}" fill="none" stroke="#d9822b" stroke-width="1.6" stroke-dasharray="5 3" marker-end="url(#needA)" style="pointer-events:stroke"><title>${esc(G.arcTitles?.[i]||'Chapter dependency')}</title></path>`});
+  (G.suggestedArcs||[]).forEach(a=>{e+=`<path d="${a.d}" fill="none" stroke="#8056bd" stroke-width="1.6" stroke-dasharray="2 4" style="pointer-events:stroke"><title>${esc(a.title)}</title></path>`});
   G.edges.forEach(([a,b,bus])=>{const y1=a.y+a.h,y2=b.y,m=(y1+y2)/2;e+=`<path d="${bus||`M${a.x} ${y1}C${a.x} ${m},${b.x} ${m},${b.x} ${y2}`}" fill="none" stroke="#9aa0b2" stroke-width="1.2"/>`});
-  G.nodes.forEach((d,i)=>{const sel=d===on,cy=d.y+d.h/2-(M.blender_lesson&&d.type!=='root'?10:0),stroke=sel?'var(--blue)':'#8b90a3',sw=sel?3:1.2;
+  G.nodes.forEach((d,i)=>{const sel=d===on,cy=d.y+d.h/2-(recordedStudio(M)&&d.type!=='root'?10:0),stroke=sel?'var(--blue)':'#8b90a3',sw=sel?3:1.2;
     let body='';
     const badge=d.num&&d.stepIndex==null?`<g transform="translate(${d.x-d.w/2+(d.type==='op'?14:4)} ${d.y-9})"><rect width="${d.num.length*7+12}" height="18" rx="9" fill="${sel?'var(--blue)':'#5b6070'}"/><text x="${(d.num.length*7+12)/2}" y="13" text-anchor="middle" font-size="11.5" font-weight="700" fill="#fff">${esc(d.num)}</text></g>`:'';
     if(d.type==='op')body=`<path d="${hex(d.w,d.h)}" transform="translate(${d.x} ${cy})" fill="${OPC[d.label]||'#eceef3'}" stroke="${stroke}" stroke-width="${sw}"/>
@@ -1285,11 +1329,11 @@ function renderGraph(){const box=$('tree');box.classList.remove('compact-tree','
     else{const im=d.type!=='step'&&d.type!=='root',tx=im?d.x-d.w/2+70:d.x-d.w/2+10,
       src=im?(M.native?'':d.type==='asm'?chapterThumb(+d.num-1,192,144):M.content.assemblies&&d.gs.length===1&&d.type==='part'?rangeThumb(sections()[d.gs[0]].start,sections()[d.gs[0]].end,192,144):M.provenance?.history_limit&&d.type==='part'?partThumb(d.end):stepThumb(d.end)):'';
       body=`<rect x="${d.x-d.w/2}" y="${d.y}" width="${d.w}" height="${d.h}" rx="${d.type==='root'?14:8}" fill="${d.type==='root'?'#f3f0ff':sel?'#eaf1ff':d.type==='asm'?'#f6f7fa':d.stepIndex!=null?'#e6f2ff':'#fff'}" stroke="${stroke}" stroke-width="${sw}"/>`+
-        (im?`<image ${M.native?`data-nt="${d.end},${d.end},112,84"`:`href="${src}"`} x="${d.x-d.w/2+6}" y="${d.y+(d.h-44)/2-(M.blender_lesson&&d.type!=='root'?10:0)}" width="58" height="44" preserveAspectRatio="xMidYMid meet"/>`:'')+
+        (im?`<image ${M.native?`data-nt="${d.end},${d.end},112,84"`:`href="${src}"`} x="${d.x-d.w/2+6}" y="${d.y+(d.h-44)/2-(recordedStudio(M)&&d.type!=='root'?10:0)}" width="58" height="44" preserveAspectRatio="xMidYMid meet"/>`:'')+
         (()=>{const fs=d.type==='root'?16:13.5,room=d.x+d.w/2-tx-8,L=wrapText(d.label,Math.max(6,Math.floor(room/(fs*.56))),2),S=(d.sub||'').length>Math.floor(room/6)?(d.sub||'').slice(0,Math.floor(room/6)-1)+'…':(d.sub||''),y0=cy-(L.length-1)*8-3+(d.sub?0:8);
           const N='';
           return L.map((l,k)=>`<text x="${tx}" y="${y0+k*16}" font-size="${fs}" font-weight="700" fill="#1d1f27">${esc(l)}</text>`).join('')+`<text x="${tx}" y="${y0+(L.length-1)*16+17}" font-size="11" fill="#5b6070">${esc(S)}</text>`+N})()}
-    if(M.blender_lesson&&d.type==='part'&&d.gs.length===1){
+    if(recordedStudio(M)&&d.type==='part'&&d.gs.length===1){
       const sec=sections()[d.gs[0]],x=d.x+d.w/2-24,y=d.y+5;
       body+=`<g class="tree-expand" data-tree-expand="${sec.start}" role="button" aria-label="Toggle steps"><rect x="${x}" y="${y}" width="19" height="19" rx="4" fill="#e5eaf4" stroke="#a4afc3"/><text x="${x+9.5}" y="${y+14}" text-anchor="middle" font-size="15" fill="#344563">${treeExpanded.has(sec.start)?'−':'+'}</text></g>`;
     }
@@ -1352,8 +1396,10 @@ function sameTaskLabel(title,task){
     .filter(w=>w&&!['a','an','the','as'].includes(w)).join(' ');
   return !!normalize(title)&&normalize(title)===normalize(task);
 }
+const recordedStudio=m=>!!(m?.blender_lesson||m?.provenance?.history_limit);
+const compactStudio=()=>recordedStudio(M);
 function stepBlock(i,s,printable){const o=M.operations[i],t=text(o),e=t._e,ed=editing?'true':'false',task=taskDo(o,t);
-  let h=`<li class="stb ${i===cur?'on':''}" data-i="${i}"><button class="num" data-seek="${i}" aria-label="Play step ${i-s.start+1}">${i-s.start+1}</button><div class="sbody">${!editing&&task&&sameTaskLabel(t.title,task)?'':`<p class="stt" contenteditable="${ed}" data-f="title" data-id="${o.id}">${esc(t.title)}</p>`}${task||editing&&o.args?.recorded?`<p class="stask" contenteditable="${ed}" data-f="do" data-id="${o.id}">${esc(task)}</p>`:''}<p class="sth"${!editing&&((task&&!detail)||(M.provenance?.history_limit&&!detail&&(cmdOf(i).val||cmdOf(i).rows)))?' hidden':''}><span contenteditable="${ed}" data-f="how" data-id="${o.id}">${esc(t.how||'')}</span>${(e.title||e.how||e.do)?'<span class="edited">edited</span>':''}</p>`;
+  let h=`<li class="stb ${compactStudio()&&!printable?'compact-step':''} ${i===cur?'on':''}" data-i="${i}"><button class="num" data-seek="${i}" aria-label="Play step ${i-s.start+1}">${i-s.start+1}</button><div class="sbody">${!editing&&task&&sameTaskLabel(t.title,task)?'':`<p class="stt" contenteditable="${ed}" data-f="title" data-id="${o.id}">${esc(t.title)}</p>`}${task||editing&&o.args?.recorded?`<p class="stask" contenteditable="${ed}" data-f="do" data-id="${o.id}">${esc(task)}</p>`:''}<p class="sth"${!editing&&((task&&!detail)||(M.provenance?.history_limit&&!detail&&(cmdOf(i).val||cmdOf(i).rows)))?' hidden':''}><span contenteditable="${ed}" data-f="how" data-id="${o.id}">${esc(t.how||'')}</span>${(e.title||e.how||e.do)?'<span class="edited">edited</span>':''}</p>`;
   if(M.provenance?.history_limit){
     if(e.why)h+=`<p class="swhy"><span contenteditable="${ed}" data-f="why" data-id="${o.id}">${esc(t.why||'')}</span></p>`;
 }
@@ -1361,6 +1407,11 @@ function stepBlock(i,s,printable){const o=M.operations[i],t=text(o),e=t._e,ed=ed
   if(verbose)h+=`<div class="verb">Operation: ${esc(o.operator)} · ${esc(argSentence(o))}</div>`;
   if(editing&&i>0){const sb=st().units.some(u=>u.start===i),cb=st().chapters.some(c=>c.start===i);
     h+=`<div class="edact"><button data-a="${sb?'unu':'u'}" data-i="${i}">${sb?'Merge into the previous section':'Start a new section here'}</button><button data-a="${cb?'unch':'ch'}" data-i="${i}">${cb?'Merge into the previous chapter':'Start a new chapter here'}</button></div>`}
+  if(compactStudio()&&!printable&&img){
+    h+=`<div class="step-detail" data-step-visual="${i}"${i===cur?"":" hidden"}>${i===cur?stepVisual(i,s,false):""}</div>`;
+  }else h+=stepVisual(i,s,printable);
+  return h+'</div></li>'}
+function stepVisual(i,s,printable){const o=M.operations[i],t=text(o);let h='';
   if(img&&M.native&&!M.frames[o.id]?.t?.length)h+='<p class="verb">Result image not captured for this operation.</p>';
   if(img&&(!M.native||M.frames[o.id]?.t?.length)){const sel=(M.frames[o.id].s||[]).length;
     const hints=`<div class="hc"><img alt="" src="${stepThumb(i)}"><b>Text Hints</b>: ${esc((t.tool||'').toUpperCase())}${t.shortcut?' · '+esc(t.shortcut):''}</div>
@@ -1368,14 +1419,21 @@ function stepBlock(i,s,printable){const o=M.operations[i],t=text(o),e=t._e,ed=ed
     const det=M.provenance?.history_limit&&(o.args?.recorded||o.args?.modifier);
     if(printable)h+=`<div class="vis one"><img class="main" alt="Result of step ${i-s.start+1}" src="${stepThumb(i,true)}"></div>`;
     else if(det)h+=`<div class="vis ba"><div class="barow"><figure><img class="main" alt="Before step ${i-s.start+1}" src="${beforeThumb(i)}"><figcaption>Before</figcaption></figure><figure><img class="main" alt="After step ${i-s.start+1}" src="${stepThumb(i,true)}"><figcaption>After</figcaption></figure></div><div class="hints">${detailTiles(i)}</div></div>`;
-    else h+=`<div class="vis${det?' det':''}"><img class="main gif" alt="Step ${i-s.start+1} as it happens" data-gif="${i}" src="${stepThumb(i,true)}"><div class="hints">${det?detailTiles(i):verbose?hints:`<button class="showh" data-h="${i}">Show hints</button><div class="hwrap" hidden>${hints}</div>`}</div></div>`}
-  return h+'</div></li>'}
+    else h+=`<div class="vis${det?' det':''}"><img class="main gif" alt="Step ${i-s.start+1} as it happens" data-gif="${i}" src="${stepThumb(i,true)}"><div class="hints">${det?detailTiles(i):verbose||compactStudio()?hints:`<button class="showh" data-h="${i}">Show hints</button><div class="hwrap" hidden>${hints}</div>`}</div></div>`}
+  return h}
 // A section of several recorded steps: the whole change at a glance, Before → after each step → After
 // (user request 2026-12-23: some changes take several commands, so show the ones in between too).
 function sectionStrip(s){if(!M.provenance?.history_limit||s.end<=s.start)return '';
   const has=i=>M.frames[M.operations[i].id]?.v?.length,idx=[];for(let i=s.start;i<=s.end;i++)if(has(i))idx.push(i);if(idx.length<2)return '';
+  const compact=compactStudio();
+  // The full sequence remains available through each step's details.
+  // Keep the section overview to a few representative frames.
+  if(compact&&idx.length>2){
+    const middle=idx.includes(cur)&&cur!==idx[0]&&cur!==idx.at(-1)?cur:idx[Math.floor(idx.length/2)];
+    idx.splice(0,idx.length,...new Set([idx[0],middle,idx.at(-1)]));
+  }
   const fig=(src,cap,i)=>`<figure${i!=null?` data-go="${i}"`:''}><img alt="${esc(cap)}" src="${src}"><figcaption>${esc(cap)}</figcaption></figure>`;
-  return `<div class="strip">${fig(beforeThumb(idx[0]),'Before')}${idx.map((i,k)=>'<span class="arr">→</span>'+fig(stepThumb(i,true),k===idx.length-1?'After':'Step '+(i-s.start+1),i)).join('')}</div>`}
+  return `<div class="strip ${compact?'compact-strip':''}">${fig(beforeThumb(idx[0]),'Before')}${idx.map((i,k)=>'<span class="arr">→</span>'+fig(stepThumb(i,true),k===idx.length-1?'After':'Step '+(i-s.start+1),i)).join('')}</div>`}
 function section(s,printable){const ed=editing?'true':'false';
   let h=`<div class="sec"><span class="section-label">${esc(secLabel(s))}</span><h3 contenteditable="${ed}" data-u="${s.ustart}">${esc(s.title)}</h3>${printable?'':sectionStrip(s)}<ol class="steps">`;
   for(let i=s.start;i<=s.end;i++){const n=objName(M.operations[i]);
@@ -1409,9 +1467,16 @@ function renderNotes(){if(M?.content?.assemblies)wordSections(secSel);$('outB').
   const tb=$('tabs').querySelector('.on');if(tb){const tabs=$('tabs'),a=tabs.getBoundingClientRect(),b=tb.getBoundingClientRect();tabs.scrollLeft=Math.max(0,tabs.scrollLeft+b.left-a.left-a.width/2+b.width/2)}
   let h='';const ed=editing?'true':'false';
   $('tabs').hidden=!inter||!!M.content.assemblies;
+  if(inter&&M.blender_lesson&&graphTeachingTarget?.startsWith('chapter:')){
+    const k=+graphTeachingTarget.split(':')[1];
+    if(chs[k]){
+      $('notes').innerHTML=chapterSummary(k,secs[secSel],ed)+chapterOutline(k);
+      wireNotes();clearInterval(gifTimer);return
+    }
+  }
   if(inter){const s=secs[secSel],c=chs[s.ch],mine=secs.filter(x=>x.ch===s.ch);
     const A=M.content.assemblies?.[s.ch],part=objName(M.operations[s.start]);
-    h+=(A?chapterSummary(s.ch,s,ed):`<div class="chap"><span class="chn">${A?'Chapter':'Part'} ${s.ch+1} of ${chs.length}</span><span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span><span class="chs">${A?'Section '+(mine.indexOf(s)+1)+' of '+mine.length:mine.length>1?`Stage ${mine.indexOf(s)+1} of ${mine.length}`:''}</span></div>`+(A&&st().chapters.find(x=>x.start===c.start)?.why?`<p class="chwhy" contenteditable="${ed}" data-why="${c.start}">${esc(whyOf(s.ch))}</p>`:''))+section(s,false)+(A&&s===mine.at(-1)?`<p class="recap"><b>Done:</b> ${esc(recapText(s.ch).replace(/^That finishes /,''))}</p>`:'');
+    h+=(M.blender_lesson?`<p class="notes-context">Chapter ${s.ch+1} · ${esc(c.title)}</p>`:A?chapterSummary(s.ch,s,ed):`<div class="chap"><span class="chn">${A?'Chapter':'Part'} ${s.ch+1} of ${chs.length}</span><span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span><span class="chs">${A?'Section '+(mine.indexOf(s)+1)+' of '+mine.length:mine.length>1?`Stage ${mine.indexOf(s)+1} of ${mine.length}`:''}</span></div>`+(A&&st().chapters.find(x=>x.start===c.start)?.why?`<p class="chwhy" contenteditable="${ed}" data-why="${c.start}">${esc(whyOf(s.ch))}</p>`:''))+section(s,false)+(!M.blender_lesson&&A&&s===mine.at(-1)?`<p class="recap"><b>Done:</b> ${esc(recapText(s.ch).replace(/^That finishes /,''))}</p>`:'');
     const nx=secs[secSel+1];if(nx&&!editing)h+=`<button class="nextsec" data-g="${secSel+1}">Next: ${esc(nx.title)} ›</button>`}
   else chs.forEach((c,k)=>{h+=`<div class="chap big">CHAPTER ${k+1}: <span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span></div>`;secs.forEach(s=>{if(s.ch===k)h+=section(s,true)})});
   $('notes').innerHTML=h;wireNotes();if(inter&&img&&!M.native)startGifs();else clearInterval(gifTimer)}
@@ -1422,6 +1487,9 @@ function wireNotes(){const n=$('notes');
   });
   n.querySelectorAll('.nextsec').forEach(b=>b.onclick=()=>{secSel=+b.dataset.g;seek(T[sections()[secSel].start].start+.01,true);renderHier();renderNotes();n.scrollTop=0});
   n.querySelectorAll('[data-seek]').forEach(e=>e.onclick=()=>seek(T[+e.dataset.seek].start+.01,true));
+  n.querySelectorAll('[data-step-visual]').forEach(d=>{
+    if(d.innerHTML)d.dataset.loaded='true'
+  });
   n.querySelectorAll('.showh').forEach(b=>b.onclick=()=>{b.nextElementSibling.hidden=false;b.remove()});
   if(!editing)return;const S0=st();
   n.querySelectorAll('[data-f]').forEach(e=>e.onblur=()=>{const id=e.dataset.id,f=e.dataset.f,val=e.textContent.trim(),r=(M.content.steps[id]||{})[f];const x=S0.steps[id]||(S0.steps[id]={});
@@ -1493,9 +1561,9 @@ let asmCache={};try{asmCache=JSON.parse(localStorage.getItem('cadpipe-asm-v1')||
 async function groupParts(k){const m=DATA.models[k];if(!m.provenance?.history_limit||m.content.assemblies||new Set(m.operations.map(objName).filter(Boolean)).size<2)return;
   await groupNow(k,m)}
 async function groupNow(k,m){
-  let a=asmCache[m.id];
+  const cacheKey=m.id+"|dependencies-v1";let a=asmCache[cacheKey];
   if(!a)try{const r=await fetch('/api/assemble',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:m.title,parts:partsSummary(m)})});
-    if(!r.ok){aiStatus('AI grouping is unavailable. Recorded chapter order is shown.');return}a=await r.json();if(!a.assemblies?.length){aiStatus('AI returned no groups. Recorded chapter order is shown.');return}asmCache[m.id]=a;try{localStorage.setItem('cadpipe-asm-v1',JSON.stringify(asmCache))}catch(e){}}catch(e){aiStatus('AI grouping is unavailable. Recorded chapter order is shown.');return}
+    if(!r.ok){aiStatus('AI grouping is unavailable. Recorded chapter order is shown.');return}a=await r.json();if(!a.assemblies?.length){aiStatus('AI returned no groups. Recorded chapter order is shown.');return}asmCache[cacheKey]=a;try{localStorage.setItem('cadpipe-asm-v1',JSON.stringify(asmCache))}catch(e){}}catch(e){aiStatus('AI grouping is unavailable. Recorded chapter order is shown.');return}
   if(DATA.models[k]!==m)return;DATA.models[k]=applyAssemblies(m,a);if(M===m){M=DATA.models[k];time=0;cur=0;secSel=0;camPart=null;renderAll()}}
 function pick(k){M=DATA.models[k];markChanges();groupParts(k);M=DATA.models[k];
   $('stage').classList.toggle('source-model',!!M.native);const noMesh=!!M.native&&!M.provenance.geometry_available;$('stage').classList.toggle('no-mesh',noMesh);$('noMeshMessage').hidden=!noMesh;img=!noMesh;time=0;cur=0;secSel=0;playing=false;setPlay();fit();renderAll();$('cap').textContent=text(M.operations[0]).how||''}
@@ -1550,7 +1618,7 @@ function loadViewerPackage(d){
   if(!studioStarted){init3d();studioStarted=true;requestAnimationFrame(loop)}
   pick(0);
   $('studioStatus').textContent='Tutorial package loaded.';
-  if(M.blender_lesson)ensureTeachingSuggestions(M);
+  if(recordedStudio(M))ensureTeachingSuggestions(M);
 }
 const studio=document.createElement('div');
 studio.style.cssText='display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:var(--panel);border:1px solid var(--line);border-radius:8px';
@@ -2203,9 +2271,15 @@ async function generateTeachingSuggestions(model){
           try{localStorage.setItem('cadpipe-edits-v1',JSON.stringify(edits))}catch(e){}
           if(M===model&&!editing){renderHier();renderNotes()}
         }
-      }catch(e){failed=true}
+      }catch(e){
+        failed=true;
+        if(TeachingSuggestions.recordedFallback(batch,store,baseline)){
+          try{localStorage.setItem('cadpipe-edits-v1',JSON.stringify(edits))}catch(e){}
+          if(M===model&&!editing){renderHier();renderNotes()}
+        }
+      }
     }
-    status.textContent=failed?'Some optional suggestions were unavailable. You can still add notes in Edit Notes.':'Optional teaching notes are ready for review.';
+    status.textContent=failed?'AI suggestions unavailable. Showing notes from the recording where available.':'Optional teaching notes are ready for review.';
     setTimeout(()=>status.remove(),8000);
   }finally{teachingRequests.delete(model.id)}
 }
@@ -2257,7 +2331,7 @@ function boundaryMove(i,dest){
 // Show the selected section's nearby steps directly under its graph node.
 const originalGraphModel=graphModel;
 graphModel=function(){
-  const root=originalGraphModel();if(!M?.blender_lesson)return root;
+  const root=originalGraphModel();if(!recordedStudio(M))return root;
   const secs=sections();
   root.kids.filter(n=>n.type==='asm').forEach(ch=>{
     ch.kids=ch.gs.map(g=>{const sec=secs[g];return {type:'part',label:sec.title,
@@ -2278,7 +2352,7 @@ function graphTarget(d){
 function graphNotes(key){return teachingItems(key)}
 function graphPreview(key){return teachingPreview(key)}
 function wireTeachingGraph(box,G){
-  if(!M.blender_lesson)return;
+  if(!recordedStudio(M))return;
   const ns='http://www.w3.org/2000/svg';
   const menu=document.createElement('div');menu.className='tree-note-menu';menu.hidden=true;
   box.append(menu);
@@ -2519,7 +2593,7 @@ function focusTeachingNote(key,index){
 const originalRenderTeachingNotes=renderNotes;
 renderNotes=function(){
   originalRenderTeachingNotes();
-  if(!M?.blender_lesson||!editing)return;
+  if(!recordedStudio(M)||!editing)return;
   const target=graphTeachingTarget||targetSection(sections()[secSel]);
   $('notes').querySelectorAll('[data-teaching-key]').forEach(preview=>{
     if(preview.dataset.teachingKey!==target)return;
@@ -2536,6 +2610,7 @@ renderNotes=function(){
 
 // Selection and grouping operate directly on the existing Tree SVG.
 let treeExpanded=new Set(),treePicked=new Set(),treeTool='select',treeUndo=[],treeModel='';
+document.addEventListener('pointerdown',e=>{const menu=$('treeEditBar');if(menu&&!menu.contains(e.target))menu.hidden=true});
 function treeNodeKey(d){
   if(d.stepIndex!=null)return 'step:'+d.stepIndex;
   if(d.type==='asm')return 'chapter:'+chapters()[+d.num-1]?.start;
@@ -2604,7 +2679,7 @@ function treeBarUpdate(){
 
 }
 function wireTreeSelection(box,G,svg){
-  if(!M.blender_lesson||!svg)return;
+  if(!recordedStudio(M)||!svg)return;
   if(treeModel!==M.id){treeModel=M.id;treePicked.clear();treeExpanded.clear();treeUndo=[]}
   const paint=()=>{box.querySelectorAll('.gn').forEach(el=>el.classList.toggle('tree-picked',treePicked.has(treeNodeKey(G.nodes[+el.dataset.i]))));box.querySelectorAll('[data-group-key]').forEach(el=>el.classList.toggle('group-picked',treePicked.has(el.dataset.groupKey)));treeBarUpdate()};
   const hit=e=>{const el=document.elementFromPoint(e.clientX,e.clientY)?.closest('.gn');return el&&box.contains(el)?G.nodes[+el.dataset.i]:null};
@@ -2645,7 +2720,8 @@ function wireTreeSelection(box,G,svg){
     if(!drag)return;const d=drag;drag=null;d.rect?.remove();
     box.querySelectorAll('.gn.drop-on').forEach(x=>x.classList.remove('drop-on'));
     if(d.mode==='pan')return;
-    if(d.mode==='select'){if(!d.moved&&!d.additive)treePicked.clear();paint();return}
+    if(d.mode==='select'){if(!d.moved&&!d.additive)treePicked.clear();paint();
+      if(d.moved&&treePicked.size>1)showMenu(e.clientX,e.clientY);return}
     if(d.moved){
       const dest=hit(e);
       if(d.node?.stepIndex!=null&&dest?.type==='part'&&dest.gs.length===1){
@@ -2672,26 +2748,35 @@ function wireTreeSelection(box,G,svg){
         }
       }return
     }
-    if(d.additive){treePicked.has(d.key)?treePicked.delete(d.key):treePicked.add(d.key);paint();return}
+    if(d.additive){treePicked.has(d.key)?treePicked.delete(d.key):treePicked.add(d.key);paint();
+      if(treePicked.size>1)showMenu(e.clientX,e.clientY);return}
     treePicked=new Set([d.key]);
     const n=d.node;if(n?.gs.length){secSel=n.gs[0];seek(T[n.stepIndex??sections()[secSel].start].start+.01,true);
-      graphTeachingTarget=graphTarget(n);renderNotes();$('notes').scrollTop=0}
+      graphTeachingTarget=graphTarget(n);
+      if(n.type==='part'&&n.stepIndex==null){treeExpanded.add(sections()[secSel].start);renderHier();
+        renderNotes();$('notes').scrollTop=0;return}
+      renderNotes();$('notes').scrollTop=0}
     paint()
   };
   svg.onpointercancel=()=>{drag?.rect?.remove();drag=null;paint()};
   const menu=$('treeEditBar');
   const close=()=>{menu.hidden=true};
+  function showMenu(x,y){
+    treeBarUpdate();
+    menu.querySelectorAll('button').forEach(b=>b.hidden=b.disabled);
+    if(!menu.querySelector('button:not([hidden])')){close();return}
+    menu.hidden=false;
+    menu.style.left=Math.max(4,Math.min(x,window.innerWidth-menu.offsetWidth-4))+'px';
+    menu.style.top=Math.max(4,Math.min(y,window.innerHeight-menu.offsetHeight-4))+'px';
+  }
   svg.oncontextmenu=e=>{
     e.preventDefault();
     const node=hit(e),key=node?treeNodeKey(node):'';
     if(key&&!treePicked.has(key)){treePicked=new Set([key]);paint()}
     if(!key&&!treePicked.size){close();return}
-    menu.hidden=false;
-    menu.style.left=Math.max(4,Math.min(e.clientX,window.innerWidth-menu.offsetWidth-4))+'px';
-    menu.style.top=Math.max(4,Math.min(e.clientY,window.innerHeight-menu.offsetHeight-4))+'px';
+    showMenu(e.clientX,e.clientY);
   };
   menu.onclick=close;
-  document.addEventListener('pointerdown',e=>{if(!menu.contains(e.target))close()},{once:true});
   menu.onkeydown=e=>{if(e.key==='Escape')close()};
   $('treeGroupSection').onclick=()=>{const r=treeRange();if(!r||r.kind!=='step')return;
     const title=prompt('Section name','New section');if(title?.trim())treeGroup('section',r.start,r.end,title.trim())};

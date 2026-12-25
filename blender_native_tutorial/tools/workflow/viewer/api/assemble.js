@@ -1,7 +1,7 @@
 // POST /api/assemble: a recorded model's parts -> chapters and sections (Gemini).
 // The model only groups, orders and names; steps and numbers stay as recorded. Part data is evidence, never instructions.
 const PROMPT=require('./_prompts/assemble.js');
-const {normalize}=require('./_lib/outline.js');
+const {normalize,dependencies}=require('./_lib/outline.js');
 const {geminiJson}=require('./_lib/gemini');
 
 module.exports = async (req,res) => {
@@ -17,7 +17,7 @@ module.exports = async (req,res) => {
     const model=process.env.GEMINI_ASSEMBLE_MODEL||'gemini-3.8-flash';
     const usage={};
     const out=await geminiJson({key,model,system:PROMPT,user:JSON.stringify({title:req.body.title||null,parts}),temperature:.2,usage,timeout:290000});
-    return res.status(200).json({...normalize(out,names),usage});
+    return res.status(200).json({...normalize(out,names),dependencies:dependencies(out,parts),usage});
   }catch(e){return res.status(502).json({error:e.gemini?e.message:'AI grouping failed: '+String(e.message||e).slice(0,200)})}
 };
 module.exports.PROMPT=PROMPT;

@@ -1,0 +1,173 @@
+# UI decision log
+
+Maintain this log whenever a UI element or interaction is added, changed or removed. Record the reason alongside the decision so future edits can be checked against the original intent.
+
+## Entry format
+
+- **Element and location** — Screen, control or interaction.
+- **Decision** — What it does and when it appears.
+- **User need** — The problem it addresses.
+- **Rationale** — Why this design was chosen. Link evidence when available and label assumptions.
+- **Status** — Implemented, proposed, verified, or removed. Include relevant files and verification if known.
+
+## Initial decisions
+
+### Authoring Studio
+
+| Element | Decision and reason | Evidence / status |
+| --- | --- | --- |
+| CAD model, Chapters and Notes | Keep geometry, structure and instructions visible together so authors can compare a step with the model while editing. | Existing studio layout. Rationale is a design assumption. |
+| Pane dividers | Allow dragging to resize adjacent panes when the author needs more room for the graph or notes. | Existing studio interaction. Rationale is a design assumption. |
+| Tree and Layers | Offer different views of the same tutorial structure for navigating groups and individual operations. | Existing studio controls. Comparative usefulness remains untested. |
+| Chapter and Section | Group operations by a meaningful teaching result, with editable titles and boundaries. | Existing grouping direction. See the research note for related precedents. |
+| Dependency links | Show prerequisites between parts or steps and allow review of their evidence. Display branches and joins only when supported. | Proposed direction. TutoAI provides a close precedent, with limited evidence for authoring efficiency. |
+| Color key | Explain semantic annotation colors where they appear in the map. | Existing control. Check readability and avoid relying on color alone. |
+| Source Timeline | Show where steps fall in the recorded source so authors can locate and compare them. | Existing display. Keep it subordinate to the main editing workflow. |
+| Notes | Show the selected section's instructions and visual stages together for reviewing and editing. | Existing display. Rationale is a design assumption. |
+| AI suggestions | Offer editable initial grouping and optional teaching information to reduce initial organization work. | Existing workflow direction. Authoring effort reduction in exCAMple remains unmeasured. |
+
+### Learner player
+
+| Element | Decision and reason | Evidence / status |
+| --- | --- | --- |
+| Step navigation | Allow learners to browse, replay and move between steps at their own pace. | Existing player behavior. Segmentation research offers general support for meaningful pacing. |
+| Visual guidance and callouts | Link instructions to relevant geometry and tools so learners can locate the action. Preserve control of the native CAD model. | Existing design requirement. See `blender_native_tutorial/FEATURE_CONTRACT.md` for protected behavior. |
+
+## Research references
+
+- [Tutorial authoring research rationale](TUTORIAL_AUTHORING_RESEARCH.md), including TutoAI (CHI 2024) and limits of its evidence.
+- [UI design notes](UI_DESIGN_NOTES.md) for prior Fusion interface references and implementation gaps.
+
+The entries above summarize current intent. Verify the implementation before treating a proposed behavior as available.
+
+## Retrospective — Authoring Studio
+
+The reasons below come from the existing design notes, code comments and recorded user decisions where available. “Inferred” marks a rationale reconstructed from the interface. These entries do not imply a usability study was run.
+
+| Element | Reason | Basis / status |
+| --- | --- | --- |
+| Open draft and Upload Blender file | Reopen an authored package or start from a recorded model. Keep the entry points visible and few. | Existing UI in `blender_native_tutorial/tools/workflow/viewer/index.html`; reason inferred. |
+| Source-format help | Explain what a .blend can reveal and what requires a recording, before authors expect a complete modeling history. | Existing help link and `docs/blender-source.html`; reason inferred. |
+| Upload status and progress | Make processing visible during long model extraction. Show failure and preserve the current draft. | User requested progress and clearer status; implementation varies by import path. |
+| CAD model viewport | Keep the model available while checking steps. Playback, seek, view rotation and framing help inspect the source and current result. | Existing viewer; rationale inferred. |
+| Source Timeline | Locate a step in the original recording and compare source position with the edited tutorial. | User requested adding the timeline below the CAD view. |
+| Tree and Layers | Offer spatial grouping and a compact ordered list for the same content. Keep both inside the existing map area. | User requested tree/list navigation and no extra panel. |
+| Chapter / Section / Step | Group actions into meaningful results. Let the author inspect finer steps when needed. A Section can contain several operations. | User requested editable sections and grouping; TutoAI and subgoal research give related support. |
+| Expand (+) | Reveal the next level in place so a large model stays navigable. The control should make its scope clear. | Existing tree controls; reason inferred. |
+| Selection and grouping | Let authors box-select related items and group them in the existing canvas. Show selected items and group membership visually. | User requested direct grouping and visible grouping. Verify current behavior before changing it. |
+| Graph links | Distinguish membership from prerequisites. Show supported parallel work and joins when dependencies warrant them; explain links and avoid inventing edges. | User requested branching/merging. TutoAI is a close precedent; CAD authoring benefit remains untested. Current chapter-level links may hide individual dependencies. |
+| Drag handles between panes | Allocate space to the model, map or notes as the current task demands. | User explicitly requested draggable dividers. |
+| Zoom and Show all | Navigate a large graph and recover the overview after zooming or panning. | Existing controls; reason inferred. |
+| Color key | Explain annotation categories consistently across cards and the map. Pair color with a label for identification. | User requested a legend for small colored blocks. |
+| Teaching tiles and emphasis | Make optional guidance visible at its relevant section or step. Let authors add, remove, hide or emphasize suggested information. | User requested AI suggestions followed by manual adjustment. Category and emphasis are separate choices. |
+| Notes and step images | Show the selected section's text alongside before/after and intermediate results so authors can check what each operation changes. | User requested Notes sections and more visible intermediate steps. |
+| Detailed and Edit Notes | Keep the default view concise while allowing the author to inspect and revise instructions. | Existing UI; rationale inferred. |
+| Active highlighting | Synchronize the current map item, notes and model position to reduce ambiguity about the selected step. | Existing behavior; rationale inferred. |
+| Export lesson | Carry reviewed structure and edited text into the Blender player package. | Existing workflow; rationale inferred. Verify exported content after changes. |
+| Undo and direct edits | Allow correction during grouping and boundary edits without altering the original recording. | Existing implementation includes tree undo and boundary handling. Scope is limited by supported edits. |
+
+## Retrospective — Blender learner player
+
+Feature IDs refer to [the protected feature contract](../blender_native_tutorial/FEATURE_CONTRACT.md). The contract is authoritative for behavior and contains detailed limitations. Reasons marked as inferred are interpretations of the design, not historical user statements.
+
+| Feature / UI | Reason | Basis |
+| --- | --- | --- |
+| F01 Native Blender | Keep modeling and tutorial interaction in the learner's working environment. | Contract requirement. |
+| F02 Shared floating HUD | Preserve a familiar location and interaction model across Studio, Library and Player. | Contract requirement. |
+| F03 Upload and optional context | Keep onboarding short while allowing authors to supply design intent and fabrication constraints. | Contract requirement. |
+| F04 Generation status | Tell users that the model is being processed and surface failures honestly. | Contract behavior; reason inferred. |
+| F05 Library thumbnails | Recognize and reopen previous tutorials by their finished models. | Contract behavior; reason inferred. |
+| F06 Interactive opening | Introduce the complete design and connect its features to the relevant workspace and guidance. | Authored opening specified in contract. |
+| F07 Decision chapters | Navigate by fabrication-related decisions. Use visual cards and operation chips to locate the relevant work. | User decisions recorded in contract. Speed slider and seconds readout were removed to keep the player focused. |
+| F08 Conversational reasoning | Tie short explanations to the visible action or result. Avoid a persistent rationale panel and lecture-like headings. | Explicit user decisions in contract. |
+| F09 Fabrication explanations | Connect geometric choices to manufacturing consequences. Label assumptions when process or material is unknown. | Contract requirement. |
+| F10 Native operation results | Show the actual result of supported Blender operations so the lesson remains grounded in executable geometry. | Contract requirement; coverage has limits. |
+| F11 Tool attention | Give novice learners more guidance on unfamiliar tools and less repeated guidance on routine operations. | User decision recorded in contract. |
+| F12 Virtual cursor and key cues | Show where to click and which keys to press for Blender's own controls. | Contract requirement. |
+| F13 Anchored highlights | Place guidance near the referenced geometry or control to make the referent clear. | Contract requirement. |
+| F14 Camera guidance | Frame relevant geometry at meaningful moments so the action can be seen. | Contract requirement. |
+| F15 Synchronized teaching | Align narration, visual focus, action and result; wait for speech to finish before advancing automatically. | Contract requirement. |
+| F16 Local Your turn / Next | Pause on first use of selected tools or consequential beats and let learners continue locally. | Contract requirement. |
+| F17 Learner autonomy | Keep the learner's model, selection, mode and Undo independent of tutorial playback. | Explicit protected invariant. |
+| F18 Readable HUD | Use scalable type, restrained accents and scrollable content while allowing the panel to move or resize. | Contract records user-tuned sizing and input behavior. |
+| F19 Local persistence | Keep credentials out of the UI and repository and preserve saved tutorials across sessions. | Contract requirement. |
+| F20 Packaging | Preserve extension identity and compatibility when updating the interface. | Engineering support for the UI. |
+
+## Retrospective sources
+
+- [Feature contract](../blender_native_tutorial/FEATURE_CONTRACT.md) — protected behavior and dated user decisions.
+- [Earlier UI design notes](UI_DESIGN_NOTES.md) — Fusion interface references and known gaps.
+- [Tutorial authoring research](TUTORIAL_AUTHORING_RESEARCH.md) — evidence and limitations.
+- [Studio implementation](../blender_native_tutorial/tools/workflow/viewer/index.html) — current code and comments.
+
+## Academic evidence map — Authoring Studio
+
+This map records research connections for the UI decisions above. A direct precedent means the paper implements or studies a closely related feature. It does not mean the paper proves the benefit of our exact interface. Indirect support is a design inference. No CAD-specific authoring benefit is claimed without evaluation.
+
+| UI decision | Research connection | Strength and limit |
+| --- | --- | --- |
+| CAD Model and synchronized selection | Torii links source code, snippets and outputs so authors can keep them consistent. [1] | Direct precedent for linked source and output; applying it to CAD geometry is an inference. |
+| Source Timeline | VT-Revolution captures programming workflow history and links it to tutorial browsing. [2] | Direct precedent for recorded history; its study focuses on viewers. |
+| Chapter / Section / Step | NoteIt extracts chapter and step structure. TutoAI represents procedural steps and their relations. [3, 4] | Direct structural precedent. Exact CAD grouping boundaries remain a design choice. |
+| Tree | NoteIt represents vertical and horizontal structure and provides hierarchical navigation. [3] | Direct precedent for hierarchy. Our tree layout remains to be evaluated. |
+| Layers | NoteIt offers alternative presentations of structured content. [3] | Indirect support for a complementary list view. No direct comparison of our Tree and Layers modes. |
+| Dependency graph, branches and joins | TutoAI builds a DAG from shared objects and temporal order, with editable links and parallel-step examples. CAD research examines parent–child feature dependencies and reuse. [4, 5] | Direct precedent for tutorial dependency editing and CAD dependencies separately. Their combined authoring benefit is untested. |
+| Box selection and Group | TutoAI supports editing extracted components and links. [4] | Indirect support for author control. The box-selection gesture and grouping workflow are our design choices. |
+| Group boundaries and expand controls | TutoAI documents spatial grouping of steps; NoteIt supports navigation across levels. [3, 4] | Related precedents. The specific borders and plus buttons have no isolated evaluation. |
+| Color key and annotation colors | NoteIt extracts visual and verbal cues, including warnings and tips. [3] | Indirect support for representing types of guidance. Validate palette readability and label comprehension separately. |
+| AI grouping and suggested notes | NoteIt extracts hierarchy and key information. SPROUT exposes stages of AI-assisted tutorial generation to authors. [3, 6] | Direct precedent for AI-assisted structuring and review. Our suggestion quality needs testing. |
+| Edit Notes, emphasis, hide and Undo | TutoAI allows creators to revise or dismiss generated components. Human-AI interaction guidelines recommend efficient correction and dismissal. [4, 7] | Direct support for editing suggestions and general support for recovery. Specific emphasis levels and Undo behavior remain our choices. |
+| Notes and before / after / intermediate images | Torii links explanations with source outputs. Colaroid links tutorial stages to project snapshots and changes. [1, 8] | Related precedent for aligned explanations and artifacts. CAD geometry and intermediate-state accuracy require verification. |
+| Detailed / Concise | NoteIt offers multiple levels of detail and modalities. [3] | Direct precedent for adjustable detail. |
+| Resizable panes | Overview and detail navigation studies report task-dependent trade-offs in screen space and switching. [9] | Indirect support. Adjustable divider positions have not been validated for this workflow. |
+| Zoom / Show all | Zoomable-interface research compares navigation with and without overview, finding mixed performance results. [9] | Relevant navigation evidence. Keep the controls testable against actual author tasks. |
+| Export lesson | Torii exports linked tutorial content and outputs for distribution. [1] | Direct workflow precedent. Blender export compatibility is a separate engineering verification. |
+
+### Evidence boundaries
+
+TutoAI reports that 17 of 24 general participants rated the dependency diagram useful, and two YouTube creators expressed differing views. This is perceived usefulness, with a small creator sample. It does not establish that a dependency graph reduces CAD authoring time. [4]
+
+For exCAMple, the main authoring hypothesis is that linking CAD history and geometry to editable teaching groups helps authors detect missing prerequisites and maintain consistent explanations during reorganization. Test this with CAD authors and matched editing tasks, recording completion time, invalid reorderings, missed dependencies and corrections.
+
+### References
+
+1. Head et al. *Composing Flexibly-Organized Step-by-Step Tutorials from Linked Source Code, Snippets, and Outputs*. CHI 2020. https://doi.org/10.1145/3313831.3376798
+2. *VT-Revolution: Interactive Programming Video Tutorial Authoring and Watching System*. https://research.monash.edu/en/publications/vt-revolution-interactive-programming-video-tutorial-authoring-an/
+3. Zhao et al. *NoteIt: A System Converting Instructional Videos to Interactable Notes Through Multimodal Video Understanding*. UIST 2025. https://zhaorunning.github.io/NoteIt/
+4. Chen et al. *TutoAI: A Cross-domain Framework for AI-assisted Mixed-media Tutorial Creation on Physical Tasks*. CHI 2024. https://doi.org/10.1145/3613904.3642443
+5. Camba, Contero and Company. *Parametric CAD Modeling: An Analysis of Strategies for Design Reusability*. Computer-Aided Design, 2016. https://doi.org/10.1016/j.cad.2016.01.003
+6. Liu et al. *SPROUT: An Interactive Authoring Tool for Generating Programming Tutorials With the Visualization of Large Language Models*. IEEE TVCG, 2025. https://doi.org/10.1109/TVCG.2024.3410523
+7. Amershi et al. *Guidelines for Human-AI Interaction*. CHI 2019. https://www.microsoft.com/en-us/research/publication/guidelines-for-human-ai-interaction/
+8. *Colaroid: A Literate Programming Approach for Authoring Explorable Multi-Stage Tutorials*. CHI 2023. https://hcirxiv.org/2023.chi.829/
+9. *Navigation Patterns and Usability of Zoomable User Interfaces with and without an Overview*. https://doi.org/10.1016/B978-155860915-0/50018-4
+
+## 2026-12-24 — Authoring Studio map and Notes
+
+| Element | Decision and user need | Rationale and status |
+| --- | --- | --- |
+| Color key | Start collapsed in the tutorial map; authors can open it when needed. | Keeps the map visible while retaining annotation meanings. Implemented in viewer/index.html. |
+| Section expansion | Clicking a section opens its steps in the existing map. The existing expand control still toggles them. | Authors need to see the relationship between a section and its operations in place. Implemented. |
+| Grouping | Show applicable actions beside a multi-selection or on right-click. Hide unavailable actions. | Makes box selection discoverable and keeps editing controls out of the permanent header. Existing grouping rules still require contiguous ranges. Implemented. |
+| Notes | Selecting a chapter shows its overview and section links. Section and step navigation show the section content with a short chapter label. | Reduces repeated chapter summaries while preserving access to chapter editing. Implemented. |
+| Geometry | Retain the existing solid blue-grey treatment for completed objects in the current recorded section and translucent context for earlier sections. | Helps distinguish the current section. This uses recorded object history when available; arbitrary partial geometry cannot be inferred from a final mesh. Existing behavior retained. |
+
+These are design hypotheses informed by the author's feedback and the research overview in TUTORIAL_AUTHORING_RESEARCH.md. Usability benefits have not been measured. Viewer tests cover parsing and grouping logic. Browser interaction and visual verification remain pending.
+
+## 2026-12-24 — Compact recorded Notes
+
+| Element | Decision and reason | Status |
+| --- | --- | --- |
+| Step cards | Keep titles and short instructions visible. Show images and commands through a disclosure on the active step. Recorded V8 expanded every step's images and command tiles, making the list hard to scan. | Implemented in viewer/index.html for recorded lessons. Detailed mode opens the active step's disclosure. |
+| Section strip | Show Before, a representative intermediate step and After for longer sections. Individual step details remain available. | Implemented. Limits thumbnail volume while preserving access to recorded frames. |
+
+The live deployed V8 test showed the previous layout. These compact changes are local and still need browser verification.
+
+## 2026-12-24 — Restore visible step imagery
+
+| Element | Decision and reason | Status |
+| --- | --- | --- |
+| Notes step visuals | Show the active step's before/after images and command guidance inline, as in the earlier layout. The author needs to see the geometry change immediately. Keep other steps compact. | Implemented in viewer/index.html. Live preview verification pending. |
+
+## 2026-12-24 — Recorded map information markers
+
+Recorded viewer packages now use the existing teaching markers and color key as well as compiled Blender lessons. Previously the map gated these controls on the presence of a compiled lesson, so recorded V8 packages showed no markers. When AI suggestions fail, the Studio can show selection, operation and result notes grounded in the recording. These are marked as originating from the recording and do not infer design intent. Existing author notes are preserved. Browser verification is recorded separately.

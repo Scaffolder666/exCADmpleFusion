@@ -31,4 +31,25 @@ function normalizeSections(sections,parts){
   return out;
 }
 
-module.exports={normalize,normalizeSections};
+// Only recorded uses can establish a recorded edge. Model suggestions never become
+// execution constraints. Keep inferred links separate and reject cycles.
+function dependencies(reply,parts){
+  const names=new Set(parts.map(p=>p.name)),edges=[],seen=new Set(),next=new Map();
+  function reaches(a,b,visited=new Set()){
+    if(a===b)return true;if(visited.has(a))return false;visited.add(a);
+    return (next.get(a)||[]).some(n=>reaches(n,b,visited));
+  }
+  function add(from,to,basis,why){
+    const key=JSON.stringify([from,to]);
+    if(!names.has(from)||!names.has(to)||from===to||seen.has(key)||(basis==='inferred'&&reaches(to,from)))return;
+    seen.add(key);if(!next.has(from))next.set(from,[]);next.get(from).push(to);
+    edges.push({from,to,basis,why:String(why||'').trim().slice(0,200)});
+  }
+  for(const p of parts)for(const ref of Array.isArray(p.uses)?p.uses:[])
+    add(ref,p.name,'recorded','Referenced by a recorded operation');
+  for(const d of Array.isArray(reply?.dependencies)?reply.dependencies:[])
+    if(d?.basis==='inferred'&&typeof d.why==='string'&&d.why.trim())
+      add(d.from,d.to,'inferred',d.why);
+  return edges;
+}
+module.exports={normalize,normalizeSections,dependencies};

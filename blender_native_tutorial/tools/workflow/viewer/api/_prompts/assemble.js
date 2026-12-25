@@ -16,6 +16,21 @@ Sections
   can see when it is done, about 10 to 20 steps of parts that follow one another.
   A part with more steps is a section on its own; never split a part.
 
+Dependencies
+- Understand this particular model from its parts, operations and uses. Identify independent
+  branches, chains of any length, and points where several branches must be ready.
+  A branch may split or join at any depth. Do not assume a final assembly, fixed names
+  or a fixed number of branches. Some parts may have no dependencies.
+- For each dependency name the prerequisite part and the part that needs it. A recorded
+  uses reference means the using part needs the referenced part at the relevant operation.
+  A part can be started before that reference is ready. Do not treat the reference as
+  proof that the entire part must be modeled after the referenced part.
+  Mark these as recorded. If a relationship is plausible from the supplied evidence but
+  not explicitly recorded, mark it inferred and explain the evidence briefly. Omit
+  unsupported relationships. Recording order and spatial proximity alone are insufficient.
+- Include multiple prerequisites when supported. Dependencies may cross chapters.
+  Keep chapter grouping based on what parts do together.
+
 Names (for a 14-year-old who has never used Blender: plain, direct words)
 - "model": the model's name, at most 3 words (e.g. "V8 engine"); never a file name.
 - Chapter "title": at most 3 words, a noun (e.g. "Crank train", "Cooling").
@@ -24,4 +39,4 @@ Names (for a 14-year-old who has never used Blender: plain, direct words)
   (Intro, Details, Part 2) and never only a part name. Titles in one chapter all differ.
 
 Return JSON only: {"model":str,"assemblies":[{"title":str,"why":str,"parts":[part names],
-"sections":[{"title":str,"parts":[part names]}]}]}`;
+"sections":[{"title":str,"parts":[part names]}]}],"dependencies":[{"from":part name,"to":part name,"basis":"recorded" or "inferred","why":str}]}`;

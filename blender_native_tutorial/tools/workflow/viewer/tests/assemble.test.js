@@ -84,3 +84,39 @@ test('grouping is by understanding: what the parts do together, not where they t
   assert.match(handler.PROMPT,/by understanding/);assert.match(handler.PROMPT,/where a part sits only breaks ties/);
   assert.doesNotMatch(handler.PROMPT,/touches/);
 });
+
+test('dependencies preserve branches and recorded references and label suggestions',()=>{
+  const {dependencies}=require('../api/_lib/outline.js');
+  const parts=[{name:'A',uses:[]},{name:'B',uses:['A']},{name:'C',uses:[]},{name:'D',uses:['B','C']}];
+  const links=dependencies({dependencies:[
+    {from:'A',to:'C',basis:'inferred',why:'C is mounted on A'},
+    {from:'D',to:'A',basis:'inferred',why:'cycle'},
+    {from:'unknown',to:'D',basis:'inferred',why:'unknown'},
+    {from:'C',to:'B',basis:'recorded',why:'unverified'}
+  ]},parts);
+  assert.deepEqual(links.filter(x=>x.basis==='recorded').map(x=>[x.from,x.to]),[['A','B'],['B','D'],['C','D']]);
+  assert.deepEqual(links.filter(x=>x.basis==='inferred').map(x=>[x.from,x.to]),[['A','C']]);
+  assert.match(handler.PROMPT,/Do not assume a final assembly/);
+});
+
+test('multi-level references retain independent shafts and both wall joins',()=>{
+  const {dependencies}=require('../api/_lib/outline.js');
+  const parts=[
+    ...[1,2,3].map(i=>({name:'Gear '+i,uses:[]})),
+    ...[1,2,3].map(i=>({name:'Shaft '+i,uses:['Gear '+i]})),
+    {name:'Front wall',uses:['Shaft 1','Shaft 2','Shaft 3']},
+    {name:'Rear wall',uses:['Shaft 1','Shaft 2','Shaft 3']},
+    {name:'Bed',uses:['Front wall','Rear wall']},
+    {name:'Lid',uses:[]}
+  ];
+  const links=dependencies({},parts);
+  const incoming=n=>links.filter(e=>e.to===n).map(e=>e.from).sort();
+  for(const i of [1,2,3])assert.deepEqual(incoming('Shaft '+i),['Gear '+i]);
+  for(const wall of ['Front wall','Rear wall'])
+    assert.deepEqual(incoming(wall),['Shaft 1','Shaft 2','Shaft 3']);
+  assert.deepEqual(incoming('Bed'),['Front wall','Rear wall']);
+  assert.deepEqual(incoming('Lid'),[]);
+  assert.equal(links.length,11);
+  assert.match(handler.PROMPT,/split or join at any depth/);
+  assert.match(handler.PROMPT,/Do not assume a final assembly/);
+});
