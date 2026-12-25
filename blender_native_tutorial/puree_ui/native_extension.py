@@ -6,6 +6,7 @@ import json
 from importlib import import_module
 from pathlib import Path
 from . import native_tutorial as backend, studio_store, studio_jobs, model_readers
+from .native_tutorial.tutorial.loader import is_lesson_file
 bl_info={'name':'EXCAMPLE Native','version':(1,16,1),'blender':(4,2,0),'category':'3D View'}
 _picker=None
 _current_job=None
@@ -20,6 +21,7 @@ def _validate_path(path,kind):
     p=Path(path).expanduser().resolve()
     if not p.is_file():raise ValueError('File not found: '+p.name)
     if kind=='MODEL':
+        if p.suffix.lower()=='.json':raise ValueError('This JSON file is not an exported lesson. Export it in the Studio (*.lesson.json).')
         model_readers.check_upload(p)   # plain-language error, e.g. 'export STEP from Fusion'
         return str(p)
     if p.suffix.lower() not in ('.txt','.json'):
@@ -27,7 +29,18 @@ def _validate_path(path,kind):
     if kind=='CONTEXT' and p.stat().st_size>100_000:raise ValueError('Context file exceeds 100 KB')
     return str(p)
 
-def _set_path(wm,kind,path):
+def _open_exported(path,context=None):
+    """A lesson exported by the Studio needs no building: it goes into the library and opens."""
+    p=Path(path).expanduser().resolve()
+    if not p.is_file() or not is_lesson_file(p):return False
+    entry=studio_store.add_file(p)
+    if context and context.window and context.area:where=context.window.as_pointer(),context.area.as_pointer()
+    else:where=backend.S.get('window_id'),backend.S.get('area_id')
+    _on_ready(entry['id'],*where)
+    return True
+
+def _set_path(wm,kind,path,context=None):
+    if _open_exported(path,context):return
     value=_validate_path(path,kind)
     if kind=='MODEL':wm.excam_model_path=value
     else:wm.excam_context_path=value
@@ -40,7 +53,7 @@ def _poll_picker():
     _picker=None
     output,err=proc.communicate()
     try:
-        if proc.returncode==0:_set_path(bpy.context.window_manager,kind,output.strip());_notice=''
+        if proc.returncode==0:_notice='';_set_path(bpy.context.window_manager,kind,output.strip())
         elif '(-128)' not in err:_notice='File selection failed. Drop the file into the viewport instead.'
     except Exception as exc:_notice=str(exc)
     _redraw()
@@ -57,7 +70,7 @@ class EXCAM_OT_choose(bpy.types.Operator):
         if _picker:return {'CANCELLED'}
         if sys.platform=='darwin':
             # macOS chooser in a separate process, never Blender's crashing file browser.
-            prompt='Choose a model: STEP, IGES, FreeCAD (.FCStd) or Blender (.blend)' if self.kind=='MODEL' else 'Choose optional TXT or JSON context'
+            prompt='Choose a model: STEP, IGES, FreeCAD (.FCStd), Blender (.blend) or an exported lesson (.lesson.json)' if self.kind=='MODEL' else 'Choose optional TXT or JSON context'
             try:
                 proc=subprocess.Popen(['/usr/bin/osascript','-e','POSIX path of (choose file with prompt "'+prompt+'")'],
                                       stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
@@ -66,7 +79,7 @@ class EXCAM_OT_choose(bpy.types.Operator):
                 return {'FINISHED'}
             except Exception as exc:
                 self.report({'ERROR'},str(exc));return {'CANCELLED'}
-        self.filter_glob='*.step;*.stp;*.igs;*.iges;*.FCStd;*.fcstd;*.blend' if self.kind=='MODEL' else '*.txt;*.json'
+        self.filter_glob='*.step;*.stp;*.igs;*.iges;*.FCStd;*.fcstd;*.blend;*.json' if self.kind=='MODEL' else '*.txt;*.json'
         context.window_manager.fileselect_add(self)
         return {'RUNNING_MODAL'}
     def execute(self,context):
@@ -80,14 +93,13 @@ class EXCAM_OT_drop(bpy.types.Operator):
     files:bpy.props.CollectionProperty(type=bpy.types.OperatorFileListElement,options={'SKIP_SAVE'})
     def execute(self,context):
         global _notice
-        added=False
+        added=False;_notice=''
         for item in self.files:
             p=Path(self.directory)/item.name
             try:
                 kind='CONTEXT' if p.suffix.lower() in ('.txt','.json') else 'MODEL'
-                _set_path(context.window_manager,kind,str(p));added=True
+                _set_path(context.window_manager,kind,str(p),context);added=True
             except Exception as exc:_notice=str(exc)
-        if added:_notice=''
         return {'FINISHED'} if added else {'CANCELLED'}
     def invoke(self,context,event):return self.execute(context)
 

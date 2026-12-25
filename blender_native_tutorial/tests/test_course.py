@@ -585,6 +585,11 @@ class RecordedLessonTests(unittest.TestCase):
         self.assertEqual(out['steps'][1]['why'], 'Soft edges print cleaner.')
         self.assertEqual(lesson['steps'][0]['id'], 'a:add')          # the input is not changed
         self.assertEqual(RL.author_lesson(lesson)['steps'], steps)  # nothing from the author: as recorded
+        # What the Studio exports, Blender accepts (user report 2026-12-25): a reason says whose it is, and no text is too long.
+        step = RL.author_lesson(lesson, None, {'4': {'why': 'So it fits. ' * 80, 'why_source': 'author-written'}, '1': {'why': 'It is wide.'}})['steps']
+        mine = {s['rec']: s for s in step if s.get('why')}
+        self.assertEqual({k: s['why_source'] for k, s in mine.items()}, {4: 'author-written', 1: 'ai-inferred'})
+        self.assertLessEqual(len(mine[4]['why']), 500)
 
     def test_studio_blender_view_is_screened_in_a_throwaway_session(self):
         # user decision 2026-12-23: the Studio's left player shows the real Blender window while the

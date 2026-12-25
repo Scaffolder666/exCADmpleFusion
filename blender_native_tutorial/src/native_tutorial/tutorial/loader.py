@@ -41,6 +41,18 @@ def resolve(source):
     return ident, lesson_path, manifest
 
 
+def is_lesson_file(path):
+    """A tutorial exported by the Studio (*.lesson.json), as opposed to a JSON file with design notes."""
+    path = Path(path)
+    if path.suffix.lower() != '.json' or path.stat().st_size > 100_000_000:
+        return False
+    try:
+        data = json.loads(path.read_text(encoding='utf-8-sig'))
+    except (ValueError, OSError):
+        return False
+    return isinstance(data, dict) and isinstance(data.get('steps'), list) and 'format' in data
+
+
 def load(source=None, validate=None):
     """Load one tutorial's manifest, validated lesson data, and declared modules.
 

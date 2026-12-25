@@ -932,6 +932,7 @@ def compile_lesson(spec_path,output_path):
         _prepare_illustrations(spec,spec_path)
         result['decisions']=spec['decisions']
     if 'overview' in spec:result['overview']=spec['overview']
+    if isinstance(spec.get('emphasis'),dict):result['emphasis']=spec['emphasis']      # the author's clips (runtime/clips.py)
     groups=spec.get('assemblies')
     if isinstance(groups,list) and all(isinstance(g,dict) and isinstance(g.get('parts'),list) for g in groups):
         # A recorded model taught group by group (2026-12-19): the cards name each group's parts.

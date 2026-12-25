@@ -36,7 +36,7 @@ from bpy_extras.view3d_utils import location_3d_to_region_2d
 from mathutils import Matrix, Vector
 from .. import engine
 from ... import turn_check, op_actions, tutorial
-from . import viewport_hud, teacher, guidance, teaching, attention, camera, blender_look, adapt, compilation, scene_units, turning
+from . import viewport_hud, teacher, guidance, teaching, attention, camera, blender_look, adapt, compilation, scene_units, turning, clips
 from ..visuals import blender_draw, step_picture
 TOUR=guidance.Tour()
 TEACHER=teacher.Teacher()
@@ -96,7 +96,7 @@ def _time_set(t):
     TEACHER.stop_voice();TEACHER.said=set()      # after a seek or Replay the teacher may say it again
     TEACHER.step=None;TEACHER.focus_key=None;TEACHER.gesture_key=None
     TEACHER.focus_to=None;TEACHER.teacher_mode='OBJECT'
-    S['tip_hold']=None
+    S['tip_hold']=None;S['clip']=None;S['clips_done']=None
     S['turn']=None;S['turn_passed']=None;S['replay_detail']=False;S['held_points']=set();TEACHER.gesture_frozen=None;S['step_sigs']={};S['op_ref']={};S['replay_ref']={};S['intro_done']=None;S['intro_speaking']=False
     pr=S.get('practice')
     if pr and pr.get('done') is not None and S['lesson'] and float(t)<engine.turn_end(S['lesson'],pr['done'])-1e-6:pr['done']=None
@@ -219,6 +219,8 @@ def _tick():
                 # The demonstration gesture starts once the view has arrived.
                 if TEACHER.focus_pending():TEACHER.gesture_since=time.monotonic()
                 if _step_intro(pos,time.monotonic()):
+                    _redraw();return .035
+                if _play_clips(pos,time.monotonic()):
                     _redraw();return .035
                 if (not _free() and _level_at(pos['index']) in adapt.FINE_LEVELS and pos['stage']!='WHY'
                         and _learner_ahead(pos['index'],time.monotonic())):
@@ -1425,9 +1427,10 @@ def _draw_viewport_pixels():
         if _hand_lit():_draw_teacher_gesture()
         _draw_turn_card()
         _draw_step_banner()
+        _draw_clip()
         _draw_turn_callouts()
         _draw_drag_hint()
-        _draw_aid_marks()
+        if not S.get('clip'):_draw_aid_marks()
     if _hud_target(bpy.context) and bpy.context.region.type=='WINDOW':
         overlay=S.get('attention_overlay')
         # During the learner's turn the turn card replaces the teacher's card.
@@ -1998,6 +2001,84 @@ def _step_intro(pos,now):
             TEACHER.gesture_since=now;S['last_tick']=now;return True    # the hand starts after the sentence
         S['intro_speaking']=False;TEACHER.gesture_since=now
     return False
+
+
+def _play_clips(pos,now):
+    """The author's clips before a step (clips.py): the teacher says one thing about the mode, the angle or
+    the tool, then the step is shown. True while one plays. View and drawing only."""
+    i=pos['index']
+    if S.get('clips_done')==i:return False
+    c=S.get('clip')
+    if c is None or c['step']!=i:
+        todo=clips.by_step(S['lesson']).get(i) if pos['stage']=='TOOL' else None    # arrived mid-step: none
+        if not todo:S['clips_done']=i;S['clip']=None;return False
+        c=S['clip']={'step':i,'todo':todo,'n':-1,'t':0.,'last':now}
+    if TEACHER.voice_pending() and c['n']<0:TEACHER.gesture_since=now;S['last_tick']=now;return True    # wait for the last sentence
+    speed=float(bpy.context.window_manager.excadmple_speed)
+    c['t']+=max(0.,min(.12,now-c['last']))*speed;c['last']=now
+    if c['n']<0 or (c['t']>=c['todo'][c['n']]['sec'] and not TEACHER.voice_pending()):
+        if c['n']>=0 and c['todo'][c['n']]['kind']=='mode':c['mode_shown']=TEACHER.mode_switch_key==(i,'TOOL')
+        c['n']+=1;c['t']=0.
+        if c['n']>=len(c['todo']):
+            S['clips_done']=i;S['clip']=None;S['last_tick']=now;TEACHER.gesture_frozen=None
+            TEACHER.gesture_since=now-(.9 if c.get('mode_shown') else 0.)      # the way to the mode menu was just shown
+            return False
+        clip=c['todo'][c['n']]
+        if clip.get('d'):_clip_view(clip,pos['step'],now)
+        TEACHER.narrate({'index':('clip',i,c['n']),'stage':'CLIP'},speed,S['lesson'],text_override=clip['say'])
+    clip=c['todo'][c['n']]
+    TEACHER.gesture_since=now;TEACHER.gesture_frozen=None
+    if TEACHER.mode_switch_key==(i,'TOOL'):        # the hand waits on the mode menu; then it holds the tool
+        if clip['kind']=='mode':TEACHER.gesture_frozen=min(.89,c['t'])
+        elif clip['kind']=='tool' or c.get('mode_shown'):TEACHER.gesture_frozen=.9
+    if clip['kind']=='tool':
+        frames=pos['step']['frames'];TEACHER.frame=frames[round(clips.tool_progress(c['t']/clip['sec'])*(len(frames)-1))]
+    S['last_tick']=now
+    return True
+
+
+def _clip_view(clip,step,now):
+    """Goes round to the angle the author chose. Only the view, and not while the learner is moving it;
+    Reset view brings it back later."""
+    found=TEACHER.target(S['window_id'],S['area_id'])
+    if not found:return
+    area,region=found[1],found[2];space=area.spaces.active
+    target,distance,eye=clips.view(clip,step,space.lens,region.width,region.height)
+    z=Vector(eye);x=Vector((0,0,1)).cross(z)
+    x=x.normalized() if x.length>1e-6 else Vector((1,0,0))
+    goal=(Vector(target)+TEACHER.offset,distance,Matrix((x,z.cross(x),z)).transposed().to_quaternion())
+    TEACHER.view_goal=goal
+    if camera.may_refocus(now,TEACHER.learner_input_at):TEACHER.go_to(goal,area)
+
+
+CLIP_EDGE=(.96,.62,.04,1)      # orange: what the author emphasizes, as in the Studio
+
+
+def _draw_clip():
+    """What the teacher says in a clip, large, with the tool's own icon and key (draw-only)."""
+    c=S.get('clip')
+    if not c or c['n']<0 or not S['lesson'] or S.get('turn') or S.get('overview_active'):return
+    clip=c['todo'][c['n']];step=S['lesson']['steps'][c['step']]
+    ctx=bpy.context;k=_k();left,bottom,right,top=_usable_window(ctx)
+    pad=18*k;fs=round(21*k);small=round(16*k);icon=64*k if clip['kind']=='tool' else 0
+    room=min(620*k,right-left-24*k)-2*pad-(icon+pad if icon else 0)
+    if room<120*k:return
+    lines=_wrap_px(clip['say'],room,fs,5);head=''
+    if clip['kind']=='tool':
+        key=str(step.get('shortcut') or '').strip();head=str(step.get('tool') or '')+('   '+key if key else '')
+    text_h=len(lines)*fs*1.4+(small*1.7 if head else 0);h=max(text_h,icon)+2*pad
+    w=max([_measure(l,fs) for l in lines]+[_measure(head,small) if head else 0])+2*pad+(icon+pad if icon else 0)
+    x=left+(right-left-w)/2;y=bottom+36*k
+    gpu.state.blend_set('ALPHA')
+    try:
+        _card(x,y,w,h,k,border=CLIP_EDGE,line=3)
+        tx=x+pad;ty=y+h-pad
+        if icon:
+            _toolbar_entries(ctx)
+            _tool_icon(tx,y+(h-icon)/2,icon,TEACHER.tool_id,k,(str(step.get('shortcut') or '') or str(step.get('tool') or ' '))[:1].upper());tx+=icon+pad
+        if head:_font(tx,ty-small,head,small,ACCENT);ty-=small*1.7
+        for n,l in enumerate(lines):_font(tx,ty-fs-n*fs*1.4+fs*.12,l,fs,INK)
+    finally:gpu.state.blend_set('NONE')
 
 
 def _step_intro_text(i):
@@ -4611,7 +4692,7 @@ def _draw_teaching_card(p,stage,step,anchor):
     if S.get('attention_key')!=(p['index'],stage):return
     # One thing at a time: chapter line, then Tab, then the tool card.
     if S.get('chapter_intro') or (stage=='TOOL' and _gesture_phase(p)[0]=='MODE'):return
-    if not beat or TEACHER.scene is None:return
+    if not beat or TEACHER.scene is None or S.get('clip'):return
     if not (S['playing'] or TOUR.waiting or TEACHER.voice_active()):return
     target=beat.get('target','none')
     if beat.get('details') and target=='none':target='tool'

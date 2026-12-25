@@ -939,7 +939,9 @@ def author_lesson(lesson, outline=None, texts=None):
         for f in ("title", "do", "how", "why"):
             v = re.sub(r"\s+", " ", str(edit.get(f) or "")).strip()
             if v:
-                st[f] = v[:300 if f == "title" else 1000]
+                st[f] = v[:300 if f == "title" else 500]          # the player's limit (schema.py)
+                if f == "why":      # the player refuses a reason that does not say whose it is
+                    st["why_source"] = "author-written" if edit.get("why_source") == "author-written" else "ai-inferred"
     return lesson
 
 
