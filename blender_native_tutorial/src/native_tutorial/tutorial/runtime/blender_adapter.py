@@ -36,7 +36,7 @@ from bpy_extras.view3d_utils import location_3d_to_region_2d
 from mathutils import Matrix, Vector
 from .. import engine
 from ... import turn_check, op_actions, tutorial
-from . import viewport_hud, teacher, guidance, teaching, attention, camera, blender_look, adapt, compilation, scene_units, turning, clips
+from . import viewport_hud, teacher, guidance, teaching, attention, camera, blender_look, adapt, compilation, scene_units, turning, clips, properties_guide
 from ..visuals import blender_draw, step_picture
 TOUR=guidance.Tour()
 TEACHER=teacher.Teacher()
@@ -418,7 +418,7 @@ def _redraw():
     try:
         for window in bpy.context.window_manager.windows:
             for area in window.screen.areas:
-                if area.type=='VIEW_3D':area.tag_redraw()
+                if area.type=='VIEW_3D' or area.type=='PROPERTIES' and _hand_in_properties():area.tag_redraw()
     except Exception:pass
 
 
@@ -1017,7 +1017,7 @@ def _draw_teacher_gesture():
             q=project([(first['vertices'][edge[0]][k]+first['vertices'][edge[1]][k])/2 for k in range(3)])
             if q is not None:targets.append(q)
     if not targets:targets=[start]
-    frac=p['fraction'];label='';click=False;key=None;handle=None;pick_hole=None
+    frac=p['fraction'];label='';click=False;key=None;handle=None;pick_hole=None;in_properties=False
     phase,pt=_gesture_phase(p)
     rest=start+Vector((34,-30))
     drag_from=start
@@ -1061,8 +1061,11 @@ def _draw_teacher_gesture():
             panel=_redo_rect(ctx,p) if sub.get('fields') and _shown_modes(p)[0]=='EDIT' else None
             drag=_handle_drag(ctx,project,step,sub,lt)
             if sub['key'] in MODIFIER_KEYS:
-                # Properties ▸ Modifiers: toward the real editor, else near the part.
-                pos,_=_toward(rest,_properties_point(ctx),lt);drag_from=pos
+                # The real button in the Properties editor; the hand crosses into it (_draw_properties).
+                goal=_properties_goal(sub);pos=rest;in_properties=goal is not None
+                if goal:pos,_=_toward(rest,goal-Vector((region.x,region.y)),lt)
+                elif ctx.screen.show_fullscreen:label='Ctrl+Space  ▸  shows the Properties editor again'
+                drag_from=pos
             elif sub.get('fields') and sub.get('keycap')=='N' and not panel:
                 pos,_=_toward(rest,_sidebar_point(ctx),lt);drag_from=pos     # Sidebar (N) ▸ Item
             elif panel:pos=Vector((panel[0]+panel[2]*.75,panel[1]+panel[3]*.45));drag_from=pos
@@ -1125,6 +1128,9 @@ def _draw_teacher_gesture():
         pos=end if end is not None else start;label='Confirm';click=True
     if _looking():label,key,click='Turn the view  ▸  hold the mouse wheel and drag',None,False
     x,y=pos
+    if in_properties:
+        S['properties_hand']=(x+region.x,y+region.y,time.monotonic())
+        if x>region.width-12 or not 12<y<region.height-12:return      # over there, with its caption
     if not (12<x<region.width-12 and 12<y<region.height-12):return
     gpu.state.blend_set('ALPHA')
     try:
@@ -1228,17 +1234,110 @@ def _pick_place(step,key):
     return spec.get('place') if spec.get('type')=='obj_pick' else None
 
 
-def _properties_point(ctx):
-    """Point in this viewport, at its edge, nearest Blender's Properties
-    editor (where modifiers live); None when the window has none (then the
-    hand stays near the part). Read-only."""
-    view=ctx.region;screen=getattr(ctx,'screen',None) or ctx.window.screen
-    area=next((a for a in screen.areas if a.type=='PROPERTIES' and a.width>1 and a.height>1),None)
-    if area is None or view is None:return None
-    left,bottom,right,top=_usable_window(ctx)
-    cx=area.x+area.width/2-view.x;cy=area.y+area.height/2-view.y
-    k=_k();inset=36*k
-    return Vector((max(left+inset,min(right-inset,cx)),max(bottom+inset,min(top-inset,cy))))
+def _properties_area():
+    """The Properties editor in the learner's window (where modifiers live), or None. Read-only."""
+    win,_,_=_learner_window()
+    return next((a for a in win.screen.areas if a.type=='PROPERTIES' and a.width>1 and a.height>1),None) if win else None
+
+
+def _next_setting(modifiers,spec):
+    """(index, name) of the first taught setting the learner's modifier does not have yet, or None."""
+    want=spec.get('settings') or {}
+    fits=[i for i,m in enumerate(modifiers) if (not spec.get('modifier') or m.type==spec['modifier']) and all(hasattr(m,k) for k in want)]
+    if not fits or not want:return None
+    missing=[k for k in want if not _modifier_matches(modifiers[fits[-1]],dict(spec,settings={k:want[k]}))]
+    return fits[-1],(missing or list(want))[0]
+
+
+def _properties_place(sub):
+    """(area, region, (x, y, w, h) in region pixels) of the button in the Properties editor for a
+    modifier action: the wrench tab while another tab is open, then "Add Modifier" or the setting.
+    The whole list of modifiers where the row is not known. Read-only: the tab stays the learner's."""
+    area=_properties_area()
+    if area is None:return None
+    space=area.spaces.active;tabs=[]
+    try:space.context=''                 # refused, and the refusal names the tabs shown now
+    except TypeError as exc:tabs=properties_guide.tabs_from_error(exc)
+    ui=bpy.context.preferences.system;unit=properties_guide.unit(ui.ui_scale,ui.pixel_size)
+    kind='WINDOW' if space.context=='MODIFIER' else 'NAVIGATION_BAR'
+    region=next((r for r in area.regions if r.type==kind and r.width>1 and r.height>1),None)
+    if region is None:return None
+    k=_dpi();found=None;whole=(3*k,3*k,region.width-6*k,region.height-6*k)
+    if kind=='NAVIGATION_BAR':found=properties_guide.tab(tabs)
+    elif sub['key']=='mod_add':found=properties_guide.ADD
+    else:
+        whole=(3*k,3*k,region.width-6*k,max(1.,region.height-properties_guide.STACK*unit))
+        win,_,_=_learner_window();obj=win.view_layer.objects.active
+        if obj and sub['key']=='mod_set':
+            row=_next_setting(obj.modifiers,sub['check'])
+            if row:found=properties_guide.setting([(m.type,m.show_expanded) for m in obj.modifiers],*row)
+    if found:
+        y=region.view2d.view_to_region(0,-(found[0]+found[1])*unit,clip=False)[1]
+        if 0<=y and y+found[1]*unit<=region.height:return area,region,(3*k,y,region.width-6*k,found[1]*unit)
+    return area,region,whole             # scrolled away, or not known
+
+
+def _properties_text(sub,place):
+    """The one click to make now in the Properties editor."""
+    if place[1].type=='NAVIGATION_BAR':return 'Open the wrench tab'
+    if sub['key']=='mod_add':return '  ▸  '.join(sub['label'].split('  ▸  ')[2:])
+    win,_,_=_learner_window();obj=win.view_layer.objects.active
+    row=_next_setting(obj.modifiers,sub['check']) if obj and sub['key']=='mod_set' else None
+    if row:
+        name,value=sub['fields'][list(sub['check']['settings']).index(row[1])]
+        return f'{name}  ▸  {value}'
+    return sub['label'].split('  ▸  ',1)[-1]
+
+
+def _properties_goal(sub):
+    """Window point of that button, or None without a Properties editor."""
+    place=_properties_place(sub)
+    if place is None:return None
+    _,region,(x,y,w,h)=place
+    return Vector((region.x+x+w*.5,region.y+y+(h*.45 if h<region.height*.5 else h*.8)))
+
+
+def _hand_in_properties():
+    """The teacher's hand is at work in the Properties editor, or just left it (one more redraw clears it)."""
+    hand=S.get('properties_hand')
+    return bool(hand) and time.monotonic()-hand[2]<1.
+
+
+def _properties_turn():
+    """The modifier action the learner is asked for now, or None."""
+    turn=S.get('turn')
+    if not turn or turn.get('first')==START or S.get('callouts_hidden'):return None
+    items=turn.get('checklist') or [];cur=turn_check.current_item(items)
+    if cur is None or items[cur]['key'] not in MODIFIER_KEYS:return None
+    return _sub(S['lesson']['steps'][turn['first']],items[cur]['key'])
+
+
+def _draw_properties():
+    """In the learner's Properties editor: light the button to click, and the teacher's hand on it. Draw-only."""
+    ctx=bpy.context;region=ctx.region;hand=S.get('properties_hand')
+    if not hand or time.monotonic()-hand[2]>.5 or not S.get('studio_player') or S.get('studio_mode'):return
+    if ctx.window is None or ctx.window.as_pointer()!=S['window_id']:return
+    sub=_properties_turn() or _current_sub(engine.position(S['lesson'],S['elapsed']))
+    place=_properties_place(sub) if sub and sub['key'] in MODIFIER_KEYS else None
+    if place is None or place[0]!=ctx.area:return
+    box=place[2] if place[1]==region else None
+    if _dim_on():_dim_except(region.width,region.height,box)
+    if box:_ring(*box,_dpi(),FOCUS_YELLOW)
+    k=_k();x,y=hand[0]-region.x,hand[1]-region.y;left=ctx.area.x-region.x
+    head=_task_name(engine.position(S['lesson'],S['elapsed'])['index']);text=_properties_text(sub,place)
+    gpu.state.blend_set('ALPHA')
+    try:
+        _cursor(x,y,2.2*k,(1,1,1,1),TEACHER_HAND)
+        if hand[0]<ctx.area.x:return                       # still on its way
+        # The caption under the hand, inside this editor: the task, and the one click to make now.
+        room=ctx.area.width-16*k;big=round(17*k);small=round(14*k);head=_fit_text(head,big,room-24*k)
+        lines=_wrap_px(text,room-24*k,small,3);lw=min(room,max([_measure(head,big)]+[_measure(t,small) for t in lines])+24*k);lh=(38+20*len(lines))*k
+        lx=max(left+8*k,min(left+ctx.area.width-lw-8*k,x+20*k));ly=y-lh-52*k
+        if ly<8:ly=y+30*k
+        _card(lx,ly,lw,lh,k,fill=TEACHER_HAND,border=(1,1,1,1),radius=12,line=2)
+        _font(lx+12*k,ly+lh-big-9*k,head,big,(1,1,1,1))
+        for i,line in enumerate(lines):_font(lx+12*k,ly+lh-big-(29+20*i)*k,line,small,(.90,.86,1.,1.))
+    finally:gpu.state.blend_set('NONE')
 
 
 def _sidebar_point(ctx):
@@ -3346,6 +3445,7 @@ def _real_ui_target():
         if S.get('callouts_hidden') or not _helped(turn,'checklist'):return None
         items=turn.get('checklist') or [];cur=turn_check.current_item(items)
         if cur is None:return None
+        if items[cur]['key'] in MODIFIER_KEYS:return 'properties' if _properties_area() else None
         a=items[cur]['anchor']
         if a in ('mode','selectmode','add','Face','Mesh',op_actions.REDO_ANCHOR):return a
         if a.startswith('tool:') and teacher.TOOL_IDS.get(a[5:]):return ('tool',teacher.TOOL_IDS[a[5:]])
@@ -3465,7 +3565,7 @@ def _change_box(first,last):
 
 def _hand_lit():
     """The place to look is on the model: the teacher's hand and its label stay bright too."""
-    return _dim_on() and not _focus_ui()
+    return _dim_on() and _focus_ui() in (None,'properties')
 
 
 def _draw_spotlight():
@@ -5101,6 +5201,8 @@ def register(include_panel=False):
         S['draw_tools']=bpy.types.SpaceView3D.draw_handler_add(_draw_real_ui,(),'TOOLS','POST_PIXEL')
         try:S['draw_hud']=bpy.types.SpaceView3D.draw_handler_add(_draw_real_ui,(),'HUD','POST_PIXEL')   # Adjust Last Operation panel
         except Exception as exc:S['draw_hud']=None;print('[EXCAMPLE] HUD frame:',exc)
+        for kind in ('WINDOW','NAVIGATION_BAR'):
+            S['draw_properties_'+kind]=bpy.types.SpaceProperties.draw_handler_add(_draw_properties,(),kind,'POST_PIXEL')
     if not bpy.app.timers.is_registered(_tick):
         bpy.app.timers.register(_tick,first_interval=.05,persistent=True)
     if _file_loaded not in bpy.app.handlers.load_post:
@@ -5124,6 +5226,9 @@ def unregister():
     for name,kind in (('draw3d','WINDOW'),('draw2d','WINDOW'),('draw_header','HEADER'),('draw_tools','TOOLS'),('draw_hud','HUD')):
         if S.get(name) is not None:
             bpy.types.SpaceView3D.draw_handler_remove(S[name],kind);S[name]=None
+    for kind in ('WINDOW','NAVIGATION_BAR'):
+        if S.get('draw_properties_'+kind) is not None:
+            bpy.types.SpaceProperties.draw_handler_remove(S['draw_properties_'+kind],kind);S['draw_properties_'+kind]=None
     if bpy.app.timers.is_registered(_tick):bpy.app.timers.unregister(_tick)
     if _file_loaded in bpy.app.handlers.load_post:bpy.app.handlers.load_post.remove(_file_loaded)
     for prop in ('excadmple_speed',):

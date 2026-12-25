@@ -83,6 +83,7 @@ All paths below are relative to `blender_native_tutorial/`. This is the current 
 | `src/native_tutorial/compiler_cli.py` | Compatibility entry point for the package compiler CLI | Existing build and subprocess callers |
 | `src/native_tutorial/tutorial/runtime/teacher.py` | Reference frame state, offset/framing, virtual gesture timing, speech rendering/playback | F10, F12, F14–F17; no learner object/scene/tool/selection mutation |
 | `src/native_tutorial/tutorial/runtime/camera.py` | Pure framing targets, view direction choice, easing and learner-idle rule | F14; no Blender API |
+| `src/native_tutorial/tutorial/runtime/properties_guide.py` | Where the wrench tab, "Add Modifier" and the taught modifiers' rows are in Blender's Properties editor | F12; no Blender API |
 | `src/native_tutorial/tutorial/runtime/turning.py` | Which way a turned part faces, and the turn between two meshes | F12; no Blender API |
 | `src/native_tutorial/tutorial/runtime/blender_look.py` | Pure Blender-look vocabulary: mode/select-mode, modal header text, Adjust Last Operation rows, toolbar slot estimate | F11, F12; no Blender API |
 | `src/native_tutorial/op_actions.py` | Lazy compatibility facade for `tutorial/modules/modeling_action/actions.py` | F17; pure logic |
@@ -2132,3 +2133,21 @@ Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=t
 Desktop checks performed / remaining: under xvfb in Blender 5.3. The live website's exports of the Radial engine (672 steps), V8 (318) and H-Quad (735) opened by the drop operator, and all 63 clips in them played, with the learner's objects, selection and mode unchanged. The 18-step turning trial passes with sizes 8 % off (it stopped before). A simulated learner whose drags are 8 % off built all 672 steps of the Radial engine, in chapters and shorter pieces played side by side, each with the parts it refers to; not in one sitting from start to end, and chapter 1 with the version before these changes. The first tries stopped at a moved screw, a turned thin rod and a part to click, which led to the changes above; those steps were played again. V8 and H-Quad were not built through. The voice, the macOS file window and a real drag with the mouse are not checked. No person has tried it.
 
 Known limitations or unintended effects: a part smaller than about 2 % of the model is refused when it is 1 % of the model off, since that is more than half of the part. A move shorter than 3 % of the part itself cannot be seen and is ticked at once, as before. Subdivide, Join, Merge, Bridge, Apply and Convert have no icon in Blender and show a letter.
+
+## Change report: The teacher's hand points at the real modifier button (2026-12-25)
+
+Request (user): "修改器，光标那个问题当然要改了" (of course fix the cursor in the modifier steps). It pointed at the model while the button is in the Properties editor.
+
+Target feature IDs: F12 (teacher cursor, spotlight and cursor label of modifier steps), draw-only.
+
+Protected neighboring features: the turn card, the checks and the wording of modifier steps; every other step's cursor and spotlight; F17: the player never switches the learner's Properties tab, it lights the wrench until the learner opens it.
+
+Files changed and why: `runtime/properties_guide.py` (new): places of the wrench tab, "Add Modifier" and the rows of Boolean, Mirror, Bevel, Array and Solidify, measured in Blender 5.3. `runtime/blender_adapter.py`: the hand crosses into the Properties editor, the button is framed and the rest is darkened on the learner's turn; the label beside it names only the click to make now. With a maximized 3D view it says Ctrl+Space brings the editor back. Read-only: the shown tabs are read from Blender's refusal of an unknown tab name. `tests/gui_playthrough.py`: `EXCAM_TEST_LAYOUT=1` keeps Blender's normal layout and opens the wrench tab as a learner would.
+
+Behavior changes approved by user: as in the request.
+
+Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=tests/blender_live_test.py`: 418 passed, 9 skipped (new: `tests/test_properties_guide.py`).
+
+Desktop checks performed / remaining: Radial's Array steps in Blender 5.3 under xvfb, normal layout and maximized view; places compared with screenshots at interface sizes 1 and 1.5. Not checked on a Mac; not tried by a person.
+
+Known limitations or unintended effects: Blender does not tell scripts where its buttons are. Under another kind of modifier, a folded one, a changed sub-panel or a scrolled list, the whole list is framed or the frame can be off. The menu that opens after "Add Modifier" is not marked.

@@ -55,6 +55,8 @@ SPIN_DONE = {}     # step id -> the Spin settings typed so far (the Adjust panel
 
 STAGE_SHOTS = {int(x) for x in os.environ.get('EXCAM_TEST_STAGE_SHOTS', '').split(',') if x.strip()}   # optional: steps shot at every stage (teacher)
 ROUGH = float(os.environ.get('EXCAM_TEST_ROUGH', '1'))   # e.g. 1.1: drags 10 % off, as by hand
+NORMAL_LAYOUT = bool(os.environ.get('EXCAM_TEST_LAYOUT'))     # keep Blender's own layout, and open the wrench tab by hand
+if NORMAL_LAYOUT:bpy.context.preferences.view.show_splash = False
 WRONG_TURN = bool(os.environ.get('EXCAM_TEST_WRONG_TURN'))     # turn each part the wrong way first
 
 
@@ -400,8 +402,9 @@ def step():
         win, area, region = view3d();t = time.monotonic()-T0
         if state['phase'] == 'boot':
             if t < 2:return .5
-            with bpy.context.temp_override(window=win, area=area, region=region):
-                bpy.ops.screen.screen_full_area()
+            if not NORMAL_LAYOUT:
+                with bpy.context.temp_override(window=win, area=area, region=region):
+                    bpy.ops.screen.screen_full_area()
             state['phase'] = 'open';return 1.
         if state['phase'] == 'open':
             with bpy.context.temp_override(window=win, area=area, region=region):
@@ -498,6 +501,14 @@ def step():
             need = next((it['key'] for it in turn.get('checklist') or () if not it['done']), turn['needs'][0])
             if turn['ok_at']:
                 acts['done'].update(turn['needs']);return .3
+            if NORMAL_LAYOUT and need.startswith('mod_'):
+                # This learner clicks the wrench tab; the light must then move on to the button inside.
+                props = next(a for a in win.screen.areas if a.type == 'PROPERTIES').spaces.active
+                if props.context != 'MODIFIER':
+                    if props.type != 'PROPERTIES' or nt._properties_place(nt._sub(step, need))[1].type != 'NAVIGATION_BAR':return finish(False, 'the wrench tab is not lit')
+                    props.context = 'MODIFIER';log('  opened the wrench tab');return .8
+                if nt._properties_place(nt._sub(step, need))[1].type != 'WINDOW':return finish(False, 'the button in the wrench tab is not lit')
+                shot(win, area, region, 'button', key)
             if need == 'look' and acts.get('did_need') != need:
                 # The side to click faces away: this learner turns the view until it shows.
                 acts['did'] = time.monotonic();acts['did_need'] = need
