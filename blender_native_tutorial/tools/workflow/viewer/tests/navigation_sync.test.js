@@ -10,7 +10,7 @@ function run(location,editing=false){
   return new Function('d',`
     const {editing,calls,box}=d;
     let notesLocation=d.location,cur=3,secSel=d.location==='section:1'?1:0,graphTeachingTarget=null,time=0,T=Array.from({length:5},(_,i)=>({start:i,end:i+1})),TOTAL=5;
-    const M={},$=k=>k==='notes'?box:{},recordedStudio=()=>true,targetStep=i=>'step:'+i,
+    const M={},$=k=>k==='notes'?box:{},recordedStudio=()=>true,recorded=()=>false,targetStep=i=>'step:'+i,
       secOf=i=>i<2?0:1,renderHier=()=>calls.push('tree'),
       renderNotes=()=>{notesLocation='section:'+secSel;calls.push('notes')},
       renderChainSel=()=>{},focused=()=>false,document={querySelector:()=>null,querySelectorAll:()=>[]};

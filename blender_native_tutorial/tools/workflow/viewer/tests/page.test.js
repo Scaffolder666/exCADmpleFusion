@@ -18,6 +18,7 @@ test('rerendering while wording is in flight does not duplicate chapter requests
     let editing=false,secSel=0;
     function wordOf(o){return words[M.id+':'+stepKey(o)]}
     function renderNotes(){wordSections(0)}
+    function stepNews(){return {}}
     ${src}
     return {open:()=>wordSections(0),start:()=>wordSections(0,true),done:wordingDone};
   `);

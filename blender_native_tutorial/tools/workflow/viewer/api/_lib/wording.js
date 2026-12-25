@@ -27,6 +27,9 @@ function checkWording(reply,steps){
     const x=got.get(String(s.key)),title=flat(x?.title),how=flat(x?.how),why=flat(x?.why);
     const ok=title&&how&&title.split(' ').length<=8&&how.length<=400&&keepsFacts(s.how,how,s.part&&!(title.includes(s.part))?s.part:'');
     const w=why&&why.split(' ').length<=20&&onlyKnownNumbers(why,numbersOf(byPart[s.part]))?{why}:{};
+    // one plain sentence, without numbers or keys; what to point out, only where it applies
+    const say=flat(x?.do);if(say&&say.split(' ').length<=18&&!/\d/.test(say))w.do=say;
+    if(Array.isArray(x?.emphasize))w.emphasize=x.emphasize.filter((k,i,a)=>a.indexOf(k)===i&&(k==='tool'||k==='mode'&&s.enters));
     return ok?{key:s.key,title,how,...w}:{key:s.key,kept:true,...w};
   });
 }

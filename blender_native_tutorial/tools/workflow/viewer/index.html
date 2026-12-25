@@ -486,19 +486,6 @@ body { font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif; }
 #notes .compact-step:not(.on) .sbody:hover { border-color: var(--graph-edge); }
 #notes .compact-step.on .compact-preview, #notes .compact-step.on .step-summary,
 #notes .compact-step:not(.on) .step-expanded-copy { display: none; }
-.moh{font-size:20px;margin:2px 0 14px;display:flex;gap:10px;align-items:baseline}.moh span{color:var(--mute);font-size:15px}
-.mos-list{list-style:none;margin:0;padding:0}
-.mo{display:grid;grid-template-columns:26px minmax(0,1fr) 28px 72px;gap:4px 10px;align-items:center;padding:7px 8px;border-bottom:1px solid var(--line)}
-.mo .mon{color:var(--mute);font-variant-numeric:tabular-nums;text-align:right}
-.mot{all:unset;cursor:pointer;display:block}.mot strong{font-weight:500}.mot:focus-visible,.mos:focus-visible{outline:2px solid var(--blue)}
-.moi{width:72px;height:50px;object-fit:contain;grid-column:4;grid-row:1}
-.mos{all:unset;cursor:pointer;display:grid;place-items:center;width:28px;height:28px;color:var(--line)}.mos svg{fill:none}.mo:hover .mos{color:var(--mute)}
-.mos[aria-pressed=true]{color:#d9920a}.mos[aria-pressed=true] svg{fill:currentColor}
-.mo.star,.mo.on{grid-template-columns:26px minmax(0,1fr) 28px;padding:12px 8px 14px}.mo.star .mot strong,.mo.on .mot strong{font-weight:700;font-size:16px}
-.mo.on{background:var(--bluebg);border-radius:8px;border-bottom-color:transparent}
-.mow{display:block;color:var(--mute);margin-top:3px}.mob{grid-column:2/-1;display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
-.mob figure{margin:0}.mob img{width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:6px;display:block}.mob figcaption{font-size:12px;color:var(--mute);text-align:center;margin-top:3px}
-.mom{grid-column:2/-1;margin:4px 0 0;display:flex;gap:6px;flex-wrap:wrap}.mom span{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:2px 9px;background:var(--panel)}
 #notes .step-instruction { margin: 4px 0 0; font-size: 13px; line-height: 1.45; color: var(--ink); }
 #notes .compact-step .barrow { gap: 8px; }
 #notes .compact-step .barrow img { width: 100%; aspect-ratio: 4/3; object-fit: contain; box-shadow: none; }
@@ -570,6 +557,7 @@ body.pane-resizing,body.pane-resizing *{cursor:col-resize!important;user-select:
 .tree-group-frame.section-frame{fill:var(--panel);fill-opacity:.55;stroke:var(--graph-edge);stroke-opacity:.5;stroke-dasharray:4 4}
 .tree-group-frame.group-picked{stroke:#3978e6;stroke-width:2;fill:#dce9ff;fill-opacity:.65}
 </style>
+<link rel="stylesheet" href="assets/edit.css">
 
 <div class="app">
   <div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>exCAMple Authoring Studio</div>
@@ -588,6 +576,7 @@ body.pane-resizing,body.pane-resizing *{cursor:col-resize!important;user-select:
           <label><input type="checkbox" id="ghost" checked> original</label>
         </div>
       </div>
+      <div id="line" role="slider" tabindex="0" aria-label="Timeline" aria-valuemin="0"></div>
       <div class="cap" id="cap" aria-live="polite"></div>
       <p class="tr-h" id="partsH" hidden>PARTS</p>
       <p class="small-note" id="partsNote" hidden></p>
@@ -613,7 +602,7 @@ body.pane-resizing,body.pane-resizing *{cursor:col-resize!important;user-select:
     <div class="pane-resizer" data-resize="1" role="separator" aria-label="Resize Chapters and Notes" aria-orientation="vertical" tabindex="0"></div>
     <section class="pane" id="notesP">
       <div class="ph"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>NOTES</h2>
-        <button id="lvB" aria-pressed="false" title="Concise: what to do and why. Detailed: full sentences and what each tool does.">Detailed</button><button id="outB" hidden title="Download this tutorial as edited here, for the Blender player (EXCAMPLE > Library > add file)">Export lesson</button><button class="blue" id="editB">Edit Notes</button><button id="full" aria-label="Expand notes" title="Expand notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
+        <button id="lvB" aria-pressed="false" title="Concise: what to do and why. Detailed: full sentences and what each tool does.">Detailed</button><button id="outB" hidden title="Download this tutorial as edited here, for the Blender player (EXCAMPLE > Library > add file)">Export lesson</button><button class="blue" id="editB">Edit Notes</button><button id="undoB" hidden title="Undo the last change to chapters and sections">Undo</button><span id="modeSwitch" role="group" aria-label="Screen"><button type="button" aria-pressed="true">Edit</button><button type="button" aria-pressed="false" title="Only what the learner sees">Preview</button></span><button id="full" aria-label="Expand notes" title="Expand notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
       <p class="save" id="save" hidden></p>
       <p class="save" id="aiStatus" role="status" hidden></p>
       <div class="tabs" id="tabs" role="tablist"></div>
@@ -625,10 +614,10 @@ body.pane-resizing,body.pane-resizing *{cursor:col-resize!important;user-select:
 <script>window.EXCAMPLE_REPLAY_URL='https://excadmple-replay-931604795288.us-central1.run.app'</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-<script src="assets/moments.js"></script>
+<script src="assets/emphasis.js"></script>
+<script src="assets/grouping.js"></script>
 <script src="assets/teaching_suggestions.js"></script>
 <script>
-{
 const NAMES={R_21822:'Rocker bearing',R_116762:'L-bracket with 8 holes',S_45007:'Plate with fillet and holes',S_119123:'Turned body with steps',R_37040:'Base plate (podstawa)',
   V8_project:'V8 engine, whole project',S_141067:'Arc plate',R_56793:'Bent wire clip',V27:'Spur gear, 20 teeth'};
 const METHODS={'P0-A':'Boolean decomposition','P0-B':'feature-based','rule-based':'tutorial','AI-assisted':'tutorial'};
@@ -656,7 +645,7 @@ function wordOf(o){const w=words[M.id+':'+stepKey(o)],r=M.content.steps[o.id]||{
 function text(o){const r=M.content.steps[o.id]||{},w=wordOf(o)||{},e=st().steps[o.id]||{};return {...r,...w,...e,_e:e}}
 // Plain wording from the AI (/api/wording), one chapter per call (at most WORD_BATCH steps), kept per model in the browser. The draft from
 // the recording stays underneath; a step the AI could not word faithfully keeps it. Author edits come on top.
-let words={},wordQueue=[],wordBusy=0,wordOff=false,wordDone=[],wordPending=new Map();const WORD_AT_ONCE=4,WORD_BATCH=150;try{words=JSON.parse(localStorage.getItem('cadpipe-words-v1')||'{}')||{}}catch(e){}
+let words={},wordQueue=[],wordBusy=0,wordOff=false,wordDone=[],wordPending=new Map();const WORD_AT_ONCE=4,WORD_BATCH=150;try{words=JSON.parse(localStorage.getItem('cadpipe-words-v2')||'{}')||{}}catch(e){}
 function aiStatus(message){const el=$('aiStatus');if(el){el.hidden=!message;el.textContent=message}}
 function wordSections(from,all){if(wordOff||!M?.provenance?.history_limit)return;const secs=sections(),first=secs[from]?.ch??0,by=new Map();
   secs.forEach((x,g)=>{if(!by.has(x.ch))by.set(x.ch,[]);by.get(x.ch).push(g)});
@@ -676,11 +665,11 @@ async function wordNext(){if(wordOff){wordQueue=[]}
   while(wordBusy<WORD_AT_ONCE&&wordQueue.length&&!wordOff)wordOne(wordQueue.shift())}
 async function wordOne(q){wordBusy++;const m=q.m;
   try{const body={model:m.title,chapter:q.chapter,
-      steps:q.ops.map(({o,sec})=>{const r=m.content.steps[o.id]||{};return {key:stepKey(o),section:sec,part:objName(o),mode:o.args?.recorded?.mode||'',title:r.title||'',how:r.how||''}})};
+      steps:q.ops.map(({o,sec})=>{const r=m.content.steps[o.id]||{};return {key:stepKey(o),section:sec,part:objName(o),mode:o.args?.recorded?.mode||'',title:r.title||'',how:r.how||'',...stepNews(m,o)}})};
     const r=await fetch('/api/wording',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     if(!r.ok){wordOff=true;aiStatus('AI wording is unavailable. Recorded instructions are kept. Reload to retry.');return}
-    const out=await r.json(),draft=Object.fromEntries(body.steps.map(x=>[x.key,x.how]));for(const x of out.steps||[])words[m.id+':'+x.key]={...(x.kept?{kept:true}:{title:x.title,how:x.how,_ai:true}),...(x.why?{why:x.why}:{}),d:draft[x.key]};for(const [n,g] of Object.entries(out.parts||{}))words[m.id+':part:'+n]={goal:g};
-    try{localStorage.setItem('cadpipe-words-v1',JSON.stringify(words))}catch(e){}
+    const out=await r.json(),draft=Object.fromEntries(body.steps.map(x=>[x.key,x.how]));for(const x of out.steps||[])words[m.id+':'+x.key]={...(x.kept?{kept:true}:{title:x.title,how:x.how,_ai:true}),...(x.why?{why:x.why}:{}),...(x.do?{do:x.do}:{}),...(x.emphasize?{emphasize:x.emphasize}:{}),d:draft[x.key]};for(const [n,g] of Object.entries(out.parts||{}))words[m.id+':part:'+n]={goal:g};
+    try{localStorage.setItem('cadpipe-words-v2',JSON.stringify(words))}catch(e){}
     if(M===m&&!editing&&q.ops.some(x=>x.g===secSel))renderNotes()}
   catch(e){wordOff=true;aiStatus('AI wording is unavailable. Recorded instructions are kept. Reload to retry.')}
   finally{if(--q.remaining.n===0){wordPending.get(m)?.delete(q.ch);if(!wordPending.get(m)?.size)wordPending.delete(m)}wordBusy--;wordNext()}}
@@ -734,6 +723,7 @@ function applyAssemblies(m,asm){const runs=[];
 /* ----- persistence ----- */
 try{edits=JSON.parse(localStorage.getItem('cadpipe-edits-v1')||'{}')||{}}catch(e){edits={}}
 function persist(){
+  if(M)M.edited=true;
   if(M&&edits[M.id]?.teachingV1)TeachingSuggestions.syncModules(edits[M.id].teachingV1);
   try{localStorage.setItem('cadpipe-edits-v1',JSON.stringify(edits))}catch(e){}
   $('save').hidden=false;
@@ -741,12 +731,13 @@ function persist(){
 
 /* ----- 3D ----- */
 let R,S,C,CT,obj,ghost,ctxObj,thumbR;const thumbs={},ctxCache={};
+const PURPLE=[.62,.46,.93];   // what the step changes, as in the Blender player
 function geo(mesh,base){const v=mesh.v,t=mesh.t,sel=new Set(mesh.s),n=t.length/3,pos=new Float32Array(n*9),col=new Float32Array(n*9);
-  for(let k=0;k<n;k++){const hit=sel.has(k);for(let j=0;j<3;j++){const i=t[3*k+j];pos.set([v[3*i],v[3*i+1],v[3*i+2]],9*k+3*j);col.set(hit?[.85,.25,.14]:base||[.82,.83,.86],9*k+3*j)}}
+  for(let k=0;k<n;k++){const hit=sel.has(k);for(let j=0;j<3;j++){const i=t[3*k+j];pos.set([v[3*i],v[3*i+1],v[3*i+2]],9*k+3*j);col.set(hit?PURPLE:base||[.78,.80,.85],9*k+3*j)}}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('color',new THREE.BufferAttribute(col,3));g.computeVertexNormals();return g}
 function group(mesh,isGhost,base){const g=geo(mesh,base),grp=new THREE.Group();
   if(!isGhost)grp.add(new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.7,metalness:.05,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1})));
-  grp.add(new THREE.LineSegments(new THREE.EdgesGeometry(g,25),new THREE.LineBasicMaterial({color:isGhost?0x6fa8ff:0x0d0f14,transparent:true,opacity:isGhost?.5:.65})));
+  grp.add(new THREE.LineSegments(new THREE.EdgesGeometry(g,25),new THREE.LineBasicMaterial({color:isGhost?0x9aa0b5:0x454d59,transparent:true,opacity:isGhost?.2:.9})));
   if(!isGhost&&mesh.e?.length)grp.add(edgeTubes(mesh));return grp}
 // Selected edges (a recorded Loop Cut's new loops) as thin orange tubes: flat loops are not drawn as outline edges.
 function edgeTubes(mesh){const v=mesh.v,e=mesh.e,out=new THREE.Group(),P=i=>new THREE.Vector3(v[3*i],v[3*i+1],v[3*i+2]);
@@ -757,8 +748,8 @@ function edgeTubes(mesh){const v=mesh.v,e=mesh.e,out=new THREE.Group(),P=i=>new 
   return out}
 // A project: the parts the teacher already finished stay in place as feature-edge
 // wireframes over a faint fill (same look as the Blender player); the part being
-// taught now is magenta. Finished parts far from the current one fade.
-const NOW=[1,.36,1],REF_FILL=0x525c7a,REF_EDGE=0xccdfff,solidCache={};
+// taught now is purple. Finished parts far from the current one fade.
+const NOW=PURPLE,REF_FILL=0x525c7a,REF_EDGE=0xccdfff,solidCache={};
 function ctxIds(i){const o=M.operations[i];return (M.ctx&&M.ctx[o.id])||[]}
 function refPart(id){const k=M.id+'|'+id;if(!ctxCache[k]){const g=geo({...M.pool[id],s:[]}),grp=new THREE.Group();
     grp.add(new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:REF_FILL,transparent:true,opacity:.14,depthWrite:false,side:THREE.DoubleSide})));
@@ -779,11 +770,11 @@ function blendBuilt(i){if(!M.provenance?.history_limit)return null;
   }
   if(!last.size)return null;const out=new THREE.Group();
   for(const {id,inSection} of last.values()){
-    // Completed objects in this section are solid blue-grey. Earlier sections
+    // Completed objects in this section are solid light grey. Earlier sections
     // remain translucent context so the current part stays easy to identify.
     const k=M.id+'|b|'+id+(inSection?'|section':'|context');
     if(!solidCache[k]){
-      const part=group({...M.frames[id],s:[]},false,inSection?[.43,.63,.83]:null);
+      const part=group({...M.frames[id],s:[]},false,[.86,.88,.91]);
       if(!inSection)part.traverse(o=>{if(o.material){
         o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.38;o.material.depthWrite=false
       }});
@@ -800,8 +791,8 @@ function lights(sc){sc.add(new THREE.HemisphereLight(0xffffff,0x555a66,.8));cons
 function bounds(m){return boundsOf(m.reference)}
 function boundsOf(mesh){const v=mesh.v,b=new THREE.Box3();for(let i=0;i<v.length;i+=3)b.expandByPoint(new THREE.Vector3(v[i],v[i+1],v[i+2]));return {c:b.getCenter(new THREE.Vector3()),r:b.getSize(new THREE.Vector3()).length()*.5||1}}
 function init3d(){if(!window.THREE)return;const el=$('stage');
-  R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.setClearColor(0xe9ebf1);el.prepend(R.domElement);
-  S=new THREE.Scene();lights(S);C=new THREE.PerspectiveCamera(35,1.6,.01,200);C.up.set(0,0,1);CT=new THREE.OrbitControls(C,R.domElement);CT.enableDamping=true;CT.addEventListener('start',()=>{camGoal=null});
+  R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.setClearColor(0xf1eff8);el.prepend(R.domElement);
+  S=new THREE.Scene();lights(S);C=new THREE.PerspectiveCamera(35,1.6,.01,200);C.up.set(0,0,1);CT=new THREE.OrbitControls(C,R.domElement);CT.enableDamping=true;CT.addEventListener('start',()=>{camGoal=null;endIntro()});CT.addEventListener('end',keepView);
   const ro=new ResizeObserver(()=>{const w=el.clientWidth,h=el.clientHeight;R.setSize(w,h,false);C.aspect=w/h;C.updateProjectionMatrix()});ro.observe(el)}
 // A recorded .blend: when the step moves to another part, the camera glides to
 // that part with the model around it, keeping the learner's view direction (2026-12-19).
@@ -821,9 +812,10 @@ function stepDir(o,d){const r=o?.args?.recorded,op=r?.op||'',ax=r?.props?.constr
   return d}
 let camStep=-1;
 function followPart(){if(!M?.provenance?.history_limit||!CT||cur===camStep)return;camStep=cur;const o=M.operations[cur],box=stepBox(cur);if(!box)return;camPart=objName(o);
-  const m=bounds(M),r=Math.min(m.r,Math.max(box.r*1.15,m.r*.12)),d0=C.position.clone().sub(CT.target).normalize(),d=stepDir(o,d0);
+  const m=bounds(M),r=Math.min(m.r,Math.max(box.r*1.15,m.r*(/_add$/.test(o.args?.recorded?.op||'')?.32:.12))),d0=C.position.clone().sub(CT.target).normalize(),d=stepDir(o,d0);
   const half=THREE.MathUtils.degToRad(C.fov/2),fit=Math.min(half,Math.atan(Math.tan(half)*C.aspect)),dist=r/Math.sin(fit)*1.1;
-  const now=C.position.distanceTo(CT.target);
+  const now=C.position.distanceTo(CT.target),mine=recorded()&&emphasisOf(cur).view;
+  if(mine?.d){const c=box.c.clone().addScaledVector(new THREE.Vector3(...mine.o),box.r);camGoal={t:c,pos:c.clone().addScaledVector(new THREE.Vector3(...mine.d),mine.k*box.r),k:0};return}
   if(d.dot(d0)>.995&&box.c.distanceTo(CT.target)<r*.15&&dist/now>.8&&dist/now<1.25)return;     // already shows it: keep still
   camGoal={t:box.c.clone(),pos:box.c.clone().add(d.multiplyScalar(dist)),k:0};
   if(matchMedia('(prefers-reduced-motion: reduce)').matches){CT.target.copy(camGoal.t);C.position.copy(camGoal.pos);camGoal=null}}
@@ -875,7 +867,7 @@ function tweenMesh(i,t){const A=M.frames[M.operations[i].id],P=tweenPlan(i);
 // Arrows on the 3D view for a recorded step (user request 2026-12-23: arrows, no numbers), read off the
 // recorded shapes: a move or an extrude points from where the changed vertices were to where they went;
 // a scale points out (bigger) or in (smaller) on each side that changed; a rotation is an arc about its axis.
-const AID_COLOR=0x3fb950;let aidObj=null,aidFor=null;const aidCache={};
+const AID_COLOR=0x1a75d1;let aidObj=null,aidFor=null;const aidCache={};
 function aidMat(){return new THREE.MeshBasicMaterial({color:AID_COLOR,depthTest:false,transparent:true,opacity:.95})}
 function arrow3(a,b,r){const d=new THREE.Vector3().subVectors(b,a),len=d.length();if(len<r*.01)return null;
   const g=new THREE.Group(),head=Math.min(len*.45,r*.16),w=r*.028,dir=d.clone().normalize(),q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),dir);
@@ -924,7 +916,7 @@ function showFrame(i,p){if(!S||M.native&&!M.provenance.geometry_available)return
 // Project pictures (as the Blender player's stage cards, 2026-12-18): the whole
 // model built so far in solid grey, the part of this step in a soft magenta,
 // so the pictures grow into the finished model instead of showing a lone part.
-const THUMB_NEW=[.93,.45,.93];
+const THUMB_NEW=PURPLE;
 function builtSoFar(i){const ids=ctxIds(i);if(!ids.length)return null;const out=new THREE.Group();
   for(const id of ids){const k=M.id+'|s|'+id;out.add((solidCache[k]||(solidCache[k]=group({...M.pool[id],s:[]},false))).clone())}return out}
 function below(i){const n=M.operations[i]?.args?.recorded?.before?.normal;return !!(n&&n[2]<-.5)}
@@ -952,7 +944,7 @@ function thumb(mesh,w,h,ctx,base,below,whole){if(!window.THREE)return '';
   if(M.provenance?.history_limit&&mesh.v?.length&&ctx&&!whole)({c,r}=partView(mesh));   // ...framed on this part, the model around it (user request 2026-12-19)
   if(M.provenance?.history_limit&&!ctx&&mesh.v?.length){const b=new THREE.Vector3();for(let i=0,d=0;i<mesh.v.length;i+=3){d=b.set(mesh.v[i],mesh.v[i+1],mesh.v[i+2]).distanceTo(c);if(d*1.12>r)r=d*1.12}}
   const cam=new THREE.PerspectiveCamera(35,w/h,r/50,r*40);cam.up.set(0,0,1);cam.position.set(c.x+r*1.45,c.y-r*1.95,c.z+r*(below?-1.3:1.3));cam.lookAt(c);
-  thumbR.setClearColor(0xe9ebf1);thumbR.render(sc,cam);return thumbR.domElement.toDataURL('image/jpeg',.85)}
+  thumbR.setClearColor(0xf1eff8);thumbR.render(sc,cam);return thumbR.domElement.toDataURL('image/jpeg',.85)}
 // A chapter as a picture (2026-12-23): the whole model see-through, the chapter's parts in colour as they end.
 function chapterThumb(k,w,h){const c=chapters()[k];return c?rangeThumb(c.start,c.end,w,h):''}
 function rangeThumb(i0,i1,w,h){if(!window.THREE||!M.provenance?.history_limit||!M.reference?.v?.length)return stepThumb(i1);
@@ -987,7 +979,7 @@ function natThumb(i0,i1,w,h){const key=M.id+'n'+i0+'-'+i1+'-'+w;if(thumbs[key])r
     else{sc.add(group({v,t:[...t],s:sel.map((_,n)=>n)},false));c=b.getCenter(new THREE.Vector3());r=Math.max(sr,mr*.3)}}
   else sc.add(natCache.solid);
   const cam=new THREE.PerspectiveCamera(35,w/h,r/50,r*400);cam.up.set(0,0,1);cam.position.set(c.x+r*1.45,c.y-r*1.95,c.z+r*1.3);cam.lookAt(c);
-  thumbR.setClearColor(0xe9ebf1);thumbR.render(sc,cam);return thumbs[key]=thumbR.domElement.toDataURL('image/jpeg',.82)}
+  thumbR.setClearColor(0xf1eff8);thumbR.render(sc,cam);return thumbs[key]=thumbR.domElement.toDataURL('image/jpeg',.82)}
 // Fill <img>/<image> placeholders a few per frame so a 150-block tree stays responsive.
 function fillNatThumbs(root){const id=root._nt=(root._nt||0)+1,els=[...root.querySelectorAll('[data-nt]')];
   const step=()=>{if(id!==root._nt)return;for(const e of els.splice(0,4)){const [a,b,w,h]=e.dataset.nt.split(',').map(Number),u=natThumb(a,b,w,h);if(u){e.setAttribute(e.tagName==='img'||e.tagName==='IMG'?'src':'href',u)}}if(els.length)requestAnimationFrame(step)};
@@ -1089,7 +1081,7 @@ function viewOf(o){const r=o.args?.recorded,p=r?.props||{},op=r?.op||'';let a=-1
 function orthoThumb(mesh,w,h,d){if(!window.THREE||!mesh?.v?.length)return '';if(!thumbR)thumbR=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});thumbR.setSize(w,h);
   const sc=new THREE.Scene();lights(sc);sc.add(group(mesh,false));const {c,r}=boundsOf(mesh),a=w/h,s=r*1.08;
   const cam=new THREE.OrthographicCamera(-s*a,s*a,s,-s,r/50,r*40);cam.up.set(0,0,1);if(d[2])cam.up.set(0,1,0);cam.position.set(c.x+d[0]*r*4,c.y+d[1]*r*4,c.z+d[2]*r*4);cam.lookAt(c);
-  thumbR.setClearColor(0xe9ebf1);thumbR.render(sc,cam);return thumbR.domElement.toDataURL('image/jpeg',.85)}
+  thumbR.setClearColor(0xf1eff8);thumbR.render(sc,cam);return thumbR.domElement.toDataURL('image/jpeg',.85)}
 function detailTiles(i,includeView=true){const o=M.operations[i],f=M.frames[o.id],k=M.id+'d'+i,v=viewOf(o),sel=(f?.s||[]).length,name=objName(o);
   const close=thumbs[k+'c']||(thumbs[k+'c']=thumb(f,240,180,null,null,below(i))),ortho=includeView&&v?(thumbs[k+'o']||(thumbs[k+'o']=orthoThumb(f,240,180,v.d))):'';
   return `<div class="dts">${elemTile(o)}${cmdTile(i)}
@@ -1140,14 +1132,15 @@ function revealNoteStep(i,sectionChanged){
     }
     box.scrollTop=0;return
   }
-  const row=box.querySelector('.stb[data-i="'+i+'"]')||box.querySelector('.mo.on');if(!row)return;
+  const row=box.querySelector('.stb[data-i="'+i+'"]');if(!row)return;
   const r=row.getBoundingClientRect(),b=box.getBoundingClientRect();
   if(r.top<b.top||r.top>b.bottom-36)box.scrollTop+=r.top-b.top-8
 }
 function seek(t,fromUser){time=Math.max(0,Math.min(TOTAL,t));const i=stepAt(time),p=Math.min(.999,(time-T[i].start)/(T[i].end-T[i].start));
-  showFrame(i,p);if(i!==cur||fromUser)syncSourceTime(i);$('seek').value=Math.round(time/TOTAL*1000);$('clock').textContent=mmss(time)+' / '+mmss(TOTAL);
+  showFrame(i,p);if(i!==cur||fromUser)syncSourceTime(i);$('seek').value=Math.round(time/TOTAL*1000);$('clock').textContent=mmss(time)+' / '+mmss(TOTAL);if(recorded()){placeHead();showCue(p)}
   if(i!==cur||fromUser){cur=i;$('cap').textContent=text(M.operations[i]).how||'';syncStep(!!fromUser)}}
 function syncStep(fromUser=false){
+  if(recorded()){syncEdit(fromUser);return}
   if(recordedStudio(M))graphTeachingTarget=targetStep(cur);
   document.querySelectorAll('#trans .tl').forEach(e=>e.classList.toggle('on',+e.dataset.i===cur));
   const on=document.querySelector('#trans .tl.on'),box=$('trans');
@@ -1158,7 +1151,6 @@ function syncStep(fromUser=false){
   if((s!==secSel||changed)&&(!editing||fromUser)){
     secSel=s;renderHier();renderNotes();revealNoteStep(cur,true)
   }else{
-    if(focused()){const at=momentList(sections()[secSel]).find(m=>cur>=m.start&&cur<=m.end)?.start,was=$('notes').querySelector('.mo.on')?.dataset.mo;if(String(at)!==was)renderNotes()}
     renderChainSel();document.querySelectorAll('#notes .stb').forEach(e=>e.classList.toggle('on',+e.dataset.i===cur));
     document.querySelectorAll('#notes .note-section-card').forEach(e=>e.classList.toggle('on',+e.dataset.noteSection===secSel));
     document.querySelectorAll('#notes [data-step-visual]').forEach(d=>{
@@ -1169,7 +1161,8 @@ function syncStep(fromUser=false){
     if(!editing||fromUser)revealNoteStep(cur,false)
   }}
 let last=0;function loop(now){requestAnimationFrame(loop);const dt=Math.min(.1,(now-last)/1000);last=now;
-  if(playing){if(time>=TOTAL){playing=false;setPlay()}else seek(time+dt)}if(CT){followPart();glide(dt);CT.update();R.render(S,C)}}
+  if(intro)stepIntro(dt);
+  else if(playing){if(stopAt!==null&&time+dt>=stopAt){playing=false;seek(stopAt);stopAt=null;setPlay()}else if(time>=TOTAL){playing=false;setPlay()}else seek(time+dt)}if(CT){if(!intro)followPart();glide(dt);if(recorded())moveCue();CT.update();R.render(S,C)}}
 function setPlay(){$('play').innerHTML=playing?'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>':'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg>';$('play').setAttribute('aria-label',playing?'Pause':'Play')}
 
 /* ----- (b) video title + transcript ----- */
@@ -1246,7 +1239,7 @@ const KEY_NEEDS='<svg width="34" height="10" aria-hidden="true"><path d="M1 5h26
 function renderSegs(){const box=$('chseg');if(!box)return;const chs=M.content.assemblies||recordedStudio(M)?chapters():[],k=sections()[secSel]?.ch;
   box.innerHTML=chs.map((c,j)=>`<i class="${j===k?'on':''}" style="flex:${T[c.end].end-T[c.start].start}" title="${j+1}. ${esc(c.title)}" data-s="${T[c.start].start}"></i>`).join('');
   box.querySelectorAll('i').forEach(e=>e.onclick=()=>seek(+e.dataset.s+.01,true))}
-function renderHier(){renderSegs();
+function renderHier(){if(recorded()){renderLine();return}renderSegs();
   const grouped=!!M.content.assemblies||recordedStudio(M);$('hierTitle').textContent=grouped?'CHAPTERS':'PARTS';
   $('hierKey').innerHTML=grouped?'Lines show chapter and section membership.'+(chapterNeeds().some(n=>n.length)?'<br>'+KEY_NEEDS:'') :'';if((M.content.dependencySuggestions||[]).some(d=>d.basis==='inferred'))
     $('hierKey').innerHTML+='<br><span style="color:#8056bd">···</span> Suggested dependency';
@@ -1668,7 +1661,7 @@ function chapterOutline(k){
   return '<div class="ch-outline"><h4>Sections in this chapter</h4>'+
     rows.map(({s,g})=>`<button type="button" data-overview-g="${g}" class="${g===secSel?'on':''}" aria-current="${g===secSel?'true':'false'}"><span class="os-num">${esc(secLabel(s).replace('Section ',''))}</span><span>${esc(s.title)}</span><span class="os-count">${s.end-s.start+1} steps</span></button>`).join('')+'</div>';
 }
-function renderNotes(){const oldLocation=notesLocation,oldScroll=$('notes').scrollTop;notesLocation='section:'+secSel;if(M?.content?.assemblies)wordSections(secSel);$('outB').hidden=!(M.blender_lesson||M.content.assemblies);const secs=sections(),chs=chapters();secSel=Math.max(0,Math.min(secSel,secs.length-1));
+function renderNotes(){if(recorded()){renderEdit();return}const oldLocation=notesLocation,oldScroll=$('notes').scrollTop;notesLocation='section:'+secSel;if(M?.content?.assemblies)wordSections(secSel);$('outB').hidden=!(M.blender_lesson||M.content.assemblies);const secs=sections(),chs=chapters();secSel=Math.max(0,Math.min(secSel,secs.length-1));
   $('tabs').hidden=!inter||!!M.content.assemblies;
   $('tabs').innerHTML=secs.map((s,g)=>`<button role="tab" aria-selected="${g===secSel}" class="${g===secSel?'on':''}${g&&secs[g-1].ch!==s.ch?' newch':''}" data-g="${g}"><small>${secLabel(s).replace('Section ','')}</small>${esc(s.title)}</button>`).join('');
   $('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{secSel=+b.dataset.g;seek(T[secs[secSel].start].start+.01,true);renderHier();renderNotes()});
@@ -1683,8 +1676,7 @@ function renderNotes(){const oldLocation=notesLocation,oldScroll=$('notes').scro
       wireNotes();clearInterval(gifTimer);return
     }
   }
-  if(focused())h=momentNotes(secs[secSel]);
-  else if(inter){const s=secs[secSel],c=chs[s.ch],mine=secs.filter(x=>x.ch===s.ch);
+  if(inter){const s=secs[secSel],c=chs[s.ch],mine=secs.filter(x=>x.ch===s.ch);
     const A=M.content.assemblies?.[s.ch],part=objName(M.operations[s.start]);
     h+=(compactStudio()?($('hLay')?.classList?.contains('on')
       ?`<div class="notes-chapter-preview"><img alt="" src="${chapterThumb(s.ch,192,144)}"><div><small>Chapter ${s.ch+1}</small><strong>${esc(c.title)}</strong><small>${c.end-c.start+1} steps</small></div></div>`
@@ -1692,35 +1684,11 @@ function renderNotes(){const oldLocation=notesLocation,oldScroll=$('notes').scro
     const nx=secs[secSel+1];if(nx&&!editing&&!compactStudio())h+=`<button class="nextsec" data-g="${secSel+1}">Next: ${esc(nx.title)} ›</button>`}
   else chs.forEach((c,k)=>{h+=`<div class="chap big">CHAPTER ${k+1}: <span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span></div>`;secs.forEach(s=>{if(s.ch===k)h+=section(s,true)})});
   $('notes').innerHTML=h;wireNotes();if(inter&&compactStudio()){if(oldLocation===notesLocation)$('notes').scrollTop=oldScroll;else revealNoteStep(cur,true)}if(inter&&img&&!M.native)startGifs();else clearInterval(gifTimer)}
-/* ----- Concise Notes: the selected section as moments. Quiet ones are a line; a starred one, or the one clicked, is a card. ----- */
-let momentsOf={};
-function momentList(s){return Moments.split(M.operations,s.start,s.end).map(m=>{const o=M.operations[m.start],e=st().steps[o.id]?.star;return {...m,id:o.id,star:e??firstOfKind(m)}})}
-function firstOfKind(m){if(momentsOf.model!==M||momentsOf.n!==sections().length){const f={};
-    sections().forEach(x=>Moments.split(M.operations,x.start,x.end).forEach(y=>{f[y.kind]??=y.start}));momentsOf={model:M,n:sections().length,first:f}}
-  return !['make','place','other'].includes(m.kind)&&momentsOf.first[m.kind]===m.start}
-// Parts that only cut others: their shape is not a hole yet when it is made.
-function cutters(){return M._cutters instanceof Set?M._cutters:(M._cutters=new Set(M.operations.filter(o=>Moments.kindOf(o)==='cut').map(o=>(o.args.changed||[]).find(([k])=>k==='Object')?.[1])))}
-function momentModes(m){const seen=[];for(let i=m.start;i<=m.end;i++){const e=elemOf(M.operations[i]),t=M.operations[i].args?.modifier?'Modifiers tab':(e.mode||'Object Mode')+(e.mode==='Edit Mode'?' · '+({face:'faces',edge:'edges',vert:'points',all:'all of it'})[e.k]:'');if(!seen.includes(t))seen.push(t)}return seen}
-const STAR='<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';
-function momentRow(m,n){
-  const on=cur>=m.start&&cur<=m.end,open=on||m.star,part=objName(M.operations[m.start]),one=m.start===m.end,t=text(M.operations[m.start]);
-  const say=one&&t._e.do||Moments.say({...m,cutter:cutters().has(m.part)},M.operations,!open)||t.title,goal=m.kind==='make'?words[M.id+':part:'+part]?.goal:one||m.kind!=='cut'?t.why:'';
-  return `<li class="mo${on?' on':''}${m.star?' star':''}" data-mo="${m.start}"><span class="mon">${n}</span><button type="button" class="mot" data-seek="${m.start}"><strong>${esc(say)}</strong>${goal&&open?`<span class="mow">${esc(goal)}</span>`:''}</button>
-    <button type="button" class="mos" data-star="${m.id}" aria-pressed="${m.star}" aria-label="${m.star?'Stop emphasizing':'Emphasize'}" title="${m.star?'Stop emphasizing':'Emphasize'}">${STAR}</button>
-    ${open?`<div class="mob">${momentPictures(m)}</div>
-      <p class="mom">${momentModes(m).map(x=>`<span>${esc(x)}</span>`).join('')}</p>`:`<img class="moi" alt="" data-step-thumb="${m.end}">`}</li>`}
-// Before and after of the part itself; a new part is shown alone, then where it goes in the model.
-function momentPictures(m){const pic=(k,mesh)=>{const key=M.id+'|mo|'+m.start+'|'+m.end+k;return thumbs[key]||(thumbs[key]=thumb(mesh,480,320,null,THUMB_NEW,below(m.end)))},
-    fig=(src,cap)=>src?`<figure><img alt="${cap}" src="${src}"><figcaption>${cap}</figcaption></figure>`:'',after=M.frames[M.operations[m.end].id],before=beforeMesh(m.start);
-  return before.v.length?fig(pic('b',{...before,s:[]}),'Before')+fig(pic('a',after),'After'):fig(pic('a',after),'The part')+fig(stepThumb(m.end,true),'In the model')}
-function momentNotes(s){const c=chapters()[s.ch],l=momentList(s);
-  return `<p class="notes-context">Chapter ${s.ch+1} · ${esc(c.title)}</p><h3 class="moh"><span>${esc(secLabel(s).replace('Section ',''))}</span>${esc(s.title)}</h3><ol class="mos-list">${l.map((m,k)=>momentRow(m,k+1)).join('')}</ol>`}
-function focused(){return inter&&!editing&&!detail&&compactStudio()&&!!M.provenance?.history_limit}
 let noteThumbObserver=null;
 function loadNoteThumbs(n){
   noteThumbObserver?.disconnect();noteThumbObserver=null;
-  const images=[...n.querySelectorAll('[data-step-thumb],[data-sequence-i]')];
-  const load=el=>{if(el.getAttribute('src'))return;
+  const images=[...n.querySelectorAll('[data-step-thumb],[data-sequence-i],[data-part-pic]')];
+  const load=el=>{if(el.getAttribute('src'))return;if(el.dataset.partPic!=null){el.src=partPicture(el.dataset.partPic);return}
     const i=+(el.dataset.stepThumb??el.dataset.sequenceI),before=(el.dataset.side??el.dataset.sequenceSide)==='before',
       key=M.id+'preview'+i+(before?'before':'after');
     el.src=el.hasAttribute('data-sequence-i')?(thumbs[key]||(thumbs[key]=M.provenance?.history_limit?wholeThumb(i,128,96,before?beforeMesh(i):undefined):before?beforeThumb(i):stepThumb(i))):stepCardThumb(i)};
@@ -1734,7 +1702,6 @@ function wireNotes(){const n=$('notes');loadNoteThumbs(n);
   n.querySelectorAll('[data-note-select]').forEach(b=>b.onclick=()=>{
     const s=sections()[+b.dataset.noteSelect];if(s)seek(T[s.start].start+.01,true)
   });
-  n.querySelectorAll('[data-star]').forEach(b=>b.onclick=()=>{const id=b.dataset.star,x=st().steps[id]||(st().steps[id]={});x.star=b.getAttribute('aria-pressed')!=='true';persist();renderHier();renderNotes()});
   n.querySelectorAll('[data-overview-g]').forEach(b=>b.onclick=()=>{
     secSel=+b.dataset.overviewG;seek(T[sections()[secSel].start].start+.01,true);
     renderHier();renderNotes();
@@ -1785,7 +1752,7 @@ function exportOutline(){const a=outlineAssemblies(),blob=new Blob([JSON.stringi
 // (chapters, sections, why) and every step text the author changed, keyed by the recorded action it
 // came from (args.recorded.seq; a saved modifier by part and name). The service applies them without AI.
 function authorTexts(){const out={},ed=st().steps;
-  for(const o of M.operations){const w=wordOf(o),e={...(w?._ai?{title:w.title,how:w.how}:{}),...(w?.why?{why:w.why}:{}),...(ed[o.id]||{})},v={};for(const f of ['title','do','how','why'])if(e[f])v[f]=e[f];if(!Object.keys(v).length)continue;
+  for(const o of M.operations){const w=wordOf(o),e={...(w?._ai?{title:w.title,how:w.how}:{}),...(w?.do?{do:w.do}:{}),...(w?.why?{why:w.why}:{}),...(ed[o.id]||{})},v={};for(const f of ['title','do','how','why'])if(e[f])v[f]=e[f];if(!Object.keys(v).length)continue;
     const key=stepKey(o);if(key)out[key]={...out[key],...v}}
   return out}
 function stepKey(o){const seq=o?.args?.recorded?.seq;return seq!=null?String(seq):o?.args?.modifier?'mod:'+objName(o)+':'+o.args.modifier:null}
@@ -1803,6 +1770,7 @@ async function exportBlenderLesson(){if(!M.blender_lesson)return exportOutline()
       return Object.keys(visible).length?[{chapter:s.ch+1,section:s.j,title:s.title,
         firstStep:stepKey(M.operations[s.start]),modules:visible}]:[];
     });
+    L.emphasis=emphasisExport();
     const blob=new Blob([JSON.stringify(L,null,1)],{type:'application/json'}),a=document.createElement('a');
     a.href=URL.createObjectURL(blob);a.download=(L.title||M.title||'model').replace(/[^A-Za-z0-9_-]+/g,'_')+'.lesson.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
     $('save').hidden=false;$('save').textContent='Lesson exported: open it in Blender with EXCAMPLE > Library > add file.'}
@@ -1815,17 +1783,24 @@ function renderAll(){buildTimeline();renderVideo();secSel=Math.max(0,Math.min(se
 let asmCache={};try{asmCache=JSON.parse(localStorage.getItem('cadpipe-asm-v1')||'{}')||{}}catch(e){}
 async function groupParts(k){const m=DATA.models[k];if(!m.provenance?.history_limit||m.content.assemblies||new Set(m.operations.map(objName).filter(Boolean)).size<2)return;
   await groupNow(k,m)}
+// Until the AI's chapters arrive, and if they never do, plain ones by rule: never the raw order of the recording,
+// which starts a "chapter" at every change of part (164 for H-Quad; user report 2026-12-25).
+function groupByRule(k,m){const g=applyAssemblies(m,Grouping.byRule(partsSummary(m),Emphasis.partTitle));g.id=m.id+'~rule';g.byRule=true;DATA.models[k]=g;return g}
 async function groupNow(k,m){
   const cacheKey=m.id+"|dependencies-v1";let a=asmCache[cacheKey]||asmCache[m.id];
+  const plain=a?null:groupByRule(k,m);if(plain)aiStatus('Grouping the parts into chapters…');
   if(!a)try{const r=await fetch('/api/assemble',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:m.title,parts:partsSummary(m)})});
-    if(!r.ok){aiStatus('AI grouping is unavailable. Recorded chapter order is shown.');return}a=await r.json();if(!a.assemblies?.length){aiStatus('AI returned no groups. Recorded chapter order is shown.');return}asmCache[cacheKey]=a;try{localStorage.setItem('cadpipe-asm-v1',JSON.stringify(asmCache))}catch(e){}}catch(e){aiStatus('AI grouping is unavailable. Recorded chapter order is shown.');return}
-  if(DATA.models[k]!==m)return;DATA.models[k]=applyAssemblies(m,a);if(M===m){M=DATA.models[k];time=0;cur=0;secSel=0;camPart=null;renderAll()}}
-function pick(k){M=DATA.models[k];markChanges();groupParts(k);M=DATA.models[k];
-  $('stage').classList.toggle('source-model',!!M.native);const noMesh=!!M.native&&!M.provenance.geometry_available;$('stage').classList.toggle('no-mesh',noMesh);$('noMeshMessage').hidden=!noMesh;img=!noMesh;time=0;cur=0;secSel=0;playing=false;setPlay();fit();renderAll();$('cap').textContent=text(M.operations[0]).how||''}
+    if(!r.ok){aiStatus('The AI could not group the parts. Simple chapters are shown.');return}a=await r.json();if(!a.assemblies?.length){aiStatus('The AI could not group the parts. Simple chapters are shown.');return}asmCache[cacheKey]=a;try{localStorage.setItem('cadpipe-asm-v1',JSON.stringify(asmCache))}catch(e){}}catch(e){aiStatus('The AI could not group the parts. Simple chapters are shown.');return}
+  if(DATA.models[k]!==(plain||m))return;if(plain)aiStatus('');
+  // chapters the author already changed are kept
+  if(plain?.edited)return;
+  DATA.models[k]=applyAssemblies(m,a);if(M===(plain||m)){M=DATA.models[k];time=0;cur=0;secSel=0;camPart=null;renderAll();playStep(0);startIntro(0)}}
+function pick(k){endIntro();M=DATA.models[k];markChanges();groupParts(k);M=DATA.models[k];$('cols').classList.toggle('rec',recorded());
+  $('stage').classList.toggle('source-model',!!M.native);const noMesh=!!M.native&&!M.provenance.geometry_available;$('stage').classList.toggle('no-mesh',noMesh);$('noMeshMessage').hidden=!noMesh;img=!noMesh;time=0;cur=0;secSel=0;playing=false;setPlay();fit();renderAll();$('cap').textContent=text(M.operations[0]).how||'';if(recorded()){playStep(0);startIntro(0)}}
 
 $('hLay').onclick=()=>setHierMode('layers');$('hTree').onclick=()=>setHierMode('tree');$('hLay').classList.toggle('on',hierMode==='layers');$('hTree').classList.toggle('on',hierMode==='tree');
 /* ----- controls ----- */
-$('play').onclick=()=>{if(time>=TOTAL)time=0;playing=!playing;setPlay()};
+$('play').onclick=()=>{stopAt=null;if(time>=TOTAL)time=0;playing=!playing;setPlay();if(!playing)endIntro();else if(recorded()&&time-T[sections()[secSel].start].start<.05)startIntro(secSel)};
 $('nextb').onclick=()=>seek(T[Math.min(cur+1,T.length-1)].start+.01,true);
 $('seek').oninput=e=>seek(+e.target.value/1000*TOTAL,true);
 $('ghost').onchange=()=>{shown=null;seek(time)};
@@ -1836,8 +1811,10 @@ $('ghost').onchange=()=>{shown=null;seek(time)};
   const apply=widths=>widths.forEach((w,i)=>cols.style.setProperty(vars[i],w+'fr'));
   try{const saved=JSON.parse(localStorage.getItem('excam-pane-widths')||'null');
     if(Array.isArray(saved)&&saved.length===3&&saved.every(w=>Number.isFinite(w)&&w>0))apply(saved)}catch(e){}
-  const save=()=>{try{localStorage.setItem('excam-pane-widths',JSON.stringify(panes.map(p=>p.getBoundingClientRect().width)))}catch(e){}};
+  const save=()=>{if(cols.classList.contains('rec'))return;try{localStorage.setItem('excam-pane-widths',JSON.stringify(panes.map(p=>p.getBoundingClientRect().width)))}catch(e){}};
   const resize=(index,delta,widths)=>{
+    if(cols.classList.contains('rec')){const both=widths[0]+widths[2],a=Math.max(320,Math.min(both-320,widths[0]+delta));
+      cols.style.setProperty('--rec-a',a+'fr');cols.style.setProperty('--rec-b',both-a+'fr');return}
     const min=[190,210,260],pair=widths[index]+widths[index+1];
     const a=Math.max(min[index],Math.min(pair-min[index+1],widths[index]+delta));
     if(pair<min[index]+min[index+1])return;
@@ -2574,7 +2551,7 @@ graphModel=function(){
   })};
   root.kids.forEach(ch=>{
     ch.kids=(ch.gs.includes(secSel)?ch.gs:[]).map(g=>{const sec=secs[g];return {type:'part',label:sec.title,
-      num:secLabel(sec).replace('Section ',''),sub:M.provenance?.history_limit?'★'.repeat(Math.min(5,momentList(sec).filter(m=>m.star).length)):'',gs:[g],end:sec.end,
+      num:secLabel(sec).replace('Section ',''),sub:'',gs:[g],end:sec.end,
       kids:[]}});
   });
   return root
@@ -3030,6 +3007,5 @@ function wireTreeSelection(box,G,svg){
     st().units=snap.units;st().chapters=snap.chapters;authorSide().notes=snap.notes;treePicked.clear();persist();renderHier();renderNotes()};
   paint()
 }
-
-}
 </script>
+<script src="assets/edit.js"></script>

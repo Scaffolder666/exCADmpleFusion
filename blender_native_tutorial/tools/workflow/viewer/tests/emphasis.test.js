@@ -1,0 +1,42 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const E=require('../assets/emphasis.js');
+const rec=(op,mode='OBJECT',object='Plug')=>({operator:op,args:{object,recorded:{op,mode}}});
+const mod=(name,object='Plug')=>({operator:'Blender '+name,args:{object,modifier:name}});
+const plug=[rec('mesh.primitive_cylinder_add'),rec('transform.resize'),rec('transform.resize'),rec('object.transform_apply'),rec('transform.rotate'),
+  rec('mesh.inset','EDIT'),rec('mesh.extrude_region_move','EDIT'),mod('Boolean'),rec('transform.resize')];
+
+test('tools are named as Blender names them, with their key',()=>{
+  assert.deepEqual(plug.map(o=>E.tool(o).name),['Cylinder','Scale','Scale','Apply','Rotate','Inset','Extrude','Boolean','Scale']);
+  assert.equal(E.tool(plug[4]).key,'R');
+  assert.equal(E.tool(rec('mesh.some_new_tool')).name,'Some new tool');
+});
+test('one row per mode; repeats share a tile; applying the size has no tile of its own',()=>{
+  const r=E.rows(plug,plug.map((_,i)=>i));
+  assert.deepEqual(r.map(x=>[x.mode,x.tiles.map(t=>t.name)]),[
+    ['Object Mode',['Cylinder','Scale','Rotate']],['Edit Mode',['Inset','Extrude']],['Object Mode',['Boolean','Scale']]]);
+  assert.deepEqual(r[0].tiles[1].steps,[1,2,3]);
+});
+test('the first round marks a tool where it is first used and a mode where it is first entered',()=>{
+  const f=E.firstRound(plug);
+  assert.deepEqual([...f.keys()],[0,1,4,5,6,7]);
+  assert.deepEqual(f.get(5),{tool:true,mode:true});
+  assert.deepEqual(f.get(7),{tool:true});
+});
+test('the author adds and removes one kind at a time; an older star still counts',()=>{
+  assert.deepEqual(E.merge({tool:true,mode:true},{emphasis:{tool:false,view:{d:[1,0,0]}}}),{view:{d:[1,0,0]},mode:true});
+  assert.deepEqual(E.merge(undefined,{star:true}),{tool:true});
+  assert.deepEqual(E.merge({tool:true},{star:false}),{});
+});
+test('part names read as words',()=>{
+  assert.equal(E.partTitle('BackScrew2'),'Back screw 2');
+  assert.equal(E.partTitle('Cylinder.002'),'Cylinder 002');
+});
+test('the AI answer keeps a plain sentence, and marks only what applies',()=>{
+  const {checkWording}=require('../api/_lib/wording.js');
+  const steps=[{key:'1',part:'Plug',how:'Press R.'},{key:'2',part:'Plug',how:'Press Tab.',enters:'Edit Mode'}];
+  const out=checkWording({steps:[{key:'1',title:'Turn the Plug',how:'Press R.',do:'Turn it on its side.',emphasize:['tool','mode','tool','colour']},
+    {key:'2',title:'Open the Plug',how:'Press Tab.',do:'Type 90 now.',emphasize:['mode']}]},steps);
+  assert.deepEqual(out[0].emphasize,['tool']);assert.equal(out[0].do,'Turn it on its side.');
+  assert.deepEqual(out[1].emphasize,['mode']);assert.equal(out[1].do,undefined);
+});

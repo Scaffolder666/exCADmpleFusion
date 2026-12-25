@@ -11,7 +11,7 @@ module.exports = async (req,res) => {
   if(!key)return res.status(503).json({error:'AI wording is not configured (GEMINI_API_KEY).'});
   const steps=req.body?.steps;
   if(!Array.isArray(steps)||!steps.length||steps.length>150)return res.status(400).json({error:'Send 1–150 steps.'});
-  const clean=steps.map(s=>({key:String(s?.key||''),section:String(s?.section||'').slice(0,120),part:String(s?.part||''),mode:String(s?.mode||''),title:String(s?.title||'').slice(0,200),how:String(s?.how||'').slice(0,600)}));
+  const clean=steps.map(s=>({key:String(s?.key||''),section:String(s?.section||'').slice(0,120),part:String(s?.part||''),mode:String(s?.mode||''),title:String(s?.title||'').slice(0,200),how:String(s?.how||'').slice(0,600),...(s?.newTool?{newTool:true}:{}),...(s?.enters?{enters:String(s.enters).slice(0,20)}:{})}));
   if(clean.some(s=>!s.key))return res.status(400).json({error:'Every step needs a key.'});
   try{
     const model=process.env.GEMINI_WORDING_MODEL||process.env.GEMINI_ASSEMBLE_MODEL||'gemini-3.8-flash';

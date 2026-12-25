@@ -244,3 +244,17 @@ User decision: the Studio showed too much and did not focus; the recorded geomet
 ## 2026-12-25 — Remove "What a .blend can show"
 
 User decision: the link in the top bar did not tell the author anything useful. Removed from the toolbar; the size error no longer refers to it. The page itself stays in `docs/blender-source.html`.
+
+## 2026-12-25 — One editing screen for recorded lessons
+
+User decision, after several mock-ups on the Radial Engine. For a recorded .blend this replaces the map, the list of moments with stars, the seek bar and Detailed; F3D drafts keep their screen.
+
+- **Player.** Same signs as the Blender player: purple is what is being done, light grey parts with dark edges, blue arrows, pale lavender ground. Choosing a step plays it once and stops on the finished shape.
+- **Timeline.** One block per chapter, as wide as it is long, with the time; red line is now, orange dots are emphasized steps. It is the seek bar.
+- **Section opening.** The whole model, the section's parts light up, the camera goes in. It replaces the idea of a small picture of the whole model.
+- **Outline and cards.** Chapters, sections, then the parts of the open section. The open part shows where it is, what to do in one sentence, and its tools by mode. Exact sizes are folded away.
+- **Emphasis.** Tool, View and Mode, per step. The AI chooses the first round of Tool and Mode (marked "AI"); the author removes or adds. View needs an angle, so only the author sets it. Without the AI, each tool is marked at its first use and each mode where it is first entered.
+- **AI cost.** The plain sentence and the marks come in the wording call that was already made. One chapter of 120 steps used 7.9k tokens in and 13.6k out.
+- **Chapters without the AI.** While grouping is on the way or fails, parts are grouped by rule into at most seven chapters. Before, every change of part in the recording started a chapter: 164 for H-Quad (user report). The AI makes 6.
+- **Export.** The lesson carries the emphasis; the Blender player does not show it yet.
+- **Status.** Checked in a browser on Radial Engine, V8 and H-Quad. Not tried with authors.

@@ -7,6 +7,12 @@ The drafts are correct but stiff.
 
 For each step write:
 - "title": what the step does to the part, at most 6 words, with the part's name (e.g. "Make the Crankshaft long").
+- "do": one plain sentence of at most 14 words: what to do and what it is for, as said to a friend
+  (e.g. "Turn it on its side, so it faces the front of the case."). No numbers, keys, tool names or file names like "CylHole2".
+- "emphasize": a list of what the learner should notice in this step: "tool", "mode", both, or [] for nothing.
+  Choose few, about one step in eight, or the marks lose their meaning. Mark "tool" where a tool is new ("newTool") and matters
+  again later, or where the result depends on using it well. Mark "mode" only on a step with "enters", where working in the
+  wrong mode would spoil the step. Repeats, small moves and housekeeping get [].
 - "how": one to three short sentences: what to press or click, in order, and in a few words what that does to the part.
 - "why": one complete, natural sentence of at most 16 words: why this step is done here, for this part
   (e.g. "The cutter is taller than the Base, so it goes all the way through."). Do not start with "Why" or "Because".
@@ -25,4 +31,4 @@ Rules
 - Base every reason on what the drafts, names, sizes and order show: what the step makes possible next, or what it fits.
   Never invent a purpose that they do not show; if none is clear, say what the step makes possible next.
 
-Return JSON only: {"steps":[{"key":str,"title":str,"how":str,"why":str}],"parts":[{"name":str,"goal":str}]}, every key once.`;
+Return JSON only: {"steps":[{"key":str,"title":str,"do":str,"emphasize":[str],"how":str,"why":str}],"parts":[{"name":str,"goal":str}]}, every key once.`;
