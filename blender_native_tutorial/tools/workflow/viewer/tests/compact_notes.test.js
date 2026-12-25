@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const html=fs.readFileSync(__dirname+'/../index.html','utf8');
 const step=html.slice(html.indexOf('const recordedStudio='),html.indexOf('function stepVisual('));
-const strip=html.slice(html.indexOf('function sectionStrip('),html.indexOf('function section(s,printable)'));
+const strip=html.slice(html.indexOf('function sectionStrip('),html.indexOf('function section(s,printable,'));
 function fixture(){
   const M={blender_lesson:true,provenance:{history_limit:true},
     operations:Array.from({length:20},(_,i)=>({id:String(i),args:{recorded:{}}})),

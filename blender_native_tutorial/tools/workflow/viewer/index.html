@@ -426,6 +426,12 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
 #notes .step-detail[hidden]{display:none!important}
 #notes .step-detail summary{cursor:pointer;width:fit-content}
 #notes .step-detail .vis{margin-top:6px}
+#notes .note-section-card{border:1px solid var(--line);border-radius:10px;margin:10px 0 16px;padding:10px 12px;background:var(--panel)}
+#notes .note-section-card.on{border-color:var(--blue)}
+#notes .note-section-card .sec{margin:0;padding:0;border:0}
+#notes .note-section-heading{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;border:0;background:transparent;text-align:left;padding:0;cursor:pointer;color:var(--ink)}
+#notes .note-section-heading strong{font-size:18px;line-height:1.25}
+#notes .note-section-heading small{color:var(--mute);font-size:11px}
 #notes .strip.compact-strip{margin:4px 0 9px;gap:4px}
 #notes .compact-strip figure{flex-basis:76px}
 #notes .compact-strip img{width:76px}
@@ -1049,7 +1055,11 @@ function stepAt(t){const i=T.findIndex(r=>t<r.end);return i<0?T.length-1:i}
 let notesLocation=null;
 function revealNoteStep(i,sectionChanged){
   const box=$('notes');if(!box)return;
-  if(sectionChanged){box.scrollTop=0;return}
+  if(sectionChanged){
+    const card=box.querySelector('.note-section-card[data-note-section="'+secSel+'"]');
+    if(card){box.scrollTop+=card.getBoundingClientRect().top-box.getBoundingClientRect().top-8;return}
+    box.scrollTop=0;return
+  }
   const row=box.querySelector('.stb[data-i="'+i+'"]');if(!row)return;
   const r=row.getBoundingClientRect(),b=box.getBoundingClientRect();
   if(r.top<b.top||r.top>b.bottom-36)box.scrollTop+=r.top-b.top-8
@@ -1069,6 +1079,7 @@ function syncStep(fromUser=false){
     secSel=s;renderHier();renderNotes();revealNoteStep(cur,true)
   }else{
     renderChainSel();document.querySelectorAll('#notes .stb').forEach(e=>e.classList.toggle('on',+e.dataset.i===cur));
+    document.querySelectorAll('#notes .note-section-card').forEach(e=>e.classList.toggle('on',+e.dataset.noteSection===secSel));
     document.querySelectorAll('#notes [data-step-visual]').forEach(d=>{
       const active=+d.dataset.stepVisual===cur;d.hidden=!active;
       if(active&&!d.dataset.loaded){const i=+d.dataset.stepVisual;d.innerHTML=stepVisual(i,sections()[secOf(i)],false);d.dataset.loaded='true'}
@@ -1397,7 +1408,7 @@ function renderGraph(){const box=$('tree');box.classList.remove('compact-tree','
       }return}
     if(!node.gs.length)return;
     secSel=node.gs[0];seek(T[node.stepIndex??sections()[secSel].start].start+.01,true);
-    graphTeachingTarget=graphTarget(node);renderHier();renderNotes();$('notes').scrollTop=0};
+    graphTeachingTarget=graphTarget(node);renderHier();renderNotes();revealNoteStep(cur,node.stepIndex==null)};
   box.onkeydown=null;wireTeachingGraph(box,G);wireTreeTiles(box,G);wireTreeSelection(box,G,svg)}
 function secLabel(s){const n=sections().filter(x=>x.ch===s.ch).length;return n>1?`Section ${s.ch+1}.${s.j}`:`Section ${s.ch+1}`}
 function renderChain(){const s=sections()[secSel];if(!s||!$('chain'))return;
@@ -1467,13 +1478,16 @@ function sectionStrip(s){if(!M.provenance?.history_limit||s.end<=s.start)return 
   }
   const fig=(src,cap,i)=>`<figure${i!=null?` data-go="${i}"`:''}><img alt="${esc(cap)}" src="${src}"><figcaption>${esc(cap)}</figcaption></figure>`;
   return `<div class="strip ${compact?'compact-strip':''}">${fig(beforeThumb(idx[0]),'Before')}${idx.map((i,k)=>'<span class="arr">→</span>'+fig(stepThumb(i,true),k===idx.length-1?'After':'Step '+(i-s.start+1),i)).join('')}</div>`}
-function section(s,printable){const ed=editing?'true':'false';
-  let h=`<div class="sec"><span class="section-label">${esc(secLabel(s))}</span><h3 contenteditable="${ed}" data-u="${s.ustart}">${esc(s.title)}</h3>${printable?'':sectionStrip(s)}<ol class="steps">`;
+function section(s,printable,cardIndex=null){const ed=editing?'true':'false';
+  const heading=cardIndex!=null&&!editing
+    ?`<button type="button" class="note-section-heading" data-note-select="${cardIndex}"><span class="section-label">${esc(secLabel(s))}</span><strong>${esc(s.title)}</strong><small>${s.end-s.start+1} steps</small></button>`
+    :`<span class="section-label">${esc(secLabel(s))}</span><h3 contenteditable="${ed}" data-u="${s.ustart}">${esc(s.title)}</h3>`;
+  let h=`${cardIndex!=null?`<div class="note-section-card ${cardIndex===secSel?'on':''}" data-note-section="${cardIndex}">`:''}<div class="sec">${heading}${printable?'':sectionStrip(s)}<ol class="steps">`;
   for(let i=s.start;i<=s.end;i++){const n=objName(M.operations[i]);
     if(M.provenance?.history_limit&&n&&(i===s.start||objName(M.operations[i-1])!==n)){const g=words[M.id+':part:'+n]?.goal;
       h+=`<li class="parth"><b>${esc(n)}</b>${g?`<span>${esc(g)}</span>`:''}</li>`}
     h+=stepBlock(i,s,printable)}
-  return h+'</ol></div>'}
+  return h+'</ol></div>'+(cardIndex!=null?'</div>':'')}
 let gifTimer=null;
 function startGifs(){clearInterval(gifTimer);if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
   const els=[...document.querySelectorAll('#notes img[data-gif]')];if(!els.length)return;let f=0;
@@ -1493,7 +1507,7 @@ function chapterOutline(k){
   return '<div class="ch-outline"><h4>Sections in this chapter</h4>'+
     rows.map(({s,g})=>`<button type="button" data-overview-g="${g}" class="${g===secSel?'on':''}" aria-current="${g===secSel?'true':'false'}"><span class="os-num">${esc(secLabel(s).replace('Section ',''))}</span><span>${esc(s.title)}</span><span class="os-count">${s.end-s.start+1} steps</span></button>`).join('')+'</div>';
 }
-function renderNotes(){notesLocation='section:'+secSel;if(M?.content?.assemblies)wordSections(secSel);$('outB').hidden=!(M.blender_lesson||M.content.assemblies);const secs=sections(),chs=chapters();secSel=Math.max(0,Math.min(secSel,secs.length-1));
+function renderNotes(){const oldLocation=notesLocation,oldScroll=$('notes').scrollTop;notesLocation='section:'+secSel;if(M?.content?.assemblies)wordSections(secSel);$('outB').hidden=!(M.blender_lesson||M.content.assemblies);const secs=sections(),chs=chapters();secSel=Math.max(0,Math.min(secSel,secs.length-1));
   $('tabs').hidden=!inter||!!M.content.assemblies;
   $('tabs').innerHTML=secs.map((s,g)=>`<button role="tab" aria-selected="${g===secSel}" class="${g===secSel?'on':''}${g&&secs[g-1].ch!==s.ch?' newch':''}" data-g="${g}"><small>${secLabel(s).replace('Section ','')}</small>${esc(s.title)}</button>`).join('');
   $('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{secSel=+b.dataset.g;seek(T[secs[secSel].start].start+.01,true);renderHier();renderNotes()});
@@ -1510,10 +1524,10 @@ function renderNotes(){notesLocation='section:'+secSel;if(M?.content?.assemblies
   }
   if(inter){const s=secs[secSel],c=chs[s.ch],mine=secs.filter(x=>x.ch===s.ch);
     const A=M.content.assemblies?.[s.ch],part=objName(M.operations[s.start]);
-    h+=(M.blender_lesson?`<p class="notes-context">Chapter ${s.ch+1} · ${esc(c.title)}</p>`:A?chapterSummary(s.ch,s,ed):`<div class="chap"><span class="chn">${A?'Chapter':'Part'} ${s.ch+1} of ${chs.length}</span><span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span><span class="chs">${A?'Section '+(mine.indexOf(s)+1)+' of '+mine.length:mine.length>1?`Stage ${mine.indexOf(s)+1} of ${mine.length}`:''}</span></div>`+(A&&st().chapters.find(x=>x.start===c.start)?.why?`<p class="chwhy" contenteditable="${ed}" data-why="${c.start}">${esc(chapterDisplayWhy(s.ch))}</p>`:''))+section(s,false)+(!M.blender_lesson&&A&&s===mine.at(-1)?`<p class="recap"><b>Done:</b> ${esc(recapText(s.ch).replace(/^That finishes /,''))}</p>`:'');
-    const nx=secs[secSel+1];if(nx&&!editing)h+=`<button class="nextsec" data-g="${secSel+1}">Next: ${esc(nx.title)} ›</button>`}
+    h+=(M.blender_lesson?`<p class="notes-context">Chapter ${s.ch+1} · ${esc(c.title)}</p>`:A?chapterSummary(s.ch,s,ed):`<div class="chap"><span class="chn">${A?'Chapter':'Part'} ${s.ch+1} of ${chs.length}</span><span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span><span class="chs">${A?'Section '+(mine.indexOf(s)+1)+' of '+mine.length:mine.length>1?`Stage ${mine.indexOf(s)+1} of ${mine.length}`:''}</span></div>`+(A&&st().chapters.find(x=>x.start===c.start)?.why?`<p class="chwhy" contenteditable="${ed}" data-why="${c.start}">${esc(chapterDisplayWhy(s.ch))}</p>`:''))+(compactStudio()?secs.map((x,g)=>x.ch===s.ch?section(x,false,g):'').join(''):section(s,false))+(!M.blender_lesson&&A&&s===mine.at(-1)?`<p class="recap"><b>Done:</b> ${esc(recapText(s.ch).replace(/^That finishes /,''))}</p>`:'');
+    const nx=secs[secSel+1];if(nx&&!editing&&!compactStudio())h+=`<button class="nextsec" data-g="${secSel+1}">Next: ${esc(nx.title)} ›</button>`}
   else chs.forEach((c,k)=>{h+=`<div class="chap big">CHAPTER ${k+1}: <span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span></div>`;secs.forEach(s=>{if(s.ch===k)h+=section(s,true)})});
-  $('notes').innerHTML=h;wireNotes();if(inter&&img&&!M.native)startGifs();else clearInterval(gifTimer)}
+  $('notes').innerHTML=h;wireNotes();if(inter&&compactStudio()){if(oldLocation===notesLocation)$('notes').scrollTop=oldScroll;else revealNoteStep(cur,true)}if(inter&&img&&!M.native)startGifs();else clearInterval(gifTimer)}
 let noteThumbObserver=null;
 function loadNoteThumbs(n){
   noteThumbObserver?.disconnect();noteThumbObserver=null;
@@ -1528,6 +1542,9 @@ function loadNoteThumbs(n){
   images.forEach(el=>noteThumbObserver.observe(el));
 }
 function wireNotes(){const n=$('notes');loadNoteThumbs(n);
+  n.querySelectorAll('[data-note-select]').forEach(b=>b.onclick=()=>{
+    const s=sections()[+b.dataset.noteSelect];if(s)seek(T[s.start].start+.01,true)
+  });
   n.querySelectorAll('[data-overview-g]').forEach(b=>b.onclick=()=>{
     secSel=+b.dataset.overviewG;seek(T[sections()[secSel].start].start+.01,true);
     renderHier();renderNotes();
@@ -2557,7 +2574,7 @@ function renderCompactTree(box){
     }
     html+='</div>';
   });box.innerHTML=html+'</div>';fillCompactImages(box);
-  const chooseSection=g=>{const sec=secs[g];if(!sec)return;secSel=g;seek(T[sec.start].start+.01,true);graphTeachingTarget=targetSection(sec);renderHier();renderNotes();$('notes').scrollTop=0};
+  const chooseSection=g=>{const sec=secs[g];if(!sec)return;secSel=g;seek(T[sec.start].start+.01,true);graphTeachingTarget=targetSection(sec);renderHier();renderNotes();revealNoteStep(cur,true)};
   box.querySelectorAll('[data-ct-ch]').forEach(b=>b.onclick=()=>{const g=secs.findIndex(s=>s.ch===+b.dataset.ctCh);chooseSection(g)});
   box.querySelectorAll('[data-ct-select]').forEach(b=>b.onclick=()=>chooseSection(+b.dataset.ctSelect));
   box.querySelectorAll('[data-ct-step]').forEach(b=>b.onclick=()=>{
@@ -2620,7 +2637,7 @@ stepBlock=function(i,s,printable){
 const originalChapterSummary=chapterSummary;
 chapterSummary=function(k,s,ed){return originalChapterSummary(k,s,ed)+teachingPreview('chapter:'+k)};
 const originalSection=section;
-section=function(s,printable){return originalSection(s,printable).replace('<ol class="steps">',teachingPreview(targetSection(s))+'<ol class="steps">')};
+section=function(s,printable,cardIndex=null){return originalSection(s,printable,cardIndex).replace('<ol class="steps">',teachingPreview(targetSection(s))+'<ol class="steps">')};
 const originalAuthorTexts=authorTexts;
 authorTexts=function(){
   const out=originalAuthorTexts();
@@ -2802,8 +2819,8 @@ function wireTreeSelection(box,G,svg){
     const n=d.node;if(n?.gs.length){secSel=n.gs[0];seek(T[n.stepIndex??sections()[secSel].start].start+.01,true);
       graphTeachingTarget=graphTarget(n);
       if(n.type==='part'&&n.stepIndex==null){treeExpanded.add(sections()[secSel].start);renderHier();
-        renderNotes();$('notes').scrollTop=0;return}
-      renderNotes();$('notes').scrollTop=0}
+        renderNotes();revealNoteStep(cur,true);return}
+      renderNotes();revealNoteStep(cur,n.stepIndex==null)}
     paint()
   };
   svg.onpointercancel=()=>{drag?.rect?.remove();drag=null;paint()};

@@ -5,7 +5,7 @@ const code=html.slice(html.indexOf('function revealNoteStep('),html.indexOf('let
 function run(location,editing=false){
   const calls=[],rows=[{top:200,bottom:230},{top:900,bottom:930}];
   const box={scrollTop:0,getBoundingClientRect:()=>({top:100,bottom:500}),
-    querySelector:()=>({getBoundingClientRect:()=>rows[1]})};
+    querySelector:selector=>selector.includes("note-section-card")?null:({getBoundingClientRect:()=>rows[1]})};
   const deps={location,editing,calls,box};
   return new Function('d',`
     const {editing,calls,box}=d;

@@ -185,3 +185,7 @@ Seeking in the CAD pane or selecting a section in the map brings the correspondi
 ## 2026-12-25 — Before and after in recorded Notes
 
 Each recorded step keeps a small Before / After pair visible in the compact list. Selecting a step enlarges the pair and keeps text-based selection and command guidance. Extra close-up and orthographic images are omitted from these step cards. This responds to the author's request to compare changes across steps while keeping the list compact. Preview images load as they approach the visible Notes area. Implemented in viewer/index.html; visual verification pending.
+
+## 2026-12-25 — Section cards in Notes
+
+The map provides the chapter and section framework. Notes now shows a separate card for each section in the current chapter, with its full ordered sequence of recorded steps. A section can contain any number of steps. Its overview strip includes intermediate states where available, and individual steps retain their Before / After pairs. Selecting a map section or a Notes heading moves the playhead and highlights the corresponding card. This addresses the user's confusion between section numbers and step numbers. Visual verification is pending.
