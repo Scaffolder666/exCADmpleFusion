@@ -388,7 +388,7 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
 .vsub{padding:0 14px 10px;line-height:1.4}
 #videoP{overflow:auto}
 #videoP #stage{margin:0 14px;aspect-ratio:5/4;max-height:46vh;min-height:180px;border:1px solid var(--line);border-radius:9px}
-#videoP .cap{margin:8px 14px 0;border:1px solid var(--line);background:var(--sub);color:var(--ink);border-radius:8px;min-height:0;padding:9px 11px}
+#videoP .cap{flex:0 0 auto;max-height:none;overflow:visible;overflow-wrap:anywhere;margin:8px 14px 0;border:1px solid var(--line);background:var(--sub);color:var(--ink);border-radius:8px;min-height:0;padding:9px 11px}
 #videoP .note-src{padding:7px 14px 0;line-height:1.45}
 #videoP .source-time{margin:10px 14px 14px;padding:10px;background:var(--sub)}
 .source-time-track button{border-radius:5px}
@@ -1163,14 +1163,27 @@ function chapterNeeds(){const secs=sections(),home={},needs=chapters().map(()=>n
   secs.forEach(x=>{for(let i=x.start;i<=x.end;i++)for(const [k,v] of (M.operations[i].args?.changed||[]))
     if(USES.test(k)&&typeof v==='string'&&v in home&&home[v]!==x.ch)needs[x.ch].add(home[v])});
   return needs.map(z=>[...z].sort((a,b)=>a-b))}
-// Why a chapter comes after another, in plain words: "Do chapter 1 first: the Rod is mirrored across the Block."
-const USE_SAY={'Object':'cuts with','Mirror Object':'is mirrored across','Offset Object':'is spaced by'};
-function needText(k){const secs=sections(),home={},why=[];
+// Describe references in the recorded operations without imposing a chapter order.
+function needText(k){const secs=sections(),home={},refs=[];
   secs.forEach(x=>{for(let i=x.start;i<=x.end;i++){const n=objName(M.operations[i]);if(n&&!(n in home))home[n]=x.ch}});
   secs.filter(x=>x.ch===k).forEach(x=>{for(let i=x.start;i<=x.end;i++)for(const [key,v] of (M.operations[i].args?.changed||[]))
-    if(USES.test(key)&&typeof v==='string'&&v in home&&home[v]!==k){const t=`the ${objName(M.operations[i])} ${USE_SAY[key]} the ${v}`;if(!why.some(w=>w.t===t))why.push({t,ch:home[v]})}});
-  const chs=[...new Set(why.map(w=>w.ch+1))].sort((a,b)=>a-b);
-  return `Do chapter ${chs.join(' and ')} first: ${why.slice(0,2).map(w=>w.t).join('; ')}${why.length>2?'; …':''}.`}
+    if(USES.test(key)&&typeof v==='string'&&v in home&&home[v]!==k){
+      const c=chapters()[home[v]],name=objName(M.operations[i]);
+      const relation=key==='Mirror Object'?name+' uses '+v+' as its mirror reference':
+        key==='Offset Object'?name+' uses '+v+' as its offset reference':name+' references '+v;
+      const item=relation+' (Chapter '+(home[v]+1)+(c?' · '+c.title:'')+')';
+      if(!refs.includes(item))refs.push(item)
+    }});
+  return refs.length?'Recorded references: '+refs.slice(0,2).join('; ')+(refs.length>2?'; …':'')+'.':''
+}
+// Older generated drafts may contain an imperative chapter-order sentence.
+// Present the referenced chapters by name while leaving saved edits intact.
+function readableChapterWhy(value,k,chs){
+  const m=/^Do chapter(?:s)? ([\d ,and]+) first:/i.exec(String(value||''));
+  if(!m)return value||'';
+  const refs=[...new Set((m[1].match(/\d+/g)||[]).map(Number))].filter(n=>n>0&&n<=chs.length&&n!==k+1);
+  return refs.length?'References '+refs.map(n=>'Chapter '+n+' · '+chs[n-1].title).join(', ')+'.':'';
+}
 function graphModel(){
   const chs=chapters(),secs=sections(),isMod=g=>!!M.operations[secs[g].start]?.args?.modifier;
   const parts=[],by={},nd=o=>Object.assign({kids:[]},o);
@@ -1451,7 +1464,7 @@ function startGifs(){clearInterval(gifTimer);if(matchMedia('(prefers-reduced-mot
 function chapterSummary(k,s,ed){const chs=chapters(),c=chs[k],mine=sections().filter(x=>x.ch===k);
   return `<div class="chsum"><img alt="${esc(c.title)} in the whole model" src="${chapterThumb(k,360,240)}"><div>`+
     `<div class="chap"><span class="chn">Chapter ${k+1} of ${chs.length}</span><span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span></div>`+`<p class="chfacts">${c.end-c.start+1} steps</p>`+
-    ((st().chapters.find(x=>x.start===c.start)?.why)?`<p class="chwhy" contenteditable="${ed}" data-why="${c.start}">${esc(whyOf(k))}</p>`:'')+
+    ((st().chapters.find(x=>x.start===c.start)?.why)?`<p class="chwhy" contenteditable="${ed}" data-why="${c.start}">${esc(chapterDisplayWhy(k))}</p>`:'')+
     `</div></div>`}
 // Section navigation doubles as a compact chapter overview.
 function chapterOutline(k){
@@ -1476,7 +1489,7 @@ function renderNotes(){if(M?.content?.assemblies)wordSections(secSel);$('outB').
   }
   if(inter){const s=secs[secSel],c=chs[s.ch],mine=secs.filter(x=>x.ch===s.ch);
     const A=M.content.assemblies?.[s.ch],part=objName(M.operations[s.start]);
-    h+=(M.blender_lesson?`<p class="notes-context">Chapter ${s.ch+1} · ${esc(c.title)}</p>`:A?chapterSummary(s.ch,s,ed):`<div class="chap"><span class="chn">${A?'Chapter':'Part'} ${s.ch+1} of ${chs.length}</span><span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span><span class="chs">${A?'Section '+(mine.indexOf(s)+1)+' of '+mine.length:mine.length>1?`Stage ${mine.indexOf(s)+1} of ${mine.length}`:''}</span></div>`+(A&&st().chapters.find(x=>x.start===c.start)?.why?`<p class="chwhy" contenteditable="${ed}" data-why="${c.start}">${esc(whyOf(s.ch))}</p>`:''))+section(s,false)+(!M.blender_lesson&&A&&s===mine.at(-1)?`<p class="recap"><b>Done:</b> ${esc(recapText(s.ch).replace(/^That finishes /,''))}</p>`:'');
+    h+=(M.blender_lesson?`<p class="notes-context">Chapter ${s.ch+1} · ${esc(c.title)}</p>`:A?chapterSummary(s.ch,s,ed):`<div class="chap"><span class="chn">${A?'Chapter':'Part'} ${s.ch+1} of ${chs.length}</span><span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span><span class="chs">${A?'Section '+(mine.indexOf(s)+1)+' of '+mine.length:mine.length>1?`Stage ${mine.indexOf(s)+1} of ${mine.length}`:''}</span></div>`+(A&&st().chapters.find(x=>x.start===c.start)?.why?`<p class="chwhy" contenteditable="${ed}" data-why="${c.start}">${esc(chapterDisplayWhy(s.ch))}</p>`:''))+section(s,false)+(!M.blender_lesson&&A&&s===mine.at(-1)?`<p class="recap"><b>Done:</b> ${esc(recapText(s.ch).replace(/^That finishes /,''))}</p>`:'');
     const nx=secs[secSel+1];if(nx&&!editing)h+=`<button class="nextsec" data-g="${secSel+1}">Next: ${esc(nx.title)} ›</button>`}
   else chs.forEach((c,k)=>{h+=`<div class="chap big">CHAPTER ${k+1}: <span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span></div>`;secs.forEach(s=>{if(s.ch===k)h+=section(s,true)})});
   $('notes').innerHTML=h;wireNotes();if(inter&&img&&!M.native)startGifs();else clearInterval(gifTimer)}
@@ -1517,6 +1530,7 @@ function recapText(k){const chs=chapters(),c=chs[k],ps=[];if(!c)return '';
   return 'That finishes the '+name+made+'.'+(chs[k+1]?' Next: '+chs[k+1].title+'.':' The model is complete.')}
 function whyOf(k){const c=chapters()[k],e=st().chapters.find(x=>x.start===c?.start);
   return e&&e.why!==undefined?e.why:(M.content.chapters.find(x=>x.step_ids[0]===M.operations[c?.start]?.id)?.why??M.content.assemblies?.[k]?.why??'')}
+function chapterDisplayWhy(k){const value=whyOf(k);return editing?value:readableChapterWhy(value,k,chapters())}
 function outlineAssemblies(){const seen=new Set(),secs=sections();
   const out=chapters().map((c,k)=>{const parts=[],sects=[];
     secs.filter(s=>s.ch===k).forEach(s=>{const ps=[];for(let i=s.start;i<=s.end;i++){const n=objName(M.operations[i]);if(n&&!seen.has(n)){seen.add(n);ps.push(n)}}

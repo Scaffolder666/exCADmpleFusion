@@ -171,3 +171,9 @@ The live deployed V8 test showed the previous layout. These compact changes are 
 ## 2026-12-24 — Recorded map information markers
 
 Recorded viewer packages now use the existing teaching markers and color key as well as compiled Blender lessons. Previously the map gated these controls on the presence of a compiled lesson, so recorded V8 packages showed no markers. When AI suggestions fail, the Studio can show selection, operation and result notes grounded in the recording. These are marked as originating from the recording and do not infer design intent. Existing author notes are preserved. Browser verification is recorded separately.
+
+## 2026-12-24 — Chapter references and captions
+
+Chapter summaries show named references in place of legacy “Do chapter N first” wording. The graph retains recorded dependency details. This avoids implying that an entire chapter must precede another when only one operation uses a reference. Saved text is preserved for editing and export.
+
+The CAD caption now keeps its natural height and wraps. The left pane scrolls when needed so long instructions remain readable.

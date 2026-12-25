@@ -34,7 +34,7 @@ Dependencies
 Names (for a 14-year-old who has never used Blender: plain, direct words)
 - "model": the model's name, at most 3 words (e.g. "V8 engine"); never a file name.
 - Chapter "title": at most 3 words, a noun (e.g. "Crank train", "Cooling").
-- Chapter "why": one sentence, at most 12 words, saying what the chapter does. Never invent a function or material.
+- Chapter "why": one sentence, at most 12 words, saying what the chapter does. Avoid instructions to do another chapter first. Dependencies are shown separately. Never invent a function or material.
 - Section "title": at most 4 words, a verb and the result (e.g. "Cut the side pockets"). Never a generic label
   (Intro, Details, Part 2) and never only a part name. Titles in one chapter all differ.
 
