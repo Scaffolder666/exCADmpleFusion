@@ -197,3 +197,7 @@ The section overview now includes every available recorded step in order, with i
 ## 2026-12-25 — Information serves understanding
 
 Show supplementary teaching information only when it adds a distinct, supported explanation. Recorded actions, modes and results already appear in the step display. The offline fallback no longer generates repetitive teaching blocks, and previously generated fallback blocks are hidden in reading view while remaining editable. Author-written notes remain available. The AI may return no supplementary modules.
+
+## 2026-12-25 — Place explanations where they help
+
+The step list already shows the operation sequence. Generated section-level Essential operations summaries are therefore omitted in reading view and export. Specific generated tips and checks appear beside their evidence step. Section goals and author-written notes remain at the section level. The original suggestions remain available in editing.

@@ -90,3 +90,12 @@ test('unavailable suggestions add no redundant recording notes and preserve auth
   assert.equal(S.recordedFallback(batch,empty,S.snapshot(batch,empty)),false);
   assert.deepEqual(empty.notes,{});
 });
+
+test('generated section summaries are omitted and specific tips follow their evidence',()=>{
+  const S=require('../assets/teaching_suggestions');
+  assert.equal(S.placement({origin:'ai',module:'operations'},0,8),null);
+  assert.equal(S.placement({origin:'ai',kind:'tip',evidence:['step:4']},0,8),4);
+  assert.equal(S.placement({origin:'ai',module:'designGoal'},0,8),'section');
+  assert.equal(S.placement({origin:'ai',module:'operations',authored:true},0,8),'section');
+  assert.equal(S.placement({origin:'ai',evidence:['step:99']},0,8),'section');
+});

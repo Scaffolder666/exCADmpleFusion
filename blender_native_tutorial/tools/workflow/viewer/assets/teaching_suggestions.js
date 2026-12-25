@@ -81,8 +81,20 @@
   // The recorded actions and images already appear in Notes. An unavailable
   // suggestion service supplies no additional teaching information.
   function recordedFallback(){return false}
+  // Place generated explanations next to the recorded action they support.
+  // The operation list already communicates the section's actions.
+  function placement(note,start,end){
+    if(note.authored||(!note.origin&&note.origin!=='recording'))return 'section';
+    if(note.origin==='recording')return null;
+    if(note.origin!=='ai')return 'section';
+    if(note.module==='operations')return null;
+    if(note.module==='designGoal')return 'section';
+    const indices=(note.evidence||[]).map(k=>/^step:(\d+)$/.exec(k)).filter(Boolean)
+      .map(m=>+m[1]).filter(i=>i>=start&&i<=end);
+    return indices.length?Math.max(...indices):'section'
+  }
   function snapshot(batch,store){
     return Object.fromEntries(batch.map(s=>[s.key,JSON.stringify(store.notes[s.key]||[])]));
   }
-  return {requests,apply,snapshot,syncModules,recordedFallback};
+  return {requests,apply,snapshot,syncModules,recordedFallback,placement};
 });

@@ -2373,8 +2373,22 @@ const teachingIcons={
 function teachingIcon(kind){return '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+(teachingIcons[kind]||teachingIcons.action)+'</svg>'}
 const targetStep=i=>'step:'+i, targetSection=s=>'section:'+s.ch+':'+s.ustart;
 function teachingItems(key){return authorSide().notes[key]||[]}
-function teachingPreview(key){return teachingItems(key).map((n,j)=>(n.origin==='recording'&&!n.authored&&!editing)||(n.module==='checkRecovery'&&!detail&&!editing)||(!editing&&!n.authored&&!n.module&&['tool','reason'].includes(n.kind))||(n.level==='hidden'&&graphTeachingTarget!==key)?'':
-  '<p class="teaching-note '+(n.level==='high'?'strong':'')+'" data-teaching-key="'+esc(key)+'" data-teaching-index="'+j+'"><b>'+esc(n.label)+'</b> · '+esc(n.body)+'</p>').join('')}
+function teachingLine(n,key,j){
+  return '<p class="teaching-note '+(n.level==='high'?'strong':'')+'" data-teaching-key="'+esc(key)+'" data-teaching-index="'+j+'"><b>'+esc(n.label)+'</b> · '+esc(n.body)+'</p>'
+}
+function teachingPreview(key){
+  const s=!editing?sections().find(s=>targetSection(s)===key):null;
+  return teachingItems(key).map((n,j)=>{
+    if(!editing&&s&&TeachingSuggestions.placement(n,s.start,s.end)!=='section')return '';
+    if((n.origin==='recording'&&!n.authored&&!editing)||(n.module==='checkRecovery'&&!detail&&!editing)||(!editing&&!n.authored&&!n.module&&['tool','reason'].includes(n.kind))||(n.level==='hidden'&&graphTeachingTarget!==key))return '';
+    return teachingLine(n,key,j)
+  }).join('')
+}
+function sectionStepTeaching(i,s){
+  if(editing)return '';
+  const key=targetSection(s);
+  return teachingItems(key).map((n,j)=>n.level!=='hidden'&&TeachingSuggestions.placement(n,s.start,s.end)===i?teachingLine(n,key,j):'').join('')
+}
 function addAuthoredTemplate(key,template){
   const body=prompt(template.label+' for this '+(key.startsWith('step:')?'step':'section'), '');
   if(!body?.trim())return false;
@@ -2644,7 +2658,7 @@ function renderCompactTree(box){
 }
 const originalStepBlock=stepBlock;
 stepBlock=function(i,s,printable){
-  const html=originalStepBlock(i,s,printable),extra=teachingPreview(targetStep(i));
+  const html=originalStepBlock(i,s,printable),extra=teachingPreview(targetStep(i))+sectionStepTeaching(i,s);
   return extra?html.replace(/<\/div><\/li>$/,extra+'</div></li>'):html
 };
 const originalChapterSummary=chapterSummary;
@@ -2656,7 +2670,11 @@ authorTexts=function(){
   const out=originalAuthorTexts();
   M.operations.forEach((o,i)=>{
     const key=stepKey(o);if(!key)return;
-    const s=sections().find(x=>x.start===i),notes=[...teachingItems(targetStep(i)),...(s?teachingItems(targetSection(s)):[]),...(chapters().filter(c=>c.start===i).flatMap(c=>teachingItems('chapter:'+chapters().indexOf(c))))].filter(n=>n.level!=='hidden'&&(n.origin!=='recording'||n.authored));
+    const s=sections().find(x=>i>=x.start&&i<=x.end),sectionNotes=s?teachingItems(targetSection(s)).filter(n=>{
+      const place=TeachingSuggestions.placement(n,s.start,s.end);
+      return place===i||(place==='section'&&s.start===i)
+    }):[];
+    const notes=[...teachingItems(targetStep(i)),...sectionNotes,...(chapters().filter(c=>c.start===i).flatMap(c=>teachingItems('chapter:'+chapters().indexOf(c))))].filter(n=>n.level!=='hidden'&&(n.origin!=='recording'||n.authored));
     if(!notes.length)return;
     const v=out[key]||(out[key]={}),base=v.how||text(o).how||'';
     v.how=[base,...notes.map(n=>(n.level==='high'?'Key point · ':'')+n.label+': '+n.body)].filter(Boolean).join(' ');
