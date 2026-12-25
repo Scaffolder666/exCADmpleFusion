@@ -26,7 +26,16 @@ class CameraTests(unittest.TestCase):
         self.assertEqual(distance,51)                                   # never so close that the rest is lost
         self.assertFalse(cam['fits'](centre,radius,(0,0,0),260))        # a speck in the whole engine
         self.assertFalse(cam['fits'](centre,radius,(90,0,0),100))       # off to the side
-        self.assertTrue(cam['fits'](centre,radius,(3,0,0),60))          # seen well: the view stays
+        self.assertTrue(cam['fits'](centre,radius,(3,0,0),60,51))       # seen well: the view stays
+        self.assertFalse(cam['fits'](centre,radius,(0,0,0),30,51))      # so near that the parts around it are lost
+    def test_adding_scaling_and_turning_a_part_share_one_view(self):
+        box=lambda at,r:{'vertices':[(at+x,y,z) for x in (-r,r) for y in (-r,r) for z in (-r,r)]}
+        make=lambda op,at,r,**args:{'operator':op,'object':'p1','args':args,'frames':[box(at,r)]}
+        steps=[make('object.primitive_add',0,1),make('object.transform',0,3,transform='resize'),make('object.transform_apply',0,3),
+               make('object.transform',0,3,transform='rotate'),make('object.transform',90,3,transform='translate')]
+        views=[cam['work_target'](steps,i,60) for i in range(5)]
+        self.assertTrue(all(v==views[0] for v in views[:4]));self.assertNotEqual(views[4],views[0])
+        self.assertAlmostEqual(views[0][0][0],0)                         # not pulled away by the place it goes to later
 
     def test_focus_targets(self):
         c,d=cam['focus_target'](CUBE['vertices'],cam['selection_points'](CUBE),'chapter',(5,0,0))

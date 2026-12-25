@@ -96,17 +96,33 @@ def focus_target(model_points,selected_points,kind,offset=(0,0,0)):
     return _add(center,tuple(offset)),max(.5,distance)
 
 
+SMALLEST=.017        # work smaller than this share of the view distance cannot be made out
+SHAPING=('object.primitive_add','object.transform','object.transform_apply')
+
+
 def work_target(steps,index,model_radius):
-    """(centre, radius, view distance) around what one step changes: the part as it is and as it will be."""
-    frames=steps[index]['frames'];found=sphere(frames[0]['vertices']+frames[-1]['vertices'])
+    """(centre, radius, view distance) around what one step changes: the part as it is and as it will be.
+    Adding, scaling and turning a part share one view, so the picture does not jump at each step;
+    moving it to its place has its own. A whole part is seen with what is around it, an edit from nearer."""
+    step=steps[index]
+    def shaping(i):
+        s=steps[i] if 0<=i<len(steps) else {}
+        return s.get('operator') in SHAPING and s.get('object')==step.get('object') and (s.get('args') or {}).get('transform')!='translate'
+    first=last=index
+    if shaping(index):
+        while shaping(first-1):first-=1
+        while shaping(last+1):last+=1
+    found=sphere([v for s in steps[first:last+1] for f in (s['frames'][0],s['frames'][-1]) for v in f['vertices']])
     if found is None:return None
     centre,radius=found
-    return centre,radius,max(4.2*radius,.85*model_radius)
+    whole=str(step.get('operator')).startswith('object.')
+    return centre,radius,max(4.2*radius,min((1.3 if whole else .85)*model_radius,radius/SMALLEST))
 
 
-def fits(centre,radius,at,distance):
-    """Whether a view at this place and distance shows the work whole and large enough beside the panel."""
-    return _len(_sub(centre,at))+radius<.26*distance and radius>=.022*distance
+def fits(centre,radius,at,distance,wanted=0):
+    """Whether a view at this place and distance shows the work whole and large enough beside the panel,
+    and not from so much nearer than wanted that what is around it is lost."""
+    return distance>=.7*wanted and _len(_sub(centre,at))+radius<.26*distance and radius>=SMALLEST*distance
 
 
 def looks_elsewhere(angle,offset,distance,goal_distance):

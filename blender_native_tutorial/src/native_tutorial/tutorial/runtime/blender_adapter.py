@@ -351,6 +351,9 @@ def _request_teacher_focus(pos,decision,beat):
         first=lesson['steps'][pos['index']]['frames'][0]
         last=lesson['steps'][decision['end']]['frames'][-1]
         model=first['vertices']+last['vertices'];frame=first
+        if lesson.get('project'):       # all the parts of the section, as they will be
+            made={s.get('object'):s['frames'][-1]['vertices'] for s in lesson['steps'][decision['start']:decision['end']+1] if s.get('frames')}
+            model=[v for vs in made.values() for v in vs]
     else:
         frame=pos['step']['frames'][-1 if beat.get('target')=='result' else 0]
         model=frame['vertices']
@@ -371,7 +374,7 @@ def _request_work_focus(pos):
     target=camera.work_target(lesson['steps'],i,_model_sphere(lesson)[1])
     if not target:return
     centre,radius,distance=target;centre=tuple(c+o for c,o in zip(centre,TEACHER.offset))
-    if not camera.fits(centre,radius,*TEACHER.looking_at(found[1])):TEACHER.request_focus(('work',i),centre,distance,None,found[1])
+    if not camera.fits(centre,radius,*TEACHER.looking_at(found[1]),distance):TEACHER.request_focus(('work',i),centre,distance,None,found[1])
 
 
 def _request_whole_focus():
