@@ -879,7 +879,9 @@ function beforeMesh(i){const ops=M.operations,obj=o=>o.args?.object||o.source_na
 function stepCardThumb(i){
   const o=M.operations[i];if(!o||!M.frames[o.id]?.v?.length)return '';
   const key=M.id+'|card|'+i;
-  return thumbs[key]||(thumbs[key]=M.provenance?.history_limit?wholeThumb(i,192,144):stepThumb(i))
+  // Frame the actual worked-on geometry, not the distant assembly. The CAD
+  // pane and section overview already provide assembly context.
+  return thumbs[key]||(thumbs[key]=M.provenance?.history_limit?thumb(M.frames[o.id],192,144,null,THUMB_NEW,below(i)):stepThumb(i))
 }
 function beforeThumb(i){const k=M.id+i+'B';return thumbs[k]||(thumbs[k]=wholeThumb(i,480,360,beforeMesh(i)))}
 function projThumb(i,w,h){return thumb(M.frames[M.operations[i].id],w,h,builtSoFar(i),THUMB_NEW,below(i))}
@@ -1309,23 +1311,32 @@ function layoutChapterTree(root){
       sec.x=x;sec.y=yy;sec.w=280;sec.h=90;nodes.push(sec);
       edges.push([c,sec,'M'+x+' '+(c.y+c.h)+'V'+yy]);yy+=sec.h+24;
       const g=graphs.get(sec);if(!g)return;
-      const positioned=new Map();let longLane=0;
+      const positioned=new Map(),slots=new Map(),slotCount=Math.max(...g.rows.map(r=>r.length));let longLane=0;
+      const laneX=col=>x+(col-(slotCount-1)/2)*(sw+gap);
       g.rows.forEach((row,d)=>{
-        const rowW=row.length*(sw+gap)-gap;
-        row.forEach((j,col)=>{
-          const step=sec.kids[j];step.x=x-rowW/2+sw/2+col*(sw+gap);
+        const free=Array.from({length:slotCount},(_,k)=>k);
+        // Keep the branches for an object in a stable lane across levels.
+        // Reserve continuing lanes first so a new branch cannot displace them.
+        const sequence=row.slice().sort((a,b)=>Number(slots.has(objName(M.operations[g.start+b])))-Number(slots.has(objName(M.operations[g.start+a])))||a-b);
+        sequence.forEach(j=>{
+          const name=objName(M.operations[g.start+j]),preferred=slots.get(name)??free[0];
+          const col=free.reduce((best,k)=>Math.abs(k-preferred)<Math.abs(best-preferred)?k:best,free[0]);
+          free.splice(free.indexOf(col),1);if(name)slots.set(name,col);
+          const step=sec.kids[j];step.x=laneX(col);
           step.y=yy+d*(sh+rowGap);step.w=sw;step.h=sh;nodes.push(step);positioned.set(g.start+j,step);
         })
       });
       sec.kids.forEach((step,j)=>{
         const ps=g.parents[j];
         if(!ps.length)edges.push([sec,step,'M'+x+' '+(sec.y+sec.h)+'V'+(yy-10)+'H'+step.x+'V'+step.y]);
-        for(const p of ps){const from=positioned.get(p);if(!from)continue;
+        const sources=ps.map(p=>positioned.get(p)).filter(Boolean).sort((a,b)=>a.x-b.x);
+        for(const [port,from] of sources.entries()){
+          const targetX=step.x+(port-(sources.length-1)/2)*Math.min(34,110/Math.max(1,sources.length-1));
           const mid=step.y-16;
           // A dependency that skips levels routes around the cards, not behind them.
           const lane=x+g.bodyWidth/2+10+9*longLane;
           const far=step.y-from.y>sh+rowGap+1;
-          const route=far?'V'+(from.y+sh+10)+'H'+lane+'V'+mid+'H'+step.x:'V'+mid+'H'+step.x;
+          const route=far?'V'+(from.y+sh+10)+'H'+lane+'V'+mid+'H'+targetX:'V'+mid+'H'+targetX;
           if(far)longLane++;
           edges.push([from,step,'M'+from.x+' '+(from.y+sh)+route+'V'+step.y,'dependency']);
         }
@@ -1396,8 +1407,13 @@ function renderGraph(){
   const box=$('tree');box.classList.remove('compact-tree','teaching-enabled');const bw=box.clientWidth||300,bh=Math.max(180,(box.clientHeight||300)-(M.blender_lesson?110:0)),G=layoutGraph(graphModel(),bw-24);
   const fitv=()=>{const k=Math.min(1,(bw-24)/(G.W+28),G.wide?1:(bh-24)/G.H);return {k,x:(bw-G.W*k)/2+(G.wide?7*k:0),y:12}};
   const on=G.nodes.find(n=>n.stepIndex===cur)||G.nodes.filter(n=>n.gs.includes(secSel)).pop();
-  if((!gview||gview.id!==M.id)&&M.blender_lesson&&on){
-    const k=M.content.assemblies?.length===1?Math.min(1,(bw-24)/230):.85;gview={id:M.id,k,x:bw/2-on.x*k,y:12};
+  if((!gview||gview.id!==M.id)&&recordedStudio(M)&&on){
+    const active=G.nodes.find(n=>n.type==='part'&&n.gs.length===1&&n.gs[0]===secSel);
+    const steps=active?.kids||[],left=Math.min(active?.x-140||on.x,...steps.map(n=>n.x-n.w/2)),
+      right=Math.max(active?.x+140||on.x,...steps.map(n=>n.x+n.w/2));
+    // Center the active section, not just its first step, and fit both lanes.
+    const k=Math.min(.85,Math.max(.45,(bw-32)/Math.max(280,right-left+32)));
+    gview={id:M.id,k,x:bw/2-(left+right)/2*k,y:12};
   }else if(!gview||gview.id!==M.id){gview={id:M.id,...fitv()};if(G.wide&&on)gview.y=Math.min(12,bh/3-on.y*gview.k);else if(on&&gview.k<.6){   // too small to read: open on the whole branch of the current part (Tree is the first view, 2026-12-18)
       const has=n=>n===on||n.kids.some(has),top=G.nodes[0].kids.find(has)||on,k=.75;
       gview.k=k;gview.x=bw/2-(top.x+on.x)/2*k;gview.y=48-top.y*k}}
@@ -1609,7 +1625,7 @@ function loadNoteThumbs(n){
   const load=el=>{if(el.getAttribute('src'))return;
     const i=+(el.dataset.stepThumb??el.dataset.sequenceI),before=(el.dataset.side??el.dataset.sequenceSide)==='before',
       key=M.id+'preview'+i+(before?'before':'after');
-    el.src=before?(thumbs[key]||(thumbs[key]=M.provenance?.history_limit?wholeThumb(i,128,96,beforeMesh(i)):beforeThumb(i))):stepCardThumb(i)};
+    el.src=el.hasAttribute('data-sequence-i')?(thumbs[key]||(thumbs[key]=M.provenance?.history_limit?wholeThumb(i,128,96,before?beforeMesh(i):undefined):before?beforeThumb(i):stepThumb(i))):stepCardThumb(i)};
   if(!('IntersectionObserver' in window)){images.forEach(load);return}
   noteThumbObserver=new IntersectionObserver(entries=>entries.forEach(e=>{
     if(e.isIntersecting){load(e.target);noteThumbObserver?.unobserve(e.target)}

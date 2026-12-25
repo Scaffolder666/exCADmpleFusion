@@ -40,7 +40,9 @@ test('branch cards share a depth and long dependency edges bypass the card rows'
   assert.equal(steps[1].y,steps[2].y);
   assert.notEqual(steps[1].x,steps[2].x);
   const links=result.edges.filter(e=>e[3]==='dependency');
-  assert.equal(links.filter(e=>e[1]===steps[4]).length,2);
+  const merge=links.filter(e=>e[1]===steps[4]);
+  assert.equal(merge.length,2);
+  assert.notEqual(merge[0][2].match(/H([\d.]+)V[\d.]+$/)[1],merge[1][2].match(/H([\d.]+)V[\d.]+$/)[1]);
   const long=links.find(e=>e[0]===steps[2]&&e[1]===steps[4]);
   const outside=Number(long[2].match(/H([\d.]+)/)[1]);
   assert.ok(outside>Math.max(...steps.map(n=>n.x+n.w/2)));
