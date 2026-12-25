@@ -360,7 +360,13 @@ def _request_curve_focus(pos):
     TEACHER.request_focus(key,tuple(c+o for c,o in zip(center,TEACHER.offset)),distance,None,area[1])
 
 
-def _teacher_view(area):
+def _view_away():
+    """Shows Reset view in the panel; reads the view, changes nothing."""
+    found=TEACHER.target(S['window_id'],S['area_id']) if S['lesson'] and TEACHER.scene is not None else None
+    return bool(found) and TEACHER.view_away(found[1])
+
+
+def _reset_view(area):
     """Learner-requested: smoothly return to the teacher's current framing."""
     if not S['lesson'] or TEACHER.scene is None:return
     goal=getattr(TEACHER,'view_goal',None)
@@ -586,7 +592,7 @@ def _hud_state():
             if d.get('sections'):_use_sections(d,ops,op_index)
     overview=bool(S.get('overview_active'))
     overview_view=_orientation_presentation(spec,S.get('orientation_index',0)) if spec['steps'] else {'text':''}
-    return {'ready':bool(S['lesson']),'playing':S['playing'],
+    return {'ready':bool(S['lesson']),'playing':S['playing'],'view_away':_view_away(),
             'autoplay':S['autoplay'] and S['worker'] is not None,
             'elapsed':S['elapsed'],'total':engine.total_seconds(spec) if spec['steps'] else 0.,
             'index':-1 if overview else engine.decision_index(spec,op_index),
@@ -3670,8 +3676,8 @@ def _hud_action(context,area,region,action,value):
             _turn_action(action)
         elif action=='CALLOUTS_HIDE':
             S['callouts_hidden']=True       # the learner closed the checklist (×) for this session
-        elif action=='TEACHER_VIEW':
-            _teacher_view(area)
+        elif action=='RESET_VIEW':
+            _reset_view(area)
         elif action=='SPEED_SET':
             speeds=viewport_hud.SPEEDS
             _transport('SPEED',speeds[round(float(value)*(len(speeds)-1))])

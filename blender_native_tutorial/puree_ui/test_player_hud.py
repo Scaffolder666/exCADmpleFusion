@@ -52,13 +52,22 @@ class PlayerTests(unittest.TestCase):
         hud.dpi=1.
         self.assertTrue(next(i for i in items if i['action']=='OVERVIEW')['selected'])
         self.assertTrue(any('A stand holds a phone.' in i['label'] for i in items))
-    def test_teacher_view_button(self):
+    def test_reset_view_button(self):
+        # User decision 2026-12-25: shown only while the learner has turned the view away.
         hud=HUD();state=self.state()
         _,items,_=hud.layout(1600,1000,state)
-        item=next(i for i in items if i['action']=='TEACHER_VIEW')
+        self.assertFalse([i for i in items if i['action']=='RESET_VIEW'])
+        state['view_away']=True
+        _,items,_=hud.layout(1600,1000,state)
+        item=next(i for i in items if i['action']=='RESET_VIEW')
+        self.assertIn('Reset view',item['label'])
         x,y,w,h=item['rect'];calls=[]
         self.assertTrue(hud.handle(Event(),x+w/2,y+h/2,1600,1000,state,lambda a,v:calls.append(a)))
-        self.assertEqual(calls,['TEACHER_VIEW'])
+        self.assertEqual(calls,['RESET_VIEW'])
+    def test_when_the_view_counts_as_turned_away(self):
+        away=runpy.run_path(str(Path(__file__).resolve().parent.parent/'src'/'native_tutorial'/'tutorial'/'runtime'/'camera.py'))['looks_elsewhere']
+        self.assertFalse(away(0.,0.,10.,10.));self.assertFalse(away(.1,1.,12.,10.))
+        self.assertTrue(away(.5,0.,10.,10.));self.assertTrue(away(0.,6.,10.,10.));self.assertTrue(away(0.,0.,30.,10.))
     def test_timeline_cards_chips_and_no_media_controls(self):
         hud=HUD();state=self.state()
         state['steps'][0].update(tools=['Extrude Region','Bevel Edges'],step_ids=['a','b'])

@@ -225,7 +225,7 @@ class PlayerHUD:
                 if top-(j+1)*19<y+bottom_area:break
                 add(line,(x+26,top-(j+1)*19,w-56,19),role='reason_body',color=chapter_color(0))
         if state.get('error'):add(state['error'],(x+14,y+bottom_area-22,w-28,18),role='status')
-        # Timeline seek and bottom row: Next, Teacher view. No seconds readout or
+        # Timeline seek and bottom row: Next, Reset view. No seconds readout or
         # speed slider: generic media controls serve no research claim (2026-12-06).
         elapsed=state.get('elapsed',0.)
         total=max(.001,state.get('total',0.))
@@ -233,7 +233,8 @@ class PlayerHUD:
         # replacing Watch | Practice); the teacher always waits for the learner.
         add('',(x+14,y+72,w-28,13),'SEEK',clamp(elapsed/total,0,1))
         add('↓',(x+12,y+12,d,d),'NEXT',enabled=ready,role='round_dark')
-        add('◎  Teacher view',(x+12+d+10,y+19,128,30),'TEACHER_VIEW',enabled=ready,role='pill')
+        # Only while it does something: the learner has turned the view away (user decision 2026-12-25).
+        if state.get('view_away'):add('◎  Reset view',(x+12+d+10,y+19,114,30),'RESET_VIEW',enabled=ready,role='pill')
         add('//',(x+w-16,y,16,16),'RESIZE')
         return panel,items,max_scroll
 

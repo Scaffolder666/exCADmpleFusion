@@ -96,6 +96,13 @@ def focus_target(model_points,selected_points,kind,offset=(0,0,0)):
     return _add(center,tuple(offset)),max(.5,distance)
 
 
+def looks_elsewhere(angle,offset,distance,goal_distance):
+    """Has the view left the teacher's framing? `angle` in radians between the two directions,
+    `offset` between the two centres. Small nudges and a little zoom do not count."""
+    zoom=distance/max(goal_distance,1e-9)
+    return angle>.26 or offset>.45*goal_distance or not .55<zoom<1.8
+
+
 def eye_direction(normal,current_eye):
     """Keep the learner's orbit unless the referent faces away or is seen from below.
 

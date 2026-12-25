@@ -245,6 +245,13 @@ class Teacher:
         self.focus_to=(_shifted_centre(goal,area,view),goal[1],goal[2].copy())
         self.focus_time=time.monotonic();self.focus_area=area.as_pointer();self.focus_last=None
 
+    def view_away(self,area):
+        """The learner looks from somewhere else than the teacher's framing. Only reads the view."""
+        if self.view_goal is None or self.focus_to is not None:return False
+        view=area.spaces.active.region_3d;centre,distance,rot=self.view_goal
+        return camera.looks_elsewhere(rot.rotation_difference(view.view_rotation).angle,
+            (view.view_location-_shifted_centre(self.view_goal,area,view)).length,float(view.view_distance),distance)
+
     def step_focus(self):
         if self.focus_to is None:return
         found=self.target(self.window_id,self.focus_area) if self.window_id else None
