@@ -223,3 +223,7 @@ The browser Studio now uses one compact toolbar and three contiguous panes. The 
 ## 2026-12-25 — Restore the afternoon Studio proportions
 
 The user's Radial Engine screenshot is the visual reference for a larger modeling pane, separated panels, a thumbnail-led Layers list and chapter-to-section reading order in Notes. Restore the two-row header and approximately 32/29/39 desktop split, with the existing resizers. In Layers, Notes includes a compact image, chapter title and step count, and larger section sequence previews. The annotated instruction blocks are not reproduced.
+
+## 2026-12-25 — Open generated drafts for authoring
+
+Recorded drafts now open with the current chapter, section or step editable in the right pane. Layers is the default outline for a fresh workspace, with the user's previously selected view retained. The right pane uses the existing author edits and teaching notes, including visibility and emphasis. Preview shows the learner-facing representation. The existing graph and export remain available. This responds to the user's observation that the earlier workflow read primarily as a tutorial viewer and made the editing entry point hard to find.

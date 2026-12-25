@@ -555,6 +555,27 @@ body.pane-resizing,body.pane-resizing *{cursor:col-resize!important;user-select:
 .tree-group-frame{fill:var(--graph-frame);fill-opacity:.55;stroke:var(--line);stroke-width:1;pointer-events:none}
 .tree-group-frame.section-frame{fill:var(--panel);fill-opacity:.55;stroke:var(--graph-edge);stroke-opacity:.5;stroke-dasharray:4 4}
 .tree-group-frame.group-picked{stroke:#3978e6;stroke-width:2;fill:#dce9ff;fill-opacity:.65}
+
+/* Focused authoring panel */
+.author-editor { display:grid; gap:14px; max-width:640px; margin:0 auto; }
+.author-editor label { display:grid; gap:4px; font-size:12px; font-weight:600; }
+.author-editor label span, .author-selection small { color:var(--mute); font-weight:500; }
+.author-selection { display:flex; justify-content:space-between; gap:10px; align-items:center; padding-bottom:10px; border-bottom:1px solid var(--line); }
+.author-selection h3 { margin:2px 0 0; font-size:19px; line-height:1.3; }
+.author-selection img { width:92px; border-radius:5px; }
+.author-editor :is(input,textarea,select) { width:100%; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:5px; padding:7px 8px; font:inherit; font-weight:400; }
+.author-editor textarea { resize:vertical; }
+.author-editor :is(input,textarea,select):focus-visible { outline:2px solid var(--blue); outline-offset:1px; }
+.author-editor summary { color:var(--blue); cursor:pointer; font-size:12px; font-weight:600; }
+.author-editor details[open] summary { margin-bottom:8px; }
+.author-tips { display:grid; gap:9px; border-top:1px solid var(--line); padding-top:12px; }
+.author-tips h4 { margin:0; font-size:13px; }
+.author-tips form,.author-tip { display:grid; gap:6px; }
+.author-tips form .blue { justify-self:start; }
+.author-tip { background:var(--sub); border-radius:6px; padding:8px; }
+.author-tip > div { display:flex; align-items:center; gap:8px; }
+.author-tip select { width:auto; padding:3px 5px; font-size:11px; margin-left:auto; }
+.author-tip [data-remove] { background:none; border:0; color:var(--mute); font-size:11px; }
 </style>
 
 <div class="app">
@@ -601,8 +622,8 @@ body.pane-resizing,body.pane-resizing *{cursor:col-resize!important;user-select:
     </section>
     <div class="pane-resizer" data-resize="1" role="separator" aria-label="Resize Chapters and Notes" aria-orientation="vertical" tabindex="0"></div>
     <section class="pane" id="notesP">
-      <div class="ph"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>NOTES</h2>
-        <button id="lvB" aria-pressed="false" title="Concise: what to do and why. Detailed: full sentences and what each tool does.">Detailed</button><button id="outB" hidden title="Download this tutorial as edited here, for the Blender player (EXCAMPLE > Library > add file)">Export lesson</button><button class="blue" id="editB">Edit Notes</button><button id="full" aria-label="Expand notes" title="Expand notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
+      <div class="ph"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span id="notesTitle">NOTES</span></h2>
+        <button id="lvB" aria-pressed="false" title="Concise: what to do and why. Detailed: full sentences and what each tool does.">Detailed</button><button id="outB" hidden title="Download this tutorial as edited here, for the Blender player (EXCAMPLE > Library > add file)">Export lesson</button><button class="blue" id="editB" hidden>Edit Notes</button><button id="full" aria-label="Expand notes" title="Expand notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
       <p class="save" id="save" hidden></p>
       <p class="save" id="aiStatus" role="status" hidden></p>
       <div class="tabs" id="tabs" role="tablist"></div>
@@ -722,7 +743,9 @@ function applyAssemblies(m,asm){const runs=[];
 
 /* ----- persistence ----- */
 try{edits=JSON.parse(localStorage.getItem('cadpipe-edits-v1')||'{}')||{}}catch(e){edits={}}
+const authoredWhileLoading=new WeakSet();
 function persist(){
+  if(M)authoredWhileLoading.add(M);
   if(M&&edits[M.id]?.teachingV1)TeachingSuggestions.syncModules(edits[M.id].teachingV1);
   try{localStorage.setItem('cadpipe-edits-v1',JSON.stringify(edits))}catch(e){}
   $('save').hidden=false;
@@ -1136,11 +1159,12 @@ function seek(t,fromUser){time=Math.max(0,Math.min(TOTAL,t));const i=stepAt(time
   showFrame(i,p);if(i!==cur||fromUser)syncSourceTime(i);$('seek').value=Math.round(time/TOTAL*1000);$('clock').textContent=mmss(time)+' / '+mmss(TOTAL);
   if(i!==cur||fromUser){cur=i;$('cap').textContent=text(M.operations[i]).how||'';syncStep(!!fromUser)}}
 function syncStep(fromUser=false){
-  if(recordedStudio(M))graphTeachingTarget=targetStep(cur);
+  if(recordedStudio(M)&&(!editing||fromUser))graphTeachingTarget=targetStep(cur);
   document.querySelectorAll('#trans .tl').forEach(e=>e.classList.toggle('on',+e.dataset.i===cur));
   const on=document.querySelector('#trans .tl.on'),box=$('trans');
   if(on){const top=on.offsetTop-box.offsetTop;if(top<box.scrollTop||top>box.scrollTop+box.clientHeight-40)box.scrollTop=top-40}
   const s=secOf(cur),changed=notesLocation!=='section:'+s;
+  if(editing&&recordedStudio(M)&&!fromUser)return;
   // Explicit navigation always follows the playhead, including from an overview
   // or while editing. Playback is paused when editing starts.
   if((s!==secSel||changed)&&(!editing||fromUser)){
@@ -1191,9 +1215,9 @@ function renderVideo(){const v=M.validation,best=v.runs.find(r=>r.solver===v.sol
   $('trans').querySelectorAll('.tl').forEach(e=>e.onclick=()=>seek(T[+e.dataset.i].start+.01,true));renderParts()}
 
 /* ----- (c) hierarchy: sections top to bottom; a chapter's sections side by side (NoteIt's vertical / horizontal structure) ----- */
-let shut={},hierMode='tree';   // one outline (chapters → sections → steps), seen as a node tree or as layers (user decision 2026-12-23)
-try{hierMode=localStorage.getItem('cadpipe-hier-view')==='layers'?'layers':'tree'}catch(e){}
-function setHierMode(m){hierMode=m;try{localStorage.setItem('cadpipe-hier-view',m)}catch(e){}
+let shut={},hierMode='layers';   // one outline (chapters → sections → steps), seen as a node tree or as layers (user decision 2026-12-23)
+try{hierMode=localStorage.getItem('cadpipe-hier-view')==='tree'?'tree':'layers'}catch(e){}
+function setHierMode(m){if(!M)return;hierMode=m;try{localStorage.setItem('cadpipe-hier-view',m)}catch(e){}
   $('hLay').classList.toggle('on',m==='layers');$('hTree').classList.toggle('on',m==='tree');renderHier();renderNotes()}
 // Layers: the same outline as the Tree, as one kind of row indented by level — chapter → section → step.
 // The open rows hold the selected step; any row opens or closes with its caret. A step that uses another
@@ -1215,10 +1239,18 @@ function renderLayers(){
     if(open)gs.forEach(g=>{const x=secs[g],sid='s'+g,so=isOpen(sid,g===secSel);
       h+=row(1,sid,so,g===secSel&&!so,x.end,`${secLabel(x).replace('Section ','')} ${x.title}`,n(x.end-x.start+1,'step'),`data-first="${g}"`)+(so?stepRows(x):'')})});
   $('tree').innerHTML=h;
-  const go=g=>{if(g==null||g<0)return;secSel=g;seek(T[secs[g].start].start+.01,true);renderHier();renderNotes()};
+  const go=(g,kind='section')=>{
+    const section=secs[g];if(!section)return;
+    secSel=g;seek(T[section.start].start+.01,true);
+    graphTeachingTarget=kind==='chapter'?'chapter:'+section.ch:targetSection(section);
+    renderHier();renderNotes();
+  };
   $('tree').querySelectorAll('.caret').forEach(b=>b.onclick=e=>{e.stopPropagation();closed[b.dataset.t]=b.getAttribute('aria-expanded')==='true';renderHier()});
-  $('tree').querySelectorAll('.lrow[data-first]').forEach(r=>r.onclick=()=>{const t=r.querySelector('.caret')?.dataset.t;if(t)closed[t]=false;go(+r.dataset.first)});
-  $('tree').querySelectorAll('.lrow[data-i]').forEach(r=>r.onclick=()=>{const i=+r.dataset.i;secSel=secOf(i);seek(T[i].start+.01,true);renderHier();renderNotes()});
+  $('tree').querySelectorAll('.lrow[data-first]').forEach(r=>r.onclick=()=>{
+    const t=r.querySelector('.caret')?.dataset.t;if(t)closed[t]=false;
+    go(+r.dataset.first,r.classList.contains('l0')?'chapter':'section');
+  });
+  $('tree').querySelectorAll('.lrow[data-i]').forEach(r=>r.onclick=()=>seek(T[+r.dataset.i].start+.01,true));
   $('tree').querySelectorAll('.luse').forEach(b=>b.onclick=e=>{e.stopPropagation();go(secOf(firstOf[b.dataset.p]))});
   if(M.native)fillNatThumbs($('tree'));
   const on=$('tree').querySelector('.lrow.on');
@@ -1782,8 +1814,12 @@ async function groupNow(k,m){
   const cacheKey=m.id+"|dependencies-v1";let a=asmCache[cacheKey];
   if(!a)try{const r=await fetch('/api/assemble',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:m.title,parts:partsSummary(m)})});
     if(!r.ok){aiStatus('AI grouping is unavailable. Recorded chapter order is shown.');return}a=await r.json();if(!a.assemblies?.length){aiStatus('AI returned no groups. Recorded chapter order is shown.');return}asmCache[cacheKey]=a;try{localStorage.setItem('cadpipe-asm-v1',JSON.stringify(asmCache))}catch(e){}}catch(e){aiStatus('AI grouping is unavailable. Recorded chapter order is shown.');return}
-  if(DATA.models[k]!==m)return;DATA.models[k]=applyAssemblies(m,a);if(M===m){M=DATA.models[k];time=0;cur=0;secSel=0;camPart=null;renderAll()}}
-function pick(k){M=DATA.models[k];markChanges();groupParts(k);M=DATA.models[k];
+  if(DATA.models[k]!==m||authoredWhileLoading.has(m)||M===m&&document.activeElement?.closest('.author-editor :is(input,textarea)'))return;
+  DATA.models[k]=applyAssemblies(m,a);
+  if(M===m){M=DATA.models[k];time=0;cur=0;secSel=0;camPart=null;graphTeachingTarget=null;renderAll()}
+}
+function pick(k){M=DATA.models[k];editing=recordedStudio(M);graphTeachingTarget=null;markChanges();groupParts(k);M=DATA.models[k];
+  $('editB').hidden=false;$('editB').textContent=editing?'Preview':'Edit Notes';
   $('stage').classList.toggle('source-model',!!M.native);const noMesh=!!M.native&&!M.provenance.geometry_available;$('stage').classList.toggle('no-mesh',noMesh);$('noMeshMessage').hidden=!noMesh;img=!noMesh;time=0;cur=0;secSel=0;playing=false;setPlay();fit();renderAll();$('cap').textContent=text(M.operations[0]).how||''}
 
 $('hLay').onclick=()=>setHierMode('layers');$('hTree').onclick=()=>setHierMode('tree');$('hLay').classList.toggle('on',hierMode==='layers');$('hTree').classList.toggle('on',hierMode==='tree');
@@ -1822,8 +1858,14 @@ $('full').onclick=()=>{const f=$('cols').classList.toggle('fullnotes');$('full')
 $('outB').onclick=()=>exportBlenderLesson();
 $('notes').addEventListener('click',e=>{const f=e.target.closest('.strip figure[data-go]');if(f)seek(T[+f.dataset.go].start+.01,true)});
 $('lvB').onclick=()=>{detail=!detail;$('lvB').setAttribute('aria-pressed',String(detail));renderNotes()};
-$('editB').onclick=()=>{editing=!editing;$('editB').textContent=editing?'Done':'Edit Notes';if(editing){playing=false;setPlay();$('save').hidden=false;$('save').textContent='Editing: click any title or step text to change it. The steps and their order stay fixed.'}renderNotes()};
-document.addEventListener('keydown',e=>{if(e.target.closest('[contenteditable=true],input,select'))return;if(e.key===' '){e.preventDefault();$('play').click()}if(e.key==='ArrowRight')$('nextb').click();if(e.key==='ArrowLeft')seek(T[Math.max(cur-1,0)].start+.01,true)});
+$('editB').onclick=()=>{
+  editing=!editing;
+  $('editB').textContent=recordedStudio(M)?(editing?'Preview':'Edit tutorial'):(editing?'Done':'Edit Notes');
+  if(editing){playing=false;setPlay()}
+  renderNotes();
+  if(!editing&&graphTeachingTarget?.startsWith('step:'))revealNoteStep(cur,false);
+};
+document.addEventListener('keydown',e=>{if(e.target.closest('[contenteditable=true],input,select,textarea,button,summary'))return;if(e.key===' '){e.preventDefault();$('play').click()}if(e.key==='ArrowRight')$('nextb').click();if(e.key==='ArrowLeft')seek(T[Math.max(cur-1,0)].start+.01,true)});
 
 let studioStarted=false;
 function loadViewerPackage(d){
@@ -2487,13 +2529,13 @@ async function generateTeachingSuggestions(model){
         if(!Array.isArray(data.sections))throw new Error('Invalid suggestions');
         if(TeachingSuggestions.apply(data,batch,store,baseline)){
           try{localStorage.setItem('cadpipe-edits-v1',JSON.stringify(edits))}catch(e){}
-          if(M===model&&!editing){renderHier();renderNotes()}
+          if(M===model&&(!editing||!$('notes').contains(document.activeElement))){renderHier();renderNotes()}
         }
       }catch(e){
         failed=true;
         if(TeachingSuggestions.recordedFallback(batch,store,baseline)){
           try{localStorage.setItem('cadpipe-edits-v1',JSON.stringify(edits))}catch(e){}
-          if(M===model&&!editing){renderHier();renderNotes()}
+          if(M===model&&(!editing||!$('notes').contains(document.activeElement))){renderHier();renderNotes()}
         }
       }
     }
@@ -2517,8 +2559,10 @@ function teachingLine(n,key,j){
   return '<p class="teaching-note '+(n.level==='high'?'strong':'')+'" data-teaching-key="'+esc(key)+'" data-teaching-index="'+j+'"><b>'+esc(n.label)+'</b> · '+esc(n.body)+'</p>'
 }
 function showTeaching(n,key){
-  if(editing||n.authored)return true;
-  if(n.level==='hidden'||n.origin==='recording'||n.module==='operations')return false;
+  if(editing)return true;
+  if(n.level==='hidden')return false;
+  if(n.authored)return true;
+  if(n.origin==='recording'||n.module==='operations')return false;
   if(!detail&&(n.module==='checkRecovery'||n.kind==='check'))return false;
   return true
 }
@@ -2858,22 +2902,99 @@ function focusTeachingNote(key,index){
   const el=[...$('notes').querySelectorAll('[data-teaching-key]')].find(e=>e.dataset.teachingKey===key&&+e.dataset.teachingIndex===index);
   if(el){const box=$('notes');box.scrollTop+=el.getBoundingClientRect().top-box.getBoundingClientRect().top-12}
 }
-const originalRenderTeachingNotes=renderNotes;
-renderNotes=function(){
-  originalRenderTeachingNotes();
-  if(!recordedStudio(M)||!editing)return;
-  const target=graphTeachingTarget||targetSection(sections()[secSel]);
-  $('notes').querySelectorAll('[data-teaching-key]').forEach(preview=>{
-    if(preview.dataset.teachingKey!==target)return;
-    const items=teachingItems(target),j=+preview.dataset.teachingIndex,n=items[j];if(!n)return;
-    const row=document.createElement('div');row.className='graph-note-control inline-teaching-editor';
-    row.dataset.teachingKey=target;row.dataset.teachingIndex=j;
-    row.innerHTML='<b>'+esc(n.label)+'</b><select aria-label="Emphasis"><option value="high">Emphasize</option><option value="normal">Normal</option><option value="hidden">Hide</option></select><button aria-label="Remove note">×</button><textarea aria-label="Teaching text" rows="2"></textarea>';
-    const sel=row.querySelector('select');sel.value=n.level;sel.onchange=()=>{n.level=sel.value;persist();renderHier();renderNotes()};
-    const input=row.querySelector('textarea');input.value=n.body;input.onchange=()=>{if(input.value.trim()){n.body=input.value.trim();n.authored=true;persist()}else input.value=n.body};
-    row.querySelector('button').onclick=()=>{items.splice(j,1);persist();renderHier();renderNotes()};
-    preview.replaceWith(row);
+// Authoring and learner preview share the same draft and operation selection.
+function renderAuthorInspector(){
+  const box=$('notes'),outline=sections(),section=outline[secSel];
+  if(!section)return;
+  const requested=graphTeachingTarget||targetSection(section);
+  const invalidStep=requested.startsWith('step:')&&!M.operations[Number(requested.slice(5))];
+  const invalidChapter=requested.startsWith('chapter:')&&!chapters()[Number(requested.slice(8))];
+  const key=invalidStep||invalidChapter?targetSection(section):requested;
+  const index=Number(key.split(':')[1]);
+  const isStep=key.startsWith('step:'),isChapter=key.startsWith('chapter:');
+  const scope=isStep?outline[secOf(index)]:outline.find(item=>targetSection(item)===key)||section;
+  const chapter=chapters()[isChapter?index:scope.ch];
+  const operation=isStep?M.operations[index]:null;
+  const current=isStep?text(operation):null;
+  const label=isStep?'Step '+stepLabel(scope,index):isChapter?'Chapter '+(index+1):secLabel(scope);
+  const state=st(),unit=state.units.find(item=>item.start===scope.ustart);
+  const chapterDraft=isChapter?state.chapters.find(item=>item.start===chapter.start):null;
+  const title=current?.title||(isChapter?chapter.title:scope.title);
+  const thumbnail=isStep?stepCardThumb(index):isChapter?chapterThumb(index,192,144):'';
+  const fields=isStep?`<label>Instruction<textarea rows="3" data-author-field="do">${esc(taskDo(operation,current)||current.how||'')}</textarea></label>`+
+    `<details><summary>Detailed instruction</summary><label>Detailed instruction<textarea rows="4" data-author-field="how">${esc(current.how||'')}</textarea></label></details>`:isChapter?
+    `<label>Chapter purpose <span>(optional)</span><textarea rows="2" maxlength="140" data-author-field="why">${esc(chapterDraft?.why||'')}</textarea></label>`:'';
+  const own=teachingItems(key).map((note,j)=>({note,key,j}));
+  const inherited=isStep?teachingItems(targetSection(scope)).flatMap((note,j)=>
+    TeachingSuggestions.placement(note,scope.start,scope.end)===index?[{note,key:targetSection(scope),j}]:[]):[];
+  const notes=[...own,...inherited];
+  const options=noteTemplates.filter(item=>isStep?!item.module:isChapter?item.kind==='reason'||item.kind==='warning':!!item.module||item.kind==='tip'||item.kind==='warning');
+  const noteInputs=notes.map(({note,key:noteKey,j},i)=>`<div class="author-tip" data-teaching-key="${esc(noteKey)}" data-teaching-index="${j}" data-tip="${i}">
+    <div><label for="author-tip-${i}">${esc(note.label)}</label><select aria-label="${esc(note.label)} visibility"><option value="normal">Show</option><option value="high">Emphasize</option><option value="hidden">Hide</option></select><button type="button" data-remove aria-label="Remove ${esc(note.label)}">Remove</button></div>
+    <textarea id="author-tip-${i}" rows="2">${esc(note.body)}</textarea></div>`).join('');
+  const previous=box.querySelector('.author-editor')?.dataset.target;
+  const scroll=box.scrollTop;
+  notesLocation='author:'+key;
+  $('tabs').hidden=true;
+  $('outB').hidden=!(M.blender_lesson||M.content.assemblies);
+  box.innerHTML=`<div class="author-editor" data-target="${esc(key)}">
+    <div class="author-selection"><h3>${esc(label)}</h3>${thumbnail?`<img src="${thumbnail}" alt="Recorded geometry">`:''}</div>
+    <label>Title<input data-author-field="title" maxlength="40" value="${esc(title)}"></label>${fields}
+    <div class="author-tips"><h4>Teaching notes</h4>${noteInputs}
+    <details><summary>Add teaching note</summary><form>
+      <label>Type<select name="kind">${options.map((item,i)=>`<option value="${i}">${esc(item.label)}</option>`).join('')}</select></label>
+      <label>Note<textarea name="body" rows="2" required></textarea></label>
+      <button type="submit" class="blue">Add note</button>
+    </form></details></div></div>`;
+  box.scrollTop=previous===key?scroll:0;
+  box.querySelectorAll('[data-author-field]').forEach(control=>{
+    control.onchange=()=>{
+      const field=control.dataset.authorField,value=control.value.trim();
+      if(field==='title'&&!value){control.value=title;return}
+      if(operation){
+        const entry=state.steps[operation.id]||(state.steps[operation.id]={});
+        if(value)entry[field]=value;
+        else delete entry[field];
+        if(!Object.keys(entry).length)delete state.steps[operation.id];
+        if(field==='how')$('cap').textContent=text(operation).how||'';
+      }else if(chapterDraft)chapterDraft[field]=value;
+      else if(unit)unit.title=value;
+      persist();
+      if(field==='title'){
+        renderHier();
+      }
+    };
   });
+  box.querySelectorAll('[data-tip]').forEach(row=>{
+    const {note,key:noteKey,j}=notes[Number(row.dataset.tip)];
+    const level=row.querySelector('select');
+    level.value=note.level||'normal';
+    level.onchange=()=>{note.level=level.value;persist();renderHier()};
+    const body=row.querySelector('textarea');
+    body.onchange=()=>{
+      if(!body.value.trim()){body.value=note.body;return}
+      note.body=body.value.trim();note.authored=true;persist();
+    };
+    row.querySelector('[data-remove]').onclick=()=>{
+      teachingItems(noteKey).splice(j,1);persist();renderHier();renderNotes();
+    };
+  });
+  const form=box.querySelector('.author-tips form');
+  form.onsubmit=event=>{
+    event.preventDefault();
+    const data=new FormData(form),body=String(data.get('body')||'').trim();
+    if(body)teachingAdd(key,{...options[Number(data.get('kind'))],body,authored:true});
+  };
+}
+const renderLearnerNotes=renderNotes;
+renderNotes=function(){
+  const authoring=recordedStudio(M)&&editing;
+  $('lvB').hidden=authoring;
+  $('notesTitle').textContent=authoring?'EDIT TUTORIAL':'NOTES';
+  if(!authoring){renderLearnerNotes();return}
+  clearInterval(gifTimer);
+  if(M.content.assemblies)wordSections(secSel);
+  renderAuthorInspector();
 };
 
 // Selection and grouping operate directly on the existing Tree SVG.
