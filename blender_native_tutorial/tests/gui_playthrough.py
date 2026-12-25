@@ -19,6 +19,7 @@ T0 = time.monotonic()
 state = {'phase': 'boot', 'seen': set(), 'next': 0, 'tips': 0, 'tip_t': None, 'errors': []}
 NAME = 'bl_ext.user_default.excam_puree.native_tutorial'
 LOST = os.environ.get('EXCAM_TEST_LOST') == '1'
+FROM, TO = (int(os.environ.get('EXCAM_TEST_' + k, '0')) for k in ('FROM', 'TO'))    # play only these steps (TO not included), so a long lesson can run in sections side by side
 ENTRY = os.environ.get('EXCAM_TEST_ENTRY', 'demo-phone-stand')   # any ready Library entry
 TIPS_REQUIRED = 2 if ENTRY == 'demo-phone-stand' else 0
 
@@ -446,6 +447,22 @@ def build_object_step(nt, step):
     bpy.context.view_layer.update()
 
 
+def catch_up(nt, steps, project):
+    """The scene of a learner who made these steps, exactly."""
+    global ROUGH
+    rough, ROUGH = ROUGH, 1.
+    for o in list(bpy.context.scene.objects):bpy.data.objects.remove(o)
+    bpy.context.view_layer.update()
+    for i, s in enumerate(steps):
+        if s.get('mode') in WHOLE_PART:build_object_step(nt, s);continue
+        if i + 1 < len(steps) and steps[i + 1].get('object') == s.get('object') and steps[i + 1].get('mode') not in WHOLE_PART:continue
+        k = i
+        while steps[k].get('mode') not in WHOLE_PART:k -= 1
+        obj = find_part(nt, next(p for p in steps[k]['placements'] if p['id'] == s['object']))
+        activate(obj);learner_mesh_from_frame(obj, s['frames'][-1], project);object_mode();bpy.context.view_layer.update()
+    ROUGH = rough;log('caught up', len(steps), 'steps,', len(bpy.context.scene.objects), 'parts')
+
+
 def step():
     try:
         nt = importlib.import_module(NAME);S = nt.S
@@ -463,6 +480,13 @@ def step():
             bpy.context.window_manager.excadmple_speed = 3.
             state['phase'] = 'play';return 1.
         if S.get('error'):return finish(False, 'player error: '+str(S['error']))
+        if FROM and not state.get('caught_up'):
+            if not S.get('lesson'):return .3
+            state['caught_up'] = state['started'] = True;S['turn'] = None
+            with bpy.context.temp_override(window=win, area=area, region=region):catch_up(nt, S['lesson']['steps'][:FROM], S['lesson'].get('project'))
+            nt._hud_action(bpy.context, area, region, 'GOTO', FROM);return .5
+        if TO and S.get('lesson') and not S.get('overview_active') and nt.engine.position(S['lesson'], S['elapsed'])['index'] >= TO:
+            return finish(True, 'steps %d to %d, %d turns' % (FROM, TO - 1, state.get('you', 0)))
         p = nt.engine.position(S['lesson'], S['elapsed']) if S.get('lesson') else None
         key = ('overview',) if S.get('overview_active') or not p else (p['index'], p['stage'])
         if S.get('overview_active') and S.get('lesson') and not state.get('ov_logged'):state['ov_logged'] = True;log('overview text:', nt.engine.overview_text(S['lesson']))

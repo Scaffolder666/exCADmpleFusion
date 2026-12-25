@@ -59,6 +59,12 @@ class SceneUnitsTests(unittest.TestCase):
     def test_no_scale_never_writes(self):
         self.assertEqual(U.plan(self.LEARNER, None, None), (None, None))
 
+    def test_undo_past_the_start_brings_mm_back(self):
+        want = U.target(1.)
+        _, saved = U.plan(self.LEARNER, want, None)
+        self.assertEqual(U.plan(self.LEARNER, want, saved, undone=True), (want, saved))
+        self.assertEqual(U.plan(self.LEARNER, want, saved), (None, saved))       # the learner chose their own units
+
 
 if __name__ == '__main__':
     unittest.main()

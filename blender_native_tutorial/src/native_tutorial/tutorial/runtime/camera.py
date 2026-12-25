@@ -96,6 +96,19 @@ def focus_target(model_points,selected_points,kind,offset=(0,0,0)):
     return _add(center,tuple(offset)),max(.5,distance)
 
 
+def work_target(steps,index,model_radius):
+    """(centre, radius, view distance) around what one step changes: the part as it is and as it will be."""
+    frames=steps[index]['frames'];found=sphere(frames[0]['vertices']+frames[-1]['vertices'])
+    if found is None:return None
+    centre,radius=found
+    return centre,radius,max(4.2*radius,.85*model_radius)
+
+
+def fits(centre,radius,at,distance):
+    """Whether a view at this place and distance shows the work whole and large enough beside the panel."""
+    return _len(_sub(centre,at))+radius<.26*distance and radius>=.022*distance
+
+
 def looks_elsewhere(angle,offset,distance,goal_distance):
     """Has the view left the teacher's framing? `angle` in radians between the two directions,
     `offset` between the two centres. Small nudges and a little zoom do not count."""

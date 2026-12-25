@@ -36,6 +36,15 @@ class FollowingTests(unittest.TestCase):
         self.assertIn('That changed the base, not only the mount holes.', found['text'])
         self.assertIn('2 other parts', following.part('lid', ['a', 'b'])['text'])
 
+    def test_another_handle_than_the_one_asked_for(self):
+        way = following.other_way
+        self.assertTrue(way(0, (0, 0, 0), (0, 4, 0), (-10, 0, 0), (1, 1, 1)))        # Y pulled, X asked for
+        self.assertFalse(way(0, (0, 0, 0), (-9, 0, 0), (-10, 5, 0), (1, 1, 1)))
+        self.assertFalse(way(0, (0, 0, 0), (0, 5, 0), (-10, 5, 0), (1, 1, 1)))       # a later pull done first
+        self.assertFalse(way(0, (0, 0, 0), (-9, 2, 0), (-10, 5, 0), (1, 1, 1)))      # both at once
+        self.assertEqual(following.handle('turned', 'Rotate tool  ▸  turn the red ring, holding Ctrl')['text'],
+                         'That turned it another way. Press Ctrl+Z, then turn the red ring, holding Ctrl.')
+
     def test_mode(self):
         self.assertEqual(following.mode('Edit Mode')['title'], 'First go back to Edit Mode')
 

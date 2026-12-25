@@ -641,7 +641,18 @@ class TeacherCueTests(unittest.TestCase):
              'engine':type('E',(),{'design_decisions':staticmethod(lambda l:l['decisions']),'decision_index':staticmethod(lambda l,i:0)})}
         exec(fn['_task_name'],env)
         self.assertEqual([env['_task_name'](i) for i in (0,1)],['Model the base plate','Bevel'])
+        steps[0]['part']='Plate';steps[1]['part']='Screw';lesson['decisions'][0]['sections'][0]['step_ids']=['a','b']
+        self.assertEqual(env['_task_name'](0),'Scale the Base')        # a section of several parts: the step's own name
         self.assertIn("_task_name(p['index']) if stage=='OPERATE'",fn['_draw_teacher_gesture'])
+    def test_the_caption_never_covers_the_handle_to_take(self):
+        src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
+        fn={n.name:ast.get_source_segment(src,n) for n in ast.parse(src).body if isinstance(n,ast.FunctionDef)}
+        env={};exec(fn['_clear_of']+'\n\n\n'+fn['_beside'],env);card=(200,40,600,180)
+        for box in ((300,300,80,60),(480,260,90,120),(20,230,60,60)):
+            lx,ly=env['_beside'](box,260,60,620,860,card,1.)
+            for other in (box,card):
+                self.assertTrue(lx+260<=other[0] or lx>=other[0]+other[2] or ly+60<=other[1] or ly>=other[1]+other[3])
+        self.assertIsNone(env['_beside']((0,0,620,860),260,60,620,860,card,1.))
     def test_whole_line_stays_on_the_learners_turn(self):
         src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
         self.assertIn("get('phase')!='you':label=_cue(",src)

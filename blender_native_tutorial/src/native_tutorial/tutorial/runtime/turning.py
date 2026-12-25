@@ -27,6 +27,21 @@ def _directions(n=64):
 DIRECTIONS = _directions()
 
 
+def ring_spot(axis, towards, angle):
+    """Where to take a turning ring: a direction from the part's middle, on the side the learner sees, and
+    half way between the places where the other two rings cross it (there Blender may take another ring).
+    None when the turn is not about X, Y or Z. towards: the direction to the eye."""
+    axis, towards = np.asarray(axis, dtype=float), np.asarray(towards, dtype=float)
+    main = int(np.argmax(np.abs(axis)))
+    if abs(axis[main]) < .999:
+        return None
+    a, b = np.eye(3)[(main + 1) % 3], np.eye(3)[(main + 2) % 3]
+    n = axis / np.linalg.norm(axis)
+    spots = [(i * a + j * b) / 2 ** .5 for i in (-1, 1) for j in (-1, 1)]
+    after = lambda s: s * math.cos(angle) + np.cross(n, s) * math.sin(angle)
+    return max(spots, key=lambda s: 2 * float(s @ towards) + float(after(s) @ towards))
+
+
 def middle(points):
     return (points.min(0) + points.max(0)) / 2
 

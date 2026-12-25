@@ -69,6 +69,16 @@ def _cutters(steps):
 
 
 def scene(steps, first, last, allowed=None):
+    """_scene(), without the other parts when this one would be a dot next to them."""
+    out = _scene(steps, first, last, allowed)
+    mine = np.concatenate([m[0] for m in (out['before'], out['after']) if m is not None])
+    around = [m[0] for m in out['context']]
+    if around and np.ptp(mine, axis=0).max() < SMALL * float(np.ptp(np.concatenate(around + [mine]), axis=0).max()):
+        out['context'] = []
+    return out
+
+
+def _scene(steps, first, last, allowed):
     """What to draw for steps first..last: {'context', 'before', 'after', 'moved', 'arrows'}.
 
     `before`/`after` are (vertices, faces, triangles); `new` flags the triangles of
@@ -88,7 +98,8 @@ def scene(steps, first, last, allowed=None):
         out['new'] = np.ones(len(after[2]), dtype=bool)
         return out
     same = before[0].shape == after[0].shape and np.allclose(before[0], after[0], atol=1e-6)
-    if same:                        # only a setting changed: the whole part is what the step is about
+    adds = steps[last].get('operator') == 'object.modifier_add' and (steps[last].get('args') or {}).get('type') not in ('ARRAY', 'MIRROR')
+    if same or adds:                # only a setting, or the part gets a modifier: the step is about the whole part
         out['new'] = np.ones(len(after[2]), dtype=bool)
         return out
     unit = max(float(np.ptp(after[0], axis=0).max()), 1e-9)
@@ -122,9 +133,6 @@ def scene(steps, first, last, allowed=None):
             if 'shown' not in frame:
                 new = np.array([any(set(map(int, t)) <= f for f in chosen) for t in after[2]], dtype=bool)
         out['new'] = new
-        around = [m[0] for m in out['context']]
-        if around and unit < SMALL * float(np.ptp(np.concatenate(around), axis=0).max()):
-            out['context'] = []             # a change on a small part would be lost next to the others
         out['eye'] = _eye(after, new)
     return out
 
@@ -242,8 +250,8 @@ def render(steps, first, last, width, height, allowed=None):
             for mesh in data['context']:
                 faces(mesh, CONTEXT)
                 edges(mesh, (*EDGE[:3], .45))
+            gpu.state.active_framebuffer_get().clear(depth=1.)     # the part shows even inside another one
             if data['moved']:
-                gpu.state.active_framebuffer_get().clear(depth=1.)     # the part shows even inside another one
                 faces(data['before'], GREY)
                 edges(data['before'], EDGE)
                 gpu.state.blend_set('ALPHA')

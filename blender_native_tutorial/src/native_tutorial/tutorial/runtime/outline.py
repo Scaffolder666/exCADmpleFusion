@@ -7,10 +7,16 @@ from . import clips
 WORDS={'object.transform_apply':None,'object.modifier_apply':'Apply','object.modifier_add':'Modifier','object.modifier_set':'Modifier'}
 
 
+SHORT={'cyl':'cylinder','ctr':'centre','cbore':'counterbore','cntr':'centre','cntrbore':'counterbore'}      # a modeler's short names
+ORDER=('','','second','third','fourth','fifth','sixth','seventh','eighth','ninth')
+
+
 def plain(name):
-    """'MountHoles.001' -> 'Mount holes', 'CylHole2' -> 'Cyl hole 2'."""
+    """'MountHoles.001' -> 'Mount holes', 'CylHole2' -> 'Second cylinder hole'."""
     text=re.sub(r'\.\d{3}$','',str(name or '')).replace('_',' ')
     text=re.sub(r'(?<=[a-z])(?=[A-Z0-9])|(?<=[A-Z])(?=[A-Z][a-z])',' ',text).split()
+    text=[SHORT.get(w.lower(),w) for w in text]
+    if len(text)>1 and len(text[-1])==1 and text[-1] in '23456789' and text[-2].isalpha() and len(text[-2])>2:text=[ORDER[int(text[-1])]]+text[:-1]
     return ' '.join(w[0].upper()+w[1:] if i==0 else w if w.isupper() and len(w)>1 else w.lower() for i,w in enumerate(text))[:60]
 
 

@@ -36,5 +36,28 @@ def part(name, moved=(), ready=False):
     return None if ready else {'key': 'part', 'title': f'First click the {name}', 'text': f'This step is about the {name}, so click it in the picture. It gets an orange outline.'}
 
 
+def other_way(axis, before, now, goal, tol):
+    """Whether another coloured handle was used than the one for `axis` (0, 1, 2): the part got further from
+    its goal along another axis, and no nearer along this one. Middles or sizes, as three numbers."""
+    off = [(abs(b - g), abs(n - g)) for b, n, g in zip(before, now, goal)]
+    return off[axis][1] > .75 * off[axis][0] and any(n > b + t for i, ((b, n), t) in enumerate(zip(off, tol)) if i != axis)
+
+
+def handle(did, hand):
+    """did: 'moved', 'turned' or 'resized'; hand: what the step asks for ('Drag the red arrow')."""
+    hand = hand.split('▸')[-1].strip().replace(' • ', ', ')
+    return {'key': 'undo', 'title': 'Go back a little', 'text': f'That {did} it another way. Press Ctrl+Z, then {hand[:1].lower()}{hand[1:]}.'}
+
+
+def missing():
+    return {'key': 'missing', 'title': 'Some parts are missing', 'text': 'This step needs parts that are not in your scene yet. Click an earlier card in the list to make them first.'}
+
+
+def welcome_back(name):
+    """The tutorial is opened again, but the parts made last time are not in the scene."""
+    return (f'Last time you got to the {name}. To go on from there, open your own file first: File, then Open Recent. '
+            'Then open this tutorial again. No file? Start again from the start.')
+
+
 def mode(name):
     return {'key': 'mode', 'title': f'First go back to {name}', 'text': f'Choose {name} in the menu at the top left. This step only works there.'}

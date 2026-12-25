@@ -123,6 +123,11 @@ def _shifted_centre(goal,area,view):
 
 
 class Teacher:
+    # Undo gives every scene a new Python object: the tutorial's scene is known by its number.
+    @property
+    def scene(self):return next((s for s in bpy.data.scenes if s.session_uid==self.scene_uid),None)
+    @scene.setter
+    def scene(self,scene):self.scene_uid=scene.session_uid if scene else None
     def __init__(self):
         self.scene=None;self.original=None;self.object=None;self.world=False
         self.step=None
@@ -151,9 +156,9 @@ class Teacher:
         target=self.target(window_id,area_id)
         if not target:raise RuntimeError('Tutorial viewport is no longer available.')
         win,area,region=target
-        if self.scene is not None and win.scene!=self.scene:
+        if self.scene_uid is not None and win.scene.session_uid!=self.scene_uid:
             raise RuntimeError('Return to the scene containing the tutorial.')
-        if self.scene is None:
+        if self.scene_uid is None:
             self.scene=win.scene;self.window_id=window_id;self.area_id=area_id
             self.offset=Vector((0,0,0))
             self.frame=None;self.did_frame=False;self.gesture_key=None;self.gesture_since=0.;self.gesture_frozen=None
@@ -244,6 +249,12 @@ class Teacher:
         self.focus_from=(view.view_location.copy(),float(view.view_distance),view.view_rotation.copy())
         self.focus_to=(_shifted_centre(goal,area,view),goal[1],goal[2].copy())
         self.focus_time=time.monotonic();self.focus_area=area.as_pointer();self.focus_last=None
+
+    def looking_at(self,area):
+        """(centre, distance) of the learner's view, as if no panel took a part of it. Only reads the view."""
+        view=area.spaces.active.region_3d;at=view.view_location
+        moved=_shifted_centre((at,float(view.view_distance),view.view_rotation),area,view)-at
+        return tuple(at-moved),float(view.view_distance)
 
     def view_away(self,area):
         """The learner looks from somewhere else than the teacher's framing. Only reads the view."""

@@ -17,6 +17,17 @@ class CameraTests(unittest.TestCase):
     def test_selection_normal_is_top(self):
         n=cam['selection_normal'](CUBE)
         self.assertAlmostEqual(abs(n[2]),1.)
+    def test_view_goes_to_work_that_is_too_small_or_out_of_sight(self):
+        box=lambda at,r:{'vertices':[(at+x,y,z) for x in (-r,r) for y in (-r,r) for z in (-r,r)]}
+        steps=[{'frames':[box(0,1),box(40,1)]},{'frames':[box(0,1),box(0,2)]}]
+        centre,radius,distance=cam['work_target'](steps,0,60)
+        self.assertAlmostEqual(centre[0],20);self.assertTrue(cam['fits'](centre,radius,centre,distance))
+        centre,radius,distance=cam['work_target'](steps,1,60)
+        self.assertEqual(distance,51)                                   # never so close that the rest is lost
+        self.assertFalse(cam['fits'](centre,radius,(0,0,0),260))        # a speck in the whole engine
+        self.assertFalse(cam['fits'](centre,radius,(90,0,0),100))       # off to the side
+        self.assertTrue(cam['fits'](centre,radius,(3,0,0),60))          # seen well: the view stays
+
     def test_focus_targets(self):
         c,d=cam['focus_target'](CUBE['vertices'],cam['selection_points'](CUBE),'chapter',(5,0,0))
         self.assertAlmostEqual(c[0],5.);self.assertGreater(d,2.)

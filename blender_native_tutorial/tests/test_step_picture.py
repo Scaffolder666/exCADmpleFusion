@@ -56,6 +56,15 @@ class StepPictureTests(unittest.TestCase):
         (a, b), = picture.scene(steps, 1, 1)['arrows']
         self.assertEqual((list(a), list(b)), ([0, 0, 0], [9, 0, 0]))
 
+    def test_new_small_part_is_shown_alone_and_a_modifier_marks_its_whole_part(self):
+        steps = [step('a', 'base', 'object.primitive_add', box((0, 0, 0), (90, 90, 9))),
+                 step('b', 'pin', 'object.primitive_add', box((0, 0, 0), (2, 2, 2))),
+                 step('c', 'pin', 'object.transform', box((40, 0, 0), (2, 2, 2))),
+                 step('d', 'base', 'object.modifier_add', box((0, 0, 0), (90, 90, 9.1)), type='BEVEL')]
+        self.assertEqual(picture.scene(steps, 1, 1)['context'], [])         # else a dot under the base
+        self.assertEqual(len(picture.scene(steps, 2, 2)['context']), 1)     # where it goes needs the base
+        self.assertTrue(picture.scene(steps, 3, 3)['new'].all())
+
     def test_place_shows_the_part_in_the_finished_model(self):
         steps = [step('a', 'pin', 'object.primitive_add', box((0, 0, 0), (1, 1, 1))), step('b', 'base', 'object.primitive_add', box((0, 0, 0), (9, 9, 1))),
                  step('c', 'base', 'object.modifier_set', box((0, 0, 0), (9, 9, 2)), settings={'object': {'part': 'pin'}}), step('d', 'lid', 'object.primitive_add', box((0, 0, 9), (9, 9, 1)))]
@@ -166,6 +175,14 @@ class TurnTests(unittest.TestCase):
 
 
 class InSightTests(unittest.TestCase):
+    def test_a_ring_is_taken_where_no_other_ring_crosses_it(self):
+        eye = np.array([.5, -.7, .5]) / np.linalg.norm([.5, -.7, .5])
+        spot = turning.ring_spot((1, 0, 0), eye, 1.2)
+        self.assertAlmostEqual(float(spot[0]), 0)
+        self.assertAlmostEqual(abs(float(spot[1])), abs(float(spot[2])))        # half way between the green and the blue ring
+        self.assertGreater(float(spot @ eye), 0)                                # on the side that is seen
+        self.assertIsNone(turning.ring_spot((.6, .8, 0), eye, 1.2))
+
     def test_only_a_face_turned_away_is_out_of_sight(self):
         block = box((0, 0, 0), (2, 2, 2))
         eye = (4, -8, 6)

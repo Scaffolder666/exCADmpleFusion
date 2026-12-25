@@ -37,8 +37,8 @@ def built():
 
 class OutlineTests(unittest.TestCase):
     def test_names_are_words(self):
-        self.assertEqual([outline.plain(n) for n in ('MountHoles.001', 'HeadSpigot2', 'back_plate', 'Base', 'VTECCover')],
-                         ['Mount holes', 'Head spigot 2', 'Back plate', 'Base', 'VTEC cover'])
+        self.assertEqual([outline.plain(n) for n in ('MountHoles.001', 'HeadSpigot2', 'back_plate', 'Base', 'VTECCover', 'CylHead2', 'Part 12', 'M3')],
+                         ['Mount holes', 'Second head spigot', 'Back plate', 'Base', 'VTEC cover', 'Second cylinder head', 'Part 12', 'M3'])
 
     def test_chapter_section_part_tools(self):
         b = built()
