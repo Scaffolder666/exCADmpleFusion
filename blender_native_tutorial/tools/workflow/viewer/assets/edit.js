@@ -2,26 +2,31 @@
    outline whose open section shows its parts as cards. A card says what to do, which tools it takes and in which mode;
    the author marks what the learner should notice. The first round of marks comes from the AI. ----- */
 const recorded=()=>!!M?.provenance?.history_limit;
-const TOOL_ICON={Cylinder:'<ellipse cx="12" cy="6" rx="6.5" ry="2.8"/><path d="M5.5 6v12c0 1.5 2.9 2.8 6.5 2.8s6.5-1.3 6.5-2.8V6"/>',Cube:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.500l8 4.5 8-4.500M12 12v9"/>',
-  Cone:'<path d="M12 3L5 18M12 3l7 15"/><ellipse cx="12" cy="18" rx="7" ry="2.8"/>',Sphere:'<circle cx="12" cy="12" r="8.5"/><ellipse cx="12" cy="12" rx="8.5" ry="3"/>',Circle:'<circle cx="12" cy="12" r="8"/>',Plane:'<path d="M7 7h14l-4 10H3z"/>',Torus:'<ellipse cx="12" cy="12" rx="9" ry="6"/><ellipse cx="12" cy="11.5" rx="3.5" ry="1.8"/>',
-  Scale:'<rect x="4" y="12" width="8" height="8"/><path d="M11 13l8-8M13 5h6v6"/>',Rotate:'<path d="M19 12a7 7 0 1 1-2.5-5.400M17 2.500v4.600h-4.6"/>',
-  Move:'<path d="M12 3v18M3 12h18M9.5 5.500L12 3l2.5 2.500M9.5 18.500L12 21l2.5-2.500M5.5 9.500L3 12l2.5 2.500M18.5 9.500L21 12l-2.5 2.5"/>',
-  Inset:'<rect x="3.5" y="3.5" width="17" height="17"/><rect x="8" y="8" width="8" height="8"/>',Extrude:'<path d="M4 20h16v-6H4zM12 14V3M8.5 6.500L12 3l3.5 3.5"/>',
-  Boolean:'<path d="M14.5 9.500V4H4v10.500h5.5"/><rect x="9.5" y="9.5" width="10.5" height="10.5" stroke-dasharray="2.5 2"/>',Bevel:'<path d="M4 20V11l7-7h9v16z"/>',
-  Mirror:'<path d="M12 3v18" stroke-dasharray="2.5 2"/><path d="M9 7v10H3zM15 7v10h6z"/>',Array:'<rect x="3" y="9" width="5" height="6"/><rect x="9.5" y="9" width="5" height="6"/><rect x="16" y="9" width="5" height="6"/>',
-  Duplicate:'<rect x="4" y="4" width="11" height="11"/><path d="M9 18v2h11V9h-2"/>',Join:'<circle cx="9" cy="12" r="5.5"/><circle cx="15" cy="12" r="5.5"/>',Delete:'<path d="M6 6l12 12M18 6L6 18"/>',
-  'Loop Cut':'<rect x="4" y="5" width="16" height="14"/><path d="M12 5v14"/>',view:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
-  mode:'<path d="M6 6h12v12H6z"/><g fill="currentColor"><circle cx="6" cy="6" r="2"/><circle cx="18" cy="6" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/></g>'};
-const toolIcon=(k,z=20)=>`<svg viewBox="0 0 24 24" width="${z}" height="${z}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${TOOL_ICON[k]||'<circle cx="12" cy="12" r="5.5"/>'}</svg>`;
+// Blender's own icon on the dark ground it has there. Where Blender has none, the key stands in for it, or the name.
+const iconName=t=>t.modifier?(BLENDER_ICONS[t.name+'*']?t.name+'*':'Modifier*'):t.name;
+function toolIcon(k,z=20,key=''){const c=BLENDER_ICONS[k];
+  return c?`<svg class="bi" viewBox="${c.box}" width="${z}" height="${z}" aria-hidden="true">${c.svg}</svg>`:`<span class="bi nk" style="min-width:${z}px;height:${z}px;font-size:${Math.round(z*.55)}px">${esc(key)}</span>`}
+const clipIcon=(kind,o,z)=>{const t=Emphasis.tool(o);return kind==='tool'?toolIcon(iconName(t),z,t.key||t.name):toolIcon(kind==='mode'?Emphasis.mode(o):'view',z)};
 const keyCaps=k=>k.split(' ').map(x=>`<kbd>${x}</kbd>`).join(' ');
-let preview=false,exactOpen=false,cueWish=null,cueShown='',rowMenu=null;
+let preview=false,exactOpen=false,cueShown='',rowMenu=null;
 
 /* What is emphasized in step i: {tool, view, mode}. The author's choice, over the AI's, over the plain rule. */
 function firstRound(){return M._firstRound instanceof Map?M._firstRound:(M._firstRound=Emphasis.firstRound(M.operations))}
 function aiRound(o){const a=wordOf(o)?.emphasize;return Array.isArray(a)?Object.fromEntries(a.map(k=>[k,true])):null}
+// What the teacher says in a clip: the author's words, over the AI's, over a fixed sentence.
+function clipSay(i,kind){const o=M.operations[i],ai=wordOf(o)?.say?.[kind];return emphasisOf(i)[kind]?.say??(ai?plain(ai):Emphasis.clipText(kind,o))}
 function emphasisOf(i){const o=M.operations[i];return Emphasis.merge(aiRound(o)||firstRound().get(i),st().steps[o.id])}
 function setEmphasis(i,kind,value){const id=M.operations[i].id,x=st().steps[id]||(st().steps[id]={});(x.emphasis||(x.emphasis={}))[kind]=value;persist()}
-function emphasisExport(){const out={};M.operations.forEach((o,i)=>{const key=stepKey(o),e=emphasisOf(i);if(key&&Object.keys(e).length)out[key]={...out[key],...e}});return out}
+// An emphasis is a clip of its own, put in before the step: first the mode, then the view, then the tool.
+const CLIP_ORDER=['mode','view','tool'],CLIP_NAME={mode:'Mode',view:'View',tool:'Tool'};
+function clipsOf(i){const e=emphasisOf(i);return CLIP_ORDER.filter(k=>e[k]).map(k=>{const say=clipSay(i,k);return {kind:k,say,sec:e[k].sec??Emphasis.clipSeconds(say)}})}
+function setClip(i,kind,v){setEmphasis(i,kind,{...(emphasisOf(i)[kind]||{}),...v});retime(i,kind)}
+function retime(i,kind){buildTimeline();const c=kind&&T[i].clips.find(c=>c.kind===kind);playing=false;stopAt=null;setPlay();seek((c?c.start:T[i].start)+.01);renderEdit();renderHier()}
+function playClip(i,kind){const c=T[i].clips.find(c=>c.kind===kind);if(!c)return;endIntro();seek(c.start+.01,true);camStep=-1;playing=true;stopAt=c.end-.02;setPlay()}
+function emphasisExport(){const out={};M.operations.forEach((o,i)=>{const key=stepKey(o),e=emphasisOf(i),clips=clipsOf(i);if(key&&clips.length)out[key]={...out[key],...Object.fromEntries(clips.map(c=>[c.kind,{...(e[c.kind]===true?{}:e[c.kind]),say:c.say,sec:c.sec}]))}});return out}
+// New wording can bring clips, so later steps start later. The playhead stays on the same moment of the same step.
+function retimeAll(){const r=T[cur],inAct=time>=r.act,at=time-(inAct?r.act:r.start),stop=stopAt===null?null:stopAt-r.end;buildTimeline();const n=T[cur];if(stop!==null)stopAt=n.end+stop;
+  time=inAct?n.act+at:n.clips.length?n.start+Math.min(at,n.act-n.start-.01):n.act}
 // For the AI: is this tool new here, and does the step change mode?
 function stepNews(m,o){const i=m.operations.indexOf(o),mode=Emphasis.mode(o);if(!(m._newTools instanceof Map))m._newTools=Emphasis.firstRound(m.operations);
   return {...(m._newTools.get(i)?.tool?{newTool:true}:{}),...(i&&Emphasis.mode(m.operations[i-1])!==mode?{enters:mode}:{})}}
@@ -29,7 +34,7 @@ function stepNews(m,o){const i=m.operations.indexOf(o),mode=Emphasis.mode(o);if(
 /* The camera of an emphasized view, relative to the part, so it also fits another window size. */
 function cameraNow(){const b=stepBox(cur)||bounds(M),t=camGoal?.t||CT.target,p=camGoal?.pos||C.position,v=p.clone().sub(t),round=a=>a.map(x=>+x.toFixed(3));
   return {d:round(v.clone().normalize().toArray()),k:+(v.length()/b.r).toFixed(3),o:round(t.clone().sub(b.c).divideScalar(b.r).toArray())}}
-function keepView(){if(recorded()&&!playing&&!preview&&emphasisOf(cur).view)setEmphasis(cur,'view',cameraNow())}
+function keepView(){if(recorded()&&!playing&&!preview&&emphasisOf(cur).view&&time>=T[cur].clips.find(c=>c.kind==='view').start)setEmphasis(cur,'view',{...emphasisOf(cur).view,...cameraNow()})}
 
 /* Choosing a step shows it once: it plays to its end and stops there, on the finished shape. */
 let stopAt=null;
@@ -44,15 +49,17 @@ function partsIn(s){const by=new Map();for(let i=s.start;i<=s.end;i++){const n=o
 function sayOf(i){const o=M.operations[i],t=text(o);return plain(t.do||t.why||Emphasis.tool(o).say)}
 const partImg=n=>{const have=thumbs[partKey(n)];return `<img alt="" data-part-pic="${esc(n)}"${have?` src="${have}"`:''}>`};
 function cardHtml(name,steps){const o=M.operations[cur],t=text(o),e=emphasisOf(cur),ai=aiRound(o),mine=st().steps[o.id]?.emphasis||{},ed=!preview,exact=t.how||'';
-  const button=(k,label,icon,tip)=>`<button type="button" data-emph="${k}" aria-pressed="${!!e[k]}" title="${tip}">${toolIcon(icon,17)}${label}${e[k]&&ai?.[k]&&mine[k]===undefined?'<em title="Chosen by the AI. Click to remove.">AI</em>':''}</button>`;
+  const button=(k,label,tip)=>`<button type="button" data-emph="${k}" aria-pressed="${!!e[k]}" title="${tip}">${clipIcon(k,o,22)}${label}${e[k]&&ai?.[k]&&mine[k]===undefined?'<em title="Chosen by the AI. Click to remove.">AI</em>':''}</button>`;
   return `<div class="card" data-part="${esc(name)}"><div class="top">${partImg(name)}<div><p class="pn">${esc(Emphasis.partTitle(name))}</p>
     <p class="doit" contenteditable="${ed}" data-f="title" data-id="${o.id}">${esc(titleOf(cur))}</p><p class="say" contenteditable="${ed}" data-f="do" data-id="${o.id}">${esc(sayOf(cur))}</p></div>${moreButton('part',steps[0],Emphasis.partTitle(name))}</div>
-    <div class="emr"><span>Emphasize</span>${button('tool','Tool',Emphasis.tool(o).name,'Show the tool and its key large')}${button('view','View','view','Turn the model to the angle you want, then click')}${button('mode','Mode','mode','Remind the learner which mode this is in')}</div>
+    <div class="emr"><span>Emphasize</span>${button('tool','Tool','Stop here and explain this tool')}${button('view','View','Turn the model to the angle you want, then click: the lesson stops there and shows it')}${button('mode','Mode','Stop here and say which mode to use')}</div>
+    ${T[cur].clips.map(c=>`<div class="clip" data-clip="${c.kind}"><button type="button" class="cp" title="Play this clip">${clipIcon(c.kind,o,24)}</button>
+      <p contenteditable="${ed}">${esc(c.say)}</p><span class="sec"><button type="button" data-d="-1" aria-label="Shorter">−</button>${c.sec} s<button type="button" data-d="1" aria-label="Longer">+</button></span></div>`).join('')}
     ${Emphasis.rows(M.operations,steps).map(r=>`<div class="md"><small>${r.mode}</small><div>${r.tiles.map(x=>{const n=x.steps.filter(i=>Emphasis.tool(M.operations[i]).name===x.name).length;
-      return `<button type="button" class="tb${x.steps.includes(cur)?' on':''}${x.steps.some(i=>emphasisOf(i).tool)?' hot':''}" data-seek="${x.steps[0]}">${toolIcon(x.name,22)}${esc(x.name)}${n>1?' ×'+n:''}${x.key||x.modifier?`<small>${x.key||'Modifier'}</small>`:''}</button>`}).join('')}</div></div>`).join('')}
+      return `<button type="button" class="tb${x.steps.includes(cur)?' on':''}${x.steps.some(i=>emphasisOf(i).tool)?' hot':''}" data-seek="${x.steps[0]}">${BLENDER_ICONS[iconName(x)]?toolIcon(iconName(x),28):''}${esc(x.name)}${n>1?' ×'+n:''}${x.key||x.modifier?`<small>${x.key||'Modifier'}</small>`:''}</button>`}).join('')}</div></div>`).join('')}
     ${exact?`<details${exactOpen?' open':''}><summary>Exact sizes and shortcuts</summary><p contenteditable="${ed}" data-f="how" data-id="${o.id}">${esc(exact)}</p></details>`:''}</div>`}
-function partRow(name,steps){const tools=[...new Set(steps.map(i=>Emphasis.tool(M.operations[i]).name).filter(n=>n!=='Apply'))],em=steps.some(i=>Object.keys(emphasisOf(i)).length);
-  return `<div class="pc${em?' em':''}" data-part="${esc(name)}" data-seek="${steps[0]}">${partImg(name)}<div><button type="button" class="pick">${esc(Emphasis.partTitle(name))}</button><div class="ti" title="${esc(tools.join(', '))}">${tools.map(k=>toolIcon(k)).join('')}</div></div><span class="mk"${em?' title="Something here is emphasized"':''}>${em?'★':''}</span>${moreButton('part',steps[0],Emphasis.partTitle(name))}</div>`}
+function partRow(name,steps){const tools=[...new Map(steps.map(i=>Emphasis.tool(M.operations[i])).filter(t=>t.name!=='Apply').map(t=>[iconName(t),t])).values()],em=steps.some(i=>Object.keys(emphasisOf(i)).length);
+  return `<div class="pc${em?' em':''}" data-part="${esc(name)}" data-seek="${steps[0]}">${partImg(name)}<div><button type="button" class="pick">${esc(Emphasis.partTitle(name))}</button><div class="ti" title="${esc(tools.map(t=>t.name).join(', '))}">${tools.map(t=>toolIcon(iconName(t),22,t.key||t.name)).join('')}</div></div><span class="mk"${em?' title="Something here is emphasized"':''}>${em?'★':''}</span>${moreButton('part',steps[0],Emphasis.partTitle(name))}</div>`}
 const moreButton=(kind,start,name)=>`<button type="button" class="more" data-more="${kind}" data-start="${start}" aria-label="Change ${esc(name)}">⋯</button>`;
 function renderEdit(){const box=$('notes'),scroll=box.scrollTop,secs=sections(),chs=chapters();secSel=Math.max(0,Math.min(secSel,secs.length-1));notesLocation='section:'+secSel;clearInterval(gifTimer);
   if(M.content.assemblies&&!M.byRule)wordSections(secSel);
@@ -62,18 +69,22 @@ function renderEdit(){const box=$('notes'),scroll=box.scrollTop,secs=sections(),
   box.innerHTML='<div class="ol">'+chs.map((c,k)=>row('c',k===open.ch,k+1,c.title,secs.findIndex(s=>s.ch===k),'chapter',c.start)+(k!==open.ch?'':secs.map((s,g)=>s.ch!==k?'':
     row('s',g===secSel,secLabel(s).replace('Section ',''),s.title,g,'section',s.start)+(g!==secSel?'':`<div class="kids">${[...partsIn(s)].map(([n,steps])=>n===part?cardHtml(n,steps):partRow(n,steps)).join('')}</div>`)).join(''))).join('')+'</div>';
   box.scrollTop=scroll;wireEdit(box);
-  renderLine();cueShown='';showCue(Math.min(.999,(time-T[cur].start)/(T[cur].end-T[cur].start)))}   // new words and marks show everywhere at once
+  renderLine();cueShown='';showCue(stepPhase(cur));renderTrack()}   // new words and marks show everywhere at once
 function wireEdit(box){loadNoteThumbs(box);
   box.querySelectorAll('[data-open]').forEach(b=>b.onclick=e=>{if(e.target.isContentEditable)return;const g=+b.dataset.open;endIntro();playStep(sections()[g].start);startIntro(g)});
   box.querySelectorAll('[data-seek]').forEach(b=>b.onclick=e=>{if(e.target.closest('.more'))return;endIntro();playStep(+b.dataset.seek)});
-  box.querySelectorAll('[data-emph]').forEach(b=>b.onclick=()=>{const k=b.dataset.emph,on=!emphasisOf(cur)[k];setEmphasis(cur,k,on&&k==='view'?cameraNow():on);cueWish=on?k:null;camStep=k==='view'&&!on?-1:camStep;
-    renderLine();renderEdit();showCue(0);box.querySelector(`[data-emph="${k}"]`)?.focus()});
+  box.querySelectorAll('[data-emph]').forEach(b=>b.onclick=()=>{const k=b.dataset.emph,on=!emphasisOf(cur)[k];setEmphasis(cur,k,on&&k==='view'?cameraNow():on);camStep=-1;retime(cur,on?k:null);if(on)playClip(cur,k);box.querySelector(`[data-emph="${k}"]`)?.focus()});
   box.querySelectorAll('.card [data-f]').forEach(el=>{el.onfocus=()=>{playing=false;setPlay()};el.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();el.blur()}};
     el.onblur=()=>{const {id,f}=el.dataset,v=el.textContent.trim(),x=st().steps[id]||{},i=M.operations.findIndex(o=>o.id===id),shown=f==='do'?sayOf(i):f==='title'?titleOf(i):text(M.operations[i])[f];
       if(v===shown)return;if(v)st().steps[id]={...x,[f]:v};else{delete x[f];if(!Object.keys(x).length)delete st().steps[id]}persist();cueShown='';if(!v)renderEdit()}});
+  box.querySelectorAll('.clip').forEach(el=>{const k=el.dataset.clip,c=T[cur].clips.find(c=>c.kind===k),i=cur,p=el.querySelector('p');
+    el.querySelector('.cp').onclick=()=>playClip(i,k);
+    el.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>setClip(i,k,{sec:Math.max(2,Math.min(20,c.sec+ +b.dataset.d))}));
+    p.onfocus=()=>{playing=false;setPlay()};p.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();p.blur()}};
+    p.onblur=()=>{const v=p.textContent.replace(/\s+/g,' ').trim();if(v&&v!==c.say)setClip(i,k,{say:v,sec:Emphasis.clipSeconds(v)});else p.textContent=c.say}});
   box.querySelectorAll('.card details').forEach(d=>d.ontoggle=()=>{exactOpen=d.open});
   box.querySelectorAll('.more').forEach(b=>b.onclick=e=>{e.stopPropagation();openRowMenu(b)})}
-function syncEdit(fromUser){const g=secOf(cur),moved=g!==secSel;secSel=g;cueWish=null;
+function syncEdit(fromUser){const g=secOf(cur),moved=g!==secSel;secSel=g;
   if(moved)renderHier();
   // typing in the card is never thrown away by playback; typing pauses it
   renderNotes();revealCard();
@@ -110,23 +121,35 @@ function renderLine(){const chs=chapters(),on=sections()[secSel]?.ch;
     for(let i=c.start;i<=c.end;i++)if(Object.keys(emphasisOf(i)).length){const x=Math.max(3,Math.min(97,(T[i].start-a)/len*100));if(!dots.length||x-dots.at(-1)>1.5*TOTAL/len)dots.push(x)}
     return `<div class="b${k===on?' on':''}${len/TOTAL<.025?' thin':''}" style="width:${len/TOTAL*100}%" title="${k+1}. ${esc(c.title)}, ${mmss(len)}">${len/TOTAL<.025?'':k+1}${len/TOTAL>.09?' '+esc(c.title):''}${dots.map(x=>`<i style="left:${x}%"></i>`).join('')}${len/TOTAL>.05?`<small>${mmss(len)}</small>`:''}</div>`}).join('')+'<u></u>';
   $('line').setAttribute('aria-valuemax',Math.round(TOTAL));placeHead()}
-function placeHead(){const u=$('line').querySelector('u');if(!u)return;u.style.left=time/TOTAL*100+'%';$('line').setAttribute('aria-valuenow',Math.round(time));$('line').setAttribute('aria-valuetext',mmss(time))}
+// The part being made, close up, as in a video editor: its steps, and the clips put in between them.
+function trackRange(){const s=sections()[secSel],n=objName(M.operations[cur]);let start=cur,end=cur;while(start>s.start&&objName(M.operations[start-1])===n)start--;while(end<s.end&&objName(M.operations[end+1])===n)end++;return {start,end}}
+function renderTrack(){const s=trackRange(),a=T[s.start].start,len=T[s.end].end-a,W=v=>v/len*100;let h='';
+  for(let i=s.start;i<=s.end;i++){const t=Emphasis.tool(M.operations[i]),r=T[i];
+    h+=r.clips.map(c=>`<button type="button" class="ck" data-i="${i}" data-k="${c.kind}" style="width:${W(c.sec)}%" title="${CLIP_NAME[c.kind]}: ${esc(c.say)}">${clipIcon(c.kind,M.operations[i],22)}<b></b></button>`).join('')+
+      `<button type="button" class="st${i===cur?' on':''}" data-i="${i}" style="width:${W(r.end-r.act)}%" title="${esc(titleOf(i))}">${toolIcon(iconName(t),20,t.key||t.name)}</button>`}
+  const box=$('track');box.innerHTML=h+'<u></u>';placeHead();
+  box.querySelectorAll('.st').forEach(b=>b.onclick=()=>{endIntro();const i=+b.dataset.i;seek(T[i].act+.01,true);playing=true;stopAt=T[i].end-.02;setPlay()});
+  box.querySelectorAll('.ck').forEach(b=>{const i=+b.dataset.i,k=b.dataset.k;b.onclick=e=>{if(!e.target.closest('b'))playClip(i,k)};
+    b.lastElementChild.onpointerdown=e=>{e.preventDefault();e.stopPropagation();const x=e.clientX,sec=T[i].clips.find(c=>c.kind===k).sec,px=box.clientWidth/len;let n=sec;   // drag the end: longer or shorter
+      const move=v=>{n=Math.max(2,Math.min(20,Math.round(sec+(v.clientX-x)/px)));b.style.width=W(n)+'%'},up=()=>{removeEventListener('pointermove',move);removeEventListener('pointerup',up);if(n!==sec)setClip(i,k,{sec:n})};
+      addEventListener('pointermove',move);addEventListener('pointerup',up)}})}
+function placeHead(){const w=$('track').querySelector('u'),s=w&&trackRange();if(s){const a=T[s.start].start;w.style.left=Math.max(0,Math.min(1,(time-a)/(T[s.end].end-a)))*100+'%'}
+  const u=$('line').querySelector('u');if(!u)return;u.style.left=time/TOTAL*100+'%';$('line').setAttribute('aria-valuenow',Math.round(time));$('line').setAttribute('aria-valuetext',mmss(time))}
 
 /* On the model: the teacher's cursor and bubble, only where the author emphasizes something */
-function showCue(p){const box=$('cue'),pill=$('modePill');if(intro){box.hidden=pill.hidden=true;cueShown='';return}
-  const e=emphasisOf(cur),o=M.operations[cur],t=Emphasis.tool(o),mode=Emphasis.mode(o);
-  const kind=cueWish&&e[cueWish]?cueWish:e.mode&&(p<.4||!e.tool&&!e.view)?'mode':e.tool?'tool':e.view?'view':'',key=cur+kind+!!e.mode;
-  if(key===cueShown)return;cueShown=key;
-  pill.hidden=!e.mode;pill.textContent=mode+' ▾';pill.classList.toggle('edit',mode==='Edit Mode');box.hidden=!kind;if(!kind)return;
-  const say={tool:()=>`${esc(titleOf(cur))}<small>${esc(t.name)}${t.key?' ▸ press '+keyCaps(t.key):t.modifier?' ▸ Modifiers tab':''}</small>`,
-    view:()=>'Look at this side<small>hold the mouse wheel and drag</small>',mode:()=>`${mode}<small>press <kbd>Tab</kbd></small>`}[kind]();
-  box.dataset.at=kind==='mode'?'pill':'part';
-  box.innerHTML='<svg width="36" height="42" viewBox="0 0 40 46"><path d="M3 2v34l9-8 7 15 7-3-7-15h13z" fill="#7047cc" stroke="#fff" stroke-width="2.5"/></svg><div class="bb">'+say+'</div>';
+function showCue(){const box=$('cue'),pill=$('modePill'),sub=$('say'),c=intro?null:T[cur].clips.find(c=>time<c.end);
+  if(!c){box.hidden=pill.hidden=sub.hidden=true;$('stage').classList.remove('clipon');cueShown='';return}
+  const o=M.operations[cur],t=Emphasis.tool(o),q=(time-c.start)/(c.end-c.start),switched=c.kind!=='mode'||q>.3,mode=Emphasis.mode(o),other=mode==='Edit Mode'?'Object Mode':'Edit Mode',key=cur+c.kind+switched+c.say;
+  if(key===cueShown)return;cueShown=key;$('stage').classList.add('clipon');sub.hidden=false;sub.textContent=c.say;
+  pill.hidden=c.kind!=='mode';pill.textContent=(switched?mode:other)+' ▾';pill.classList.toggle('edit',(switched?mode:other)==='Edit Mode');
+  box.hidden=c.kind==='view';box.dataset.at=c.kind==='mode'?'pill':'part';
+  box.innerHTML='<svg width="36" height="42" viewBox="0 0 40 46"><path d="M3 2v34l9-8 7 15 7-3-7-15h13z" fill="#7047cc" stroke="#fff" stroke-width="2.5"/></svg><div class="bb">'+
+    (c.kind==='mode'?`${mode}<small>press <kbd>Tab</kbd></small>`:`<span class="big">${toolIcon(iconName(t),40,t.key||t.name)}</span>${esc(t.name)}<small>${t.key?'press '+keyCaps(t.key):t.modifier?'Modifiers tab':''}</small>`)+'</div>';
   const b=box.lastElementChild;box._w=b.offsetWidth+30;box._h=b.offsetHeight+34;box._part=stepBox(cur)||bounds(M)}
 function moveCue(){const box=$('cue');if(box.hidden||!box._part)return;const w=$('stage').clientWidth,h=$('stage').clientHeight;let x=96,y=40;
   if(box.dataset.at==='part'){const c=box._part.c.clone().project(C),r=box._part.r/(C.position.distanceTo(box._part.c)*Math.tan(THREE.MathUtils.degToRad(C.fov/2)))*h/2;
-    x=(c.x+1)/2*w-r*.1;y=(1-c.y)/2*h+r*.6}
-  box.style.transform=`translate(${Math.round(Math.max(8,Math.min(w-box._w-8,x)))}px,${Math.round(Math.max(8,Math.min(h-box._h-52,y)))}px)`}
+    x=(c.x+1)/2*w+r*.35;y=(1-c.y)/2*h+r*.1}
+  box.style.transform=`translate(${Math.round(Math.max(8,Math.min(w-box._w-8,x)))}px,${Math.round(Math.max(8,Math.min(h-box._h-($('say').hidden?52:74+$('say').offsetHeight),y)))}px)`}
 
 /* A new section opens as in a film (user decision 2026-12-25): the whole model, its parts light up, the camera goes in. */
 let intro=null;
@@ -168,5 +191,5 @@ function partPicture(name){const s=sections()[secSel],key=partKey(name);if(thumb
   const [ed,pv]=$('modeSwitch').children,set=v=>{preview=v;ed.setAttribute('aria-pressed',String(!v));pv.setAttribute('aria-pressed',String(v));closeRowMenu();renderNotes()};
   ed.onclick=()=>set(false);pv.onclick=()=>set(true);$('undoB').onclick=undoOutline;
   document.addEventListener('pointerdown',e=>{if(rowMenu&&!rowMenu.contains(e.target)&&!e.target.closest('.more'))closeRowMenu()});
-  for(const id of ['cue','modePill','secTitle']){const el=document.createElement('div');el.id=id;el.hidden=true;$('stage').append(el)}
+  for(const id of ['cue','modePill','secTitle','say']){const el=document.createElement('div');el.id=id;el.hidden=true;$('stage').append(el)}
 }

@@ -34,6 +34,17 @@
     [/^start$/,'Start shape','','Start from this shape.']];
   const MODIFIERS={Boolean:'Use one shape to cut or join another.',Array:'Copy it in a row.',Mirror:'Copy it to the other side.',
     Bevel:'Trim the sharp edges.',Solidify:'Give it some thickness.',Subsurf:'Make it rounder.'};
+  // What a tool is for, said once in its own clip.
+  const EXPLAIN={Scale:'Scale makes a part bigger or smaller. Pull away to grow it.',Rotate:'Rotate turns a part. Use it when the part faces the wrong way.',
+    Move:'Move slides a part to where it belongs.',Inset:'Inset draws a smaller outline inside a face. You can then pull just that part.',
+    Extrude:'Extrude pulls a face out and builds new walls behind it.',Bevel:'Bevel cuts off a sharp edge, so it is smooth to touch.',
+    Boolean:'Boolean lets one shape cut a hole in another.',Array:'Array makes copies in a row. Change one and they all change.',
+    Mirror:'Mirror builds the other side for you.',Apply:'Apply saves the size, so later changes stay even.','Loop Cut':'Loop Cut adds a line around the shape, so you can bend or pull there.'};
+  function clipText(kind,o){
+    if(kind==='tool'){const t=tool(o);return EXPLAIN[t.name]||(/primitive/.test(opOf(o))?'Start with a simple '+t.name.toLowerCase()+'. You shape it into the part next.':t.name+'. '+t.say)}
+    if(kind==='view')return 'Let us look from this side first.';
+    return mode(o)==='Edit Mode'?'Switch to Edit Mode first. Now you can change just one face.':'Go back to Object Mode. Now you work on the whole part again.'}
+  const clipSeconds=say=>Math.max(4,Math.round(say.split(/\s+/).length/2.4+1.5));   // time to hear it at a calm pace
   const capital=s=>s.replace(/^./,c=>c.toUpperCase());
   // {name, key, modifier, say}
   function tool(o){
@@ -79,5 +90,5 @@
 
   const SHORT={cyl:'cylinder',ctr:'centre',cbore:'counterbore'};
   const partTitle=n=>capital(String(n||'').replace(/([a-z])([A-Z])/g,'$1 $2').replace(/([A-Za-z])(\d)/g,'$1 $2').replace(/[._]+/g,' ').trim().toLowerCase().replace(/[a-z]+/g,w=>SHORT[w]||w))||'Part';
-  return {KINDS,tool,mode,rows,firstRound,merge,partTitle}
+  return {KINDS,clipText,clipSeconds,tool,mode,rows,firstRound,merge,partTitle}
 });

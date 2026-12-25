@@ -30,6 +30,9 @@ function checkWording(reply,steps){
     // one plain sentence, without numbers or keys; what to point out, only where it applies
     const say=flat(x?.do);if(say&&say.split(' ').length<=18&&!/\d/.test(say))w.do=say;
     if(Array.isArray(x?.emphasize))w.emphasize=x.emphasize.filter((k,i,a)=>a.indexOf(k)===i&&(k==='tool'||k==='mode'&&s.enters));
+    // the teacher's words for each mark; without usable ones the page has a fixed sentence
+    const spoken=Object.fromEntries((w.emphasize||[]).map(k=>[k,flat(x.say?.[k])]).filter(([,t])=>t&&t.split(' ').length<=24&&!/\d/.test(t)));
+    if(Object.keys(spoken).length)w.say=spoken;
     return ok?{key:s.key,title,how,...w}:{key:s.key,kept:true,...w};
   });
 }

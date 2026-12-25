@@ -35,8 +35,16 @@ test('part names read as words',()=>{
 test('the AI answer keeps a plain sentence, and marks only what applies',()=>{
   const {checkWording}=require('../api/_lib/wording.js');
   const steps=[{key:'1',part:'Plug',how:'Press R.'},{key:'2',part:'Plug',how:'Press Tab.',enters:'Edit Mode'}];
-  const out=checkWording({steps:[{key:'1',title:'Turn the Plug',how:'Press R.',do:'Turn it on its side.',emphasize:['tool','mode','tool','colour']},
-    {key:'2',title:'Open the Plug',how:'Press Tab.',do:'Type 90 now.',emphasize:['mode']}]},steps);
+  const out=checkWording({steps:[{key:'1',title:'Turn the Plug',how:'Press R.',do:'Turn it on its side.',emphasize:['tool','mode','tool','colour'],say:{tool:'Rotate turns a part.',mode:'Not here.'}},
+    {key:'2',title:'Open the Plug',how:'Press Tab.',do:'Type 90 now.',emphasize:['mode'],say:{mode:'Type 90.'}}]},steps);
   assert.deepEqual(out[0].emphasize,['tool']);assert.equal(out[0].do,'Turn it on its side.');
+  assert.deepEqual(out[0].say,{tool:'Rotate turns a part.'});assert.equal(out[1].say,undefined);   // not marked; has a number
   assert.deepEqual(out[1].emphasize,['mode']);assert.equal(out[1].do,undefined);
+});
+test('every clip has words and enough time to hear them',()=>{
+  for(const o of plug)for(const k of E.KINDS){const say=E.clipText(k,o);assert.ok(say.length>10,k);assert.ok(E.clipSeconds(say)>=4&&E.clipSeconds(say)<=14)}
+});
+test('the tools on the screen carry Blender\'s own icons',()=>{
+  const code=require('node:fs').readFileSync(require('node:path').join(__dirname,'../assets/blender_icons.js'),'utf8'),icons=new Function(code+';return BLENDER_ICONS')();
+  for(const k of ['Scale','Rotate','Move','Inset','Extrude','Bevel','Loop Cut','Cube','Cylinder','Boolean*','Bevel*','Mirror*','Array*','Edit Mode','Object Mode','view'])assert.match(icons[k]?.svg||'',/<path/,k);
 });

@@ -576,6 +576,7 @@ body.pane-resizing,body.pane-resizing *{cursor:col-resize!important;user-select:
           <label><input type="checkbox" id="ghost" checked> original</label>
         </div>
       </div>
+      <div id="track" aria-label="This section, step by step"></div>
       <div id="line" role="slider" tabindex="0" aria-label="Timeline" aria-valuemin="0"></div>
       <div class="cap" id="cap" aria-live="polite"></div>
       <p class="tr-h" id="partsH" hidden>PARTS</p>
@@ -614,7 +615,7 @@ body.pane-resizing,body.pane-resizing *{cursor:col-resize!important;user-select:
 <script>window.EXCAMPLE_REPLAY_URL='https://excadmple-replay-931604795288.us-central1.run.app'</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-<script src="assets/emphasis.js"></script>
+<script src="assets/emphasis.js"></script><script src="assets/blender_icons.js"></script>
 <script src="assets/grouping.js"></script>
 <script src="assets/teaching_suggestions.js"></script>
 <script>
@@ -668,9 +669,9 @@ async function wordOne(q){wordBusy++;const m=q.m;
       steps:q.ops.map(({o,sec})=>{const r=m.content.steps[o.id]||{};return {key:stepKey(o),section:sec,part:objName(o),mode:o.args?.recorded?.mode||'',title:r.title||'',how:r.how||'',...stepNews(m,o)}})};
     const r=await fetch('/api/wording',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     if(!r.ok){wordOff=true;aiStatus('AI wording is unavailable. Recorded instructions are kept. Reload to retry.');return}
-    const out=await r.json(),draft=Object.fromEntries(body.steps.map(x=>[x.key,x.how]));for(const x of out.steps||[])words[m.id+':'+x.key]={...(x.kept?{kept:true}:{title:x.title,how:x.how,_ai:true}),...(x.why?{why:x.why}:{}),...(x.do?{do:x.do}:{}),...(x.emphasize?{emphasize:x.emphasize}:{}),d:draft[x.key]};for(const [n,g] of Object.entries(out.parts||{}))words[m.id+':part:'+n]={goal:g};
+    const out=await r.json(),draft=Object.fromEntries(body.steps.map(x=>[x.key,x.how]));for(const x of out.steps||[])words[m.id+':'+x.key]={...(x.kept?{kept:true}:{title:x.title,how:x.how,_ai:true}),...(x.why?{why:x.why}:{}),...(x.do?{do:x.do}:{}),...(x.emphasize?{emphasize:x.emphasize}:{}),...(x.say?{say:x.say}:{}),d:draft[x.key]};for(const [n,g] of Object.entries(out.parts||{}))words[m.id+':part:'+n]={goal:g};
     try{localStorage.setItem('cadpipe-words-v2',JSON.stringify(words))}catch(e){}
-    if(M===m&&!editing&&q.ops.some(x=>x.g===secSel))renderNotes()}
+    if(M===m&&!editing){if(recorded())retimeAll();if(recorded()||q.ops.some(x=>x.g===secSel))renderNotes()}}
   catch(e){wordOff=true;aiStatus('AI wording is unavailable. Recorded instructions are kept. Reload to retry.')}
   finally{if(--q.remaining.n===0){wordPending.get(m)?.delete(q.ch);if(!wordPending.get(m)?.size)wordPending.delete(m)}wordBusy--;wordNext()}}
 function ruleChapter(c){return M.content.chapters.find(x=>x.step_ids[0]===M.operations[c.start].id&&x.step_ids[x.step_ids.length-1]===M.operations[c.end].id)}
@@ -811,15 +812,19 @@ function stepDir(o,d){const r=o?.args?.recorded,op=r?.op||'',ax=r?.props?.constr
   if(FACE_OPS.test(op)&&nv){const n=new THREE.Vector3(...nv).normalize();if(d.dot(n)<.5)return n.clone().multiplyScalar(1.4).add(d).normalize()}
   return d}
 let camStep=-1;
-function followPart(){if(!M?.provenance?.history_limit||!CT||cur===camStep)return;camStep=cur;const o=M.operations[cur],box=stepBox(cur);if(!box)return;camPart=objName(o);
+function followPart(){const turned=recorded()&&T[cur]?.clips.some(c=>c.kind==='view'&&time>=c.start),at=cur+(turned?'v':'');if(!M?.provenance?.history_limit||!CT||at===camStep)return;camStep=at;const o=M.operations[cur],box=stepBox(cur);if(!box)return;camPart=objName(o);
   const m=bounds(M),r=Math.min(m.r,Math.max(box.r*1.15,m.r*(/_add$/.test(o.args?.recorded?.op||'')?.32:.12))),d0=C.position.clone().sub(CT.target).normalize(),d=stepDir(o,d0);
   const half=THREE.MathUtils.degToRad(C.fov/2),fit=Math.min(half,Math.atan(Math.tan(half)*C.aspect)),dist=r/Math.sin(fit)*1.1;
-  const now=C.position.distanceTo(CT.target),mine=recorded()&&emphasisOf(cur).view;
-  if(mine?.d){const c=box.c.clone().addScaledVector(new THREE.Vector3(...mine.o),box.r);camGoal={t:c,pos:c.clone().addScaledVector(new THREE.Vector3(...mine.d),mine.k*box.r),k:0};return}
+  const now=C.position.distanceTo(CT.target),mine=turned&&emphasisOf(cur).view;
+  if(mine?.d){const c=box.c.clone().addScaledVector(new THREE.Vector3(...mine.o),box.r);camGoal={t:c,pos:c.clone().addScaledVector(new THREE.Vector3(...mine.d),mine.k*box.r),k:0,arc:[C.position.clone().sub(CT.target),CT.target.clone()]};return}
   if(d.dot(d0)>.995&&box.c.distanceTo(CT.target)<r*.15&&dist/now>.8&&dist/now<1.25)return;     // already shows it: keep still
   camGoal={t:box.c.clone(),pos:box.c.clone().add(d.multiplyScalar(dist)),k:0};
   if(matchMedia('(prefers-reduced-motion: reduce)').matches){CT.target.copy(camGoal.t);C.position.copy(camGoal.pos);camGoal=null}}
-function glide(dt){if(!camGoal)return;camGoal.k+=dt;const a=1-Math.exp(-dt*5);CT.target.lerp(camGoal.t,a);C.position.lerp(camGoal.pos,a);if(camGoal.k>1.6){CT.target.copy(camGoal.t);C.position.copy(camGoal.pos);camGoal=null}}
+function glide(dt){if(!camGoal)return;camGoal.k+=dt;
+  if(camGoal.arc){const [v,t0]=camGoal.arc,w=camGoal.pos.clone().sub(camGoal.t),x=Math.min(1,camGoal.k/1.8),e=x<.5?2*x*x:1-2*(1-x)**2,   // walks around the part, slowly enough to follow
+      q=new THREE.Quaternion().setFromUnitVectors(v.clone().normalize(),w.clone().normalize()),d=v.clone().normalize().applyQuaternion(new THREE.Quaternion().slerp(q,e));
+    CT.target.lerpVectors(t0,camGoal.t,e);C.position.copy(CT.target).addScaledVector(d,v.length()+(w.length()-v.length())*e);if(x===1)camGoal=null;return}
+  const a=1-Math.exp(-dt*5);CT.target.lerp(camGoal.t,a);C.position.lerp(camGoal.pos,a);if(camGoal.k>1.6){CT.target.copy(camGoal.t);C.position.copy(camGoal.pos);camGoal=null}}
 function fit(){if(!CT)return;camPart=null;camGoal=null;camStep=-1;const {c,r}=bounds(M);CT.target.copy(c);C.position.set(c.x+r*1.9,c.y-r*2.6,c.z+r*1.7);C.near=r/50;C.far=r*40;C.updateProjectionMatrix()}
 // A recorded .blend step in motion (user request 2026-12-23): between the shape before and after the step,
 // with the after's faces. Same vertices: they slide (a rotation turns about its axis); new vertices that all
@@ -1090,7 +1095,8 @@ function detailTiles(i,includeView=true){const o=M.operations[i],f=M.frames[o.id
 function partThumb(i){const k=M.id+'p'+i,f=M.frames[M.operations[i].id];return thumbs[k]||(thumbs[k]=f?.v?.length?thumb(f,192,144):stepThumb(i))}
 
 /* ----- timeline ----- */
-function buildTimeline(){let t=0;T=M.operations.map(o=>{const d=+(text(o).duration||3);const r={start:t,end:t+d};t+=d;return r});TOTAL=t||1;renderSourceTime()}
+function buildTimeline(){let t=0;T=M.operations.map((o,i)=>{const r={start:t,clips:[]};if(recorded())for(const c of clipsOf(i)){r.clips.push({...c,start:t,end:t+c.sec});t+=c.sec}
+    r.act=t;t+=+(text(o).duration||3);r.end=t;return r});TOTAL=t||1;renderSourceTime()}
 // The compact strip links to the same step times used by the player.
 function renderSourceTime(){
   const panel=$('sourceTime'),track=$('sourceTimeTrack'),ticks=$('sourceTimeTicks');
@@ -1119,6 +1125,9 @@ function syncSourceTime(i){
     if(on)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');
   })
 }
+// How far the step's own motion is, 0 to 1. Clips come before it; a Tool clip shows the motion once and takes it back.
+function stepPhase(i){const r=T[i],c=r.clips.find(c=>time<c.end);if(!c)return Math.min(.999,(time-r.act)/(r.end-r.act));
+  if(c.kind!=='tool')return 0;const q=(time-c.start)/(c.end-c.start);return q<.2?0:q<.55?(q-.2)/.35:q<.8?.999:0}
 function stepAt(t){const i=T.findIndex(r=>t<r.end);return i<0?T.length-1:i}
 let notesLocation=null;
 function revealNoteStep(i,sectionChanged){
@@ -1136,7 +1145,7 @@ function revealNoteStep(i,sectionChanged){
   const r=row.getBoundingClientRect(),b=box.getBoundingClientRect();
   if(r.top<b.top||r.top>b.bottom-36)box.scrollTop+=r.top-b.top-8
 }
-function seek(t,fromUser){time=Math.max(0,Math.min(TOTAL,t));const i=stepAt(time),p=Math.min(.999,(time-T[i].start)/(T[i].end-T[i].start));
+function seek(t,fromUser){time=Math.max(0,Math.min(TOTAL,t));const i=stepAt(time),p=stepPhase(i);
   showFrame(i,p);if(i!==cur||fromUser)syncSourceTime(i);$('seek').value=Math.round(time/TOTAL*1000);$('clock').textContent=mmss(time)+' / '+mmss(TOTAL);if(recorded()){placeHead();showCue(p)}
   if(i!==cur||fromUser){cur=i;$('cap').textContent=text(M.operations[i]).how||'';syncStep(!!fromUser)}}
 function syncStep(fromUser=false){

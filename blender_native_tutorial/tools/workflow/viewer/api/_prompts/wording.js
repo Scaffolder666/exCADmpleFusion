@@ -13,6 +13,10 @@ For each step write:
   Choose few, about one step in eight, or the marks lose their meaning. Mark "tool" where a tool is new ("newTool") and matters
   again later, or where the result depends on using it well. Mark "mode" only on a step with "enters", where working in the
   wrong mode would spoil the step. Repeats, small moves and housekeeping get [].
+- "say": only for a step with marks, what the teacher says while the lesson stops there: {"tool":str} and/or {"mode":str}, at most 18 words each,
+  one or two short sentences, no numbers and no keys. For "tool": what this tool does, then what it does for this part
+  (e.g. "Rotate turns a part. The plug has to face the front, so turn it now."). For "mode": tell them to switch, and what they can do there
+  (e.g. "Switch to Edit Mode first. Now you can change just one face.").
 - "how": one to three short sentences: what to press or click, in order, and in a few words what that does to the part.
 - "why": one complete, natural sentence of at most 16 words: why this step is done here, for this part
   (e.g. "The cutter is taller than the Base, so it goes all the way through."). Do not start with "Why" or "Because".
@@ -31,4 +35,4 @@ Rules
 - Base every reason on what the drafts, names, sizes and order show: what the step makes possible next, or what it fits.
   Never invent a purpose that they do not show; if none is clear, say what the step makes possible next.
 
-Return JSON only: {"steps":[{"key":str,"title":str,"do":str,"emphasize":[str],"how":str,"why":str}],"parts":[{"name":str,"goal":str}]}, every key once.`;
+Return JSON only: {"steps":[{"key":str,"title":str,"do":str,"emphasize":[str],"say":{"tool":str,"mode":str},"how":str,"why":str}],"parts":[{"name":str,"goal":str}]}, every key once.`;

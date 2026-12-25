@@ -258,3 +258,15 @@ User decision, after several mock-ups on the Radial Engine. For a recorded .blen
 - **Chapters without the AI.** While grouping is on the way or fails, parts are grouped by rule into at most seven chapters. Before, every change of part in the recording started a chapter: 164 for H-Quad (user report). The AI makes 6.
 - **Export.** The lesson carries the emphasis; the Blender player does not show it yet.
 - **Status.** Checked in a browser on Radial Engine, V8 and H-Quad. Not tried with authors.
+
+## 2026-12-25 — An emphasis is a clip; tools carry Blender's own icons
+
+User decision: the author works as in a simple video editor, but the video is three-dimensional. An emphasis is therefore a short clip put in before its step, not a bubble over it.
+
+- **Tool.** The lesson stops, the teacher says what the tool is for, and the step's motion is shown once and taken back. Then the step itself plays.
+- **View.** The camera goes round to the angle the author chose and stays there. **Mode.** The teacher says to switch mode; the mode label changes.
+- **Editing.** A second strip under the player shows the steps of the open part (grey) with its clips (orange). Drag a clip's end or use − / + for its length; the sentence is edited in the card; the Tool, View and Mode buttons add or remove a clip.
+- **Words.** The AI writes the first version in the wording call that was already made; a fixed sentence stands in without it. Subtitles only, no voice.
+- **Icons.** The hand-drawn icons are gone. Toolbar tools, added shapes, modifiers and modes use the icons of Blender 5.3 (GPL-2.0-or-later) on the dark ground they have there, from `make_blender_icons.py`. Where none was found, the key or the name is shown.
+- **Export.** Each clip has its sentence and seconds, a View clip also its camera. The Blender player does not play clips yet.
+- **Status.** Checked in a browser on Radial Engine, V8 and H-Quad. Not tried with authors.
