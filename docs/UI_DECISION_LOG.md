@@ -240,3 +240,7 @@ User decision: the Studio showed too much and did not focus; the recorded geomet
 - **AI cost.** Wording is requested for the chapter being read; the export requests the rest.
 - **Unchanged.** Detailed still lists every operation. Edit Notes still edits texts, sections and chapters.
 - **Status.** Implemented; checked in a browser on Radial Engine and V8. Not tried with authors.
+
+## 2026-12-25 — Remove "What a .blend can show"
+
+User decision: the link in the top bar did not tell the author anything useful. Removed from the toolbar; the size error no longer refers to it. The page itself stays in `docs/blender-source.html`.
