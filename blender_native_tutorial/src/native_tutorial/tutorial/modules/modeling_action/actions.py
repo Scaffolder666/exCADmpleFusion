@@ -181,6 +181,12 @@ def start_box(step):
 HAND={'translate':('Move tool','drag the {} arrow'),'rotate':('Rotate tool','turn the {} ring, holding Ctrl'),'resize':('Scale tool','drag the {} handle')}
 
 
+def hand_axis(a):
+    """'X', 'Y' or 'Z' when the change follows one handle, else ''."""
+    axis=a['orient_axis'] if a['transform']=='rotate' else _typed_transform(a,None)[:1]
+    return axis if axis in COLOUR else ''
+
+
 def _by_hand(a):
     """The same change with the mouse ('Scale tool  ▸  drag the red handle'), or '' when no single handle does it."""
     axis=a['orient_axis'] if a['transform']=='rotate' else _typed_transform(a,None)[:1]

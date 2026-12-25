@@ -772,7 +772,7 @@ def _adapter_functions(*names):
     tree = ast.parse(src)
     scope = {'re': re, 'math': math}
     for node in tree.body:
-        if isinstance(node, ast.Assign) and any(getattr(t, 'id', '') in ('SUBSTEP_WINDOW', 'AID_SPEECH', 'AID_ORDER') for t in node.targets):
+        if isinstance(node, ast.Assign) and any(getattr(t, 'id', '') in ('AID_SPEECH', 'AID_ORDER') for t in node.targets):
             exec(ast.get_source_segment(src, node), scope)
     for node in tree.body:
         if isinstance(node, ast.FunctionDef) and node.name in names:
@@ -808,6 +808,11 @@ class HierarchyAndAidTests(unittest.TestCase):
         a = (ROOT / 'src/native_tutorial/tutorial/runtime/blender_adapter.py').read_text()
         body = a[a.index('def _draw_references'):a.index('_GHOST_CACHE={}')]
         self.assertIn('_future_references(p)', body)
+        clear = _adapter_functions('future_alpha')
+        clear['FUTURE_EDGE'] = (1, 1, 1, .12)                  # close to a small part, other chapters' lines go (2026-12-25)
+        self.assertAlmostEqual(clear['future_alpha'](10, 10, False), .12)
+        self.assertEqual(clear['future_alpha'](1, 10, False), 0)
+        self.assertAlmostEqual(clear['future_alpha'](1, 10, True), .06)
         self.assertNotIn('bpy.ops', body)                      # drawn only
 
     def test_multi_part_teacher_is_traced_in_place(self):
@@ -836,8 +841,8 @@ class HierarchyAndAidTests(unittest.TestCase):
         self.assertEqual(f['_place_centre'](place), [1, 0, 7])
         self.assertEqual(len(f['_place_corners'](place)), 8)
         a = (ROOT / 'src/native_tutorial/tutorial/runtime/blender_adapter.py').read_text()
-        self.assertIn("elif sub['check']['type']=='obj_pick':", a)
-        self.assertIn("pick_hole=_screen_box(project,_place_corners(sub['check']['place']))", a)
+        self.assertIn("sub['check']['type']=='obj_pick'", a)
+        self.assertIn("pick_hole=_screen_box(project,_place_corners(pick))", a)
         self.assertIn("pts=[m@Vector(c) for c in _place_corners(place)]", a)       # learner turn: only it stays bright
         self.assertIn("_dim_except(region.width,region.height,pick_hole,PICK_DIM)", a)
         # Modifier actions: toward the real Properties editor, not an empty corner.
@@ -864,7 +869,7 @@ class HierarchyAndAidTests(unittest.TestCase):
         p, off, _ = f['_edge_point'](1000, 800, V((500, -3000)), 50)
         self.assertTrue(off); self.assertEqual(tuple(p), (500, 50))
         a = (ROOT / 'src/native_tutorial/tutorial/runtime/blender_adapter.py').read_text()
-        self.assertIn("label=sub['label']+' · this way'", a)
+        self.assertIn("label=label+' · this way'", a)
 
     def test_teacher_caption_stays_clear_of_the_panel(self):
         # H-Quad (2026-12-21): "Modifier panel · Count 6 · …" ran behind the EXCAMPLE panel.
@@ -885,31 +890,23 @@ class HierarchyAndAidTests(unittest.TestCase):
         self.assertIn('if world and target is not None:target=m@Vector(target)', c)
         self.assertIn('if target is None:target=_box_centre(vertices,m.translation)', c)
 
-    def test_small_steps_merge_repeats_and_window(self):
-        f = _adapter_functions('_substeps')['_substeps']
-        titles = ['Add a Cube', 'Scale (S)', 'Scale (S)', 'Scale (S)', 'Move (G)', 'Inset', 'Extrude', 'Bevel', 'Loop cut']
-        ops = [{'part': 'Rod', 'title': 'Add'}] + [{'part': 'OilPan', 'title': t} for t in titles]
-        name = lambda m: m['part']
-        d = {'start': 0, 'end': len(ops) - 1}
-        rows = f(ops, d, 'OilPan', 5, name)     # op 5 is "Move (G)"
-        self.assertEqual([r['title'] for r in rows],
-                         ['1 earlier', 'Scale (S) ×3', 'Move (G)', 'Inset', 'Extrude', 'Bevel', '+1 more'])
-        self.assertEqual([r['state'] for r in rows], ['earlier', 'done', 'now', 'next', 'next', 'next', 'more'])
+    def test_one_tool_is_named_once_in_a_joined_turn(self):
+        f = _adapter_functions('_you_line')
+        said = {'x': 'Take the Move tool from the toolbar on the left and drag the red arrow', 'y': 'Take the Move tool from the toolbar on the left and drag the green arrow',
+                's': 'Take the Scale tool from the toolbar on the left and drag the red handle', 'add': 'open the Add menu'}
+        f['_you_do'] = lambda step, a: said[a]
+        self.assertEqual(f['_you_line']({}, ['x', 'y']), 'Take the Move tool from the toolbar on the left and drag the red arrow. Then drag the green arrow.')
+        self.assertEqual(f['_you_line']({}, ['add', 's']), 'Open the Add menu. Then take the Scale tool from the toolbar on the left and drag the red handle.')
 
-    def test_group_cut_into_sections_lists_sections(self):
-        # user decision 2026-12-23: the player shows the same outline as the Studio — chapter -> section -> step
-        f = _adapter_functions('_use_sections', '_substeps')['_use_sections']
-        ops = [{'id': i, 'part': p, 'title': t} for i, p, t in
-               (('a1', 'A', 'Add a Cube'), ('a2', 'A', 'Scale (S)'), ('b1', 'B', 'Add a Cube'), ('b2', 'B', 'Bevel'), ('c1', 'C', 'Add a Cylinder'))]
-        d = {'start': 0, 'end': 4, 'sections': [{'title': 'Shape the corners', 'step_ids': ['a1', 'a2']},
-                                                 {'title': 'Round the edges', 'step_ids': ['b1', 'b2', 'c1']}]}
-        f(d, ops, 3)
-        self.assertEqual(d['parts'], [{'name': 'Shape the corners', 'state': 'done'}, {'name': 'Round the edges', 'state': 'now'}])
-        self.assertEqual(d['unit'], 'section')
-        self.assertEqual([(r['title'], r['state']) for r in d['substeps']],      # every step of the section, any part
-                         [('Add a Cube', 'done'), ('Bevel', 'now'), ('Add a Cylinder', 'next')])
-        hud = (ROOT / 'src/native_tutorial/tutorial/runtime/viewport_hud.py').read_text()
-        self.assertIn("unit=step.get('unit') or 'part'", hud)
+    def test_tool_to_click_before_a_part_is_dragged(self):
+        f = _adapter_functions('_part_tool')
+        f['PART_TOOLS'] = {'obj_translate': 'builtin.move', 'obj_rotate': 'builtin.rotate', 'obj_resize': 'builtin.scale'}
+        step = {'operator': 'object.transform', 'do': 'Move the pin.'}
+        hand = {'hand': 'Move tool  ▸  drag the red arrow'}
+        self.assertEqual(f['_part_tool'](step, dict(hand, key='obj_translate:2')), 'builtin.move')
+        self.assertIsNone(f['_part_tool'](step, dict(hand, key='obj_resize', pull='Z')))      # S pulled from next to the part: no tool
+        self.assertIsNone(f['_part_tool'](step, {'key': 'obj_translate', 'hand': ''}))         # typed
+        self.assertIsNone(f['_part_tool'](dict(step, do=''), dict(hand, key='obj_translate')))
 
     def test_aids_cover_object_and_edit_changes(self):
         f = _adapter_functions('aids_for', '_change', '_length', '_signed')['aids_for']

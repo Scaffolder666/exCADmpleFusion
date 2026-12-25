@@ -84,53 +84,59 @@ class PlayerTests(unittest.TestCase):
         self.assertFalse(any(str(l).endswith(' s') and '/' in str(l) for l in labels))
         self.assertNotIn('WHY: FABRICATION',labels)
         self.assertTrue(any(i['action']=='PLAY' for i in items) and any(i['action']=='PAUSE' for i in items))
-    def test_group_outline_is_one_kind_of_row(self):
-        # User decision 2026-12-22 (replaces the part chips of 2026-12-20): the current group
-        # shows the part just made, the part being made and the next part as plain rows;
-        # its card says "part k of N" with a bar; other groups say how many parts they have.
-        hud=HUD();state=self.state()
-        state['steps'][0].update(tools=['Block','Bores','OilPan','Mount'],parts=[{'name':'Block','state':'done'},
-            {'name':'Bores','state':'now'},{'name':'OilPan','state':'next'},{'name':'Mount','state':'next'}])
-        state['steps'][1].update(tools=['Crankshaft','Rod'],parts=[{'name':'Crankshaft','state':'next'},{'name':'Rod','state':'next'}])
-        _,items,_=hud.layout(1600,1000,state)
-        parts=[i for i in items if i.get('role')=='part']
-        self.assertEqual([(p['label'],p['value'],p['selected']) for p in parts],
-                         [('Block','done',False),('Bores','now',True),('OilPan','next',False)])
-        self.assertFalse([i for i in items if i.get('role')=='chip'])      # no chips on group cards
-        card=next(i for i in items if i['action']=='STEP' and i['value']==0)
-        self.assertEqual(card['subtitle'],'part 2 of 4');self.assertAlmostEqual(card['progress'],.25)
-        nxt=next(i for i in items if i['action']=='STEP' and i['value']==1)
-        self.assertEqual(nxt['subtitle'],'2 parts');self.assertIsNone(nxt['progress'])
-        self.assertTrue(all(p['rect'][1]+p['rect'][3]<=card['rect'][1] for p in parts))   # under its card
-        self.assertEqual(len({round(p['rect'][2]) for p in parts}),1)                       # one row width
-        self.assertLess(nxt['rect'][1]+nxt['rect'][3],min(p['rect'][1] for p in parts))   # the next card moves down
-    def test_long_group_shows_three_parts(self):
-        # A recorded robot's torso group has 70 parts: only three part rows are drawn.
-        hud=HUD();state=self.state()
-        names=[f'Part{k:02d}' for k in range(70)]
-        state['steps'][0].update(tools=names,parts=[{'name':n,'state':'done' if k<40 else 'now' if k==40 else 'next'}
-                                                    for k,n in enumerate(names)])
+    def outline(self,parts=3):
+        """Two chapters; the first has two sections, the first of them with three parts of two steps each."""
+        def made(k,state):return {'name':f'Part {k}','first':2*k,'last':2*k+1,'state':state,'tools':[
+            {'icon':'cube','word':'Cube','first':2*k,'last':2*k,'star':False,'state':'done'},{'icon':'move','word':'Move','first':2*k+1,'last':2*k+1,'star':True,'state':'now'}]}
+        rows=[made(k,'done' if k==0 else 'now' if k==1 else 'next') for k in range(parts)];n=2*parts
+        one={'title':'Base','first':0,'last':n+1,'from':0.,'to':.75,'minutes':8,'progress':.3,'done':False,'resume':3,'sections':[
+            {'title':'Mount the plate','first':0,'last':n-1,'state':'now','parts':rows},{'title':'Shape the foot','first':n,'last':n+1,'state':'next','parts':[made(parts,'next')]}]}
+        two={'title':'Housing','first':n+2,'last':n+3,'from':.75,'to':1.,'minutes':3,'progress':0.,'done':False,'resume':n+2,'sections':[{'title':'','first':n+2,'last':n+3,'state':'next','parts':[made(parts+1,'next')]}]}
+        return dict(self.state(),outline={'chapters':[one,two],'marks':[.1,.11,.9]},step=3,elapsed=30.,total=100.)
+    def click(self,hud,state,test):
+        _,items,_=hud.layout(1600,1000,state);x,y,w,h=next(i for i in items if test(i))['rect'];calls=[]
+        self.assertTrue(hud.handle(Event(),x+w/2,y+h/2,1600,1000,state,lambda a,v:calls.append((a,v))));hud.reset_input()
+        return calls
+    def test_parts_choose_then_follow(self):
+        # User decision 2026-12-25: choose a chapter by its picture, then follow one section part by part.
+        hud=HUD();state=self.outline()
         panel,items,_=hud.layout(1600,1000,state)
-        self.assertEqual([p['label'] for p in items if p.get('role')=='part'],['Part39','Part40','Part41'])
-        card=next(i for i in items if i['action']=='STEP' and i['value']==0)
-        self.assertEqual(card['subtitle'],'part 41 of 70')
-        self.assertTrue(all(p['rect'][1]>=panel[1] for p in items if p.get('role')=='part'))
-    def test_part_being_made_lists_its_small_steps(self):
-        # User request 2026-12-20: group -> part -> small steps, one level each; the
-        # "k earlier" / "+k more" counters are not drawn (user decision 2026-12-22).
-        hud=HUD();state=self.state()
-        state['steps'][0].update(tools=['Block','OilPan'],parts=[{'name':'Block','state':'done'},{'name':'OilPan','state':'now'}],
-            substeps=[{'title':'1 earlier','state':'earlier'},{'title':'Scale the OilPan (S) ×3','state':'done'},
-                      {'title':'Move the OilPan (G)','state':'now'},{'title':'+2 more','state':'more'}])
+        self.assertEqual([(i['label'],i.get('state')) for i in items if i['role'] in ('part_card','part_now')],[('Part 0','done'),('Part 1',None),('Part 2','next')])
+        self.assertEqual([i['label'] for i in items if i['role']=='section'],['Mount the plate','Shape the foot'])   # only the open one shows its parts
+        self.assertEqual([(i['label'],i['selected'],i['star']) for i in items if i['role']=='tool'],[('Cube',False,False),('Move',True,True)])
+        self.assertFalse([i for i in items if i['role'] in ('card','chip')])
+        self.assertTrue(all(i['rect'][1]>=panel[1] and i['rect'][0]>=panel[0] for i in items))
+        self.assertEqual(self.click(hud,state,lambda i:i['label']=='‹ All chapters'),[])                    # the lesson stays where it is
         _,items,_=hud.layout(1600,1000,state)
-        subs=[i for i in items if i.get('role')=='substep']
-        self.assertEqual([(i['label'],i['value'],i['selected']) for i in subs],
-            [('Scale the OilPan (S) ×3','done',False),('Move the OilPan (G)','now',True)])
-        oil=next(i for i in items if i.get('role')=='part' and i['label']=='OilPan')
-        self.assertTrue(all(i['rect'][1]+i['rect'][3]<=oil['rect'][1] for i in subs))       # under the part
-        self.assertGreater(subs[0]['rect'][0],oil['rect'][0]+8)                                # indented one level
-        nxt=next(i for i in items if i['action']=='STEP' and i['value']==1)
-        self.assertLess(nxt['rect'][1]+nxt['rect'][3],min(i['rect'][1] for i in subs))
+        self.assertEqual([i['label'] for i in items if i['role']=='chapter'],['1  Base','2  Housing'])
+        self.assertEqual(self.click(hud,state,lambda i:i['label']=='1  Base'),[]);self.assertFalse(hud.browse)  # back to the same place
+        self.click(hud,state,lambda i:i['label']=='‹ All chapters')
+        self.assertEqual(self.click(hud,state,lambda i:i['label']=='2  Housing'),[('GOTO',10-2)]);self.assertFalse(hud.browse)
+        self.assertEqual(self.click(hud,state,lambda i:i['label']=='Part 2'),[('GOTO',4)])
+        self.assertEqual(self.click(hud,state,lambda i:i['label']=='Shape the foot'),[('GOTO',6)])
+    def test_parts_overview_shows_the_chapters_and_its_words(self):
+        hud=HUD();state=dict(self.outline(),overview=True,index=-1);_,items,_=hud.layout(1600,1000,state)
+        self.assertEqual(len([i for i in items if i['role']=='chapter']),2)
+        self.assertFalse([i for i in items if i['role']=='chapter' and i['selected']])
+        self.assertTrue([i for i in items if 'A stand holds a phone.' in i['label']])
+    def test_parts_timeline_is_the_seek_bar(self):
+        hud=HUD();state=self.outline();_,items,_=hud.layout(1600,1000,state)
+        a,b=[i['rect'] for i in items if i['role']=='block'];self.assertGreater(a[2],2.5*b[2])       # as wide as the chapter is long
+        self.assertEqual(len([i for i in items if i['role']=='mark']),2)                              # neighbours share a dot
+        calls=self.click(hud,state,lambda i:i['action']=='SEEK');self.assertEqual(calls[0][0],'SEEK');self.assertAlmostEqual(calls[0][1],.5)
+        self.assertEqual(len([i for i in items if i['action']=='SEEK']),1)
+    def test_long_section_keeps_the_part_being_made_in_view(self):
+        hud=HUD();state=self.outline(27);rows=state['outline']['chapters'][0]['sections'][0]['parts']
+        for k,p in enumerate(rows):p['state']='now' if k==20 else 'next'
+        state['step']=40;panel,items,most=hud.layout(1600,1000,state)
+        self.assertGreater(most,0);self.assertEqual([i['label'] for i in items if i['role']=='part_now'],['Part 20'])
+        self.assertTrue(all(i['rect'][1]>=panel[1]+60*hud.ui_scale for i in items if i['role'] in ('part_card','part_now')))
+    def test_parts_panel_draws(self):
+        for over in (False,True):
+            drawn=[];state=dict(self.outline(),overview=over)
+            HUD().draw(1600,1000,state,lambda *a:None,lambda *a:drawn.append(a[2]),lambda t,s:len(str(t))*s*.5,lambda *a:None,lambda *a:drawn.append(a[3]),lambda x,y,w,h,e:drawn.append(e['picture'][0]))
+            self.assertIn('chapter',drawn)
+            if not over:self.assertIn('icon:cube',drawn);self.assertIn('part',drawn)
     def test_lessons_without_parts_keep_their_chips(self):
         hud=HUD();state=self.state();state['index']=0
         state['steps'][1].update(tools=['Cube','Bevel'])

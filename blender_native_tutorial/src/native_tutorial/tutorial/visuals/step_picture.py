@@ -260,3 +260,79 @@ def render(steps, first, last, width, height, allowed=None):
         gpu.state.depth_mask_set(False)
         gpu.state.line_width_set(1.)
     return off, [tuple(project(p) for p in arrow) for arrow in data['arrows']]
+
+
+FAINT = (.47, .51, .60)
+_WHOLE = {}
+
+
+def _whole(steps):
+    """{part: its finished mesh} without the parts that only cut others; kept for the lesson shown last."""
+    if id(steps) not in _WHOLE:
+        cutters, parts = _cutters(steps), {}
+        for step in steps:
+            if step.get('frames') and step.get('object') not in cutters:
+                parts[step.get('object')] = step['frames'][-1]
+        _WHOLE.clear()
+        _WHOLE[id(steps)] = {name: _mesh(frame) for name, frame in parts.items()}
+    return _WHOLE[id(steps)]
+
+
+def place(steps, first, last, chapter):
+    """(faint meshes, purple meshes, points to frame): where in the finished model something is.
+    A chapter shows the whole model; a part is shown close, with what is around it."""
+    whole = _whole(steps)
+    names = {s.get('object') for s in steps[first:last + 1]}
+    purple = [whole[n] for n in names if n in whole] if chapter else []
+    if not purple:                      # one part as it is after these steps; also one that only cuts
+        made = {s.get('object'): s['frames'][-1] for s in steps[first:last + 1] if s.get('frames')}
+        purple = [_mesh(f) for f in made.values()]
+    faint = [m for n, m in whole.items() if n not in names]
+    if chapter:
+        return faint, purple, np.concatenate([m[0] for m in list(whole.values()) + purple])
+    points = np.concatenate([m[0] for m in purple])
+    middle, size = (points.min(0) + points.max(0)) / 2, np.ptp(points, axis=0)
+    around = np.maximum(size * .62, size.max() * .42)
+    return faint, purple, np.array([middle + around * np.array((i, j, k)) for i in (-1, 1) for j in (-1, 1) for k in (-1, 1)])
+
+
+def render_place(steps, first, last, width, height, chapter):
+    """GPUOffScreen of place(): the model see-through grey, the part on top in purple, no background."""
+    import gpu
+    from gpu_extras.batch import batch_for_shader
+    from mathutils import Matrix
+    faint, purple, points = place(steps, first, last, chapter)
+    rows, _ = view(points, width / height)
+    everything = np.concatenate([m[0] for m in faint + purple])
+    eye = np.asarray(EYE) / np.linalg.norm(EYE)
+    d0, d1 = float((everything @ eye).min()), float((everything @ eye).max())
+    rows[2] = [*(eye * -1.96 / max(d1 - d0, 1e-9)), .98 * (d0 + d1) / max(d1 - d0, 1e-9)]     # nothing is cut off in depth
+    off = gpu.types.GPUOffScreen(width, height)
+    fill, line = gpu.shader.from_builtin('SMOOTH_COLOR'), gpu.shader.from_builtin('UNIFORM_COLOR')
+    with off.bind():
+        gpu.state.active_framebuffer_get().clear(color=(1., 1., 1., 0.), depth=1.)
+        gpu.state.depth_mask_set(True)
+        gpu.state.depth_test_set('LESS_EQUAL')
+        with gpu.matrix.push_pop(), gpu.matrix.push_pop_projection():
+            gpu.matrix.load_matrix(Matrix.Identity(4))
+            gpu.matrix.load_projection_matrix(Matrix(rows))
+            for meshes, colour, alpha in ((faint, FAINT, .42), (purple, PURPLE, 1.)):
+                gpu.state.active_framebuffer_get().clear(depth=1.)
+                tris = [m[0][m[2]] for m in meshes if len(m[2])]
+                if not tris:
+                    continue
+                tri = np.concatenate(tris)
+                fill.bind()
+                batch_for_shader(fill, 'TRIS', {'pos': tri.reshape(-1, 3).astype(np.float32),
+                                                'color': shades(tri, colour, alpha)}).draw(fill)
+            gpu.state.line_width_set(1.5)
+            for mesh in purple:
+                edges = _edges(mesh[0], mesh[1])
+                if len(edges):
+                    line.bind()
+                    line.uniform_float('color', PURPLE_EDGE)
+                    batch_for_shader(line, 'LINES', {'pos': edges.astype(np.float32)}).draw(line)
+        gpu.state.depth_test_set('NONE')
+        gpu.state.depth_mask_set(False)
+        gpu.state.line_width_set(1.)
+    return off

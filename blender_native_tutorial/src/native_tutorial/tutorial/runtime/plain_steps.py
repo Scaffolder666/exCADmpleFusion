@@ -1,0 +1,111 @@
+"""Plain words for the steps of a recorded lesson that was exported without the Studio's wording: one
+sentence that says what to do with the shape, no keys and no numbers (user rules 2026-12-24), so its
+steps get the same picture card as a worded lesson. The author's own texts always win. No Blender API."""
+import re
+
+from .outline import plain
+
+THINGS = {'FACE': 'face', 'EDGE': 'edge', 'VERT': 'point'}
+ADDED = {'ARRAY': 'Give the {name} an Array: the tool that makes copies in a row.',
+         'MIRROR': 'Give the {name} a Mirror: the tool that makes the same shape on the other side.',
+         'BOOLEAN': 'Give the {name} a Boolean: the tool that uses one part to change another.',
+         'BEVEL': 'Give the {name} a Bevel: the tool that rounds sharp edges.',
+         'SOLIDIFY': 'Give the {name} a Solidify: the tool that makes a thin sheet thick.',
+         'SUBSURF': 'Give the {name} a Subdivision Surface: the tool that makes a shape smooth.'}
+SET = {'ARRAY': 'Set how far apart the copies are, so they land on the coloured shape.',
+       'MIRROR': 'Choose the direction, so the copy lands on the coloured shape.',
+       'BEVEL': 'Set how wide the rounded edges are.', 'SOLIDIFY': 'Set how thick the sheet gets.',
+       'SUBSURF': 'Set how smooth the shape gets.'}
+MESH = {'mesh.extrude_region_move': 'Pull the marked {thing} until it reaches the coloured shape.',
+        'mesh.extrude_region': 'Pull the marked {thing} until it reaches the coloured shape.',
+        'mesh.inset': 'Make a smaller copy of the marked {thing} inside it.',
+        'mesh.bevel': 'Round the edges of the marked {thing}.',
+        'mesh.subdivide': 'Split the marked {thing} into smaller ones, to have more to shape.',
+        'mesh.loopcut_slide': 'Cut a new line around the shape.',
+        'mesh.spin': 'Sweep the marked {thing} around in a circle.',
+        'mesh.duplicate_move': 'Copy the marked {thing} and put the copy on the coloured shape.',
+        'mesh.delete': 'Delete the marked {thing}.',
+        'mesh.merge': 'Join the marked points into one.',
+        'mesh.bridge_edge_loops': 'Fill the gap between the two marked outlines.',
+        'transform.resize': 'Resize the marked {thing} until it matches the coloured shape.',
+        'transform.translate': 'Move the marked {thing} onto the coloured shape.',
+        'transform.rotate': 'Turn the marked {thing} until it matches the coloured shape.',
+        'transform.shrink_fatten': 'Push the marked {thing} until it matches the coloured shape.',
+        'curve.point_move': 'Move the marked point onto the coloured line.',
+        'object.curve_settings': 'Make the line thick, like a wire.',
+        'object.curve_add': 'Add a line. It will become the {name}.',
+        'object.duplicate': 'Copy the {name} and put the copy on the coloured shape.',
+        'object.join': 'Join the selected parts into one.',
+        'object.convert': 'Turn the {name} into a normal shape that can be edited.'}
+
+
+def _kind(steps, index):
+    """The type of the modifier a step sets, from the step that added it."""
+    step = steps[index]
+    name = (step.get('args') or {}).get('name')
+    return next((str(a.get('type')) for a in ((s.get('args') or {}) for s in reversed(steps[:index + 1])
+                 if s.get('operator') == 'object.modifier_add' and s.get('object') == step.get('object')) if a.get('name') == name), '')
+
+
+def sentence(steps, index):
+    step = steps[index]
+    args, operator = step.get('args') or {}, str(step.get('operator'))
+    name = plain(step.get('part')).lower() or 'part'
+    if operator == 'object.primitive_add':
+        kind = str(args.get('kind') or 'shape').replace('_', ' ').replace('uv ', '').replace('ico ', '')
+        return f'Add a {kind}. It will become the {name}.'
+    if operator == 'object.transform':
+        if args.get('transform') == 'translate':
+            return f'Move the {name} onto the coloured shape.'
+        if args.get('transform') == 'rotate':
+            return f'Turn the {name} the way the curved arrow shows, until it fits the coloured shape.'
+        values = [abs(float(v)) for v in args.get('value') or [1]]
+        return f"{'Shrink' if max(values) <= 1 else 'Stretch'} the {name} to fill the coloured shape."
+    if operator == 'object.transform_apply':
+        what = 'size' if args.get('scale') else 'angle' if args.get('rotation') else 'place'
+        return f'Save this {what} as the normal one, so the next tools work evenly. Nothing moves.'
+    if operator == 'object.modifier_add':
+        return ADDED.get(args.get('type'), 'Add this modifier to the {name}.').format(name=name)
+    if operator == 'object.modifier_set':
+        kind = _kind(steps, index)
+        if kind == 'BOOLEAN':
+            settings = args.get('settings') or {}
+            pointed = settings.get('object')
+            pointed = pointed.get('part') if isinstance(pointed, dict) else None
+            other = plain(next((s.get('part') for s in steps if s.get('object') == pointed and s.get('part')), '')).lower()
+            if other:
+                return {'UNION': f'Pick the {other}, to join them to the {name}.',
+                        'INTERSECT': f'Pick the {other}, to keep only what is inside both shapes.'}.get(
+                            settings.get('operation'), f'Pick the {other}, to cut that shape out of the {name}.')
+        return SET.get(kind, 'Set the modifier until it matches the coloured shape.')
+    if operator == 'object.modifier_apply':
+        return f'Make the change to the {name} permanent.'
+    select = step.get('select')
+    mode = select.get('mode') if isinstance(select, dict) else {'all_edges': 'EDGE', 'all_verts': 'VERT'}.get(select, 'FACE')
+    many = not isinstance(select, dict) or len(select.get('indices') or [0, 0]) > 1
+    thing = THINGS.get(mode, 'part') + ('s' if many else '')
+    text = 'Round the marked {thing}.' if operator == 'mesh.bevel' and mode == 'EDGE' else MESH.get(operator)
+    if not text:
+        return ''
+    text = text.format(thing=thing, name=name)
+    return text.replace('it reaches', 'they reach').replace('it matches', 'they match').replace('inside it', 'inside them') if many and '{thing}' in MESH[operator] else text
+
+
+def fill(lesson):
+    """Adds the sentence to every step that has none, and spells part names in titles as words. In memory only."""
+    steps = lesson.get('steps') or []
+    if not any(s.get('rec') is not None for s in steps):       # not a recording: it has its own texts
+        return lesson
+    names = sorted({str(s['part']) for s in steps if s.get('part')}, key=len, reverse=True)
+    for index, step in enumerate(steps):
+        if not str(step.get('do') or '').strip():
+            text = sentence(steps, index)
+            if text:
+                step['do'] = text
+        title = str(step.get('title') or '')
+        for name in names:
+            if plain(name) != name:
+                title = re.sub(r'(?<!\w)' + re.escape(name) + r'(?!\w)', plain(name).lower(), title)
+        if title:
+            step['title'] = title[0].upper() + title[1:]
+    return lesson

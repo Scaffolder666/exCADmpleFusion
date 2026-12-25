@@ -76,6 +76,22 @@ def update(ident,**changes):
     raise ValueError('Select an editable library item.')
 
 
+def progress(ident):
+    """Numbers of the steps the learner has been through in this tutorial."""
+    try:values=json.loads((root()/'progress.json').read_text(encoding='utf8')).get(ident,[])
+    except (OSError,ValueError,AttributeError):return []
+    return [v for v in values if type(v) is int and v>=0] if isinstance(values,list) else []
+
+
+def save_progress(ident,steps):
+    p=root()/'progress.json'
+    try:data=json.loads(p.read_text(encoding='utf8'))
+    except (OSError,ValueError):data={}
+    if not isinstance(data,dict):data={}
+    data[ident]=list(steps)
+    tmp=p.with_suffix('.tmp');tmp.write_text(json.dumps(data),encoding='utf8');tmp.replace(p)
+
+
 def guide_seen(ident):
     """Save acknowledged guidance per tutorial, including the built-in demo."""
     p=root()/'guidance.json'

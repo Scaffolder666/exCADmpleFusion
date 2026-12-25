@@ -860,4 +860,4 @@ class AuthorWordsOnCardTests(unittest.TestCase):
         self.assertIn("else _step_do(first),w-tx-pad",body)
         self.assertIn("keys=_wrap_px(exact,w-2*pad,ss,4) if opened else []",body)
         self.assertIn("S['turn_buttons']['TURN_MORE']",body)        # the bottom line opens and closes them
-        self.assertIn("if turn.get('action') and turn['first']!=START and _step_do(turn['first'])",src)   # other lessons keep their card
+        self.assertIn("turn.get('action') and turn['first']!=START and _step_do(turn['first'])",src)   # other lessons keep their card

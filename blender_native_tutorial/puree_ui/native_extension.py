@@ -122,6 +122,8 @@ def _open_player(context,ident):
     runtime=import_module('.tutorial.runtime.blender_adapter',backend.__name__)
     runtime.TOUR=runtime.guidance.Tour(studio_store.guide_seen(ident))
     backend.S['guide_save']=lambda key:studio_store.guide_ack(ident,key)
+    backend.S['steps_done']=set(studio_store.progress(ident))      # where the learner was last time
+    backend.S['progress_save']=lambda steps:studio_store.save_progress(ident,steps)
     backend.S['studio_mode']=False
     backend.S['studio_player']=True
     backend.S['overview_active']=True;backend.S['overview_hold']=None

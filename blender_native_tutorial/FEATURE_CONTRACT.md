@@ -83,6 +83,9 @@ All paths below are relative to `blender_native_tutorial/`. This is the current 
 | `src/native_tutorial/compiler_cli.py` | Compatibility entry point for the package compiler CLI | Existing build and subprocess callers |
 | `src/native_tutorial/tutorial/runtime/teacher.py` | Reference frame state, offset/framing, virtual gesture timing, speech rendering/playback | F10, F12, F14–F17; no learner object/scene/tool/selection mutation |
 | `src/native_tutorial/tutorial/runtime/camera.py` | Pure framing targets, view direction choice, easing and learner-idle rule | F14; no Blender API |
+| `src/native_tutorial/tutorial/runtime/outline.py` | The panel's outline of a lesson made of parts: chapters, sections, parts, their tools, what is done and where to go on | F02, F07; no Blender API |
+| `src/native_tutorial/tutorial/runtime/plain_steps.py` | One plain sentence per step for recorded lessons exported without wording; the author's own words win | F12, F15; no Blender API |
+| `src/native_tutorial/tutorial/runtime/following.py` | What the card says when the learner's mode, selection or part is not what the step builds on | F17; no Blender API |
 | `src/native_tutorial/tutorial/runtime/properties_guide.py` | Where the wrench tab, "Add Modifier" and the taught modifiers' rows are in Blender's Properties editor | F12; no Blender API |
 | `src/native_tutorial/tutorial/runtime/turning.py` | Which way a turned part faces, and the turn between two meshes | F12; no Blender API |
 | `src/native_tutorial/tutorial/runtime/blender_look.py` | Pure Blender-look vocabulary: mode/select-mode, modal header text, Adjust Last Operation rows, toolbar slot estimate | F11, F12; no Blender API |
@@ -2151,3 +2154,39 @@ Regression tests run / outcomes: `python3 -m pytest -q tests puree_ui --ignore=t
 Desktop checks performed / remaining: Radial's Array steps in Blender 5.3 under xvfb, normal layout and maximized view; places compared with screenshots at interface sizes 1 and 1.5. Not checked on a Mac; not tried by a person.
 
 Known limitations or unintended effects: Blender does not tell scripts where its buttons are. Under another kind of modifier, a folded one, a changed sub-panel or a scrolled list, the whole list is framed or the frame can be off. The menu that opens after "Add Modifier" is not marked.
+
+## Change report: Choose a chapter by its picture, then follow it part by part (2026-12-25)
+
+Request (user): match the player's small panel to the new authoring interface, with a better visual way to choose and follow; "我觉得现在方向对的，你就把 usability 做到极致就好，就做这一个案例" (the direction is right, take usability to the extreme on this one case, the Radial engine).
+
+Target feature IDs: F02, F07 (panel of lessons made of parts), F12 (hand and tool light when a whole part is dragged), F13 (faint goal model), F14 (view after a jump), F18.
+
+Protected neighboring features: lessons of one part keep their chapter list; Library, Studio view, voice, clips and the turn card's picture are unchanged; F17 stays read-only.
+
+Files changed and why: `runtime/outline.py`, `runtime/plain_steps.py` (new). `runtime/viewport_hud.py`: chapters as a picture grid with minutes and progress; inside a chapter the open section shows its parts and Blender's own tool icons; one block timeline is the seek bar. `runtime/blender_adapter.py`: the panel's state, the part pictures, the hand clicks the tool first and then shows the pull again and again, one pointer instead of two, the view goes to the work after a jump into the middle of a chapter, a tutorial opened again goes on where the learner was, other chapters' faint lines fade when the view is close. The panel no longer asks the view and the view the panel in a circle (about a thousand calls deep in each redraw; it also stopped the learner's place from being saved). `visuals/step_picture.py`: pictures of a chapter or part in the finished model. `storage/library.py`, `puree_ui/native_extension.py`: `progress.json` next to the library. `runtime/attention.py`: plain texts for whole-part tools. `modules/design_goal/logic.py`, `runtime/compilation.py`: chapters are checked once per lesson, not in every redraw.
+
+Behavior changes approved by user: the panel as above; round up/down chapter buttons are gone for lessons made of parts (the grid replaces them).
+
+Regression tests run / outcomes: `pytest tests` 131 passed; `pytest puree_ui` 302 passed, 9 skipped (new: `tests/test_outline.py`, panel tests in `puree_ui/test_player_hud.py`). The tests of the replaced part list were replaced with it.
+
+Desktop checks performed / remaining: Radial, V8 and H-Quad panels in Blender 5.3 under xvfb; the first steps of the Radial played by a simulated learner; the learner's place is saved and read again. Not checked on a Mac, with a real mouse, with real voice, or by a person.
+
+Known limitations or unintended effects: a redraw of the Radial takes 60-85 ms with software drawing here; not measured on a graphics card. Part names are the model's own ("Cyl").
+
+## Change report: The player follows what the learner really did (2026-12-25)
+
+Request (user): the player should read the learner's state: steps have an order, and "I selected only one face and then followed you to the tool; it works, but the result is different".
+
+Target feature IDs: F17 (checks and recovery on the learner's turn), F12 (hand and light), read-only.
+
+Protected neighboring features: learner autonomy: nothing is selected, undone or switched for the learner; Skip always goes on.
+
+Files changed and why: `runtime/following.py` (new): the wording. `runtime/blender_adapter.py` (`_follow`, `_follow_part`, `_follow_tick`): on the learner's turn the step's earlier actions are read again, not only the one asked for. A lost selection, another mode or another part is asked for again before the tool. When the shape was changed from a wrong selection, or another part was changed, the card says what happened and asks for Ctrl+Z until it is back; the step gets no check mark before that. `tests/gui_playthrough.py`: `EXCAM_TEST_LOST=1` plays a learner who goes wrong on purpose.
+
+Behavior changes approved by user: as in the request; the wording and the four cases are the developer's proposal, to be confirmed.
+
+Regression tests run / outcomes: as above (new: `tests/test_following.py`).
+
+Desktop checks performed / remaining: in Blender 5.3 under xvfb on the Radial: another part clicked, another part moved, Edit Mode left on, a face not selected, and the tool used without it, at a whole-part step (16), a face step (12) and a Boolean step (28). Each was named and the message went away once put right. The state was put back by script, not with a real Ctrl+Z.
+
+Known limitations or unintended effects: in Edit Mode the selection is followed for Extrude, Inset and Bevel only. A mistake made while the teacher is still showing is named when the learner's turn begins. A right selection with a wrong distance keeps the earlier behavior (the step waits).

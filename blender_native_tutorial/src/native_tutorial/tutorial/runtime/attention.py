@@ -22,6 +22,14 @@ TOOL_COPY={
     'mesh.intersect_boolean':'Combine or cut geometry using the specified Boolean operation.',
     'mesh.duplicate_move':'Copy the selection and move the copy into place.',
     'mesh.loopcut_slide':'Cut a new edge loop around the faces and slide it into place.',
+    'object.primitive_add':'Start from a simple ready-made shape.',
+    'object.transform':'Move, turn or resize the whole part.',
+    'object.transform_apply':'Take the size it has now as its normal size, so the next tools work evenly.',
+    'object.modifier_add':'A modifier changes how the part looks. The part itself stays as it is, so you can always change your mind.',
+    'object.modifier_set':'These are the settings of the modifier. Change them until the part fits.',
+    'object.modifier_apply':'Make what the modifier does permanent.',
+    'object.duplicate':'Make a second one of this part.',
+    'object.join':'Make several parts one part.',
 }
 
 def presented_beat(step,stage,scripted,first_use=True):
@@ -38,7 +46,7 @@ def presented_beat(step,stage,scripted,first_use=True):
     tier=TIERS.get(op,'core')
     if tier=='basic' and (not first_use or str(op).startswith('mesh.primitive_')):return None   # Add is taught by the start turn
     name=step.get('tool') or 'Native operation'
-    why=step.get('tool_why') or TOOL_COPY.get(op,'Apply this operation to the selected geometry.')
+    why=step.get('tool_why') or TOOL_COPY.get(op,'Use this tool on the marked part.')
     # No key-list 'how' text (user 2026-12-10: no shortcuts); the menu path says where it is.
     details=[t for t in (step.get('tip') or TIPS.get(op,''),
                          (MENU_PATHS[op]+'.') if op in MENU_PATHS else '') if t] if first_use else []

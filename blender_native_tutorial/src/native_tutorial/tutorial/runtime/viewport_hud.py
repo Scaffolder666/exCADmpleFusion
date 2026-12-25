@@ -22,6 +22,10 @@ CHAPTER_COLORS = ((.56, .36, .71, 1.), (.27, .62, .57, 1.), (.88, .50, .47, 1.),
 PANEL_BG = (.965, .970, .976, 1.)
 INK = (.13, .16, .20, 1.)
 MUTED = (.45, .49, .55, 1.)
+DONE = (.13, .60, .33, 1.)
+STAR = (.96, .60, .07, 1.)     # a step the author explains extra, as in the Studio
+PLAYHEAD = (.91, .22, .22, 1.)
+WELL = (.945, .937, .973, 1.)  # behind every picture of the model
 NOW = (.44, .28, .80, 1.)      # the step being done: the same purple as the teacher's cursor (user decision 2026-12-24)
 
 
@@ -42,6 +46,9 @@ def contains(rect, x, y):
     return a <= x < a+w and b <= y < b+h
 
 
+OUTLINE_ROLES=('block','mark','playhead','chapter','chapter_head','section','part_card','part_now','tool')
+
+
 class PlayerHUD:
     def __init__(self):
         self.x = self.top = None
@@ -55,6 +62,7 @@ class PlayerHUD:
         self.reason_stage = None
         self.capture = None
         self.last_active = None
+        self.browse = False        # a lesson of parts: the pictures of all chapters are shown
         self.hover = None
         # Large by design: logical size x Blender's display scale (Retina = 2).
         self.ui_scale = 0.9
@@ -64,15 +72,24 @@ class PlayerHUD:
         self.capture = None
         self.hover = None
 
-    def _layout(self, width, height, state):
-        """Return the panel and its visible controls, with semantic actions."""
+    def _panel(self, width, height):
+        """Where the panel is, whatever it shows."""
         margin = 8
         w = min(max(340, self.w), max(1, width-2*margin))
         h = 42 if self.collapsed else min(max(440, self.h), max(1, height-2*margin))
         x = clamp(width-w-18 if self.x is None else self.x, margin, width-w-margin)
         top = clamp(height-45 if self.top is None else self.top, h+margin, height-margin)
         y = top-h
-        panel = (x,y,w,h)
+        return x,y,w,h
+
+    def panel(self, width, height):
+        """The panel's rectangle in window pixels."""
+        scale=self._scale(width,height)
+        return tuple(v*scale for v in self._panel(width/scale,height/scale))
+
+    def _layout(self, width, height, state):
+        """Return the panel and its visible controls, with semantic actions."""
+        panel = (x,y,w,h) = self._panel(width,height);top = y+h
         items = []
         self.reason_rect=None
         self.reason_max_scroll=0
@@ -115,6 +132,8 @@ class PlayerHUD:
             add(state.get('status',''),(x+10,y+4,w-30,18))
             add('//',(x+w-18,y,18,18),'RESIZE')
             return panel,items,max_scroll
+        if state.get('outline'):
+            return panel,items,self._layout_outline(panel,state,add)
         running=bool(state.get('playing') or state.get('autoplay'))
         ready=state.get('ready',False)
         # Controls row: Library, then round Previous / Pause / Play buttons.
@@ -134,34 +153,9 @@ class PlayerHUD:
         reason_min=0      # the reasoning box was removed (2026-12-08)
         pitch=106      # bigger pictures of the model so far, four cards in the panel (user requests 2026-12-19)
         room=list_top-(y+bottom_area+reason_min)
-        # One kind of row, three levels (user decision 2026-12-22, replaces the part chips):
-        # the group card says "part k of N" with a bar; under it the part just made (✓),
-        # the part being made (▸) with its small steps, and the next part. Other groups
-        # say how many parts they have.
-        def outline(step):
-            parts=step.get('parts') or []
-            if not parts:return []
-            k=next((i for i,q in enumerate(parts) if q.get('state')=='now'),
-                   next((i for i,q in enumerate(parts) if q.get('state')!='done'),None))
-            if k is None:return []
-            subs=[q for q in step.get('substeps') or () if q.get('state') not in ('earlier','more')]
-            rows=([('part',parts[k-1])] if k else [])+[('part',parts[k])]
-            if parts[k].get('state')=='now':rows+=[('sub',q) for q in subs]
-            return rows+([('part',parts[k+1])] if k+1<len(parts) else [])
-        def part_count(step):
-            parts=step.get('parts') or []
-            if not parts:return '',None
-            done=sum(q.get('state')=='done' for q in parts)
-            k=next((i for i,q in enumerate(parts) if q.get('state')=='now'),None)
-            unit=step.get('unit') or 'part'     # 'section' once a group is cut into sections (2026-12-23)
-            if k is not None:return f'{unit} {k+1} of {len(parts)}',done/len(parts)
-            return (f'✓ {len(parts)} {unit}s' if done==len(parts) else f'{len(parts)} {unit}s'),None
-        listed=outline(steps[active]) if 0<active<len(steps) else []
-        ROW=22
-        extra=len(listed)*ROW+(6 if listed else 0)
-        list_height=max(pitch,min(len(steps)*pitch+extra,room if room>=pitch else pitch))
+        list_height=max(pitch,min(len(steps)*pitch,room if room>=pitch else pitch))
         list_bottom=list_top-list_height
-        capacity=max(1,int((list_height-extra)/pitch))
+        capacity=max(1,int(list_height/pitch))
         max_scroll=max(0,len(steps)-capacity)
         if active!=self.last_active:
             self.last_active=active
@@ -171,45 +165,25 @@ class PlayerHUD:
         line_x=x+24
         add('',(line_x-1.5,list_bottom+6,3,list_height-6),role='tl_line')
         slot_top=list_top
-        for i in range(self.scroll,len(steps)):
-            step=steps[i];rows=listed if i==active else []
-            need=pitch+(len(rows)*ROW+6 if rows else 0)
-            if slot_top-need<list_bottom-1 and i>self.scroll:break
-            card=(x+42,slot_top-86,w-42-24,82)
+        for i in range(self.scroll,min(len(steps),self.scroll+capacity)):
+            step=steps[i];card=(x+42,slot_top-86,w-42-24,82)
             tools=[str(t).upper() for t in step.get('tools',[])]
-            count,progress=part_count(step) if i else ('',None)
-            if i==0:subtitle=step['subtitle']
-            else:
-                # No subtitle: the title names the decision (user decision 2026-12-06);
-                # a group of parts says how far it is (user decision 2026-12-22).
-                subtitle=count
+            # No subtitle on a decision: the title names it (user decision 2026-12-06).
             # Each row carries a picture (user-approved 2026-12-05): the teacher's
             # model at the end of that decision; Overview shows the finished model.
             pic=state.get('final_index') if i==0 else step.get('end')
             add(str(step.get('title','Design decision')).upper(),card,'OVERVIEW' if i==0 else 'STEP',
-                None if i==0 else i-1,i==active,role='card',color=chapter_color(i),subtitle=subtitle,
+                None if i==0 else i-1,i==active,role='card',color=chapter_color(i),subtitle=step['subtitle'] if i==0 else '',
                 badge='' if i==0 else f'{i:02d}',operator=step.get('operator',''),
-                entry={'step_index':pic} if pic is not None else None,
-                progress=progress if i==active else None)
+                entry={'step_index':pic} if pic is not None else None)
             add('',(line_x-6,card[1]+card[3]/2-6,12,12),role='tl_dot',selected=i==active,color=chapter_color(i))
-            if rows:
-                py=card[1]-8
-                for kind,row in rows:
-                    py-=ROW
-                    if kind=='part':
-                        add(row['name'],(card[0]+8,py,card[2]-12,ROW-2),role='part',color=chapter_color(i),
-                            selected=row.get('state')=='now',value=row.get('state'))
-                    else:
-                        add(row['title'],(card[0]+26,py,card[2]-30,ROW-2),role='substep',color=chapter_color(i),
-                            selected=row['state']=='now',value=row['state'])
-            elif not step.get('parts'):
-                cx=card[0]+card[2]-14
-                shown=tools[:3]+([f'+{len(tools)-3}'] if len(tools)>3 else [])
-                for tool in reversed(shown):
-                    cw=min(110,14+len(tool)*8.2)
-                    cx-=cw+6
-                    add(tool,(cx,card[1]-13,cw,22),role='chip',color=chapter_color(i))
-            slot_top-=need
+            cx=card[0]+card[2]-14
+            shown=tools[:3]+([f'+{len(tools)-3}'] if len(tools)>3 else [])
+            for tool in reversed(shown):
+                cw=min(110,14+len(tool)*8.2)
+                cx-=cw+6
+                add(tool,(cx,card[1]-13,cw,22),role='chip',color=chapter_color(i))
+            slot_top-=pitch
         if max_scroll:
             track_h=max(1,list_height)
             thumb=max(18,track_h*capacity/max(1,len(steps)))
@@ -237,6 +211,111 @@ class PlayerHUD:
         if state.get('view_away'):add('◎  Reset view',(x+12+d+10,y+19,114,30),'RESET_VIEW',enabled=ready,role='pill')
         add('//',(x+w-16,y,16,16),'RESIZE')
         return panel,items,max_scroll
+
+    # A lesson made of parts (user decision 2026-12-25): choose a chapter by its picture, then
+    # follow one section part by part. One timeline under both; the same signs as in the Studio.
+    def _layout_outline(self,panel,state,add):
+        x,y,w,h=panel;top=y+h;chapters=state['outline']['chapters'];now=state.get('step',0)
+        running=bool(state.get('playing') or state.get('autoplay'));ready=state.get('ready',False)
+        current=min(max(state.get('index',0),0),len(chapters)-1)
+        choose=bool(state.get('overview') or self.browse)
+        row=top-36-54;d=42
+        if choose:
+            add('‹ Library',(x+12,row+8,100,32),'LIBRARY',role='pill')
+            if not state.get('overview'):add('Overview',(x+118,row+8,94,32),'OVERVIEW',role='pill')
+        else:add('‹ All chapters',(x+12,row+8,132,32),'BROWSE',role='pill')
+        add('Ⅱ',(x+w-12-2*d-8,row+3,d,d),'PAUSE',enabled=running,role='round')
+        add('▶',(x+w-12-d,row+3,d,d),'PLAY',enabled=not running,role='round_primary')
+        self._timeline(panel,state,current,add)
+        bottom=y+68
+        if state.get('error'):
+            add(state['error'],(x+14,bottom,w-28,18),role='status');bottom+=22
+        if state.get('overview') and state.get('overview_text'):      # spoken = shown
+            lines=textwrap.wrap(state['overview_text'],width=max(15,int((w-40)/7.4)))[:5]
+            for j,line in enumerate(lines):add(line,(x+16,bottom+(len(lines)-1-j)*19,w-32,19),role='reason_body',color=SLATE)
+            bottom+=len(lines)*19+8
+        add('//',(x+w-16,y,16,16),'RESIZE')
+        if choose:rows=self._chapter_rows(panel,row-6-bottom,chapters,-1 if state.get('overview') else current)
+        else:
+            c=chapters[current]
+            add(f"{current+1}  {c['title']}",(x+12,row-66,w-24-(120 if state.get('view_away') else 0),60),role='chapter_head',
+                entry={'picture':('chapter',c['first'],c['last'])})
+            if state.get('view_away'):add('◎  Reset view',(x+w-12-114,row-51,114,30),'RESET_VIEW',enabled=ready,role='pill')
+            row-=70;rows=self._part_rows(panel,c,now)
+        room=row-6-bottom
+        def fits(start):                 # how many rows from this one on fill the room
+            used=0
+            for k in range(start,len(rows)):
+                used+=rows[k]['height']
+                if used>room and k>start:return k-start
+            return len(rows)-start
+        max_scroll=next(k for k in range(len(rows)) if k+fits(k)>=len(rows))
+        at=next((k for k,r in enumerate(rows) if r.get('now')),0)
+        key=(choose,current,at)
+        if key!=self.last_active:        # the row being made comes into view, with the one before it
+            self.last_active=key
+            if at<self.scroll or at>=self.scroll+fits(self.scroll):self.scroll=max(0,at-1)
+        self.scroll=int(clamp(self.scroll,0,max_scroll))
+        shown=fits(self.scroll);slot=row-6;right=16 if max_scroll else 0
+        for r in rows[self.scroll:self.scroll+shown]:
+            slot-=r['height']
+            for i in r['items']:
+                a,b,c,e=i.pop('box');label=i.pop('label')
+                add(label,(a,slot+b,c-(right if i.pop('wide',False) else 0),e),**i)
+        if max_scroll:
+            track=max(1,room);thumb=max(18,track*shown/len(rows))
+            add('',(x+w-13,bottom,5,track),'SCROLL_TRACK')
+            add('',(x+w-13,row-6-thumb-(track-thumb)*self.scroll/max_scroll,5,thumb),'SCROLL_THUMB')
+        return max_scroll
+
+    def _timeline(self,panel,state,current,add):
+        """The whole lesson as one bar: a block per chapter as wide as it is long. It is also the seek bar."""
+        x,y,w,h=panel;outline=state['outline'];box=(x+12,y+16,w-24,42)
+        for k,c in enumerate(outline['chapters']):
+            add(str(k+1),(box[0]+box[2]*c['from'],box[1],max(3,box[2]*(c['to']-c['from'])-3),box[3]),role='block',
+                selected=k==current and not state.get('overview'),done=bool(c.get('done')))
+        last=-99
+        for m in outline['marks']:
+            if box[2]*m-last>=8:last=box[2]*m;add('',(box[0]+last,box[1]+6,7,7),role='mark')     # one dot for steps next to each other
+        add('',(x+12,y+10,w-24,54),'SEEK',clamp(state.get('elapsed',0.)/max(.001,state.get('total',0.)),0,1),role='playhead')
+
+    def _chapter_rows(self,panel,room,chapters,current):
+        x,y,w,h=panel;gap=10;cols=2;lines=(len(chapters)+1)//2
+        cw=(w-24-gap-(16 if lines*128>room else 0))/cols;height=clamp(room/lines,128,cw*.95+gap)
+        rows=[]
+        for r in range(lines):
+            items=[]
+            for c,chapter in enumerate(chapters[r*cols:r*cols+cols]):
+                k=r*cols+c
+                items.append(dict(label=f"{k+1}  {chapter['title']}",box=(x+12+c*(cw+gap),0,cw,height-gap),role='chapter',
+                    action='FOLLOW_CHAPTER' if k==current else 'GOTO',value=chapter.get('resume',chapter['first']),selected=k==current,
+                    entry={'picture':('chapter',chapter['first'],chapter['last'])},
+                    subtitle=f"{max(1,round(chapter['minutes']))} min",progress=chapter.get('progress',0.)))
+            rows.append({'height':height,'items':items,'now':0<=current and r==current//cols})
+        return rows
+
+    def _part_rows(self,panel,chapter,now):
+        x,y,w,h=panel;rows=[];left=x+12;wide=w-24
+        for section in chapter['sections']:
+            here=section['first']<=now<=section['last']
+            if section['title']:
+                rows.append({'height':34 if here else 30,'items':[dict(label=section['title'],box=(left,0,wide,28),wide=True,
+                    role='section',action=None if here else 'GOTO',value=section['first'],selected=here,state=section.get('state'))]})
+            if not here:continue          # only the section being made is open
+            for part in section['parts']:
+                if part.get('state')!='now':
+                    rows.append({'height':72,'items':[dict(label=part['name'],box=(left,4,wide,64),wide=True,role='part_card',
+                        action='GOTO',value=part['first'],state=part.get('state'),tools=[t['icon'] or t['word'] for t in part['tools']],
+                        star=any(t['star'] for t in part['tools']),entry={'picture':('part',part['first'],part['last'])})]})
+                    continue
+                per=max(1,int((wide-16-104)//50));lines=max(1,-(-len(part['tools'])//per));height=max(98,40+lines*60)
+                items=[dict(label=part['name'],box=(left,4,wide,height-8),wide=True,role='part_now',
+                            entry={'picture':('part',part['first'],part['last'])})]
+                for k,t in enumerate(part['tools']):
+                    items.append(dict(label=t['word'],box=(left+100+k%per*50,height-36-(k//per+1)*60+6,46,54),role='tool',action='GOTO',
+                        value=t['first'],selected=t['first']<=now<=t['last'],state=t.get('state'),star=t['star'],icon=t['icon']))
+                rows.append({'height':height,'items':items,'now':True})
+        return rows
 
     def _scale(self,width,height):
         target=self.ui_scale*max(.5,self.dpi)
@@ -287,6 +366,11 @@ class PlayerHUD:
                 card(a,b,c,d,c/2,color if selected else (1,1,1,1),color if selected else (.72,.75,.79,1),1.5)
                 if selected:font(a-14,b-1,'▸',14,color)
                 continue
+            if role in OUTLINE_ROLES:
+                self._draw_outline(item,hot,dict(round_rect=round_rect,card=card,font=font,fit=fit,centered=centered,measure=measure,
+                    picture=lambda a,b,c,d,e:thumbnail and thumbnail(a*scale,b*scale,c*scale,d*scale,e),
+                    icon=lambda a,b,size,name:icon and icon(a*scale,b*scale,size*scale,'icon:'+name)))
+                continue
             if role=='card':
                 fill=tint(color,.14) if selected else tint(color,.06) if hot else (1,1,1,1)
                 round_rect(a+2,b-3,c,d,22,(0,0,0,.08))
@@ -314,13 +398,7 @@ class PlayerHUD:
                 ty=b+d-21 if len(lines)>1 else b+d-26
                 if not item.get('subtitle'):ty=b+d/2+(3 if len(lines)>1 else -5)   # title alone: centred
                 for n,line in enumerate(lines):font(tx,ty-n*16,line,13,color)
-                sub_y=b+8
-                if item.get('progress') is not None:      # how much of the group is made
-                    bw=c-(tx-a)-16
-                    round_rect(tx,b+8,bw,4,2,tint(color,.15))
-                    if item['progress']>0:round_rect(tx,b+8,max(4,bw*item['progress']),4,2,color)
-                    sub_y=b+17
-                font(tx,sub_y,fit(item.get('subtitle',''),11,c-(tx-a)-12),11,MUTED)
+                font(tx,b+8,fit(item.get('subtitle',''),11,c-(tx-a)-12),11,MUTED)
                 badge=item.get('badge')
                 if badge:
                     card(a+c-20,b+d-14,24,24,12,(1,1,1,1),color,1.5)
@@ -348,20 +426,6 @@ class PlayerHUD:
             if role=='chip':
                 card(a,b,c,d,10,(1,1,1,1),tint(color,.45),1.5)
                 centered(fit(label,10,c-8),a,b,c,d,10,tint(color,.75))
-                continue
-            if role=='part':
-                state=item.get('value')
-                if state=='done':font(a+6,b+5,'✓',12,MUTED)
-                if selected:font(a+6,b+5,'▸',12,color)
-                font(a+20,b+5,fit(label,12,c-26),12,color if selected else MUTED if state=='done' else INK)
-                continue
-            if role=='substep':
-                state=item.get('value')
-                if selected:card(a,b,c,d,6,NOW,NOW,1.5)
-                mark={'done':'✓','earlier':'✓','now':'▸','next':'·'}.get(state,'')
-                ink=(1,1,1,1) if selected else MUTED if state in ('more','done','earlier') else INK
-                if mark:font(a+6,b+5,mark,11,ink if selected else tint(color,.8))
-                font(a+20,b+5,fit(label,11,c-26),11,ink)
                 continue
             if role=='reason_card':
                 card(a,b,c,d,12,(1,1,1,1),tint(color,.5),1);continue
@@ -423,6 +487,61 @@ class PlayerHUD:
             left=a+14 if action in (None,'STUDIO_PLAY') else a+max(2,(c-measure(text,size))/2)
             if text:font(left,b+(d-size)/2+2,text,size,text_color)
 
+    def _draw_outline(self,item,hot,to):
+        """The controls of a lesson made of parts. Purple = now, green tick = done, orange = explained extra."""
+        a,b,c,d=item['rect'];role=item['role'];selected=item['selected'];label=str(item['label'])
+        round_rect,card,font,fit,centered,measure=(to[k] for k in ('round_rect','card','font','fit','centered','measure'))
+        line=(.86,.87,.92,1);paper=(1,1,1,1);faint=(.965,.95,.995,1) if hot else paper
+        def picture(px,py,pw,ph,back=WELL):
+            round_rect(px,py,pw,ph,8,back)
+            try:to['picture'](px,py,pw,ph,item['entry'])
+            except Exception:pass
+        if role=='block':
+            round_rect(a,b,c,d,6,NOW if selected else tint(NOW,.32) if item.get('done') else (.88,.89,.94,1))
+            if c>measure(label,12)+10:font(a+7,b+d-17,label,12,paper if selected else INK)
+        elif role=='mark':card(a-c/2,b,c,d,c/2,STAR,paper,1)
+        elif role=='playhead':round_rect(a+c*item['value']-1.5,b,3,d,1.5,PLAYHEAD)
+        elif role=='chapter':
+            card(a,b,c,d,12,tint(NOW,.10) if selected else faint,NOW if selected or hot else line,2.5 if selected else 1.5)
+            picture(a+6,b+44,c-12,d-50,tint(NOW,.10) if selected else faint)
+            font(a+12,b+24,fit(label,14,c-24),14,NOW if selected else INK)
+            font(a+12,b+8,item['subtitle'],11,MUTED)
+            if item['progress']>=1:font(a+c-24,b+8,'✓',15,DONE)
+            elif item['progress']>0:
+                round_rect(a+66,b+11,c-80,4,2,tint(NOW,.15));round_rect(a+66,b+11,max(4,(c-80)*item['progress']),4,2,NOW)
+        elif role=='chapter_head':
+            picture(a,b,d,d,PANEL_BG)
+            words=label.split(' ');lines=['']
+            for word in words:
+                if lines[-1] and len(lines)<2 and measure(lines[-1]+' '+word,18)>c-d-14:lines.append(word)
+                else:lines[-1]=(lines[-1]+' '+word) if lines[-1] else word
+            for n,text in enumerate(lines):font(a+d+12,b+(d-18)/2+2+(12 if len(lines)>1 else 0)-n*23,fit(text,18,c-d-14),18,NOW)
+        elif role=='section':
+            if selected:font(a,b+8,fit(label,15,c),15,INK)
+            else:
+                done=item.get('state')=='done'
+                font(a+2,b+8,'✓' if done else '▸',13,DONE if done else MUTED)
+                font(a+20,b+8,fit(label,13,c-24),13,INK if hot else MUTED)
+        elif role=='part_card':
+            card(a,b,c,d,10,faint,NOW if hot else line,1.5);picture(a+5,b+5,78,d-10)
+            done=item.get('state')=='done'
+            font(a+94,b+d-22,fit(label,13,c-94-(30 if done else 10)),13,INK)
+            if done:font(a+c-24,b+d-23,'✓',16,DONE)
+            room=int((c-104)//27);tools=item['tools'];tools=tools if len(tools)<=room else tools[:room-1]
+            for k,name in enumerate(tools):to['icon'](a+94+k*27,b+8,23,name)
+            if len(tools)<len(item['tools']):font(a+94+len(tools)*27+2,b+13,f"+{len(item['tools'])-len(tools)}",11,MUTED)
+        elif role=='part_now':
+            card(a,b,c,d,10,tint(NOW,.10),NOW,2.5);picture(a+7,b+d-7-min(80,d-14),86,min(80,d-14),tint(NOW,.10))
+            font(a+100,b+d-23,fit(label,15,c-110),15,INK)
+        elif role=='tool':
+            card(a,b,c,d,7,NOW if selected else faint,STAR if item['star'] else NOW if selected or hot else line,2 if item['star'] else 1.5)
+            to['icon'](a+(c-30)/2,b+19,30,item['icon'] or label)
+            text=fit(label,10,c-2);centered(text,a,b+3,c,12,10,paper if selected else INK)
+            if item['state']=='done':
+                card(a+c-9,b+d-9,14,14,7,DONE,paper,1);centered('✓',a+c-9,b+d-10,14,14,9,paper)
+            elif item['star']:
+                card(a+c-7,b+d-7,10,10,5,STAR,paper,1)
+
     def handle(self,event,x,y,width,height,state,send):
         """Return True ONLY for pointer events owned by this HUD.
 
@@ -455,7 +574,7 @@ class PlayerHUD:
             direction=-2 if typ=='WHEELUPMOUSE' else 2
             if self.reason_rect and contains(self.reason_rect,x,y):
                 self.reason_scroll=int(clamp(self.reason_scroll+direction,0,self.reason_max_scroll))
-            else:self.scroll=int(clamp(self.scroll+direction,0,max_scroll))
+            else:self.scroll=int(clamp(self.scroll+(direction//2 if state.get('outline') else direction),0,max_scroll))
             return True
         if typ!='LEFTMOUSE': return False
         if val=='RELEASE':
@@ -486,7 +605,11 @@ class PlayerHUD:
                 if action=='SCROLL_TRACK':
                     self.scroll=round(clamp((track[1]+track[3]-y)/max(1,track[3]),0,1)*max_scroll)
                 self.capture=('SCROLL',x,y,(self.scroll,track[3]))
+            elif action in ('BROWSE','FOLLOW_CHAPTER'):       # only the panel changes: the lesson stays where it is
+                self.browse=action=='BROWSE';self.scroll=0;self.last_active=None
+                self.capture=('CLICK',x,y,None)
             else:
+                if action in ('GOTO','OVERVIEW'):self.browse=False
                 send(action,item['value'])
                 # Consume the release of a control click too, so it cannot
                 # finish a native select action in the model behind the HUD.

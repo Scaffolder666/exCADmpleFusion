@@ -31,7 +31,7 @@ def design_decisions(lesson):
     steps=lesson.get('steps',[])
     if not steps:return []
     raw=lesson.get('decisions')
-    if raw:
+    if raw and not lesson.get('_checked'):        # the player checks a lesson once, when it opens it
         try:validate_decisions(lesson)
         except ValueError:raw=None
     if not raw:

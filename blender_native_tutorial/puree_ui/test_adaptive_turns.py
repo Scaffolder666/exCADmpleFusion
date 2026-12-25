@@ -361,7 +361,7 @@ class SpotlightTests(unittest.TestCase):
     def test_part_being_changed_and_the_hand_stay_lit(self):
         # User decision 2026-12-24: only the surroundings darken on the learner's turn.
         self.assertIn("_change_box(turn['first'],turn['last'])",self.fn['_model_hole'])
-        self.assertIn("_focus_ui() in (None,'properties')",self.fn['_hand_lit'])     # on the model, or crossing into the Properties editor
+        self.assertIn("target in (None,'properties')",self.fn['_hand_lit'])     # on the model, or crossing into the Properties editor
         body=self.fn['_draw_viewport_pixels']
         self.assertLess(body.index('_draw_spotlight()'),body.index('if _hand_lit():_draw_teacher_gesture()'))
         self.assertIn('if not _hand_lit():_draw_teacher_gesture()',body)

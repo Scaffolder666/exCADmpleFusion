@@ -1,0 +1,70 @@
+"""What the player's panel shows of a lesson made of parts: chapter -> section -> part -> tools
+(user decision 2026-12-25: the same signs as in the Studio). Pure logic; no Blender API."""
+import re
+
+from . import clips
+
+WORDS={'object.transform_apply':None,'object.modifier_apply':'Apply','object.modifier_add':'Modifier','object.modifier_set':'Modifier'}
+
+
+def plain(name):
+    """'MountHoles.001' -> 'Mount holes', 'CylHole2' -> 'Cyl hole 2'."""
+    text=re.sub(r'\.\d{3}$','',str(name or '')).replace('_',' ')
+    text=re.sub(r'(?<=[a-z])(?=[A-Z0-9])|(?<=[A-Z])(?=[A-Z][a-z])',' ',text).split()
+    return ' '.join(w[0].upper()+w[1:] if i==0 else w if w.isupper() and len(w)>1 else w.lower() for i,w in enumerate(text))[:60]
+
+
+def _tool(lesson,index):
+    """(icon, word) of a step's tool; None for a step that only tidies up (Apply Scale)."""
+    step=lesson['steps'][index];icon=clips.icon(lesson,index);operator=str(step.get('operator'))
+    if operator in WORDS and WORDS[operator] is None:return None
+    if icon and icon.endswith('_modifier'):return icon,('Modifier' if icon=='modifier_modifier' else icon[:-9].title())
+    word=str(step.get('tool') or operator.split('.')[-1].replace('_',' ').title()).split(' (')[0]
+    return icon,(word[4:] if word.startswith('Add ') else word).split(' ')[0] if icon else word
+
+
+def _parts(lesson,first,last,marked):
+    """The parts made in steps first..last, one row each time the work moves on to another part."""
+    rows=[]
+    for i in range(first,last+1):
+        step=lesson['steps'][i];name=plain(step.get('part') or step.get('object')) or str(step.get('title') or 'Step')
+        if not rows or rows[-1]['name']!=name:rows.append({'name':name,'object':step.get('object'),'first':i,'last':i,'tools':[]})
+        row=rows[-1];row['last']=i;tool=_tool(lesson,i)
+        if row['tools'] and (tool is None or tool==(row['tools'][-1]['icon'],row['tools'][-1]['word'])):row['tools'][-1]['last']=i
+        elif tool:row['tools'].append({'icon':tool[0],'word':tool[1],'first':i,'last':i,'star':False})
+        if i in marked and row['tools']:row['tools'][-1]['star']=True
+    for k,row in enumerate(rows):          # the same part again, only to be cut: its name alone would look like a repeat
+        if [t['word'] for t in row['tools']]==['Boolean'] and any(r['object']==row['object'] for r in rows[:k]):
+            row['name']='Cut the '+row['name'][0].lower()+row['name'][1:]
+    return rows
+
+
+def build(lesson,chapters,start,total):
+    """The outline of a whole lesson. chapters: engine.design_decisions; start(i): when step i begins."""
+    marked=clips.by_step(lesson);index={s.get('id'):i for i,s in enumerate(lesson['steps'])};out=[]
+    for c in chapters:
+        spans=[(str(x.get('title') or 'Section'),index[x['step_ids'][0]],index[x['step_ids'][-1]]) for x in c.get('sections') or ()
+               if x.get('step_ids') and x['step_ids'][0] in index and x['step_ids'][-1] in index]
+        sections=[{'title':t,'first':a,'last':b,'parts':_parts(lesson,a,b,marked)} for t,a,b in spans or [('',c['start'],c['end'])]]
+        out.append({'title':str(c.get('title') or 'Chapter'),'first':c['start'],'last':c['end'],'sections':sections,
+                    'from':start(c['start'])/total,'to':(start(c['end']+1) if c['end']+1<len(lesson['steps']) else total)/total})
+    return {'chapters':out,'marks':sorted(start(i)/total for i in marked)}
+
+
+def progress(outline,now,done,seconds):
+    """Marks what is done ('state'), how much of each chapter ('progress'), and where to go on in it ('resume').
+    done: the steps that were played or made."""
+    def state(item):
+        if item['first']<=now<=item['last']:return 'now'
+        return 'done' if all(i in done for i in range(item['first'],item['last']+1)) else 'next'
+    for c in outline['chapters']:
+        steps=range(c['first'],c['last']+1);made=sum(i in done for i in steps)
+        c.update(progress=made/len(steps),done=made==len(steps),minutes=(c['to']-c['from'])*seconds/60,resume=c['first'])
+        for s in c['sections']:
+            s['state']=state(s)
+            for p in s['parts']:
+                p['state']=state(p)
+                for t in p['tools']:t['state']=state(t)
+        if 0<made<len(steps):         # the first part that is not finished
+            c['resume']=next(p['first'] for s in c['sections'] for p in s['parts'] if any(i not in done for i in range(p['first'],p['last']+1)))
+    return outline

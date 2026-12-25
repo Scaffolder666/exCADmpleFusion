@@ -56,6 +56,16 @@ class StepPictureTests(unittest.TestCase):
         (a, b), = picture.scene(steps, 1, 1)['arrows']
         self.assertEqual((list(a), list(b)), ([0, 0, 0], [9, 0, 0]))
 
+    def test_place_shows_the_part_in_the_finished_model(self):
+        steps = [step('a', 'pin', 'object.primitive_add', box((0, 0, 0), (1, 1, 1))), step('b', 'base', 'object.primitive_add', box((0, 0, 0), (9, 9, 1))),
+                 step('c', 'base', 'object.modifier_set', box((0, 0, 0), (9, 9, 2)), settings={'object': {'part': 'pin'}}), step('d', 'lid', 'object.primitive_add', box((0, 0, 9), (9, 9, 1)))]
+        faint, purple, points = picture.place(steps, 1, 2, True)        # a chapter: the whole model, its own parts purple
+        self.assertEqual((len(faint), len(purple)), (1, 1))
+        self.assertEqual(float(np.ptp(points[:, 2])), 10.5)
+        faint, purple, points = picture.place(steps, 0, 0, False)       # a part that only cuts is shown too, and close
+        self.assertEqual((len(faint), len(purple)), (2, 1))
+        self.assertLess(float(np.ptp(points[:, 0])), 2)
+
     def test_copy_marks_only_the_new_one(self):
         one, two = box((0, 0, 0), (2, 2, 2)), box((9, 0, 0), (2, 2, 2))
         both = {'vertices': one['vertices'] + two['vertices'], 'faces': FACES + [[i + 8 for i in f] for f in FACES]}

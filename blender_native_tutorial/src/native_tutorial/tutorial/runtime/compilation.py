@@ -3,6 +3,8 @@ import hashlib
 from pathlib import Path
 import subprocess
 
+from . import plain_steps
+
 
 def cache_path(spec, blender):
     """Fingerprint lesson data, Blender version and compiler implementation."""
@@ -14,6 +16,17 @@ def cache_path(spec, blender):
     parent = Path(blender.utils.user_resource('CONFIG')) / 'excadmple' / 'native_tutorial'
     parent.mkdir(parents=True, exist_ok=True)
     return parent / ('native_' + fingerprint + '.json')
+
+
+def ready(lesson, engine):
+    """The lesson as the player uses it: plain words where it has none, its chapters checked once."""
+    plain_steps.fill(lesson)
+    try:
+        engine.validate_decisions(lesson)
+        lesson['_checked'] = True
+    except (ValueError, KeyError):
+        pass
+    return lesson
 
 
 def begin(state, spec_path, blender, engine, tutorial, on_ready):
@@ -28,7 +41,7 @@ def begin(state, spec_path, blender, engine, tutorial, on_ready):
     state['compiled_path'] = compiled
     if compiled.exists():
         try:
-            state['lesson'] = engine.read_compiled(compiled)
+            state['lesson'] = ready(engine.read_compiled(compiled), engine)
             state['status'] = 'Native Blender operators loaded'
             if state['autoplay']:
                 on_ready()
@@ -71,7 +84,7 @@ def poll(state, engine, on_ready):
         state['log_handle'] = None
     if code == 0 and state['compiled_path'].exists():
         try:
-            state['lesson'] = engine.read_compiled(state['compiled_path'])
+            state['lesson'] = ready(engine.read_compiled(state['compiled_path']), engine)
             state['status'] = 'Ready — live Blender demonstration'
             state['error'] = None
             if state['autoplay']:

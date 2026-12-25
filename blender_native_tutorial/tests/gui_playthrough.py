@@ -18,6 +18,7 @@ from mathutils import Vector
 T0 = time.monotonic()
 state = {'phase': 'boot', 'seen': set(), 'next': 0, 'tips': 0, 'tip_t': None, 'errors': []}
 NAME = 'bl_ext.user_default.excam_puree.native_tutorial'
+LOST = os.environ.get('EXCAM_TEST_LOST') == '1'
 ENTRY = os.environ.get('EXCAM_TEST_ENTRY', 'demo-phone-stand')   # any ready Library entry
 TIPS_REQUIRED = 2 if ENTRY == 'demo-phone-stand' else 0
 
@@ -333,6 +334,55 @@ def do_obj(nt, step, need):
     log('  did', need, obj.name if obj else None, [round(x, 3) for x in obj.location] if obj else None, obj.data.users if obj else None)
 
 
+def lost(nt, win, area, region, turn, step, need, key):
+    """EXCAM_TEST_LOST=1: this learner goes wrong once in each way (another part clicked, another part moved, one
+    face missing, the tool used without it, the wrong mode); the player must say so, and stop once it is put right."""
+    now = state.setdefault('lost', {'done': set(), 'at': None});fix = (turn.get('fix') or {}).get('key')
+    obj = win.view_layer.objects.active
+    if now['at']:
+        kind, want, back, since = now['at']
+        if want and fix == want:
+            if not now.get('seen'):now['seen'] = True;log('  lost:', kind, '->', turn['fix']['title'], '|', turn['fix']['text']);return .8
+            shot(win, area, region, 'lost_' + kind, key)
+            with bpy.context.temp_override(window=win, area=area, region=region):back()
+            now.update(at=(kind, None, None, time.monotonic()), seen=False);return .5
+        if want is None and fix is None:now['done'].add(kind);now['at'] = None;log('  put right:', kind);return .5
+        if time.monotonic() - since > 6:return finish(False, 'lost learner: %s: wanted %s, player says %s, %s' % (kind, want, turn.get('fix'), S_fix(nt)))
+        return .3
+    def go(kind, want, wrong, back):
+        with bpy.context.temp_override(window=win, area=area, region=region):wrong()
+        now['at'] = (kind, want, back, time.monotonic());return .3
+    if obj is None:return None
+    if step.get('mode') == 'OBJECT' and step['operator'] in nt.FOLLOWED:
+        other = next((o for o in win.view_layer.objects if o.type == 'MESH' and o != obj), None)
+        if other is None:return None
+        if 'part' not in now['done']:return go('part', 'part', lambda: activate(other), lambda: activate(obj))
+        if 'moved' not in now['done']:
+            def shift(by):other.location.x += by;bpy.context.view_layer.update()
+            return go('moved', 'undo', lambda: shift(3.), lambda: shift(-3.))
+        if 'mode' not in now['done']:return go('mode', 'mode', lambda: bpy.ops.object.mode_set(mode='EDIT'), lambda: bpy.ops.object.mode_set(mode='OBJECT'))
+    elif obj.mode == 'EDIT' and need not in ('mode', 'selectmode', 'select', 'look') and nt._selection_guide(turn['first'], turn['first'])[1]:
+        import bmesh
+        bm = bmesh.from_edit_mesh(obj.data);bm.faces.ensure_lookup_table();picked = [f.index for f in bm.faces if f.select]
+        if not picked or nt._selection_progress(turn['first'], turn['first'])[0] == 0:return None
+        def choose(ids):
+            for f in bmesh.from_edit_mesh(obj.data).faces:f.select_set(f.index in ids)
+            bmesh.update_edit_mesh(obj.data)
+        if 'face' not in now['done']:return go('face', 'select', lambda: choose([(picked[0] + 1) % len(bm.faces)]), lambda: choose(picked))
+        if 'tool' not in now['done']:
+            keep = obj.data.copy()        # put back by hand here: Ctrl+Z has no history in a script
+            def wrong():
+                now['at'] = None;choose([(picked[0] + 1) % len(bm.faces)]);nt.S['picked'] = (turn['first'], nt._selection_progress(turn['first'], turn['first']))
+                bpy.ops.mesh.extrude_region_move(TRANSFORM_OT_translate={'value': (0, 0, .7)})
+            def back():
+                fresh = bmesh.from_edit_mesh(obj.data);fresh.clear();fresh.from_mesh(keep);bmesh.update_edit_mesh(obj.data);choose(picked)
+            return go('tool', 'undo', wrong, back)
+    return None
+
+
+def S_fix(nt):return {k: nt.S.get(k) for k in ('picked', 'status')}
+
+
 def join_target(nt, step):
     """This learner's part the pieces join into: where it was before the join."""
     i = S_steps(nt).index(step)
@@ -509,6 +559,19 @@ def step():
                     props.context = 'MODIFIER';log('  opened the wrench tab');return .8
                 if nt._properties_place(nt._sub(step, need))[1].type != 'WINDOW':return finish(False, 'the button in the wrench tab is not lit')
                 shot(win, area, region, 'button', key)
+            tool = nt._part_tool(step, nt._sub(step, need))
+            if tool and win.view_layer.objects.active and win.view_layer.objects.active.mode == 'OBJECT':
+                # Moving, turning or sizing a part by hand: the tool is lit until this learner clicks it, then the hand shows the pull.
+                with bpy.context.temp_override(window=win, area=area, region=region):
+                    lit = nt._focus_ui()
+                    if lit is not None:
+                        if lit != ('tool', tool):return finish(False, 'the tool to click is not lit: %s'%(lit,))
+                        bpy.ops.wm.tool_set_by_id(name=tool);log('  picked', tool);return .9
+                shot(win, area, region, 'pull', key)
+            if turn.get('fix') and not LOST and acts.get('fix') != (key, turn['fix']['text']):acts['fix'] = (key, turn['fix']['text']);log('  told to put right:', turn['fix']['text'])
+            if LOST:
+                wait = lost(nt, win, area, region, turn, step, need, key)
+                if wait is not None:return wait
             if need == 'look' and acts.get('did_need') != need:
                 # The side to click faces away: this learner turns the view until it shows.
                 acts['did'] = time.monotonic();acts['did_need'] = need
