@@ -355,9 +355,6 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
 .compact-tree .ct-step{width:30px;height:30px;min-height:30px;display:grid;place-items:center;padding:0;font-size:12px}
 
 .tree-note-add{cursor:pointer}
-.tree-note-menu{position:absolute;z-index:5;width:150px;padding:5px;background:var(--panel);border:1px solid var(--line);border-radius:6px;box-shadow:0 3px 10px #0002}
-.tree-note-menu:not([hidden]){display:grid;gap:3px}
-.tree-note-menu button{text-align:left;font-size:12px;padding:4px}
 
 /* Studio workspace */
 :root {
@@ -489,6 +486,19 @@ body { font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif; }
 #notes .compact-step:not(.on) .sbody:hover { border-color: var(--graph-edge); }
 #notes .compact-step.on .compact-preview, #notes .compact-step.on .step-summary,
 #notes .compact-step:not(.on) .step-expanded-copy { display: none; }
+.moh{font-size:20px;margin:2px 0 14px;display:flex;gap:10px;align-items:baseline}.moh span{color:var(--mute);font-size:15px}
+.mos-list{list-style:none;margin:0;padding:0}
+.mo{display:grid;grid-template-columns:26px minmax(0,1fr) 28px 72px;gap:4px 10px;align-items:center;padding:7px 8px;border-bottom:1px solid var(--line)}
+.mo .mon{color:var(--mute);font-variant-numeric:tabular-nums;text-align:right}
+.mot{all:unset;cursor:pointer;display:block}.mot strong{font-weight:500}.mot:focus-visible,.mos:focus-visible{outline:2px solid var(--blue)}
+.moi{width:72px;height:50px;object-fit:contain;grid-column:4;grid-row:1}
+.mos{all:unset;cursor:pointer;display:grid;place-items:center;width:28px;height:28px;color:var(--line)}.mos svg{fill:none}.mo:hover .mos{color:var(--mute)}
+.mos[aria-pressed=true]{color:#d9920a}.mos[aria-pressed=true] svg{fill:currentColor}
+.mo.star,.mo.on{grid-template-columns:26px minmax(0,1fr) 28px;padding:12px 8px 14px}.mo.star .mot strong,.mo.on .mot strong{font-weight:700;font-size:16px}
+.mo.on{background:var(--bluebg);border-radius:8px;border-bottom-color:transparent}
+.mow{display:block;color:var(--mute);margin-top:3px}.mob{grid-column:2/-1;display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+.mob figure{margin:0}.mob img{width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:6px;display:block}.mob figcaption{font-size:12px;color:var(--mute);text-align:center;margin-top:3px}
+.mom{grid-column:2/-1;margin:4px 0 0;display:flex;gap:6px;flex-wrap:wrap}.mom span{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:2px 9px;background:var(--panel)}
 #notes .step-instruction { margin: 4px 0 0; font-size: 13px; line-height: 1.45; color: var(--ink); }
 #notes .compact-step .barrow { gap: 8px; }
 #notes .compact-step .barrow img { width: 100%; aspect-ratio: 4/3; object-fit: contain; box-shadow: none; }
@@ -525,11 +535,6 @@ body { font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif; }
 }
 
 /* The map key shares the same swatch colors as the teaching tiles. */
-.map-key{margin:0;border-bottom:1px solid var(--line);padding:5px 12px;font-size:11px;color:var(--mute)}
-.map-key summary{cursor:pointer;font-weight:650;color:var(--ink)}
-.map-key-items{display:flex;flex-wrap:wrap;gap:5px 10px;margin-top:6px}
-.map-key-item{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
-.map-key-swatch{width:14px;height:14px;border:1px solid #8b5cf6;border-radius:3px;display:inline-block;box-sizing:border-box}
 
 .tree-editbar{position:fixed;z-index:100;min-width:145px;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:7px;box-shadow:0 4px 14px #18243c25;font-size:12px}
 .tree-editbar[hidden]{display:none!important}
@@ -544,7 +549,6 @@ body { font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif; }
 .notes-chapter-preview small{color:var(--mute);font-size:11px}
 #tree .gn.tree-picked>rect:first-child{stroke:#2563eb;stroke-width:3}
 .tree-select-box{fill:#2563eb22;stroke:#2563eb;stroke-width:1;pointer-events:none}
-.tree-expand{cursor:pointer}
 
 
 /* The separators occupy the existing gutters between the three panes. */
@@ -600,9 +604,6 @@ body.pane-resizing,body.pane-resizing *{cursor:col-resize!important;user-select:
       <div class="ph"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="9" y="3" width="6" height="5"/><rect x="3" y="16" width="6" height="5"/><rect x="15" y="16" width="6" height="5"/><path d="M12 8v4M6 16v-4h12v4"/></svg><span id="hierTitle">TUTORIAL MAP</span></h2>
         <div class="seg2" role="group" aria-label="Hierarchy view"><button id="hTree" class="on">Tree</button><button id="hLay">Layers</button></div></div>
       <p class="small-note" id="hierKey"></p>
-      <details class="map-key" id="mapLegend" hidden>
-        <summary>Color key</summary><div class="map-key-items" id="mapLegendItems"></div>
-      </details>
       <div class="tree-editbar" id="treeEditBar" hidden>
         <button id="treeGroupSection">Group as Section</button><button id="treeGroupChapter">Group as Chapter</button>
         <button id="treeSplit">Split before</button><button id="treeRename">Rename</button><button id="treeUndo">Undo</button>
@@ -624,7 +625,7 @@ body.pane-resizing,body.pane-resizing *{cursor:col-resize!important;user-select:
 <script>window.EXCAMPLE_REPLAY_URL='https://excadmple-replay-931604795288.us-central1.run.app'</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-<script src="assets/task_words.js"></script>
+<script src="assets/moments.js"></script>
 <script src="assets/teaching_suggestions.js"></script>
 <script>
 {
@@ -657,9 +658,9 @@ function text(o){const r=M.content.steps[o.id]||{},w=wordOf(o)||{},e=st().steps[
 // the recording stays underneath; a step the AI could not word faithfully keeps it. Author edits come on top.
 let words={},wordQueue=[],wordBusy=0,wordOff=false,wordDone=[],wordPending=new Map();const WORD_AT_ONCE=4,WORD_BATCH=150;try{words=JSON.parse(localStorage.getItem('cadpipe-words-v1')||'{}')||{}}catch(e){}
 function aiStatus(message){const el=$('aiStatus');if(el){el.hidden=!message;el.textContent=message}}
-function wordSections(from){if(wordOff||!M?.provenance?.history_limit)return;const secs=sections(),first=secs[from]?.ch??0,by=new Map();
+function wordSections(from,all){if(wordOff||!M?.provenance?.history_limit)return;const secs=sections(),first=secs[from]?.ch??0,by=new Map();
   secs.forEach((x,g)=>{if(!by.has(x.ch))by.set(x.ch,[]);by.get(x.ch).push(g)});
-  for(const ch of [...by.keys()].sort((a,b)=>(a<first)-(b<first)||a-b)){
+  for(const ch of all?[...by.keys()].sort((a,b)=>(a<first)-(b<first)||a-b):[first]){
     const ops=by.get(ch).flatMap(g=>M.operations.slice(secs[g].start,secs[g].end+1).filter(o=>stepKey(o)).map(o=>({o,g,sec:secs[g].title})));
     if(!ops.some(x=>!wordOf(x.o))||wordPending.get(M)?.has(ch))continue;
     if(!wordPending.has(M))wordPending.set(M,new Set());
@@ -770,7 +771,7 @@ function refPart(id){const k=M.id+'|'+id;if(!ctxCache[k]){const g=geo({...M.pool
 // latest shape so far. Objects hidden in the saved file (cutters) are left out.
 function blendBuilt(i){if(!M.provenance?.history_limit)return null;
   const ops=M.operations,objOf=o=>o.args?.object||o.source_name;
-  if(!M._hidden){M._hidden=new Set(ops.filter(o=>o.args?.object_state?.hidden_in_viewport).map(objOf))}
+  if(!(M._hidden instanceof Set)){M._hidden=new Set(ops.filter(o=>o.args?.object_state?.hidden_in_viewport).map(objOf))}
   const now=objOf(ops[i]),last=new Map(),section=sections()[secOf(i)];
   for(let j=0;j<i;j++){
     const n=objOf(ops[j]);if(n&&n!==now&&!M._hidden.has(n)&&M.frames[ops[j].id]?.t?.length)
@@ -949,6 +950,7 @@ function thumb(mesh,w,h,ctx,base,below,whole){if(!window.THREE)return '';
   if(!thumbR)thumbR=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});thumbR.setSize(w,h);
   const sc=new THREE.Scene();lights(sc);sc.add(group(mesh,false,base));if(ctx)sc.add(ctx.clone());let {c,r}=M.provenance?.history_limit&&mesh.v?.length&&!ctx?boundsOf(mesh):bounds(M);   // a .blend step: its own object, or the whole model once earlier parts are shown
   if(M.provenance?.history_limit&&mesh.v?.length&&ctx&&!whole)({c,r}=partView(mesh));   // ...framed on this part, the model around it (user request 2026-12-19)
+  if(M.provenance?.history_limit&&!ctx&&mesh.v?.length){const b=new THREE.Vector3();for(let i=0,d=0;i<mesh.v.length;i+=3){d=b.set(mesh.v[i],mesh.v[i+1],mesh.v[i+2]).distanceTo(c);if(d*1.12>r)r=d*1.12}}
   const cam=new THREE.PerspectiveCamera(35,w/h,r/50,r*40);cam.up.set(0,0,1);cam.position.set(c.x+r*1.45,c.y-r*1.95,c.z+r*(below?-1.3:1.3));cam.lookAt(c);
   thumbR.setClearColor(0xe9ebf1);thumbR.render(sc,cam);return thumbR.domElement.toDataURL('image/jpeg',.85)}
 // A chapter as a picture (2026-12-23): the whole model see-through, the chapter's parts in colour as they end.
@@ -1138,7 +1140,7 @@ function revealNoteStep(i,sectionChanged){
     }
     box.scrollTop=0;return
   }
-  const row=box.querySelector('.stb[data-i="'+i+'"]');if(!row)return;
+  const row=box.querySelector('.stb[data-i="'+i+'"]')||box.querySelector('.mo.on');if(!row)return;
   const r=row.getBoundingClientRect(),b=box.getBoundingClientRect();
   if(r.top<b.top||r.top>b.bottom-36)box.scrollTop+=r.top-b.top-8
 }
@@ -1156,6 +1158,7 @@ function syncStep(fromUser=false){
   if((s!==secSel||changed)&&(!editing||fromUser)){
     secSel=s;renderHier();renderNotes();revealNoteStep(cur,true)
   }else{
+    if(focused()){const at=momentList(sections()[secSel]).find(m=>cur>=m.start&&cur<=m.end)?.start,was=$('notes').querySelector('.mo.on')?.dataset.mo;if(String(at)!==was)renderNotes()}
     renderChainSel();document.querySelectorAll('#notes .stb').forEach(e=>e.classList.toggle('on',+e.dataset.i===cur));
     document.querySelectorAll('#notes .note-section-card').forEach(e=>e.classList.toggle('on',+e.dataset.noteSection===secSel));
     document.querySelectorAll('#notes [data-step-visual]').forEach(d=>{
@@ -1249,12 +1252,7 @@ function renderHier(){renderSegs();
     $('hierKey').innerHTML+='<br><span style="color:#8056bd">···</span> Suggested dependency';
   $('hierKey').hidden=!$('hierKey').innerHTML;
   if(recordedStudio(M)&&hierMode==='tree')$('hierKey').hidden=true;
-  $('mapLegend').hidden=!recordedStudio(M)||hierMode!=='tree';
   $('treeEditBar').hidden=true;
-  if(!$('mapLegendItems').children.length){
-    const entries=[['reason','Reason'],['tool','Tool'],['selection','Selection'],['action','Action'],['check','Result'],['tip','Tip'],['warning','Warning'],['high','Emphasized']];
-    $('mapLegendItems').innerHTML=entries.map(([kind,label])=>'<span class="map-key-item"><i class="map-key-swatch" aria-hidden="true" style="background:'+(kind==='high'?'#6d28d9':tileColors[kind])+'"></i>'+label+'</span>').join('');
-  }
   $('tree').classList.toggle('layers',hierMode==='layers');
   if(hierMode==='layers'){$('tree').classList.remove('native-tree','graph');renderLayers();renderChain();return}
   $('tree').classList.remove('native-tree');$('tree').classList.add('graph');renderGraph();renderChain()}
@@ -1427,7 +1425,7 @@ function layoutChapterTree(root){
   }
   return {nodes,edges,arcs,arcTitles,suggestedArcs,W,H,wide:true}
 }
-function layoutGraph(root,panel=300){if(recordedStudio(M)&&root.kids[0]?.type==='asm')return layoutChapterTree(root);const size={root:[200,64],asm:[200,74],part:[190,74],op:[132,58],step:[150,44]},GX=22,GY=58;let nodes=[],edges=[];
+function layoutGraph(root,panel=300){if(root.kids[0]?.type==='asm'&&root.kids.some(c=>c.kids.some(x=>x.kids?.length)))return layoutChapterTree(root);const size={root:[200,64],asm:[200,74],part:[190,74],op:[132,58],step:[150,44]},GX=22,GY=58;let nodes=[],edges=[];
   const stepColumn=n=>n.kids.length>0&&n.kids.every(k=>k.stepIndex!=null);
   const width=n=>{n.w=size[n.type][0];n.h=size[n.type][1];const widths=n.kids.map(width);
     const kw=stepColumn(n)?Math.max(...widths)+14:widths.reduce((a,k)=>a+k,0)+GX*Math.max(0,n.kids.length-1);
@@ -1440,11 +1438,13 @@ function layoutGraph(root,panel=300){if(recordedStudio(M)&&root.kids[0]?.type===
   width(root);
   const kids=root.kids,tall=n=>n.h+(stepColumn(n)?18+n.kids.reduce((a,k)=>a+tall(k)+8,0):n.kids.length?GY+Math.max(...n.kids.map(tall)):0);
   if(kids[0]?.type==='asm'){   // subassemblies: one column of groups on a spine; the open group's parts wrap in rows under it
-    const pairs=kids.flatMap((g,k)=>(g.needs||[]).map(j=>[j,k])),A=pairs.length?14+8*Math.min(pairs.length,8):0;
+    const pairs=kids.flatMap((g,k)=>g.kids.length?(g.needs||[]).map(j=>[j,k]):[]),A=pairs.length?14+8*Math.min(pairs.length,8):0;
     const L=14+A,IN=34+A,PIN=IN+18,GAP=16,wt=Math.max(...kids.flatMap(g=>g.kids.map(k=>k.span)),panel/0.7-28-PIN);
     root.x=root.w/2;root.y=0;nodes.push(root);let y=root.h+GAP,W=root.w;
     kids.forEach(g=>{g.x=IN+g.w/2;g.y=y;nodes.push(g);edges.push([root,g,`M${L} ${root.h}V${y+g.h/2}H${IN}`]);W=Math.max(W,IN+g.w);y+=g.h+GAP;
-      if(!g.kids.length)return;y+=GY/2;
+      if(!g.kids.length)return;
+      if(g.kids.every(k=>!k.kids.length)){const top=g.y+g.h;g.kids.forEach(k=>{place(k,PIN,y);edges.push([g,k,`M${IN+10} ${top}V${y+k.h/2}H${PIN}`]);W=Math.max(W,PIN+k.span);y+=k.h+14});y+=GAP-14;return}
+      y+=GY/2;
       const rows=[[]];let w=0;g.kids.forEach(k=>{if(rows.at(-1).length&&w+GX+k.span>wt){rows.push([]);w=0}w+=(rows.at(-1).length?GX:0)+k.span;rows.at(-1).push(k)});
       rows.forEach(r=>{let x=PIN;const bus=y-GY/2+6;
         r.forEach(k=>{place(k,x,y);edges.push([g,k,`M${IN+16} ${g.y+g.h}V${bus}H${k.x}V${y}`]);x+=k.span+GX});W=Math.max(W,x-GX);y+=Math.max(...r.map(tall))+GY});
@@ -1471,9 +1471,9 @@ function keepGraphNodeVisible(view,node,width,height){
   if(sy<0||sy+h>height)view.y=Math.max(12,Math.min(height*.68,height-h-18))-node.y*view.k;
 }
 function renderGraph(){
-  if(treeModel!==M.id){treeModel=M.id;treePicked.clear();treeExpanded.clear();treeUndo=[];treeActiveSection=null}
+  if(treeModel!==M.id){treeModel=M.id;treePicked.clear();treeUndo=[];treeActiveSection=null}
   const activeStart=sections()[secSel]?.start;
-  if(activeStart!==treeActiveSection){treeActiveSection=activeStart;if(activeStart!=null)treeExpanded.add(activeStart)}
+  if(activeStart!==treeActiveSection){treeActiveSection=activeStart;}
   const box=$('tree');box.classList.remove('compact-tree','teaching-enabled');const bw=box.clientWidth||300,bh=Math.max(180,(box.clientHeight||300)-(M.blender_lesson?110:0)),G=layoutGraph(graphModel(),bw-24);
   const fitv=()=>{const k=Math.min(1,(bw-24)/(G.W+28),G.wide?1:(bh-24)/G.H);return {k,x:(bw-G.W*k)/2+(G.wide?7*k:0),y:12}};
   const on=G.nodes.find(n=>n.stepIndex===cur)||G.nodes.filter(n=>n.gs.includes(secSel)).pop();
@@ -1495,7 +1495,7 @@ function renderGraph(){
       const key=treeNodeKey(d);
       return `<rect class="tree-group-frame ${cls}${treePicked.has(key)?' group-picked':''}" data-group-key="${esc(key)}" x="${left}" y="${top}" width="${width}" height="${height}" rx="12"/>`
     };
-    G.nodes[0].kids.forEach(ch=>{
+    G.nodes[0].kids.filter(ch=>ch.kids.length).forEach(ch=>{
       const bottom=Math.max(ch.y+ch.h,...ch.kids.flatMap(sec=>[sec.y+sec.h,...(sec.kids||[]).map(n=>n.y+n.h)]));
       const all=ch.kids.flatMap(s=>[s,...(s.kids||[])]);
       const l=Math.min(ch.x-150,...all.map(n=>n.x-n.w/2-8)),r=Math.max(ch.x+150,...all.map(n=>n.x+n.w/2+8));
@@ -1522,15 +1522,11 @@ function renderGraph(){
         (im?`<image ${M.native?`data-nt="${d.end},${d.end},112,84"`:`href="${src}"`} x="${d.x-d.w/2+6}" y="${d.y+(d.h-44)/2-(recordedStudio(M)&&d.type!=='root'?10:0)}" width="58" height="44" preserveAspectRatio="xMidYMid meet"/>`:'')+
         (()=>{const fs=d.type==='root'?16:13.5,room=d.x+d.w/2-tx-8,L=wrapText(d.label,Math.max(6,Math.floor(room/(fs*.56))),2),S=(d.sub||'').length>Math.floor(room/6)?(d.sub||'').slice(0,Math.floor(room/6)-1)+'…':(d.sub||''),y0=d.stepIndex!=null?d.y+103:cy-(L.length-1)*8-3+(d.sub?0:8);
           const N='';
-          return L.map((l,k)=>`<text x="${tx}" y="${y0+k*16}" font-size="${fs}" font-weight="700" fill="var(--ink)">${esc(l)}</text>`).join('')+`<text x="${tx}" y="${y0+(L.length-1)*16+17}" font-size="11" fill="var(--mute)">${esc(S)}</text>`+N})()}
+          return L.map((l,k)=>`<text x="${tx}" y="${y0+k*16}" font-size="${fs}" font-weight="700" fill="var(--ink)">${esc(l)}</text>`).join('')+`<text x="${tx}" y="${y0+(L.length-1)*16+17}" font-size="${/^★/.test(S)?15:11}" fill="${/^★/.test(S)?'#d97706':'var(--mute)'}">${esc(S)}</text>`+N})()}
     if(recordedStudio(M)&&d.stepIndex!=null){
       const x=d.x-d.w/2+8,y=d.y+7;
       const src=M.native?'':stepCardThumb(d.stepIndex);
       body+=`<image ${M.native?`data-nt="${d.stepIndex},${d.stepIndex},192,144"`:`href="${src}"`} x="${x}" y="${y}" width="152" height="85" preserveAspectRatio="xMidYMid meet"/>`;
-    }
-    if(recordedStudio(M)&&d.type==='part'&&d.gs.length===1){
-      const sec=sections()[d.gs[0]],x=d.x+d.w/2-24,y=d.y+5;
-      body+=`<g class="tree-expand" data-tree-expand="${sec.start}" role="button" aria-label="Toggle steps"><rect x="${x}" y="${y}" width="19" height="19" rx="4" fill="var(--sub)" stroke="var(--line)"/><text x="${x+9.5}" y="${y+14}" text-anchor="middle" font-size="15" fill="var(--ink)">${treeExpanded.has(sec.start)?'−':'+'}</text></g>`;
     }
     n+=`<g class="gn"  data-i="${i}" role="button" aria-label="${esc((d.num?(d.stepIndex!=null?'Step ':d.type==='asm'?'Chapter ':'Section ')+d.num+': ':'')+d.label+(d.sub?', '+d.sub:''))}"><title>${esc((d.num?d.num+' ':'')+d.label)}</title>${body}${badge}</g>`});
   box.innerHTML=`<svg role="img" aria-label="How the model is built"><defs><marker id="needA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#d9822b"/></marker><marker id="stepA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--graph-edge)"/></marker></defs><g id="gv" transform="translate(${gview.x} ${gview.y}) scale(${gview.k})">${e}${n}</g></svg>
@@ -1583,8 +1579,8 @@ function stepKeys(i){const o=M.operations[i],t=text(o),out=[];
   if(t.emphasis==='key')out.push('Key step: watch the result closely.');
   if(verbose){out.push(`Tool: ${t.tool}${t.shortcut?' ('+t.shortcut+')':''}.`);if(t.tool_why)out.push(t.tool_why);if(t.tip)out.push('Tip: '+t.tip)}
   return out}
-// The card sentence is derived from the recorded operation; author edits take priority.
-function taskDo(o,t){return t.do||window.ExcamTaskWords?.task(o.args?.recorded,objName(o))||''}
+// One plain sentence for a step, only where the author or the AI wrote one.
+function taskDo(o,t){return t.do||''}
 // Keep distinct titles and instructions. Suppress only word-for-word equivalents
 // after removing articles and the linking word used in generated task sentences.
 function sameTaskLabel(title,task){
@@ -1600,9 +1596,9 @@ function stepBlock(i,s,printable){const o=M.operations[i],t=text(o),e=t._e,ed=ed
   const instruction=t.how||task;
   let h=`<li class="stb ${compactStudio()&&!printable?'compact-step':''} ${i===cur?'on':''}" data-i="${i}"><button class="num" data-seek="${i}" aria-label="Play step ${stepLabel(s,i)}">${stepLabel(s,i)}</button><div class="sbody">${!editing&&!detail?(compact?
     `<p class="stt step-summary">${esc(task||title)}</p><div class="step-expanded-copy"><p class="stt">${esc(title)}</p>${instruction&&!sameTaskLabel(title,instruction)?`<p class="step-instruction">${esc(instruction)}</p>`:''}</div>`
-    :`<p class="stt">${esc(task||title)}</p>`):`${!editing&&task&&sameTaskLabel(t.title,task)?'':`<p class="stt" contenteditable="${ed}" data-f="title" data-id="${o.id}">${esc(t.title)}</p>`}${task||editing&&o.args?.recorded?`<p class="stask" contenteditable="${ed}" data-f="do" data-id="${o.id}">${esc(task)}</p>`:''}`}<p class="sth"${!editing&&(!detail||((task&&!detail)||(M.provenance?.history_limit&&!detail&&(cmdOf(i).val||cmdOf(i).rows))))?' hidden':''}><span contenteditable="${ed}" data-f="how" data-id="${o.id}">${esc(t.how||'')}</span>${(e.title||e.how||e.do)?'<span class="edited">edited</span>':''}</p>`;
+    :`<p class="stt">${esc(task||title)}</p>`):`${!editing&&task&&sameTaskLabel(t.title,task)?'':`<p class="stt" contenteditable="${ed}" data-f="title" data-id="${o.id}">${esc(t.title)}</p>`}${task?`<p class="stask" contenteditable="${ed}" data-f="do" data-id="${o.id}">${esc(task)}</p>`:''}`}<p class="sth"${!editing&&(!detail||((task&&!detail)||(M.provenance?.history_limit&&!detail&&(cmdOf(i).val||cmdOf(i).rows))))?' hidden':''}><span contenteditable="${ed}" data-f="how" data-id="${o.id}">${esc(t.how||'')}</span>${(e.title||e.how||e.do)?'<span class="edited">edited</span>':''}</p>`;
   if(M.provenance?.history_limit){
-    if(e.why)h+=`<p class="swhy"><span contenteditable="${ed}" data-f="why" data-id="${o.id}">${esc(t.why||'')}</span></p>`;
+    if(t.why)h+=`<p class="swhy"><span contenteditable="${ed}" data-f="why" data-id="${o.id}">${esc(t.why||'')}</span></p>`;
 }
   const kp=stepKeys(i);if(kp.length&&(verbose||t.emphasis==='key'))h+=`<div class="kp"><b class="h">Key points:</b><ol>${kp.map(k=>`<li>${esc(k)}</li>`).join('')}</ol></div>`;
   if(verbose)h+=`<div class="verb">Operation: ${esc(o.operator)} · ${esc(argSentence(o))}</div>`;
@@ -1687,7 +1683,8 @@ function renderNotes(){const oldLocation=notesLocation,oldScroll=$('notes').scro
       wireNotes();clearInterval(gifTimer);return
     }
   }
-  if(inter){const s=secs[secSel],c=chs[s.ch],mine=secs.filter(x=>x.ch===s.ch);
+  if(focused())h=momentNotes(secs[secSel]);
+  else if(inter){const s=secs[secSel],c=chs[s.ch],mine=secs.filter(x=>x.ch===s.ch);
     const A=M.content.assemblies?.[s.ch],part=objName(M.operations[s.start]);
     h+=(compactStudio()?($('hLay')?.classList?.contains('on')
       ?`<div class="notes-chapter-preview"><img alt="" src="${chapterThumb(s.ch,192,144)}"><div><small>Chapter ${s.ch+1}</small><strong>${esc(c.title)}</strong><small>${c.end-c.start+1} steps</small></div></div>`
@@ -1695,6 +1692,30 @@ function renderNotes(){const oldLocation=notesLocation,oldScroll=$('notes').scro
     const nx=secs[secSel+1];if(nx&&!editing&&!compactStudio())h+=`<button class="nextsec" data-g="${secSel+1}">Next: ${esc(nx.title)} ›</button>`}
   else chs.forEach((c,k)=>{h+=`<div class="chap big">CHAPTER ${k+1}: <span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span></div>`;secs.forEach(s=>{if(s.ch===k)h+=section(s,true)})});
   $('notes').innerHTML=h;wireNotes();if(inter&&compactStudio()){if(oldLocation===notesLocation)$('notes').scrollTop=oldScroll;else revealNoteStep(cur,true)}if(inter&&img&&!M.native)startGifs();else clearInterval(gifTimer)}
+/* ----- Concise Notes: the selected section as moments. Quiet ones are a line; a starred one, or the one clicked, is a card. ----- */
+let momentsOf={};
+function momentList(s){return Moments.split(M.operations,s.start,s.end).map(m=>{const o=M.operations[m.start],e=st().steps[o.id]?.star;return {...m,id:o.id,star:e??firstOfKind(m)}})}
+function firstOfKind(m){if(momentsOf.model!==M||momentsOf.n!==sections().length){const f={};
+    sections().forEach(x=>Moments.split(M.operations,x.start,x.end).forEach(y=>{f[y.kind]??=y.start}));momentsOf={model:M,n:sections().length,first:f}}
+  return !['make','place','other'].includes(m.kind)&&momentsOf.first[m.kind]===m.start}
+// Parts that only cut others: their shape is not a hole yet when it is made.
+function cutters(){return M._cutters instanceof Set?M._cutters:(M._cutters=new Set(M.operations.filter(o=>Moments.kindOf(o)==='cut').map(o=>(o.args.changed||[]).find(([k])=>k==='Object')?.[1])))}
+function momentModes(m){const seen=[];for(let i=m.start;i<=m.end;i++){const e=elemOf(M.operations[i]),t=M.operations[i].args?.modifier?'Modifiers tab':(e.mode||'Object Mode')+(e.mode==='Edit Mode'?' · '+({face:'faces',edge:'edges',vert:'points',all:'all of it'})[e.k]:'');if(!seen.includes(t))seen.push(t)}return seen}
+const STAR='<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+function momentRow(m,n){
+  const on=cur>=m.start&&cur<=m.end,open=on||m.star,part=objName(M.operations[m.start]),one=m.start===m.end,t=text(M.operations[m.start]);
+  const say=one&&t._e.do||Moments.say({...m,cutter:cutters().has(m.part)},M.operations,!open)||t.title,goal=m.kind==='make'?words[M.id+':part:'+part]?.goal:one||m.kind!=='cut'?t.why:'';
+  return `<li class="mo${on?' on':''}${m.star?' star':''}" data-mo="${m.start}"><span class="mon">${n}</span><button type="button" class="mot" data-seek="${m.start}"><strong>${esc(say)}</strong>${goal&&open?`<span class="mow">${esc(goal)}</span>`:''}</button>
+    <button type="button" class="mos" data-star="${m.id}" aria-pressed="${m.star}" aria-label="${m.star?'Stop emphasizing':'Emphasize'}" title="${m.star?'Stop emphasizing':'Emphasize'}">${STAR}</button>
+    ${open?`<div class="mob">${momentPictures(m)}</div>
+      <p class="mom">${momentModes(m).map(x=>`<span>${esc(x)}</span>`).join('')}</p>`:`<img class="moi" alt="" data-step-thumb="${m.end}">`}</li>`}
+// Before and after of the part itself; a new part is shown alone, then where it goes in the model.
+function momentPictures(m){const pic=(k,mesh)=>{const key=M.id+'|mo|'+m.start+'|'+m.end+k;return thumbs[key]||(thumbs[key]=thumb(mesh,480,320,null,THUMB_NEW,below(m.end)))},
+    fig=(src,cap)=>src?`<figure><img alt="${cap}" src="${src}"><figcaption>${cap}</figcaption></figure>`:'',after=M.frames[M.operations[m.end].id],before=beforeMesh(m.start);
+  return before.v.length?fig(pic('b',{...before,s:[]}),'Before')+fig(pic('a',after),'After'):fig(pic('a',after),'The part')+fig(stepThumb(m.end,true),'In the model')}
+function momentNotes(s){const c=chapters()[s.ch],l=momentList(s);
+  return `<p class="notes-context">Chapter ${s.ch+1} · ${esc(c.title)}</p><h3 class="moh"><span>${esc(secLabel(s).replace('Section ',''))}</span>${esc(s.title)}</h3><ol class="mos-list">${l.map((m,k)=>momentRow(m,k+1)).join('')}</ol>`}
+function focused(){return inter&&!editing&&!detail&&compactStudio()&&!!M.provenance?.history_limit}
 let noteThumbObserver=null;
 function loadNoteThumbs(n){
   noteThumbObserver?.disconnect();noteThumbObserver=null;
@@ -1713,6 +1734,7 @@ function wireNotes(){const n=$('notes');loadNoteThumbs(n);
   n.querySelectorAll('[data-note-select]').forEach(b=>b.onclick=()=>{
     const s=sections()[+b.dataset.noteSelect];if(s)seek(T[s.start].start+.01,true)
   });
+  n.querySelectorAll('[data-star]').forEach(b=>b.onclick=()=>{const id=b.dataset.star,x=st().steps[id]||(st().steps[id]={});x.star=b.getAttribute('aria-pressed')!=='true';persist();renderHier();renderNotes()});
   n.querySelectorAll('[data-overview-g]').forEach(b=>b.onclick=()=>{
     secSel=+b.dataset.overviewG;seek(T[sections()[secSel].start].start+.01,true);
     renderHier();renderNotes();
@@ -1763,13 +1785,13 @@ function exportOutline(){const a=outlineAssemblies(),blob=new Blob([JSON.stringi
 // (chapters, sections, why) and every step text the author changed, keyed by the recorded action it
 // came from (args.recorded.seq; a saved modifier by part and name). The service applies them without AI.
 function authorTexts(){const out={},ed=st().steps;
-  for(const o of M.operations){const w=wordOf(o),e={...(w?._ai?{title:w.title,how:w.how}:{}),...(w?.why?{why:w.why}:{}),do:taskDo(o,{}),...(ed[o.id]||{})},v={};for(const f of ['title','do','how','why'])if(e[f])v[f]=e[f];if(!Object.keys(v).length)continue;
+  for(const o of M.operations){const w=wordOf(o),e={...(w?._ai?{title:w.title,how:w.how}:{}),...(w?.why?{why:w.why}:{}),...(ed[o.id]||{})},v={};for(const f of ['title','do','how','why'])if(e[f])v[f]=e[f];if(!Object.keys(v).length)continue;
     const key=stepKey(o);if(key)out[key]={...out[key],...v}}
   return out}
 function stepKey(o){const seq=o?.args?.recorded?.seq;return seq!=null?String(seq):o?.args?.modifier?'mod:'+objName(o)+':'+o.args.modifier:null}
 async function exportBlenderLesson(){if(!M.blender_lesson)return exportOutline();
   const b=$('outB'),was=b.textContent;b.disabled=true;b.textContent='Exporting…';
-  try{b.textContent='Preparing notes…';await ensureTeachingSuggestions(M);if(M.content.assemblies){wordSections(secSel);b.textContent='Writing steps…';await wordingDone();b.textContent='Exporting…'}const r=await fetch(REPLAY_URL.replace(/\/$/,'')+'/lesson',{method:'POST',headers:{'Content-Type':'application/json'},
+  try{if(M.content.assemblies){wordSections(secSel,true);b.textContent='Writing steps…';await wordingDone();b.textContent='Exporting…'}const r=await fetch(REPLAY_URL.replace(/\/$/,'')+'/lesson',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({lesson:M.blender_lesson,outline:M.content.assemblies?outlineAssemblies():null,texts:authorTexts()})});
     const L=await r.json().catch(()=>null);if(!r.ok||!L?.steps)throw new Error(L?.error||'The Blender service could not export this lesson ('+r.status+').');
     // Keep structured authoring metadata alongside the player-compatible text.
@@ -1794,7 +1816,7 @@ let asmCache={};try{asmCache=JSON.parse(localStorage.getItem('cadpipe-asm-v1')||
 async function groupParts(k){const m=DATA.models[k];if(!m.provenance?.history_limit||m.content.assemblies||new Set(m.operations.map(objName).filter(Boolean)).size<2)return;
   await groupNow(k,m)}
 async function groupNow(k,m){
-  const cacheKey=m.id+"|dependencies-v1";let a=asmCache[cacheKey];
+  const cacheKey=m.id+"|dependencies-v1";let a=asmCache[cacheKey]||asmCache[m.id];
   if(!a)try{const r=await fetch('/api/assemble',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:m.title,parts:partsSummary(m)})});
     if(!r.ok){aiStatus('AI grouping is unavailable. Recorded chapter order is shown.');return}a=await r.json();if(!a.assemblies?.length){aiStatus('AI returned no groups. Recorded chapter order is shown.');return}asmCache[cacheKey]=a;try{localStorage.setItem('cadpipe-asm-v1',JSON.stringify(asmCache))}catch(e){}}catch(e){aiStatus('AI grouping is unavailable. Recorded chapter order is shown.');return}
   if(DATA.models[k]!==m)return;DATA.models[k]=applyAssemblies(m,a);if(M===m){M=DATA.models[k];time=0;cur=0;secSel=0;camPart=null;renderAll()}}
@@ -1857,7 +1879,6 @@ function loadViewerPackage(d){
   if(!studioStarted){init3d();studioStarted=true;requestAnimationFrame(loop)}
   pick(0);
   $('studioStatus').textContent='Tutorial package loaded.';
-  if(recordedStudio(M))ensureTeachingSuggestions(M);
 }
 const studio=document.createElement('div');
 studio.className='studio-tools';
@@ -2476,52 +2497,6 @@ const noteTemplates=[
   {kind:'tip',label:'Tip',body:'Add a useful modeling tip for this step.'},
   {kind:'warning',label:'Warning',body:'Describe a specific mistake to avoid in this step.'}
 ];
-// Generate optional teaching notes once per section. Existing author edits survive
-// retries, navigation, and reopening the draft.
-const teachingRequests=new Set(),teachingPending=new Map();
-function ensureTeachingSuggestions(model){
-  if(teachingPending.has(model.id))return teachingPending.get(model.id);
-  const pending=generateTeachingSuggestions(model).finally(()=>teachingPending.delete(model.id));
-  teachingPending.set(model.id,pending);return pending
-}
-async function generateTeachingSuggestions(model){
-  const state=edits[model.id]||(edits[model.id]=base(model));
-  const store=state.teachingV1||(state.teachingV1={notes:{},custom:[]});
-  store.suggested ||= {};store.modulesReady ||= {};
-  const batches=TeachingSuggestions.requests(sections(),model.operations,(o,i)=>{
-    const t=text(o);return {title:t.title,how:t.how,mode:o.args?.recorded?.mode||''};
-  }).map(b=>b.filter(s=>!store.suggested[s.key]||!store.modulesReady[s.key]).map(s=>({...s,modulesOnly:!!store.suggested[s.key]}))).filter(b=>b.length);
-  if(!batches.length||teachingRequests.has(model.id))return;
-  teachingRequests.add(model.id);
-  const status=document.createElement('small');
-  status.setAttribute('role','status');status.textContent='Suggesting optional teaching notes…';
-  $('studioStatus').after(status);
-  let failed=false;
-  try{
-    for(const batch of batches){
-      const baseline=TeachingSuggestions.snapshot(batch,store);
-      try{
-        const r=await fetch('/api/teaching',{method:'POST',headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({sections:batch}),signal:AbortSignal.timeout(130000)});
-        if(!r.ok)throw new Error('Suggestions unavailable');
-        const data=await r.json();
-        if(!Array.isArray(data.sections))throw new Error('Invalid suggestions');
-        if(TeachingSuggestions.apply(data,batch,store,baseline)){
-          try{localStorage.setItem('cadpipe-edits-v1',JSON.stringify(edits))}catch(e){}
-          if(M===model&&!editing){renderHier();renderNotes()}
-        }
-      }catch(e){
-        failed=true;
-        if(TeachingSuggestions.recordedFallback(batch,store,baseline)){
-          try{localStorage.setItem('cadpipe-edits-v1',JSON.stringify(edits))}catch(e){}
-          if(M===model&&!editing){renderHier();renderNotes()}
-        }
-      }
-    }
-    status.textContent=failed?'AI suggestions unavailable. Recorded steps remain available.':'Optional teaching notes are ready for review.';
-    setTimeout(()=>status.remove(),8000);
-  }finally{teachingRequests.delete(model.id)}
-}
 const teachingIcons={
   reason:'<path d="M12 3a6 6 0 0 0-4 10.5V17h8v-3.5A6 6 0 0 0 12 3ZM9 20h6"/>',
   tool:'<path d="M14 5a6 6 0 0 0-7 8L3 18l3 3 5-5a6 6 0 0 0 8-7l-4 3-3-3z"/>',
@@ -2599,11 +2574,8 @@ graphModel=function(){
   })};
   root.kids.forEach(ch=>{
     ch.kids=(ch.gs.includes(secSel)?ch.gs:[]).map(g=>{const sec=secs[g];return {type:'part',label:sec.title,
-      num:secLabel(sec).replace('Section ',''),sub:'',gs:[g],end:sec.end,
-      kids:treeExpanded.has(sec.start)?Array.from({length:sec.end-sec.start+1},(_,j)=>{
-        const i=sec.start+j;return {type:'step',label:text(M.operations[i]).title||'Step '+(j+1),
-          num:stepLabel(sec,i),gs:[g],stepIndex:i,end:i,kids:[]}
-      }):[]}});
+      num:secLabel(sec).replace('Section ',''),sub:M.provenance?.history_limit?'★'.repeat(Math.min(5,momentList(sec).filter(m=>m.star).length)):'',gs:[g],end:sec.end,
+      kids:[]}});
   });
   return root
 };
@@ -2636,9 +2608,6 @@ function graphPreview(key){return teachingPreview(key)}
 function wireTeachingGraph(box,G){
   if(!recordedStudio(M))return;
   const ns='http://www.w3.org/2000/svg';
-  const menu=document.createElement('div');menu.className='tree-note-menu';menu.hidden=true;
-  box.append(menu);
-  const close=()=>{menu.hidden=true;menu.innerHTML=''};
   box.querySelectorAll('.gn').forEach(el=>{
     const d=G.nodes[+el.dataset.i],key=graphTarget(d);if(!key)return;
     const items=mapTeachingEntries(d);
@@ -2652,21 +2621,6 @@ function wireTeachingGraph(box,G){
       g.innerHTML='<title>'+esc(item.label+': '+item.body)+'</title><rect width="16" height="16" rx="3" fill="'+(item.level==='high'?'#6d28d9':(tileColors[item.kind]||'#ede9fe'))+'" stroke="#8b5cf6"/>';
       el.append(g);
     });
-    const plus=document.createElementNS(ns,'g');
-    plus.setAttribute('transform','translate('+(d.x+d.w/2-23)+' '+(d.y+d.h-22)+')');
-    plus.setAttribute('class','tree-note-add');plus.setAttribute('role','button');plus.setAttribute('aria-label','Add teaching block');
-    plus.innerHTML='<rect width="17" height="17" rx="3" fill="#f3f4f6" stroke="#8b90a3"/><text x="8.5" y="13" text-anchor="middle" font-size="14" fill="#555">+</text>';
-    plus.onpointerdown=e=>e.stopPropagation();
-    plus.onclick=e=>{
-      e.stopPropagation();close();menu.hidden=false;
-      const br=box.getBoundingClientRect(),pr=plus.getBoundingClientRect();
-      menu.style.left=Math.max(4,Math.min(br.width-155,pr.left-br.left))+'px';
-      menu.style.top=Math.max(4,Math.min(br.height-180,pr.bottom-br.top+3))+'px';
-      noteTemplates.forEach(n=>{const b=document.createElement('button');b.textContent=n.label;
-        b.onclick=()=>{close();addAuthoredTemplate(key,n)};menu.append(b)});
-      const b=document.createElement('button');b.textContent='Close';b.onclick=close;menu.append(b);
-    };
-    el.append(plus);
   });
 }
 // Direct manipulation of the rendered tiles. The recording is immutable. Moving a
@@ -2898,7 +2852,7 @@ renderNotes=function(){
 };
 
 // Selection and grouping operate directly on the existing Tree SVG.
-let treeExpanded=new Set(),treePicked=new Set(),treeTool='select',treeUndo=[],treeModel='',treeActiveSection=null;
+let treePicked=new Set(),treeTool='select',treeUndo=[],treeModel='',treeActiveSection=null;
 document.addEventListener('pointerdown',e=>{const menu=$('treeEditBar');if(menu&&!menu.contains(e.target))menu.hidden=true});
 function treeNodeKey(d){
   if(d.stepIndex!=null)return 'step:'+d.stepIndex;
@@ -2956,7 +2910,7 @@ function treeGroup(kind,start,end,title){
     s.chapters.sort((a,b)=>a.start-b.start);
   }
   treeRemap(oldS,oldC,notes);
-  persist();treePicked.clear();treeExpanded.add(start);secSel=Math.max(0,sections().findIndex(x=>start>=x.start&&start<=x.end));
+  persist();treePicked.clear();secSel=Math.max(0,sections().findIndex(x=>start>=x.start&&start<=x.end));
   renderHier();renderNotes();return true
 }
 function treeBarUpdate(){
@@ -2969,14 +2923,9 @@ function treeBarUpdate(){
 }
 function wireTreeSelection(box,G,svg){
   if(!recordedStudio(M)||!svg)return;
-  if(treeModel!==M.id){treeModel=M.id;treePicked.clear();treeExpanded.clear();treeUndo=[]}
+  if(treeModel!==M.id){treeModel=M.id;treePicked.clear();treeUndo=[]}
   const paint=()=>{box.querySelectorAll('.gn').forEach(el=>el.classList.toggle('tree-picked',treePicked.has(treeNodeKey(G.nodes[+el.dataset.i]))));box.querySelectorAll('[data-group-key]').forEach(el=>el.classList.toggle('group-picked',treePicked.has(el.dataset.groupKey)));treeBarUpdate()};
   const hit=e=>{const el=document.elementFromPoint(e.clientX,e.clientY)?.closest('.gn');return el&&box.contains(el)?G.nodes[+el.dataset.i]:null};
-  box.querySelectorAll('[data-tree-expand]').forEach(el=>{
-    el.onpointerdown=e=>e.stopPropagation();
-    el.onclick=e=>{e.stopPropagation();const i=+el.dataset.treeExpand;
-      treeExpanded.has(i)?treeExpanded.delete(i):treeExpanded.add(i);renderHier()}
-  });
   let drag=null;
   svg.onpointerdown=e=>{
     if(e.button!==0&&e.button!==1)return;
@@ -3042,9 +2991,9 @@ function wireTreeSelection(box,G,svg){
     treePicked=new Set([d.key]);
     const n=d.node;if(n?.gs.length){secSel=n.gs[0];seek(T[n.stepIndex??sections()[secSel].start].start+.01,true);
       graphTeachingTarget=graphTarget(n);
-      if(n.type==='part'&&n.stepIndex==null){treeExpanded.add(sections()[secSel].start);renderHier();
+      if(n.type==='part'&&n.stepIndex==null){renderHier();
         renderNotes();revealNoteStep(cur,true);return}
-      renderNotes();revealNoteStep(cur,n.stepIndex==null)}
+      renderHier();renderNotes();revealNoteStep(cur,n.stepIndex==null);return}
     paint()
   };
   svg.onpointercancel=()=>{drag?.rect?.remove();drag=null;paint()};

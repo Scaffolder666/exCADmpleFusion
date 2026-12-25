@@ -227,3 +227,16 @@ The user's Radial Engine screenshot is the visual reference for a larger modelin
 ## 2026-12-25 — Restore inline step cards in Notes
 
 The user's Engine Block reference shows an independent card per step, with the selected card expanding in place. Restore the card borders and default Before/After, selection, command and close-up on the active step. Inactive cards retain concise text and a thumbnail. The extra viewing angle remains in Detailed. Chapter and section navigation, source replay and the existing edit mode retain their current behavior.
+
+## 2026-12-25 — Notes list what happens, not every operation
+
+User decision: the Studio showed too much and did not focus; the recorded geometry steps are not all worth emphasis, but some are. This replaces the step cards described in the entries above.
+
+- **Notes, default view.** Operations on one part that belong together are one numbered line with one plain sentence (`assets/moments.js`), for example "Make the crankcase". Clicking a line opens it: sentence, reason, two pictures and the mode it happens in. Radial Engine: 559 operations become 213 lines; V8: 296 become 156.
+- **Star.** The first line of each kind of action is starred and shown open. The author can star or unstar any line; the choice is kept with the draft.
+- **Map.** Shows chapters and the open chapter's sections, never single steps. Notes shows only the section selected in the map, under the same number. A section shows its stars.
+- **Text.** The written sentences and reasons are shown again; tool-and-axis sentences are removed from the page and the export.
+- **Removed.** Automatic teaching hints and their AI request, the color key, and the "+" on every map card. Dependency lines are drawn only to the open chapter.
+- **AI cost.** Wording is requested for the chapter being read; the export requests the rest.
+- **Unchanged.** Detailed still lists every operation. Edit Notes still edits texts, sections and chapters.
+- **Status.** Implemented; checked in a browser on Radial Engine and V8. Not tried with authors.

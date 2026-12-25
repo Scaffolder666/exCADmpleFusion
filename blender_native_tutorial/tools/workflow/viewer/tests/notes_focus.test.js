@@ -11,6 +11,7 @@ function render(target,edit=false){
   const make=new Function('deps',`
     const {$,M,edit,sections,chapters,secLabel,esc,chapterSummary,chapterOutline,section,
       wireNotes,clearInterval,gifTimer,graphTeachingTarget,st,objName,compactStudio,revealNoteStep}=deps;
+    const detail=true;
     let secSel=0,cur=0,inter=true,editing=edit,img=false,notesLocation=null;
     function wordSections(){}
     ${source}

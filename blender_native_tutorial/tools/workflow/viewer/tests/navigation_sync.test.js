@@ -13,7 +13,7 @@ function run(location,editing=false){
     const M={},$=k=>k==='notes'?box:{},recordedStudio=()=>true,targetStep=i=>'step:'+i,
       secOf=i=>i<2?0:1,renderHier=()=>calls.push('tree'),
       renderNotes=()=>{notesLocation='section:'+secSel;calls.push('notes')},
-      renderChainSel=()=>{},document={querySelector:()=>null,querySelectorAll:()=>[]};
+      renderChainSel=()=>{},focused=()=>false,document={querySelector:()=>null,querySelectorAll:()=>[]};
     ${code}
     syncStep(true);return {calls,notesLocation,secSel,scroll:box.scrollTop};
   `)(deps)

@@ -19,7 +19,7 @@ test('rerendering while wording is in flight does not duplicate chapter requests
     function wordOf(o){return words[M.id+':'+stepKey(o)]}
     function renderNotes(){wordSections(0)}
     ${src}
-    return {start:()=>wordSections(0),done:wordingDone};
+    return {open:()=>wordSections(0),start:()=>wordSections(0,true),done:wordingDone};
   `);
   const sections=()=>Array.from({length:6},(_,i)=>({ch:i,start:i,end:i,title:'Section '+i}));
   const M={id:'test',title:'test',provenance:{history_limit:true},content:{steps:{}},
@@ -28,7 +28,9 @@ test('rerendering while wording is in flight does not duplicate chapter requests
   const app=make({M,sections,chapters:sections,stepKey:o=>o.id,objName:o=>o.id,
     localStorage:{getItem:()=>null,setItem:()=>{}},
     fetch:(_,opts)=>new Promise(resolve=>calls.push({body:JSON.parse(opts.body),resolve}))});
-  app.start();
+  app.open();app.open();
+  assert.equal(calls.length,1);          // reading a chapter asks for that chapter only
+  app.start();                           // the export asks for the rest
   const done=app.done();
   for(let i=0;i<6;i++){
     assert.ok(calls[i], 'expected request '+i);
