@@ -223,6 +223,7 @@ def _tick():
             # During the learner's turn the teacher's card is hidden, so playback
             # must not wait for it to appear; the turn check below runs instead.
             if S['playing'] and (S.get('turn') or {}).get('phase')=='show':_request_work_focus(pos)      # not in time before the turn began
+            elif S['playing'] and (S.get('turn') or {}).get('phase')=='you':_keep_work_in_picture(S['turn'])
             if S['playing'] and not S.get('turn'):
                 _request_teacher_focus(pos,decision,beat)
                 # The demonstration gesture starts once the view has arrived.
@@ -375,6 +376,20 @@ def _request_work_focus(pos):
     if not target:return
     centre,radius,distance=target;centre=tuple(c+o for c,o in zip(centre,TEACHER.offset))
     if not camera.fits(centre,radius,*TEACHER.looking_at(found[1]),distance):TEACHER.request_focus(('work',i),centre,distance,None,found[1])
+
+
+def _keep_work_in_picture(turn):
+    """The view turns around a point beside the work (the panel takes a part of it), so turning it can carry the
+    work out of the picture. Once the learner lets go it comes back beside the panel, at the angle and distance
+    they chose. After a pan or a zoom to the mouse the view stays theirs. View only."""
+    found=TEACHER.target(S['window_id'],S['area_id'])
+    if not found or turn['first']==START or not S['lesson'].get('project') or not TEACHER.turned_round(found[1]):return
+    if not camera.may_refocus(time.monotonic(),TEACHER.learner_input_at):return
+    target=camera.work_target(S['lesson']['steps'],turn['first'],_model_sphere(S['lesson'])[1])
+    if not target:return
+    centre=tuple(c+o for c,o in zip(target[0],TEACHER.offset))
+    view=found[1].spaces.active.region_3d
+    if not camera.fits(centre,target[1],*TEACHER.looking_at(found[1])):TEACHER.go_to((Vector(centre),float(view.view_distance),view.view_rotation.copy()),found[1])
 
 
 def _request_whole_focus():
@@ -984,6 +999,23 @@ def _handle_px():
     return prefs.view.gizmo_size*prefs.system.ui_scale
 
 
+def _tool_drag(ctx,project,step,lt):
+    """(hand, where it took hold) on the handle Blender draws for a face tool: the yellow plus of Extrude,
+    the yellow circle of Inset. None for other tools."""
+    op=step['operator']
+    if op not in ('mesh.extrude_region_move','mesh.inset'):return None
+    first,last=step['frames'][0],step['frames'][-1];c=Vector(engine.selected_centroid(first));at=project(c)
+    beside=project(c+ctx.space_data.region_3d.view_rotation@Vector((1,0,0)))
+    if at is None or beside is None or (beside-at).length<1e-6:return None
+    if op=='mesh.inset':
+        d=Vector((-1.,.35)).normalized()*_handle_px();a=at+d      # to the left: the caption stands on the right
+        return a-d.normalized()*min((beside-at).length*float(step['args'].get('thickness',0)),d.length*.8)*lt,a
+    n=camera.selection_normal(first)
+    if n is None:return None
+    a=project(c+Vector(n)*_handle_px()/(beside-at).length);way=project(Vector(engine.selected_centroid(last)))
+    return (a+(way-at)*lt,a) if a is not None and way is not None else None
+
+
 def _part_drag(ctx,project,step,sub,lt,still=False):
     """Moving, sizing or turning a whole part by its coloured handle (user decision 2026-12-25): (pos,
     handle_pos, colour). While the teacher shows it, the hand holds the part it moves; on the learner's
@@ -1143,7 +1175,18 @@ def _draw_teacher_gesture():
     drag_from=start
     # The hand goes to the real control and clicks it, no key caps (script
     # review 2026-12-10, replacing "no cursor trip to the toolbar").
-    if phase=='MODE':
+    turn=S.get('turn') or {};looking=_looking()
+    need=next((it['key'] for it in turn.get('checklist') or () if not it['done']),None) if turn.get('phase')=='you' else None
+    if looking:
+        # The hand turns the view the way that brings the face to the front.
+        way=Vector(camera.turning_drag(camera.selection_normal(first),tuple(ctx.space_data.region_3d.view_rotation@Vector((0,0,1)))))
+        drag_from=start-way*60*_k();pos=drag_from+way*130*_k()*min(1.,(time.monotonic()*.6)%1.*1.3)
+    elif need=='selectmode' and phase!='SELECTMODE':
+        mode=blender_look.select_mode(step.get('select'))
+        pos=_control_point(ctx,'selectmode',mode) or rest;click=True;label=blender_look.SELECT_LABELS[mode]+' select'
+    elif need=='select' and phase in ('TOOL','TOOLPICK','WAIT'):       # not the tool before the face is picked
+        pos=targets[-1];click=True;label=_action_text(step,'select')
+    elif phase=='MODE':
         pos,click=_toward(rest,_control_point(ctx,'mode'),pt);label='Object Mode' if _object_step(step) else 'Edit Mode'
     elif phase in ('TOOL','TOOLPICK'):
         tid=teacher.TOOL_IDS.get(step.get('operator'))
@@ -1225,13 +1268,12 @@ def _draw_teacher_gesture():
             elif sub['key']=='duplicate':pos=rest;drag_from=pos
             else:pos=start
         elif op=='mesh.extrude_region_move':
-            z=project([engine.selected_centroid(first)[0],engine.selected_centroid(first)[1],engine.selected_centroid(first)[2]+float(args['distance'])])
-            if z is not None:pos=start.lerp(z,t)
+            pos,drag_from=_tool_drag(ctx,project,step,t) or (pos,drag_from)
             label='Drag / extrude  '+blender_look._len(args['distance'],'g')
         elif op=='mesh.bevel':
             pos=targets[0]+Vector((t*35,-t*25));label='Drag / bevel  '+blender_look._len(args.get('offset',0),'g')
         elif op=='mesh.inset':
-            pos=targets[0].lerp(start,t) if (targets[0]-start).length>3 else start+Vector((t*26,t*17))
+            pos,drag_from=_tool_drag(ctx,project,step,t) or (pos,drag_from)
             label='Drag / inset  '+blender_look._len(args.get('thickness',0),'g')
         elif op.startswith('transform.') or op=='mesh.duplicate_move':
             if end is None or (end-start).length<3:pos=start+Vector((t*40,-t*25))
@@ -1262,7 +1304,9 @@ def _draw_teacher_gesture():
         click=True
     else:
         pos=end if end is not None else start;label='Confirm';click=True
-    if _looking():label,key,click='Turn the view  ▸  hold the mouse wheel and drag',None,False
+    if phase=='MODE' and turn.get('phase')=='you' and not looking:label='Choose '+label
+    if need=='selectmode' and not looking:label='Click '+label
+    if looking:label,key,click='Turn the view  ▸  hold the mouse wheel and drag',None,False
     x,y=pos
     if in_properties:
         S['properties_hand']=(x+region.x,y+region.y,time.monotonic())
@@ -1277,7 +1321,7 @@ def _draw_teacher_gesture():
             if not _dim_on():_dim_except(region.width,region.height,pick_hole,PICK_DIM)     # the learner's turn dims already
             _ring(*pick_hole,_dpi())
             gpu.state.blend_set('ALPHA')
-        if stage=='OPERATE' and (pos-drag_from).length>2:
+        if (stage=='OPERATE' or looking) and (pos-drag_from).length>2:
             _arrow(drag_from.x,drag_from.y,x,y,k*.6,(col[0],col[1],col[2],.75))
         if handle:_disc(drag_from.x,drag_from.y,7*k,handle)      # the gizmo handle being dragged
         if click:
@@ -2043,8 +2087,9 @@ ACTION_ANCHORS={'mode':'mode','selectmode':'selectmode','select':'model','look':
 
 def _looking():
     """The view has to be turned first: the side to click faces away."""
-    turn=S.get('turn') or {}
-    return 'look' in turn.get('needs',()) and not turn.get('ok_at') and not _action_done(turn['first'],'look',turn)
+    turn=S.get('turn') or {};needs=list(turn.get('needs') or ())
+    if 'look' not in needs or turn.get('ok_at'):return False
+    return all(_action_done(turn['first'],a,turn) for a in needs[:needs.index('look')]) and not _action_done(turn['first'],'look',turn)
 
 
 def _target_in_sight(index):
@@ -2408,6 +2453,9 @@ def _maybe_action_hold(pos,now,late=False):
             needs.insert(0,'mode')    # the learner left Edit Mode: Tab first, said on the card too
         if 'select' in needs and pos['step'].get('select') not in ('all_faces','all_edges','all_verts') and not _action_done(pos['index'],'look'):
             needs.insert(needs.index('select'),'look')     # it faces away: turn the view first (user request 2026-12-24)
+        if 'select' in needs and pos['step'].get('select')=='keep' and not _action_done(pos['index'],'select') and not _action_done(pos['index'],'selectmode'):
+            guide=_selection_guide(pos['index'],pos['index'])[1]
+            if guide and guide['kind']=='faces':needs.insert(0,'selectmode')     # the selection was lost, and a click would pick a point now
         if not needs or all(_action_done(pos['index'],a) for a in needs):continue
         if TEACHER.voice_pending():held.discard(key);return True    # never cut a sentence: hold once it ends
         said=S.setdefault('explained',set())
@@ -3560,7 +3608,7 @@ def _draw_task_card(turn,status,ok,replay_hint,window,k):
     S['turn_card_rect']=(x,y,w,h)
     gpu.state.blend_set('ALPHA')
     try:
-        point=_focus_point_in_view(bpy.context) if not ok and _spotlight_on() else None
+        point=_focus_point_in_view(bpy.context) if not ok and _spotlight_on() and (fix or not S['lesson'].get('project')) else None      # in a lesson made of parts the hand points
         if point:
             a=.75+.25*math.sin(time.monotonic()*5)
             _arrow(x+24*k,y+h,point[0]+6*k,point[1]-(4*k if point[1]>y+h else 0),k*1.4,(1.,.78,.05,a))
@@ -3952,10 +4000,6 @@ def _drag_hint():
     if turn.get('action'):
         need=next((it['key'] for it in turn.get('checklist') or () if not it['done']),None) or turn['needs'][-1]
         sub=_sub(step,need);spec=(sub or {}).get('check') or {}
-        if need=='use' and step.get('operator')=='mesh.extrude_region_move':
-            a=engine.selected_centroid(step['frames'][0]);b=engine.selected_centroid(step['frames'][-1])
-            d=Vector(b)-Vector(a)
-            return (2,d.normalized(),True) if d.length>1e-6 else None
         if spec.get('type') not in ('axis_factor','sel_axis_dim','axis_move','sel_axis_centre'):return None
         i=int(spec['axis']);e=Vector((0,0,0));e[i]=1.
         if spec['type'] in ('axis_factor','sel_axis_dim'):

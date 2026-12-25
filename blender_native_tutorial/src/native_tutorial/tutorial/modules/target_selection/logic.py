@@ -61,11 +61,9 @@ def next_pick(matches):
     return next((i for i, ok in enumerate(matches) if not ok), None)
 
 def extra_text(kind, extra):
-    """Too much is selected: say what and how to fix it (user 2026-12-12: "Deselect
-    the extra edges" did not say which or how). A plain click replaces the selection."""
-    noun = kind[:-1]
-    others = f'{extra} other {noun if extra == 1 else kind}' if extra else f'Other {kind}'
-    return f'{others} also selected  ·  click a flashing {noun} without Shift to start over'
+    """Too much is selected: say how to fix it (user 2026-12-12: "Deselect the extra edges" did not say
+    which or how). A plain click replaces the selection. Short: it is one line of the card."""
+    return f'Too many {kind} selected  ·  click a flashing {kind[:-1]} again'
 
 def pick_text(matches, kind, extra=0):
     """Card line for selecting one item at a time."""

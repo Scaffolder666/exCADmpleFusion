@@ -140,7 +140,7 @@ class Teacher:
         self.teacher_mode='OBJECT';self.select_mode='VERT';self.prev_select_mode='VERT'
         self.mode_switch_key=None;self.select_switch_key=None
         self.learner_input_at=None;self.focus_area=None;self.focus_last=None
-        self.view_goal=None
+        self.view_goal=None;self.settled=None
     def note_learner_input(self):
         self.learner_input_at=time.monotonic()
         if self.focus_to is not None:self.focus_to=None
@@ -256,6 +256,12 @@ class Teacher:
         moved=_shifted_centre((at,float(view.view_distance),view.view_rotation),area,view)-at
         return tuple(at-moved),float(view.view_distance)
 
+    def turned_round(self,area):
+        """The learner only turned the view since the teacher last placed it: no pan, no jump. Only reads the view."""
+        if self.settled is None or self.focus_to is not None:return False
+        view=area.spaces.active.region_3d;at,rot=self.settled
+        return (view.view_location-at).length<1e-4 and rot.rotation_difference(view.view_rotation).angle>.05
+
     def view_away(self,area):
         """The learner looks from somewhere else than the teacher's framing. Only reads the view."""
         if self.view_goal is None or self.focus_to is not None:return False
@@ -280,7 +286,7 @@ class Teacher:
         view.view_rotation=r0.slerp(r1,t)
         self.focus_last=(view.view_location.copy(),float(view.view_distance),view.view_rotation.copy())
         found[1].tag_redraw()
-        if t>=1.:self.focus_to=None
+        if t>=1.:self.focus_to=None;self.settled=(view.view_location.copy(),view.view_rotation.copy())
 
     def gesture_duration(self):
         key=getattr(self,'gesture_key',None)

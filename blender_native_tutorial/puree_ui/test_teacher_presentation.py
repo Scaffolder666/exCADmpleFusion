@@ -28,6 +28,10 @@ class CameraTests(unittest.TestCase):
         self.assertFalse(cam['fits'](centre,radius,(90,0,0),100))       # off to the side
         self.assertTrue(cam['fits'](centre,radius,(3,0,0),60,51))       # seen well: the view stays
         self.assertFalse(cam['fits'](centre,radius,(0,0,0),30,51))      # so near that the parts around it are lost
+    def test_the_hand_turns_the_view_the_way_that_shows_the_face(self):
+        drag=cam['turning_drag']
+        x,y=drag((0,0,-1),(0,-.8,.6));self.assertAlmostEqual(x,0);self.assertGreater(y,.9)       # from below: drag up
+        x,y=drag((1,0,0),(0,-1,0));self.assertLess(x,-.9);self.assertAlmostEqual(y,0)             # from the right: drag left
     def test_adding_scaling_and_turning_a_part_share_one_view(self):
         box=lambda at,r:{'vertices':[(at+x,y,z) for x in (-r,r) for y in (-r,r) for z in (-r,r)]}
         make=lambda op,at,r,**args:{'operator':op,'object':'p1','args':args,'frames':[box(at,r)]}
@@ -588,7 +592,7 @@ class SelectionGuideTests(unittest.TestCase):
         top=[(0,-1,1)];self.assertEqual(self.tc['selection_progress'](t['mids'],top,.05),(0,4,1))
         self.assertEqual(self.tc['selection_text']((3,4,0),'edges'),'Select the 4 yellow edges:  3/4')
         self.assertEqual(self.tc['selection_text']((4,4,0),'edges','Ctrl+B'),'✓ 4 edges selected  ·  now Ctrl+B')
-        self.assertEqual(self.tc['selection_text']((4,4,1),'edges'),'1 other edge also selected  ·  click a flashing edge without Shift to start over')
+        self.assertEqual(self.tc['selection_text']((4,4,1),'edges'),'Too many edges selected  ·  click a flashing edge again')
     def test_card_title_names_the_four_edges(self):
         # The card's top line must agree with the learner line below it ("4 edges", not "the flashing edge").
         tree=ast.parse((ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8'))

@@ -62,6 +62,17 @@ def selection_normal(frame):
     return normalize(total)
 
 
+def turning_drag(normal,eye):
+    """(right, up) on screen, length 1: which way to drag the view so that a face looking along `normal`
+    comes to the front. eye: the direction toward the learner's eye."""
+    n,e=normalize(normal),normalize(eye)
+    yaw=math.atan2(n[1],n[0])-math.atan2(e[1],e[0]) if abs(n[2])<.98 else 0.      # straight up or down: only tilt
+    yaw=(yaw+math.pi)%math.tau-math.pi
+    x,y=-yaw,math.asin(max(-1.,min(1.,e[2])))-math.asin(max(-1.,min(1.,n[2])))
+    size=math.hypot(x,y)
+    return (x/size,y/size) if size>1e-6 else (1.,0.)
+
+
 def in_sight(frame,eye):
     """Whether any selected face or edge looks toward the eye position. True when nothing is selected.
 
