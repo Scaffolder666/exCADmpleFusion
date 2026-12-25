@@ -16,29 +16,29 @@ function fixture(detail=false){
   const make=new Function('d',`const {M,cur,editing,verbose,img,detail,text,taskDo,sameTaskLabel,esc,stepKeys,cmdOf,stepVisual,beforeThumb,stepThumb,stepLabel}=d;${step}\n${strip}\nreturn {stepBlock,sectionStrip}`);
   return {ui:make(deps),counts:()=>({visuals,thumbs})};
 }
-test('concise Notes keeps every step in the same card format',()=>{
+test('the selected step opens inside its card in concise Notes',()=>{
   const f=fixture(),s={start:0,end:19};
-  for(const i of [4,5]){
-    const row=f.ui.stepBlock(i,s,false);
-    assert.match(row,new RegExp('data-step-visual="'+i+'" hidden'));
-    assert.match(row,new RegExp('data-step-thumb="'+i+'" data-side="after"'));
-    assert.match(row,new RegExp('Result of step 1\\.1\\.'+(i+1)));
-  }
-  assert.equal(f.counts().visuals,0);
-  assert.match(f.ui.stepBlock(4,s,true),/visual/);
-  assert.equal(f.counts().visuals,1);
-});
-test('Detailed view retains before and after on the selected step without removing its result preview',()=>{
-  const f=fixture(true),s={start:0,end:19};
   const active=f.ui.stepBlock(4,s,false),other=f.ui.stepBlock(5,s,false);
   assert.match(active,/data-step-visual="4">visual/);
-  assert.match(active,/class="compact-preview" data-seek="4"/);
+  assert.match(active,/step-expanded-copy/);
   assert.match(other,/data-step-visual="5" hidden/);
+  assert.match(other,/data-step-thumb="5" data-side="after"/);
+  assert.equal(f.counts().visuals,1);
+  assert.match(f.ui.stepBlock(4,s,true),/visual/);
+});
+test('Detailed leaves the same single step open',()=>{
+  const f=fixture(true),s={start:0,end:19};
+  assert.match(f.ui.stepBlock(4,s,false),/data-step-visual="4">visual/);
+  assert.match(f.ui.stepBlock(5,s,false),/data-step-visual="5" hidden/);
   assert.equal(f.counts().visuals,1);
 });
-test('recorded active step retains command guidance alongside visuals',()=>{
+test('the active recorded step includes its selection, command and close-up',()=>{
   const visual=html.slice(html.indexOf('function stepVisual('),html.indexOf('// Each section shows its own recorded operations'));
-  assert.match(visual,/compactStudio\(\)\?elemTile\(o\)\+cmdTile\(i\):detailTiles\(i\)/);
+  assert.ok(visual.includes('detailTiles(i,detail)'));
+  const tiles=html.slice(html.indexOf('function detailTiles('),html.indexOf('function partThumb('));
+  assert.match(tiles,/elemTile/);
+  assert.match(tiles,/cmdTile/);
+  assert.match(tiles,/Close-up/);
 });
 test('sections retain every recorded step in order without eager rendering',()=>{
   const f=fixture(),out=f.ui.sectionStrip({start:0,end:19});

@@ -484,7 +484,17 @@ body { font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif; }
 #notes .steps:has(.compact-step)::before { left: 21px; background: var(--line); }
 #notes .compact-step .num { width: 42px; height: 22px; margin-top: 8px; padding: 0 3px; font-size: 10px; font-variant-numeric: tabular-nums; border: 1px solid var(--line); border-radius: 5px; color: var(--mute); background: var(--panel); }
 #notes .compact-step.on .num { background: var(--primary); color: white; border-color: var(--primary); }
-#notes .compact-step .sbody { display: flow-root; padding: 7px 8px; border: 1px solid transparent; border-bottom-color: var(--line); border-radius: 5px; background: var(--panel); }
+#notes .compact-step .sbody { display: flow-root; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+#notes .steps .compact-step { margin-bottom: 8px; }
+#notes .compact-step:not(.on) .sbody:hover { border-color: var(--graph-edge); }
+#notes .compact-step.on .compact-preview, #notes .compact-step.on .step-summary,
+#notes .compact-step:not(.on) .step-expanded-copy { display: none; }
+#notes .step-instruction { margin: 4px 0 0; font-size: 13px; line-height: 1.45; color: var(--ink); }
+#notes .compact-step .barrow { gap: 8px; }
+#notes .compact-step .barrow img { width: 100%; aspect-ratio: 4/3; object-fit: contain; box-shadow: none; }
+#notes .compact-step .barrow figcaption { color: var(--mute); }
+#notes .compact-step .dts { margin-top: 10px; }
+#notes .compact-step .dt { border: 1px solid var(--line); box-shadow: none; }
 #notes .compact-step.on .sbody { background: var(--bluebg); border-color: var(--blue); box-shadow: none; }
 #notes .compact-step :is(.stt,.stask,.sth) { margin: 0; line-height: 1.4; }
 #notes .compact-step .stt { font-size: 13px; }
@@ -1078,11 +1088,11 @@ function orthoThumb(mesh,w,h,d){if(!window.THREE||!mesh?.v?.length)return '';if(
   const sc=new THREE.Scene();lights(sc);sc.add(group(mesh,false));const {c,r}=boundsOf(mesh),a=w/h,s=r*1.08;
   const cam=new THREE.OrthographicCamera(-s*a,s*a,s,-s,r/50,r*40);cam.up.set(0,0,1);if(d[2])cam.up.set(0,1,0);cam.position.set(c.x+d[0]*r*4,c.y+d[1]*r*4,c.z+d[2]*r*4);cam.lookAt(c);
   thumbR.setClearColor(0xe9ebf1);thumbR.render(sc,cam);return thumbR.domElement.toDataURL('image/jpeg',.85)}
-function detailTiles(i){const o=M.operations[i],f=M.frames[o.id],k=M.id+'d'+i,v=viewOf(o),sel=(f?.s||[]).length,name=objName(o);
-  const close=thumbs[k+'c']||(thumbs[k+'c']=thumb(f,240,180,null,null,below(i))),ortho=v?(thumbs[k+'o']||(thumbs[k+'o']=orthoThumb(f,240,180,v.d))):'';
+function detailTiles(i,includeView=true){const o=M.operations[i],f=M.frames[o.id],k=M.id+'d'+i,v=viewOf(o),sel=(f?.s||[]).length,name=objName(o);
+  const close=thumbs[k+'c']||(thumbs[k+'c']=thumb(f,240,180,null,null,below(i))),ortho=includeView&&v?(thumbs[k+'o']||(thumbs[k+'o']=orthoThumb(f,240,180,v.d))):'';
   return `<div class="dts">${elemTile(o)}${cmdTile(i)}
     <figure class="dt"><img alt="Close-up of the ${esc(name)}" src="${close}"><figcaption><b>Close-up${below(i)?', from below':''}</b> ${esc(name)}${sel?': red = what this step changes':''}</figcaption></figure>
-    ${v?`<figure class="dt"><img alt="${esc(v.n)} view" src="${ortho}"><figcaption><b>${v.n} view</b><span class="ks">${v.ctrl?KEY('Ctrl'):''}${KEY('Numpad '+v.key)}</span>see the change straight on</figcaption></figure>`:''}</div>`}
+    ${includeView&&v?`<figure class="dt"><img alt="${esc(v.n)} view" src="${ortho}"><figcaption><b>${v.n} view</b><span class="ks">${v.ctrl?KEY('Ctrl'):''}${KEY('Numpad '+v.key)}</span>see the change straight on</figcaption></figure>`:''}</div>`}
 function partThumb(i){const k=M.id+'p'+i,f=M.frames[M.operations[i].id];return thumbs[k]||(thumbs[k]=f?.v?.length?thumb(f,192,144):stepThumb(i))}
 
 /* ----- timeline ----- */
@@ -1149,7 +1159,7 @@ function syncStep(fromUser=false){
     renderChainSel();document.querySelectorAll('#notes .stb').forEach(e=>e.classList.toggle('on',+e.dataset.i===cur));
     document.querySelectorAll('#notes .note-section-card').forEach(e=>e.classList.toggle('on',+e.dataset.noteSection===secSel));
     document.querySelectorAll('#notes [data-step-visual]').forEach(d=>{
-      const active=+d.dataset.stepVisual===cur&&(detail||editing);d.hidden=!active;
+      const active=+d.dataset.stepVisual===cur;d.hidden=!active;
       if(active&&!d.dataset.loaded){const i=+d.dataset.stepVisual;d.innerHTML=stepVisual(i,sections()[secOf(i)],false);d.dataset.loaded='true'}
     });
     if(fromUser)renderHier();
@@ -1585,7 +1595,12 @@ function sameTaskLabel(title,task){
 const recordedStudio=m=>!!(m?.blender_lesson||m?.provenance?.history_limit);
 const compactStudio=()=>recordedStudio(M);
 function stepBlock(i,s,printable){const o=M.operations[i],t=text(o),e=t._e,ed=editing?'true':'false',task=taskDo(o,t);
-  let h=`<li class="stb ${compactStudio()&&!printable?'compact-step':''} ${i===cur?'on':''}" data-i="${i}"><button class="num" data-seek="${i}" aria-label="Play step ${stepLabel(s,i)}">${stepLabel(s,i)}</button><div class="sbody">${!editing&&!detail?`<p class="stt">${esc(task||t.title||t.how||'')}</p>`:`${!editing&&task&&sameTaskLabel(t.title,task)?'':`<p class="stt" contenteditable="${ed}" data-f="title" data-id="${o.id}">${esc(t.title)}</p>`}${task||editing&&o.args?.recorded?`<p class="stask" contenteditable="${ed}" data-f="do" data-id="${o.id}">${esc(task)}</p>`:''}`}<p class="sth"${!editing&&(!detail||((task&&!detail)||(M.provenance?.history_limit&&!detail&&(cmdOf(i).val||cmdOf(i).rows))))?' hidden':''}><span contenteditable="${ed}" data-f="how" data-id="${o.id}">${esc(t.how||'')}</span>${(e.title||e.how||e.do)?'<span class="edited">edited</span>':''}</p>`;
+  const compact=compactStudio()&&!printable;
+  const title=t.title||task||t.how||'';
+  const instruction=t.how||task;
+  let h=`<li class="stb ${compactStudio()&&!printable?'compact-step':''} ${i===cur?'on':''}" data-i="${i}"><button class="num" data-seek="${i}" aria-label="Play step ${stepLabel(s,i)}">${stepLabel(s,i)}</button><div class="sbody">${!editing&&!detail?(compact?
+    `<p class="stt step-summary">${esc(task||title)}</p><div class="step-expanded-copy"><p class="stt">${esc(title)}</p>${instruction&&!sameTaskLabel(title,instruction)?`<p class="step-instruction">${esc(instruction)}</p>`:''}</div>`
+    :`<p class="stt">${esc(task||title)}</p>`):`${!editing&&task&&sameTaskLabel(t.title,task)?'':`<p class="stt" contenteditable="${ed}" data-f="title" data-id="${o.id}">${esc(t.title)}</p>`}${task||editing&&o.args?.recorded?`<p class="stask" contenteditable="${ed}" data-f="do" data-id="${o.id}">${esc(task)}</p>`:''}`}<p class="sth"${!editing&&(!detail||((task&&!detail)||(M.provenance?.history_limit&&!detail&&(cmdOf(i).val||cmdOf(i).rows))))?' hidden':''}><span contenteditable="${ed}" data-f="how" data-id="${o.id}">${esc(t.how||'')}</span>${(e.title||e.how||e.do)?'<span class="edited">edited</span>':''}</p>`;
   if(M.provenance?.history_limit){
     if(e.why)h+=`<p class="swhy"><span contenteditable="${ed}" data-f="why" data-id="${o.id}">${esc(t.why||'')}</span></p>`;
 }
@@ -1595,7 +1610,7 @@ function stepBlock(i,s,printable){const o=M.operations[i],t=text(o),e=t._e,ed=ed
     h+=`<div class="edact"><button data-a="${sb?'unu':'u'}" data-i="${i}">${sb?'Merge into the previous section':'Start a new section here'}</button><button data-a="${cb?'unch':'ch'}" data-i="${i}">${cb?'Merge into the previous chapter':'Start a new chapter here'}</button></div>`}
   if(compactStudio()&&!printable&&img){
     if(M.frames[o.id]?.v?.length)h=h.replace('<div class="sbody">',`<div class="sbody"><button type="button" class="compact-preview" data-seek="${i}" aria-label="Show step ${stepLabel(s,i)}"><span><img alt="Result of step ${stepLabel(s,i)}" data-step-thumb="${i}" data-side="after"></span></button>`);
-    const expanded=i===cur&&(detail||editing);
+    const expanded=i===cur;
     h+=`<div class="step-detail" data-step-visual="${i}"${expanded?"":" hidden"}>${expanded?stepVisual(i,s,false):""}</div>`;
   }else h+=stepVisual(i,s,printable);
   return h+'</div></li>'}
@@ -1606,7 +1621,7 @@ function stepVisual(i,s,printable){const o=M.operations[i],t=text(o);let h='';
       <div class="hc"><img alt="" src="${stepThumb(i)}"><b>Graphic Hints</b>: ${sel?'The red faces are the ones this step selects and changes.':'The image shows the part right after this step.'} In the video, the blue outline is the finished part, so you can see what is still missing.</div>`;
     const det=compactStudio()||M.provenance?.history_limit&&(o.args?.recorded||o.args?.modifier);
     if(printable)h+=`<div class="vis one"><img class="main" alt="Result of step ${i-s.start+1}" src="${stepThumb(i,true)}"></div>`;
-    else if(det)h+=`<div class="vis ba"><div class="barow">${M.provenance?.history_limit?recordedStepVisuals(i,s):`<figure><img class="main" alt="Before step ${i-s.start+1}" src="${beforeThumb(i)}"><figcaption>Before</figcaption></figure><figure><img class="main" alt="After step ${i-s.start+1}" src="${stepThumb(i,true)}"><figcaption>After</figcaption></figure>`}</div>${detail||editing?`<div class="hints">${compactStudio()?elemTile(o)+cmdTile(i):detailTiles(i)}</div>`:''}</div>`;
+    else if(det)h+=`<div class="vis ba"><div class="barow">${M.provenance?.history_limit?recordedStepVisuals(i,s):`<figure><img class="main" alt="Before step ${i-s.start+1}" src="${beforeThumb(i)}"><figcaption>Before</figcaption></figure><figure><img class="main" alt="After step ${i-s.start+1}" src="${stepThumb(i,true)}"><figcaption>After</figcaption></figure>`}</div>${compactStudio()&&M.frames[o.id]?.v?.length?detailTiles(i,detail):detail||editing?`<div class="hints">${detailTiles(i)}</div>`:''}</div>`;
     else h+=`<div class="vis${det?' det':''}"><img class="main gif" alt="Step ${i-s.start+1} as it happens" data-gif="${i}" src="${stepThumb(i,true)}"><div class="hints">${det?detailTiles(i):verbose||compactStudio()?hints:`<button class="showh" data-h="${i}">Show hints</button><div class="hwrap" hidden>${hints}</div>`}</div></div>`}
   return h}
 // Each section shows its own recorded operations in order. Never synthesize
@@ -1820,7 +1835,13 @@ $('ghost').onchange=()=>{shown=null;seek(time)};
 })();
 $('full').onclick=()=>{const f=$('cols').classList.toggle('fullnotes');$('full').setAttribute('aria-label',f?'Back to three panels':'Expand notes')};
 $('outB').onclick=()=>exportBlenderLesson();
-$('notes').addEventListener('click',e=>{const f=e.target.closest('.strip figure[data-go]');if(f)seek(T[+f.dataset.go].start+.01,true)});
+$('notes').addEventListener('click',e=>{
+  const frame=e.target.closest('.strip figure[data-go]');
+  if(frame){seek(T[+frame.dataset.go].start+.01,true);return}
+  const row=e.target.closest('.compact-step:not(.on)[data-i]');
+  if(row&&!editing&&!e.target.closest('button,a,input,textarea,select,[contenteditable]')&&!getSelection()?.toString())
+    seek(T[+row.dataset.i].start+.01,true);
+});
 $('lvB').onclick=()=>{detail=!detail;$('lvB').setAttribute('aria-pressed',String(detail));renderNotes()};
 $('editB').onclick=()=>{editing=!editing;$('editB').textContent=editing?'Done':'Edit Notes';if(editing){playing=false;setPlay();$('save').hidden=false;$('save').textContent='Editing: click any title or step text to change it. The steps and their order stay fixed.'}renderNotes()};
 document.addEventListener('keydown',e=>{if(e.target.closest('[contenteditable=true],input,select'))return;if(e.key===' '){e.preventDefault();$('play').click()}if(e.key==='ArrowRight')$('nextb').click();if(e.key==='ArrowLeft')seek(T[Math.max(cur-1,0)].start+.01,true)});

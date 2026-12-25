@@ -223,3 +223,7 @@ The browser Studio now uses one compact toolbar and three contiguous panes. The 
 ## 2026-12-25 — Restore the afternoon Studio proportions
 
 The user's Radial Engine screenshot is the visual reference for a larger modeling pane, separated panels, a thumbnail-led Layers list and chapter-to-section reading order in Notes. Restore the two-row header and approximately 32/29/39 desktop split, with the existing resizers. In Layers, Notes includes a compact image, chapter title and step count, and larger section sequence previews. The annotated instruction blocks are not reproduced.
+
+## 2026-12-25 — Restore inline step cards in Notes
+
+The user's Engine Block reference shows an independent card per step, with the selected card expanding in place. Restore the card borders and default Before/After, selection, command and close-up on the active step. Inactive cards retain concise text and a thumbnail. The extra viewing angle remains in Detailed. Chapter and section navigation, source replay and the existing edit mode retain their current behavior.
