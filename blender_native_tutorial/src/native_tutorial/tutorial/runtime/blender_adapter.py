@@ -1894,16 +1894,13 @@ def _learner_parts():
         win,_,_=_learner_window()
         obj=win.view_layer.objects.active if win else None
         if obj is None or obj.type!='MESH':return None
-        _,_,scale=obj.matrix_world.decompose();at=_part_offset(obj)
         if obj.mode=='EDIT':
             import bmesh
             bm=bmesh.from_edit_mesh(obj.data);bm.verts.index_update();items=[(v.co,v.select) for v in bm.verts]
             edges=[(e.verts[0].index,e.verts[1].index) for e in bm.edges]
         else:
             items=[(v.co,v.select) for v in obj.data.vertices];edges=[tuple(e.vertices) for e in obj.data.edges]
-        if (S.get('lesson') or {}).get('project'):      # scene coordinates (a part may be turned)
-            m=obj.matrix_world;pts=[(tuple(m@c),sel) for c,sel in items]
-        else:pts=[((c.x*scale.x+at[0],c.y*scale.y+at[1],c.z*scale.z+at[2]),sel) for c,sel in items]
+        placed=_as_teacher(obj);pts=[(tuple(placed(c)),sel) for c,sel in items]
         if not pts:return None
         box=lambda ps:([min(p[i] for p in ps) for i in range(3)],[max(p[i] for p in ps) for i in range(3)]) if ps else (None,None)
         lo,hi=box([p for p,_ in pts]);slo,shi=box([p for p,sel in pts if sel])
@@ -2785,8 +2782,7 @@ def _selection_progress(first,last):
     if obj is None or obj.type!='MESH' or obj.mode!='EDIT':return None
     import bmesh
     bm=bmesh.from_edit_mesh(obj.data)
-    _,_,scale=obj.matrix_world.decompose()
-    sc=lambda c:(c.x*scale.x,c.y*scale.y,c.z*scale.z)
+    placed=_as_teacher(obj);sc=lambda c:tuple(placed(c))
     pts=[sc(v.co) for v in bm.verts]
     if not pts:return None
     lo=[min(p[i] for p in pts) for i in range(3)];hi=[max(p[i] for p in pts) for i in range(3)]
@@ -2970,18 +2966,17 @@ def _check_wire_turn(obj,first,last,t):
     return result['reason'],logic.score(result),logic.feedback(result,key,mm)
 
 
-def _part_offset(obj):
-    """Where a part sits in a project lesson's scene (its object location, as
-    the teacher's frames are in scene coordinates); zero for single-part
-    lessons, whose frames are the mesh at the origin. Reads only."""
-    if not (S.get('lesson') or {}).get('project'):return (0.,0.,0.)
-    return tuple(obj.matrix_world.translation)
+def _as_teacher(obj):
+    """How a point of the learner's mesh is compared with the teacher's frames: in the scene for a
+    lesson made of parts (a part can be turned and moved before it is edited), else only scaled. Reads only."""
+    m=obj.matrix_world.copy()
+    if (S.get('lesson') or {}).get('project'):return lambda c:m@c
+    scale=m.decompose()[2]
+    return lambda c:Vector((c.x*scale.x,c.y*scale.y,c.z*scale.z))
 
 
 def _learner_points(obj):
-    """Read-only copy of the learner's mesh in object space times object scale
-    (the same placement as the target overlay). Writes nothing."""
-    _,_,scale=obj.matrix_world.decompose();at=Vector(_part_offset(obj))
+    """Read-only copy of the learner's mesh, placed as the teacher's frames. Writes nothing."""
     if obj.mode=='EDIT':
         import bmesh
         bm=bmesh.from_edit_mesh(obj.data)
@@ -2990,13 +2985,8 @@ def _learner_points(obj):
     else:
         mesh=obj.data
         cos=[v.co for v in mesh.vertices];faces=[list(f.vertices) for f in mesh.polygons]
-    if (S.get('lesson') or {}).get('project'):
-        # Scene coordinates, as the teacher's frames: a recorded part can be
-        # turned (R) in Object Mode before it is edited. Unturned parts: the same
-        # as scale and offset below.
-        m=obj.matrix_world
-        return [m@c for c in cos],faces
-    return [Vector((c.x*scale.x,c.y*scale.y,c.z*scale.z))+at for c in cos],faces
+    placed=_as_teacher(obj)
+    return [placed(c) for c in cos],faces
 
 
 # Steps that leave the surface where it was (face direction, merging points

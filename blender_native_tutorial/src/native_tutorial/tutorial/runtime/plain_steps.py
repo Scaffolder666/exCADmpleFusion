@@ -104,8 +104,7 @@ def fill(lesson):
                 step['do'] = text
         title = str(step.get('title') or '')
         for name in names:
-            if plain(name) != name:
-                title = re.sub(r'(?<!\w)' + re.escape(name) + r'(?!\w)', plain(name).lower(), title)
+            title = re.sub(r'(?<!\w)' + re.escape(name) + r'(?!\w)', plain(name).lower(), title)
         if title:
             step['title'] = title[0].upper() + title[1:]
     return lesson

@@ -86,7 +86,11 @@ class StepPictureTests(unittest.TestCase):
                  step('b', 'pin', 'object.primitive_add', box((0, 0, 0), (1, 1, 5))),
                  step('c', 'base', 'object.modifier_set', box((0, 0, 0), (9, 9, 2)), settings={'object': {'part': 'pin'}})]
         self.assertEqual(len(picture.scene(steps, 1, 1)['context']), 1)
-        self.assertEqual(picture.scene(steps, 2, 2)['context'], [])
+        cut = picture.scene(steps, 2, 2)            # the step that cuts: the part to pick is purple, the other one grey
+        self.assertEqual(float(np.ptp(cut['after'][0], axis=0).max()), 5.)
+        self.assertEqual(float(np.ptp(cut['context'][0][0], axis=0).max()), 9.)
+        steps.append(step('d', 'base', 'object.primitive_add', box((0, 0, 0), (9, 9, 3))))
+        self.assertEqual(picture.scene(steps, 3, 3)['context'], [])
 
     def test_everything_drawn_is_inside_the_picture(self):
         points = np.array(box((3, 4, 5), (50, 7, 20))['vertices'])

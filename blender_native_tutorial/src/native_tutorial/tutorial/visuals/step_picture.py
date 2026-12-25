@@ -73,7 +73,7 @@ def scene(steps, first, last, allowed=None):
     out = _scene(steps, first, last, allowed)
     mine = np.concatenate([m[0] for m in (out['before'], out['after']) if m is not None])
     around = [m[0] for m in out['context']]
-    if around and np.ptp(mine, axis=0).max() < SMALL * float(np.ptp(np.concatenate(around + [mine]), axis=0).max()):
+    if around and not out.get('pick') and np.ptp(mine, axis=0).max() < SMALL * float(np.ptp(np.concatenate(around + [mine]), axis=0).max()):
         out['context'] = []
     return out
 
@@ -96,6 +96,12 @@ def _scene(steps, first, last, allowed):
     out = {'context': list(context.values()), 'before': before, 'after': after, 'moved': False, 'arrows': []}
     if before is None:
         out['new'] = np.ones(len(after[2]), dtype=bool)
+        return out
+    pointed = ((steps[last].get('args') or {}).get('settings') or {}).get('object')
+    tool = next((s for s in reversed(steps[:last]) if isinstance(pointed, dict) and s.get('object') == pointed.get('part') and s.get('frames')), None)
+    if tool is not None:            # a Boolean: the part to pick is what the learner looks for
+        out.update(context=[before], before=None, after=_mesh(tool['frames'][-1]), pick=True)
+        out['new'] = np.ones(len(out['after'][2]), dtype=bool)
         return out
     same = before[0].shape == after[0].shape and np.allclose(before[0], after[0], atol=1e-6)
     adds = steps[last].get('operator') == 'object.modifier_add' and (steps[last].get('args') or {}).get('type') not in ('ARRAY', 'MIRROR')

@@ -221,6 +221,12 @@ class ActionExplanationTests(unittest.TestCase):
     def setUpClass(cls):
         src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text();tree=ast.parse(src)
         cls.fn={n.name:ast.get_source_segment(src,n) for n in tree.body if isinstance(n,ast.FunctionDef)}
+
+    def test_a_turned_part_is_compared_where_it_lies(self):
+        # A face picked on a part turned by 60 degrees was never recognised (Radial, steps 100 and 101).
+        for name in ('_selection_progress','_learner_parts','_learner_points'):
+            self.assertIn('_as_teacher(obj)',self.fn[name]);self.assertNotIn('decompose',self.fn[name])
+        self.assertIn('lambda c:m@c',self.fn['_as_teacher'])
     def test_hold_never_cuts_the_voice(self):
         body=self.fn['_maybe_action_hold']
         self.assertNotIn('stop_voice',body)
