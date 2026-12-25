@@ -205,3 +205,7 @@ The step list already shows the operation sequence. Generated section-level Esse
 ## 2026-12-25 — Step numbers and teaching markers
 
 The map expands the active section into numbered steps such as 1.1.1 and 1.1.2. Notes uses the same numbers and one action sentence in the concise view. Teaching squares use the same note placement as Notes, so a square on a step opens its specific explanation. Detailed view retains command and selection guidance. This makes emphasis visible at the step where it helps the reader.
+
+## 2026-12-25 — Dependencies and pictures within sections
+
+The expanded section shows individual step cards with recorded geometry. Steps editing the same object follow its latest recorded state, and object references can join separate branches. Links express available recording evidence and do not establish independence when references are missing. Notes keeps a consistent result preview per step and shows the available sequence on selection.

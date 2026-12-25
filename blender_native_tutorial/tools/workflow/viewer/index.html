@@ -1262,32 +1262,65 @@ function wrapText(t,w,n){const out=[];let line='';for(const word of String(t).sp
   if(line)out.push(line);if(out.length>n){out.length=n;out[n-1]=out[n-1].slice(0,w-1)+'…'}
   return out.map(l=>l.length>w?l.slice(0,w-1)+'…':l)}
 // Chapter and section nodes share one graph. Dashed links are recorded dependencies.
+// Dependencies within a section come from recorded object edits and references.
+// Independent objects can branch; a Boolean can join the target and its cutter.
+function sectionStepGraph(ops,start,end){
+  const last=new Map(),parents=[],depth=[];
+  for(let i=start;i<=end;i++){
+    const o=ops[i],name=objName(o),refs=(o.args?.changed||[])
+      .filter(([k,v])=>USES.test(k)&&typeof v==='string').map(([,v])=>v);
+    const ps=[...new Set([name,...refs].map(n=>last.get(n)).filter(n=>n!=null))];
+    parents.push(ps);depth.push(ps.length?1+Math.max(...ps.map(p=>depth[p-start])):0);
+    if(name)last.set(name,i);
+  }
+  return {parents,depth}
+}
 function layoutChapterTree(root){
-  const chapters=root.kids,W=chapters.length*312+20,nodes=[root],edges=[],arcs=[],arcTitles=[],suggestedArcs=[];
+  const chapters=root.kids,nodes=[root],edges=[],arcs=[],arcTitles=[],suggestedArcs=[];
+  const gap=18,sw=168,sh=130,rowGap=34;
+  const graphs=new Map();
+  for(const ch of chapters)for(const sec of ch.kids){
+    if(!sec.kids?.length)continue;
+    const range=sections()[sec.gs[0]],g=sectionStepGraph(M.operations,range.start,range.end);
+    const rows=[];g.depth.forEach((d,j)=>(rows[d]??=[]).push(j));
+    const width=Math.max(280,...rows.map(r=>r.length*(sw+gap)-gap));
+    graphs.set(sec,{...g,rows,width,start:range.start});
+  }
+  const widths=chapters.map(ch=>Math.max(280,...ch.kids.map(s=>graphs.get(s)?.width||280)));
+  const W=widths.reduce((a,w)=>a+w+32,0)+20;
   root.w=200;root.h=64;root.x=W/2;root.y=0;
   const pairs=chapters.flatMap((c,k)=>(c.needs||[]).map(j=>[j,k]));
-  const y=110+Math.min(pairs.length,12)*8;let H=y+90;
+  const y=110+Math.min(pairs.length,12)*8;let H=y+90,left=16;
   chapters.forEach((c,k)=>{
-    const x=156+k*312;c.x=x;c.y=y;c.w=280;c.h=90;nodes.push(c);
+    const width=widths[k],x=left+width/2;c.x=x;c.y=y;c.w=280;c.h=90;nodes.push(c);
     edges.push([root,c,'M'+root.x+' 64V78H'+x+'V'+y]);
-    let yy=y+c.h+36;const spine=x-150;
+    let yy=y+c.h+36;
     c.kids.forEach(sec=>{
       sec.x=x;sec.y=yy;sec.w=280;sec.h=90;nodes.push(sec);
-      edges.push([c,sec,'M'+(x-140)+' '+(y+45)+'H'+spine+'V'+(yy+45)+'H'+(x-140)]);
-      yy+=106;
-      if(sec.kids?.length){
-        const sy=yy;
-        sec.kids.forEach((step,j)=>{
-          step.x=x+(j%2?69:-69);step.y=sy+Math.floor(j/2)*84;step.w=132;step.h=76;nodes.push(step);
-          edges.push([sec,step,'M'+x+' '+(sec.y+90)+'V'+(sy-5)+'H'+step.x+'V'+step.y]);
-        });
-        yy+=Math.ceil(sec.kids.length/2)*84+12;
-      }
+      edges.push([c,sec,'M'+x+' '+(c.y+c.h)+'V'+yy]);yy+=sec.h+24;
+      const g=graphs.get(sec);if(!g)return;
+      const positioned=new Map();
+      g.rows.forEach((row,d)=>{
+        const rowW=row.length*(sw+gap)-gap;
+        row.forEach((j,col)=>{
+          const step=sec.kids[j];step.x=x-rowW/2+sw/2+col*(sw+gap);
+          step.y=yy+d*(sh+rowGap);step.w=sw;step.h=sh;nodes.push(step);positioned.set(g.start+j,step);
+        })
+      });
+      sec.kids.forEach((step,j)=>{
+        const ps=g.parents[j];
+        if(!ps.length)edges.push([sec,step,'M'+x+' '+(sec.y+sec.h)+'V'+(yy-10)+'H'+step.x+'V'+step.y]);
+        for(const p of ps){const from=positioned.get(p);if(!from)continue;
+          const mid=step.y-16;
+          edges.push([from,step,'M'+from.x+' '+(from.y+sh)+'V'+mid+'H'+step.x+'V'+step.y]);
+        }
+      });
+      yy+=g.rows.length*(sh+rowGap)+12;
     });
-    H=Math.max(H,yy);
+    H=Math.max(H,yy);left+=width+32;
   });
   pairs.forEach(([j,k],i)=>{const a=chapters[j],b=chapters[k];if(a&&b){arcs.push('M'+a.x+' '+a.y+'V'+(88+(i%12)*8)+'H'+b.x+'V'+b.y);arcTitles.push(needText(k))}});
-  // Suggested links remain separate from recorded prerequisites.
+  // Keep suggested chapter references distinct from recorded prerequisites.
   const home=new Map();
   sections().forEach(sec=>{for(let i=sec.start;i<=sec.end;i++){
     const name=objName(M.operations[i]);if(name&&!home.has(name))home.set(name,sec.ch)
@@ -1298,8 +1331,7 @@ function layoutChapterTree(root){
     const a=home.get(link.from),b=home.get(link.to),key=a+':'+b;
     if(a==null||b==null||a===b||shown.has(key))continue;
     shown.add(key);
-    const from=chapters[a],to=chapters[b];if(!from||!to)continue;
-    const lane=82+(suggestedArcs.length%3)*5;
+    const from=chapters[a],to=chapters[b],lane=82+(suggestedArcs.length%3)*5;
     suggestedArcs.push({d:'M'+from.x+' '+from.y+'V'+lane+'H'+to.x+'V'+to.y,
       title:'Suggested: '+link.from+' → '+link.to+' · '+(link.why||'')});
   }
@@ -1364,10 +1396,13 @@ function renderGraph(){
     };
     G.nodes[0].kids.forEach(ch=>{
       const bottom=Math.max(ch.y+ch.h,...ch.kids.flatMap(sec=>[sec.y+sec.h,...(sec.kids||[]).map(n=>n.y+n.h)]));
-      e+=frame(ch,ch.x-150,ch.y-14,300,bottom-ch.y+26,'chapter-frame');
+      const all=ch.kids.flatMap(s=>[s,...(s.kids||[])]);
+      const l=Math.min(ch.x-150,...all.map(n=>n.x-n.w/2-8)),r=Math.max(ch.x+150,...all.map(n=>n.x+n.w/2+8));
+      e+=frame(ch,l,ch.y-14,r-l,bottom-ch.y+26,'chapter-frame');
       ch.kids.filter(sec=>sec.kids?.length).forEach(sec=>{
         const bottom=Math.max(sec.y+sec.h,...sec.kids.map(n=>n.y+n.h));
-        e+=frame(sec,sec.x-144,sec.y-10,288,bottom-sec.y+18,'section-frame')
+        const l=Math.min(sec.x-144,...sec.kids.map(n=>n.x-n.w/2-5)),r=Math.max(sec.x+144,...sec.kids.map(n=>n.x+n.w/2+5));
+        e+=frame(sec,l,sec.y-10,r-l,bottom-sec.y+18,'section-frame')
       })
     })
   }
@@ -1380,13 +1415,18 @@ function renderGraph(){
     if(d.type==='op')body=`<path d="${hex(d.w,d.h)}" transform="translate(${d.x} ${cy})" fill="${OPC[d.label]||'#eceef3'}" stroke="${stroke}" stroke-width="${sw}"/>
       <text x="${d.x}" y="${cy-3}" text-anchor="middle" font-size="15" font-weight="700" fill="#1d1f27">${esc(d.label)}</text>
       <text x="${d.x}" y="${cy+14}" text-anchor="middle" font-size="11" fill="#5b6070">${esc(d.sub||'')}</text>`;
-    else{const im=d.type!=='step'&&d.type!=='root',tx=im?d.x-d.w/2+70:d.x-d.w/2+10,
+    else{const im=d.type!=='root'&&d.type!=='step',tx=im?d.x-d.w/2+70:d.x-d.w/2+10,
       src=im?(M.native?'':d.type==='asm'?chapterThumb(+d.num-1,192,144):M.content.assemblies&&d.gs.length===1&&d.type==='part'?rangeThumb(sections()[d.gs[0]].start,sections()[d.gs[0]].end,192,144):M.provenance?.history_limit&&d.type==='part'?partThumb(d.end):stepThumb(d.end)):'';
       body=`<rect x="${d.x-d.w/2}" y="${d.y}" width="${d.w}" height="${d.h}" rx="${d.type==='root'?14:8}" fill="${d.type==='root'?'#f3f0ff':sel?'#eaf1ff':d.type==='asm'?'#f6f7fa':d.stepIndex!=null?'#e6f2ff':'#fff'}" stroke="${stroke}" stroke-width="${sw}"/>`+
         (im?`<image ${M.native?`data-nt="${d.end},${d.end},112,84"`:`href="${src}"`} x="${d.x-d.w/2+6}" y="${d.y+(d.h-44)/2-(recordedStudio(M)&&d.type!=='root'?10:0)}" width="58" height="44" preserveAspectRatio="xMidYMid meet"/>`:'')+
-        (()=>{const fs=d.type==='root'?16:13.5,room=d.x+d.w/2-tx-8,L=wrapText(d.label,Math.max(6,Math.floor(room/(fs*.56))),2),S=(d.sub||'').length>Math.floor(room/6)?(d.sub||'').slice(0,Math.floor(room/6)-1)+'…':(d.sub||''),y0=d.stepIndex!=null?d.y+33:cy-(L.length-1)*8-3+(d.sub?0:8);
+        (()=>{const fs=d.type==='root'?16:13.5,room=d.x+d.w/2-tx-8,L=wrapText(d.label,Math.max(6,Math.floor(room/(fs*.56))),2),S=(d.sub||'').length>Math.floor(room/6)?(d.sub||'').slice(0,Math.floor(room/6)-1)+'…':(d.sub||''),y0=d.stepIndex!=null?d.y+91:cy-(L.length-1)*8-3+(d.sub?0:8);
           const N='';
           return L.map((l,k)=>`<text x="${tx}" y="${y0+k*16}" font-size="${fs}" font-weight="700" fill="#1d1f27">${esc(l)}</text>`).join('')+`<text x="${tx}" y="${y0+(L.length-1)*16+17}" font-size="11" fill="#5b6070">${esc(S)}</text>`+N})()}
+    if(recordedStudio(M)&&d.stepIndex!=null){
+      const x=d.x-d.w/2+8,y=d.y+7;
+      const src=M.native?'':stepThumb(d.stepIndex);
+      body+=`<image ${M.native?`data-nt="${d.stepIndex},${d.stepIndex},152,72"`:`href="${src}"`} x="${x}" y="${y}" width="152" height="72" preserveAspectRatio="xMidYMid meet"/>`;
+    }
     if(recordedStudio(M)&&d.type==='part'&&d.gs.length===1){
       const sec=sections()[d.gs[0]],x=d.x+d.w/2-24,y=d.y+5;
       body+=`<g class="tree-expand" data-tree-expand="${sec.start}" role="button" aria-label="Toggle steps"><rect x="${x}" y="${y}" width="19" height="19" rx="4" fill="#e5eaf4" stroke="#a4afc3"/><text x="${x+9.5}" y="${y+14}" text-anchor="middle" font-size="15" fill="#344563">${treeExpanded.has(sec.start)?'−':'+'}</text></g>`;
@@ -1463,7 +1503,7 @@ function stepBlock(i,s,printable){const o=M.operations[i],t=text(o),e=t._e,ed=ed
   if(editing&&i>0){const sb=st().units.some(u=>u.start===i),cb=st().chapters.some(c=>c.start===i);
     h+=`<div class="edact"><button data-a="${sb?'unu':'u'}" data-i="${i}">${sb?'Merge into the previous section':'Start a new section here'}</button><button data-a="${cb?'unch':'ch'}" data-i="${i}">${cb?'Merge into the previous chapter':'Start a new chapter here'}</button></div>`}
   if(compactStudio()&&!printable&&img){
-    if(M.frames[o.id]?.v?.length)h=h.replace('<div class="sbody">',`<div class="sbody"><button type="button" class="compact-preview" data-seek="${i}" aria-label="Show step ${i-s.start+1}"><span><img alt="" data-step-thumb="${i}" data-side="before">Before</span><span><img alt="" data-step-thumb="${i}" data-side="after">After</span></button>`);
+    if(M.frames[o.id]?.v?.length)h=h.replace('<div class="sbody">',`<div class="sbody"><button type="button" class="compact-preview" data-seek="${i}" aria-label="Show step ${i-s.start+1}"><span><img alt="" data-step-thumb="${i}" data-side="after">Step ${i-s.start+1}</span></button>`);
     h+=`<div class="step-detail" data-step-visual="${i}"${i===cur?"":" hidden"}>${i===cur?stepVisual(i,s,false):""}</div>`;
   }else h+=stepVisual(i,s,printable);
   return h+'</div></li>'}
