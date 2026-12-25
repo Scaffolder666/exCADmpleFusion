@@ -361,7 +361,7 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
 
 /* Studio workspace */
 :root {
-  --bg: light-dark(#f5f6f7, #14171c);
+  --bg: light-dark(#f1f3f7, #14171c);
   --panel: light-dark(#fff, #1b1f26);
   --sub: light-dark(#f5f7f9, #232934);
   --ink: light-dark(#192330, #e7edf5);
@@ -369,7 +369,7 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
   --line: light-dark(#dde3e9, #343e4b);
   --blue: light-dark(#2858aa, #88b5ff);
   --bluebg: light-dark(#ecf3ff, #233653);
-  --primary: light-dark(#254781, #3f66a8);
+  --primary: light-dark(#354ac1, #3f66a8);
   --graph-surface: light-dark(#f7f9fb, #171c23);
   --graph-dot: light-dark(#d5dfe9, #303c49);
   --graph-frame: light-dark(#edf2f8, #232d39);
@@ -380,17 +380,17 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
 
 body { font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif; }
 .app {
-  padding: 10px max(10px, env(safe-area-inset-right)) 10px max(10px, env(safe-area-inset-left));
+  padding: 14px max(14px, env(safe-area-inset-right)) 14px max(14px, env(safe-area-inset-left));
   gap: 10px;
 }
 .app > .brand {
   order: -1;
-  padding: 0 6px;
-  font: 650 16px/1.25 system-ui, sans-serif;
+  padding: 0 1px;
+  font: 680 23px/1.25 system-ui, sans-serif;
   letter-spacing: -.025em;
 }
 .brand svg { width: 20px; height: 20px; }
-.studio-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 0 6px; }
+.studio-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 7px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
 .studio-tools > label { display: inline-flex; align-items: center; white-space: nowrap; cursor: pointer; }
 .studio-tools > label:has(#studioPackage) { background: var(--panel); color: var(--ink); border-color: var(--line); }
 .studio-tools a { color: var(--blue); text-underline-offset: 2px; }
@@ -413,13 +413,13 @@ body { font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif; }
   appearance: auto;
 }
 
-.cols { gap: 0; min-height: 0; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); overflow: hidden; }
-.pane { border: 0; border-radius: 0; box-shadow: none; }
+.cols { gap: 0; min-height: 0; }
+.pane { border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 1px 2px #1723380a; }
 .ph { flex: none; min-height: 46px; padding: 7px 12px; gap: 5px; flex-wrap: wrap; }
 .ph h2 { font: 650 12px/1.3 system-ui, sans-serif; letter-spacing: .045em; white-space: nowrap; }
 .ph h2 { flex: 1 0 auto; }
 #videoP .ph { display: grid; grid-template-columns: max-content minmax(0, 1fr); }
-#videoP .ph select { width: 100%; text-overflow: ellipsis; }
+#videoP .ph select { width: auto; justify-self: end; max-width: 100%; text-overflow: ellipsis; }
 .ph h2 svg { width: 16px; height: 16px; color: var(--mute); flex: none; }
 #notesP .ph button:not(.blue) { border-color: transparent; background: transparent; color: var(--mute); }
 #notesP .ph button:hover:not(.blue), #notesP .ph button[aria-pressed=true] { background: var(--sub); color: var(--ink); }
@@ -431,11 +431,11 @@ body { font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif; }
 #videoP { overflow: auto; }
 .vtitle { padding: 12px 12px 2px; font-size: 15px; line-height: 1.35; }
 .vsub, #videoP .note-src { padding: 0 12px 9px; font-size: 11px; line-height: 1.45; }
-#videoP #stage { margin: 0 12px; aspect-ratio: 5/4; max-height: 48vh; min-height: 165px; border: 1px solid var(--line); border-radius: 7px; }
+#videoP #stage { margin: 0 12px; aspect-ratio: 5/4; max-height: 55vh; min-height: 165px; border: 1px solid var(--line); border-radius: 7px; }
 #videoP .bar { padding: 4px 6px; gap: 4px; border-radius: 0 0 6px 6px; }
 #videoP .bar button { width: 26px; height: 28px; }
 #videoP .cap{flex:0 0 auto;max-height:none;overflow:visible; margin: 8px 12px 0; padding: 8px 0 8px 10px; border: 0; border-left: 2px solid var(--line); border-radius: 0; background: none; color: var(--ink); min-height: 0; overflow-wrap: anywhere; font-size: 12px; }
-#videoP .source-time { margin: 12px; padding: 10px 0 0; background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+#videoP .source-time { margin: 12px; padding: 9px 10px; background: var(--sub); border: 1px solid var(--line); border-radius: 7px; }
 .source-time-head strong { font-size: 12px; }
 .source-time-track button { border-color: var(--line); background: var(--sub); color: var(--ink); }
 .source-time-track button.on { background: var(--primary); border-color: var(--primary); color: white; }
@@ -448,6 +448,14 @@ body { font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif; }
   background-size: 16px 16px;
 }
 #tree.graph.compact-tree { background: var(--panel); padding: 10px; }
+#tree.layers { padding: 6px 9px; }
+#tree.layers .lrow { min-height: 39px; gap: 7px; }
+#tree.layers .l0 { background: var(--sub); margin-bottom: 3px; }
+#tree.layers .l1 { padding-left: 17px; }
+#tree.layers .l2 { padding-left: 30px; }
+#tree.layers .lrow.on { background: var(--bluebg); }
+#tree.layers .nm { font-weight: 500; }
+#tree.layers .lrow .k { overflow: hidden; text-overflow: ellipsis; max-width: 105px; }
 .gctl { bottom: 12px; right: 12px; border-radius: 6px; box-shadow: 0 1px 3px #15233712; }
 .gctl button { min-width: 28px; min-height: 28px; }
 
@@ -461,11 +469,11 @@ body { font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif; }
 #notes .note-section-card .sec { margin: 0; padding: 0; border: 0; }
 #notes .note-section-heading { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 2px 8px; width: 100%; padding: 2px 0 6px; border: 0; background: none; text-align: left; color: var(--ink); }
 #notes .note-section-heading .section-label { grid-column: 1 / -1; }
-#notes .note-section-heading strong { font-size: 18px; line-height: 1.25; }
+#notes .note-section-heading strong { font-size: 20px; font-weight: 620; letter-spacing: -.015em; line-height: 1.25; }
 #notes .note-section-heading small { color: var(--mute); font-size: 11px; white-space: nowrap; }
 #notes .strip.compact-strip { gap: 5px; margin: 3px 0 9px; padding: 2px 0 6px; align-items: flex-start; scrollbar-width: thin; }
-#notes .section-sequence figure { flex: 0 0 62px; }
-#notes .section-sequence img { width: 62px; border-radius: 4px; box-shadow: none; }
+#notes .section-sequence figure { flex: 0 0 84px; }
+#notes .section-sequence img { width: 84px; border-radius: 4px; box-shadow: none; }
 #notes .section-sequence figcaption { font-size: 10px; color: var(--mute); }
 #notes .section-sequence .arr { align-self: center; font-size: 12px; }
 #notes .section-sequence .sequence-title { display: none; }
@@ -491,7 +499,7 @@ body { font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif; }
 #notes .barrow figure { flex-shrink: 0; }
 
 @media (min-width: 901px) {
-  .app { display: grid; grid-template-columns: max-content minmax(0, 1fr); grid-template-rows: auto minmax(0,1fr); height: 100dvh; min-height: 540px; }
+  .app { display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: auto auto minmax(0,1fr); height: 100dvh; min-height: 540px; }
   .app > .brand { align-self: center; }
   .app > .cols { grid-column: 1 / -1; }
   .cols > .pane { height: 100%; min-height: 0; }
@@ -519,7 +527,11 @@ body { font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif; }
 .tree-editbar button:hover:not(:disabled){background:var(--bluebg)}
 .tree-editbar button:disabled{opacity:.45}
 .tree-editbar button[hidden]{display:none!important}
-.notes-context{margin:0 0 8px;color:var(--muted,#606a7a);font-size:12px;line-height:1.4}
+.notes-context{margin:0 0 8px;color:var(--mute);font-size:12px;line-height:1.4}
+.notes-chapter-preview{display:grid;grid-template-columns:78px minmax(0,1fr);gap:10px;align-items:center;padding:8px;margin:0 0 12px;border:1px solid var(--line);border-radius:7px;background:var(--sub)}
+.notes-chapter-preview img{width:100%;aspect-ratio:4/3;object-fit:contain;border-radius:4px}
+.notes-chapter-preview strong,.notes-chapter-preview small{display:block}
+.notes-chapter-preview small{color:var(--mute);font-size:11px}
 #tree .gn.tree-picked>rect:first-child{stroke:#2563eb;stroke-width:3}
 .tree-select-box{fill:#2563eb22;stroke:#2563eb;stroke-width:1;pointer-events:none}
 .tree-expand{cursor:pointer}
@@ -527,11 +539,11 @@ body { font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif; }
 
 /* The separators occupy the existing gutters between the three panes. */
 .pane-resizer{display:flex;align-items:center;justify-content:center;cursor:col-resize;touch-action:none;outline-offset:-2px;user-select:none}
-.pane-resizer::before{content:"";width:1px;height:100%;background:var(--line);transition:background .12s}
+.pane-resizer::before{content:"";width:2px;height:32px;border-radius:3px;background:var(--line);transition:background .12s}
 .pane-resizer:hover::before,.pane-resizer:focus-visible::before,.pane-resizer.resizing::before{background:var(--blue)}
 body.pane-resizing,body.pane-resizing *{cursor:col-resize!important;user-select:none!important}
 @media(min-width:901px){
-  .cols:not(.fullnotes){grid-template-columns:minmax(0,var(--pane-a,.88fr)) 7px minmax(0,var(--pane-b,1.26fr)) 7px minmax(0,var(--pane-c,1.24fr));gap:0}
+  .cols:not(.fullnotes){grid-template-columns:minmax(0,var(--pane-a,1.07fr)) 11px minmax(0,var(--pane-b,.98fr)) 11px minmax(0,var(--pane-c,1.28fr));gap:0}
 }
 @media(max-width:900px){
   .cols:not(.fullnotes){grid-template-columns:minmax(0,1fr);gap:0}
@@ -1109,7 +1121,11 @@ function revealNoteStep(i,sectionChanged){
   const box=$('notes');if(!box)return;
   if(sectionChanged){
     const card=box.querySelector('.note-section-card[data-note-section="'+secSel+'"]');
-    if(card){box.scrollTop+=card.getBoundingClientRect().top-box.getBoundingClientRect().top-8;return}
+    if(card){
+      if(box.querySelector('.notes-chapter-preview')&&card===box.querySelector('.note-section-card'))box.scrollTop=0;
+      else box.scrollTop+=card.getBoundingClientRect().top-box.getBoundingClientRect().top-8;
+      return
+    }
     box.scrollTop=0;return
   }
   const row=box.querySelector('.stb[data-i="'+i+'"]');if(!row)return;
@@ -1178,7 +1194,7 @@ function renderVideo(){const v=M.validation,best=v.runs.find(r=>r.solver===v.sol
 let shut={},hierMode='tree';   // one outline (chapters → sections → steps), seen as a node tree or as layers (user decision 2026-12-23)
 try{hierMode=localStorage.getItem('cadpipe-hier-view')==='layers'?'layers':'tree'}catch(e){}
 function setHierMode(m){hierMode=m;try{localStorage.setItem('cadpipe-hier-view',m)}catch(e){}
-  $('hLay').classList.toggle('on',m==='layers');$('hTree').classList.toggle('on',m==='tree');renderHier()}
+  $('hLay').classList.toggle('on',m==='layers');$('hTree').classList.toggle('on',m==='tree');renderHier();renderNotes()}
 // Layers: the same outline as the Tree, as one kind of row indented by level — chapter → section → step.
 // The open rows hold the selected step; any row opens or closes with its caret. A step that uses another
 // part (a Boolean's cutter, a Mirror's centre) names it in the right column, as a link.
@@ -1658,7 +1674,9 @@ function renderNotes(){const oldLocation=notesLocation,oldScroll=$('notes').scro
   }
   if(inter){const s=secs[secSel],c=chs[s.ch],mine=secs.filter(x=>x.ch===s.ch);
     const A=M.content.assemblies?.[s.ch],part=objName(M.operations[s.start]);
-    h+=(compactStudio()?`<p class="notes-context">Chapter ${s.ch+1} · ${esc(c.title)}</p>`:A?chapterSummary(s.ch,s,ed):`<div class="chap"><span class="chn">${A?'Chapter':'Part'} ${s.ch+1} of ${chs.length}</span><span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span><span class="chs">${A?'Section '+(mine.indexOf(s)+1)+' of '+mine.length:mine.length>1?`Stage ${mine.indexOf(s)+1} of ${mine.length}`:''}</span></div>`+(A&&st().chapters.find(x=>x.start===c.start)?.why?`<p class="chwhy" contenteditable="${ed}" data-why="${c.start}">${esc(chapterDisplayWhy(s.ch))}</p>`:''))+(compactStudio()?secs.map((x,g)=>x.ch===s.ch?section(x,false,g):'').join(''):section(s,false))+(!M.blender_lesson&&A&&s===mine.at(-1)?`<p class="recap"><b>Done:</b> ${esc(recapText(s.ch).replace(/^That finishes /,''))}</p>`:'');
+    h+=(compactStudio()?($('hLay')?.classList?.contains('on')
+      ?`<div class="notes-chapter-preview"><img alt="" src="${chapterThumb(s.ch,192,144)}"><div><small>Chapter ${s.ch+1}</small><strong>${esc(c.title)}</strong><small>${c.end-c.start+1} steps</small></div></div>`
+      :`<p class="notes-context">Chapter ${s.ch+1} · ${esc(c.title)}</p>`):A?chapterSummary(s.ch,s,ed):`<div class="chap"><span class="chn">${A?'Chapter':'Part'} ${s.ch+1} of ${chs.length}</span><span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span><span class="chs">${A?'Section '+(mine.indexOf(s)+1)+' of '+mine.length:mine.length>1?`Stage ${mine.indexOf(s)+1} of ${mine.length}`:''}</span></div>`+(A&&st().chapters.find(x=>x.start===c.start)?.why?`<p class="chwhy" contenteditable="${ed}" data-why="${c.start}">${esc(chapterDisplayWhy(s.ch))}</p>`:''))+(compactStudio()?secs.map((x,g)=>x.ch===s.ch?section(x,false,g):'').join(''):section(s,false))+(!M.blender_lesson&&A&&s===mine.at(-1)?`<p class="recap"><b>Done:</b> ${esc(recapText(s.ch).replace(/^That finishes /,''))}</p>`:'');
     const nx=secs[secSel+1];if(nx&&!editing&&!compactStudio())h+=`<button class="nextsec" data-g="${secSel+1}">Next: ${esc(nx.title)} ›</button>`}
   else chs.forEach((c,k)=>{h+=`<div class="chap big">CHAPTER ${k+1}: <span contenteditable="${ed}" data-ch="${c.start}">${esc(c.title)}</span></div>`;secs.forEach(s=>{if(s.ch===k)h+=section(s,true)})});
   $('notes').innerHTML=h;wireNotes();if(inter&&compactStudio()){if(oldLocation===notesLocation)$('notes').scrollTop=oldScroll;else revealNoteStep(cur,true)}if(inter&&img&&!M.native)startGifs();else clearInterval(gifTimer)}

@@ -219,3 +219,7 @@ Live Wooden Gear Clock inspection (section 1.1: 13 images, 12 step-dependency ed
 ## 2026-12-25 — Studio workspace styling
 
 The browser Studio now uses one compact toolbar and three contiguous panes. The Map receives more default width and has a lightly dotted canvas, neutral node surfaces and a shared selection color with Notes. Notes uses compact rows, keeps the operation text and result geometry together, and uses the section strip for visual scanning. The style takes cues from the restrained separation of Treellis's workspace while preserving exCAMple's authoring layout and interaction model.
+
+## 2026-12-25 — Restore the afternoon Studio proportions
+
+The user's Radial Engine screenshot is the visual reference for a larger modeling pane, separated panels, a thumbnail-led Layers list and chapter-to-section reading order in Notes. Restore the two-row header and approximately 32/29/39 desktop split, with the existing resizers. In Layers, Notes includes a compact image, chapter title and step count, and larger section sequence previews. The annotated instruction blocks are not reproduced.
