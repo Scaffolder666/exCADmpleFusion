@@ -79,14 +79,14 @@ test('API accepts supported modules with valid evidence only',()=>{
  assert.deepEqual(result[0].modules[0].evidence,['1']);
 });
 
-test('recording fallback preserves author notes and cites the recorded steps',()=>{
+test('unavailable suggestions add no redundant recording notes and preserve author notes',()=>{
   const S=require('../assets/teaching_suggestions');
   const batch=[{key:'section:0:0',steps:[{key:'step:0',title:'Add cube',how:'Add a cube.',mode:'OBJECT'}]}];
-  const store={notes:{}};
-  assert.equal(S.recordedFallback(batch,store,S.snapshot(batch,store)),true);
-  assert.deepEqual(store.notes['section:0:0'].map(n=>n.kind),['selection','action','check']);
-  assert.ok(store.notes['section:0:0'].every(n=>n.evidence[0]==='step:0'));
-  store.notes['section:0:0'].push({origin:'author',body:'My note'});
+  const store={notes:{'section:0:0':[{origin:'author',body:'My note'}]}};
+  const before=JSON.stringify(store);
   assert.equal(S.recordedFallback(batch,store,S.snapshot(batch,store)),false);
-  assert.equal(store.notes['section:0:0'].at(-1).body,'My note');
+  assert.equal(JSON.stringify(store),before);
+  const empty={notes:{}};
+  assert.equal(S.recordedFallback(batch,empty,S.snapshot(batch,empty)),false);
+  assert.deepEqual(empty.notes,{});
 });

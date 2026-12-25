@@ -78,29 +78,9 @@
     }
     if(Object.keys(modules).length||store.modules)store.modules=modules;
   }
-  // Use only the recording when the optional suggestion service is unavailable.
-  // Do not infer design intent or overwrite an author's existing annotations.
-  function recordedFallback(batch,store,baseline){
-    let changed=false;
-    for(const section of batch){
-      const key=section.key;
-      if(store.suggested?.[key]||(store.notes[key]||[]).length||
-        JSON.stringify(store.notes[key]||[])!==baseline[key])continue;
-      const steps=section.steps.filter(s=>s.title||s.how), notes=[];
-      const mode=steps.find(s=>s.mode);
-      if(mode)notes.push({kind:'selection',module:'selectionMode',label:'Selection & mode',
-        body:'Recorded mode: '+mode.mode+'.',evidence:[mode.key]});
-      const action=steps.find(s=>s.how)||steps[0];
-      if(action)notes.push({kind:'action',module:'operations',label:'Essential operations',
-        body:action.how||action.title,evidence:[action.key]});
-      const last=steps.at(-1);
-      if(last)notes.push({kind:'check',module:'checkRecovery',label:'Check & recovery',
-        body:'Compare the result with the After image for '+last.title+'.',evidence:[last.key]});
-      if(notes.length){store.notes[key]=notes.map(n=>({...n,level:'normal',origin:'recording'}));changed=true}
-    }
-    if(changed)syncModules(store);
-    return changed
-  }
+  // The recorded actions and images already appear in Notes. An unavailable
+  // suggestion service supplies no additional teaching information.
+  function recordedFallback(){return false}
   function snapshot(batch,store){
     return Object.fromEntries(batch.map(s=>[s.key,JSON.stringify(store.notes[s.key]||[])]));
   }

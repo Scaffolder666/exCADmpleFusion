@@ -2357,7 +2357,7 @@ async function generateTeachingSuggestions(model){
         }
       }
     }
-    status.textContent=failed?'AI suggestions unavailable. Showing notes from the recording where available.':'Optional teaching notes are ready for review.';
+    status.textContent=failed?'AI suggestions unavailable. Recorded steps remain available.':'Optional teaching notes are ready for review.';
     setTimeout(()=>status.remove(),8000);
   }finally{teachingRequests.delete(model.id)}
 }
@@ -2373,7 +2373,7 @@ const teachingIcons={
 function teachingIcon(kind){return '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+(teachingIcons[kind]||teachingIcons.action)+'</svg>'}
 const targetStep=i=>'step:'+i, targetSection=s=>'section:'+s.ch+':'+s.ustart;
 function teachingItems(key){return authorSide().notes[key]||[]}
-function teachingPreview(key){return teachingItems(key).map((n,j)=>(n.module==='checkRecovery'&&!detail&&!editing)||(!editing&&!n.authored&&!n.module&&['tool','reason'].includes(n.kind))||(n.level==='hidden'&&graphTeachingTarget!==key)?'':
+function teachingPreview(key){return teachingItems(key).map((n,j)=>(n.origin==='recording'&&!n.authored&&!editing)||(n.module==='checkRecovery'&&!detail&&!editing)||(!editing&&!n.authored&&!n.module&&['tool','reason'].includes(n.kind))||(n.level==='hidden'&&graphTeachingTarget!==key)?'':
   '<p class="teaching-note '+(n.level==='high'?'strong':'')+'" data-teaching-key="'+esc(key)+'" data-teaching-index="'+j+'"><b>'+esc(n.label)+'</b> · '+esc(n.body)+'</p>').join('')}
 function addAuthoredTemplate(key,template){
   const body=prompt(template.label+' for this '+(key.startsWith('step:')?'step':'section'), '');
@@ -2440,7 +2440,7 @@ function wireTeachingGraph(box,G){
     const items=graphNotes(key);
     let slot=0;
     items.forEach((item,j)=>{
-      if(item.level==='hidden')return;
+      if(item.level==='hidden'||(item.origin==='recording'&&!item.authored&&!editing))return;
       const g=document.createElementNS(ns,'g'),x=d.x-d.w/2+8+slot*19;
       if(x+17>d.x+d.w/2-25)return;
       slot++;g.setAttribute('transform','translate('+x+' '+(d.y+d.h-21)+')');
@@ -2566,7 +2566,7 @@ function renderCompactTree(box){
   box.classList.remove('teaching-enabled');box.classList.add('compact-tree');
   const secs=sections(),chs=chapters(),active=secs[secSel]?.ch??0;
   const noteTile=(n,key,j)=>'<button type="button" class="ct-note '+(n.level==='high'?'ct-high':'')+'" style="--tile:'+ (tileColors[n.kind]||'#e9d5ff')+'" data-ct-note="'+esc(key)+'" data-n="'+j+'" title="'+esc(n.label+': '+n.body)+'">'+esc(tileShort[n.kind]||n.label)+'</button>';
-  const notes=key=>teachingItems(key).map((n,j)=>n.level==='hidden'?'':noteTile(n,key,j)).join('');
+  const notes=key=>teachingItems(key).map((n,j)=>n.level==='hidden'||(n.origin==='recording'&&!n.authored&&!editing)?'':noteTile(n,key,j)).join('');
   let html='<div class="ct-root">'+esc(M.title||'Model')+'</div><div class="ct-branches">';
   chs.forEach((c,k)=>{
     const open=k===active,needs=chapterNeeds()[k]||[];
@@ -2656,7 +2656,7 @@ authorTexts=function(){
   const out=originalAuthorTexts();
   M.operations.forEach((o,i)=>{
     const key=stepKey(o);if(!key)return;
-    const s=sections().find(x=>x.start===i),notes=[...teachingItems(targetStep(i)),...(s?teachingItems(targetSection(s)):[]),...(chapters().filter(c=>c.start===i).flatMap(c=>teachingItems('chapter:'+chapters().indexOf(c))))].filter(n=>n.level!=='hidden');
+    const s=sections().find(x=>x.start===i),notes=[...teachingItems(targetStep(i)),...(s?teachingItems(targetSection(s)):[]),...(chapters().filter(c=>c.start===i).flatMap(c=>teachingItems('chapter:'+chapters().indexOf(c))))].filter(n=>n.level!=='hidden'&&(n.origin!=='recording'||n.authored));
     if(!notes.length)return;
     const v=out[key]||(out[key]={}),base=v.how||text(o).how||'';
     v.how=[base,...notes.map(n=>(n.level==='high'?'Key point · ':'')+n.label+': '+n.body)].filter(Boolean).join(' ');
@@ -2680,7 +2680,7 @@ renderNotes=function(){
     row.dataset.teachingKey=target;row.dataset.teachingIndex=j;
     row.innerHTML='<b>'+esc(n.label)+'</b><select aria-label="Emphasis"><option value="high">Emphasize</option><option value="normal">Normal</option><option value="hidden">Hide</option></select><button aria-label="Remove note">×</button><textarea aria-label="Teaching text" rows="2"></textarea>';
     const sel=row.querySelector('select');sel.value=n.level;sel.onchange=()=>{n.level=sel.value;persist();renderHier();renderNotes()};
-    const input=row.querySelector('textarea');input.value=n.body;input.onchange=()=>{if(input.value.trim()){n.body=input.value.trim();persist()}else input.value=n.body};
+    const input=row.querySelector('textarea');input.value=n.body;input.onchange=()=>{if(input.value.trim()){n.body=input.value.trim();n.authored=true;persist()}else input.value=n.body};
     row.querySelector('button').onclick=()=>{items.splice(j,1);persist();renderHier();renderNotes()};
     preview.replaceWith(row);
   });

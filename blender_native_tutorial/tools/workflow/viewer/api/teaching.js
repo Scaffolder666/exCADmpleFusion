@@ -7,7 +7,7 @@ const PROMPT=`You are helping author a Blender procedural tutorial. Input contai
 - selectionMode: the specific object, face, edge or mode to select, only when the recording states it.
 - operations: the essential recorded actions and parameters, in order. Do not invent shortcuts or values.
 - checkRecovery: an observable success check, and recovery only if supported by the evidence.
-Omit modules that cannot be supported. Each module cites step keys. If modulesOnly is true, return no extra notes.
+Include a module only when it adds distinct information a learner needs beyond the section title, recorded steps, images and command guidance. Do not restate the first action, list modes by default, or tell learners to compare with an After image. Return an empty modules array when nothing adds value. Never fill categories for completeness. Omit modules that cannot be supported. Each module cites step keys. If modulesOnly is true, return no extra notes.
 Output JSON only: {"sections":[{"key":"section key","modules":[{"kind":"designGoal|selectionMode|operations|checkRecovery","body":"concise sentence","level":"normal|high","evidence":["step key"]}],"notes":[{"kind":"selection|tool|check|tip|warning","body":"one concise learner-facing sentence","level":"normal|high","evidence":["step key"]}]}]}. Include every input section, with an empty notes array if appropriate.`;
 function normalize(out,sections){
   const by=new Map(sections.map(s=>[s.key,s])), seen=new Set(),result=[];

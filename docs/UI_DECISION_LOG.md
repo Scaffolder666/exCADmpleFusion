@@ -193,3 +193,7 @@ The map provides the chapter and section framework. Notes now shows a separate c
 ## 2026-12-25 — Complete section sequences
 
 The section overview now includes every available recorded step in order, with its title and navigation target. A horizontal strip keeps the section card compact. Expanded steps show recorded intermediate meshes when available, followed by the result. Endpoint-only recordings remain endpoint-only. Missing geometry is not reconstructed. This preserves the distinction between the section framework and its detailed operations.
+
+## 2026-12-25 — Information serves understanding
+
+Show supplementary teaching information only when it adds a distinct, supported explanation. Recorded actions, modes and results already appear in the step display. The offline fallback no longer generates repetitive teaching blocks, and previously generated fallback blocks are hidden in reading view while remaining editable. Author-written notes remain available. The AI may return no supplementary modules.
