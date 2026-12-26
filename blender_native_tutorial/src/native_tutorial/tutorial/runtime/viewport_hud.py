@@ -46,7 +46,8 @@ def contains(rect, x, y):
     return a <= x < a+w and b <= y < b+h
 
 
-OUTLINE_ROLES=('block','mark','playhead','chapter','chapter_head','section','part_card','part_now','tool')
+OUTLINE_ROLES=('block','mark','playhead','chapter','chapter_head','section','part_card','part_now','tool','slim_head','slim_part','slim_now','slim_tool')
+SLIM=266      # width of the panel while the learner works
 
 
 class PlayerHUD:
@@ -64,6 +65,11 @@ class PlayerHUD:
         self.last_active = None
         self.browse = False        # a lesson of parts: the pictures of all chapters are shown
         self.hover = None
+        # A lesson of parts, while the learner works: a slim panel (user decision 2026-12-26).
+        self.slim = 0              # its height, 0 = the whole panel
+        self.unfolded = False      # the learner asked for the whole panel
+        self.section = None        # the section that is open, and whether its work has begun
+        self.begun = False
         # Large by design: logical size x Blender's display scale (Retina = 2).
         self.ui_scale = 0.9
         self.dpi = 1.
@@ -75,12 +81,30 @@ class PlayerHUD:
     def _panel(self, width, height):
         """Where the panel is, whatever it shows."""
         margin = 8
-        w = min(max(340, self.w), max(1, width-2*margin))
+        w = self._whole(width)
         h = 42 if self.collapsed else min(max(440, self.h), max(1, height-2*margin))
         x = clamp(width-w-18 if self.x is None else self.x, margin, width-w-margin)
         top = clamp(height-45 if self.top is None else self.top, h+margin, height-margin)
+        if self.slim and not self.collapsed:      # the same corner at the top right
+            x+=w-min(SLIM,w);w=min(SLIM,w);h=min(self.slim,top-margin)
         y = top-h
         return x,y,w,h
+
+    def _fold(self,state):
+        """Slim while the learner works on a section; whole when a section opens, so that it is seen first."""
+        shown=state.get('outline');self.slim=0
+        if not shown or state.get('studio') or state.get('overview') or self.browse:return
+        chapter=shown['chapters'][min(max(state.get('index',0),0),len(shown['chapters'])-1)];now=state.get('step',0)
+        section=next((s for s in chapter['sections'] if s['first']<=now<=s['last']),chapter['sections'][0])
+        if self.section!=section['first']:self.section=section['first'];self.begun=False
+        if state.get('asked'):self.begun=True
+        if not self.begun or self.unfolded:return
+        parts=section['parts'];at=next((k for k,p in enumerate(parts) if p.get('state')=='now'),0)
+        self.slim_parts=(chapter,parts[max(0,at-2):at],parts[at],parts[at+1:at+2])
+        lines=-(-len(parts[at]['tools'])//4)
+        self.slim=42+(len(self.slim_parts[1])+1)*23+34+max(66,lines*36)+8+38+(22 if state.get('error') else 0)
+
+    def _whole(self,width):return min(max(340, self.w), max(1, width-16))
 
     def panel(self, width, height):
         """The panel's rectangle in window pixels."""
@@ -89,6 +113,7 @@ class PlayerHUD:
 
     def _layout(self, width, height, state):
         """Return the panel and its visible controls, with semantic actions."""
+        self._fold(state)
         panel = (x,y,w,h) = self._panel(width,height);top = y+h
         items = []
         self.reason_rect=None
@@ -96,6 +121,9 @@ class PlayerHUD:
         def add(label, rect, action=None, value=None, selected=False, enabled=True, role=None, **extra):
             items.append(dict(label=label, rect=rect, action=action, value=value,
                               selected=selected, enabled=enabled, role=role, **extra))
+        if self.slim and not self.collapsed:
+            self._layout_slim(panel,state,add)
+            return panel,items,0
         studio=state.get('studio',False)
         title='●  EXCAMPLE  ·  '+('LIBRARY' if studio else str(state.get('title','Tutorial')).upper())
         add(title, (x+5,top-36,max(1,w-83),36), 'MOVE')
@@ -268,12 +296,36 @@ class PlayerHUD:
             add('',(x+w-13,row-6-thumb-(track-thumb)*self.scroll/max_scroll,5,thumb),'SCROLL_THUMB')
         return max_scroll
 
-    def _timeline(self,panel,state,current,add):
+    def _layout_slim(self,panel,state,add):
+        """Where we are, and nothing twice: the chapter, the parts around this one by name, this part with its tools, the timeline."""
+        x,y,w,h=panel;top=y+h;chapter,before,part,after=self.slim_parts
+        current=state['outline']['chapters'].index(chapter);running=bool(state.get('playing') or state.get('autoplay'))
+        add(f"{current+1}  {chapter['title']}",(x+8,top-40,w-96,36),'MOVE',role='slim_head',entry={'picture':('chapter',chapter['first'],chapter['last'])})
+        add('Ⅱ' if running else '▶',(x+w-86,top-35,26,26),'PAUSE' if running else 'PLAY')
+        add('+',(x+w-58,top-35,26,26),'COLLAPSE');add('×',(x+w-31,top-35,26,26),'CLOSE')
+        slot=top-42
+        def name(p,wide=w-22):
+            add(p['name'],(x+11,slot-23,wide,22),'GOTO',p['first'],role='slim_part',state=p.get('state'))
+        for p in before:name(p);slot-=23
+        lines=-(-len(part['tools'])//4);tall=34+max(66,lines*36)
+        add(part['name'],(x+9,slot-tall,w-18,tall-2),role='slim_now',entry={'picture':('part',part['first'],part['last'])},
+            tool=next((t['word'] for t in part['tools'] if t['first']<=state.get('step',0)<=t['last']),''))
+        for k,t in enumerate(part['tools']):
+            add(t['word'],(x+96+k%4*39,slot-64-k//4*36,32,32),'GOTO',t['first'],t['first']<=state.get('step',0)<=t['last'],
+                role='slim_tool',state=t.get('state'),star=t['star'],icon=t['icon'])
+        slot-=tall+4;away=state.get('view_away')
+        for p in after:name(p,w-22-(114 if away else 0))
+        if away:add('◎  Reset view',(x+w-122,slot-24,112,24),'RESET_VIEW',enabled=state.get('ready',False),role='pill')
+        if state.get('error'):add(state['error'],(x+10,y+36,w-20,18),role='status')
+        self._timeline(panel,state,current,add,True)
+
+    def _timeline(self,panel,state,current,add,slim=False):
         """The whole lesson as one bar: a block per chapter as wide as it is long. It is also the seek bar."""
-        x,y,w,h=panel;outline=state['outline'];box=(x+12,y+16,w-24,42)
+        x,y,w,h=panel;outline=state['outline'];box=(x+11,y+11,w-22,18) if slim else (x+12,y+16,w-24,42)
         for k,c in enumerate(outline['chapters']):
             add(str(k+1),(box[0]+box[2]*c['from'],box[1],max(3,box[2]*(c['to']-c['from'])-3),box[3]),role='block',
                 selected=k==current and not state.get('overview'),done=bool(c.get('done')))
+        if slim:return add('',(box[0],y+6,box[2],28),'SEEK',clamp(state.get('elapsed',0.)/max(.001,state.get('total',0.)),0,1),role='playhead')
         last=-99
         for m in outline['marks']:
             if box[2]*m-last>=8:last=box[2]*m;add('',(box[0]+last,box[1]+6,7,7),role='mark')     # one dot for steps next to each other
@@ -352,7 +404,7 @@ class PlayerHUD:
         # Light panel with a thin dark frame, distinct from Blender's dark UI.
         round_rect(x+4,y-5,w,h,14,(0,0,0,.18))
         card(x,y,w,h,12,PANEL_BG,(.30,.33,.38,1),1.5)
-        round_rect(x,y+h-36,w,36,12,(1,1,1,1));rect(x,y+h-37,w,1,(.82,.84,.87,1))
+        if not self.slim or self.collapsed:round_rect(x,y+h-36,w,36,12,(1,1,1,1));rect(x,y+h-37,w,1,(.82,.84,.87,1))
         for item in items:
             a,b,c,d=item['rect']
             action=item['action'];role=item.get('role')
@@ -466,9 +518,9 @@ class PlayerHUD:
                 continue
             if action=='MOVE':
                 font(a+10,b+(d-12)/2+2,fit(label,12,c-12),12,(.30,.34,.40,1));continue
-            if action in ('COLLAPSE','CLOSE'):
+            if action in ('COLLAPSE','CLOSE') or self.slim and action in ('PAUSE','PLAY'):
                 if hot:round_rect(a,b,c,d,c/2,(.90,.92,.95,1))
-                centered(label,a,b,c,d,18,(.35,.40,.46,1));continue
+                centered(label,a,b,c,d,18 if action in ('COLLAPSE','CLOSE') else 14,(.35,.40,.46,1));continue
             if action=='RESIZE':
                 font(a+2,b+2,label,11,(.60,.64,.70,1));continue
             # Generic buttons (pills, studio controls and library entries).
@@ -498,7 +550,8 @@ class PlayerHUD:
             except Exception:pass
         if role=='block':
             round_rect(a,b,c,d,6,NOW if selected else tint(NOW,.32) if item.get('done') else (.88,.89,.94,1))
-            if c>measure(label,12)+10:font(a+7,b+d-17,label,12,paper if selected else INK)
+            small=d<30;size=11 if small else 12
+            if c>measure(label,size)+(5 if small else 10):font(a+(4 if small else 7),b+(4 if small else d-17),label,size,paper if selected else INK)
         elif role=='mark':card(a-c/2,b,c,d,c/2,STAR,paper,1)
         elif role=='playhead':round_rect(a+c*item['value']-1.5,b,3,d,1.5,PLAYHEAD)
         elif role=='chapter':
@@ -516,6 +569,25 @@ class PlayerHUD:
                 if lines[-1] and len(lines)<2 and measure(lines[-1]+' '+word,18)>c-d-14:lines.append(word)
                 else:lines[-1]=(lines[-1]+' '+word) if lines[-1] else word
             for n,text in enumerate(lines):font(a+d+12,b+(d-18)/2+2+(12 if len(lines)>1 else 0)-n*23,fit(text,18,c-d-14),18,NOW)
+        elif role=='slim_head':
+            picture(a,b+3,30,30,PANEL_BG);room=c-38;lines=[label]
+            if measure(label,14)>room:       # a long name takes two lines, not a cut
+                words=label.split(' ');n=next((n for n in range(len(words)-1,0,-1) if measure(' '.join(words[:n]),12)<=room),1)
+                lines=[' '.join(words[:n]),' '.join(words[n:])]
+            size=14 if len(lines)==1 else 12
+            for n,text in enumerate(lines):font(a+36,b+(d-size)/2+2+(7 if len(lines)>1 else 0)-n*15,fit(text,size,room),size,NOW)
+        elif role=='slim_part':
+            if item['state']=='done':font(a+4,b+5,'✓',13,DONE)
+            font(a+22,b+5,fit(label,13,c-26),13,INK if hot or item['state']=='done' else MUTED)
+        elif role=='slim_now':
+            card(a,b,c,d,8,tint(NOW,.10),tint(NOW,.45),1);side=measure(item['tool'],13)
+            font(a+9,b+d-21,fit(label,14,c-24-side),14,INK);font(a+c-9-side,b+d-21,item['tool'],13,NOW)
+            picture(a+7,b+d-91,70,56,tint(NOW,.10))
+        elif role=='slim_tool':
+            if selected or item['star'] or hot:round_rect(a-3,b-3,c+6,d+6,8,NOW if selected or hot else STAR)
+            to['icon'](a,b,c,item['icon'] or label)
+            if item['state']=='done':
+                card(a+c-8,b+d-8,12,12,6,DONE,paper,1);centered('✓',a+c-8,b+d-9,12,12,8,paper)
         elif role=='section':
             if selected:font(a,b+8,fit(label,15,c),15,INK)
             else:
@@ -589,13 +661,15 @@ class PlayerHUD:
             action=item['action']
             if not action or not item['enabled']: break
             a,b,w,h=panel
+            if self.slim and not self.collapsed:a-=self._whole(width)-w        # where the whole panel starts: both keep the same corner
             if action=='MOVE':
                 self.capture=('MOVE',x,y,(a,b+h))
             elif action=='RESIZE':
                 self.capture=('RESIZE',x,y,(a,b+h,w,h))
             elif action=='COLLAPSE':
                 self.x,self.top=a,b+h
-                self.collapsed=not self.collapsed
+                if self.slim or self.begun and state.get('outline') and not self.collapsed and not self.browse and not state.get('overview'):self.unfolded=not self.unfolded
+                else:self.collapsed=not self.collapsed
                 self.capture=('CLICK',x,y,None)
             elif action in ('SEEK','SPEED_SET'):
                 self.capture=(action,x,y,item['rect'])

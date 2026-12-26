@@ -114,6 +114,26 @@ class PlayerTests(unittest.TestCase):
         self.assertEqual(self.click(hud,state,lambda i:i['label']=='2  Housing'),[('GOTO',10-2)]);self.assertFalse(hud.browse)
         self.assertEqual(self.click(hud,state,lambda i:i['label']=='Part 2'),[('GOTO',4)])
         self.assertEqual(self.click(hud,state,lambda i:i['label']=='Shape the foot'),[('GOTO',6)])
+    def test_the_panel_is_slim_while_the_learner_works(self):
+        # User decision 2026-12-26: whole when a section opens, slim once its work begins.
+        hud=HUD();state=self.outline();whole,_,_=hud.layout(1600,1000,state);ask=dict(state,asked=True)
+        slim,items,_=hud.layout(1600,1000,ask)
+        self.assertLess(slim[2]*slim[3],.33*whole[2]*whole[3])
+        self.assertAlmostEqual(slim[0]+slim[2],whole[0]+whole[2]);self.assertAlmostEqual(slim[1]+slim[3],whole[1]+whole[3])   # the same corner
+        self.assertEqual(hud.panel(1600,1000),slim)                                                       # what the view keeps clear of
+        self.assertEqual([(i['role'],i['label']) for i in items if i['role'] in ('slim_head','slim_part','slim_now')],
+                         [('slim_head','1  Base'),('slim_part','Part 0'),('slim_now','Part 1'),('slim_part','Part 2')])
+        self.assertTrue(all(i['rect'][1]>=slim[1] and i['rect'][0]>=slim[0] and i['rect'][0]+i['rect'][2]<=slim[0]+slim[2]+.1 for i in items))
+        self.assertEqual(hud.layout(1600,1000,state)[0],slim)                                             # not back and forth at every step
+        self.assertEqual(self.click(hud,ask,lambda i:i['label']=='Part 2'),[('GOTO',4)])
+        self.assertEqual(self.click(hud,ask,lambda i:i['action']=='SEEK')[0][0],'SEEK')
+        self.click(hud,ask,lambda i:i['action']=='COLLAPSE');self.assertEqual(hud.layout(1600,1000,ask)[0],whole)
+        self.click(hud,ask,lambda i:i['action']=='COLLAPSE');self.assertEqual(hud.layout(1600,1000,ask)[0],slim)
+        self.assertGreater(hud.layout(1600,1000,dict(state,step=6))[0][3],slim[3])                        # the next section is seen whole first
+    def test_slim_panel_draws(self):
+        drawn=[]
+        HUD().draw(1600,1000,dict(self.outline(),asked=True,view_away=True,error='Off'),lambda *a:None,lambda *a:drawn.append(a[2]),lambda t,s:len(str(t))*s*.5,lambda *a:None,lambda *a:drawn.append(a[3]),lambda x,y,w,h,e:drawn.append(e['picture'][0]))
+        for what in ('chapter','part','icon:cube','Part 1','Move','◎  Reset view','Off'):self.assertIn(what,drawn)
     def test_parts_overview_shows_the_chapters_and_its_words(self):
         hud=HUD();state=dict(self.outline(),overview=True,index=-1);_,items,_=hud.layout(1600,1000,state)
         self.assertEqual(len([i for i in items if i['role']=='chapter']),2)

@@ -2438,3 +2438,18 @@ Found and repaired:
 Automated tests: `tests` 156 passed; `puree_ui` 321 passed, 9 skipped.
 
 Desktop checks: with 1.20.4, scaling, turning and moving with Blender's small panel open (402, 404, 505, 507, 11, 344) passed. With 1.20.5, all 17 extrusions passed with a first pull that is too short, and 146-154 in a row with the part placed by hand. The other 16 steps that edit faces (inset, bevel, resize) passed too. The other steps were not played again with 1.20.4 or 1.20.5. Not checked: a Mac, a real person.
+
+## Change report: Slim panel and step card (2026-12-26)
+
+Request (user): the panel takes too much room; "或者能够纤细一点？"; approved from a picture ("对，我也感觉好像和右边那个看起来好一些").
+
+Feature IDs changed: F02, F18. Version 1.21.0. Lessons made of parts only.
+
+- While the learner works, the panel is slim (about 5 % of the 3D view, before 20 %): chapter, the parts before and after by name, this part with its tools, the timeline. When a section opens it is whole; its first request folds it. "+" keeps it whole, "–" folds it again (in these lessons "–" no longer leaves the title bar alone). Emphasis dots are on the whole panel only.
+- The step card has the picture, one sentence, Skip, Watch again and "+" (exact sizes and shortcuts). The title, already at the hand, shows only when it says something else (what to put right).
+
+Automated tests: `tests` 156 passed; `puree_ui` 323 passed, 9 skipped.
+
+Desktop checks (real mouse, Radial engine): steps 12, 19-20, 60-63, 113-114, 117-120, 145-146, 401-402, 662 passed. The other steps were not played with 1.21.0. Not checked: a Mac, a small screen, a real person.
+
+Known limitation found: every part is added at the world origin. Seen from the opening view the part being made is at least 90 % hidden by other parts in 429 of 672 steps; 86 parts need 207 drags along single axes. No change made; a decision is pending.

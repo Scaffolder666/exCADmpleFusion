@@ -766,6 +766,7 @@ def _hud_state():
             'final_index':len(spec['steps'])-1 if spec['steps'] else None,
             'title':str(spec.get('title','Design steps')),'steps':chapters,
             'outline':_outline(spec,op_index,seconds,overview),'step':op_index,
+            'asked':(S.get('turn') or {}).get('phase')=='you',
             'status':S['status'],'error':S['error']}
 
 
@@ -4088,24 +4089,28 @@ def _step_picture(first,last,w,h):
 
 def _draw_task_card(turn,status,ok,replay_hint,window,k):
     """The step card of a lesson written as tasks (user request 2026-12-24): a picture, what to do in
-    one sentence, and the exact sizes and keys folded away in the bottom line."""
+    one sentence, and the exact sizes and keys folded away behind the "+". Slim (user decision 2026-12-26): the name
+    of the step is at the hand already, so the card has a title only when it says something else."""
     left,bottom,right,_=window;first,last=turn['first'],turn['last'];step=S['lesson']['steps'][first]
-    ts=round(20*k);fs=round(17*k);ss=round(14*k);pad=16*k;bh=36*k;gap=8*k
-    w=min(right-left-20*k,690*k);pw,ph=round(min(210*k,w*.33)),round(140*k)
+    ts=round(18*k);fs=round(17*k);ss=round(14*k);pad=11*k;bh=30*k;gap=6*k
+    pw,ph=round(138*k),round(92*k)
     picture=None if turn.get('fix') and not ok else _step_picture(first,last,pw,ph)
-    tx=pad+(pw+18*k if picture else 0)
-    buttons=[('TURN_REPLAY','↺'),('TURN_SKIP','Next  ›' if ok else 'Skip  ›')]
-    bws=[max(bh,_measure(text,fs)+26*k) for _,text in buttons]
+    tx=pad+(pw+14*k if picture else 0)
     fix=turn.get('fix') if not ok else None;looking=not ok and not fix and _looking()
     if fix:status=''        # behind: what to put right first, instead of the step
-    title=_wrap_px(fix['title'] if fix else 'Look at the other side' if looking else _step_label(first),w-tx-pad-sum(bws)-gap*len(bws)-8*k,ts,2)
-    text=_wrap_px(_you_do(step,'look',False)[0].upper()+_you_do(step,'look',False)[1:]+'.' if looking else fix['text'] if fix else _step_do(first),w-tx-pad,fs,3)
+    exact='' if fix else str(step.get('how') or '').strip();opened=bool(turn.get('more_open')) and bool(exact)
+    skip='Next  ›' if ok else 'Skip  ›';side=max(_measure(skip,ss+k)+22*k,2*bh+gap)     # the buttons, one above the other
+    named=fix['title'] if fix else 'Look at the other side' if looking else ''
+    words=_you_do(step,'look',False)[0].upper()+_you_do(step,'look',False)[1:]+'.' if looking else fix['text'] if fix else _step_do(first)
     if looking:status=''
     if not status and not ok and not fix:status=_pick_line(turn)
-    exact='' if fix else str(step.get('how') or '').strip();opened=bool(turn.get('more_open')) and bool(exact)
+    for w in (470*k,570*k,690*k):        # as narrow as the words allow
+        w=min(right-left-20*k,w);room=w-tx-side-14*k-pad
+        title=_wrap_px(named,room,ts,2) if named else [];text=_wrap_px(words,room,fs,5)
+        if len(title)+len(text)+bool(status)<=4 and (not status or _measure(status,fs)<=room):break
     keys=_wrap_px(exact,w-2*pad,ss,4) if opened else []
-    foot=(32*k+len(keys)*ss*1.4+(6*k if keys else 0)) if exact else 0
-    body=max(ph if picture else 0,max(bh,len(title)*ts*1.25)+12*k+len(text)*fs*1.4+(fs*1.5 if status else 0))
+    foot=len(keys)*ss*1.4+10*k if keys else 0
+    lines=len(title)*ts*1.3+len(text)*fs*1.4+(fs*1.5 if status else 0);body=max(ph if picture else 0,2*bh+gap,lines)
     h=pad*2+body+foot;x=left+(right-left-w)/2;y=bottom+24*k
     S['turn_card_rect']=(x,y,w,h)
     gpu.state.blend_set('ALPHA')
@@ -4115,35 +4120,31 @@ def _draw_task_card(turn,status,ok,replay_hint,window,k):
             a=.75+.25*math.sin(time.monotonic()*5)
             _arrow(x+24*k,y+h,point[0]+6*k,point[1]-(4*k if point[1]>y+h else 0),k*1.4,(1.,.78,.05,a))
         _card(x,y,w,h,k)
-        _rrect(x,y+h-6*k,w,6*k,3*k,(.16,.62,.32,1) if ok else (TEACHER_SOLID+(1.,) if turn.get('phase')=='show' else ACCENT))
+        _rrect(x,y+h-4*k,w,4*k,2*k,(.16,.62,.32,1) if ok else (TEACHER_SOLID+(1.,) if turn.get('phase')=='show' else ACCENT))
         up=y+h-pad
         if picture:
-            px,py=x+pad,up-ph
-            _rrect(px-5*k,py-5*k,pw+10*k,ph+10*k,9*k,(*step_picture.PAPER,1))     # a rounded frame around the square picture
+            px,py=x+pad,up-(body+ph)/2
+            _rrect(px-3*k,py-3*k,pw+6*k,ph+6*k,7*k,(*step_picture.PAPER,1))     # a rounded frame around the square picture
             _draw_texture(picture[0].texture_color,px,py,pw,ph)
             for points in picture[1]:
                 at=[(px+p[0]*pw,py+p[1]*ph) for p in points]
-                if len(at)>2:blender_draw.curved_arrow(at,.55*k,ACCENT)      # a turn
-                else:_arrow(*at[0],*at[1],.55*k,ACCENT)
-        bx=x+w-pad;row=up-bh
-        for (action,caption),bw in reversed(list(zip(buttons,bws))):
-            bx-=bw;rect=(bx,row,bw,bh);primary=action=='TURN_SKIP'
-            if replay_hint and not primary:_rrect(bx-5*k,row-5*k,bw+10*k,bh+10*k,bh/2+5*k,SELECT_GUIDE)
-            if not primary:_rrect(bx-1.5*k,row-1.5*k,bw+3*k,bh+3*k,bh/2+1.5*k,(.30,.39,.47,1))
-            _rrect(*rect,bh/2,ACCENT if primary else (1,1,1,1))
-            _font(bx+(bw-_measure(caption,fs))/2,row+(bh-fs)/2+3*k,caption,fs,(1,1,1,1) if primary else (.30,.39,.47,1))
-            S['turn_buttons'][action]=rect;bx-=gap
-        base=up-(bh+ts)/2+3*k
-        for line in title:_font(x+tx,base,line,ts,ACCENT);base-=ts*1.25
-        base=min(base+ts*1.25,row)-12*k-fs
-        for line in text:_font(x+tx,base,line,fs,INK);base-=fs*1.4
-        if status:_font(x+tx,base-fs*.1,status,fs,(.16,.55,.28,1) if ok else ACCENT)
-        if exact:
-            line_y=y+pad*.6+foot-4*k
-            _rect(x+pad,line_y,w-2*pad,max(1,k),(.89,.90,.92,1))
-            _font(x+pad,line_y-22*k,'Hide sizes and shortcuts' if opened else 'Exact sizes and shortcuts  +',ss,(.40,.44,.50,1))
-            S['turn_buttons']['TURN_MORE']=(x+pad,line_y-30*k,w-2*pad,28*k)
-            base=line_y-30*k-ss
+                if len(at)>2:blender_draw.curved_arrow(at,.42*k,ACCENT)      # a turn
+                else:_arrow(*at[0],*at[1],.42*k,ACCENT)
+        bx=x+w-pad-side;mid=up-body/2;small=(side-gap)/2
+        for action,caption,rect in (('TURN_SKIP',skip,(bx,mid+gap/2,side,bh)),('TURN_REPLAY','↺',(bx,mid-gap/2-bh,small if exact else side,bh)),
+                                    ('TURN_MORE','–' if opened else '+',(bx+small+gap,mid-gap/2-bh,small,bh)))[:3 if exact else 2]:
+            rx,ry,rw,rh=rect;primary=action=='TURN_SKIP'
+            if replay_hint and action=='TURN_REPLAY':_rrect(rx-4*k,ry-4*k,rw+8*k,rh+8*k,rh/2+4*k,SELECT_GUIDE)
+            if not primary:_rrect(rx-1.5*k,ry-1.5*k,rw+3*k,rh+3*k,rh/2+1.5*k,(.30,.39,.47,1))
+            _rrect(*rect,rh/2,ACCENT if primary else (1,1,1,1));size=round(15*k)
+            _font(rx+(rw-_measure(caption,size))/2,ry+(rh-size)/2+3*k,caption,size,(1,1,1,1) if primary else (.30,.39,.47,1))
+            S['turn_buttons'][action]=rect
+        base=mid+lines/2
+        for line in title:base-=ts*1.3;_font(x+tx,base+ts*.25,line,ts,ACCENT)
+        for line in text:base-=fs*1.4;_font(x+tx,base+fs*.3,line,fs,INK)
+        if status:_font(x+tx,base-fs*1.2,status,fs,(.16,.55,.28,1) if ok else ACCENT)
+        if keys:
+            line_y=y+pad+foot-6*k;_rect(x+pad,line_y,w-2*pad,max(1,k),(.89,.90,.92,1));base=line_y-ss*1.4
             for line in keys:_font(x+pad,base,line,ss,(.30,.34,.40,1));base-=ss*1.4
     finally:gpu.state.blend_set('NONE')
 
