@@ -155,16 +155,18 @@ def _deg(v):
     return ', '.join(format(math.degrees(float(x)),'.4g')+'°' for x in v)
 
 
-def box_fits(lo,hi,want,start=None,model=0.):
+def box_fits(lo,hi,want,start=None,model=0.,axis=None):
     """A part sized and placed by hand, by eye (user request 2026-12-24: close is right).
     Its size is within a quarter each way, and each side of its box is near where it goes: within
     15 % of the part's size that way, or 3 % of the model (at most half of a small part). `start` is the part's box
-    before the step: a side that visibly has to move counts only past half way."""
+    before the step: a side that visibly has to move counts only past half way.
+    `axis`: judge this direction only, whatever is still to do in the others."""
     sizes=[h-l for l,h in zip(want['lo'],want['hi'])];span=max(sizes) or 1.
-    if any(abs((h-l)-size)>TOL_SIZE*size+1e-4*span for l,h,size in zip(lo,hi,sizes)):return False
+    ways=range(3) if axis is None else (axis,)
+    if any(abs((hi[i]-lo[i])-sizes[i])>TOL_SIZE*sizes[i]+1e-4*span for i in ways):return False
     for side,now in (('lo',lo),('hi',hi)):
-        for i,size in enumerate(sizes):
-            target=want[side][i];tol=max(TOL_DRAG*size,min(TOL_PLACE*model,TOL_SMALL*span))
+        for i in ways:
+            size=sizes[i];target=want[side][i];tol=max(TOL_DRAG*size,min(TOL_PLACE*model,TOL_SMALL*span))
             before=start[side][i] if start and abs(start[side][i]-target)>TOL_SEEN*span else None
             if not _near(now[i],target,tol,before):return False
     return True
@@ -288,6 +290,8 @@ def object_actions(step,mm=None):
             one=object_actions(dict(step,args={**a,**m,'moves':None},stages=None),mm)
             if not one:return []
             x=dict(one[0],key=one[0]['key']+('' if k==0 else f':{k+1}'),check={'type':'obj_at','place':st[k],'places':st[k:],'start':st[k-1] if k else start_box(step)})
+            ways=[i for i,v in enumerate(m['value']) if abs(v-(m['transform']=='resize'))>1e-9]
+            if k<len(st)-1 and len(ways)==1:x['check']['axis']=ways[0]      # stays ticked while the next direction is not right yet
             if k:x['say']='Then '+x['say'][0].lower()+x['say'][1:]
             out.append(x)
         return out

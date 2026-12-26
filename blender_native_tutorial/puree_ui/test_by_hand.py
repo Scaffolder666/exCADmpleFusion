@@ -13,6 +13,15 @@ def fits(got, want, start=None, model=73.):
 
 
 class ByHandTests(unittest.TestCase):
+    def test_a_direction_stays_ticked_while_the_next_one_is_not_right_yet(self):
+        # Radial engine step 107: X was right, Y a little short, and the red arrow was asked for again
+        start = {'lo': [-1, -1, -1], 'hi': [1, 1, 1]}
+        x_done = {'lo': [15.7, -1, -1], 'hi': [17.7, 1, 1]}
+        now = {'lo': [15, 30.9, -1], 'hi': [17, 32.9, 1]}
+        self.assertFalse(OPS['box_fits'](now['lo'], now['hi'], x_done, start, 30.))
+        self.assertTrue(OPS['box_fits'](now['lo'], now['hi'], x_done, start, 30., 0))
+        self.assertFalse(OPS['box_fits']([4, 0, 0], [6, 2, 2], x_done, start, 30., 0))
+
     def test_close_is_right_and_far_is_not(self):
         self.assertTrue(fits(box((0, 0, 0), (54, 68, 10.3)), PLATE, START))
         self.assertFalse(fits(box((0, 0, 0), (90, 73, 9.5)), PLATE, START))

@@ -3696,7 +3696,8 @@ def _object_check(spec):
         return any(active.data==it[0].data for it in src) and (spec['type']=='obj_pick' or active.data.users>=spec['users'])
     if spec['type']=='obj_at':           # this part where it goes (typed Location / Rotation / Size)
         # one of several moves in a row (S X, S Y, S Z): done once the part is where it, or a later one, puts it
-        return any(_placed(item,p,spec) for p in spec.get('places') or [spec['place']])
+        if any(_placed(item,p,spec) for p in spec.get('places') or [spec['place']]):return True
+        return spec.get('axis') is not None and op_actions.box_fits(item[2],item[3],spec['place'],spec.get('start'),_model_span(),spec['axis'])
     if spec['type']=='obj_applied':      # Ctrl+A leaves the shape where it is: the numbers themselves read 0, 0 and 1 again
         turned=active.matrix_basis.to_quaternion().angle
         off={'location':max(map(abs,active.location))/_model_span(),'rotation':min(turned,2*math.pi-turned),'scale':max(abs(v-1) for v in active.scale)}
