@@ -70,6 +70,27 @@ moves along an axis go from 35 to 23, with the same final shape. These are count
 not learning results; whether novices work faster or learn more is for the study.
 A fair condition for it: the same model taught from the raw history.
 
+### First trial: who chooses the strategy, rules or AI? (2026-12-26)
+
+One small model (V4 wobbler, 22 parts, 18 of them with a choice). The program lists the feasible ways to make each part
+(which face, how far to push, or beside the model); the AI picks one per part and the order of the parts; the program
+refuses what cannot be done and falls back to its own rule. Six runs of one language model, 5-6 s each.
+
+| | steps | moves | same way as the rules (18 parts) | refused |
+| --- | --- | --- | --- | --- |
+| Rules | 66 | 23 | - | - |
+| AI, told the designer's principles (3 runs) | 65, 65, 65 | 22, 22, 22 | 17, 17, 17 | 0, 1, 1 |
+| AI, not told (3 runs) | 67, 65, 65 | 24, 22, 22 | 16, 17, 17 | 1, 1, 0 |
+
+- All six runs differ from the rules in the same place: the crankshaft is drawn on the front bushing and slid through the
+  frame, as a real shaft is fitted. The rules forbid so long a push and make it beside the model (3 steps instead of 2).
+  With a scripted real mouse: 47 s and 80 s.
+- The three refusals were the same: a crank pin drawn on a face that is hidden by then. The check is needed.
+- The final shape was proved equal in Blender for two of the six plans.
+
+Limits: one model; the list of ways already holds much of the strategy, so agreement does not show that the AI would find
+these ways alone; counts are after the program's corrections; no person has compared the two versions.
+
 ## Closest work and the difference
 
 | Line of work | Examples | Their output | Ours |
