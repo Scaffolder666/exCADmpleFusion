@@ -90,12 +90,17 @@ def pulling_eye(normal,eye):
 PULL_PX=30      # a pull shorter than this on the screen is hard to do and to see
 
 
+def pulled_part(step):
+    """(centre, radius) of the marked faces before and after: all that has to stay in the picture for a short pull."""
+    return sphere([f['vertices'][i] for f in (step['frames'][0],step['frames'][-1]) for j in f.get('selected_faces') or () for i in f['faces'][j]])
+
+
 def pull_zoom(pixels,most,radius,distance):
     """How much nearer (<1) or farther (>1) to look so that a pull of `pixels` can be done by hand: no longer than
     .65 of `most` (a handle that is drawn inward), and not tiny, as long as work of this radius stays in the picture."""
     if most and pixels>.65*most:return pixels/(.65*most)
     if not 0<pixels<PULL_PX:return 1.
-    return min(1.,max(pixels/PULL_PX,.45,radius/(.24*distance)))
+    return min(1.,max(pixels/PULL_PX,.3,radius/(.24*distance)))
 
 
 def in_sight(frame,eye):

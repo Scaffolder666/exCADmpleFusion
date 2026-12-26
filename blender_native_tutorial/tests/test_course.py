@@ -3,6 +3,7 @@ import copy
 import math
 import json
 import sys
+import types
 import unittest
 from pathlib import Path
 
@@ -448,7 +449,7 @@ class RecordedLessonTests(unittest.TestCase):
         places = [{'id': 'p1', 'part': 'Block', 'count': 8, 'lo': [-1] * 3, 'hi': [1] * 3},
                   {'id': 'p2', 'part': 'Piston', 'count': 64, 'lo': [-1] * 3, 'hi': [1] * 3}]
         add = A.object_actions({**st[1], 'placements': places}, mm=1000)
-        self.assertIn('Add Modifier  ▸  Generate  ▸  Array', add[0]['label'])
+        self.assertIn('Add Modifier  ▸  Generate  ▸  Array (Legacy)', add[0]['label'])
         mset = A.object_actions({**st[2], 'placements': places}, mm=1000)
         self.assertEqual(mset[0]['label'], 'Modifier panel  ▸  Count 4  ·  Relative Offset off  ·  Constant Offset Distance 0, 1000, 0 mm')
         self.assertIn('Mirror Object Block', A.object_actions({**st[4], 'placements': places}, mm=1000)[0]['label'])
@@ -673,8 +674,9 @@ class RecordedLessonTests(unittest.TestCase):
                         'rotation': [0, 0, 0]}}
         subs = A.sub_actions(add, 1000.0)
         self.assertEqual([s['key'] for s in subs], ['add', 'part_place'])
-        self.assertEqual(subs[0]['check'], {'type': 'obj_added', 'count': 32, 'objects': 1})
-        self.assertEqual(subs[1]['fields'], [('Vertices', '16'), ('Depth', '200 mm')])
+        self.assertEqual(subs[0]['check'], {'type': 'obj_added', 'count': 32, 'objects': 1, 'kind': 'cylinder',
+                                            'shape': {'vertices': 16, 'radius': 1., 'depth': .2}, 'location': [0, 0, 0]})
+        self.assertEqual(subs[1]['fields'], [('Vertices', '16'), ('Radius', '1000 mm'), ('Depth', '200 mm')])
         scale = {'mode': 'OBJECT', 'operator': 'object.transform', 'object': 'p1', 'placements': [place],
                  'args': {'transform': 'resize', 'value': [1, 1, 0.1], 'orient_axis': 'Z', 'location': [0, 0, 0]}}
         s = A.sub_actions(scale, 1000.0)[0]
@@ -910,6 +912,7 @@ class HierarchyAndAidTests(unittest.TestCase):
 
     def test_aids_cover_object_and_edit_changes(self):
         f = _adapter_functions('aids_for', '_change', '_length', '_signed')['aids_for']
+        f.__globals__['outline'] = types.SimpleNamespace(plain=str)
         frame = {'vertices': [[0, 0, 0]], 'faces': []}
         def st(op, args, obj='Pan', mode='OBJECT'):
             return {'object': obj, 'operator': op, 'args': args, 'mode': mode, 'frames': [frame],
@@ -931,7 +934,7 @@ class HierarchyAndAidTests(unittest.TestCase):
         texts = [(f(lesson, i).get('change') or {}).get('text') for i in range(len(steps))]
         self.assertEqual(texts, [None, 'Z −1200 mm', 'X ×1.2', '−45° around Y', 'Extrude 1000 mm', 'Z +40 mm',
                                  'Inset 150 mm', 'Bevel 50 mm, 3 segments', '4 copies, 1000 mm apart in Y',
-                                 'Mirrored across the Block', 'Wall 15 mm thick', None])
+                                 'Mirrored across the block', 'Wall 15 mm thick', None])
         self.assertEqual(f(lesson, 1)['goal'], len(steps) - 1)
         self.assertTrue(f(lesson, 1)['fade'])
         self.assertEqual(f(lesson, 0), {})

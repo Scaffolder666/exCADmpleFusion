@@ -42,7 +42,7 @@ class CameraTests(unittest.TestCase):
         zoom=cam['pull_zoom']
         self.assertEqual(zoom(60,None,1,100),1)
         self.assertAlmostEqual(zoom(15,None,1,100),.5)
-        self.assertEqual(zoom(3,None,1,100),.45)
+        self.assertEqual(zoom(3,None,1,100),.3)
         self.assertAlmostEqual(zoom(15,None,20,100),20/24)      # the work stays in the picture
         self.assertAlmostEqual(zoom(130,78,1,100),130/(.65*78))      # an inset cannot be wider than its circle
     def test_adding_scaling_and_turning_a_part_share_one_view(self):

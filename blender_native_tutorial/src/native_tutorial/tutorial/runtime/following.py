@@ -50,6 +50,14 @@ def handle(did, hand):
     return {'key': 'undo', 'title': 'Go back a little', 'text': f'That {did} it another way. Press Ctrl+Z, then {hand[:1].lower()}{hand[1:]}.'}
 
 
+def other_modifier(got, wanted):
+    return {'key': 'undo', 'title': 'That is another tool', 'text': f'You added “{got}”. Press Ctrl+Z, then choose {wanted}.'}
+
+
+def add_again(kind):
+    return {'key': 'undo', 'title': 'Go back a little', 'text': f'The {kind} does not have the right size yet. Press Ctrl+Z and add it again: its numbers are in the small panel at the bottom left.'}
+
+
 def near(share, operator='', same=False):
     """Pulled about as far as the teacher did: by eye is good enough. A bevel is a thin strip, so its width may
     differ more. `same`: what is left cannot be seen on the learner's screen."""
@@ -79,3 +87,19 @@ def welcome_back(name):
 
 def mode(name):
     return {'key': 'mode', 'title': f'First go back to {name}', 'text': f'Choose {name} in the menu at the top left. This step only works there.'}
+
+
+def modifier_added(steps, index, now, before):
+    """Has this step's modifier been added? A part often gets several of one kind (four Booleans), so an earlier one does
+    not count: there are as many as the lesson has by now, or more than when the step began (an earlier one was skipped)."""
+    step = steps[index]
+    kind, part = step['args'].get('type'), step.get('object')
+    wanted, names = 0, set()
+    for s in steps[:index + 1]:
+        if s.get('object') != part:continue
+        a = s.get('args') or {}
+        if s.get('operator') == 'object.modifier_add' and a.get('type') == kind:
+            wanted += 1;names.add(a.get('name'))
+        elif s.get('operator') == 'object.modifier_apply' and a.get('name') in names:
+            wanted -= 1;names.discard(a.get('name'))
+    return now >= max(1, wanted) or before is not None and now > before

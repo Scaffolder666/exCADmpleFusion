@@ -2237,3 +2237,27 @@ Regression tests run / outcomes: `pytest tests` 138 passed; `pytest puree_ui` 31
 Desktop checks performed / remaining: in Blender 5.3 under xvfb with real mouse events, starting at the step with the earlier parts in place: all 33 Edit Mode steps of the lesson passed, each at least once (some before the last wording changes). A pull too short and one too far were each named and put right. Redraw time is unchanged. Not checked: Mac, real voice, a real person.
 
 Known limitations or unintended effects: a very small Bevel is accepted from about a third to two and a half times its width.
+
+## Change report: Adding parts, modifiers and Apply Scale with a real mouse (2026-12-26)
+
+Request (user): the same goal, Radial engine only.
+
+Target feature IDs: F12 (hand, caption, light), F14 (view), F17 (checks and recovery, read-only), F13 (card texts).
+
+Protected neighboring features: learner autonomy, as above. Nothing in the scene or the view's settings is written for this.
+
+Files changed and why:
+- `runtime/new_shape.py` (new), `runtime/blender_adapter.py`, `modules/modeling_action/actions.py`: a part added from Blender's menu never passed (86 steps). In a lesson in mm it is 2000 mm wide, and it has 32 sides where the recording has 16, 64 or 6. The check now reads the shape: another shape is named ("You added “Cube”. Press Ctrl+Z, then choose Cylinder"), and the hand goes to the one box to change in Blender's small panel ("Radius ▸ 1 mm"). Any cylinder of 12 sides or more is round enough; a hexagon needs six. Pulls and insets on a round face are measured with any number of sides.
+- `runtime/blender_adapter.py`, `runtime/following.py`: "Add a modifier" was ticked at once when an earlier modifier of the same kind was there (67 of 118 steps); only a new one counts, and a wrong one is named. Apply Scale always ticked itself (86 steps); the part's real scale is read. The card adds one line saying what to choose ("Generate ▸ Array (Legacy)", "In the list it is called Part.003").
+- `modules/modeling_action/actions.py`: the plain "Array" in Blender 5 is another tool; the lesson names "Array (Legacy)".
+- `runtime/properties_guide.py`: one box at a time in the modifier panel, with measured heights; the hand opens folded modifiers and says when to scroll.
+- `runtime/camera.py`: before a pull of a few pixels the view comes near to the face itself.
+- The step card moves beside Blender's small panel when that is open.
+
+Behavior changes approved by user: the goal, and "about there counts" (2026-12-24); the 12 sides and the wordings are the developer's proposal.
+
+Regression tests run / outcomes: `pytest tests` 149 passed; `pytest puree_ui` 311 passed, 9 skipped (new: `tests/test_new_shape.py`).
+
+Desktop checks performed / remaining: in Blender 5.3 under xvfb with real mouse and key events, starting at the step with the earlier parts in place. Adding: cylinders of 16, 64 and 6 sides, a cube, a cone, and a cube by mistake. Modifiers: 16 steps, also with all modifiers folded, a wrong modifier and a wrong object. Apply Scale: 2 steps. With a cylinder of 32 sides: the face steps of the back screw, the cover, the valve crank and the flywheel, each played in a row. The other steps of these kinds were not each played. A script that calls Blender's tools played steps 0 to 33 in one go. Not checked: Mac, real voice, a real person.
+
+Known limitations or unintended effects: every new part asks for two or three numbers, because Blender's own default is 2 m. Shapes other than cube, cylinder and cone keep the earlier check, by number of points.

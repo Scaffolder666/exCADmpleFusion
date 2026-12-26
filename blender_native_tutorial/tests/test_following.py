@@ -71,5 +71,17 @@ class FollowingTests(unittest.TestCase):
         self.assertIn('too thin', following.pulled(.3, bevel)['text'])      # a second bevel would not make the first wider
 
 
+    def test_an_earlier_modifier_of_the_same_kind_is_not_the_new_one(self):
+        # Radial engine: the base gets three Booleans in a row; the second was ticked as soon as the first was there.
+        add = lambda name: {'operator': 'object.modifier_add', 'object': 'p1', 'args': {'type': 'BOOLEAN', 'name': name}}
+        steps = [add('MountHoles'), add('FootScrews'), {'operator': 'object.modifier_apply', 'object': 'p1', 'args': {'name': 'MountHoles'}}, add('BearingScrews')]
+        self.assertFalse(following.modifier_added(steps, 1, 1, 1))
+        self.assertTrue(following.modifier_added(steps, 1, 2, 1))
+        self.assertTrue(following.modifier_added(steps, 1, 1, 0))      # the first one was skipped
+        self.assertFalse(following.modifier_added(steps, 0, 0, 0))
+        self.assertFalse(following.modifier_added(steps, 3, 1, 1))     # one of the two was applied
+        self.assertTrue(following.modifier_added(steps, 3, 2, 1))
+
+
 if __name__ == '__main__':
     unittest.main()

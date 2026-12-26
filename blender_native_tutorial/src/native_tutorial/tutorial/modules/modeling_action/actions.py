@@ -109,6 +109,8 @@ def _rotation_fields(base,dims):
 
 
 PRIMITIVE_NAMES={'uv_sphere':'UV Sphere','ico_sphere':'Ico Sphere'}
+# Blender's own numbers for a new shape, in the order of its panel; a recording has only the changed ones.
+PRIMITIVE_SHAPES={'cube':{'size':2.},'cylinder':{'vertices':32,'radius':1.,'depth':2.},'cone':{'vertices':32,'radius1':1.,'radius2':0.,'depth':2.}}
 PRIMITIVE_LENGTHS=('size','radius','depth','radius1','radius2','major_radius','minor_radius')
 PRIMITIVE_LABELS={'radius1':'Radius 1','radius2':'Radius 2','ring_count':'Rings','major_radius':'Major Radius',
                   'minor_radius':'Minor Radius','major_segments':'Major Segments','minor_segments':'Minor Segments',
@@ -206,6 +208,13 @@ def hand_lines(step,sub):
     """(teacher, learner) spoken lines for a step written as a task: how the hand does it, no numbers; keys only (S, axis) where the handle does not reach
     (user request 2026-12-24). None when the action has no such way."""
     a=step.get('args') or {}
+    if sub['key']=='mod_set' and any(isinstance(v,dict) for v in a['settings'].values()):
+        # Another part is picked from Blender's list. The list has the learner's own names, so the part is said in words.
+        rows=list(zip(a['settings'].values(),sub['fields']))
+        first=[f'{n} to {v}' for want,(n,v) in rows if not isinstance(want,dict)]
+        pick=[f"click the {n} box and pick the {re.sub(r'(?<=[a-z0-9])(?=[A-Z])',' ',v).lower()} from the list" for want,(n,v) in rows if isinstance(want,dict)]
+        how=(f"set {', '.join(first)}, then " if first else '')+' and '.join(pick)
+        return f"In the modifier panel I {how}.",f"In the modifier panel, {how}"
     if sub['key'].startswith('obj_') and step.get('operator')=='object.transform':
         if not sub.get('hand'):return step['do'],step['do']
         if sub.get('pull'):      # read from the action, not the step: one step can hold several pulls
@@ -255,12 +264,14 @@ def object_actions(step,mm=None):
     if op=='object.primitive_add':
         # Recorded lessons: the author's own Shift+A shape and panel settings.
         kind=PRIMITIVE_NAMES.get(a['kind'],a['kind'].replace('_',' ').title())
-        fields=_primitive_fields(a,mm)
+        shape={**PRIMITIVE_SHAPES.get(a['kind'],{}),**(a.get('params') or {})} if a['kind'] in PRIMITIVE_SHAPES else None
+        fields=_primitive_fields(dict(a,params=shape or a.get('params')),mm)
         out=[{'key':'add','keycap':'Shift+A','label':'Add  ▸  Mesh  ▸  '+kind,'anchor':'add',
               'say':f'This part starts as a {kind}. In Object Mode I open the Add menu, go to Mesh and pick {kind}.',
               'again':f'Add menu, Mesh, {kind}.','you':f'Open the Add menu, then Mesh, then {kind}',
               'check':{'type':'obj_added','count':mine['count'],
                        'objects':sum(1 for p in places.values() if not p.get('given'))}}]
+        if shape:out[0]['check'].update(kind=a['kind'],shape=shape,location=a.get('location') or [0,0,0])
         if fields:
             text=_fields_text(fields,mm)
             out.append({'key':'part_place','keycap':'F9','fields':fields,'label':'Adjust panel  ▸  '+text,'anchor':REDO_ANCHOR,
@@ -294,10 +305,10 @@ def object_actions(step,mm=None):
                  'check':at}]
     if op=='object.transform_apply':
         what=' & '.join(n for n,k in (('Location','location'),('Rotation','rotation'),('Scale','scale')) if a.get(k))
-        return [{'key':'apply','keycap':'Ctrl+A','label':'Object  ▸  Apply  ▸  '+what,'anchor':None,
+        return [{'key':'apply','keycap':'Ctrl+A','label':'Object  ▸  Apply  ▸  '+what,'anchor':'Object',
                  'say':f'I press Ctrl+A and apply the {what.lower()}, so the shape keeps its size and its numbers read 1 again.',
                  'again':f'Ctrl+A, {what}.','you':f'Press Ctrl+A and choose {what}',
-                 'check':at}]
+                 'check':dict(at,type='obj_applied',applied=[k for k in ('location','rotation','scale') if a.get(k)])}]     # the part looks the same before and after
     if op.startswith('object.modifier_'):
         return _modifier_actions(step,a,mine,places,mm)
     if op=='object.duplicate':
@@ -344,7 +355,7 @@ def object_actions(step,mm=None):
         return [{'key':'pick','keycap':'','label':'Click the part to copy','anchor':None,
                  'say':'I click the part to copy.','again':'Click the part to copy.','you':'Click the part to copy',
                  'check':{'type':'obj_pick','place':src}},
-                {'key':'linked','keycap':'Alt+D','label':'Object  ▸  Duplicate Linked  ▸  right-click','anchor':None,
+                {'key':'linked','keycap':'Alt+D','label':'Object  ▸  Duplicate Linked  ▸  right-click','anchor':'Object',
                  'say':('Alt+D makes a linked copy: it shares the same mesh, so a later change to one changes them all. '
                         'A right-click leaves the copy where it is.'),
                  'again':'Alt+D, then right-click.','you':'Press Alt+D, then right-click so the copy stays put',
@@ -407,7 +418,7 @@ def _curve_actions(step,op,a,mine,mm):
                  'you':'In Properties open the green curve tab, then Geometry ▸ Bevel, and set '+text.replace('  ·  ',', '),
                  'check':{'type':'curve_bevel','depth':float(a['bevel_depth']),'resolution':int(a['bevel_resolution'])}}]
     if op=='object.convert':
-        return [{'key':'convert','keycap':'','label':'Object  ▸  Convert  ▸  Mesh','anchor':None,
+        return [{'key':'convert','keycap':'','label':'Object  ▸  Convert  ▸  Mesh','anchor':'Object',
                  'say':'Now the tube becomes an ordinary mesh with points and faces, like the other parts. In the Object menu I choose Convert, then Mesh.',
                  'again':'Object menu, Convert, Mesh.','you':'Open the Object menu, then Convert, then Mesh',
                  'check':{'type':'obj_mesh','place':mine}}]
@@ -417,7 +428,8 @@ def _curve_actions(step,op,a,mine,mm):
 # Modifiers (2026-12-18): what each one is for, said the first time it is added.
 MODIFIER_INFO={
     'MIRROR':('Mirror','Generate','Mirror builds the other half for us: we model one side and Blender keeps the other side the same.'),
-    'ARRAY':('Array','Generate','Array repeats the part: we model one and Blender lines up the copies. Change the one and every copy follows.'),
+    # Since Blender 5.0 the menu's plain "Array" adds another tool, with other settings.
+    'ARRAY':('Array (Legacy)','Generate','Array repeats the part: we model one and Blender lines up the copies. Change the one and every copy follows.'),
     'BEVEL':('Bevel','Generate','The Bevel modifier rounds the sharp edges, the way a real cast or machined part has no knife-sharp corners.'),
     'SOLIDIFY':('Solidify','Generate','Solidify gives a thin surface a wall thickness, like sheet metal.'),
     'SUBSURF':('Subdivision Surface','Generate','Subdivision Surface smooths the shape by splitting every face; the few points we placed still steer it.'),

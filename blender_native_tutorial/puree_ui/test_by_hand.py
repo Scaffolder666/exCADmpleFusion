@@ -80,6 +80,11 @@ class StartOfAStepTests(unittest.TestCase):
         self.assertIn("S['replay_ref']=refs", SOURCE)
         self.assertIn("ref.get('kept') and", SOURCE)
 
+    def test_a_part_picked_from_a_list_is_said_in_words(self):
+        # Blender's list has the learner's own names ("Cylinder.004"): "MountHoles" is not in it.
+        step = {'operator': 'object.modifier_set', 'mode': 'OBJECT', 'do': 'Pick the mount holes.', 'args': {'settings': {'operation': 'UNION', 'object': {'part': 'p2'}}}}
+        sub = {'key': 'mod_set', 'fields': [('Operation', 'Union'), ('Object', 'MountHoles')]}
+        self.assertEqual(OPS['hand_lines'](step, sub)[1], 'In the modifier panel, set Operation to Union, then click the Object box and pick the mount holes from the list')
 
 if __name__ == '__main__':
     unittest.main()

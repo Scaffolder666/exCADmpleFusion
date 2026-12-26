@@ -8,16 +8,22 @@ GROUPS=(('TOOL',),('RENDER','OUTPUT','SCENE','VIEW_LAYER','COMPOSITOR','WORLD'),
 FIRST,PITCH,GAP=1.09,1.4,.37       # middle of the first tab, from tab to tab, extra between groups
 ADD=(2.2,1.)                       # "Add Modifier": top, height
 STACK=3.66                         # top of the first modifier
-CLOSED=1.4                         # height of a folded modifier
-# Height of an open modifier as Blender adds it, and the middle of its rows from its own top.
+# Height of a modifier in pixels, (a, b): a × interface size + b × pixel size, measured with eight in a row, since a
+# part can have 18 of them and a small error adds up. Then, for an open one as Blender adds it, the middle of its rows
+# from its own top.
+CLOSED=(23.35,3.7)
 MODIFIERS={
-    'BOOLEAN':(8.1,{'operation':2.2,'object':4.65}),
-    'MIRROR':(11.4,{'use_axis':2.2,'mirror_object':5.9}),
-    'BEVEL':(13.35,{'width':4.55,'segments':5.8}),
-    'ARRAY':(15.65,{'count':3.45,'use_relative_offset':5.,'use_constant_offset':10.,'constant_offset_displace':10.}),
-    'SOLIDIFY':(18.5,{'thickness':3.45}),
+    'BOOLEAN':((142.1,21.),{'operation':2.2,'object':4.65}),
+    'MIRROR':((202.4,26.2),{'use_axis':2.2,'mirror_object':5.9}),
+    'BEVEL':((233.5,34.8),{'width':4.55,'segments':5.8}),
+    'ARRAY':((274.4,40.2),{'count':3.45,'use_relative_offset':5.,'use_constant_offset':10.,'constant_offset_x':11.55,'constant_offset_y':12.6,'constant_offset_z':13.6}),
+    'SOLIDIFY':((321.1,50.5),{'thickness':3.45}),
 }
 ROW=1.1
+OFFSET=3.8                         # what an Array's "Constant Offset" adds once its small arrow is open (Blender adds it folded)
+ARROW=(1.7,.42)                    # middle of that arrow from the left, half the room around it (the tick box is next to it)
+HEAD=(.98,.42)                     # the same for the arrow of the modifier itself
+LETTERS=((.47,.09),(.65,.09),(.83,.09))    # the X, Y, Z buttons in a row: middle, half width, as shares of the editor's width
 
 
 def unit(ui_scale,pixel_size=1.):
@@ -37,10 +43,20 @@ def tab(tabs,name='MODIFIER'):
     return FIRST+PITCH*i+GAP*gaps-PITCH/2,PITCH
 
 
-def setting(stack,index,name):
-    """(top, height) of the row `name` of modifier `index`; stack: [(type, open), ...].
+def is_open(pixels):
+    """Whether the small arrow points down (open), from rows of brightness around it; None when there is no arrow."""
+    back=pixels[0][0];on=[(x,y) for y,row in enumerate(pixels) for x,v in enumerate(row) if abs(v-back)>.12]
+    if not on:return None
+    wide,high=(max(c)-min(c) for c in zip(*on))
+    return None if wide==high else wide>high
+
+
+def setting(stack,index,name,opened=(),ui=(1.0416667,1.)):
+    """(top, height) of the row `name` of modifier `index`; stack: [(type, open), ...];
+    opened: the Arrays in it with their Constant Offset open; ui: interface size and pixel size. For a folded one, its head.
     None where it is not known."""
-    if not 0<=index<len(stack) or not stack[index][1] or any(t not in MODIFIERS for t,_ in stack[:index+1]):return None
-    middle=MODIFIERS[stack[index][0]][1].get(name)
+    if not 0<=index<len(stack) or any(t not in MODIFIERS for t,_ in stack[:index+1]):return None
+    middle=MODIFIERS[stack[index][0]][1].get(name) if stack[index][1] else .68
     if middle is None:return None
-    return STACK+sum(MODIFIERS[t][0] if is_open else CLOSED for t,is_open in stack[:index])+middle-ROW/2,ROW
+    high=lambda size:(size[0]*ui[0]+size[1]*ui[1])/unit(*ui)
+    return STACK+sum(high(MODIFIERS[t][0])+OFFSET*(i in opened) if shown else high(CLOSED) for i,(t,shown) in enumerate(stack[:index]))+middle-ROW/2,ROW
