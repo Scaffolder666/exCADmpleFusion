@@ -7,7 +7,8 @@ from pathlib import Path
 from collections import defaultdict
 dat,svg,out=map(Path,sys.argv[1:4])
 TOOL={'Scale':'transform.resize','Rotate':'transform.rotate','Move':'transform.translate','Fatten':'transform.shrink_fatten','Inset':'mesh.inset',
- 'Extrude':'mesh.extrude_region_move','Bevel':'mesh.bevel','Loop Cut':'mesh.loopcut_slide','Spin':'mesh.spin'}
+ 'Extrude':'mesh.extrude_region_move','Bevel':'mesh.bevel','Loop Cut':'mesh.loopcut_slide','Spin':'mesh.spin',
+ 'Add Cube':'mesh.primitive_cube_add_gizmo','Add Cylinder':'mesh.primitive_cylinder_add_gizmo'}
 MENU={'Cube':'mesh_cube','Cylinder':'mesh_cylinder','Cone':'mesh_cone','Circle':'mesh_circle','Sphere':'mesh_uvsphere','Torus':'mesh_torus','Plane':'mesh_plane','Grid':'mesh_grid',
  'Curve':'curve_bezcurve','Boolean*':'mod_boolean','Array*':'mod_array','Mirror*':'mod_mirror','Bevel*':'mod_bevel','Solidify*':'mod_solidify','Subsurf*':'mod_subsurf',
  'Modifier*':'modifier','Duplicate':'duplicate','Delete':'trash','Edit Mode':'editmode_hlt','Object Mode':'object_datamode','view':'hide_off'}

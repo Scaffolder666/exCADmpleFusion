@@ -31,6 +31,9 @@ Rules
 - Keep part names exactly as written.
 - The first time a Blender word appears in the chapter, say what it is in a few words
   (e.g. "the 3D cursor, the small red-and-white circle"; "a modifier, a setting that changes the shape and can be undone").
+- Some drafts say where a part is made: drawn right where it goes, drawn on a face and pushed in next, or drawn on the floor
+  beside the model and moved in next. Keep that place in "do" and "how", and let "why" say what it helps with there
+  (e.g. "On the floor nothing hides it while you draw.").
 - Speak plainly and directly, like a good teacher next to them. No hedging, no warnings, no "try to", no "carefully".
 - Base every reason on what the drafts, names, sizes and order show: what the step makes possible next, or what it fits.
   Never invent a purpose that they do not show; if none is clear, say what the step makes possible next.

@@ -1,0 +1,77 @@
+/* The steps a learner will get, for the editing screen (user decision 2026-12-26). The service rewrites the recording
+   once the parts are grouped: a part is drawn on the face where it sits, drawn in front and pushed in, or made beside
+   the model and moved in (author_lesson, draft). Here the recorded operations and shapes follow that lesson. */
+(function(root,factory){
+  const api=factory();
+  if(typeof module==='object'&&module.exports)module.exports=api;
+  else root.Placed=api;
+})(typeof globalThis!=='undefined'?globalThis:this,function(){
+  const nameOf=o=>o?.args?.object||o?.source_name||'';
+  const opOf=o=>o?.args?.recorded?.op||'';
+  const BUILD=/^(mesh\.primitive_|transform\.(translate|resize|rotate)$|object\.transform_apply$)/;
+  const near=(a,b,tol)=>a.every((x,i)=>Math.abs(x-b[i])<=tol);
+  function box(v){const lo=[1/0,1/0,1/0],hi=[-1/0,-1/0,-1/0];
+    for(let i=0;i<v.length;i++){lo[i%3]=Math.min(lo[i%3],v[i]);hi[i%3]=Math.max(hi[i%3],v[i])}
+    return {mid:lo.map((x,i)=>(x+hi[i])/2),size:lo.map((x,i)=>hi[i]-x)}}
+  const shift=(v,d)=>v.map((x,i)=>x+d[i%3]);
+  function turn(v,axis,angle,c){const a='XYZ'.indexOf(axis),u=(a+1)%3,w=(a+2)%3,cs=Math.cos(angle),sn=Math.sin(angle),out=v.slice();
+    for(let k=0;k<v.length;k+=3){const x=v[k+u]-c[u],y=v[k+w]-c[w];out[k+u]=c[u]+cs*x-sn*y;out[k+w]=c[w]+sn*x+cs*y}
+    return out}
+
+  // a cylinder with few sides (a nut) is narrower than its radius says
+  const fits=(got,want,tol,kind)=>kind==='cube'?near(got,want,tol):Math.abs(got[2]-want[2])<=tol&&Math.max(got[0],got[1])<=want[0]+tol&&Math.min(got[0],got[1])>=want[0]*.45;
+
+  // The part's shape after each of its first steps, found backwards from where it ends up; null when they do not fit.
+  function shapes(end,draw,moves){
+    const p=draw.args.params,size=draw.args.kind==='cube'?[p.x,p.y,p.z]:[2*p.radius,2*p.radius,p.depth],tol=.02*Math.max(...size),flat=near(draw.args.rotation,[0,0,0],1e-6);
+    for(const sign of [1,-1]){
+      const out=[end];
+      for(let i=moves.length-1;i>=0;i--){const a=moves[i].args;let v=out[0];
+        if(a.transform==='translate')v=shift(v,a.value.map(x=>-x));
+        else if(a.transform==='rotate')for(const r of (a.moves||[a]).slice().reverse())v=turn(v,r.orient_axis,-sign*r.value,box(v).mid);
+        else return null;
+        out.unshift(v)}
+      const b=box(out[0]);
+      if(near(b.mid,draw.args.location,tol)&&(!flat||fits(b.size,size,tol,draw.args.kind)))return out}
+    return null}
+
+  function words(st,place,kind,name){
+    if(st.operator==='object.primitive_draw')return {title:'Draw the '+name,how:'Pick the Add '+kind+' tool. '+({
+      push:'Draw the '+name+' on the marked face. It is pushed in next.',
+      beside:'Draw the '+name+' on the floor beside the model, where nothing hides it. It is moved in next.'}[place]||'Draw the '+name+' on the marked face, right where it goes.')};
+    if(st.args.transform==='rotate')return {title:'Turn the '+name,how:'Rotate the '+name+' until it fits the coloured shape.'};
+    return place==='push'?{title:'Push the '+name+' in',how:'Push the '+name+' straight in, onto the coloured shape.'}
+      :{title:'Move the '+name+' in',how:'Move the '+name+' onto the coloured shape.'}}
+
+  // The model with the lesson's steps in the lesson's order; null when a part does not fit (the recording is shown then).
+  function apply(m,lesson){
+    const raw=m.blender_lesson.steps,frames={...m.frames},text={...m.content.steps},own=new Map(),at=new Map(),mods=new Map(),out=[],units=[],gone=new Set();
+    m.operations.forEach(o=>{const n=nameOf(o);if(!own.has(n))own.set(n,[]);own.get(n).push(o)});
+    lesson.steps.forEach((s,i)=>{if(s.rec!=null&&!at.has(String(s.rec)))at.set(String(s.rec),i);
+      if(s.args?.name&&/^object\.modifier/.test(s.operator))mods.set(s.part+'|'+s.args.name,i)});
+    for(const [name,ops] of own){
+      const now=lesson.steps.filter(s=>s.part===name),was=raw.filter(s=>s.part===name);let rest=ops,made=[];
+      if(now[0]?.operator==='object.primitive_draw'){
+        const n=was.findIndex(s=>!/^object\.(primitive_add|transform|transform_apply)$/.test(s.operator)),stop=n<0?1/0:+was[n].rec;
+        let k=0;while(k<ops.length&&BUILD.test(opOf(ops[k]))&&ops[k].args.recorded.mode!=='EDIT'&&ops[k].args.recorded.seq<stop)k++;
+        const first=new Set(was.slice(0,n<0?undefined:n).map(s=>s.id)),moves=now.slice(1).filter(s=>s.operator==='object.transform'&&first.has(s.id.replace(/:move$/,'')));
+        const end=k&&m.frames[ops[k-1].id],found=end?.v?.length&&shapes(end.v,now[0],moves);
+        if(!found)return null;
+        const kind=now[0].args.kind==='cube'?'Cube':'Cylinder',place=now[0].args.place;
+        made=[now[0],...moves].map((s,i)=>{const id=ops[0].id+'~'+i,draw=!i,op=draw?'object.primitive_draw':'transform.'+s.args.transform;
+          frames[id]={...end,v:found[i],s:[]};
+          text[id]={...words(s,place,kind,name),tool:draw?'Add '+kind:s.args.transform==='rotate'?'Rotate (R)':'Move (G)'};
+          return {...ops[0],id,operator:text[id].tool,args:{object:name,recorded:{op,props:draw?{kind:kind.toLowerCase()}:s.args.transform==='rotate'?{orient_axis:s.args.orient_axis,value:s.args.value}:{},
+            mode:'OBJECT',seq:s.rec,place},settings:{},changed:[]}}});
+        units.push({id:'make-'+ops[0].id,title:'Make the '+name,step_ids:made.map(o=>o.id)});ops.slice(0,k).forEach(o=>gone.add(o.id));
+        rest=ops.slice(k)}
+      let last=-1;
+      for(const o of [...made,...rest]){
+        const key=o.args?.recorded?.seq,i=key!=null?at.get(String(key)):mods.get(name+'|'+o.args?.modifier);
+        last=Math.max(last,i??last);out.push({o,i:last,k:out.length})}}
+    for(const u of m.content.follow_units||[]){const left=u.step_ids.filter(id=>!gone.has(id));if(left.length)units.push({...u,step_ids:left})}
+    out.sort((a,b)=>a.i-b.i||a.k-b.k);
+    return {...m,id:m.id+'~placed',operations:out.map(x=>x.o),frames,content:{...m.content,steps:text,follow_units:units},blender_lesson:lesson,placed:true,_marked:false}}
+
+  return {apply,shapes}
+});

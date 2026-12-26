@@ -617,7 +617,7 @@ body.pane-resizing,body.pane-resizing *{cursor:col-resize!important;user-select:
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script src="assets/emphasis.js"></script><script src="assets/voice.js"></script><script src="assets/blender_icons.js"></script>
-<script src="assets/grouping.js"></script>
+<script src="assets/grouping.js"></script><script src="assets/placed.js"></script>
 <script src="assets/teaching_suggestions.js"></script>
 <script>
 const NAMES={R_21822:'Rocker bearing',R_116762:'L-bracket with 8 holes',S_45007:'Plate with fillet and holes',S_119123:'Turned body with steps',R_37040:'Base plate (podstawa)',
@@ -700,7 +700,8 @@ function applyAssemblies(m,asm){const runs=[];
   // a run waits for the parts it uses: a Boolean's cutter finished (Block's Boolean waits for Bores), a mirror
   // centre made; a part's runs keep their order
   const ready=r=>r.uses.every(([k,u])=>k==='Object'?done[u]===total[u]:done[u]>0)&&!queue.some(q=>q.obj===r.obj&&q.i<r.i);
-  while(queue.length){const k=queue.findIndex(ready);
+  if(m.placed)out.push(...runs);   // the lesson's own order (Placed)
+  else while(queue.length){const k=queue.findIndex(ready);
     const r=queue.splice(k<0?0:k,1)[0];out.push(r);done[r.obj]=(done[r.obj]||0)+1}
   const ops=out.flatMap(r=>r.ops),chapters=[];let g=-1;
   out.forEach(r=>{const gg=Math.max(g,group[r.obj]??asm.assemblies.length-1);
@@ -815,7 +816,7 @@ function stepDir(o,d){const r=o?.args?.recorded,op=r?.op||'',ax=r?.props?.constr
   return d}
 let camStep=-1;
 function followPart(){const turned=recorded()&&T[cur]?.clips.some(c=>c.kind==='view'&&time>=c.start),at=cur+(turned?'v':'');if(!M?.provenance?.history_limit||!CT||at===camStep)return;camStep=at;const o=M.operations[cur],box=stepBox(cur);if(!box)return;camPart=objName(o);
-  const m=bounds(M),r=Math.min(m.r,Math.max(box.r*1.15,m.r*(/_add$/.test(o.args?.recorded?.op||'')?.32:.12))),d0=C.position.clone().sub(CT.target).normalize(),d=stepDir(o,d0);
+  const m=bounds(M),r=Math.min(m.r,Math.max(box.r*1.15,m.r*(/(_add|_draw)$/.test(o.args?.recorded?.op||'')?.32:.12))),d0=C.position.clone().sub(CT.target).normalize(),d=stepDir(o,d0);
   const half=THREE.MathUtils.degToRad(C.fov/2),fit=Math.min(half,Math.atan(Math.tan(half)*C.aspect)),dist=r/Math.sin(fit)*1.1;
   const now=C.position.distanceTo(CT.target),mine=turned&&emphasisOf(cur).view;
   if(mine?.d){const c=box.c.clone().addScaledVector(new THREE.Vector3(...mine.o),box.r);camGoal={t:c,pos:c.clone().addScaledVector(new THREE.Vector3(...mine.d),mine.k*box.r),k:0,arc:[C.position.clone().sub(CT.target),CT.target.clone()]};return}
@@ -1007,6 +1008,7 @@ const KEYS={'transform.translate':['G'],'transform.resize':['S'],'transform.rota
 /* What each tool does, in one plain line: written once, used for every model (no AI). A tool missing here shows
    no line; the step still has its own reason. */
 const TOOL_WHY={
+ 'object.primitive_draw':'draws a simple shape right where you drag, on the face under the mouse',
  'mesh.primitive_':'starts a part from a simple shape you can size exactly','curve.primitive_':'starts a curve that a tube or path can follow',
  'transform.translate':'moves it; typing the distance puts it exactly in place','transform.resize':'changes its size; typing the factor makes it exact',
  'transform.rotate':'turns it around one axis by an exact angle','object.transform_apply':'makes the current size the new normal, so later tools measure real sizes',
@@ -1041,6 +1043,7 @@ function firstUse(i){const k=toolKey(M.operations[i]);return !!k&&!M.operations.
 // The command as keys and a typed value, or a menu path.
 function cmdOf(i){const o=M.operations[i],r=o.args?.recorded,op=r?.op||'',p=r?.props||{};let keys=KEYS[op]?[...KEYS[op]]:[],menu=MENU[op]||'',val='';
   if(/^transform\.(translate|resize)$/.test(op)){keys.push(...axisKeys(p.constraint_axis));val=vecText(p.value,p.constraint_axis)}
+  else if(op==='object.primitive_draw')menu='Toolbar ▸ '+o.operator;
   else if(op==='transform.rotate'){keys.push(p.orient_axis||axisKeys(p.constraint_axis)[0]||'');val=Math.round((p.value||0)*180/Math.PI)+'°'}
   else if(op==='transform.shrink_fatten')val=num(p.value||0);
   else if(op==='mesh.inset')val=p.thickness!=null?num(p.thickness):'';
@@ -1059,6 +1062,7 @@ function cmdOf(i){const o=M.operations[i],r=o.args?.recorded,op=r?.op||'',p=r?.p
   return {keys,menu,val,rows:rows?.length>1?rows:null,tab:tab?(r.mode==='EDIT'?'Tab into Edit Mode':'Tab back to Object Mode'):''}}
 // What the step works on: vertex, edge, face, or the whole object.
 function elemOf(o){const r=o.args?.recorded;if(!r)return {k:'object',say:'the whole '+(objName(o)||'object')};
+  if(r.op==='object.primitive_draw')return {k:'object',say:r.place==='beside'?'a new part appears on the floor beside the model':'a new part appears on the face you drag on',mode:'Object Mode'};
   if(/^mesh\.primitive_/.test(r.op))return {k:'object',say:'a new part appears at the 3D cursor (the red-and-white circle)',mode:'Object Mode'};
   if(r.mode!=='EDIT')return {k:'object',say:'the whole '+(objName(o)||'object'),mode:'Object Mode'};const b=r.before||{},n=(x,w)=>x+' '+w+(x>1?'s':'');
   if(b.all)return {k:'all',say:'all of it (A)',mode:'Edit Mode'};
@@ -1184,6 +1188,7 @@ function pyVal(v){if(Array.isArray(v))return '('+v.map(pyVal).join(', ')+')';if(
 function pyCall(c){return 'bpy.ops.'+c.op+'('+Object.entries(c.props||{}).filter(([k])=>!LOG_SKIP.test(k)).map(([k,v])=>k+'='+pyVal(v)).join(', ')+')'}
 function logLine(o){const r=o.args?.recorded,obj=o.args?.object||'';
   if(r?.op==='start')return {cmd:'Starting mesh',sub:obj};
+  if(r?.op==='object.primitive_draw')return {cmd:o.operator,sub:[obj,'Object Mode'].join(' · ')};
   if(r?.op)return {cmd:(r.macros?.length?r.macros.map(pyCall).join('\n'):r.moves?.length?r.moves.map(p=>pyCall({op:r.op,props:p})).join('\n'):pyCall(r)),   // S X, S Y, S Z merged into one step: each command still listed
     sub:[obj,r.mode==='EDIT'?'Edit Mode':r.mode==='OBJECT'?'Object Mode':r.mode].filter(Boolean).join(' · ')};
   const mod=o.args?.modifier;return {cmd:'bpy.ops.object.modifier_add(type='+pyVal(String(o.operator||'').replace(/^Blender /,'').toUpperCase())+')',sub:[obj,mod&&'modifier '+mod].filter(Boolean).join(' · ')}}
@@ -1793,20 +1798,34 @@ function renderTabsOnly(){const secs=sections();$('tabs').querySelectorAll('butt
 function renderAll(){buildTimeline();renderVideo();secSel=Math.max(0,Math.min(secSel,sections().length-1));renderHier();renderNotes();shown=null;seek(time)}
 // A recorded multi-part .blend is regrouped into subassemblies by AI once, then cached; rules stay if it fails.
 let asmCache={};try{asmCache=JSON.parse(localStorage.getItem('cadpipe-asm-v1')||'{}')||{}}catch(e){}
-async function groupParts(k){const m=DATA.models[k];if(!m.provenance?.history_limit||m.content.assemblies||new Set(m.operations.map(objName).filter(Boolean)).size<2)return;
-  await groupNow(k,m)}
+async function groupParts(k){const m=DATA.models[k];if(!m.provenance?.history_limit||m.content.assemblies||m.placed)return;
+  if(new Set(m.operations.map(objName).filter(Boolean)).size>1)return groupNow(k,m);
+  const p=await placeParts(m,null);if(p!==m)showGrouped(k,m,p)}
+// Once the parts are grouped, the service turns the recording into the steps a learner gets (Placed), so what the
+// author edits here is what Blender shows (user decision 2026-12-26). No AI. The recording stays if it fails.
+async function placeParts(m,a){if(!m.blender_lesson?.places||!REPLAY_URL)return m;
+  aiStatus('Putting every part near its place…');
+  try{const r=await fetch(REPLAY_URL.replace(/\/$/,'')+'/lesson',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({lesson:m.blender_lesson,outline:a&&{model:a.model,assemblies:a.assemblies},draft:true})}),L=r.ok?await r.json():null,p=L?.placed?Placed.apply(m,L):null;
+    aiStatus(p?'':'The recorded steps are shown. Export still puts every part near its place.');return p||m}
+  catch(e){aiStatus('The recorded steps are shown. Export still puts every part near its place.');return m}}
+function showGrouped(k,was,now){if(DATA.models[k]!==was||was.edited)return;
+  DATA.models[k]=now;if(M===was){M=now;time=0;cur=0;secSel=0;camPart=null;markChanges();renderAll();playStep(0);startIntro(0)}}
 // Until the AI's chapters arrive, and if they never do, plain ones by rule: never the raw order of the recording,
 // which starts a "chapter" at every change of part (164 for H-Quad; user report 2026-12-25).
-function groupByRule(k,m){const g=applyAssemblies(m,Grouping.byRule(partsSummary(m),Emphasis.partTitle));g.id=m.id+'~rule';g.byRule=true;DATA.models[k]=g;return g}
+function groupByRule(k,m){const a=Grouping.byRule(partsSummary(m),Emphasis.partTitle),g=applyAssemblies(m,a);g.assemblies=a.assemblies;g.id=m.id+'~rule';g.byRule=true;DATA.models[k]=g;return g}
 async function groupNow(k,m){
+  const simple=async()=>{const p=await placeParts(m,plain);if(p!==m){const g=applyAssemblies(p,plain);g.byRule=true;showGrouped(k,plain,g)}
+    aiStatus('The AI could not group the parts. Simple chapters are shown.')};
   const cacheKey=m.id+"|dependencies-v1";let a=asmCache[cacheKey]||asmCache[m.id];
-  const plain=a?null:groupByRule(k,m);if(plain)aiStatus('Grouping the parts into chapters…');
+  const plain=a?DATA.models[k]={...applyAssemblies(m,a),byRule:true}:groupByRule(k,m);   // shown until the final steps arrive; no AI wording for it
+  if(!a)aiStatus('Grouping the parts into chapters…');
   if(!a)try{const r=await fetch('/api/assemble',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:m.title,parts:partsSummary(m)})});
-    if(!r.ok){aiStatus('The AI could not group the parts. Simple chapters are shown.');return}a=await r.json();if(!a.assemblies?.length){aiStatus('The AI could not group the parts. Simple chapters are shown.');return}asmCache[cacheKey]=a;try{localStorage.setItem('cadpipe-asm-v1',JSON.stringify(asmCache))}catch(e){}}catch(e){aiStatus('The AI could not group the parts. Simple chapters are shown.');return}
-  if(DATA.models[k]!==(plain||m))return;if(plain)aiStatus('');
+    if(!r.ok){return simple()}a=await r.json();if(!a.assemblies?.length){return simple()}asmCache[cacheKey]=a;try{localStorage.setItem('cadpipe-asm-v1',JSON.stringify(asmCache))}catch(e){}}catch(e){return simple()}
+  if(DATA.models[k]!==plain)return;aiStatus('');
   // chapters the author already changed are kept
-  if(plain?.edited)return;
-  DATA.models[k]=applyAssemblies(m,a);if(M===(plain||m)){M=DATA.models[k];time=0;cur=0;secSel=0;camPart=null;renderAll();playStep(0);startIntro(0)}}
+  if(plain.edited)return;
+  const g=applyAssemblies(await placeParts(m,a),a);showGrouped(k,plain,g)}
 function pick(k){endIntro();M=DATA.models[k];markChanges();groupParts(k);M=DATA.models[k];$('cols').classList.toggle('rec',recorded());
   $('stage').classList.toggle('source-model',!!M.native);const noMesh=!!M.native&&!M.provenance.geometry_available;$('stage').classList.toggle('no-mesh',noMesh);$('noMeshMessage').hidden=!noMesh;img=!noMesh;time=0;cur=0;secSel=0;playing=false;setPlay();fit();renderAll();$('cap').textContent=text(M.operations[0]).how||'';if(recorded()){playStep(0);startIntro(0)}}
 

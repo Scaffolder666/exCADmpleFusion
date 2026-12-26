@@ -1,0 +1,37 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {apply}=require('../assets/placed.js');
+const box=(c,h)=>[-1,1].flatMap(x=>[-1,1].flatMap(y=>[-1,1].flatMap(z=>[c[0]+x*h[0],c[1]+y*h[1],c[2]+z*h[2]])));
+const op=(id,object,name,seq)=>({id,operator:name,source_name:object,args:{object,recorded:{op:name,props:{},mode:'OBJECT',seq}}});
+const step=(id,part,operator,rec,args={})=>({id,part,operator,rec,args});
+// a plate, and a pin that is pushed into it; the plate's Bevel comes last
+const model=()=>({id:'m',title:'M',operations:[op('a','Plate','mesh.primitive_cube_add',0),op('b','Plate','transform.resize',1),
+    {id:'c',operator:'Blender Bevel',source_name:'Plate',args:{object:'Plate',modifier:'Bevel'}},op('d','Pin','mesh.primitive_cube_add',3),op('e','Pin','transform.resize',4),op('f','Pin','transform.translate',5)],
+  frames:Object.fromEntries([['a',[0,0,0],[1,1,1]],['b',[0,0,0],[9,9,1]],['c',[0,0,0],[9,9,1]],['d',[0,0,0],[1,1,1]],['e',[0,0,0],[1,1,4]],['f',[3,0,2],[1,1,4]]].map(([k,c,h])=>[k,{v:box(c,h),t:[0,1,2],s:[]}])),
+  content:{steps:{},follow_units:[{id:'u1',title:'Size it',step_ids:['a','b']},{id:'u2',title:'Round it',step_ids:['c']}]},blender_lesson:{places:{},steps:[step('p1:add','Plate','object.primitive_add',0),step('p1:2','Plate','object.transform',1),step('p1:3','Plate','object.modifier_add',2,{name:'Bevel'}),
+    step('p2:add','Pin','object.primitive_add',3),step('p2:2','Pin','object.transform',4),step('p2:3','Pin','object.transform',5)]}});
+const draw=(id,part,rec,size,location,place)=>step(id,part,'object.primitive_draw',rec,{kind:'cube',params:{x:size[0],y:size[1],z:size[2]},location,rotation:[0,0,0],place});
+const lesson=()=>({placed:true,steps:[draw('p1:add','Plate',0,[18,18,2],[0,0,0],'face'),draw('p2:add','Pin',3,[2,2,8],[3,0,5],'push'),
+  step('p2:3','Pin','object.transform',5,{transform:'translate',value:[0,0,-3]}),step('p1:3','Plate','object.modifier_add',2,{name:'Bevel'})]});
+
+test('the site shows the lesson: its steps, its order, the same shapes at the end',()=>{
+  const m=model(),r=apply(m,lesson());
+  assert.deepEqual(r.operations.map(o=>[o.source_name,o.operator]),[['Plate','Add Cube'],['Pin','Add Cube'],['Pin','Move (G)'],['Plate','Blender Bevel']]);
+  const v=r.operations.map(o=>r.frames[o.id].v);
+  assert.deepEqual(v[1],box([3,0,5],[1,1,4]));   // drawn in front
+  assert.deepEqual(v[2],m.frames.f.v);           // and pushed to where it was modeled
+  assert.equal(r.content.steps[r.operations[2].id].title,'Push the Pin in');
+  assert.deepEqual(r.content.follow_units.map(u=>[u.title,u.step_ids.length]),[['Make the Plate',1],['Make the Pin',2],['Round it',1]]);
+  assert.equal(m.operations.length,6);           // the recording itself is untouched
+});
+test('a lesson that does not fit the recorded shapes is not shown',()=>{
+  const L=lesson();L.steps[1].args.location=[40,0,5];
+  assert.equal(apply(model(),L),null);
+});
+test('a part turned beside the model lies there as it was drawn',()=>{
+  const m=model();m.frames.f.v=box([3,0,2],[4,1,1]);const L=lesson();
+  L.steps.splice(1,2,draw('p2:add','Pin',3,[2,2,8],[30,0,4],'beside'),step('p2:2','Pin','object.transform',4,{transform:'rotate',orient_axis:'Y',value:Math.PI/2}),
+    step('p2:3','Pin','object.transform',5,{transform:'translate',value:[-27,0,-2]}));
+  const r=apply(m,L),v=r.frames[r.operations[1].id].v,at=j=>v.filter((_,i)=>i%3===j);
+  assert.ok(Math.abs(Math.max(...at(2))-8)<1e-9&&Math.abs(Math.min(...at(2)))<1e-9&&Math.abs(Math.max(...at(0))-31)<1e-9);
+});

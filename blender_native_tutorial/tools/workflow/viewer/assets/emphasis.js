@@ -35,7 +35,8 @@
   const MODIFIERS={Boolean:'Use one shape to cut or join another.',Array:'Copy it in a row.',Mirror:'Copy it to the other side.',
     Bevel:'Trim the sharp edges.',Solidify:'Give it some thickness.',Subsurf:'Make it rounder.'};
   // What a tool is for, said once in its own clip.
-  const EXPLAIN={Scale:'Scale makes a part bigger or smaller. Pull away to grow it.',Rotate:'Rotate turns a part. Use it when the part faces the wrong way.',
+  const EXPLAIN={'Add Cube':'Add Cube draws a box where you drag. Drag the base, then move up for the height.',
+    'Add Cylinder':'Add Cylinder draws a round part where you drag. Drag the base, then move up for the height.',Scale:'Scale makes a part bigger or smaller. Pull away to grow it.',Rotate:'Rotate turns a part. Use it when the part faces the wrong way.',
     Move:'Move slides a part to where it belongs.',Inset:'Inset draws a smaller outline inside a face. You can then pull just that part.',
     Extrude:'Extrude pulls a face out and builds new walls behind it.',Bevel:'Bevel cuts off a sharp edge, so it is smooth to touch.',
     Boolean:'Boolean lets one shape cut a hole in another.',Array:'Array makes copies in a row. Change one and they all change.',
@@ -51,6 +52,7 @@
     if(o?.args?.modifier){const name=String(o.operator||'').replace(/^Blender /,'').replace(/ \(.*\)$/,'');
       return {name,key:'',modifier:true,say:MODIFIERS[name]||'Change the shape. You can undo this later.'}}
     const op=opOf(o),add=/^mesh\.primitive_(?:uv_|ico_)?([a-z]+)_add/.exec(op);
+    if(op==='object.primitive_draw')return {name:o.operator,key:'',say:{push:'Draw it on this face. You push it in next.',beside:'Draw it on the floor beside the model. You move it in next.'}[o.args.recorded.place]||'Draw it right where it goes.'};
     if(add)return {name:capital(add[1]),key:'Shift A',say:'Add a '+add[1]+' to start from.'};
     const t=TOOLS.find(([re])=>re.test(op));
     if(t)return {name:t[1],key:t[2],say:t[3]};
