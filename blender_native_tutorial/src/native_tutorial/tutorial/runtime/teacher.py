@@ -147,10 +147,11 @@ class Teacher:
         self.teacher_mode='OBJECT';self.select_mode='VERT';self.prev_select_mode='VERT'
         self.mode_switch_key=None;self.select_switch_key=None
         self.learner_input_at=None;self.focus_area=None;self.focus_last=None
-        self.view_goal=None;self.settled=None
-    def note_learner_input(self):
+        self.view_goal=None;self.settled=None;self.cut_short=False
+    def note_learner_input(self,click=False):
         self.learner_input_at=time.monotonic()
-        if self.focus_to is not None:self.focus_to=None
+        if self.focus_to is not None:
+            self.focus_to=None;self.cut_short=click       # stopped half way by their work, not by turning the view themselves
     def target(self,window_id,area_id):
         for win in bpy.context.window_manager.windows:
             if win.as_pointer()!=window_id:continue

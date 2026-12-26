@@ -363,6 +363,13 @@ class SpotlightTests(unittest.TestCase):
         self.assertNotIn('elif hole',self.fn['_draw_spotlight'])
         self.assertIn('if _dim_on():_dim_except',self.fn['_draw_spotlight'])
         self.assertIn('spot=_dim_on()',self.fn['_draw_real_ui'])
+    def test_the_view_follows_the_direction_asked_for_now(self):
+        env={};exec(self.fn['_asked_keys'],env);keys=env['_asked_keys']
+        item=lambda k,done:{'key':k,'done':done}
+        turn={'needs':['obj_translate','obj_translate:2'],'checklist':[item('obj_translate',True),item('obj_translate:2',False)]}
+        self.assertEqual(keys(turn),('obj_translate:2',))
+        self.assertEqual(keys({'needs':['use'],'checklist':[]}),('use',))
+        for name in ('_part_move','_request_tool_view'):self.assertIn('_asked_keys(turn)',self.fn[name])
     def test_spotlight_is_draw_only(self):
         for name in ('_draw_spotlight','_model_hole','_dim_except','_focus_ui','_draw_real_ui','_learner_operating','_dim_on'):
             for bad in ('bpy.ops','select_set(','mode_set','.active=','undo_push'):

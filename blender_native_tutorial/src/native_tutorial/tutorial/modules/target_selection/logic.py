@@ -27,14 +27,14 @@ def selection_target(step):
     mid = lambda ids: tuple(sum(vs[i][k] for i in ids) / len(ids) for k in range(3))
     if kind == 'edges':
         chosen = [list(e) for e in f.get('selected_edges') or []]
-        total = len({tuple(sorted(e)) for poly in f['faces'] for e in zip(poly, poly[1:] + poly[:1])})
+        every = sorted({tuple(sorted(e)) for poly in f['faces'] for e in zip(poly, poly[1:] + poly[:1])})
         lines = [(tuple(vs[a]), tuple(vs[b])) for a, b in chosen]
         items = [[(tuple(vs[a]), tuple(vs[b]))] for a, b in chosen]
         polys = [[] for _ in chosen]
     else:
         ids = f.get('selected_faces') or []
         chosen = [f['faces'][i] for i in ids]
-        total = len(f['faces'])
+        every = f['faces']
         count = {}
         for poly in chosen:
             for a, b in zip(poly, poly[1:] + poly[:1]):
@@ -43,9 +43,9 @@ def selection_target(step):
         lines = [(tuple(vs[a]), tuple(vs[b])) for (a, b), n in count.items() if n == 1]
         items = [[(tuple(vs[a]), tuple(vs[b])) for a, b in zip(poly, poly[1:] + poly[:1])] for poly in chosen]
         polys = [[tuple(vs[i]) for i in poly] for poly in chosen]
-    if not chosen or len(chosen) >= total:
+    if not chosen or len(chosen) >= len(every):
         return None         # nothing or everything selected: no guide needed
-    return {'kind': kind, 'mids': [mid(c) for c in chosen], 'lines': lines, 'items': items, 'polys': polys,
+    return {'kind': kind, 'mids': [mid(c) for c in chosen], 'every': [mid(c) for c in every], 'lines': lines, 'items': items, 'polys': polys,
             'bounds': [[min(v[k] for v in vs) for k in range(3)], [max(v[k] for v in vs) for k in range(3)]]}
 
 def fit(points, lo, hi, tlo, thi):
@@ -64,6 +64,15 @@ def fit(points, lo, hi, tlo, thi):
     tspan = max(target_spans) or 1.
     return [tuple((p[i] - learner_c[i]) * scales[i] + target_c[i] for i in range(3))
             for p in points], tspan
+
+def snap(every, count, learner_mids, reach):
+    """A part turned or placed by eye is a little off, and so is the face clicked on it: each picked item counts as the
+    lesson's item it lies nearest to. Only when both have as many items, within reach, and no two share the same one."""
+    if count != len(every):
+        return learner_mids
+    away = lambda a, b: sum((x - y) ** 2 for x, y in zip(a, b))
+    near = [min(range(len(every)), key=lambda i: away(every[i], m)) for m in learner_mids]
+    return [tuple(every[i]) if near.count(i) == 1 and away(every[i], m) <= reach * reach else m for i, m in zip(near, learner_mids)]
 
 def selection_matches(target_mids, learner_mids, tol):
     """Per target item: has the learner selected it? (one at a time, 2026-12-08)"""

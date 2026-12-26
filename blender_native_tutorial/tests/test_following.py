@@ -91,6 +91,29 @@ class FollowingTests(unittest.TestCase):
         self.assertFalse(following.unfinished(following.not_there('obj_resize', 'Drag the red handle', True)))
         self.assertFalse(following.unfinished(None))
 
+    def test_a_face_on_a_disc_turned_by_eye_is_still_that_face(self):
+        import math
+        spec = importlib.util.spec_from_file_location('selection_logic', Path(__file__).parents[1] / 'src/native_tutorial/tutorial/modules/target_selection/logic.py')
+        logic = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(logic)
+        n = 32
+        ring = [[(19 * math.cos(2 * math.pi * i / n), y, 19 * math.sin(2 * math.pi * i / n)) for i in range(n)] for y in (0., 4.8)]
+        vs = ring[0] + ring[1]
+        faces = [list(range(n)), list(range(n, 2 * n))] + [[i, (i + 1) % n, n + (i + 1) % n, n + i] for i in range(n)]
+        t = logic.selection_target({'frames': [{'vertices': vs, 'faces': faces, 'selected_faces': [0]}, {'vertices': vs, 'faces': faces}], 'operator': 'mesh.inset'})
+        a = math.radians(5)
+        tilted = [(x, y * math.cos(a) - z * math.sin(a), y * math.sin(a) + z * math.cos(a)) for x, y, z in vs]
+        lo, hi = ([f(v[k] for v in tilted) for k in range(3)] for f in (min, max))
+
+        def seen(picked):
+            mids = [tuple(sum(tilted[i][k] for i in faces[p]) / len(faces[p]) for k in range(3)) for p in picked]
+            mapped, span = logic.fit(mids, lo, hi, *t['bounds'])
+            self.assertEqual(logic.selection_progress(t['mids'], mapped, .02 * span)[0], 0)      # what went wrong at step 600
+            return logic.selection_progress(t['mids'], logic.snap(t['every'], len(faces), mapped, .12 * span), .02 * span)
+        self.assertEqual(seen([0]), (1, 1, 0))
+        self.assertEqual(seen([1]), (0, 1, 1))      # the back is still the wrong face
+        self.assertEqual(seen([5]), (0, 1, 1))
+
     def test_nothing_points_while_the_learner_works(self):
         work = following.working
         self.assertFalse(work(10., 9., 11.))            # just asked: one place to look

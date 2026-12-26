@@ -2304,7 +2304,7 @@ Protected features checked: learner autonomy (F-invariant) unchanged; the checks
 
 Regression tests run / outcomes: `pytest tests` 152 passed; `pytest puree_ui` 314 passed, 9 skipped.
 
-Desktop checks performed / remaining: in Blender 5.3 under xvfb with real mouse events, each section starting from parts built by the script. Every step that had stopped the run (23, 100, 107, 117, 199, 203, 205, 208, 344, 360, 379, 512, 524, 532, 547) passes after the change. The run through all 672 steps is still going on. Not checked: Mac, a person.
+Desktop checks performed / remaining: in Blender 5.3 under xvfb with real mouse events, each section starting from parts built by the script. Every step that had stopped the run (23, 100, 107, 117, 199, 203, 205, 208, 344, 360, 379, 512, 524, 532, 547) passes after the change. The run through all 672 steps ended on 2026-12-26 (see the report below). Not checked: Mac, a person.
 
 Known limitations or unintended effects: a hidden part has to be found in the list by the learner: the list gets a yellow frame, not a hand on the name. Checked at step 360 with the wrong part selected; the script then chose the part itself, without scrolling the list.
 
@@ -2325,3 +2325,18 @@ Files changed: `runtime/following.py` (`working`), `runtime/blender_adapter.py` 
 Regression tests run / outcomes: `pytest tests` 154 passed; `pytest puree_ui` 314 passed, 9 skipped.
 
 Desktop checks performed / remaining: real mouse under xvfb, steps 116–119, 199 and 360 pass with it; at step 199 a short pull followed by a pause was timed; pictures taken before and during a drag. Not checked: whether 6 seconds feels right to a person; Mac; the areas outside the 3D view are not darkened.
+
+## Change report: End of the first run through all 672 steps (2026-12-26)
+
+Request (user): the Radial engine lesson usable to the end; "拉到差不多就算对了".
+
+Feature IDs changed: F12, F14 (behavior repaired, no new requirement). Version 1.19.4.
+
+Found by the run and repaired:
+- Step 600: a disc turned by eye a few degrees off; the right face was clicked and not accepted. The face clicked now counts as the lesson's face it lies nearest to (`target_selection/logic.py`, `snap`). The old version stops with a turn of 5.5 % too far, the new one goes on.
+- Step 136: a part moved in three directions; the view was always chosen for the first one, so the arrow of the third left the picture. The view follows the direction asked for now, and comes back when the arrow or the goal is hidden (`_asked_keys`, `_move_hidden`).
+- A view change cut short by a click is finished when the learner pauses, unless they turned the view themselves (found by reading the code; not seen to matter in a run).
+
+Regression tests run / outcomes: `pytest tests` 155 passed; `pytest puree_ui` 315 passed, 9 skipped.
+
+Desktop checks performed / remaining: real mouse under xvfb. Every step was played at least once, in pieces and by several versions, not in one go by this version. Steps 154 and 630 (a pull of about 10 pixels) stopped only because the script always pulled the same few pixels; it now pulls farther each time, and they pass. Step 144 stopped once and passed when replayed; the cause is not known. A second run with 1.19.4 is to follow. Not checked: a person, a Mac, a real voice.
