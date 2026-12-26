@@ -1,4 +1,4 @@
-"""Adaptive turn size in Practice mode (user-approved 2026-12-06)."""
+"""Practice turns: always one step, one card (user decision 2026-12-26)."""
 import ast
 import runpy
 import types
@@ -7,7 +7,6 @@ from pathlib import Path
 
 ROOT=Path(__file__).resolve().parent.parent/'src'/'native_tutorial'
 A=runpy.run_path(str(ROOT/'adapt.py'))
-nxt=A['next_level']
 PASS={'result':'pass','replays':0,'seconds':20.,'wrong_seconds':0.}
 
 
@@ -16,55 +15,21 @@ class AdaptRuleTests(unittest.TestCase):
         # Learners do not know Blender (2026-12-08): start with one UI action per turn.
         self.assertEqual(A['START_LEVEL'],'ACTION')
         self.assertEqual(A['LEVELS'],('ACTION','PAIR','STEP','FEATURE','CHAPTER'))
-    def test_fine_levels_need_longer_clean_streaks(self):
-        lv,st='ACTION',0
-        for _ in range(3):lv,st=nxt(lv,st,PASS)
-        self.assertEqual(lv,'ACTION')
-        self.assertEqual(nxt(lv,st,PASS),('PAIR',0))
-        self.assertEqual(nxt('PAIR',2,PASS),('STEP',0))
-    def test_new_kind_of_action_is_its_own_turn(self):
-        # User decision 2026-12-19: the first Edit Mode or Loop Cut is always held.
-        k=A['step_kinds']
-        self.assertEqual(k({'operator':'object.transform','args':{'transform':'resize'},'mode':'OBJECT'}),{'transform.resize'})
-        self.assertEqual(k({'operator':'transform.resize','mode':'EDIT_MESH'}),{'transform.resize','mode:EDIT_MESH'})
-        self.assertEqual(k({'operator':'object.modifier_add','args':{'type':'MIRROR'},'mode':'OBJECT'}),{'object.modifier_add:MIRROR'})
-        steps=[{'operator':'object.transform','args':{'transform':'resize'},'mode':'OBJECT'}]*3+[{'operator':'mesh.loopcut_slide','mode':'EDIT_MESH'},
-               {'operator':'object.transform','args':{'transform':'resize'},'mode':'OBJECT'},{'operator':'mesh.loopcut_slide','mode':'EDIT_MESH','given':True}]
-        new=A['new_kind_steps'](steps,0,5,{'transform.resize'},lambda s:s.get('given'))
-        self.assertEqual(new,[3])
-        sp=A['split_at_new']
-        self.assertEqual([sp(0,5,new,i) for i in (0,2,3,4,5)],[(0,2),(0,2),(3,3),(4,5),(4,5)])
-        self.assertEqual(sp(0,5,[],2),(0,5))
-        self.assertEqual(A['new_kind_steps'](steps,0,5,{'transform.resize','mesh.loopcut_slide','mode:EDIT_MESH'}),[])
-    def test_player_uses_step_level_for_holds_and_turns(self):
+    def test_turns_never_grow(self):
+        # User decision 2026-12-26: always one step, one card, however well it goes.
         src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
-        self.assertIn("first,last=adapt.split_at_new(first,last,_new_steps(first,last),index)",src)
-        self.assertIn("level=_level_at(pos['index'])",src)
-        self.assertIn("known.update(adapt.step_kinds(st))",src)
-    def test_asking_for_more_goes_one_level_finer(self):
-        self.assertEqual(A['finer']('CHAPTER'),'FEATURE');self.assertEqual(A['finer']('STEP'),'PAIR')
-        self.assertEqual(A['finer']('PAIR'),'ACTION');self.assertEqual(A['finer']('ACTION'),'ACTION')
-    def test_action_holds_merge_as_learner_grows(self):
+        for gone in ('next_level','finer','demoted','split_at_new','STREAK_TO_GROW'):
+            self.assertNotIn(gone,A);self.assertNotIn(gone,src)
+        self.assertNotIn("pr['level']",src)
+    def test_action_holds(self):
         h=A['holds_at']
         self.assertEqual([h('ACTION',p) for p in ('mode','tool','selectmode','select')],[('mode',),('tool',),('selectmode',),('select',)])
         self.assertEqual((h('PAIR','mode'),h('PAIR','tool'),h('PAIR','select')),((),('mode','tool'),('selectmode','select')))
         self.assertEqual(h('STEP','tool'),())
         self.assertEqual([A['turn_level'](l) for l in A['LEVELS']],['STEP','STEP','STEP','FEATURE','CHAPTER'])
-    def test_two_clean_turns_promote_one_level(self):
-        lv,st=nxt('FEATURE',0,PASS);self.assertEqual((lv,st),('FEATURE',1))
-        self.assertEqual(nxt(lv,st,PASS),('CHAPTER',0))
-        self.assertEqual(nxt('CHAPTER',1,PASS),('CHAPTER',2))       # already the largest
-    def test_any_struggle_demotes_at_once(self):
-        for bad in ({'result':'skip'},dict(PASS,replays=2),dict(PASS,seconds=61.),dict(PASS,wrong_seconds=21.)):
-            self.assertEqual(nxt('FEATURE',1,bad),('STEP',0),bad)
-            self.assertEqual(nxt('CHAPTER',0,bad),('FEATURE',0),bad)   # one level per turn
-        self.assertEqual(nxt('STEP',0,{'result':'skip'}),('PAIR',0))
-        self.assertEqual(nxt('ACTION',0,{'result':'skip'}),('ACTION',0))
-    def test_one_replay_is_neither(self):
-        self.assertEqual(nxt('FEATURE',1,dict(PASS,replays=1)),('FEATURE',0))
-    def test_thresholds_are_the_approved_draft(self):
-        self.assertEqual((A['CLEAN_STREAK'],A['MAX_REPLAYS'],A['SLOW_SECONDS'],A['WRONG_SHAPE_SECONDS']),(2,1,60.,20.))
-        self.assertEqual(nxt('FEATURE',0,dict(PASS,seconds=60.)),('FEATURE',1))
+    def test_what_counts_as_a_struggle(self):
+        for bad in ({'result':'skip'},dict(PASS,replays=2),dict(PASS,seconds=61.),dict(PASS,wrong_seconds=21.)):self.assertTrue(A['struggled'](bad),bad)
+        for fine in (PASS,dict(PASS,replays=1),dict(PASS,seconds=60.)):self.assertFalse(A['struggled'](fine),fine)
     def test_missing_is_not_a_wrong_shape(self):
         self.assertNotIn('missing',A['WRONG_SHAPES'])
 
@@ -74,10 +39,8 @@ class PlayerWiringTests(unittest.TestCase):
     def setUp(self):
         src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
         self.fns={n.name:ast.unparse(n) for n in ast.parse(src).body if isinstance(n,ast.FunctionDef)}
-    def test_turn_size_comes_from_adapt_not_a_setting(self):
-        self.assertIn('_level_at(index)',self.fns['_maybe_start_turn'])     # the learner's level, per step (2026-12-19)
-        self.assertIn('_practice_level()',self.fns['_level_at'])
-        self.assertIn("adapt.next_level",self.fns['_end_turn'])
+    def test_turn_size_is_always_the_same(self):
+        self.assertIn('return adapt.START_LEVEL',self.fns['_practice_level'])
     def test_turn_ends_record_outcomes(self):
         self.assertIn("_end_turn('pass'",self.fns['_turn_tick'])
         self.assertIn("_end_turn('pass' if turn['ok_at'] else 'skip'",self.fns['_turn_action'])   # Next after a match is a pass
@@ -207,9 +170,8 @@ class ActionHoldSourceTests(unittest.TestCase):
         self.assertIn("else:S['turn_passed']=turn['last']",body)
     def test_operation_turn_is_one_step_at_fine_levels(self):
         self.assertIn('adapt.turn_level(level)',self.fn['_maybe_start_turn'])
-    def test_tell_me_more_makes_steps_smaller(self):
-        self.assertIn('adapt.finer(',self.fn['_turn_action'])
-        self.assertIn('adapt.finer(',self.fn['_toggle_tip'])
+    def test_seeing_it_again_brings_every_guide_back(self):
+        self.assertIn("S['callouts_hidden']=False",self.fn['_turn_action'])
         self.assertIn("S['held_points']=set()",self.fn['_time_set'])
     def test_loop_cut_turn_looks_for_the_new_loop(self):
         self.assertIn('logic.has_cut(',self.fn['_check_turn'])

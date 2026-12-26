@@ -28,7 +28,8 @@ formal optimality guarantee and we do not.
    - coaching: the learner performs each turn; the player checks the result;
    - scaffolding: goal-shape outline, move/scale/rotate arrows with values, the
      group → part → step card hierarchy;
-   - fading: hints shrink as the learner gets better.
+   - fading: not automatic. Turns used to grow and hints to shrink as the
+     learner got better; removed 2026-12-26 for one step, one card, always.
    Plus our own: provenance-first (in 3D the procedure is the lesson; the final
    shape does not fix it) and learner autonomy (playback never edits the
    learner's model, selection, mode, tool or Undo).

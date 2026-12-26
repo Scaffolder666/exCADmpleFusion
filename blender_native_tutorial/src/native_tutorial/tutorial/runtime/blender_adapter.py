@@ -256,7 +256,7 @@ def _tick():
                     _redraw();return .035
                 if _play_clips(pos,time.monotonic()):
                     _redraw();return .035
-                if (not _free() and _level_at(pos['index']) in adapt.FINE_LEVELS and pos['stage']!='WHY'
+                if (not _free() and _practice_level() in adapt.FINE_LEVELS and pos['stage']!='WHY'
                         and _learner_ahead(pos['index'],time.monotonic())):
                     _redraw();return .035
                 if _maybe_action_hold(pos,time.monotonic()):
@@ -389,7 +389,7 @@ def _stage_beat(pos,scripted,first_use):
 
 
 def _holds_active(index=None):
-    return not _free() and _level_at(index) in adapt.FINE_LEVELS
+    return not _free() and _practice_level() in adapt.FINE_LEVELS
 
 
 def _tool_card_more(step,index):
@@ -431,7 +431,7 @@ def _request_teacher_focus(pos,decision,beat):
         model=frame['vertices']
     target=camera.focus_target(model,camera.selection_points(frame),kind,tuple(TEACHER.offset))
     # The first time the place faces away the learner turns the view (the 'look' action); after that the teacher does.
-    own=kind=='detail' and not _free() and _level_at(pos['index']) in adapt.FINE_LEVELS and not _practice().get('looked')
+    own=kind=='detail' and not _free() and _practice_level() in adapt.FINE_LEVELS and not _practice().get('looked')
     if target:TEACHER.request_focus(key,target[0],target[1],None if own else camera.selection_normal(frame),found[1])
 
 
@@ -1607,7 +1607,7 @@ def _cue(index,label,progress):
     """What the teacher's hand is doing right now, from the action's full label."""
     now=time.monotonic();cue=S.get('cue')
     if not cue or cue[0]!=(index,label):cue=S['cue']=((index,label),now)
-    held=not _free() and _level_at(index) in adapt.FINE_LEVELS     # a hold follows: there is time for every part
+    held=not _free() and _practice_level() in adapt.FINE_LEVELS     # a hold follows: there is time for every part
     return op_actions.cue_now(label,now-cue[1],0. if held else progress)
 
 
@@ -2101,8 +2101,6 @@ def _toggle_tip():
     cue=S.get('card_more_cue')
     if not S.get('card_more'):
         S['card_more']=True;S['tip_hold']=cue
-        if not _free():
-            pr=_practice();pr['level']=adapt.finer(pr['level']);pr['streak']=0   # asked "How": smaller steps (2026-12-08)
         TEACHER.stop_voice()
         S['playing']=True;S['last_tick']=time.monotonic()
     else:
@@ -2145,20 +2143,12 @@ def _maybe_start_turn(index,now):
     """Called after the clock advanced from step `index`: stop at the end of
     the demonstrated turn unless the learner already finished or skipped it."""
     if _free():return     # Watch mode: the teacher never holds for a turn
-    level=_level_at(index)
+    level=_practice_level()
     first,last=engine.turn_bounds(S['lesson'],index,adapt.turn_level(level))
-    if level not in adapt.FINE_LEVELS:   # a new kind of action is a turn of its own (2026-12-19)
-        first,last=adapt.split_at_new(first,last,_new_steps(first,last),index)
     end=engine.turn_end(S['lesson'],last)
     if index!=last or S['elapsed']<end-1e-6 or S.get('turn_passed')==last:return
     if all(engine.is_given(st) for st in S['lesson']['steps'][first:last+1]):
         return      # a given part (2026-12-17): shown, nothing for the learner to build
-    done=_practice()['done']
-    if done is not None and first<=done<last:first=done+1   # grown mid-decision: only what is new
-    if done is not None and done+1<first and S['lesson'].get('project') and level not in adapt.FINE_LEVELS:
-        # Shrunk mid-decision in a project (2026-12-16): the steps shown since
-        # the learner's last turn may add a whole part, so they join this turn.
-        first=done+1
     S['elapsed']=end-1e-4
     S['turn']={'first':first,'last':last,'since':now,'ok_at':None,'next_check':now+TURN_CHECK_INTERVAL,'state':'waiting','level':level}
     # Keep authored design context for the completed modeling turn, where it
@@ -2217,7 +2207,7 @@ def _op_points(pos):
 def _stop_at_op_point(old,new):
     """Never step over an operation action's hold point in one tick (a short
     step at high speed would skip the teacher showing it)."""
-    if _free() or _level_at(old['index']) not in adapt.FINE_LEVELS:return new
+    if _free() or _practice_level() not in adapt.FINE_LEVELS:return new
     subs=_subs(old['step'])
     if not subs:return new
     held=S.get('held_points') or set();d=float(old['step'].get('duration',10));n=len(subs)
@@ -2705,10 +2695,9 @@ def _learner_ahead(index,now):
     if not all(_sub_done(index,sub['key']) for sub in _subs(S['lesson']['steps'][index]) if sub['check']['type']!='match'):return False
     if S.get('turn') and S['turn'].get('action'):S['turn']=None
     TEACHER.gesture_frozen=None
-    pr=_practice();old=pr['level']
-    pr['level'],pr['streak']=adapt.next_level(old,pr['streak'],{'result':'pass','replays':0,'seconds':0.,'wrong_seconds':0.})
+    pr=_practice()
     pr['done']=index;pr['stats']=None;pr.pop('action_skips',None);S['turn_passed']=index
-    _log_turn({'result':'ahead','first':index,'last':index,'level':old,'next_level':pr['level']})
+    _log_turn({'result':'ahead','first':index,'last':index,'level':adapt.START_LEVEL})
     lesson=S['lesson']
     why=engine.step_start(lesson,index)+float(lesson['steps'][index].get('duration',10))*engine.STAGES[-1][1]
     if S['elapsed']<why:S['elapsed']=why
@@ -2871,7 +2860,7 @@ def _maybe_action_hold(pos,now,late=False):
     Tab and the select mode are held mid-gesture; the tool and the selection
     only after the stage's explanation has been spoken and shown in full."""
     if _free() or S.get('overview_active') or S.get('turn'):return False
-    level=_level_at(pos['index'])
+    level=_practice_level()
     if level not in adapt.FINE_LEVELS:return False
     held=S.setdefault('held_points',set())
     groups=op_actions.pair_groups(_subs(pos['step']))
@@ -3163,33 +3152,17 @@ def _action_tick(turn,now):
         turn['ok_at']=now;turn['state']='match';turn['fix']=None
 
 
-# --- Adaptive turn size (user-approved 2026-12-06) ---------------------------
-# Practice turns grow and shrink silently with the learner's results (adapt.py).
+# --- Turns: always one step, one card (user decision 2026-12-26, adapt.py) -----
 # Only playback state is touched; nothing in the learner's scene.
 
 def _practice():
     if not S.get('practice'):
-        S['practice']={'level':adapt.START_LEVEL,'streak':0,'done':None,'stats':None}
+        S['practice']={'done':None,'stats':None}
     return S['practice']
 
 
 def _practice_level():
-    return _practice()['level']
-
-
-def _new_steps(first,last):
-    """Steps in first..last asking for a kind of action the learner has not done by hand yet."""
-    st=S['lesson']['steps'];first=max(0,first);last=min(last,len(st)-1)
-    if last<first:return []
-    return adapt.new_kind_steps(st,first,last,_practice().setdefault('known',set()),engine.is_given)
-
-
-def _level_at(index):
-    """The turn size at step `index`: the learner's level, but one UI action at
-    a time for a step with a new kind of action (user decision 2026-12-19)."""
-    level=_practice_level()
-    if level in adapt.FINE_LEVELS or index is None or _free() or not S.get('lesson'):return level
-    return adapt.START_LEVEL if _new_steps(index,index) else level
+    return adapt.START_LEVEL
 
 
 def _concise():
@@ -3200,7 +3173,7 @@ def _concise():
 
 
 def _end_turn(result,now):
-    """Close the current turn ('pass' or 'skip') and adapt the next turn's size."""
+    """Close the current turn ('pass' or 'skip')."""
     turn=S['turn'];S['turn']=None;S['replay_detail']=False
     if turn.get('ask'):return _start_turn(now)        # their file is not open: from the start
     if turn.get('action'):
@@ -3210,8 +3183,7 @@ def _end_turn(result,now):
     if turn['first']==START:return
     pr=_practice()
     if turn.get('action'):
-        # Turn size changes per STEP, not per UI action (2026-12-08): a skipped
-        # action counts against the step's operation turn.
+        # A skipped action counts against the step's operation turn.
         if result=='skip':pr['action_skips']=pr.get('action_skips',0)+1
         pr['stats']=None
         _log_turn({'result':result,'first':turn['first'],'last':turn['last'],'level':turn.get('level'),
@@ -3222,14 +3194,9 @@ def _end_turn(result,now):
     if pr.pop('action_skips',0) and result=='pass':result='partial'   # skipped some of its UI actions
     outcome={'result':result,'replays':stats.get('replays',0),'seconds':round(stats['seconds'],1),
              'wrong_seconds':round(stats.get('wrong_seconds',0.),1)}
-    old=pr['level']
-    pr['level'],pr['streak']=adapt.next_level(old,pr['streak'],outcome)
     pr['done']=turn['last'];pr['stats']=None
-    if result in ('pass','partial'):   # done by hand: no longer a new kind of action
-        known=pr.setdefault('known',set())
-        for st in S['lesson']['steps'][turn['first']:turn['last']+1]:known.update(adapt.step_kinds(st))
-    if adapt.demoted(old,pr['level']):S['callouts_hidden']=False   # guides come back when it gets hard
-    _log_turn(dict(outcome,first=turn['first'],last=turn['last'],level=turn.get('level',old),next_level=pr['level']))
+    if adapt.struggled(outcome):S['callouts_hidden']=False   # guides come back when it gets hard
+    _log_turn(dict(outcome,first=turn['first'],last=turn['last'],level=turn.get('level')))
 
 
 def _log_turn(record):
@@ -3418,8 +3385,7 @@ def _turn_action(action):
         if turn['first']==START:return
         pr=_practice();stats=pr['stats']
         if stats:stats['replays']+=1;stats['seconds']+=max(0.,time.monotonic()-turn['since'])
-        old=pr['level'];pr['level']=adapt.finer(old);pr['streak']=0    # asking to see it again: smaller steps (2026-12-08)
-        if adapt.demoted(old,pr['level']):S['callouts_hidden']=False
+        S['callouts_hidden']=False        # asking to see it again: the guides come back
         refs={i:r for i,r in (S.get('op_ref') or {}).items() if r and turn['first']<=i<=turn['last']}
         _time_set(engine.step_start(S['lesson'],turn['first']))
         S['replay_ref']=refs
@@ -5996,7 +5962,7 @@ def load_lesson(path):
     S['spec']=loaded['path']
     S['loaded_tutorial']=loaded
     S['intro_done']=None;S['chapter_intro']=None
-    S['practice']=None      # adaptive turn size restarts with each lesson
+    S['practice']=None
     S['autoplay']=False;S['status']='';S['error']=None
     _redraw()
 
