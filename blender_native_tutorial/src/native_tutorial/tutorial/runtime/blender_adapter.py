@@ -31,7 +31,7 @@ from pathlib import Path
 from bpy.app.handlers import persistent
 from bpy.props import FloatProperty
 from gpu_extras.batch import batch_for_shader
-from bpy_extras.view3d_utils import location_3d_to_region_2d
+from bpy_extras.view3d_utils import location_3d_to_region_2d,region_2d_to_origin_3d,region_2d_to_vector_3d
 from mathutils import Matrix, Vector
 from .. import engine
 from ... import turn_check, op_actions, tutorial
@@ -431,21 +431,26 @@ def _request_tool_view(turn):
         found=turning.motion(step['frames'][0]['vertices'],step['frames'][-1]['vertices']);ring=found and tuple(float(x) for x in found[0])
     move=_part_move(turn,step) if op=='object.transform' and ring is None else None
     if move:along=move[0]
+    if op=='object.transform':       # a handle that points at the eye has no way to go on the screen
+        size=next((x for x in _subs(step) if x['key'] in turn.get('needs',()) and x['key'].startswith('obj_resize') and x.get('hand') and not x.get('pull')),None)
+        a=size and step['args'];i_='XYZ'.find(op_actions.hand_axis(a if not a.get('moves') else _move_of(a,size))) if size else -1
+        if i_>=0:along=tuple(float(j==i_) for j in range(3))
     if along is None and ring is None and not (op=='mesh.inset' and 'use' in turn.get('needs',())):return
     found=TEACHER.target(S['window_id'],S['area_id'])
     if not found or TEACHER.focus_to is not None or not camera.may_refocus(time.monotonic(),TEACHER.learner_input_at):return
     target=camera.work_target(S['lesson']['steps'],i,_model_sphere(S['lesson'])[1])
     if not target:return
     S['tool_view']=(i,tuple(turn.get('needs',())));view=found[1].spaces.active.region_3d;rotation=view.view_rotation.copy()
-    at=_learner_selection_world() or view.view_location      # seen from where the camera is: beside the middle, that is another angle
+    win,_,_=_learner_window();part=win.view_layer.objects.active if win and op=='object.transform' else None
+    at=part.matrix_world.translation if part else _learner_selection_world() or view.view_location      # seen from where the camera is: beside the middle, that is another angle
     seen=view.view_location+rotation@Vector((0,0,view.view_distance))-at
     eye=camera.pulling_eye(along,seen) if along else camera.turning_eye(ring,seen) if ring else None
     if eye:rotation=teacher.looking_from(eye) or rotation
     if op=='mesh.extrude_region_move' and _pull_px(step,rotation)<camera.PULL_PX:target=camera.pulled_part(step) or target      # a few pixels long: come close to the face itself
     if move:
-        zoom=camera.pull_zoom(_pull_px(step,rotation,move[:2]),None,move[2][1],view.view_distance)
-        if zoom<1:target=move[2]
-    zoom=zoom if move else 1. if op=='transform.resize' or ring else camera.pull_zoom(_pull_px(step,rotation),_handle_px() if op=='mesh.inset' else None,target[1],view.view_distance)
+        zoom=camera.move_zoom(_pull_px(step,rotation,move),move[2],*TEACHER.looking_at(found[1]))
+        if zoom!=1:target=move[2]
+    zoom=zoom if move else 1. if op in ('transform.resize','object.transform') else camera.pull_zoom(_pull_px(step,rotation),_handle_px() if op=='mesh.inset' else None,target[1],view.view_distance)
     if eye or zoom!=1:TEACHER.go_to((Vector(target[0])+TEACHER.offset,view.view_distance*zoom,rotation),found[1])
 
 
@@ -1122,7 +1127,8 @@ def _part_drag(ctx,project,step,sub,lt,still=False):
     grab=c+d*long*.95
     if sub['key'].startswith('obj_resize'):
         size=lambda b:max(1e-9,b['hi'][i]-b['lo'][i])
-        return grab.lerp(c+d*long*max(.3,min(2.6,1+left[1] if left else size(place)/size(start))),lt),grab,AXIS_RGBA[i]
+        by=1+left[1] if left else size(place)/size(start);by=max(by,1.25) if by>1.02 else min(by,.8) if by<.98 else by      # a pull that can be seen; close is right
+        return grab.lerp(c+d*long*max(.3,min(2.6,by)),lt),grab,AXIS_RGBA[i]
     if not mine:return grab,grab,AXIS_RGBA[i]                # the part moves under the hand
     way=left[1] if left else _place_centre(place)[i]-_place_centre(start)[i];goal=screen(c3+e*way);off=(goal-c) if goal is not None else d*40*k
     if off.length<40*k:off=d*(40*k if way>=0 else -40*k)
@@ -1320,7 +1326,8 @@ def _draw_teacher_gesture():
                     pos,_=_toward(rest,edge[0],lt);drag_from=edge[0]-edge[2]*70*_k()
                     label=label+' · this way'
                 else:
-                    pos,_=_toward(rest,q,lt);drag_from=pos
+                    free=_part_spot(pick) if (S.get('turn') or {}).get('phase')=='you' else None      # where no other part is in front of it
+                    pos,_=_toward(rest,free[1] if free and free[1] is not None else q,lt);drag_from=pos
                     pick_hole=_screen_box(project,_place_corners(pick))
             elif sub['key'] in MODIFIER_KEYS:
                 # The real button in the Properties editor; the hand crosses into it (_draw_properties).
@@ -1536,7 +1543,7 @@ def _properties_place(sub):
     if region is None:return None
     k=_dpi();found=across=None;whole=(3*k,3*k,region.width-6*k,region.height-6*k)
     if kind=='NAVIGATION_BAR':found=properties_guide.tab(tabs)
-    elif sub['key']=='mod_add':found=properties_guide.ADD
+    elif sub['key']=='mod_add' or _missing_modifier(sub):found=properties_guide.ADD
     else:
         whole=(3*k,3*k,region.width-6*k,max(1.,region.height-properties_guide.STACK*unit))
         win,_,_=_learner_window();obj=win.view_layer.objects.active
@@ -1556,11 +1563,24 @@ def _properties_place(sub):
     return area,region,whole             # not known
 
 
+def _missing_modifier(sub):
+    """'Add Modifier  ▸  Generate  ▸  Boolean' when a setting is asked for and the learner's part has no such modifier: they
+    skipped the step that adds it. Else ''. Read-only."""
+    win,_,_=_learner_window();obj=win.view_layer.objects.active if win else None
+    if sub['key']!='mod_set' or obj is None or _next_setting(obj.modifiers,sub['check']):return ''
+    steps=S['lesson']['steps'];turn=S.get('turn') or {};now=steps[turn['first']] if turn.get('first',START)!=START else {}
+    kind=next((s['args'].get('type') for s in reversed(steps[:turn.get('first',0)]) if s['operator']=='object.modifier_add'
+               and s.get('object')==now.get('object') and s['args'].get('name')==(now.get('args') or {}).get('name')),None)
+    if kind not in op_actions.MODIFIER_INFO:return ''
+    name,group=op_actions.MODIFIER_INFO[kind][:2];return f'Add Modifier  ▸  {group}  ▸  {name}'
+
+
 def _properties_text(sub,place):
     """The one click to make now in the Properties editor."""
     if place[1].type=='NAVIGATION_BAR':return 'Open the wrench tab'
     if len(place)>3:return f'Scroll {place[3]} with the mouse wheel'
     if sub['key']=='mod_add':return '  ▸  '.join(sub['label'].split('  ▸  ')[2:])
+    if _missing_modifier(sub):return _missing_modifier(sub)
     ask=_setting_ask(sub) if sub['key']=='mod_set' else None
     return ask['text'] if ask else sub['label'].split('  ▸  ',1)[-1]
 
@@ -2720,6 +2740,32 @@ SHOW_SECONDS=2.0      # the teacher's part of a hold lasts at least this long (a
 FOLLOWED={'object.transform','object.modifier_add','object.modifier_set','object.modifier_apply'}      # steps about one part that is there already
 
 
+def _part_spot(place):
+    """(name, where on the screen) of the learner's part at `place`: a spot of it that no other part covers, so that a
+    click there takes it; (name, None) when others cover all of it, None when it is not there or not in view. Read-only."""
+    found=TEACHER.target(S['window_id'],S['area_id']);win,_,_=_learner_window()
+    if not found or not win:return None
+    region=found[2];view=found[1].spaces.active.region_3d;now=time.monotonic();seen=S.get('part_spot')
+    key=(tuple(place['lo']),tuple(place['hi']),region.width,region.height,tuple(round(x,4) for row in view.perspective_matrix for x in row))
+    if seen and seen[0]==key and now-seen[1]<1.:return seen[2]
+    off=lambda it:float(abs(it[2]-place['lo']).sum()+abs(it[3]-place['hi']).sum())
+    obj=min((it for it in _scene_parts() if _same_place(it,place)),key=off,default=(None,))[0];spot=None
+    if obj is not None and obj.type=='MESH':
+        m=obj.matrix_world;faces=obj.data.polygons;some=lambda a:[a[i] for i in range(0,len(a),max(1,len(a)//80))]
+        # the middle of a face, and between it and each corner: the edge of a part is hard to hit
+        points=[m@f.center.lerp(obj.data.vertices[v].co,.6) for f in some(faces) for v in some(f.vertices)[:8]]+[m@f.center for f in some(faces)]
+        points=[q for q in (location_3d_to_region_2d(region,view,p) for p in points) if q is not None and 0<=q.x<region.width and 0<=q.y<region.height]
+        layer=win.view_layer;free=[]
+        for q in points:
+            hit=win.scene.ray_cast(layer.depsgraph,region_2d_to_origin_3d(region,view,q),region_2d_to_vector_3d(region,view,q))
+            if hit[0] and hit[4].name==obj.name:free.append(q)
+        if free:
+            mid=sum(free,Vector((0,0)))/len(free);spot=(obj.name,min(free,key=lambda q:(q-mid).length))
+        elif points:spot=(obj.name,None)
+    S['part_spot']=(key,now,spot)
+    return spot
+
+
 def _follow_part(turn,step):
     """Is the learner working on this step's part? Read-only (following.part)."""
     key=next((it['key'] for it in turn.get('checklist') or () if not it['done']),None);spec=(_sub(step,key) or {}).get('check') or {}
@@ -2738,8 +2784,9 @@ def _follow_part(turn,step):
     win,_,_=_learner_window();layer=win.view_layer;active=layer.objects.active
     ready=active is not None and active.name in turn['mine']
     if step['operator']=='object.transform':ready=ready and {o.name for o in layer.objects if o.select_get(view_layer=layer)}<=turn['mine'] and active.select_get(view_layer=layer)
-    found=following.part(outline.plain(step.get('part')).lower() or 'part',moved,ready)
-    if found:return dict(found,place=boxes[0]) if found['key']=='part' else found
+    spot=None if ready else _part_spot(boxes[0]);listed=spot[0] if spot and spot[1] is None else ''
+    found=following.part(outline.plain(step.get('part')).lower() or 'part',moved,ready,listed)
+    if found:return dict(found,place=boxes[0]) if found['key']=='part' and not listed else found
     if step['operator']=='object.modifier_add' and key=='mod_add' and len(active.modifiers)>turn['modifiers'][active.name]:
         return following.other_modifier(active.modifiers[-1].name,op_actions.MODIFIER_INFO[step['args']['type']][0])       # not the one asked for, or it would be done
     return _other_handle(turn,step,key,now[next(iter(turn['mine']))]) if len(turn['mine'])==1 else None
@@ -2789,7 +2836,7 @@ def _part_left(turn,step,sub,item):
 def _not_there(what,sub,left):
     """Pulled by the right handle and let go, but not at the goal: go on from there. The action itself is not done, or it would be ticked."""
     if not left or _dragging():return None
-    done,rest=left;seen={'obj_rotate':math.radians(4),'obj_resize':.04,'obj_translate':.01*_model_span()}[what]
+    done,rest=left;seen={'obj_rotate':math.radians(4),'obj_resize':.01,'obj_translate':.01*_model_span()}[what]
     if abs(done)<seen:return None
     return following.not_there(what,sub['hand'],rest<0 if what=='obj_resize' else done*rest<0,sub.get('pull') or '')
 
@@ -2830,10 +2877,10 @@ def _part_move(turn,step):
 
 
 def _pull_px(step,rotation=None,move=None):
-    """How long the step's whole pull is on the learner's screen, in pixels (seen from `rotation`, else as now)."""
+    """How long the step's whole pull, or the `move` of a part, is on the learner's screen, in pixels (seen from `rotation`, else as now)."""
     found=TEACHER.target(S['window_id'],S['area_id'])
     if not found:return 0.
-    view=found[1].spaces.active.region_3d;at=_learner_selection_world() or view.view_location
+    view=found[1].spaces.active.region_3d;at=Vector(move[2][0])+TEACHER.offset if move else _learner_selection_world() or view.view_location
     a,b=(location_3d_to_region_2d(found[2],view,q) for q in (at,at+view.view_rotation@Vector((1,0,0))))
     if a is None or b is None:return 0.
     n=move[0] if move else camera.selection_normal(step['frames'][0]) if step['operator']=='mesh.extrude_region_move' else None

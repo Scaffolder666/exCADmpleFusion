@@ -26,14 +26,17 @@ def selection(picked, changed):
     return {'key': 'undo', 'title': 'Go back a little', 'text': f'{said}, so the tool made another shape. {BACK.format(what="shape")}, then select the {marked}.'}
 
 
-def part(name, moved=(), ready=False):
+def part(name, moved=(), ready=False, listed=''):
     """name: the part this step is about; moved: other parts that are no longer where they were;
-    ready: the learner has clicked this part, and only it."""
+    ready: the learner has clicked this part, and only it; listed: its name in their own list, when others cover it."""
     if moved:
         what = f'the {moved[0]}' if len(moved) == 1 else f'{len(moved)} other parts'
         return {'key': 'undo', 'title': 'Go back a little',
                 'text': f'That changed {what}, not only the {name}. {BACK.format(what="part") if len(moved) == 1 else "Press Ctrl+Z until they are back"}, then click the {name}.'}
     it, gets = ('them', 'They get') if name.endswith('s') and not name.endswith('ss') else ('it', 'It gets')
+    if listed and not ready:
+        return {'key': 'part', 'title': f'First click {listed}',
+                'text': f'The {name} {"are" if it == "them" else "is"} hidden behind another part. In the list at the top right, click the name {listed}.'}
     return None if ready else {'key': 'part', 'title': f'First click the {name}', 'text': f'This step is about the {name}, so click {it} in the picture. {gets} an orange outline.'}
 
 

@@ -150,6 +150,14 @@ SMALLEST=.017        # work smaller than this share of the view distance cannot 
 SHAPING=('object.primitive_add','object.transform','object.transform_apply')
 
 
+def move_zoom(pixels,way,at,distance):
+    """The same for a part that is moved: nearer for a short way, and farther when the part, or the place where it goes
+    (`way`, the sphere around both), is out of the picture."""
+    centre,radius=way;near=pull_zoom(pixels,None,radius,distance)
+    if near<1:return near
+    return 1. if _len(_sub(centre,at))+radius<.26*distance else max(1.01,radius/(.24*distance))
+
+
 def work_target(steps,index,model_radius):
     """(centre, radius, view distance) around what one step changes: the part as it is and as it will be.
     Adding, scaling and turning a part share one view, so the picture does not jump at each step;

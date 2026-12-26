@@ -31,6 +31,9 @@ class FollowingTests(unittest.TestCase):
     def test_part_to_click_and_part_changed_by_mistake(self):
         self.assertIsNone(following.part('base', (), True))
         self.assertEqual(following.part('base')['title'], 'First click the base')
+        hidden = following.part('crank pin', listed='Cylinder.004')
+        self.assertEqual(hidden['title'], 'First click Cylinder.004')        # nothing of it to click in the picture
+        self.assertIn('In the list at the top right, click the name Cylinder.004.', hidden['text'])
         found = following.part('mount holes', ['base'], True)
         self.assertEqual(found['key'], 'undo')
         self.assertIn('That changed the base, not only the mount holes.', found['text'])
