@@ -34,7 +34,6 @@ MESH = {'mesh.extrude_region_move': 'Pull the marked {thing} until it reaches th
         'curve.point_move': 'Move the marked point onto the coloured line.',
         'object.curve_settings': 'Make the line thick, like a wire.',
         'object.curve_add': 'Add a line. It will become the {name}.',
-        'object.duplicate': 'Copy the {name} and put the copy on the coloured shape.',
         'object.join': 'Join the selected parts into one.',
         'object.convert': 'Turn the {name} into a normal shape that can be edited.'}
 
@@ -55,14 +54,22 @@ def sentence(steps, index):
         kind = str(args.get('kind') or 'shape').replace('_', ' ').replace('uv ', '').replace('ico ', '')
         return f'Add a {kind}. It will become the {name}.'
     if operator == 'object.primitive_draw':
-        return f'Draw the {name} right on the face where it sits.'
+        return {'push': f'Draw the {name} on this face. You push it in next.',
+                'beside': f'Draw the {name} on the floor beside the model, where nothing hides it. You move it in next.'}.get(
+                    args.get('place'), f'Draw the {name} right where it goes.')
     if operator == 'object.transform':
         if args.get('transform') == 'translate':
+            before = steps[index - 1] if index else {}
+            if before.get('object') == step.get('object') and (before.get('args') or {}).get('place') == 'push':
+                return f'Push the {name} straight in, onto the coloured shape.'
             return f'Move the {name} onto the coloured shape.'
         if args.get('transform') == 'rotate':
             return f'Turn the {name} the way the curved arrow shows, until it fits the coloured shape.'
         values = [abs(float(v)) for v in args.get('value') or [1]]
         return f"{'Shrink' if max(values) <= 1 else 'Stretch'} the {name} to fill the coloured shape."
+    if operator == 'object.duplicate':
+        source = plain(next((s.get('part') for s in steps if s.get('object') == args.get('source') and s.get('part')), '')).lower()
+        return f'Copy the {source or name} and put the copy on the coloured shape.'
     if operator == 'object.transform_apply':
         what = 'size' if args.get('scale') else 'angle' if args.get('rotation') else 'place'
         return f'Save this {what} as the normal one, so the next tools work evenly. Nothing moves.'

@@ -29,6 +29,9 @@ import os
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import place_parts      # noqa: E402  (Blender does not look beside the script)
+
 FORMAT = "excadmple.native-ops.v1"
 RECORDING_TEXT = "excample_recording.json"
 KINDS = {"cube", "cylinder", "uv_sphere", "ico_sphere", "cone", "torus", "plane", "circle", "grid"}
@@ -718,6 +721,12 @@ def _before(steps):
                     before[i].append(j)
                 elif j > i:
                     before[j].append(i)
+    index = {st["id"]: i for i, st in enumerate(steps)}
+    for i, st in enumerate(steps):      # a part drawn on a face (place_parts) waits for it, and comes before it is cut away
+        if st.get("on") in index:
+            before[i].append(index[st["on"]])
+        if st.get("off") in index:
+            before[index[st["off"]]].append(i)
     return before
 
 
@@ -846,7 +855,14 @@ def assembly_order(steps, assemblies):
         for p in a["parts"]:
             rank[p], group[p] = len(rank), g
     last = len(assemblies) - 1
-    order = _topo(steps, _before(steps), lambda i: (rank.get(steps[i]["part"], len(rank)), i))
+    before = _before(steps)
+    keys = [(rank.get(st["part"], len(rank)), i) for i, st in enumerate(steps)]
+    soon = list(keys)
+    for i, st in enumerate(steps):      # what a part is drawn on is made when that part's turn comes
+        if st.get("on"):
+            for j in place_parts.after(before, i):
+                soon[j] = min(soon[j], keys[i])
+    order = _topo(steps, before, lambda i: (soon[i], i))
     out, g = [], 0
     for i in order:
         g = max(g, group.get(steps[i]["part"], last))
@@ -925,13 +941,11 @@ def author_lesson(lesson, outline=None, texts=None):
     "mod:PART:MODIFIER" for a saved modifier) to the author's {title, do, how, why} (`do`: what the step does, one sentence without keys or numbers).
     The recorded steps, their numbers and their order inside a part never change."""
     lesson = json.loads(json.dumps(lesson))
+    places = lesson.pop("places", None)         # where each part can be drawn (place_parts.measure)
+    asm = None
     if outline and outline.get("assemblies"):
         asm = normalize_assemblies(outline, list(dict.fromkeys(st["part"] for st in lesson["steps"])))
-        lesson["steps"] = steps = assembly_order(lesson["steps"], asm["assemblies"])
-        lesson["decisions"] = assembly_chapters(steps, asm["assemblies"])
-        lesson["assemblies"] = asm["assemblies"]
-        if asm.get("model"):
-            lesson["title"] = lesson.setdefault("project", {})["name"] = asm["model"]
+        lesson["steps"] = assembly_order(lesson["steps"], asm["assemblies"])
     for key, edit in (texts or {}).items():
         st = _step_for(lesson["steps"], str(key))
         if st is None or not isinstance(edit, dict):
@@ -942,6 +956,25 @@ def author_lesson(lesson, outline=None, texts=None):
                 st[f] = v[:300 if f == "title" else 500]          # the player's limit (schema.py)
                 if f == "why":      # the player refuses a reason that does not say whose it is
                     st["why_source"] = "author-written" if edit.get("why_source") == "author-written" else "ai-inferred"
+    if places:          # every part is made near its place, now that the order is known
+        chapter = {p: g for g, a in enumerate(asm["assemblies"]) for p in a["parts"]}.get if asm else None
+        lesson["steps"] = place_parts.place(lesson["steps"], places, _before, chapter)
+        ids = {st["id"] for st in lesson["steps"]}
+        for d in lesson.get("decisions") or []:
+            d["step_ids"] = [k for k in d["step_ids"] if k in ids]
+            for line in d.get("script") or []:
+                if line["step_id"] not in ids and d["step_ids"]:
+                    line["step_id"] = d["step_ids"][0]
+        lesson["decisions"] = [d for d in lesson.get("decisions") or [] if d["step_ids"]]
+    if asm:
+        lesson["steps"] = steps = assembly_order(lesson["steps"], asm["assemblies"])
+        lesson["decisions"] = assembly_chapters(steps, asm["assemblies"])
+        lesson["assemblies"] = asm["assemblies"]
+        if asm.get("model"):
+            lesson["title"] = lesson.setdefault("project", {})["name"] = asm["model"]
+    for st in lesson["steps"]:
+        st.pop("on", None)
+        st.pop("off", None)
     return lesson
 
 
@@ -1066,11 +1099,16 @@ def regroup(lesson_path, expect_path, sections_path, out_path):
 
 
 # ------------------------------------------------------------- outside Blender
-def check(compiled_path, expect_path):
-    """Parts whose compiled final shape differs from the recording (names)."""
+def check(compiled_path, expect_path, lesson_path=None):
+    """Parts whose compiled final shape differs from the recording (names). A cylinder drawn on a face may stand turned
+    about its own middle (lesson_path): a nut's corners then lie elsewhere on the same circle."""
     compiled = json.load(open(compiled_path))
     expect = json.load(open(expect_path))["expect"]
-    last = {}
+    last, turned = {}, {}
+    for st in json.load(open(lesson_path))["steps"] if lesson_path else ():
+        if st["operator"] == "object.primitive_draw" and st["args"]["kind"] == "cylinder":
+            p = st["args"]["params"]
+            turned[st["object"]] = p["radius"] * (1 - math.cos(math.pi / p["vertices"])) * 1.05
     for st in compiled["steps"]:
         for p in st.get("placements") or []:
             last[p["id"]] = p
@@ -1090,43 +1128,79 @@ def check(compiled_path, expect_path):
         span = max(h - l for l, h in zip(want["lo"], want["hi"])) or 1.0
         off = max(max(abs(a - b) for a, b in zip(got["lo"], want["lo"])),
                   max(abs(a - b) for a, b in zip(got["hi"], want["hi"])))
-        if got["count"] != want["count"] or off > TOL * max(span, 1.0):
+        if got["count"] != want["count"] or off > TOL * max(span, 1.0) + turned.get(ob_id, 0):
             bad[want["part"]] = "count %s/%s, off %.4f" % (got["count"], want["count"], off)
     return bad
 
 
-def run(blend, out_dir, blender, sections="", outline=None):
-    here = os.path.dirname(os.path.abspath(__file__))
-    src = os.path.join(here, "..", "..", "src")
+def _compile(blender, spec, output):
+    src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "src")
     cli = os.path.join(src, "native_tutorial", "tutorial", "compiler", "compiler_cli.py")
+    if os.path.exists(output):
+        os.remove(output)       # never check a stale compile
+    r = subprocess.run([blender, "-b", "--factory-startup", "--python-exit-code", "1", "--python", cli, "--",
+                        "--spec", spec, "--output", output], capture_output=True, text=True)
+    if r.returncode != 0 or not os.path.exists(output):
+        print(r.stdout[-3000:], r.stderr[-3000:])
+        raise RuntimeError("compile failed")
+
+
+def _script(blender, *args, blend=()):
+    return subprocess.run([blender, "-b", "--factory-startup", *blend, "--python", os.path.abspath(__file__), "--", *args],
+                          capture_output=True, text=True)
+
+
+def run(blend, out_dir, blender, sections="", outline=None):
+    """X.lesson.json: the recorded steps, with the places where each part can be drawn; the Studio sends it back with the
+    author's outline. X.placed.lesson.json: the lesson a learner gets (author_lesson), compiled as X.compiled.json."""
     os.makedirs(out_dir, exist_ok=True)
     stem = os.path.join(out_dir, os.path.splitext(os.path.basename(blend))[0])
+    raw, placed, done, want = (stem + e for e in (".lesson.json", ".placed.lesson.json", ".compiled.json", ".expect.json"))
     give = []
     for attempt in range(4):
-        w = subprocess.run([blender, "-b", "--factory-startup", "--disable-autoexec", blend, "--python",
-                            os.path.abspath(__file__), "--", "write", stem + ".lesson.json", stem + ".expect.json",
-                            ",".join(give), os.path.abspath(sections) if sections else ""],
-                           capture_output=True, text=True)
+        w = _script(blender, "write", raw, want, ",".join(give), os.path.abspath(sections) if sections else "",
+                    blend=("--disable-autoexec", blend))
         print("\n".join(l for l in w.stdout.splitlines() if l.startswith("[recording]")))
         if "[recording] wrote" not in w.stdout:
             print(w.stdout[-3000:], w.stderr[-3000:])
             raise SystemExit("writing the lesson failed")
-        if outline:     # the author's chapters and sections, from the Studio
-            assemble(stem + ".lesson.json", outline, stem + ".lesson.json")
-        if os.path.exists(stem + ".compiled.json"):
-            os.remove(stem + ".compiled.json")      # never check a stale compile
-        r = subprocess.run([blender, "-b", "--factory-startup", "--python-exit-code", "1", "--python", cli, "--",
-                            "--spec", stem + ".lesson.json", "--output", stem + ".compiled.json"],
-                           capture_output=True, text=True)
-        if r.returncode != 0 or not os.path.exists(stem + ".compiled.json"):
-            print(r.stdout[-3000:], r.stderr[-3000:])
-            raise SystemExit("compile failed")
-        bad = check(stem + ".compiled.json", stem + ".expect.json")
+        try:
+            _compile(blender, raw, done)
+        except RuntimeError as exc:
+            raise SystemExit(str(exc))
+        bad = check(done, want)
         print("[recording] attempt %d: differs %s" % (attempt + 1, json.dumps(bad)))
         if not bad:
-            return stem
+            break
         give += list(bad)
-    raise SystemExit("could not prove every part")
+    else:
+        raise SystemExit("could not prove every part")
+    order = json.load(open(outline)) if outline else None
+    _script(blender, "places", raw, done)
+    lesson = json.load(open(raw))
+    if not lesson.get("places"):
+        print("[recording] no places measured: the parts are made as recorded")
+    for attempt in range(4):
+        try:
+            json.dump(author_lesson(lesson, order), open(placed, "w"), indent=1)
+            _compile(blender, placed, done)
+            bad = check(done, want, placed)
+        except (RuntimeError, ValueError) as exc:
+            print("[recording] placing failed: %s" % exc)
+            bad = {"*": str(exc)}
+        print("[recording] placing %d: differs %s" % (attempt + 1, json.dumps(bad)))
+        if not bad or not lesson.get("places"):
+            break
+        parts, names = lesson["places"]["parts"], {st["object"]: st["part"] for st in lesson["steps"]}
+        for ob in [ob for ob in parts if names[ob] in bad]:
+            if parts[ob]["spots"]:
+                parts[ob]["spots"] = []         # beside the model it keeps its own axes
+            else:
+                del parts[ob]                   # made as recorded
+        if "*" in bad or attempt == 2:
+            del lesson["places"]
+        json.dump(lesson, open(raw, "w"), indent=1)
+    return stem
 
 
 def _catalog():
@@ -1147,6 +1221,10 @@ if __name__ == "__main__":
               json.load(open(argv[4])) if len(argv) > 4 and argv[4] else None)
     elif argv[0] == "assemble":        # assemble LESSON OUTLINE OUT
         assemble(argv[1], argv[2], argv[3])
+    elif argv[0] == "places":          # places LESSON COMPILED (in Blender): adds "places" to the lesson
+        lesson = json.load(open(argv[1]))
+        lesson["places"] = place_parts.measure(lesson, json.load(open(argv[2])))
+        json.dump(lesson, open(argv[1], "w"), indent=1)
     elif argv[0] == "check":
         print(json.dumps(check(argv[1], argv[2]), indent=1))
     elif argv[0] == "run":

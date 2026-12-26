@@ -62,6 +62,20 @@ def selection_normal(frame):
     return normalize(total)
 
 
+def edges_normal(frame):
+    """Which way Blender's handle stands on selected edges: the middle of the directions of their corners, or None."""
+    verts,faces=frame.get('vertices',[]),frame.get('faces',[]);total=(0.,0.,0.)
+    normals=[selection_normal({**frame,'selected_faces':[i]}) for i in range(len(faces))]
+    for i in sorted({v for e in frame.get('selected_edges',[]) for v in e}):
+        corner=(0.,0.,0.)
+        for f,n in zip(faces,normals):
+            if n is None or i not in f:continue
+            at=f.index(i);a,b=(normalize(_sub(verts[f[k%len(f)]],verts[i])) for k in (at-1,at+1))
+            if a and b:corner=_add(corner,_mul(n,math.acos(max(-1.,min(1.,_dot(a,b))))))
+        total=_add(total,normalize(corner) or (0.,0.,0.))
+    return normalize(total)
+
+
 def turning_drag(normal,eye):
     """(right, up) on screen, length 1: which way to drag the view so that a face looking along `normal`
     comes to the front. eye: the direction toward the learner's eye."""
@@ -87,11 +101,28 @@ def pulling_eye(normal,eye,steep=.87,angle=PULL_ANGLE):
     return _add(_mul(n,math.cos(angle)),_mul(normalize(side),math.sin(angle)))
 
 
-def drawing_eye(normal,eye):
+def edges_eye(frame,eye):
+    """From where to look when several edges are clicked, or None when `eye` shows them all (or nothing does): each edge
+    needs a face beside it that looks this way. The nearest such side, rather from above than from below."""
+    faces=frame.get('faces',[]);normals=[selection_normal({**frame,'selected_faces':[i]}) for i in range(len(faces))];beside=[]
+    for edge in frame.get('selected_edges',[]):
+        beside.append([n for f,n in zip(faces,normals) if n and any({a,b}==set(edge) for a,b in zip(f,list(f[1:])+[f[0]]))])
+    e=normalize(eye)
+    if not beside or not all(beside) or e is None:return None
+    clear=lambda v:min(max(_dot(n,v) for n in ns) for ns in beside)
+    if clear(e)>=.12:return None
+    ways=[(math.cos(h)*math.cos(a),math.cos(h)*math.sin(a),math.sin(h)) for h in (math.radians(d) for d in range(-40,71,10)) for a in (math.radians(15*k) for k in range(24))]
+    ways=[v for v in ways if clear(v)>=.2]
+    return max(ways,key=lambda v:_dot(v,e)+.5*min(0.,v[2])) if ways else None
+
+
+def drawing_eye(normal,eye,free=None):
     """From where to look when a shape is drawn on a face that looks along `normal`, or None when `eye` will do: the face
-    has to be seen well enough to draw on it, and not from straight above, or the height has no way to go on the screen."""
+    has to be seen well enough to draw on it, and not from straight above, or the height has no way to go on the screen. free: from there no other part
+    is in front of it; the learner's own view stays only when it is much like it."""
     n,e=normalize(normal),normalize(eye)
-    if n is None or e is None or .5<=_dot(n,e)<=.8:return None
+    if n is None or e is None or .5<=_dot(n,e)<=.8 and (free is None or _dot(e,normalize(free))>.85):return None
+    if free is not None:return normalize(free)
     side=_sub(e,_mul(n,_dot(n,e)))
     if _len(side)<.05:side=_sub((0,0,1),_mul(n,n[2])) if abs(n[2])<.9 else (0.,-1.,0.)
     return _add(_mul(n,.68),_mul(normalize(side),.73))
@@ -222,7 +253,7 @@ def work_target(steps,index,model_radius):
     found=sphere([v for s in steps[first:last+1] for f in (s['frames'][0],s['frames'][-1]) for v in f['vertices']])
     if found is None:return None
     centre,radius=found
-    if step.get('operator')=='object.primitive_draw':return centre,radius,min(1.3*model_radius,DRAWN*radius)
+    if step.get('operator')=='object.primitive_draw':return centre,radius,max(4.2*radius,min(1.3*model_radius,DRAWN*radius))
     whole=smallest(step)==SMALLEST
     return centre,radius,max(4.2*radius,min((1.3 if whole else .85)*model_radius,radius/smallest(step)))
 

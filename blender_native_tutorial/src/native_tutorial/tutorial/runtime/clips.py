@@ -7,6 +7,7 @@ A view clip also has the camera: d (direction from the part to the eye), k (dist
 and o (target), the last two in radii of the part. Pure logic; no Blender API."""
 import math
 
+DRAWS='This tool draws a shape right where you need it.'
 ORDER=('mode','view','tool')
 STUDIO_FOV=math.radians(35)      # the Studio's camera, top to bottom
 
@@ -44,6 +45,8 @@ def by_step(lesson):
         i=first.get(str(key),modifier.get(str(key)))
         if i is None or not isinstance(kinds,dict):continue
         clips=[c for c in (_clip(kind,kinds.get(kind)) for kind in ORDER) if c]
+        if lesson['steps'][i].get('operator')=='object.primitive_draw':       # the Studio's words are for the Add menu
+            clips=[dict(c,say=DRAWS) if c['kind']=='tool' and c['say'].startswith('Start with a simple') else c for c in clips]
         if clips:out[i]=clips
     return out
 

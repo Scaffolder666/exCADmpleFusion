@@ -730,7 +730,9 @@ def _object_step(objects,step):
         # Recorded lessons: Add ▸ Mesh ▸ <kind> (Shift+A) with the author's panel settings, or drawn on a face at its full size.
         if bpy.context.object is not None and bpy.context.object.mode!='OBJECT':bpy.ops.object.mode_set(mode='OBJECT')
         add=getattr(bpy.ops.mesh,'primitive_'+a['kind']+'_add')
-        if 'FINISHED' not in add(**a['params'],location=tuple(a['location']),rotation=tuple(a['rotation'])):
+        params=a['params']
+        if op=='object.primitive_draw' and a['kind']=='cube':params={'size':1.,'scale':tuple(params[k] for k in 'xyz')}
+        if 'FINISHED' not in add(**params,location=tuple(a['location']),rotation=tuple(a['rotation'])):
             raise RuntimeError('Could not add the shape')
         obj=bpy.context.active_object;objects[step['object']]=obj
         return obj,_held(obj,step)

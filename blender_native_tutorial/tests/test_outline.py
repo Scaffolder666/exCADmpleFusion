@@ -80,6 +80,11 @@ class PlainStepTests(unittest.TestCase):
         one = lesson()
         one['steps'][0]['do'] = 'Bring in a pin.'
         self.assertEqual(plain_steps.fill(one)['steps'][0]['do'], 'Bring in a pin.')
+
+    def test_a_copy_step_names_the_part_that_is_copied(self):
+        steps = [{'operator': 'object.primitive_draw', 'object': 'a', 'part': 'Bushing', 'args': {}},
+                 {'operator': 'object.duplicate', 'object': 'b', 'part': 'Bushing2', 'args': {'source': 'a'}}]
+        self.assertEqual(plain_steps.sentence(steps, 1), 'Copy the bushing and put the copy on the coloured shape.')
         stand = {'steps': [{'id': 'a', 'operator': 'mesh.inset', 'title': 'Inset'}]}
         face = {'object': 'p', 'part': 'Pin', 'mode': 'EDIT_MESH'}
         kept = plain_steps.fill({'steps': [dict(face, rec=1, operator='mesh.extrude_region_move', select={'mode': 'FACE', 'indices': [5]}),

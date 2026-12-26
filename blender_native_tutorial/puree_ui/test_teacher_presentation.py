@@ -43,6 +43,18 @@ class CameraTests(unittest.TestCase):
         self.assertIsNone(eye(n,(.7,0,.7)))                              # good as it is
         for seen in ((0,0,1),(1,0,.1),(.3,.2,-1)):                       # from straight above, edge-on, from behind
             self.assertAlmostEqual(eye(n,seen)[2],.68)
+        self.assertEqual(tuple(eye(n,(.7,0,.7),(0,-.73,.68))),(cam['normalize']((0,-.73,.68))))       # another part is in front from here
+        self.assertIsNone(eye(n,(.1,-.7,.7),(0,-.73,.68)))               # much like the free side: it stays
+    def test_edges_on_two_sides_are_seen_together(self):
+        v=[(x,y,z) for x in (-4,4) for y in (-.5,.5) for z in (0,4)]
+        box={'vertices':v,'faces':[[0,1,3,2],[2,3,7,6],[6,7,5,4],[4,5,1,0],[2,6,4,0],[7,3,1,5]],'selected_faces':[]}
+        top=dict(box,selected_edges=[[1,3],[5,7]]);low=dict(box,selected_edges=[[0,2],[4,6]])
+        self.assertIsNone(cam['edges_eye'](top,(.5,-.7,.5)))             # both ends of the top: seen already
+        eye=cam['edges_eye'](low,(.5,-.7,.5))
+        self.assertLess(eye[2],0);self.assertGreater(eye[0]*.5-eye[1]*.7,.4)      # from below, on the side the learner is
+        self.assertIsNone(cam['edges_eye'](dict(box,selected_edges=[]),(.5,-.7,.5)))
+        for a,b in zip(cam['edges_normal'](low),(0,0,-1)):self.assertAlmostEqual(a,b)      # Blender's handle: straight down, between the two
+        self.assertIsNone(cam['edges_normal'](dict(box,selected_edges=[])))
     def test_a_part_is_moved_with_the_whole_way_in_the_picture(self):
         zoom=cam['move_zoom']
         self.assertEqual(zoom(200,((0,0,0),2),(0,0,0),20),1.)

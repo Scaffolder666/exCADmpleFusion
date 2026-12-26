@@ -32,6 +32,8 @@ TOL_SEEN=.03         # a smaller change than this share of the part cannot be ju
 ROUND=12              # from this many sides on a circle looks round (runtime/new_shape.py)
 TOL_SIZE=.25          # a whole part's size, by eye
 HANDLE_REACH=3.       # growing more than this takes several pulls of the Scale tool's handle
+TOL_THIN=.02          # the width of a long thin part: nobody sees less than this share of its length,
+TOL_THINNEST=.4       # but never more than this share of the width itself
 TOL_PLACE=.03         # a whole part's place, by eye: 3 % of the model so far,
 TOL_SMALL=.5          # but never more than half of the part itself (a screw on an engine)
 COLOUR={'X':'red','Y':'green','Z':'blue'}
@@ -156,6 +158,11 @@ def _deg(v):
     return ', '.join(format(math.degrees(float(x)),'.4g')+'°' for x in v)
 
 
+def size_tol(size,span):
+    """How much a size made by eye may be off, for a part `span` long."""
+    return max(TOL_SIZE*size,min(TOL_THIN*span,TOL_THINNEST*size))
+
+
 def box_fits(lo,hi,want,start=None,model=0.,axis=None):
     """A part sized and placed by hand, by eye (user request 2026-12-24: close is right).
     Its size is within a quarter each way, and each side of its box is near where it goes: within
@@ -164,7 +171,7 @@ def box_fits(lo,hi,want,start=None,model=0.,axis=None):
     `axis`: judge this direction only, whatever is still to do in the others."""
     sizes=[h-l for l,h in zip(want['lo'],want['hi'])];span=max(sizes) or 1.
     ways=range(3) if axis is None else (axis,)
-    if any(abs((hi[i]-lo[i])-sizes[i])>TOL_SIZE*sizes[i]+1e-4*span for i in ways):return False
+    if any(abs((hi[i]-lo[i])-sizes[i])>size_tol(sizes[i],span)+1e-4*span for i in ways):return False
     for side,now in (('lo',lo),('hi',hi)):
         for i in ways:
             size=sizes[i];target=want[side][i];tol=max(TOL_DRAG*size,min(TOL_PLACE*model,TOL_SMALL*span))
@@ -284,8 +291,8 @@ def object_actions(step,mm=None):
                         'check':at})
         return out
     if op=='object.primitive_draw':
-        # Blender's Add Cylinder tool: the base is dragged on the face, then the height pulled up (user decision 2026-12-26)
-        kind=a['kind'].title();shape=dict(a['params']);sides=int(shape['vertices'])
+        # Blender's Add Cylinder or Add Cube tool: the base is dragged on the face, then the height pulled up (user decision 2026-12-26)
+        kind=a['kind'].title();shape=dict(a['params']);sides=int(shape.get('vertices',ROUND))
         spec={'type':'obj_drawn','place':mine,'kind':a['kind'],'shape':shape,'location':a['location'],'rotation':a['rotation'],
               'objects':sum(1 for p in places.values() if not p.get('given'))}
         out=[{'key':'draw','keycap':'','label':f'Add {kind} tool  ▸  drag the base, then move up','anchor':None,'hand':f'Add {kind} tool  ▸  drag the base, then move up',

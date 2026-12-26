@@ -8,7 +8,7 @@ import math
 
 ROUND = 12              # with this many sides or more a circle looks round: 16, 32 and 64 are equally right
 CLOSE = .02
-EYE = .25               # sizes judged by eye
+EYE = .25               # sizes judged by eye (a long thin shape: actions.TOL_THIN)
 # Blender's panel in widget units (5.3, interface sizes 1 and 2): middle of the first row and of its head from the
 # top, from row to row, height; Location X, Y, Z are counted from the bottom.
 FIRST, HEAD, PITCH, HIGH = 2.12, .62, 1.11, 1.05
@@ -57,20 +57,32 @@ def wrong(kind, want, points, off=(0, 0, 0)):
     return None if axis is None else ('xyz'[axis], None)
 
 
-def drawn(points, radius, depth, near):
-    """What is wrong with a cylinder drawn on a face, or None: 'away' (another place or another face), 'small', 'big',
-    'flat' or 'tall'. points: seen from the lesson's own cylinder, whose Z points away from the face. Its sides do not
+def sizes(shape):
+    """The box around a drawn shape, along its own X, Y and Z."""
+    return tuple(float(shape[k]) for k in 'xyz') if 'x' in shape else (2. * shape['radius'],) * 2 + (float(shape['depth']),)
+
+
+def drawn(points, shape, near):
+    """What is wrong with a shape drawn on a face, or None: 'away' (another place or another face), 'small', 'big',
+    'flat' or 'tall'. points: seen from the lesson's own shape, whose Z points away from the face. Its sides do not
     matter here, and close is right: a quarter of its size, and `near` for its place."""
+    *across, depth = sizes(shape)
     low, high = min(p[2] for p in points), max(p[2] for p in points)
     tall = high - low
     if tall <= 0 or any(min(p[2] - low, high - p[2]) > .02 * tall for p in points):
         return 'away'                       # it stands on another face
     x, y = ((min(p[i] for p in points) + max(p[i] for p in points)) / 2 for i in (0, 1))
-    if math.hypot(x, y) > near or abs(low + depth / 2) > max(.25 * depth, .1 * radius):
+    if math.hypot(x, y) > near or abs(low + depth / 2) > max(.25 * depth, .05 * max(across)):
         return 'away'
-    wide = max(math.hypot(p[0] - x, p[1] - y) for p in points) / radius
-    if not 1 - EYE <= wide <= 1 + EYE:
-        return 'small' if wide < 1 else 'big'
+    if 'radius' in shape:           # its corners need not lie along X or Y
+        wide = [max(math.hypot(p[0] - x, p[1] - y) for p in points) / shape['radius']]
+    else:
+        wide = [(max(p[i] for p in points) - min(p[i] for p in points)) / across[i] for i in (0, 1)]
+    by = [max(EYE, min(.02 * max(*across, depth) / a, .4)) for a in across]
+    if any(w < 1 - b for w, b in zip(wide, by)):
+        return 'small'
+    if any(w > 1 + b for w, b in zip(wide, by)):
+        return 'big'
     if not 1 - EYE <= tall / depth <= 1 + EYE:
         return 'flat' if tall < depth else 'tall'
     return None

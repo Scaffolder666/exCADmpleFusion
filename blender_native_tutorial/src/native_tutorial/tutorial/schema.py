@@ -147,9 +147,10 @@ OBJECT_OPS={'object.part_add':{'kind','size','location'},
             # Add a mesh shape (Shift+A) with its panel settings; Move, Rotate or
             # Scale the whole part with typed values; Apply its scale (Ctrl+A).
             'object.primitive_add':{'kind','params','location','rotation'},
-            # The same shape drawn with Blender's Add Cylinder tool right on the face where it sits (user decision
-            # 2026-12-26): one step for add, scale, turn and move. Its own Z points away from that face.
-            'object.primitive_draw':{'kind','params','location','rotation'},
+            # A shape drawn with Blender's Add Cylinder or Add Cube tool near its place (user decision 2026-12-26). Its own
+            # Z points away from the face it stands on. place: on the face where it sits, on a face in front of it (it is
+            # pushed in next), or on the floor beside the model. eye: from where that face is seen.
+            'object.primitive_draw':{'kind','params','location','rotation','place','eye'},
             'object.transform':{'transform','value','orient_axis','location','orient','moves'},
             'object.transform_apply':{'scale','rotation','location'},
             # Modifiers (2026-12-18): Properties ▸ Modifiers ▸ Add Modifier, its
@@ -228,7 +229,7 @@ def _validate_curve(op,args,ident):
     if not ok():raise ValueError(f'Invalid curve step {ident}')
 
 
-OBJECT_OPTIONAL={'object.transform':{'orient','moves'}}     # G Z Z: the part's own axis; S X, S Y, S Z in one step
+OBJECT_OPTIONAL={'object.primitive_draw':{'place','eye'},'object.transform':{'orient','moves'}}     # G Z Z: the part's own axis; S X, S Y, S Z in one step
 
 
 def _validate_object_step(step,ident):
@@ -256,10 +257,12 @@ def _validate_object_step(step,ident):
     if op=='object.part_add' and (args['kind'] not in ('plane','cube') or not _finite(args['size']) or not 0<args['size']<=10000):
         raise ValueError(f'Invalid new part in step {ident}')
     if op=='object.part_given':_validate_mesh(args,ident)
-    if op=='object.primitive_draw' and (args['kind']!='cylinder' or not isinstance(args['params'],dict) or set(args['params'])!={'vertices','radius','depth'}
-            or any(not _finite(v) or v<=0 for v in args['params'].values())):
-        raise ValueError(f'Invalid drawn shape in step {ident}')
-    if op in ('object.primitive_add','object.primitive_draw'):
+    if op=='object.primitive_draw':
+        wanted={'cylinder':{'vertices','radius','depth'},'cube':{'x','y','z'}}.get(args['kind'])
+        if not wanted or not isinstance(args['params'],dict) or set(args['params'])!=wanted or any(not _finite(v) or v<=0 for v in args['params'].values()) \
+                or args.get('place','face') not in ('face','push','beside') or not _vector3(args.get('eye',[0,0,1])):
+            raise ValueError(f'Invalid drawn shape in step {ident}')
+    if op=='object.primitive_add':
         params=args['params']
         if args['kind'] not in PRIMITIVE_KINDS or not isinstance(params,dict) or set(params)-PRIMITIVE_PARAMS or any(
                 not (_finite(v) and 0<=v<=10000) and not (isinstance(v,str) and v in ('NOTHING','NGON','TRIFAN'))

@@ -2469,3 +2469,24 @@ Automated tests: `tests` 158 passed; `puree_ui` 325 passed, 9 skipped.
 Desktop checks (real mouse): in the usual lesson, steps 145-147 and 322-324 passed as before. In the trial lesson, the three nuts, two of them on a slanted face, landed within 0.15 mm; a nut drawn too small and one too flat were noticed, undone and drawn again. Not checked: a Mac, a real person.
 
 Known limitation: Blender keeps the Add Cylinder tool after the step. In a later step that asks for a click on a part in the view, that click could draw a cylinder; to be solved before more parts change.
+
+## Change report: Parts made near their place (2026-12-26)
+
+Request (user): build the way a designer does: on the face where a part sits; if that is not possible, away from the model in empty space, then moved in. Change the converter code first, not only the prompt. Then: test on the model with the fewest steps, again and again.
+
+Feature IDs changed: F10, F12, F14, F16. Version 1.23.0.
+
+- `tools/f3d_replay/place_parts.py` (new, plain code, no AI): the opening of each cube or cylinder part becomes one drawn shape, on its face, on a face in front of it (then pushed straight in), or on the floor beside the model (then moved in). It avoids faces that are hidden, seen through a gap only, or look down, and places where the shape would stick through another part. The compiled result is compared with the recording; a part that differs keeps its recorded steps.
+- Boxes can be drawn, not only cylinders. The view turns to a side from which the face, or the floor beside the model, is free.
+- What was drawn by eye is the base for what follows: the coloured shape sits on the learner's own face, and a shape drawn on a face that was turned a little off is judged by that face. A long thin part may be a little thicker or thinner than a quarter.
+- After drawing, the player asks for the Select tool before a part has to be clicked or copied (the limitation of 1.22.0). It never changes the tool itself.
+- Found and repaired on the way: a copied part was not accepted because the first tick went away; the copy step named the new part instead of the one to copy; for edges on two sides the view showed only one; the hand did not point at the yellow handle of Bevel on edges.
+- Correction of the 1.22.0 report: "50 of the 86 parts have a face" was an overestimate. In the Radial engine 12 parts are drawn right where they sit, 52 on a face and pushed in, 20 beside the model.
+
+Steps (recorded -> new) and moves along one axis: small V4 102 -> 66, 35 -> 23; Radial 672 -> 448, 207 -> 110; H-Quad 735 -> 495, 264 -> 135. The final shapes equal the recordings; in the partial V8 two parts keep their recorded steps.
+
+Automated tests: `tests` 173 passed; `puree_ui` 326 passed, 9 skipped.
+
+Desktop checks (real mouse, small V4, 66 steps, played in four stretches at the same time, each starting from the lesson's own parts): all 66 steps and the ending passed, most of them in two runs with different stretches. No shape had to be drawn twice. The turn size was held at one step in the second run (see below). Not checked: one learner's model from the first step to the last, the Radial and H-Quad lessons with this version, the voice, a Mac, a small screen, a real person.
+
+Known limitations: when a learner does well, turns grow (F14, unchanged): the player then shows an older card, and for a copy it says "Duplicate · in the toolbar", which is wrong. A decision is pending. The website's wording step and the STEP prompt do not know the three ways yet.

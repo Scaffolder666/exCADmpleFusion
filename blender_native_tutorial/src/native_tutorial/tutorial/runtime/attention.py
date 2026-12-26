@@ -23,7 +23,7 @@ TOOL_COPY={
     'mesh.duplicate_move':'Copy the selection and move the copy into place.',
     'mesh.loopcut_slide':'Cut a new edge loop around the faces and slide it into place.',
     'object.primitive_add':'Start from a simple ready-made shape.',
-    'object.primitive_draw':'Drawn on the face, the part is in its place at once.',
+    'object.primitive_draw':'Drawn near its place, the part needs few moves.',
     'object.transform':'Move, turn or resize the whole part.',
     'object.transform_apply':'Take the size it has now as its normal size, so the next tools work evenly.',
     'object.modifier_add':'A modifier changes how the part looks. The part itself stays as it is, so you can always change your mind.',

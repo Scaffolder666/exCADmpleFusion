@@ -526,7 +526,8 @@ def _request_tool_view(turn):
         along=_part_axis(turn,step) or along
     hidden=_part_hidden(turn,step)
     drawn=op=='object.primitive_draw' and 'draw' in asked and tuple(Euler(step['args']['rotation'],'XYZ').to_matrix()@Vector((0,0,1)))
-    if along is None and ring is None and not (op=='mesh.inset' and 'use' in asked) and not hidden and not drawn:return
+    edges='select' in asked and len(step['frames'][0].get('selected_edges') or ())>1 and not step['frames'][0].get('selected_faces')
+    if along is None and ring is None and not (op=='mesh.inset' and 'use' in asked) and not hidden and not drawn and not edges:return
     found=TEACHER.target(S['window_id'],S['area_id'])
     if not found or TEACHER.focus_to is not None or not camera.may_refocus(time.monotonic(),TEACHER.learner_input_at):return
     target=camera.work_target(S['lesson']['steps'],i,_model_sphere(S['lesson'])[1])
@@ -535,14 +536,14 @@ def _request_tool_view(turn):
     win,_,_=_learner_window();part=win.view_layer.objects.active if win and op=='object.transform' else None
     at=part.matrix_world.translation if part else _learner_selection_world() or view.view_location      # seen from where the camera is: beside the middle, that is another angle
     flat=view.view_perspective=='ORTHO';seen=rotation@Vector((0,0,1)) if flat else view.view_location+rotation@Vector((0,0,view.view_distance))-at
-    if drawn:at=Vector(target[0])+TEACHER.offset;seen=rotation@Vector((0,0,1)) if view.view_perspective=='ORTHO' else view.view_location+rotation@Vector((0,0,view.view_distance))-at
-    eye=camera.drawing_eye(drawn,seen) if drawn else (camera.handle_eye if op in ('object.transform','transform.resize') else camera.pulling_eye)(along,seen) if along else camera.turning_eye(ring,seen) if ring else None
+    if drawn or edges:at=Vector(target[0])+TEACHER.offset;seen=rotation@Vector((0,0,1)) if view.view_perspective=='ORTHO' else view.view_location+rotation@Vector((0,0,view.view_distance))-at
+    eye=camera.edges_eye(step['frames'][0],seen) if edges else camera.drawing_eye(drawn,seen,step['args'].get('eye')) if drawn else (camera.handle_eye if op in ('object.transform','transform.resize') else camera.pulling_eye)(along,seen) if along else camera.turning_eye(ring,seen) if ring else None
     if eye:rotation=teacher.looking_from(eye) or rotation
     if op=='mesh.extrude_region_move' and _pull_px(step,rotation)<camera.PULL_PX:target=camera.pulled_part(step) or target      # a few pixels long: come close to the face itself
     if move:
         zoom=camera.move_zoom(_pull_px(step,rotation,move),move[2],*TEACHER.looking_at(found[1]))
         target=move[2]      # where the part is now, not half-way of the whole step
-    zoom=zoom if move else target[2]/view.view_distance if drawn else 1. if op in ('transform.resize','object.transform') else camera.pull_zoom(_pull_px(step,rotation),_handle_px() if op=='mesh.inset' else None,target[1],view.view_distance)
+    zoom=zoom if move else target[2]/view.view_distance if drawn else 1. if edges or op in ('transform.resize','object.transform') else camera.pull_zoom(_pull_px(step,rotation),_handle_px() if op=='mesh.inset' else None,target[1],view.view_distance)
     if part:S['part_seen']=(_part_at(part),asked)
     middle=at.copy() if hidden and not move else Vector(target[0])+TEACHER.offset
     if eye and not flat:rotation=teacher.looking_at_part(eye,at,(middle,view.view_distance*zoom),found[1]) or rotation
@@ -1144,6 +1145,17 @@ def _part_tool(step,sub):
     return PART_TOOLS.get(sub['key'].split(':')[0])
 
 
+PUT_DOWN='Click the Select tool'
+
+
+def _put_down(turn):
+    """After a part is drawn Blender keeps the Add tool, and a click on a part would draw another one: whether the
+    Select tool has to be picked first. Reads only."""
+    if turn.get('phase')!='you' or bpy.context.mode!='OBJECT' or not (_learner_tool() or '').startswith('builtin.primitive_'):return False
+    if turn.get('fix'):return turn['fix']['key']=='part'
+    return next((it['key'] for it in turn.get('checklist') or () if not it['done']),None) in ('pick','pick_part','copy_move')
+
+
 def _learner_tool():
     """The tool the learner has picked in the toolbar. Read-only."""
     try:return bpy.context.workspace.tools.from_space_view3d_mode(bpy.context.mode,create=False).idname
@@ -1172,7 +1184,7 @@ def _tool_drag(ctx,project,step,lt):
     if op=='mesh.inset':
         d=Vector((-1.,.35)).normalized()*_handle_px();a=at+d      # to the left: the caption stands on the right
         return a-d.normalized()*min((beside-at).length*float(step['args'].get('thickness',0)),d.length*.8)*lt,a
-    n=camera.selection_normal(first)
+    n=camera.selection_normal(first) or camera.edges_normal(first)
     if n is None:return None
     a=project(c+Vector(n)*_handle_px()*(BEVEL_DOT if op=='mesh.bevel' else 1.)/(beside-at).length)
     if op=='mesh.bevel':      # pulled away from the middle: that far is how wide the new strip gets
@@ -1236,16 +1248,17 @@ def _part_drag(ctx,project,step,sub,lt,still=False):
 def _draw_drag(ctx,step,lt):
     """Drawing a shape on a face: (pos, from, what to do now, the box around it all) of the hand. First from one corner of
     the base to the other, then up. It starts at a corner that the learner can point at: no other part is in front of it."""
-    a=step['args'];r,d=float(a['params']['radius']),float(a['params']['depth'])
+    a=step['args'];sx,sy,d=new_shape.sizes(a['params'])
     m=Matrix.Translation(Vector(a['location'])+TEACHER.offset)@Euler(a['rotation'],'XYZ').to_matrix().to_4x4()
-    view=ctx.space_data.region_3d;screen=lambda x,y,z:location_3d_to_region_2d(ctx.region,view,m@Vector((x*r,y*r,z*d/2)))
-    ways=[(x,y) for y in (-1,1) for x in (-1,1)]
+    view=ctx.space_data.region_3d;screen=lambda x,y,z:location_3d_to_region_2d(ctx.region,view,m@Vector((x*sx/2,y*sy/2,z*d/2)))
+    ways=[(x,y) for y in (-.94,.94) for x in (-.94,.94)]        # the very edge of a face cannot be pointed at
     def free(way):
         q=screen(*way,-1)
         if q is None:return False
         hit=ctx.scene.ray_cast(ctx.view_layer.depsgraph,region_2d_to_origin_3d(ctx.region,view,q),region_2d_to_vector_3d(ctx.region,view,q))
-        return hit[0] and (hit[1]-m@Vector((way[0]*r,way[1]*r,-d/2))).length<.2*r
-    x,y=next((w for w in ways if free(w)),ways[0]);a0,a1,top=screen(x,y,-1),screen(-x,-y,-1),screen(-x,-y,1)
+        return hit[0] and hit[2].dot(m.col[2].xyz)>.95 and (hit[1]-m@Vector((way[0]*sx/2,way[1]*sy/2,-d/2))).length<.1*max(sx,sy)
+    onfloor=a.get('place')=='beside' or abs(m.translation.z-d/2)<1e-3*d        # nothing there to point at: Blender takes the floor
+    x,y=next((w for f in (1.5,1.) for w in ways if free(w) and (f==1. or free((w[0]*f,w[1]*f)))),ways[0]) if not onfloor else ways[0];a0,a1,top=screen(x,y,-1),screen(-x,-y,-1),screen(-x,-y,1)
     if None in (a0,a1,top):return None
     if (S.get('turn') or {}).get('phase')=='you':lt=min(1.,(time.monotonic()%4.2)/3.4)
     wide,high=min(1.,lt/.6),max(0.,(lt-.6)/.4);wide,high=(v*v*(3-2*v) for v in (wide,high))
@@ -1437,7 +1450,9 @@ def _draw_teacher_gesture():
             drag=_face_scale_drag(ctx,step,sub) or _handle_drag(ctx,project,step,sub,lt);part_drag=_part_drag(ctx,project,step,sub,lt)
             pick=(fix or {}).get('place') or (sub['check'].get('place') if sub['check']['type']=='obj_pick' else None)
             if fix and fix['key']!='more':label=fix['title']
-            if pick:
+            if _put_down(S.get('turn') or {}):
+                pos=_control_point(ctx,_focus_ui()) or rest;drag_from=pos;label=PUT_DOWN
+            elif pick:
                 # The part to click (2026-12-21: the hand stayed on the current part).
                 q=project(_place_centre(pick))
                 edge=_edge_point(region.width,region.height,q,48*_k()) if q is not None else None
@@ -1769,6 +1784,7 @@ def _own_name(sub,setting=None):
 
 def _pick_line(turn):
     """The card's line for what to choose from Blender's menu or list: once open, it hides the hand's caption."""
+    if _put_down(turn):return PUT_DOWN+' first'
     sub=_properties_turn();win,_,_=_learner_window();obj=win.view_layer.objects.active if win else None
     if sub and sub['key']=='mod_add':return 'Choose  '+'  ▸  '.join(sub['label'].split('  ▸  ')[3:])
     key=next((it['key'] for it in turn.get('checklist') or () if not it['done']),None) if turn.get('phase')=='you' else None
@@ -2371,14 +2387,21 @@ def _new_part(index):
     return (obj,wrong) if before is not None and obj.name not in before or wrong is None and len(_scene_parts())>=spec['objects'] else None
 
 
+FACE_ANGLE=math.radians(12)
+
+
 def _drawn_wrong(obj,spec):
     """What is not right yet about a shape drawn on a face: None, new_shape.drawn's word, or the panel's row to change. Read-only."""
-    shape=spec['shape'];points=_world_points(obj)
+    shape=spec['shape'];points=_world_points(obj);wide=max(new_shape.sizes(shape)[:2])
     if points is None or len(points)>1000:return 'away'
-    back=(Matrix.Translation(Vector(spec['location'])+TEACHER.offset)@Euler(spec['rotation'],'XYZ').to_matrix().to_4x4()).inverted()
-    wrong=new_shape.drawn([tuple(back@Vector(p)) for p in points],shape['radius'],shape['depth'],
-                          max(op_actions.TOL_DRAG*2*shape['radius'],min(op_actions.TOL_PLACE*_model_span(),op_actions.TOL_SMALL*2*shape['radius'])))
+    turned=Euler(spec['rotation'],'XYZ').to_matrix();up=turned.col[2].copy();mine=obj.matrix_world.to_3x3().col[2].normalized();half=new_shape.sizes(shape)[2]/2
+    foot=Vector(spec['location'])+TEACHER.offset-up*half
+    if up.angle(mine)<FACE_ANGLE:turned=up.rotation_difference(mine).to_matrix()@turned;up=mine      # it stands on the learner's own face, turned by eye
+    back=(Matrix.Translation(foot+up*half)@turned.to_4x4()).inverted()
+    wrong=new_shape.drawn([tuple(back@Vector(p)) for p in points],shape,
+                          max(op_actions.TOL_DRAG*wide,min(op_actions.TOL_PLACE*_model_span(),op_actions.TOL_SMALL*wide)))
     sides=len(points)//2
+    if 'vertices' not in shape:return wrong
     return wrong or (('vertices',shape['vertices']) if sides!=shape['vertices'] and min(sides,shape['vertices'])<new_shape.ROUND else None)
 
 
@@ -2472,6 +2495,7 @@ def _action_done(index,action,turn=None):
             return (active is not None and active.type=='CURVE' and active.mode=='EDIT'
                     and (not step.get('part_switch') or _is_part(active,step['part_switch'])))
         if action=='mode':return active is None or active.mode=='OBJECT'
+        if action=='pick' and step['operator']=='object.duplicate' and _sub_done(index,'copy_move'):return True      # copied: now the copy is selected
         return _sub_done(index,action)
     win,obj=_learner_edit_mesh()
     if action=='mode' and obj is not None and step.get('part_switch'):   # Edit Mode on the right part
@@ -4277,6 +4301,7 @@ def _real_ui_target():
     if turn:
         if turn['first']==START:
             return {'start_mode':'mode','start_add':'add'}.get(turn.get('state'))
+        if _put_down(turn):return ('tool','builtin.select_box')
         if turn.get('fix'):return 'mode' if turn['fix']['key']=='mode' else None
         if S.get('callouts_hidden') or not _helped(turn,'checklist'):return None
         items=turn.get('checklist') or [];cur=turn_check.current_item(items)
@@ -4557,7 +4582,9 @@ def _part_shift(index):
     """A part put near its place by eye is right, so what is marked on it afterwards (the face to click, the outline to pull
     it to) follows the learner's own part. Measured once a step, while the part is as it was: a pull changes its middle too,
     and the outline would run ahead of the face. Only for steps that edit a part of a lesson made of parts. Reads only."""
-    none=Vector((0,0,0));step=S['lesson']['steps'][index];win,_,_=_learner_window();obj=win.view_layer.objects.active if win else None
+    none=Vector((0,0,0));step=S['lesson']['steps'][index]
+    if TEACHER.world and step.get('operator')=='object.primitive_draw':return _face_shift(index,step)
+    win,_,_=_learner_window();obj=win.view_layer.objects.active if win else None
     if not TEACHER.world or str(step.get('operator')).startswith(('object.','curve.')) or obj is None or obj.type!='MESH' or not step.get('frames'):return none
     m=obj.matrix_world;key=(index,obj.name,tuple(round(x,5) for row in m for x in row))
     now=time.monotonic();seen=S.get('part_shift')
@@ -4576,6 +4603,20 @@ def _part_shift(index):
     if by is None and seen and seen[0][1]==obj.name:by=seen[2]       # already pulled: as before the pull
     S['part_shift']=(key,now,Vector(by) if by is not None else none,found)
     return S['part_shift'][2]
+
+
+def _face_shift(index,step):
+    """A shape is drawn on the face the learner made, by eye a little higher or lower than the lesson's: how far that face
+    is from the lesson's. Measured until the shape is there, then kept, because the shape covers the face. Reads only."""
+    win,_,_=_learner_window();count=len(win.scene.objects) if win else 0
+    seen=S.get('face_shift');now=time.monotonic()
+    if seen and seen[0]==index and (count>seen[1] or now-seen[2]<.3):return seen[3]
+    by=Vector((0,0,0));a=step['args']
+    if win and a.get('place')!='beside':
+        up=Euler(a['rotation'],'XYZ').to_matrix()@Vector((0,0,1));face=Vector(a['location'])-up*new_shape.sizes(a['params'])[2]/2
+        near=op_actions.TOL_PLACE*_model_span();hit=win.scene.ray_cast(win.view_layer.depsgraph,face+up*near,-up,distance=2*near)
+        if hit[0] and hit[2].dot(up)>.95:by=up*(hit[1]-face).dot(up)
+    S['face_shift']=(index,count,now,by);return by
 
 
 def _home():
