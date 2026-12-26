@@ -53,6 +53,17 @@ def handle(did, hand):
     return {'key': 'undo', 'title': 'Go back a little', 'text': f'That {did} it another way. Press Ctrl+Z, then {hand[:1].lower()}{hand[1:]}.'}
 
 
+def shift(box, want, most):
+    """How far the learner's part (lo, hi) is from where the lesson has it, when it is that part, put near its place by eye.
+    None when it is not: another size, or farther than `most`."""
+    (lo, hi), size = box, [h - l for l, h in zip(want['lo'], want['hi'])]
+    span = max(size) or 1.
+    if any(abs((h - l) - s) > .3 * s + .02 * span for l, h, s in zip(lo, hi, size)):
+        return None
+    by = [((l + h) - (a + b)) / 2 for l, h, a, b in zip(lo, hi, want['lo'], want['hi'])]
+    return by if max(map(abs, by)) <= max(most, .6 * span) else None
+
+
 def not_there(kind, hand, over, keys=''):
     """A whole part moved, turned or sized the right way, but not to its goal: go on from where it is, without Ctrl+Z.
     hand: what the step asks for ('Drag the red arrow'); over: past the goal, or too big; keys: pulled with S, then this."""

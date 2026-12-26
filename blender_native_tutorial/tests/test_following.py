@@ -86,6 +86,12 @@ class FollowingTests(unittest.TestCase):
         self.assertTrue(following.modifier_added(steps, 3, 2, 1))
 
 
+    def test_the_marked_face_follows_a_part_put_near_its_place(self):
+        want = {'lo': [10, 0, 0], 'hi': [14, 4, 2]}
+        self.assertEqual(following.shift(([11.5, 0, 0], [15.5, 4, 2]), want, 2.), [1.5, 0, 0])   # Radial engine step 117
+        self.assertIsNone(following.shift(([20, 0, 0], [24, 4, 2]), want, 2.))      # somewhere else
+        self.assertIsNone(following.shift(([10, 0, 0], [14, 4, 9]), want, 2.))      # another shape
+
     def test_a_whole_part_goes_on_from_where_it_is(self):
         far = following.not_there('obj_rotate', 'Rotate tool  ▸  turn the green ring, holding Ctrl', True)
         self.assertEqual(far['key'], 'more')                 # no Ctrl+Z needed

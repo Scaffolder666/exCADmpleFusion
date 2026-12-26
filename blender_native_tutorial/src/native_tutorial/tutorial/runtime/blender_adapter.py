@@ -399,7 +399,7 @@ def _request_work_focus(pos):
     target=camera.work_target(lesson['steps'],i,_model_sphere(lesson)[1])
     if not target:return
     centre,radius,distance=target;centre=tuple(c+o for c,o in zip(centre,TEACHER.offset))
-    if not camera.fits(centre,radius,*TEACHER.looking_at(found[1]),distance):TEACHER.request_focus(('work',i),centre,distance,None,found[1])
+    if not camera.fits(centre,radius,*TEACHER.looking_at(found[1]),distance,camera.smallest(lesson['steps'][i])):TEACHER.request_focus(('work',i),centre,distance,None,found[1])
 
 
 def _keep_work_in_picture(turn):
@@ -4369,6 +4369,33 @@ def _draw_real_ui():
 _SEL_CACHE=[0.,None]
 
 
+def _part_shift(index):
+    """A part put near its place by eye is right, so what is marked on it afterwards (the face to click, the outline to pull
+    it to) follows the learner's own part. Only for steps that edit a part of a lesson made of parts. Reads only."""
+    none=Vector((0,0,0));step=S['lesson']['steps'][index];win,_,_=_learner_window();obj=win.view_layer.objects.active if win else None
+    if not TEACHER.world or str(step.get('operator')).startswith(('object.','curve.')) or obj is None or obj.type!='MESH' or not step.get('frames'):return none
+    now=time.monotonic();seen=S.get('part_shift')
+    if seen and seen[0]==(index,obj.name) and now-seen[1]<.3:return seen[2]
+    m=obj.matrix_world
+    if obj.mode=='EDIT':
+        import bmesh
+        points=[m@v.co for v in bmesh.from_edit_mesh(obj.data).verts]
+    else:
+        found=_world_points(obj);points=found if found is not None else []
+    by=None
+    if len(points):
+        lo,hi=([f(float(q[i]) for q in points) for i in range(3)] for f in (min,max))
+        by=following.shift((lo,hi),op_actions.box_of(step['frames'][0]['vertices']),op_actions.TOL_PLACE*_model_span())
+    if by is None and seen and seen[0][1]==obj.name:by=seen[2]       # already pulled: as before the pull
+    S['part_shift']=((index,obj.name),now,Vector(by) if by is not None else none)
+    return S['part_shift'][2]
+
+
+def _home():
+    """Where the rest of the model is traced: it does not follow the part that is edited."""
+    return (0.,0.,0.) if TEACHER.world or TEACHER.scene is None else tuple(TEACHER.offset)
+
+
 def _learner_selection_world():
     """Read-only: world centre of the learner's selected vertices (Edit Mode), cached briefly."""
     now=time.monotonic()
@@ -4647,7 +4674,7 @@ def _draw_3d():
         selecting=edit and p['stage']!='TOOL' and (p['stage']!='SELECT' or (phase=='SELECT' and t>.55))
         mesh=_teacher_mesh(frame)
         theme=_blender_theme()
-        if TEACHER.scene is not None:TEACHER.offset=teacher.learner_origin(TEACHER.scene,TEACHER.offset,TEACHER.world)   # follows the learner's model
+        if TEACHER.scene is not None:TEACHER.offset=teacher.learner_origin(TEACHER.scene,TEACHER.offset,TEACHER.world)+_part_shift(p['index'])   # follows the learner's model
         gpu.state.blend_set('ALPHA');gpu.state.depth_test_set('LESS_EQUAL');gpu.state.depth_mask_set(True)
         try:
             # Tracing paper on top of the learner's model: the teacher's front
@@ -5077,11 +5104,11 @@ def _model_span():
 def _draw_references(p,theme):
     import numpy as np
     shader=_shader()
-    offset=tuple(TEACHER.offset) if TEACHER.scene is not None else (0.,0.,0.)
+    offset=_home()
     faded='fade' in _aids(p)
     for ref in _part_references(p):
         k=2 if faded else 0 if _near(ref['center'],p) else 1
-        _draw_shaded(ref,REFERENCE_FILL,theme['light'],REFERENCE_ALPHA[k])
+        _draw_shaded(ref,REFERENCE_FILL,theme['light'],REFERENCE_ALPHA[k],offset)
         if not ref['edges']:continue
         if ref.get('line_offset')!=offset:     # built once; thousands of lines per part
             pts=engine.dashed(ref['edges'],REFERENCE_DASH*_model_span())+np.array(offset,dtype=np.float32)
@@ -5269,7 +5296,7 @@ def _trace_alpha():
     return TRACE_ALPHA if S.get('turn') else DEMO_ALPHA
 
 
-def _draw_shaded(mesh,base,light_mode='STUDIO',alpha=1.):
+def _draw_shaded(mesh,base,light_mode='STUDIO',alpha=1.,at=None):
     """Solid-mode shading approximating Blender's studio light (key light from
     the upper left of the view plus a camera fill); FLAT is unlit."""
     import numpy as np
@@ -5284,7 +5311,7 @@ def _draw_shaded(mesh,base,light_mode='STUDIO',alpha=1.):
         shade=np.minimum(shade,1.)
     rgb=np.repeat(shade[:,None]*np.array(base,dtype=np.float32),3,axis=0)
     colors=np.concatenate([rgb,np.full((len(rgb),1),alpha,dtype=np.float32)],axis=1)
-    pos=mesh['tris']+np.array(tuple(TEACHER.offset),dtype=np.float32)
+    pos=mesh['tris']+np.array(tuple(TEACHER.offset) if at is None else at,dtype=np.float32)
     shader=gpu.shader.from_builtin('SMOOTH_COLOR')
     batch=batch_for_shader(shader,'TRIS',{'pos':pos,'color':colors})
     shader.bind();batch.draw(shader)

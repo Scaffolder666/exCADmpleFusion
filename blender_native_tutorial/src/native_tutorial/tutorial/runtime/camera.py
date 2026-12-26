@@ -146,6 +146,7 @@ def focus_target(model_points,selected_points,kind,offset=(0,0,0)):
     return _add(center,tuple(offset)),max(.5,distance)
 
 
+SMALLEST_EDIT=.035   # a part of which one face has to be clicked
 SMALLEST=.017        # work smaller than this share of the view distance cannot be made out
 SHAPING=('object.primitive_add','object.transform','object.transform_apply')
 
@@ -173,14 +174,18 @@ def work_target(steps,index,model_radius):
     found=sphere([v for s in steps[first:last+1] for f in (s['frames'][0],s['frames'][-1]) for v in f['vertices']])
     if found is None:return None
     centre,radius=found
-    whole=str(step.get('operator')).startswith('object.')
-    return centre,radius,max(4.2*radius,min((1.3 if whole else .85)*model_radius,radius/SMALLEST))
+    whole=smallest(step)==SMALLEST
+    return centre,radius,max(4.2*radius,min((1.3 if whole else .85)*model_radius,radius/smallest(step)))
 
 
-def fits(centre,radius,at,distance,wanted=0):
+def smallest(step):
+    return SMALLEST if str(step.get('operator')).startswith('object.') else SMALLEST_EDIT
+
+
+def fits(centre,radius,at,distance,wanted=0,least=SMALLEST):
     """Whether a view at this place and distance shows the work whole and large enough beside the panel,
     and not from so much nearer than wanted that what is around it is lost."""
-    return distance>=.7*wanted and _len(_sub(centre,at))+radius<.26*distance and radius>=SMALLEST*distance
+    return distance>=.7*wanted and _len(_sub(centre,at))+radius<.26*distance and radius>=.9*least*distance
 
 
 def looks_elsewhere(angle,offset,distance,goal_distance):
