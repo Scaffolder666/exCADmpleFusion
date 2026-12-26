@@ -2403,11 +2403,11 @@ Found and repaired:
 - 113, 323, 356, 537, 542: from the corner of the model, the green arrow ends beside Blender's small square of the same colour; the mouse took the square and the part went two other ways. `camera.handle_eye` now measures how far the end of the arrow is from that square on the screen.
 - 11: the part lay behind Blender's own small panel at the bottom left, left open after its numbers were typed. The view now comes to the part (`_move_hidden`).
 - 379: after the first direction the view turned round the middle of the whole step, and the part was out of the picture. It now turns round the part (`_request_tool_view`).
-- 154: the test's own mouse pulled further each time it tried again; not a fault of the player.
+- 154: put down to the test's own mouse, which pulled further each time it tried again. The fifth run showed a fault of the player too, see below.
 
 Automated tests: `tests` 156 passed; `puree_ui` 320 passed, 9 skipped.
 
-Desktop checks with 1.20.3: all eight replayed and passed (the five green ones, and 379, from the bad sides), 342-345 and 505-508 from the corner too. A full run with this version is to follow. Not checked: a Mac, a real person.
+Desktop checks with 1.20.3: all eight replayed and passed (the five green ones, and 379, from the bad sides), 342-345 and 505-508 from the corner too. The full run with this version is reported below. Not checked: a Mac, a real person.
 
 ## Change report: Fifth run, first half (2026-12-26)
 
@@ -2422,4 +2422,19 @@ Found and repaired:
 
 Automated tests: `tests` 156 passed; `puree_ui` 320 passed, 9 skipped.
 
-Desktop checks: 402 has not been replayed with 1.20.4 yet. Not checked: a Mac, a real person.
+Desktop checks: 402 replayed with 1.20.4 and passed, see below. Not checked: a Mac, a real person.
+
+## Change report: Fifth run, second half (2026-12-26)
+
+Request (user): "继续跑第二批，把剩下的步骤都测完" (the Radial engine).
+
+Feature IDs changed: F16 (turn check). Version 1.20.5. No new control.
+
+Method: real mouse under xvfb, 1.20.3. Steps 84-167, 252-335, 420-503, 588-671: all passed except 154, with the ending. With the first half, every one of the 672 steps has been played; two stopped (154, 402).
+
+Found and repaired:
+- 154: the coloured shape follows a part that was put near its place by eye, by the middle of its box. In a thin part a pull moves that middle too, so the shape ran ahead of the face by half of the pull and "A little further" came again and again. The place is now measured once a step, before the pull (`_part_shift`).
+
+Automated tests: `tests` 156 passed; `puree_ui` 321 passed, 9 skipped.
+
+Desktop checks: with 1.20.4, scaling, turning and moving with Blender's small panel open (402, 404, 505, 507, 11, 344) passed. With 1.20.5, all 17 extrusions passed with a first pull that is too short, and 146-154 in a row with the part placed by hand. The other 16 steps that edit faces (inset, bevel, resize) passed too. The other steps were not played again with 1.20.4 or 1.20.5. Not checked: a Mac, a real person.

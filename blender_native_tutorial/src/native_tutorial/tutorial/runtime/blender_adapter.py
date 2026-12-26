@@ -4511,23 +4511,26 @@ _SEL_CACHE=[0.,None]
 
 def _part_shift(index):
     """A part put near its place by eye is right, so what is marked on it afterwards (the face to click, the outline to pull
-    it to) follows the learner's own part. Only for steps that edit a part of a lesson made of parts. Reads only."""
+    it to) follows the learner's own part. Measured once a step, while the part is as it was: a pull changes its middle too,
+    and the outline would run ahead of the face. Only for steps that edit a part of a lesson made of parts. Reads only."""
     none=Vector((0,0,0));step=S['lesson']['steps'][index];win,_,_=_learner_window();obj=win.view_layer.objects.active if win else None
     if not TEACHER.world or str(step.get('operator')).startswith(('object.','curve.')) or obj is None or obj.type!='MESH' or not step.get('frames'):return none
+    m=obj.matrix_world;key=(index,obj.name,tuple(round(x,5) for row in m for x in row))
     now=time.monotonic();seen=S.get('part_shift')
-    if seen and seen[0]==(index,obj.name) and now-seen[1]<.3:return seen[2]
-    m=obj.matrix_world
+    if seen and seen[0]==key and (seen[3] or now-seen[1]<.3):return seen[2]
     if obj.mode=='EDIT':
         import bmesh
         points=[m@v.co for v in bmesh.from_edit_mesh(obj.data).verts]
     else:
-        found=_world_points(obj);points=found if found is not None else []
+        points=_world_points(obj)
+        if points is None:points=[]
     by=None
     if len(points):
         lo,hi=([f(float(q[i]) for q in points) for i in range(3)] for f in (min,max))
         by=following.shift((lo,hi),op_actions.box_of(step['frames'][0]['vertices']),op_actions.TOL_PLACE*_model_span())
+    found=by is not None
     if by is None and seen and seen[0][1]==obj.name:by=seen[2]       # already pulled: as before the pull
-    S['part_shift']=((index,obj.name),now,Vector(by) if by is not None else none)
+    S['part_shift']=(key,now,Vector(by) if by is not None else none,found)
     return S['part_shift'][2]
 
 

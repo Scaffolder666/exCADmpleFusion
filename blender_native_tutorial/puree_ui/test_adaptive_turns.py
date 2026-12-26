@@ -372,6 +372,17 @@ class SpotlightTests(unittest.TestCase):
         spec={'modifier':'BOOLEAN','settings':{'object':{'part':'p2'}},'parts':{'p2':{'lo':[1.6,0,0],'hi':[4.6,3,20]}}}      # placed by hand, a little off
         matches=lambda have:env['_modifier_matches'](types.SimpleNamespace(type='BOOLEAN',object=have),spec)
         self.assertEqual([matches(n) for n in ('first','second','far',None)],[False,True,False,False])
+    def test_the_outline_does_not_run_ahead_of_the_face_that_is_pulled(self):
+        N=types.SimpleNamespace
+        obj=N(name='Cover',type='MESH',mode='OBJECT',matrix_world=((1.,0.,0.,0.),(0.,1.,0.,0.)));plate=lambda y:[(0.,0.,0.),(38.,y,38.)]
+        points=[plate(5.)]
+        env={'S':{'lesson':{'steps':[{'operator':'mesh.extrude_region_move','frames':[{'vertices':plate(5.)}]}]*2}},'Vector':tuple,'time':N(monotonic=iter(range(99)).__next__),
+             'TEACHER':N(world=True),'_learner_window':lambda:(N(view_layer=N(objects=N(active=obj))),0,0),'_world_points':lambda o:points[0],'_model_span':lambda:100.,
+             'op_actions':N(TOL_PLACE=.05,box_of=lambda vs:{'lo':vs[0],'hi':vs[1]}),
+             'following':N(shift=lambda box,want,most:[((l+h)-(a+b))/2 for l,h,a,b in zip(*box,want['lo'],want['hi'])])}
+        exec(self.fn['_part_shift'],env);shift=lambda i=0:tuple(env['_part_shift'](i))
+        self.assertEqual(shift(),(0,0,0));points[0]=plate(6.);self.assertEqual(shift(),(0,0,0))        # step 154: half a pull is not a part put aside
+        obj.matrix_world=((1.,0.,0.,2.),(0.,1.,0.,0.));points[0]=[(2.,0.,0.),(40.,5.,38.)];self.assertEqual(shift(),(2,0,0))      # moved: follow it
     def test_a_resize_done_by_eye_needs_no_second_look(self):
         pulls=[{'key':'scale_x'},{'key':'scale_y'}];done={'scale_x'}
         steps=[{'operator':'transform.resize','frames':[]}]
