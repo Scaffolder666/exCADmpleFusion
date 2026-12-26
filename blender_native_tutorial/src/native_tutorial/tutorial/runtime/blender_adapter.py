@@ -1441,10 +1441,11 @@ def _draw_teacher_gesture():
             label=(_current_sub(p) or {}).get('hand') or _step_label(p['index'])
         label=_fit_text(label,small,free-20-extra)
         lw=min(free-20,max(_measure(label,small)+extra,_measure(head,size)+28*k if task else 0));lh=(68 if task else 44)*k
-        lx=max(8,min(free-lw-8,x+44*k));ly=max(8,min(region.height-lh-8,y-90*k))
-        if y<260*k:ly=min(region.height-lh-8,y+60*k)      # low on screen (the Adjust panel): above, clear of the turn card
-        near=lambda box:box and _beside(box,lw,lh,free,region.height,S.get('turn_card_rect'),k)
-        lx,ly=near(whole) or near(pull) or _clear_of(S.get('turn_card_rect'),lx,ly,lw,lh,region.width,region.height,10*k)
+        top=_visible_top(ctx)            # below Blender's bars, which are drawn over it
+        lx=max(8,min(free-lw-8,x+44*k));ly=max(8,min(top-lh-8,y-90*k))
+        if y<260*k:ly=min(top-lh-8,y+60*k)      # low on screen (the Adjust panel): above, clear of the turn card
+        near=lambda box:box and _beside(box,lw,lh,free,top,S.get('turn_card_rect'),k)
+        lx,ly=near(whole) or near(pull) or _clear_of(S.get('turn_card_rect'),lx,ly,lw,lh,region.width,top,10*k)
         _card(lx,ly,lw,lh,k,fill=TEACHER_HAND,border=(1,1,1,1),radius=16,line=2)
         if key:_keycap(lx+8*k,ly+6*k,key,click,k)
         _font(lx+14*k+(kw+10*k if key else 0),ly+13*k if task else ly+(lh-size)/2+3*k,label,small,(.90,.86,1.,1.) if task else (1,1,1,1))

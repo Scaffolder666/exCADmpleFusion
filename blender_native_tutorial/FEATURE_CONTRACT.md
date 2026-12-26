@@ -2279,3 +2279,28 @@ Regression tests run / outcomes: `pytest tests` 150 passed; `pytest puree_ui` 31
 Desktop checks performed / remaining: in Blender 5.3 under xvfb. Real mouse: cylinders of 16 and 64 sides and a cube pass as soon as they are added; a hexagon asks only for its 6 sides, the first cone for its two radii. Grid scale .5 before, .001 during, .5 after closing; .25 set by the learner during the lesson stays. Not checked: Mac.
 
 Known limitations or unintended effects: replaces "every new part asks for two or three numbers" in the report above. Saving the file during a lesson stores the grid scale, like the mm units. Blender remembers the last numbers typed in its panel, so the cylinder after a hexagon asks for its sides again.
+
+## Change report: Playing the lesson on and on with a real mouse (2026-12-26)
+
+Requested change: "把 usability 做到极致，就做这一个案例": play the Radial engine step after step with a real mouse and fix where a novice gets stuck.
+
+Feature IDs changed: F12, F17 (what is asked, shown and said in the learner's turn). View and drawing only; nothing of the learner's scene is written.
+
+Files changed: `runtime/following.py`, `runtime/camera.py`, `runtime/blender_adapter.py`; tests in `tests/test_following.py`, `puree_ui/test_teacher_presentation.py`.
+
+What the learner sees:
+- A part turned, moved or sized too far, or not far enough: the card says "It turned too far. Turn the green ring back a little …", without Ctrl+Z, and the hand shows what is left from where the part is now.
+- A ring is not seen from its edge, and a sizing handle does not point at the eye: the view turns aside first.
+- A move of a few pixels is seen from nearer; a move that ends outside the picture is seen from farther.
+- A part to click: the hand is on a spot that no other part covers. When all of it is covered, the card gives its name in the list at the top right.
+- A modifier whose adding step was skipped is asked for before its settings.
+- A size change too small to see is shown as a pull that can be seen.
+- The hand's caption stays below Blender's bars.
+
+Protected features checked: learner autonomy (F-invariant) unchanged; the checks only read the scene.
+
+Regression tests run / outcomes: `pytest tests` 151 passed; `pytest puree_ui` 313 passed, 9 skipped.
+
+Desktop checks performed / remaining: in Blender 5.3 under xvfb with real mouse events, each section starting from parts built by the script. Every step that had stopped the run (23, 199, 203, 205, 208, 344, 360, 379, 512, 524, 532, 547) passes after the change. The run through all 672 steps is still going on. Not checked: Mac, a person.
+
+Known limitations or unintended effects: a hidden part has to be found in the list by the learner; the hand does not point there. In that case the test script chose the part itself when the list had to be scrolled.
