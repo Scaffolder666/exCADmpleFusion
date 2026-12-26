@@ -618,6 +618,7 @@ body.pane-resizing,body.pane-resizing *{cursor:col-resize!important;user-select:
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script src="assets/emphasis.js"></script><script src="assets/voice.js"></script><script src="assets/blender_icons.js"></script>
 <script src="assets/grouping.js"></script><script src="assets/placed.js"></script>
+<script src="assets/ways.js"></script>
 <script src="assets/teaching_suggestions.js"></script>
 <script>
 const NAMES={R_21822:'Rocker bearing',R_116762:'L-bracket with 8 holes',S_45007:'Plate with fillet and holes',S_119123:'Turned body with steps',R_37040:'Base plate (podstawa)',
@@ -1802,13 +1803,17 @@ async function groupParts(k){const m=DATA.models[k];if(!m.provenance?.history_li
   if(new Set(m.operations.map(objName).filter(Boolean)).size>1)return groupNow(k,m);
   const p=await placeParts(m,null);if(p!==m)showGrouped(k,m,p)}
 // Once the parts are grouped, the service turns the recording into the steps a learner gets (Placed), so what the
-// author edits here is what Blender shows (user decision 2026-12-26). No AI. The recording stays if it fails.
+// author edits here is what Blender shows (user decision 2026-12-26). The recording stays if it fails.
 async function placeParts(m,a){if(!m.blender_lesson?.places||!REPLAY_URL)return m;
   aiStatus('Putting every part near its place…');
   try{const r=await fetch(REPLAY_URL.replace(/\/$/,'')+'/lesson',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({lesson:m.blender_lesson,outline:a&&{model:a.model,assemblies:a.assemblies},draft:true})}),L=r.ok?await r.json():null,p=L?.placed?Placed.apply(m,L):null;
+      body:JSON.stringify({lesson:m.blender_lesson,outline:a&&{model:a.model,assemblies:a.assemblies},ways:a?.ways,draft:true})}),L=r.ok?await r.json():null,p=L?.placed?Placed.apply(m,L):null;
     aiStatus(p?'':'The recorded steps are shown. Export still puts every part near its place.');return p||m}
   catch(e){aiStatus('The recorded steps are shown. Export still puts every part near its place.');return m}}
+// The AI chooses how each part is made; the service checks it. Without an answer the service's own rule decides.
+async function planWays(m,a){const s=Ways.summary(m.blender_lesson,a);if(!s||!REPLAY_URL)return;
+  aiStatus('Choosing how to make each part…');
+  try{const r=await fetch('/api/ways',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(s)});if(r.ok){a.ways=(await r.json()).ways;return true}}catch(e){}}
 function showGrouped(k,was,now){if(DATA.models[k]!==was||was.edited)return;
   DATA.models[k]=now;if(M===was){M=now;time=0;cur=0;secSel=0;camPart=null;markChanges();renderAll();playStep(0);startIntro(0)}}
 // Until the AI's chapters arrive, and if they never do, plain ones by rule: never the raw order of the recording,
@@ -1817,11 +1822,12 @@ function groupByRule(k,m){const a=Grouping.byRule(partsSummary(m),Emphasis.partT
 async function groupNow(k,m){
   const simple=async()=>{const p=await placeParts(m,plain);if(p!==m){const g=applyAssemblies(p,plain);g.byRule=true;showGrouped(k,plain,g)}
     aiStatus('The AI could not group the parts. Simple chapters are shown.')};
-  const cacheKey=m.id+"|dependencies-v1";let a=asmCache[cacheKey]||asmCache[m.id];
+  const cacheKey=m.id+"|dependencies-v1",keep=()=>{try{localStorage.setItem('cadpipe-asm-v1',JSON.stringify(asmCache))}catch(e){}};let a=asmCache[cacheKey]||asmCache[m.id];
   const plain=a?DATA.models[k]={...applyAssemblies(m,a),byRule:true}:groupByRule(k,m);   // shown until the final steps arrive; no AI wording for it
   if(!a)aiStatus('Grouping the parts into chapters…');
   if(!a)try{const r=await fetch('/api/assemble',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:m.title,parts:partsSummary(m)})});
-    if(!r.ok){return simple()}a=await r.json();if(!a.assemblies?.length){return simple()}asmCache[cacheKey]=a;try{localStorage.setItem('cadpipe-asm-v1',JSON.stringify(asmCache))}catch(e){}}catch(e){return simple()}
+    if(!r.ok){return simple()}a=await r.json();if(!a.assemblies?.length){return simple()}asmCache[cacheKey]=a;keep()}catch(e){return simple()}
+  if(!a.ways&&await planWays(m,a)){asmCache[cacheKey]=a;keep()}
   if(DATA.models[k]!==plain)return;aiStatus('');
   // chapters the author already changed are kept
   if(plain.edited)return;
