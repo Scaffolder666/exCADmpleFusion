@@ -30,6 +30,14 @@ def same(a, b):
     return a is not None and b is not None and a[0] == b[0] and a[2] == b[2] and abs(float(a[1]) - float(b[1])) < 1e-9
 
 
+def plan_grid(current, want, saved):
+    """As plan(), for the grid scale of one 3D view; want: target()'s Unit Scale. With it Add ▸ Mesh makes a shape
+    2 units large, as without a lesson (user decision 2026-12-26); in mm alone Blender makes it 2 m, far too big."""
+    row = lambda v: None if v is None else ('', v, '')
+    write, keep = plan(row(current), row(want), saved and (row(saved[0]), row(saved[1])))
+    return write and write[1], keep and (keep[0][1], keep[1][1])
+
+
 def plan(current, want, saved, undone=False):
     """What to do now.
 

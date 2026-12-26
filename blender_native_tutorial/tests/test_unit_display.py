@@ -66,5 +66,13 @@ class SceneUnitsTests(unittest.TestCase):
         self.assertEqual(U.plan(self.LEARNER, want, saved), (None, saved))       # the learner chose their own units
 
 
+    def test_the_views_grid_follows_and_comes_back(self):
+        write, saved = U.plan_grid(1., .001, None)
+        self.assertEqual((write, saved), (.001, (1., .001)))
+        self.assertEqual(U.plan_grid(.001, .001, saved), (None, saved))
+        self.assertEqual(U.plan_grid(.001, None, saved), (1., None))         # closed: the learner's own
+        self.assertEqual(U.plan_grid(.5, None, saved), (None, None))         # changed by the learner: kept
+
+
 if __name__ == '__main__':
     unittest.main()

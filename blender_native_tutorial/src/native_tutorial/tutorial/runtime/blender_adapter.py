@@ -129,6 +129,27 @@ def _sync_units():
         u.system=write[0];u.scale_length=write[1]
         if write[0]!='NONE':u.length_unit=write[2]
     S['units_saved']=(scene.session_uid,keep) if keep else None
+    _sync_grid(want)
+
+
+def _sync_grid(units):
+    """The grid scale of the tutorial's own 3D view, set and put back together with the mm units (user decision
+    2026-12-26), so that a part added from Blender's menu has the right size at once. Nothing else in the view is written."""
+    views={space.as_pointer():space for screen in bpy.data.screens for area in screen.areas for space in area.spaces if space.type=='VIEW_3D'}
+    found=TEACHER.target(S['window_id'],S['area_id']) if units and S['window_id'] else None
+    here=found[1].spaces.active.as_pointer() if found else None
+    if units and here is None:return
+    saved=S.get('grid_saved')
+    if saved and saved[0]!=here:                    # closed, or the tutorial is in another view now
+        if saved[0] in views:_write_grid(views[saved[0]],None,saved[1])
+        saved=None
+    S['grid_saved']=(here,_write_grid(views[here],units[1],saved[1] if saved else None)) if here in views else None
+
+
+def _write_grid(view,want,saved):
+    write,keep=scene_units.plan_grid(float(view.overlay.grid_scale),want,saved)
+    if write:view.overlay.grid_scale=write
+    return keep
 
 
 @persistent
@@ -5744,7 +5765,7 @@ CLASSES=(EXCAD_OT_open_floating,)
 
 @persistent
 def _file_loaded(_dummy):
-    S['units_saved']=None
+    S['units_saved']=None;S['grid_saved']=None
     TEACHER.stop_voice();TEACHER.__init__()
     TOUR.clear()
     S['studio_mode']=False

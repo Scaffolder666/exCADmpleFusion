@@ -22,7 +22,9 @@ regression checks and known limitations.
   One approved exception (user decision 2026-12-17): while a lesson with
   `source_scale.mm_per_unit` is open, the player sets the scene's length
   units to mm (`runtime/scene_units.py`) and restores the learner's own
-  units on close; nothing else in the scene is written.
+  units on close; nothing else in the scene is written. With it, and put
+  back the same way, goes the grid scale of the tutorial's own 3D view (user
+  decision 2026-12-26), so that Add ▸ Mesh makes parts of the right size.
 - Preserve the STEP + optional context workflow, consistent Studio/Player HUD,
   fabrication-oriented chapters, actual native operation results, teaching
   gestures, contextual visual/audio guidance and local first-visit Next.

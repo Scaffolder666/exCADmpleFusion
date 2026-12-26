@@ -2261,3 +2261,21 @@ Regression tests run / outcomes: `pytest tests` 149 passed; `pytest puree_ui` 31
 Desktop checks performed / remaining: in Blender 5.3 under xvfb with real mouse and key events, starting at the step with the earlier parts in place. Adding: cylinders of 16, 64 and 6 sides, a cube, a cone, and a cube by mistake. Modifiers: 16 steps, also with all modifiers folded, a wrong modifier and a wrong object. Apply Scale: 2 steps. With a cylinder of 32 sides: the face steps of the back screw, the cover, the valve crank and the flywheel, each played in a row. The other steps of these kinds were not each played. A script that calls Blender's tools played steps 0 to 33 in one go. Not checked: Mac, real voice, a real person.
 
 Known limitations or unintended effects: every new part asks for two or three numbers, because Blender's own default is 2 m. Shapes other than cube, cylinder and cone keep the earlier check, by number of points.
+
+## Change report: A new part has the right size at once (2026-12-26)
+
+Request (user): "要，让零件一加出来大小就对" (yes, make a part the right size as soon as it is added), after being asked whether the player may change one more display setting while a tutorial is open.
+
+Target feature IDs: F17, extending the approved mm exception (2026-12-17): the grid scale of the tutorial's own 3D view.
+
+Protected neighboring features: geometry, selection, mode, tool, Undo and every other view setting. Lessons without `source_scale.mm_per_unit` write nothing.
+
+Files changed and why: `runtime/scene_units.py` (`plan_grid`), `runtime/blender_adapter.py` (`_sync_grid`): Blender makes a new shape 2 m large divided by the unit scale, times the grid scale. The grid scale is set to the unit scale with the mm units and put back when the lesson closes or the add-on is turned off; a value the learner changed meanwhile is kept. `AGENTS.md`: the exception.
+
+Behavior changes approved by user: as in the request (2026-12-26).
+
+Regression tests run / outcomes: `pytest tests` 150 passed; `pytest puree_ui` 311 passed, 9 skipped.
+
+Desktop checks performed / remaining: in Blender 5.3 under xvfb. Real mouse: cylinders of 16 and 64 sides and a cube pass as soon as they are added; a hexagon asks only for its 6 sides, the first cone for its two radii. Grid scale .5 before, .001 during, .5 after closing; .25 set by the learner during the lesson stays. Not checked: Mac.
+
+Known limitations or unintended effects: replaces "every new part asks for two or three numbers" in the report above. Saving the file during a lesson stores the grid scale, like the mm units. Blender remembers the last numbers typed in its panel, so the cylinder after a hexagon asks for its sides again.
