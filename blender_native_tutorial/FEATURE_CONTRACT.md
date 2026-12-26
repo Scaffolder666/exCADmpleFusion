@@ -2521,4 +2521,4 @@ Service (`tools/f3d_replay`), no player change and no new player version: `/less
 
 Tried with the real AI, four runs per model: small V4 66 -> 65 steps in all four (the crankshaft is drawn on the front bushing and slid in); Radial 448, 448, 447, 448. One lesson of each was compiled in Blender: the final shapes equal the recordings.
 
-Tests: `tests` 175 passed. In a browser with the small V4 the export equals the lesson made directly. With a scripted real mouse steps 23-32 of the trial lesson passed; the whole new lesson was not played.
+Tests: `tests` 175 passed. In a browser with the small V4 the export equals the lesson made directly. The lesson made on the live site with the real AI (small V4, 65 steps) was then played with a scripted real mouse in eight stretches, each starting from the lesson's own parts: all 65 steps and the ending passed; one drag went too far, the player said so and it was corrected. Not checked: one learner's model from the first step to the last, the Radial lesson with this change, the voice, a Mac, a real person.
