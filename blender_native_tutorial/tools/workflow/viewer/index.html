@@ -815,10 +815,21 @@ function stepDir(o,d){const r=o?.args?.recorded,op=r?.op||'',ax=r?.props?.constr
       return q.normalize().multiplyScalar(.85).add(axis.clone().multiplyScalar(Math.sign(dot)*.5)).normalize()}}
   if(FACE_OPS.test(op)&&nv){const n=new THREE.Vector3(...nv).normalize();if(d.dot(n)<.5)return n.clone().multiplyScalar(1.4).add(d).normalize()}
   return d}
+// Turns the view around the part when a solid part stands in front of it, to the nearest side with a free view.
+function freeDir(i,box,d,dist){const solid=[],built=blendBuilt(i);if(!built)return d;built.updateMatrixWorld(true);built.traverse(o=>{if(o.isMesh&&!o.material.transparent)solid.push(o)});if(!solid.length)return d;
+  const up=new THREE.Vector3(0,0,1),ray=new THREE.Raycaster(),hidden=v=>{const cam=box.c.clone().addScaledVector(v,dist),x=new THREE.Vector3().crossVectors(up,v).normalize(),y=new THREE.Vector3().crossVectors(v,x);
+    return [[0,0],[1,0],[-1,0],[0,1],[0,-1]].filter(([a,b])=>{const to=box.c.clone().addScaledVector(x,a*box.r*.5).addScaledVector(y,b*box.r*.5).sub(cam),far=to.length();ray.set(cam,to.normalize());ray.far=far-box.r*.5;
+      return ray.intersectObjects(solid,false).length}).length};
+  const at=a=>d.clone().applyAxisAngle(up,THREE.MathUtils.degToRad(a));
+  let best=d,least=hidden(d);if(least<2)return d;
+  for(const a of [30,60,90,120,150,180])for(const s of [1,-1]){const n=hidden(at(a*s));
+    if(n<2){const more=at((a+30)*s);return hidden(more)<2?more:at(a*s)}      // a little further, so it is not seen along the edge of what hid it
+    if(n<least){best=at(a*s);least=n}}
+  return best}
 let camStep=-1;
 function followPart(){const turned=recorded()&&T[cur]?.clips.some(c=>c.kind==='view'&&time>=c.start),at=cur+(turned?'v':'');if(!M?.provenance?.history_limit||!CT||at===camStep)return;camStep=at;const o=M.operations[cur],box=stepBox(cur);if(!box)return;camPart=objName(o);
-  const m=bounds(M),r=Math.min(m.r,Math.max(box.r*1.15,m.r*(/(_add|_draw)$/.test(o.args?.recorded?.op||'')?.32:.12))),d0=C.position.clone().sub(CT.target).normalize(),d=stepDir(o,d0);
-  const half=THREE.MathUtils.degToRad(C.fov/2),fit=Math.min(half,Math.atan(Math.tan(half)*C.aspect)),dist=r/Math.sin(fit)*1.1;
+  const m=bounds(M),r=Math.min(m.r,Math.max(box.r*1.15,m.r*(/(_add|_draw)$/.test(o.args?.recorded?.op||'')?.32:.12))),d0=C.position.clone().sub(CT.target).normalize();
+  const half=THREE.MathUtils.degToRad(C.fov/2),fit=Math.min(half,Math.atan(Math.tan(half)*C.aspect)),dist=r/Math.sin(fit)*1.1,d=freeDir(cur,box,stepDir(o,d0),dist);
   const now=C.position.distanceTo(CT.target),mine=turned&&emphasisOf(cur).view;
   if(mine?.d){const c=box.c.clone().addScaledVector(new THREE.Vector3(...mine.o),box.r);camGoal={t:c,pos:c.clone().addScaledVector(new THREE.Vector3(...mine.d),mine.k*box.r),k:0,arc:[C.position.clone().sub(CT.target),CT.target.clone()]};return}
   if(d.dot(d0)>.995&&box.c.distanceTo(CT.target)<r*.15&&dist/now>.8&&dist/now<1.25)return;     // already shows it: keep still
