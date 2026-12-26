@@ -60,6 +60,10 @@ class CameraTests(unittest.TestCase):
             new=cam['handle_eye'](axis,eye);self.assertGreater(sum(a*b for a,b in zip(new,eye)),.75)
             for other in ((1,0,0),(0,1,0),(0,0,1)):self.assertIsNone(cam['handle_eye'](other,new))        # then one view for all three
         for axis in ((1,0,0),(0,1,0),(0,0,1)):self.assertIsNone(cam['handle_eye'](axis,(.6,-.53,.6)))
+    def test_an_arrow_does_not_end_on_the_square_of_its_colour(self):
+        for eye in ((.54,-.6,.59),(.56,-.61,.56),(.6,-.63,.49),(.61,-.65,.46)):       # steps 113, 356, 323, 542, 537: the green square was taken
+            new=cam['handle_eye']((0,1,0),eye);self.assertGreater(sum(a*b for a,b in zip(new,eye)),.9)
+            for axis in cam['AXES']:self.assertIsNone(cam['handle_eye'](axis,new))
     def test_a_part_beside_the_middle_is_seen_from_the_wanted_side(self):
         eye,beside,far=cam['normalize']((-.58,.58,.57)),(20.,-5.,30.),110.
         v=cam['aside'](eye,beside,far);seen=cam['normalize'](tuple(b+far*x for b,x in zip(beside,v)))

@@ -2389,4 +2389,22 @@ Found and repaired:
 
 Automated tests: `tests` 156 passed; `puree_ui` 319 passed, 9 skipped.
 
-Desktop checks with 1.20.2: 254, 376, 587, 116, 107, 598 from the bad sides, 378-386 and 594-601 in a row with parts turned by hand: all passed. A full run with this version is to follow. Not checked: a Mac, a real person.
+Desktop checks with 1.20.2: 254, 376, 587, 116, 107, 598 from the bad sides, 378-386 and 594-601 in a row with parts turned by hand: all passed. The full run with this version is reported below. Not checked: a Mac, a real person.
+
+## Change report: Fourth run (2026-12-26)
+
+Request (user): "把 usability 做到极致，就做这一个案例" (the Radial engine).
+
+Feature IDs changed: F14 (view). Version 1.20.3. No new control.
+
+Method: real mouse under xvfb, 1.20.2, four runs side by side. 638 steps logged as passed, eight stopped (11, 113, 154, 323, 356, 379, 537, 542); the time limit cut off the last steps of three runs (163-167, 325-335, 664-671).
+
+Found and repaired:
+- 113, 323, 356, 537, 542: from the corner of the model, the green arrow ends beside Blender's small square of the same colour; the mouse took the square and the part went two other ways. `camera.handle_eye` now measures how far the end of the arrow is from that square on the screen.
+- 11: the part lay behind Blender's own small panel at the bottom left, left open after its numbers were typed. The view now comes to the part (`_move_hidden`).
+- 379: after the first direction the view turned round the middle of the whole step, and the part was out of the picture. It now turns round the part (`_request_tool_view`).
+- 154: the test's own mouse pulled further each time it tried again; not a fault of the player.
+
+Automated tests: `tests` 156 passed; `puree_ui` 320 passed, 9 skipped.
+
+Desktop checks with 1.20.3: all eight replayed and passed (the five green ones, and 379, from the bad sides), 342-345 and 505-508 from the corner too. A full run with this version is to follow. Not checked: a Mac, a real person.

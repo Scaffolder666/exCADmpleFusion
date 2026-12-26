@@ -94,19 +94,21 @@ def handle_eye(axis,eye):
     if a is None or e is None or _can_take(a,e):return None
     side=-1 if e[2]<-.05 else 1
     views=[(math.cos(z)*math.cos(h),math.sin(z)*math.cos(h),side*math.sin(h)) for z in map(math.radians,range(0,360,5)) for h in map(math.radians,range(10,66,5))]
-    return max((v for v in views if all(_can_take(w,v) for w in AXES)),key=lambda v:_dot(v,e))
+    return max((v for v in views if all(_can_take(w,v,.46) for w in AXES)),key=lambda v:_dot(v,e))
 
 
 AXES=((1.,0.,0.),(0.,1.,0.),(0.,0.,1.))
+SQUARE=.48      # Blender's small squares are this far out along two arrows; each has the colour of the third
 
 
-def _can_take(axis,eye):
-    """Seen from nearer its end, an arrow lies on the small square of the same colour; and two arrows can lie one over the
-    other on the screen. Then the mouse takes the wrong one and the part goes another way."""
-    if abs(_dot(axis,eye))>.62:return False
+def _can_take(axis,eye,clear=.43):
+    """Can the mouse take the end of this arrow and nothing else? Not when it points at the eye, when it lies on the small
+    square of the same colour (nearer than `clear`, in arrow lengths), or over another arrow: the part goes another way then."""
+    if abs(_dot(axis,eye))>.7:return False
     flat=lambda v:_sub(v,_mul(eye,_dot(v,eye)))
-    tip=flat(axis)
-    for other in map(flat,(w for w in AXES if abs(_dot(w,axis))<.9)):
+    tip=flat(axis);others=[w for w in AXES if abs(_dot(w,axis))<.9]
+    if len(others)==2 and _len(_sub(tip,flat(_mul(_add(*others),SQUARE))))<clear:return False
+    for other in map(flat,others):
         on=max(0.,min(1.,_dot(tip,other)/max(1e-9,_dot(other,other))))
         if _len(_sub(tip,_mul(other,on)))<.3:return False
     return True

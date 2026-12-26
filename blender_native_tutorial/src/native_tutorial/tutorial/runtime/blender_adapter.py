@@ -468,19 +468,21 @@ def _part_at(obj):
 
 
 def _move_hidden(turn,step):
-    """The arrow to drag, or the place where the part goes, is out of the picture or under the panel: come back to it.
+    """The arrow to drag, or the place where the part goes, is out of the picture or under a panel: come back to it.
     Once for each place the learner puts the part. Reads only."""
     if step.get('operator')!='object.transform' or _dragging():return False
     move=_part_move(turn,step);win,area,region=_learner_window();obj=win.view_layer.objects.active if win else None
     if not move or region is None or S.get('move_seen')==_part_at(obj):return False
     view=area.spaces.active.region_3d;axis=Vector(move[0]);middle=Vector(move[2][0])+TEACHER.offset
     with bpy.context.temp_override(window=win,area=area,region=region):right=_free_right(bpy.context);top=_visible_top(bpy.context)
+    small=next((r for r in area.regions if r.type=='HUD' and r.width>1 and r.height>1),None)      # Blender's own small panel at the bottom left
     for q in (middle-axis*move[1]/2,middle+axis*move[1]/2):
         at=location_3d_to_region_2d(region,view,q);on=location_3d_to_region_2d(region,view,q+axis*view.view_distance*.01)
         if at is None or on is None:return True
         way=on-at
         for x,y in (at,at+way.normalized()*_handle_px() if way.length>1e-3 else at):
             if not (40*_k()<x<right and 0<y<top-10*_k()):return True
+            if small and 0<=x+region.x-small.x<=small.width and 0<=y+region.y-small.y<=small.height:return True
     return False
 
 
@@ -526,7 +528,7 @@ def _request_tool_view(turn):
     if move:
         zoom=camera.move_zoom(_pull_px(step,rotation,move),move[2],*TEACHER.looking_at(found[1]))
         if zoom==1 and not eye and _move_hidden(turn,step):zoom=1.01
-        if zoom!=1:target=move[2]
+        target=move[2]      # where the part is now, not half-way of the whole step
         S['move_seen']=_part_at(part)
     zoom=zoom if move else 1. if op in ('transform.resize','object.transform') else camera.pull_zoom(_pull_px(step,rotation),_handle_px() if op=='mesh.inset' else None,target[1],view.view_distance)
     middle=Vector(target[0])+TEACHER.offset
