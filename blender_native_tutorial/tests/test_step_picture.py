@@ -183,8 +183,10 @@ class InSightTests(unittest.TestCase):
         eye = np.array([.5, -.7, .5]) / np.linalg.norm([.5, -.7, .5])
         spot = turning.ring_spot((1, 0, 0), eye, 1.2)
         self.assertAlmostEqual(float(spot[0]), 0)
-        self.assertAlmostEqual(abs(float(spot[1])), abs(float(spot[2])))        # half way between the green and the blue ring
-        self.assertGreater(float(spot @ eye), 0)                                # on the side that is seen
+        self.assertGreater(min(abs(spot[1]), abs(spot[2])), .4)                 # between the green and the blue ring
+        for axis, look in (((0, 1, 0), (.4, -.64, .65)), ((1, 0, 0), (.64, .3, .7)), ((-1, 0, 0), (.77, -.64, .05))):
+            look = np.array(look) / np.linalg.norm(look)
+            self.assertGreater(float(turning.ring_spot(axis, look, 1.2) @ look), .55)     # facing them, not out at the white circle
         self.assertIsNone(turning.ring_spot((.6, .8, 0), eye, 1.2))
 
     def test_only_a_face_turned_away_is_out_of_sight(self):

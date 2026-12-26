@@ -49,7 +49,15 @@ class CameraTests(unittest.TestCase):
         for axis,eye in (((0,1,0),(.9,.2,.4)),((0,1,0),(.9,-.2,.4)),((0,0,1),(1,0,0))):
             new=cam['turning_eye'](axis,eye);self.assertAlmostEqual(abs(sum(a*b for a,b in zip(new,axis))),math.cos(math.radians(50)))
             self.assertGreater(sum(a*b for a,b in zip(new,eye)),.5)                 # still from the learner's side
-        self.assertIsNone(cam['turning_eye']((1,0,0),(.8,0,.6)))
+        self.assertIsNone(cam['turning_eye']((1,0,0),(.7,0,.71)))
+        flat=cam['turning_eye']((1,0,0),(-.84,-.26,.47))               # flat from the front: it lies on Blender's white circle
+        self.assertAlmostEqual(flat[0],-math.cos(math.radians(50)));self.assertGreater(flat[2],0)
+
+    def test_an_arrow_is_not_seen_from_near_its_end(self):
+        eye=(.53,-.71,.47);new=cam['handle_eye']((0,1,0),eye)          # there it lies on the small green square
+        self.assertAlmostEqual(new[1],-math.cos(math.radians(58)))     # and the view stays on their side
+        self.assertTrue(new[0]>0 and new[2]>0)
+        for axis in ((1,0,0),(0,1,0),(0,0,1)):self.assertIsNone(cam['handle_eye'](axis,(.6,-.53,.6)))
     def test_a_tiny_pull_is_seen_from_nearer(self):
         zoom=cam['pull_zoom']
         self.assertEqual(zoom(60,None,1,100),1)

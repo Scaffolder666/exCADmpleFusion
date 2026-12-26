@@ -520,7 +520,7 @@ def _request_tool_view(turn):
     win,_,_=_learner_window();part=win.view_layer.objects.active if win and op=='object.transform' else None
     at=part.matrix_world.translation if part else _learner_selection_world() or view.view_location      # seen from where the camera is: beside the middle, that is another angle
     seen=view.view_location+rotation@Vector((0,0,view.view_distance))-at
-    eye=camera.pulling_eye(along,seen) if along else camera.turning_eye(ring,seen) if ring else None
+    eye=(camera.handle_eye if op in ('object.transform','transform.resize') else camera.pulling_eye)(along,seen) if along else camera.turning_eye(ring,seen) if ring else None
     if eye:rotation=teacher.looking_from(eye) or rotation
     if op=='mesh.extrude_region_move' and _pull_px(step,rotation)<camera.PULL_PX:target=camera.pulled_part(step) or target      # a few pixels long: come close to the face itself
     if move:
@@ -1701,6 +1701,14 @@ def _see_offsets_open(region,modifiers):
     S['offsets_open']=opened
 
 
+def _there(place):
+    """The learner's part at this place of the lesson, and any other exactly as near: two holes side by side are both
+    'about there', but only one of them is meant. Read-only."""
+    off=lambda it:float(abs(it[2]-place['lo']).sum()+abs(it[3]-place['hi']).sum())
+    near=[(off(it),it) for it in _scene_parts() if _same_place(it,place)];best=min((d for d,_ in near),default=0.)
+    return [it for d,it in near if d<=best+1e-4*_model_span()]
+
+
 def _own_name(sub,setting=None):
     """What the learner's own list calls the part that this modifier setting has to pick ("Cylinder.004"), found by where
     it is; None when nothing is to be picked now. The lesson's name for it is not in that list. Read-only."""
@@ -1709,9 +1717,7 @@ def _own_name(sub,setting=None):
     if place is None:return None
     now=time.monotonic();seen=S.get('own_name')
     if not seen or seen[0]!=(want['part'],setting) or now-seen[1]>1.:
-        off=lambda it:float(abs(it[2]-place['lo']).sum()+abs(it[3]-place['hi']).sum())
-        found=min((it for it in _scene_parts() if _same_place(it,place)),key=off,default=None)
-        seen=S['own_name']=((want['part'],setting),now,found and found[0].name)
+        found=_there(place);seen=S['own_name']=((want['part'],setting),now,found[0][0].name if found else None)
     return seen[2]
 
 
@@ -3548,6 +3554,8 @@ def _check_turn(first,last):
     if not faces or len(faces)>40000:return 'shape',None,[]
     if first==last:       # one pull by hand is judged as a pull, by eye: "about there" counts (user, 2026-12-24)
         step=S['lesson']['steps'][last];share=_pulled_share(step)
+        if step['operator']=='transform.resize' and S['lesson'].get('project') and _subs(step) and all(_sub_done(last,x['key']) for x in _subs(step)):
+            return 'match',100,[]        # each direction was already accepted: no second, stricter look
         if share is not None and share>=.02:
             return ('match',100,[]) if _pulled_enough(step,share) else ('bigger' if share>1 else 'smaller',None,[])
     from mathutils.bvhtree import BVHTree
@@ -3804,8 +3812,7 @@ def _modifier_matches(mod,spec):
         have=getattr(mod,key,None)
         if isinstance(want,dict):
             place=(spec.get('parts') or {}).get(want['part'])
-            item=next((it for it in _scene_parts() if it[0]==have),None)
-            if have is None or (place is not None and (item is None or not _same_place(item,place))):return False
+            if have is None or (place is not None and all(it[0]!=have for it in _there(place))):return False
             continue
         if isinstance(want,(bool,str)):
             if have!=want:return False

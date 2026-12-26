@@ -363,6 +363,25 @@ class SpotlightTests(unittest.TestCase):
         self.assertNotIn('elif hole',self.fn['_draw_spotlight'])
         self.assertIn('if _dim_on():_dim_except',self.fn['_draw_spotlight'])
         self.assertIn('spot=_dim_on()',self.fn['_draw_real_ui'])
+    def test_of_two_holes_side_by_side_only_the_one_that_is_meant_counts(self):
+        import numpy as np
+        hole=lambda name,x:(name,8,np.array((x,0.,0.)),np.array((x+3.,3.,20.)))
+        parts=[hole('first',0.),hole('second',1.5),hole('far',40.)]
+        env={'_scene_parts':lambda:parts,'_model_span':lambda:100.,'_same_place':lambda it,p:abs(it[2][0]-p['lo'][0])<3}
+        exec(self.fn['_there'],env);exec(self.fn['_modifier_matches'],env)
+        spec={'modifier':'BOOLEAN','settings':{'object':{'part':'p2'}},'parts':{'p2':{'lo':[1.6,0,0],'hi':[4.6,3,20]}}}      # placed by hand, a little off
+        matches=lambda have:env['_modifier_matches'](types.SimpleNamespace(type='BOOLEAN',object=have),spec)
+        self.assertEqual([matches(n) for n in ('first','second','far',None)],[False,True,False,False])
+    def test_a_resize_done_by_eye_needs_no_second_look(self):
+        pulls=[{'key':'scale_x'},{'key':'scale_y'}];done={'scale_x'}
+        steps=[{'operator':'transform.resize','frames':[]}]
+        env={'S':{'lesson':{'steps':steps,'project':True}},'_object_step':lambda s:False,'_subs':lambda s:pulls,'_sub_done':lambda i,k:k in done,
+             '_learner_window':lambda:(types.SimpleNamespace(view_layer=types.SimpleNamespace(objects=types.SimpleNamespace(active=types.SimpleNamespace(type='MESH')))),None,None),
+             'FACE_DIRECTION_ONLY':(),'_turn_target':lambda a,b:{},'_learner_points':lambda o:([(0,0,0)],[(0,)]),'_pulled_share':lambda s:.8,
+             '_pulled_enough':lambda s,x:False}
+        exec(self.fn['_check_turn'],env)
+        self.assertEqual(env['_check_turn'](0,0)[0],'smaller')
+        done.add('scale_y');self.assertEqual(env['_check_turn'](0,0)[0],'match')
     def test_the_view_follows_the_direction_asked_for_now(self):
         env={};exec(self.fn['_asked_keys'],env);keys=env['_asked_keys']
         item=lambda k,done:{'key':k,'done':done}

@@ -76,23 +76,33 @@ def turning_drag(normal,eye):
 PULL_ANGLE=math.radians(50)
 
 
-def pulling_eye(normal,eye):
+def pulling_eye(normal,eye,steep=.87,angle=PULL_ANGLE):
     """From where to look when something is pulled along `normal`, or None when `eye` will do. Pulled toward the
     eye, nothing moves on the screen: then the view leans to the side it already leans to."""
     n,e=normalize(normal),normalize(eye)
-    if n is None or e is None or abs(_dot(n,e))<.87:return None
+    if n is None or e is None or abs(_dot(n,e))<steep:return None
     if _dot(n,e)<0:e=_mul(e,-1)
     side=_sub(e,_mul(n,_dot(n,e)))
     if _len(side)<.05:side=_sub((0,0,1),_mul(n,n[2])) if abs(n[2])<.9 else (0.,-1.,0.)
-    return _add(_mul(n,math.cos(PULL_ANGLE)),_mul(normalize(side),math.sin(PULL_ANGLE)))
+    return _add(_mul(n,math.cos(angle)),_mul(normalize(side),math.sin(angle)))
+
+
+def handle_eye(axis,eye):
+    """The same for Blender's arrows and boxes. Seen from nearer its end, an arrow lies on the small square of the same
+    colour, and that one moves the part two other ways. The three axes can all pass, so the view does not sway."""
+    n,e=normalize(axis),normalize(eye)
+    if n and e and _dot(n,e)<0:n=_mul(n,-1)       # the end that is already on their side
+    return pulling_eye(n,eye,.62,math.radians(58))
 
 
 def turning_eye(axis,eye):
     """From where to look when a part is turned about `axis`, or None when `eye` will do. Blender turns it by the angle
-    the mouse goes round on the screen: with the ring seen from its edge, a short way along it is half a turn."""
+    the mouse goes round on the screen: with the ring seen from its edge, a short way along it is half a turn.
+    Seen flat from the front, the ring lies on Blender's white circle, and that one turns the part another way."""
     n,e=normalize(axis),normalize(eye)
-    if n is None or e is None or abs(_dot(n,e))>=.6:return None
+    if n is None or e is None:return None
     if _dot(n,e)<0:n=_mul(n,-1)
+    if _dot(n,e)>=.6:return pulling_eye(n,e,.78)
     return _add(_mul(n,math.cos(PULL_ANGLE)),_mul(normalize(_sub(e,_mul(n,_dot(n,e)))),math.sin(PULL_ANGLE)))
 
 

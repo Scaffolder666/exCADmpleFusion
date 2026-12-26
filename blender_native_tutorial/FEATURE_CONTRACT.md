@@ -2354,3 +2354,20 @@ Files changed: `runtime/blender_adapter.py` (`_start_ending`, `_ending`, `_endin
 Regression tests run / outcomes: `pytest tests` 156 passed; `pytest puree_ui` 315 passed, 9 skipped.
 
 Desktop checks performed / remaining: real mouse under xvfb on the Radial engine: one full round, a round stopped by dragging the view, and one with every second part removed. Not checked: the voice, a Mac, other lessons.
+
+## Change report: Second run through all 672 steps (2026-12-26)
+
+Request (user): "把 usability 做到极致，就做这一个案例" (the Radial engine).
+
+Feature IDs changed: F14 (view), F12 (gestures), F17 (turn check). Version 1.20.1. No new control.
+
+Method: real mouse under xvfb. Steps 0-335 with 1.19.4, the rest with 1.20.0. 665 steps passed; 376, 532, 600, 663 stopped or were cut off, 578 and 580 were passed over, 671 was played apart.
+
+Found and repaired:
+- 376, 532: seen from near its end, an arrow or box lies beside Blender's small square of the same colour; the mouse took the square and the part went two other ways. For a move or a resize the view now leans until the axis is at least 52 degrees from the eye, on the learner's side (`camera.handle_eye`).
+- Turning (seen at 598, 378, 73 from other sides): a ring seen flat lies on Blender's white circle, and that one was taken. The view keeps the ring between 39 and 53 degrees (`turning_eye`), and the hand takes it at its clearest place (`turning.ring_spot`).
+- 663: the resize was accepted by eye, then a second, stricter check held the learner with an old list. Each direction accepted now ends the step (`_check_turn`).
+- 578, 580: two holes side by side; the first one counted as the second, so the second was never cut. Only the part nearest to the lesson's place counts (`_there`).
+- 600: a click on the right face did not count once in the long run. It passed in five replays from four sides; cause not found.
+
+Desktop checks: 12 turns from 12 directions, 9 moves or resizes from other sides, 574-580 and 520-527 in a row, 663-664: all passed. A third run with this version is to follow. Not checked: a Mac, a real person.

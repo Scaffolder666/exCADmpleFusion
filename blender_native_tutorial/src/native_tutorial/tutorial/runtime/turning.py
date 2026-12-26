@@ -27,19 +27,28 @@ def _directions(n=64):
 DIRECTIONS = _directions()
 
 
+WHITE = 1.14       # Blender's white circle around the three rings, for a ring of 1 (measured)
+
+
 def ring_spot(axis, towards, angle):
-    """Where to take a turning ring: a direction from the part's middle, on the side the learner sees, and
-    half way between the places where the other two rings cross it (there Blender may take another ring).
+    """Where to take a turning ring: a direction from the part's middle, on the side the learner sees and, on the
+    screen, clear of the other two rings and of the white circle (there Blender may take one of those).
     None when the turn is not about X, Y or Z. towards: the direction to the eye."""
     axis, towards = np.asarray(axis, dtype=float), np.asarray(towards, dtype=float)
     main = int(np.argmax(np.abs(axis)))
     if abs(axis[main]) < .999:
         return None
-    a, b = np.eye(3)[(main + 1) % 3], np.eye(3)[(main + 2) % 3]
+    towards = towards / np.linalg.norm(towards)
+    round_ = np.arange(72) * math.tau / 72
+    ring = lambda k: np.outer(np.cos(round_), np.eye(3)[(k + 1) % 3]) + np.outer(np.sin(round_), np.eye(3)[(k + 2) % 3])
+    flat = lambda p: p - np.outer(p @ towards, towards)       # as on the screen
     n = axis / np.linalg.norm(axis)
-    spots = [(i * a + j * b) / 2 ** .5 for i in (-1, 1) for j in (-1, 1)]
-    after = lambda s: s * math.cos(angle) + np.cross(n, s) * math.sin(angle)
-    return max(spots, key=lambda s: 2 * float(s @ towards) + float(after(s) @ towards))
+    spots = ring(main)
+    others = np.concatenate([q[q @ towards > -.05] for q in (ring((main + 1) % 3), ring((main + 2) % 3))])
+    near = np.linalg.norm(flat(spots)[:, None] - flat(others)[None], axis=2).min(axis=1)
+    clear = np.minimum(near, WHITE - np.linalg.norm(flat(spots), axis=1))
+    after = spots * math.cos(angle) + np.cross(n, spots) * math.sin(angle)
+    return spots[np.argmax(np.where(spots @ towards > .15, clear + .1 * (after @ towards), -9.))]
 
 
 def middle(points):
