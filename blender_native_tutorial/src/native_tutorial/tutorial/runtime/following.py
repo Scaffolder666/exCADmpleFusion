@@ -36,7 +36,7 @@ def part(name, moved=(), ready=False, listed=''):
     it, gets = ('them', 'They get') if name.endswith('s') and not name.endswith('ss') else ('it', 'It gets')
     if listed and not ready:
         return {'key': 'part', 'title': f'First click {listed}',
-                'text': f'The {name} {"are" if it == "them" else "is"} hidden behind another part. In the list at the top right, click the name {listed}.'}
+                'text': f'The {name} {"are" if it == "them" else "is"} hidden behind another part. In the list at the top right, scroll to the name {listed} and click it.'}
     return None if ready else {'key': 'part', 'title': f'First click the {name}', 'text': f'This step is about the {name}, so click {it} in the picture. {gets} an orange outline.'}
 
 

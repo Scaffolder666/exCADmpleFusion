@@ -33,7 +33,7 @@ class FollowingTests(unittest.TestCase):
         self.assertEqual(following.part('base')['title'], 'First click the base')
         hidden = following.part('crank pin', listed='Cylinder.004')
         self.assertEqual(hidden['title'], 'First click Cylinder.004')        # nothing of it to click in the picture
-        self.assertIn('In the list at the top right, click the name Cylinder.004.', hidden['text'])
+        self.assertIn('In the list at the top right, scroll to the name Cylinder.004 and click it.', hidden['text'])
         found = following.part('mount holes', ['base'], True)
         self.assertEqual(found['key'], 'undo')
         self.assertIn('That changed the base, not only the mount holes.', found['text'])

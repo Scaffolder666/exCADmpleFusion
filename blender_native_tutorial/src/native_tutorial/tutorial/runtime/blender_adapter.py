@@ -537,7 +537,7 @@ def _redraw():
     try:
         for window in bpy.context.window_manager.windows:
             for area in window.screen.areas:
-                if area.type=='VIEW_3D' or area.type=='PROPERTIES' and _hand_in_properties():area.tag_redraw()
+                if area.type=='VIEW_3D' or area.type=='PROPERTIES' and _hand_in_properties() or area.type=='OUTLINER' and _in_the_list(2.):area.tag_redraw()
     except Exception:pass
 
 
@@ -1654,6 +1654,20 @@ def _properties_goal(sub):
     if place is None:return None
     _,region,(x,y,w,h)=place[:3]
     return Vector((region.x+x+w*.5,region.y+y+(h*.45 if h<region.height*.5 else h*.8)))
+
+
+def _in_the_list(seconds=1.):
+    """The learner is to click a name in Blender's list of parts (one more redraw clears its frame)."""
+    return time.monotonic()-S.get('list_at',-9.)<seconds
+
+
+def _draw_list():
+    """A yellow frame around the learner's list of parts while a name there is to be clicked. Draw-only."""
+    ctx=bpy.context
+    if not _in_the_list() or not S.get('studio_player') or ctx.window is None or ctx.window.as_pointer()!=S['window_id']:return
+    k=_dpi();gpu.state.blend_set('ALPHA')
+    try:_draw_focus_frame((2*k,2*k,ctx.region.width-4*k,ctx.region.height-4*k),FOCUS_YELLOW)
+    finally:gpu.state.blend_set('NONE')
 
 
 def _hand_in_properties():
@@ -2787,6 +2801,7 @@ def _follow_part(turn,step):
     if step['operator']=='object.transform':ready=ready and {o.name for o in layer.objects if o.select_get(view_layer=layer)}<=turn['mine'] and active.select_get(view_layer=layer)
     spot=None if ready else _part_spot(boxes[0]);listed=spot[0] if spot and spot[1] is None else ''
     found=following.part(outline.plain(step.get('part')).lower() or 'part',moved,ready,listed)
+    if listed and found['key']=='part':S['list_at']=time.monotonic()
     if found:return dict(found,place=boxes[0]) if found['key']=='part' and not listed else found
     if step['operator']=='object.modifier_add' and key=='mod_add' and len(active.modifiers)>turn['modifiers'][active.name]:
         return following.other_modifier(active.modifiers[-1].name,op_actions.MODIFIER_INFO[step['args']['type']][0])       # not the one asked for, or it would be done
@@ -5899,6 +5914,7 @@ def register(include_panel=False):
         S['draw_tools']=bpy.types.SpaceView3D.draw_handler_add(_draw_real_ui,(),'TOOLS','POST_PIXEL')
         try:S['draw_hud']=bpy.types.SpaceView3D.draw_handler_add(_draw_real_ui,(),'HUD','POST_PIXEL')   # Adjust Last Operation panel
         except Exception as exc:S['draw_hud']=None;print('[EXCAMPLE] HUD frame:',exc)
+        S['draw_list']=bpy.types.SpaceOutliner.draw_handler_add(_draw_list,(),'WINDOW','POST_PIXEL')
         for kind in ('WINDOW','NAVIGATION_BAR'):
             S['draw_properties_'+kind]=bpy.types.SpaceProperties.draw_handler_add(_draw_properties,(),kind,'POST_PIXEL')
     if not bpy.app.timers.is_registered(_tick):
@@ -5925,6 +5941,8 @@ def unregister():
     for name,kind in (('draw3d','WINDOW'),('draw2d','WINDOW'),('draw_header','HEADER'),('draw_tools','TOOLS'),('draw_hud','HUD')):
         if S.get(name) is not None:
             bpy.types.SpaceView3D.draw_handler_remove(S[name],kind);S[name]=None
+    if S.get('draw_list') is not None:
+        bpy.types.SpaceOutliner.draw_handler_remove(S['draw_list'],'WINDOW');S['draw_list']=None
     for kind in ('WINDOW','NAVIGATION_BAR'):
         if S.get('draw_properties_'+kind) is not None:
             bpy.types.SpaceProperties.draw_handler_remove(S['draw_properties_'+kind],kind);S['draw_properties_'+kind]=None

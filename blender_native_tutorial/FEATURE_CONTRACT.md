@@ -2303,4 +2303,4 @@ Regression tests run / outcomes: `pytest tests` 151 passed; `pytest puree_ui` 31
 
 Desktop checks performed / remaining: in Blender 5.3 under xvfb with real mouse events, each section starting from parts built by the script. Every step that had stopped the run (23, 199, 203, 205, 208, 344, 360, 379, 512, 524, 532, 547) passes after the change. The run through all 672 steps is still going on. Not checked: Mac, a person.
 
-Known limitations or unintended effects: a hidden part has to be found in the list by the learner; the hand does not point there. In that case the test script chose the part itself when the list had to be scrolled.
+Known limitations or unintended effects: a hidden part has to be found in the list by the learner: the list gets a yellow frame, not a hand on the name. Checked at step 360 with the wrong part selected; the script then chose the part itself, without scrolling the list.
