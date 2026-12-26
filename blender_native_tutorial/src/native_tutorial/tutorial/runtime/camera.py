@@ -88,11 +88,36 @@ def pulling_eye(normal,eye,steep=.87,angle=PULL_ANGLE):
 
 
 def handle_eye(axis,eye):
-    """The same for Blender's arrows and boxes. Seen from nearer its end, an arrow lies on the small square of the same
-    colour, and that one moves the part two other ways. The three axes can all pass, so the view does not sway."""
-    n,e=normalize(axis),normalize(eye)
-    if n and e and _dot(n,e)<0:n=_mul(n,-1)       # the end that is already on their side
-    return pulling_eye(n,eye,.62,math.radians(58))
+    """The same for Blender's arrows and boxes, or None when this one can be taken from here. Else the nearest view,
+    from above or below as now, in which all three can: the next directions of the same part need no other view."""
+    a,e=normalize(axis),normalize(eye)
+    if a is None or e is None or _can_take(a,e):return None
+    side=-1 if e[2]<-.05 else 1
+    views=[(math.cos(z)*math.cos(h),math.sin(z)*math.cos(h),side*math.sin(h)) for z in map(math.radians,range(0,360,5)) for h in map(math.radians,range(10,66,5))]
+    return max((v for v in views if all(_can_take(w,v) for w in AXES)),key=lambda v:_dot(v,e))
+
+
+AXES=((1.,0.,0.),(0.,1.,0.),(0.,0.,1.))
+
+
+def _can_take(axis,eye):
+    """Seen from nearer its end, an arrow lies on the small square of the same colour; and two arrows can lie one over the
+    other on the screen. Then the mouse takes the wrong one and the part goes another way."""
+    if abs(_dot(axis,eye))>.62:return False
+    flat=lambda v:_sub(v,_mul(eye,_dot(v,eye)))
+    tip=flat(axis)
+    for other in map(flat,(w for w in AXES if abs(_dot(w,axis))<.9)):
+        on=max(0.,min(1.,_dot(tip,other)/max(1e-9,_dot(other,other))))
+        if _len(_sub(tip,_mul(other,on)))<.3:return False
+    return True
+
+
+def aside(eye,beside,distance):
+    """Which way to look for a part to be seen from `eye` though it lies aside: `beside` goes from the part to the
+    middle of the view, `distance` from there to the camera."""
+    e=normalize(eye);on=_dot(e,beside);root=on*on-_dot(beside,beside)+distance*distance
+    if root<0 or on+math.sqrt(root)<=0:return e
+    return normalize(_sub(_mul(e,on+math.sqrt(root)),beside))
 
 
 def turning_eye(axis,eye):

@@ -2368,6 +2368,25 @@ Found and repaired:
 - Turning (seen at 598, 378, 73 from other sides): a ring seen flat lies on Blender's white circle, and that one was taken. The view keeps the ring between 39 and 53 degrees (`turning_eye`), and the hand takes it at its clearest place (`turning.ring_spot`).
 - 663: the resize was accepted by eye, then a second, stricter check held the learner with an old list. Each direction accepted now ends the step (`_check_turn`).
 - 578, 580: two holes side by side; the first one counted as the second, so the second was never cut. Only the part nearest to the lesson's place counts (`_there`).
-- 600: a click on the right face did not count once in the long run. It passed in five replays from four sides; cause not found.
+- 600: a click on the right face did not count once in the long run. It passed in five replays from four sides; cause found in the third run, see below.
 
-Desktop checks: 12 turns from 12 directions, 9 moves or resizes from other sides, 574-580 and 520-527 in a row, 663-664: all passed. A third run with this version is to follow. Not checked: a Mac, a real person.
+Desktop checks: 12 turns from 12 directions, 9 moves or resizes from other sides, 574-580 and 520-527 in a row, 663-664: all passed. The third run is reported below. Not checked: a Mac, a real person.
+
+## Change report: Third run, not finished (2026-12-26)
+
+Request (user): "把 usability 做到极致，就做这一个案例" (the Radial engine).
+
+Feature IDs changed: F14 (view), F16 (turn check, following). Version 1.20.2. No new control.
+
+Method: real mouse under xvfb, 1.20.1, three runs side by side. Stopped by the time limit of two hours: 419 steps passed, seven stopped (107, 116, 254, 376, 385, 587, 600), the rest was not played.
+
+Found and repaired:
+- 254, 376, 587: the leaned view of 1.20.1 could put two arrows in one line on the screen; the mouse took the other one. The view now goes to the nearest side from which all three arrows can be taken, and stays there for the next directions (`camera.handle_eye`). It also counts that the part lies beside the middle and that the picture makes room for the panel (`camera.aside`, `teacher.looking_at_part`).
+- 385, 600: a cylinder turned by eye, a few degrees off, with 32 sides where the author's has 64: the click on the right end did not count. Now the face counts that is the nearest of theirs to the marked one (`target_selection.snap`). This is the cause of the open question at 600.
+- 116: the same few degrees took a tick away: Y was done, Z a little too short, and Y was asked again. One direction is now also judged by the part's own shape (`_tilted_there`).
+- A part not made small enough was told "It is too big now ... back". It says "It is too big. Drag the green box a little toward the middle".
+- 107: the test's own mouse was too fast; not a fault of the player.
+
+Automated tests: `tests` 156 passed; `puree_ui` 319 passed, 9 skipped.
+
+Desktop checks with 1.20.2: 254, 376, 587, 116, 107, 598 from the bad sides, 378-386 and 594-601 in a row with parts turned by hand: all passed. A full run with this version is to follow. Not checked: a Mac, a real person.

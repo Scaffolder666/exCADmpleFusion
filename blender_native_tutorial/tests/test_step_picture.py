@@ -146,6 +146,11 @@ class TurnTests(unittest.TestCase):
         self.assertTrue(there([17.4, 0, 0]))
         self.assertFalse(there([0, 0, 0]))                         # not moved yet
         self.assertFalse(there([8, 0, 0]))
+        # up a little too short: the direction already done stays ticked (step 116)
+        two, up = at(goal + [16.7, -10.2, 0]), self.turned(screw, 97) + [16.0, -10.5, 33.8]
+        judged = lambda axis: turning.moved_there(up, turning.shape_in_box(steps, two), two, first, 2., axis)
+        self.assertTrue(judged(1))
+        self.assertFalse(judged(2) or turning.moved_there(up, turning.shape_in_box(steps, two), two, first, 2.))
         click = {k: v for k, v in at(end).items() if k != 'id'}     # "click the screw": its place has no id
         self.assertTrue(turning.moved_there(self.turned(screw, 97) + [16.7, -10.2, 38.1], turning.shape_in_box(steps, click), click, None, 2.))
         near = at(goal + [1.9, 0, 0])                              # a short move, within what counts as close

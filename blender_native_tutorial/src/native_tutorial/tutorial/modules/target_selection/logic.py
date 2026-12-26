@@ -65,14 +65,17 @@ def fit(points, lo, hi, tlo, thi):
     return [tuple((p[i] - learner_c[i]) * scales[i] + target_c[i] for i in range(3))
             for p in points], tspan
 
-def snap(every, count, learner_mids, reach):
+def snap(every, own, learner_mids, reach):
     """A part turned or placed by eye is a little off, and so is the face clicked on it: each picked item counts as the
-    lesson's item it lies nearest to. Only when both have as many items, within reach, and no two share the same one."""
-    if count != len(every):
-        return learner_mids
+    lesson's item it lies nearest to, within reach, when no other pick shares it. `own`: all items of the learner's part.
+    With another number of them (a cylinder with fewer sides), the pick must also be the nearest one they have."""
     away = lambda a, b: sum((x - y) ** 2 for x, y in zip(a, b))
-    near = [min(range(len(every)), key=lambda i: away(every[i], m)) for m in learner_mids]
-    return [tuple(every[i]) if near.count(i) == 1 and away(every[i], m) <= reach * reach else m for i, m in zip(near, learner_mids)]
+    nearest = lambda items, p: min(range(len(items)), key=lambda i: away(items[i], p))
+    near = [nearest(every, m) for m in learner_mids]
+    same = len(own) == len(every)
+    meant = lambda i, m: near.count(i) == 1 and away(every[i], m) <= reach * reach and (
+        same or away(own[nearest(own, every[i])], m) < 1e-9)
+    return [tuple(every[i]) if meant(i, m) else m for i, m in zip(near, learner_mids)]
 
 def selection_matches(target_mids, learner_mids, tol):
     """Per target item: has the learner selected it? (one at a time, 2026-12-08)"""

@@ -55,9 +55,16 @@ class CameraTests(unittest.TestCase):
 
     def test_an_arrow_is_not_seen_from_near_its_end(self):
         eye=(.53,-.71,.47);new=cam['handle_eye']((0,1,0),eye)          # there it lies on the small green square
-        self.assertAlmostEqual(new[1],-math.cos(math.radians(58)))     # and the view stays on their side
-        self.assertTrue(new[0]>0 and new[2]>0)
+        self.assertTrue(-.63<new[1]<0<new[0] and new[2]>0)             # and the view stays on their side
+        for axis,eye in (((1,0,0),(-.68,.04,.73)),((1,0,0),(-.78,.62,.01)),((1,0,0),(-.67,0,.74))):     # steps 254, 376, 587: two arrows in one line
+            new=cam['handle_eye'](axis,eye);self.assertGreater(sum(a*b for a,b in zip(new,eye)),.75)
+            for other in ((1,0,0),(0,1,0),(0,0,1)):self.assertIsNone(cam['handle_eye'](other,new))        # then one view for all three
         for axis in ((1,0,0),(0,1,0),(0,0,1)):self.assertIsNone(cam['handle_eye'](axis,(.6,-.53,.6)))
+    def test_a_part_beside_the_middle_is_seen_from_the_wanted_side(self):
+        eye,beside,far=cam['normalize']((-.58,.58,.57)),(20.,-5.,30.),110.
+        v=cam['aside'](eye,beside,far);seen=cam['normalize'](tuple(b+far*x for b,x in zip(beside,v)))
+        for a,b in zip(seen,eye):self.assertAlmostEqual(a,b)
+        for a,b in zip(cam['aside'](eye,(0,0,0),far),eye):self.assertAlmostEqual(a,b)
     def test_a_tiny_pull_is_seen_from_nearer(self):
         zoom=cam['pull_zoom']
         self.assertEqual(zoom(60,None,1,100),1)

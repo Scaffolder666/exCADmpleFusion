@@ -129,6 +129,16 @@ def looking_from(eye):
     x.normalize();return Matrix((x,z.cross(x),z)).transposed().to_quaternion()
 
 
+def looking_at_part(eye,part,goal,area):
+    """The view's rotation from which `part` itself is seen from `eye`: it lies aside of the middle of the work, and
+    the whole picture makes room for the panel, by how much depends on the rotation. None straight from above."""
+    view=area.spaces.active.region_3d;middle,distance=goal;rotation=looking_from(eye)
+    for _ in range(8):
+        if rotation is None:return None
+        rotation=looking_from(camera.aside(eye,tuple(_shifted_centre((middle,distance,rotation),area,view)-part),distance))
+    return rotation
+
+
 class Teacher:
     # Undo gives every scene a new Python object: the tutorial's scene is known by its number.
     @property

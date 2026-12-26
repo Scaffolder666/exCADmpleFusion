@@ -99,24 +99,24 @@ def _others(start, want):
         yield rotated(start, axis, -angle, pivot)
 
 
-def in_place(now, want, start=None, model_tol=0.):
-    """Turned like `want` and with its middle where `want` has it, by eye."""
+def in_place(now, want, start=None, model_tol=0., axis=slice(None)):
+    """Turned like `want` and with its middle where `want` has it, by eye. `axis`: judge its place in this direction only."""
     now, want = np.asarray(now, dtype=float), np.asarray(want, dtype=float)
     span = float(np.ptp(want, axis=0).max()) or 1.
     tol = max(TOL_CENTRE * span, min(model_tol, TOL_SMALL * span))
     before = middle(np.asarray(start, dtype=float)) if start is not None else None
-    return bool(_close(middle(now), middle(want), tol, before, TOL_MOVED * span).all()) and faces_right(now, want, start)
+    return bool(_close(middle(now), middle(want), tol, before, TOL_MOVED * span)[axis].all()) and faces_right(now, want, start)
 
 
 def _box(box):
     return np.asarray(box['lo'], dtype=float), np.asarray(box['hi'], dtype=float)
 
 
-def middle_near(lo, hi, want, model_tol):
+def middle_near(lo, hi, want, model_tol, axis=slice(None)):
     """A quick first look, before a part's points are read."""
     a, b = _box(want)
     limit = max(TOL_CENTRE * (b - a).max(), min(model_tol, TOL_SMALL * (b - a).max())) * 1.5 + 1e-9
-    return bool((np.abs((np.asarray(lo) + hi) / 2 - (a + b) / 2) <= limit).all())
+    return bool((np.abs((np.asarray(lo) + hi) / 2 - (a + b) / 2)[axis] <= limit).all())
 
 
 def shape_in_box(steps, want):
@@ -133,7 +133,7 @@ def shape_in_box(steps, want):
     return None
 
 
-def moved_there(now, shape, want, start=None, model_tol=0.):
+def moved_there(now, shape, want, start=None, model_tol=0., axis=slice(None)):
     """`now` has the teacher's shape at the box `want`. `start`: the box before a move; a step that turns or
     sizes the part has its own checks."""
     lo, hi = _box(want)
@@ -143,7 +143,7 @@ def moved_there(now, shape, want, start=None, model_tol=0.):
         if np.abs((b - a) - (hi - lo)).max() > 2e-3 * ((hi - lo).max() or 1.):
             return False
         before = shape + (a + b) / 2 - (lo + hi) / 2
-    return in_place(now, shape, before, model_tol)
+    return in_place(now, shape, before, model_tol, axis)
 
 
 def motion(before, after):

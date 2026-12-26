@@ -519,7 +519,7 @@ def _request_tool_view(turn):
     S['tool_view']=(i,asked);view=found[1].spaces.active.region_3d;rotation=view.view_rotation.copy()
     win,_,_=_learner_window();part=win.view_layer.objects.active if win and op=='object.transform' else None
     at=part.matrix_world.translation if part else _learner_selection_world() or view.view_location      # seen from where the camera is: beside the middle, that is another angle
-    seen=view.view_location+rotation@Vector((0,0,view.view_distance))-at
+    flat=view.view_perspective=='ORTHO';seen=rotation@Vector((0,0,1)) if flat else view.view_location+rotation@Vector((0,0,view.view_distance))-at
     eye=(camera.handle_eye if op in ('object.transform','transform.resize') else camera.pulling_eye)(along,seen) if along else camera.turning_eye(ring,seen) if ring else None
     if eye:rotation=teacher.looking_from(eye) or rotation
     if op=='mesh.extrude_region_move' and _pull_px(step,rotation)<camera.PULL_PX:target=camera.pulled_part(step) or target      # a few pixels long: come close to the face itself
@@ -529,7 +529,9 @@ def _request_tool_view(turn):
         if zoom!=1:target=move[2]
         S['move_seen']=_part_at(part)
     zoom=zoom if move else 1. if op in ('transform.resize','object.transform') else camera.pull_zoom(_pull_px(step,rotation),_handle_px() if op=='mesh.inset' else None,target[1],view.view_distance)
-    if eye or zoom!=1:TEACHER.go_to((Vector(target[0])+TEACHER.offset,view.view_distance*zoom,rotation),found[1])
+    middle=Vector(target[0])+TEACHER.offset
+    if eye and not flat:rotation=teacher.looking_at_part(eye,at,(middle,view.view_distance*zoom),found[1]) or rotation
+    if eye or zoom!=1:TEACHER.go_to((middle,view.view_distance*zoom,rotation),found[1])
 
 
 def _request_whole_focus():
@@ -3322,7 +3324,8 @@ def _selection_progress(first,last):
     if t['kind']=='edges':mids=[sc((e.verts[0].co+e.verts[1].co)/2) for e in bm.edges if e.select]
     else:mids=[sc(f.calc_center_median()) for f in bm.faces if f.select]
     mapped,tspan=turn_check.fit(mids,lo,hi,*t['bounds'])
-    logic=_selection_logic();mapped=logic.snap(t['every'],len(bm.edges) if t['kind']=='edges' else len(bm.faces),mapped,.12*tspan)
+    own=[sc((e.verts[0].co+e.verts[1].co)/2) for e in bm.edges] if t['kind']=='edges' else [sc(f.calc_center_median()) for f in bm.faces]
+    logic=_selection_logic();mapped=logic.snap(t['every'],turn_check.fit(own,lo,hi,*t['bounds'])[0],mapped,.12*tspan)
     m,n,extra=logic.selection_progress(t['mids'],mapped,.02*tspan)
     return m,n,extra,t['kind'],st.get('shortcut') or '',logic.selection_matches(t['mids'],mapped,.02*tspan)
 
@@ -3670,15 +3673,15 @@ def _same_place(item,want,start=None):
     return _exact_place(item,want) or op_actions.box_fits(item[2],item[3],want,start,_model_span()) or _tilted_there(item,want,start)
 
 
-def _tilted_there(item,want,start):
+def _tilted_there(item,want,start,axis=slice(None)):
     """A part turned a few degrees off in an earlier step fills a wider box ever after, most of all a small
-    one: it is judged by its own shape and its middle, whatever is done with it next."""
+    one: it is judged by its own shape and its middle (in the direction `axis`, or all), whatever is done with it next."""
     tol=op_actions.TOL_PLACE*_model_span()
-    if not turning.middle_near(item[2],item[3],want,tol):return False
+    if not turning.middle_near(item[2],item[3],want,tol,axis):return False
     turn=S.get('turn');steps=S['lesson']['steps']
     last=turn['last'] if turn and turn['last']!=START else engine.position(S['lesson'],S['elapsed'])['index']
     shape=turning.shape_in_box(steps[:last+1],want);points=_world_points(item[0]) if shape is not None else None
-    return points is not None and turning.moved_there(points,shape,want,start,tol)
+    return points is not None and turning.moved_there(points,shape,want,start,tol,axis)
 
 
 def _exact_place(item,want):
@@ -3792,7 +3795,8 @@ def _object_check(spec):
     if spec['type']=='obj_at':           # this part where it goes (typed Location / Rotation / Size)
         # one of several moves in a row (S X, S Y, S Z): done once the part is where it, or a later one, puts it
         if any(_placed(item,p,spec) for p in spec.get('places') or [spec['place']]):return True
-        return spec.get('axis') is not None and op_actions.box_fits(item[2],item[3],spec['place'],spec.get('start'),_model_span(),spec['axis'])
+        axis=spec.get('axis');place,start=spec['place'],spec.get('start')
+        return axis is not None and (op_actions.box_fits(item[2],item[3],place,start,_model_span(),axis) or _tilted_there(item,place,start,axis))
     if spec['type']=='obj_applied':      # Ctrl+A leaves the shape where it is: the numbers themselves read 0, 0 and 1 again
         turned=active.matrix_basis.to_quaternion().angle
         off={'location':max(map(abs,active.location))/_model_span(),'rotation':min(turned,2*math.pi-turned),'scale':max(abs(v-1) for v in active.scale)}

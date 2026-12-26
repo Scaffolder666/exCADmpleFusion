@@ -105,14 +105,20 @@ class FollowingTests(unittest.TestCase):
         tilted = [(x, y * math.cos(a) - z * math.sin(a), y * math.sin(a) + z * math.cos(a)) for x, y, z in vs]
         lo, hi = ([f(v[k] for v in tilted) for k in range(3)] for f in (min, max))
 
-        def seen(picked):
+        def seen(picked, own=None):
             mids = [tuple(sum(tilted[i][k] for i in faces[p]) / len(faces[p]) for k in range(3)) for p in picked]
             mapped, span = logic.fit(mids, lo, hi, *t['bounds'])
             self.assertEqual(logic.selection_progress(t['mids'], mapped, .02 * span)[0], 0)      # what went wrong at step 600
-            return logic.selection_progress(t['mids'], logic.snap(t['every'], len(faces), mapped, .12 * span), .02 * span)
+            return logic.selection_progress(t['mids'], logic.snap(t['every'], own or t['every'], mapped, .12 * span), .02 * span)
         self.assertEqual(seen([0]), (1, 1, 0))
         self.assertEqual(seen([1]), (0, 1, 1))      # the back is still the wrong face
         self.assertEqual(seen([5]), (0, 1, 1))
+        # a cylinder with another number of sides (Radial engine steps 385 and 600): the nearest face they have is meant
+        mine = [tuple(sum(tilted[i][k] for i in f) / len(f) for k in range(3)) for f in faces]
+        mine = logic.fit(mine, lo, hi, *t['bounds'])[0] + [(99., 99., 99.)]
+        self.assertEqual(seen([0], mine), (1, 1, 0))
+        self.assertEqual(seen([1], mine), (0, 1, 1))
+        self.assertEqual(seen([5], mine), (0, 1, 1))
 
     def test_the_last_card_says_what_was_built(self):
         self.assertEqual(following.finished('Radial engine', True, True), ('You built it: Radial engine',
@@ -141,6 +147,8 @@ class FollowingTests(unittest.TestCase):
         self.assertEqual(far['text'], 'It turned too far. Turn the green ring back a little, until it fits the coloured shape.')
         self.assertEqual(following.not_there('obj_translate', 'Move tool  ▸  drag the red arrow', False)['text'],
                          'Drag the red arrow a little more, until it is at the coloured shape.')
+        self.assertEqual(following.not_there('obj_resize', 'Scale tool  ▸  drag the green handle', True)['text'],
+                         'It is too big. Drag the green box a little toward the middle, until it fits the coloured shape.')
         self.assertIn('Press S, then X, and move the mouse nearer to it', following.not_there('obj_resize', 'press S, X', True, 'X')['text'])
 
 if __name__ == '__main__':

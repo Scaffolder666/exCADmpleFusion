@@ -94,8 +94,9 @@ def not_there(kind, hand, over, keys=''):
     elif kind == 'obj_rotate':
         do = f'Turn {grip} {"back a little" if over else "a little more"}'
     else:
-        do = f'Drag {grip} {"back a little" if over else "a little more"}'
-    was = {'obj_translate': 'That went too far', 'obj_rotate': 'It turned too far', 'obj_resize': 'It is too big now'}[kind]
+        back = 'a little toward the middle' if kind == 'obj_resize' else 'back a little'      # also when it was to be made smaller
+        do = f'Drag {grip} {back if over else "a little more"}'
+    was = {'obj_translate': 'That went too far', 'obj_rotate': 'It turned too far', 'obj_resize': 'It is too big'}[kind]
     fits = 'is at' if kind == 'obj_translate' else 'fits'
     return {'key': 'more', 'title': 'A little back' if over else 'A little further',
             'text': (was + '. ' if over else '') + f'{do}, until it {fits} the coloured shape.'}
