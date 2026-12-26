@@ -2948,7 +2948,8 @@ def _follow_tick(turn,now):
     if found and found['key']=='select':turn['sel']=S['picked'][1]
     text=found and found['text'];same=text==turn.get('fix_seen');turn.update(fix_seen=text,fix_key=found and found['key'])
     if not same or text==(turn.get('fix') or {}).get('text'):return
-    before=turn.get('fix');turn['fix']=found;turn['you_since']=now          # the light comes on again
+    before=turn.get('fix');turn['fix']=found
+    if not following.unfinished(found or before):turn['you_since']=now          # a mistake, or one put right: the light comes on again
     if found and (before or {}).get('key')!=found['key']:
         TEACHER.narrate({'index':('fix',turn['first'],found['key'],now),'stage':'YOU'},float(bpy.context.window_manager.excadmple_speed),S['lesson'],text_override=found['text'])
 
@@ -4173,7 +4174,10 @@ def _spotlight_on():
 def _learner_operating():
     """Has the learner pressed a key or clicked since this turn asked them?"""
     turn=S.get('turn') or {};start=turn.get('you_since') or turn.get('since');t=TEACHER.learner_input_at
-    return following.working(start,t,time.monotonic(),_dragging())
+    now=time.monotonic();busy=_dragging()
+    if busy:turn['busy_at']=now
+    if t is not None:t=max(t,turn.get('busy_at') or t)      # the pause is counted from the end of the drag
+    return following.working(start,t,now,busy)
 
 
 def _hands_off():

@@ -56,6 +56,11 @@ def handle(did, hand):
 QUIET = 6.      # seconds without a click or key: the learner may be looking for what to do
 
 
+def unfinished(fix):
+    """Right so far, only not far enough: no mistake. The card says so, but the light and the hand wait for a pause."""
+    return bool(fix) and fix['key'] == 'more' and fix['title'] == 'A little further'
+
+
 def working(asked, touched, now, busy=False):
     """Is the learner at work on what was asked at `asked`? Then nothing points or darkens: the picture is theirs.
     touched: their last click or key (the end of the click before does not count); busy: a tool is in its drag."""

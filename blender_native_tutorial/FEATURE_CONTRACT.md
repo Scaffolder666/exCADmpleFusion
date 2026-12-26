@@ -2317,10 +2317,11 @@ Feature IDs changed: F13 (anchored visual guidance), F12 (hand), F17 (more auton
 Behavior:
 - Something new is asked: one bright place with the hand; all else in the 3D view is darker. A hidden part: only the list at the top right is framed. The light does not spill onto the EXCAMPLE panel.
 - The learner clicks or presses a key: hand, frame, arrow and darkening go; the coloured goal shape and the step card stay, and the EXCAMPLE panel is slightly darker.
-- They come back for the next thing asked, after a mistake, or after 6 seconds without a click or key (never in the middle of a drag).
+- A pull or turn that is only too short is no mistake: the card says "A little further" at once, the hand and the light wait for the pause.
+- They come back for the next thing asked, after a mistake, or after 6 seconds without a click or key (6 seconds: user decision 2026-12-26; never in the middle of a drag).
 
 Files changed: `runtime/following.py` (`working`), `runtime/blender_adapter.py` (`_hands_off`, `_asked`, `_draw_spotlight`); tests in `tests/test_following.py`, `puree_ui/test_adaptive_turns.py`, `puree_ui/test_teacher_presentation.py`.
 
-Regression tests run / outcomes: `pytest tests` 153 passed; `pytest puree_ui` 314 passed, 9 skipped.
+Regression tests run / outcomes: `pytest tests` 154 passed; `pytest puree_ui` 314 passed, 9 skipped.
 
-Desktop checks performed / remaining: real mouse under xvfb, steps 116–119, 199 and 360 pass with it; pictures taken before and during a drag. Not checked: whether 6 seconds feels right to a person; Mac; the areas outside the 3D view are not darkened.
+Desktop checks performed / remaining: real mouse under xvfb, steps 116–119, 199 and 360 pass with it; at step 199 a short pull followed by a pause was timed; pictures taken before and during a drag. Not checked: whether 6 seconds feels right to a person; Mac; the areas outside the 3D view are not darkened.

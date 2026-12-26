@@ -86,6 +86,11 @@ class FollowingTests(unittest.TestCase):
         self.assertTrue(following.modifier_added(steps, 3, 2, 1))
 
 
+    def test_a_pull_that_is_only_too_short_is_no_mistake(self):
+        self.assertTrue(following.unfinished(following.not_there('obj_resize', 'Drag the red handle', False)))
+        self.assertFalse(following.unfinished(following.not_there('obj_resize', 'Drag the red handle', True)))
+        self.assertFalse(following.unfinished(None))
+
     def test_nothing_points_while_the_learner_works(self):
         work = following.working
         self.assertFalse(work(10., 9., 11.))            # just asked: one place to look
