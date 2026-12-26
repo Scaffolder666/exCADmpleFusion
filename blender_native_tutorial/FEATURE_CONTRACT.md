@@ -2364,7 +2364,7 @@ Feature IDs changed: F14 (view), F12 (gestures), F16 (turn check). Version 1.20.
 Method: real mouse under xvfb. Steps 0-335 with 1.19.4, the rest with 1.20.0. 665 steps passed; 376, 532, 600, 663 stopped or were cut off, 578 and 580 were passed over, 671 was played apart.
 
 Found and repaired:
-- 376, 532: seen from near its end, an arrow or box lies beside Blender's small square of the same colour; the mouse took the square and the part went two other ways. For a move or a resize the view now leans until the axis is at least 52 degrees from the eye, on the learner's side (`camera.handle_eye`).
+- 376, 532: seen from near its end, an arrow is short and the pull only a few pixels long; the script stopped there. Replayed from other sides, the arrow also lay beside Blender's small square of the same colour: the mouse took the square and the part went two other ways. For a move or a resize the view now leans until the axis is at least 52 degrees from the eye, on the learner's side (`camera.handle_eye`).
 - Turning (seen at 598, 378, 73 from other sides): a ring seen flat lies on Blender's white circle, and that one was taken. The view keeps the ring between 39 and 53 degrees (`turning_eye`), and the hand takes it at its clearest place (`turning.ring_spot`).
 - 663: the resize was accepted by eye, then a second, stricter check held the learner with an old list. Each direction accepted now ends the step (`_check_turn`).
 - 578, 580: two holes side by side; the first one counted as the second, so the second was never cut. Only the part nearest to the lesson's place counts (`_there`).
