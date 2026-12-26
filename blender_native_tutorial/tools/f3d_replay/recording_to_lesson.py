@@ -934,7 +934,7 @@ def chapter_sections(steps, group, assemblies):
     return out
 
 
-def author_lesson(lesson, outline=None, texts=None, draft=False):
+def author_lesson(lesson, outline=None, texts=None, draft=False, ways=None):
     """The lesson as the author left it in the Studio (user decision 2026-12-23: AI groups
     once, in the Studio; the Blender player only plays what the Studio exports).
     `outline` is the Studio's outline (chapters with their sections and parts, the format
@@ -942,7 +942,8 @@ def author_lesson(lesson, outline=None, texts=None, draft=False):
     "mod:PART:MODIFIER" for a saved modifier) to the author's {title, do, how, why} (`do`: what the step does, one sentence without keys or numbers).
     The recorded steps, their numbers and their order inside a part never change.
     draft: for the Studio, right after the parts are grouped (user decision 2026-12-26): the steps the learner will get,
-    marked "placed", so that the author edits them. Sent back at export, they keep their order."""
+    marked "placed", so that the author edits them. Sent back at export, they keep their order.
+    ways: how each part is made, chosen by the AI (place_parts.place)."""
     lesson = json.loads(json.dumps(lesson))
     places = lesson.pop("places", None)         # where each part can be drawn (place_parts.measure)
     placed = lesson.pop("placed", False)        # the steps the author saw in the Studio: not ordered again
@@ -963,7 +964,7 @@ def author_lesson(lesson, outline=None, texts=None, draft=False):
                     st["why_source"] = "author-written" if edit.get("why_source") == "author-written" else "ai-inferred"
     if places:          # every part is made near its place, now that the order is known
         chapter = {p: g for g, a in enumerate(asm["assemblies"]) for p in a["parts"]}.get if asm else None
-        lesson["steps"] = place_parts.place(lesson["steps"], places, _before, chapter)
+        lesson["steps"] = place_parts.place(lesson["steps"], places, _before, chapter, ways if isinstance(ways, dict) else None)
         ids = {st["id"] for st in lesson["steps"]}
         for d in lesson.get("decisions") or []:
             d["step_ids"] = [k for k in d["step_ids"] if k in ids]

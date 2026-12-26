@@ -24,6 +24,7 @@ SIDES_LEAST = 3         # a face seen through a gap only is as good as hidden
 SWAY = .1               # the eye is near, not infinitely far: a side counts as free with this much to spare
 EDGE = .94              # the drag starts this far out: the very edge of a face cannot be pointed at
 FAR = .45               # pushed in at most this share of the model's size
+FAR_ASKED = .7          # the same, when a designer (the AI) asks for it: a shaft slid through its bearings
 SPAN = 60.              # a shape longer than this many times its width is not drawn by eye
 
 
@@ -251,40 +252,46 @@ def after(graph, start):
     return out
 
 
+def _usable(s, ob, i, steps, graph, index, built, done, group):
+    """Can this part be drawn on this spot when it is made at step i? The sides it is seen from, and whether the face
+    must be made first, or None."""
+    late, more = False, set()
+    if s.get("on"):
+        j, k = index[s["from"]], index.get(s.get("until"))
+        if j in done and (k in done if k is not None else False):
+            return None                     # that face is gone by now
+        late = j not in done
+        if late and (group is None or group(steps[j]["part"]) != group(steps[i]["part"])):
+            return None
+        if i in after(graph, j) or j == i or k is not None and k in after(graph, i):
+            return None
+        more = {s["on"]}
+    near = built | more
+    if near & set(s.get("through") or ()):
+        return None                         # it would stick through another part while it is drawn
+    free = [look for parts, look in s["seen"] if not near & set(parts)]
+    return (free, late) if len(free) >= min(SIDES_LEAST, len(s["seen"])) else None
+
+
 def _pick(ob, i, steps, info, graph, index, built, done, group, whole, cuts):
-    """The best spot for this part when it is made at step i: on a face, or in front of it. Not on a part that only cuts
-    a hole when there is another, and not from the far side of the model. whole: the model's size."""
+    """The best spot by rule: on a face, or a short way in front of it. Not on a part that only cuts a hole when there is
+    another, and not from the far side of the model. whole: the model's size."""
     best = None
     for s in info["spots"]:
-        late, more = False, []
-        if s.get("on"):
-            j, k = index[s["from"]], index.get(s.get("until"))
-            if j in done and (k in done if k is not None else False):
-                continue                    # that face is gone by now
-            late = j not in done
-            if late and (group is None or group(steps[j]["part"]) != group(steps[i]["part"])):
-                continue
-            if i in after(graph, j) or j == i or k is not None and k in after(graph, i):
-                continue
-            more = [s["on"]]
-        near = built | set(more)
-        if near & set(s.get("through") or ()):
-            continue                        # it would stick through another part while it is drawn
-        free = [look for parts, look in s["seen"] if not near & set(parts)]
-        if len(free) < min(SIDES_LEAST, len(s["seen"])):
+        ok, way = _usable(s, ob, i, steps, graph, index, built, done, group), s["far"] / whole
+        if not ok or way > FAR:
             continue
-        way = s["far"] / whole
-        if way > FAR:
-            continue
-        rank = (s["far"] > 0, way + .1 * late + .3 * (s.get("on") in cuts) - .05 * (s["axes"][2][2] > .5), -len(free))
+        rank = (s["far"] > 0, way + .1 * ok[1] + .3 * (s.get("on") in cuts) - .05 * (s["axes"][2][2] > .5), -len(ok[0]))
         if best is None or rank < best[0]:
-            best = (rank, s, free)
+            best = (rank, s, ok[0])
     return best and best[1:]
 
 
-def place(steps, places, before, group=None):
+def place(steps, places, before, group=None, ways=None):
     """The steps with every part drawn near its place. `before`: recording_to_lesson._before. `group`: part name -> its
-    chapter; only then may a part wait for the face of a part that comes later in the same chapter (a step's "on")."""
+    chapter; only then may a part wait for the face of a part that comes later in the same chapter (a step's "on").
+    ways: part name -> the AI's choice, the number of a spot or "beside" (user decision 2026-12-26). What cannot be done
+    is refused, and the rule decides."""
     graph = before(steps)
     index = {st["id"]: i for i, st in enumerate(steps)}
     own, built, done, out = {}, set(), set(), {}
@@ -297,7 +304,14 @@ def place(steps, places, before, group=None):
         if own[ob][0] == i and info:
             mine = [steps[j] for j in own[ob]]
             n = _opening(mine)
-            found = _pick(ob, i, steps, info, graph, index, built, done, group, math.dist(lo, hi), places["cuts"])
+            want, whole, found, asked = (ways or {}).get(st["part"]), math.dist(lo, hi), None, False
+            if want == "beside":
+                asked = True
+            elif isinstance(want, int) and 0 <= want < len(info["spots"]) and info["spots"][want]["far"] <= FAR_ASKED * whole:
+                ok = _usable(info["spots"][want], ob, i, steps, graph, index, built, done, group)
+                asked, found = bool(ok), ok and (info["spots"][want], ok[0])
+            if not asked:
+                found = _pick(ob, i, steps, info, graph, index, built, done, group, whole, places["cuts"])
             if found:
                 spot, looks = found
                 if spot.get("on"):

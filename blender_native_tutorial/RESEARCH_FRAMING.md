@@ -88,6 +88,14 @@ refuses what cannot be done and falls back to its own rule. Six runs of one lang
 - The three refusals were the same: a crank pin drawn on a face that is hidden by then. The check is needed.
 - The final shape was proved equal in Blender for two of the six plans.
 
+Built into the site the same day, with the order of parts taken from the grouping. Three things mattered while doing so:
+
+- Offering only the places that are free when a part's turn comes: before, 6 to 9 of 73 choices for the Radial engine could
+  not be done; after, 1 of 66.
+- Asking for one short reason per choice. The runs without it (one run each way is not proof) put cutting shapes beside the model.
+- Stating the designer's order of preference (on the face; in front and pushed in; beside). Then four of four runs agreed
+  on the V4 (65 steps) and three of four gave the rules' plan on the Radial engine (448 steps, one 447).
+
 Limits: one model; the list of ways already holds much of the strategy, so agreement does not show that the AI would find
 these ways alone; counts are after the program's corrections; no person has compared the two versions.
 

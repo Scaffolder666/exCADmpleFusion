@@ -145,3 +145,16 @@ def test_the_studio_edits_the_steps_that_are_exported():
     out = R.author_lesson(seen, {'assemblies': [{'title': 'Nut', 'parts': ['NUT']}, {'title': 'Body', 'parts': ['BODY']}]})
     assert [st['id'] for st in out['steps']] == [st['id'] for st in seen['steps']]
     assert 'placed' not in out
+
+
+def test_the_ai_chooses_and_the_program_checks():
+    """user decision 2026-12-26: the AI picks a way per part; what cannot be done falls back to the rule."""
+    way = lambda want, **m: next(st['args']['place'] for st in R.author_lesson(
+        lesson(['body', 'wall', 'pin'], pin=info([spot(0.), spot(25., **m)])), None, None, True, {'PIN': want})['steps']
+        if st['part'] == 'PIN' and st['operator'] == 'object.primitive_draw')
+    assert way(None) == 'face'
+    assert way('beside') == 'beside'
+    assert way(1) == 'push'                                 # longer than the rule allows
+    assert way(1, through=['wall']) == 'face'               # it would stick through the wall
+    assert way(1, seen=(('wall',),)) == 'face'              # nobody sees it there
+    assert way(7) == way('nonsense') == way(-1) == 'face'

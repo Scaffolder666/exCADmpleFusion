@@ -22,7 +22,8 @@ POST /view     body: {"lesson", "outline", "texts", "keys": [recorded action, ..
                player in a throwaway profile under Xvfb). Needs $PLAYER_PROFILE.
 POST /lesson   body: {"lesson": that Blender lesson, "outline": the Studio's outline,
                       "texts": {recorded action: {title, how, why}},
-                      "draft": true for the steps the Studio shows, before the author edits them}
+                      "draft": true for the steps the Studio shows, before the author edits them,
+                      "ways": {part: number of a place or "beside"}, the AI's choice (place_parts.place)}
                reply: the lesson as the author left it (recording_to_lesson.author_lesson;
                no Blender, no AI). The Studio's Export lesson; Blender only plays it.
 GET  /health   reply: {"ok": true, "blender": "<version line>"}
@@ -339,7 +340,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 import recording_to_lesson
                 return self.reply(200, recording_to_lesson.author_lesson(lesson, req.get("outline"), req.get("texts"),
-                                                                        bool(req.get("draft"))))
+                                                                        bool(req.get("draft")), req.get("ways")))
             except Exception as e:
                 return self.reply(422, {"error": str(e)[:300]})
         if route == "/plan":

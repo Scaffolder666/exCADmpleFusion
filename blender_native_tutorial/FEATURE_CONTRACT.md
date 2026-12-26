@@ -2512,3 +2512,13 @@ Request (user): what is uploaded to the site should be turned into the tutorial 
 Service (`tools/f3d_replay`), no player change and no new player version: `/lesson` takes `"draft": true` and answers with the final steps, marked `placed`. The Studio asks for it as soon as the parts are grouped, shows and edits those steps, and sends them back at export; a placed lesson keeps its steps and their order, also when chapter borders were moved. No AI is used for it. How many steps come out depends on the model and on its chapters. Studio side: `assets/placed.js` on `history-based-studio`.
 
 Tests: `tests` 174 passed. Checked in a browser with the small V4: the exported lesson has the same 66 steps as the one played in Blender with a real mouse.
+
+## Change report: The AI chooses how a part is made, the program checks (2026-12-26)
+
+Request (user): after a trial on the small V4, "好" to: the AI proposes, the program checks, and the rule decides when the proposal cannot be done.
+
+Service (`tools/f3d_replay`), no player change and no new player version: `/lesson` takes `"ways"`, for each part the number of a measured place or `"beside"`. A place is refused when its face is not there, the shape would stick through a part that stands already, or it is seen from too few sides; then the rule of `place_parts.py` decides. The AI may ask for a longer push than the rule makes (0.7 of the model's size, not 0.45). Studio side (`history-based-studio`): `assets/ways.js` offers only places that are free when the part's turn comes, `/api/ways` asks once per model, the answer is kept in the browser. Without an answer the lesson is made by rule, as before. The order of the parts still comes from the grouping.
+
+Tried with the real AI, four runs per model: small V4 66 -> 65 steps in all four (the crankshaft is drawn on the front bushing and slid in); Radial 448, 448, 447, 448. One lesson of each was compiled in Blender: the final shapes equal the recordings.
+
+Tests: `tests` 175 passed. In a browser with the small V4 the export equals the lesson made directly. With a scripted real mouse steps 23-32 of the trial lesson passed; the whole new lesson was not played.
