@@ -2359,7 +2359,7 @@ Desktop checks performed / remaining: real mouse under xvfb on the Radial engine
 
 Request (user): "把 usability 做到极致，就做这一个案例" (the Radial engine).
 
-Feature IDs changed: F14 (view), F12 (gestures), F17 (turn check). Version 1.20.1. No new control.
+Feature IDs changed: F14 (view), F12 (gestures), F16 (turn check). Version 1.20.1. No new control.
 
 Method: real mouse under xvfb. Steps 0-335 with 1.19.4, the rest with 1.20.0. 665 steps passed; 376, 532, 600, 663 stopped or were cut off, 578 and 580 were passed over, 671 was played apart.
 
