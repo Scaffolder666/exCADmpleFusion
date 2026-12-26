@@ -1232,6 +1232,7 @@ def _draw_teacher_gesture():
     _lesson_mm()
     if _starting():return
     if not S['playing'] or not S['lesson'] or S.get('overview_active') or S.get('chapter_intro') or not getattr(TEACHER,'frame',None):return
+    if _hands_off():return
     try:
         if _drag_hint():return     # the learner's turn to drag: the looping arrow replaces the teacher's hand
     except Exception:pass
@@ -1664,7 +1665,7 @@ def _in_the_list(seconds=1.):
 def _draw_list():
     """A yellow frame around the learner's list of parts while a name there is to be clicked. Draw-only."""
     ctx=bpy.context
-    if not _in_the_list() or not S.get('studio_player') or ctx.window is None or ctx.window.as_pointer()!=S['window_id']:return
+    if not _in_the_list() or _hands_off() or not S.get('studio_player') or ctx.window is None or ctx.window.as_pointer()!=S['window_id']:return
     k=_dpi();gpu.state.blend_set('ALPHA')
     try:_draw_focus_frame((2*k,2*k,ctx.region.width-4*k,ctx.region.height-4*k),FOCUS_YELLOW)
     finally:gpu.state.blend_set('NONE')
@@ -1688,7 +1689,7 @@ def _properties_turn():
 def _draw_properties():
     """In the learner's Properties editor: light the button to click, and the teacher's hand on it. Draw-only."""
     ctx=bpy.context;region=ctx.region;hand=S.get('properties_hand')
-    if not hand or time.monotonic()-hand[2]>.5 or not S.get('studio_player') or S.get('studio_mode'):return
+    if not hand or time.monotonic()-hand[2]>.5 or _hands_off() or not S.get('studio_player') or S.get('studio_mode'):return
     if ctx.window is None or ctx.window.as_pointer()!=S['window_id']:return
     sub=_properties_turn() or _current_sub(engine.position(S['lesson'],S['elapsed']))
     place=_properties_place(sub) if sub and sub['key'] in MODIFIER_KEYS else None
@@ -2982,6 +2983,9 @@ def _action_tick(turn,now):
     except Exception as exc:
         turn['checklist']=[];S['status']='Action check: '+str(exc)
     _follow_tick(turn,now)
+    try:asked=_asked(turn)
+    except Exception:asked=turn.get('asked')
+    if asked!=turn.get('asked'):turn['asked']=asked;turn['you_since']=now
     _update_help(turn,now)
     if turn['checklist'] and all(it['done'] for it in turn['checklist']) and turn.get('fix_key') not in ('undo','more'):      # never a tick for the wrong shape
         turn['ok_at']=now;turn['state']='match';turn['fix']=None
@@ -3916,7 +3920,7 @@ def _draw_turn_card():
     S['turn_card_rect']=(x,y,w,h)      # the teacher's caption keeps clear of it (next frame)
     gpu.state.blend_set('ALPHA')
     try:
-        point=_focus_point_in_view(ctx) if not ok and _spotlight_on() else None
+        point=_focus_point_in_view(ctx) if not ok and _dim_on() else None
         if point:     # one big arrow from the card to the real control (2026-12-08)
             a=.75+.25*math.sin(time.monotonic()*5)
             _arrow(x+24*k,y+h,point[0]+6*k,point[1]-(4*k if point[1]>y+h else 0),k*1.4,(1.,.78,.05,a))
@@ -3999,7 +4003,7 @@ def _draw_task_card(turn,status,ok,replay_hint,window,k):
     S['turn_card_rect']=(x,y,w,h)
     gpu.state.blend_set('ALPHA')
     try:
-        point=_focus_point_in_view(bpy.context) if not ok and _spotlight_on() and (fix or not S['lesson'].get('project')) else None      # in a lesson made of parts the hand points
+        point=_focus_point_in_view(bpy.context) if not ok and _dim_on() and (fix or not S['lesson'].get('project')) else None      # in a lesson made of parts the hand points
         if point:
             a=.75+.25*math.sin(time.monotonic()*5)
             _arrow(x+24*k,y+h,point[0]+6*k,point[1]-(4*k if point[1]>y+h else 0),k*1.4,(1.,.78,.05,a))
@@ -4153,10 +4157,12 @@ def _ring(x,y,w,h,k,color=(1.,.78,.05,1.)):
 # place to look: the real toolbar button or header control, or the part of the
 # model to click or build. The "Now you" card stays bright. Draw-only.
 # The darkening lifts as soon as the learner starts operating in this turn
-# (user feedback 2026-12-08: "while I operate, light it up"); the yellow frame
-# and the arrow stay.
+# (user feedback 2026-12-08: "while I operate, light it up"). Since 2026-12-26 the yellow
+# frame, the arrow and the hand go too: one place to look when something is asked, none
+# while the learner works. They come back for the next thing, a mistake, or a long pause.
 DIM=(0.,0.,0.,.68)
 OPENING_DIM=(0.,0.,0.,.18)
+PANEL_REST=(0.,0.,0.,.38)
 
 
 def _spotlight_on():
@@ -4167,7 +4173,22 @@ def _spotlight_on():
 def _learner_operating():
     """Has the learner pressed a key or clicked since this turn asked them?"""
     turn=S.get('turn') or {};start=turn.get('you_since') or turn.get('since');t=TEACHER.learner_input_at
-    return start is not None and t is not None and t>=start
+    return following.working(start,t,time.monotonic(),_dragging())
+
+
+def _hands_off():
+    """The learner is at work: no hand, frame or arrow."""
+    return (S.get('turn') or {}).get('phase')=='you' and _learner_operating()
+
+
+def _asked(turn):
+    """The one thing asked for now; another thing is pointed at again."""
+    key=next((it['key'] for it in turn.get('checklist') or () if not it['done']),None);sub=_properties_turn()
+    place=_properties_place(sub) if sub else None;ask=None
+    win,area,region=_learner_window()
+    if area is not None:
+        with bpy.context.temp_override(window=win,area=area):ask=_panel_ask(bpy.context)
+    return key,_focus_ui(),place and _properties_text(sub,place),ask and ask['text']
 
 
 def _dim_on():
@@ -4270,9 +4291,13 @@ def _draw_spotlight():
     # the opening arrow/frame, making the panel appear black.
     if S.get('overview_active') or not _spotlight_on() or bpy.context.region.type!='WINDOW':return
     region=bpy.context.region
-    hole=None if _focus_ui() else _model_hole(region)
+    hole=None if _focus_ui() or _in_the_list() else _model_hole(region)
+    if hole:hole=(hole[0],hole[1],max(1,min(hole[2],_free_right(bpy.context)-70*_k()-hole[0])),hole[3])      # its light does not spill onto the panel
     if _dim_on():_dim_except(region.width,region.height,hole,soft=70*_k())
-    elif hole:_ring(*hole,_dpi())        # operating: no darkening, the part to work on stays framed
+    elif _hands_off() and S.get('hud_open') and not getattr(S.get('hud'),'collapsed',True):
+        x,y,w,h=S['hud'].panel(_hud_width(bpy.context),region.height)[:4];gpu.state.blend_set('ALPHA')
+        try:_rect(x,y,w,h,PANEL_REST)      # the bright panel steps back too
+        finally:gpu.state.blend_set('NONE')
 
 
 def _ui_place(ctx,region,target,area=None,edit=None):
@@ -4361,8 +4386,8 @@ def _draw_real_ui():
         return
     k=_dpi();box=_ui_box(ctx,region,target)
     if spot:_dim_except(region.width,region.height,box)
-    if box:_ring(*box,k,FOCUS_YELLOW)
-    if box and region.type=='HUD' and _panel_ask(ctx):_cursor(box[0]+box[2]*.72,box[1]+box[3]*.4,2.2*_k(),(1,1,1,1),TEACHER_HAND)
+    if box and not _hands_off():_ring(*box,k,FOCUS_YELLOW)
+    if box and not _hands_off() and region.type=='HUD' and _panel_ask(ctx):_cursor(box[0]+box[2]*.72,box[1]+box[3]*.4,2.2*_k(),(1,1,1,1),TEACHER_HAND)
     S['real_ui_redraw']=True
 
 
@@ -4440,7 +4465,7 @@ def _draw_drag_hint():
     looping hint of which way to drag, not a repeated demonstration). Draw-only."""
     try:hint=_drag_hint()
     except Exception:hint=None
-    if not hint or bpy.context.region.type!='WINDOW':return
+    if not hint or _hands_off() or bpy.context.region.type!='WINDOW':return
     i,d3,out=hint;c3=_learner_selection_world()
     if c3 is None:return
     ctx=bpy.context;region=ctx.region;rv3d=ctx.space_data.region_3d

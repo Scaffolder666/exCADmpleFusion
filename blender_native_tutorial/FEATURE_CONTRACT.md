@@ -2307,3 +2307,20 @@ Regression tests run / outcomes: `pytest tests` 152 passed; `pytest puree_ui` 31
 Desktop checks performed / remaining: in Blender 5.3 under xvfb with real mouse events, each section starting from parts built by the script. Every step that had stopped the run (23, 100, 107, 117, 199, 203, 205, 208, 344, 360, 379, 512, 524, 532, 547) passes after the change. The run through all 672 steps is still going on. Not checked: Mac, a person.
 
 Known limitations or unintended effects: a hidden part has to be found in the list by the learner: the list gets a yellow frame, not a hand on the name. Checked at step 360 with the wrong part selected; the script then chose the part itself, without scrolling the list.
+
+## Change report: One place to look, then hands off (2026-12-26)
+
+Request (user): when the learner is told what to do there must be one clear focus, not two bright places; when they model by themselves, agency goes back to them, "可能就不要设置 focus".
+
+Feature IDs changed: F13 (anchored visual guidance), F12 (hand), F17 (more autonomy). Replaces the rule of 2026-12-08 that the yellow frame and the arrow stay while the learner operates.
+
+Behavior:
+- Something new is asked: one bright place with the hand; all else in the 3D view is darker. A hidden part: only the list at the top right is framed. The light does not spill onto the EXCAMPLE panel.
+- The learner clicks or presses a key: hand, frame, arrow and darkening go; the coloured goal shape and the step card stay, and the EXCAMPLE panel is slightly darker.
+- They come back for the next thing asked, after a mistake, or after 6 seconds without a click or key (never in the middle of a drag).
+
+Files changed: `runtime/following.py` (`working`), `runtime/blender_adapter.py` (`_hands_off`, `_asked`, `_draw_spotlight`); tests in `tests/test_following.py`, `puree_ui/test_adaptive_turns.py`, `puree_ui/test_teacher_presentation.py`.
+
+Regression tests run / outcomes: `pytest tests` 153 passed; `pytest puree_ui` 314 passed, 9 skipped.
+
+Desktop checks performed / remaining: real mouse under xvfb, steps 116–119, 199 and 360 pass with it; pictures taken before and during a drag. Not checked: whether 6 seconds feels right to a person; Mac; the areas outside the 3D view are not darkened.

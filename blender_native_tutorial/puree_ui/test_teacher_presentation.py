@@ -894,7 +894,7 @@ class VoicePaceTests(unittest.TestCase):
 
     def test_teaching_and_learner_focus_use_the_same_yellow(self):
         src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
-        self.assertIn("if box:_ring(*box,k,FOCUS_YELLOW)",src)
+        self.assertIn("_ring(*box,k,FOCUS_YELLOW)",src)
         self.assertIn("_draw_focus_frame(panel,FOCUS_YELLOW)",src)
         self.assertIn("FOCUS_YELLOW=(1.,.78,.05,1.)",src)
         self.assertNotIn("(1.,.78,.05,1.) if _spotlight_on() else ACCENT",src)

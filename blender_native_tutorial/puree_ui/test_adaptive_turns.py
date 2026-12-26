@@ -358,6 +358,9 @@ class SpotlightTests(unittest.TestCase):
         self.assertIn('not _learner_operating()',self.fn['_dim_on'])
         self.assertIn("turn.get('you_since') or turn.get('since')",self.fn['_learner_operating'])
         self.assertIn('TEACHER.learner_input_at',self.fn['_learner_operating'])
+        # User request 2026-12-26: while they work nothing points at anything
+        for name in ('_draw_teacher_gesture','_draw_properties','_draw_real_ui','_draw_list','_draw_drag_hint'):self.assertIn('_hands_off()',self.fn[name])
+        self.assertNotIn('elif hole',self.fn['_draw_spotlight'])
         self.assertIn('if _dim_on():_dim_except',self.fn['_draw_spotlight'])
         self.assertIn('spot=_dim_on()',self.fn['_draw_real_ui'])
     def test_spotlight_is_draw_only(self):
@@ -591,7 +594,7 @@ class MouseTeachingTests(unittest.TestCase):
         While the learner's turn is open only its yellow arrow points there."""
         self.assertIn("not turn.get('ok_at')",self.fn['_turn_points_at_ui'])
         card=self.fn['_draw_turn_card']
-        self.assertIn('point=_focus_point_in_view(ctx) if not ok and _spotlight_on() else None',card)
+        self.assertIn('point=_focus_point_in_view(ctx) if not ok and _dim_on() else None',card)
         self.assertIn('_arrow(x+24*k,y+h,point[0]+6*k',card)
     def test_select_then_tool(self):
         src=(ROOT/'tutorial'/'runtime'/'teacher.py').read_text(encoding='utf8')

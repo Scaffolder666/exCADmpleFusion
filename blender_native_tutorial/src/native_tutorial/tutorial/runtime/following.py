@@ -53,6 +53,15 @@ def handle(did, hand):
     return {'key': 'undo', 'title': 'Go back a little', 'text': f'That {did} it another way. Press Ctrl+Z, then {hand[:1].lower()}{hand[1:]}.'}
 
 
+QUIET = 6.      # seconds without a click or key: the learner may be looking for what to do
+
+
+def working(asked, touched, now, busy=False):
+    """Is the learner at work on what was asked at `asked`? Then nothing points or darkens: the picture is theirs.
+    touched: their last click or key (the end of the click before does not count); busy: a tool is in its drag."""
+    return asked is not None and touched is not None and touched >= asked + .3 and (busy or now - touched < QUIET)
+
+
 def shift(box, want, most):
     """How far the learner's part (lo, hi) is from where the lesson has it, when it is that part, put near its place by eye.
     None when it is not: another size, or farther than `most`."""

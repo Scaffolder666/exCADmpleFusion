@@ -86,6 +86,14 @@ class FollowingTests(unittest.TestCase):
         self.assertTrue(following.modifier_added(steps, 3, 2, 1))
 
 
+    def test_nothing_points_while_the_learner_works(self):
+        work = following.working
+        self.assertFalse(work(10., 9., 11.))            # just asked: one place to look
+        self.assertFalse(work(10., 10.1, 11.))          # the end of the click before
+        self.assertTrue(work(10., 11., 12.))
+        self.assertFalse(work(10., 11., 18.))           # a long pause: shown again
+        self.assertTrue(work(10., 11., 40., True))      # still in the middle of a drag
+
     def test_the_marked_face_follows_a_part_put_near_its_place(self):
         want = {'lo': [10, 0, 0], 'hi': [14, 4, 2]}
         self.assertEqual(following.shift(([11.5, 0, 0], [15.5, 4, 2]), want, 2.), [1.5, 0, 0])   # Radial engine step 117
