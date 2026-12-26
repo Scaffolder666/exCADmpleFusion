@@ -2408,3 +2408,18 @@ Found and repaired:
 Automated tests: `tests` 156 passed; `puree_ui` 320 passed, 9 skipped.
 
 Desktop checks with 1.20.3: all eight replayed and passed (the five green ones, and 379, from the bad sides), 342-345 and 505-508 from the corner too. A full run with this version is to follow. Not checked: a Mac, a real person.
+
+## Change report: Fifth run, first half (2026-12-26)
+
+Request (user): "继续跑第二批，把剩下的步骤都测完" (the Radial engine).
+
+Feature IDs changed: F14 (view). Version 1.20.4. No new control.
+
+Method: real mouse under xvfb, 1.20.3. Steps 0-83, 168-251, 336-419, 504-587: all passed except 402. Steps 9 and 21 have no line of their own in the log. The other half is running.
+
+Found and repaired:
+- 402: the part to scale lay behind Blender's own small panel at the bottom left. In 1.20.3 the view came to a hidden part only when it was to be moved; now also when it is to be scaled or turned (`_part_hidden`).
+
+Automated tests: `tests` 156 passed; `puree_ui` 320 passed, 9 skipped.
+
+Desktop checks: 402 has not been replayed with 1.20.4 yet. Not checked: a Mac, a real person.

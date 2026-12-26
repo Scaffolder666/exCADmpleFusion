@@ -467,20 +467,24 @@ def _part_at(obj):
     return obj and (obj.name,*(round(v,4) for v in obj.matrix_world.translation))
 
 
-def _move_hidden(turn,step):
-    """The arrow to drag, or the place where the part goes, is out of the picture or under a panel: come back to it.
-    Once for each place the learner puts the part. Reads only."""
+def _part_hidden(turn,step):
+    """The handle to drag, or the place where the part goes, is out of the picture or under a panel: come back to it.
+    Once for each direction, and each place the learner puts the part. Reads only."""
     if step.get('operator')!='object.transform' or _dragging():return False
-    move=_part_move(turn,step);win,area,region=_learner_window();obj=win.view_layer.objects.active if win else None
-    if not move or region is None or S.get('move_seen')==_part_at(obj):return False
-    view=area.spaces.active.region_3d;axis=Vector(move[0]);middle=Vector(move[2][0])+TEACHER.offset
+    win,area,region=_learner_window();obj=win.view_layer.objects.active if win else None
+    if obj is None or region is None or obj.name not in turn.get('mine',()) or S.get('part_seen')==(_part_at(obj),_asked_keys(turn)):return False
+    view=area.spaces.active.region_3d;move=_part_move(turn,step);axis=_part_axis(turn,step)
+    at=obj.matrix_world.translation;places=[at]
+    if move:axis=move[0];middle=Vector(move[2][0])+TEACHER.offset;half=Vector(axis)*move[1]/2;places=[middle-half,middle+half]
     with bpy.context.temp_override(window=win,area=area,region=region):right=_free_right(bpy.context);top=_visible_top(bpy.context)
     small=next((r for r in area.regions if r.type=='HUD' and r.width>1 and r.height>1),None)      # Blender's own small panel at the bottom left
-    for q in (middle-axis*move[1]/2,middle+axis*move[1]/2):
-        at=location_3d_to_region_2d(region,view,q);on=location_3d_to_region_2d(region,view,q+axis*view.view_distance*.01)
+    for q in places:
+        at=location_3d_to_region_2d(region,view,q);on=location_3d_to_region_2d(region,view,q+Vector(axis)*view.view_distance*.01) if axis else at
         if at is None or on is None:return True
         way=on-at
-        for x,y in (at,at+way.normalized()*_handle_px() if way.length>1e-3 else at):
+        spots=[at,at+way.normalized()*_handle_px() if way.length>1e-3 else at]
+        if 'obj_rotate' in _asked_keys(turn):spots+=[at+Vector(v)*RING*_handle_px() for v in ((1,0),(0,1),(-1,0),(0,-1))]      # anywhere on the ring
+        for x,y in spots:
             if not (40*_k()<x<right and 0<y<top-10*_k()):return True
             if small and 0<=x+region.x-small.x<=small.width and 0<=y+region.y-small.y<=small.height:return True
     return False
@@ -492,14 +496,23 @@ def _asked_keys(turn):
     return tuple(it['key'] for it in items if not it['done'])[:1] or tuple(turn.get('needs',()))
 
 
+def _part_axis(turn,step):
+    """The direction of the coloured box the learner is asked to drag, or None."""
+    asked=_asked_keys(turn)
+    size=next((x for x in _subs(step) if x['key'] in asked and x['key'].startswith('obj_resize') and x.get('hand') and not x.get('pull')),None)
+    if not size:return None
+    a=step['args'];i='XYZ'.find(op_actions.hand_axis(a if not a.get('moves') else _move_of(a,size)))
+    return tuple(float(j==i) for j in range(3)) if i>=0 else None
+
+
 def _request_tool_view(turn):
     """Before a face is pulled out or inset: a view in which Blender's handle can do it. Extrude is not pulled toward
     the eye, the border of an inset is no wider than its yellow circle, and a very small pull is seen from nearer.
     Once per step, view only."""
     i=turn['first'];step=S['lesson']['steps'][i if i!=START else 0];op=step.get('operator')
-    if TEACHER.cut_short:TEACHER.cut_short=False;S['tool_view']=S['move_seen']=None      # the view never got there: once more, when they pause
+    if TEACHER.cut_short:TEACHER.cut_short=False;S['tool_view']=S['part_seen']=None      # the view never got there: once more, when they pause
     asked=_asked_keys(turn)
-    if i==START or not S['lesson'].get('project') or S.get('tool_view')==(i,asked) and not _move_hidden(turn,step):return
+    if i==START or not S['lesson'].get('project') or S.get('tool_view')==(i,asked) and not _part_hidden(turn,step):return
     along=camera.selection_normal(step['frames'][0]) if op in ('mesh.extrude_region_move','mesh.bevel') and 'use' in asked else None
     if op=='transform.resize':
         spec=next((x.get('check') or {} for x in _subs(step) if x['key'] in asked),{})
@@ -510,10 +523,9 @@ def _request_tool_view(turn):
     move=_part_move(turn,step) if op=='object.transform' and ring is None else None
     if move:along=move[0]
     if op=='object.transform':       # a handle that points at the eye has no way to go on the screen
-        size=next((x for x in _subs(step) if x['key'] in asked and x['key'].startswith('obj_resize') and x.get('hand') and not x.get('pull')),None)
-        a=size and step['args'];i_='XYZ'.find(op_actions.hand_axis(a if not a.get('moves') else _move_of(a,size))) if size else -1
-        if i_>=0:along=tuple(float(j==i_) for j in range(3))
-    if along is None and ring is None and not (op=='mesh.inset' and 'use' in asked):return
+        along=_part_axis(turn,step) or along
+    hidden=_part_hidden(turn,step)
+    if along is None and ring is None and not (op=='mesh.inset' and 'use' in asked) and not hidden:return
     found=TEACHER.target(S['window_id'],S['area_id'])
     if not found or TEACHER.focus_to is not None or not camera.may_refocus(time.monotonic(),TEACHER.learner_input_at):return
     target=camera.work_target(S['lesson']['steps'],i,_model_sphere(S['lesson'])[1])
@@ -527,13 +539,12 @@ def _request_tool_view(turn):
     if op=='mesh.extrude_region_move' and _pull_px(step,rotation)<camera.PULL_PX:target=camera.pulled_part(step) or target      # a few pixels long: come close to the face itself
     if move:
         zoom=camera.move_zoom(_pull_px(step,rotation,move),move[2],*TEACHER.looking_at(found[1]))
-        if zoom==1 and not eye and _move_hidden(turn,step):zoom=1.01
         target=move[2]      # where the part is now, not half-way of the whole step
-        S['move_seen']=_part_at(part)
     zoom=zoom if move else 1. if op in ('transform.resize','object.transform') else camera.pull_zoom(_pull_px(step,rotation),_handle_px() if op=='mesh.inset' else None,target[1],view.view_distance)
-    middle=Vector(target[0])+TEACHER.offset
+    if part:S['part_seen']=(_part_at(part),asked)
+    middle=at.copy() if hidden and not move else Vector(target[0])+TEACHER.offset
     if eye and not flat:rotation=teacher.looking_at_part(eye,at,(middle,view.view_distance*zoom),found[1]) or rotation
-    if eye or zoom!=1:TEACHER.go_to((middle,view.view_distance*zoom,rotation),found[1])
+    if eye or hidden or zoom!=1:TEACHER.go_to((middle,view.view_distance*zoom,rotation),found[1])
 
 
 def _request_whole_focus():
