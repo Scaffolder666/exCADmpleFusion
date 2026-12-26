@@ -814,7 +814,7 @@ def normalize_assemblies(reply, names):
             g["parts"].insert(g["parts"].index(prev) + 1 if prev in g["parts"] else len(g["parts"]), p)
         seen.add(p)
     for a in out:
-        sections = normalize_sections(a.pop("sections"), a["parts"])
+        sections = normalize_sections(a.pop("sections", None), a["parts"])
         if sections:
             a["sections"] = sections
             a["parts"] = [p for sec in sections for p in sec["parts"]]
@@ -846,10 +846,10 @@ def normalize_sections(sections, parts):
     return out
 
 
-def assembly_order(steps, assemblies):
+def assembly_order(steps, assemblies, order=None):
     """Steps re-ordered group by group, part by part; each step marked with its
     group ("group_index"). Dependencies win over the groups: a step that must wait
-    for a later part's steps stays in the group where it lands."""
+    for a later part's steps stays in the group where it lands. order: already known."""
     rank, group = {}, {}
     for g, a in enumerate(assemblies):
         for p in a["parts"]:
@@ -862,7 +862,8 @@ def assembly_order(steps, assemblies):
         if st.get("on"):
             for j in place_parts.after(before, i):
                 soon[j] = min(soon[j], keys[i])
-    order = _topo(steps, before, lambda i: (soon[i], i))
+    if order is None:
+        order = _topo(steps, before, lambda i: (soon[i], i))
     out, g = [], 0
     for i in order:
         g = max(g, group.get(steps[i]["part"], last))
@@ -933,19 +934,23 @@ def chapter_sections(steps, group, assemblies):
     return out
 
 
-def author_lesson(lesson, outline=None, texts=None):
+def author_lesson(lesson, outline=None, texts=None, draft=False):
     """The lesson as the author left it in the Studio (user decision 2026-12-23: AI groups
     once, in the Studio; the Blender player only plays what the Studio exports).
     `outline` is the Studio's outline (chapters with their sections and parts, the format
     of its Export outline); `texts` maps a recorded action ("rec" on a step, or
     "mod:PART:MODIFIER" for a saved modifier) to the author's {title, do, how, why} (`do`: what the step does, one sentence without keys or numbers).
-    The recorded steps, their numbers and their order inside a part never change."""
+    The recorded steps, their numbers and their order inside a part never change.
+    draft: for the Studio, right after the parts are grouped (user decision 2026-12-26): the steps the learner will get,
+    marked "placed", so that the author edits them. Sent back at export, they keep their order."""
     lesson = json.loads(json.dumps(lesson))
     places = lesson.pop("places", None)         # where each part can be drawn (place_parts.measure)
+    placed = lesson.pop("placed", False)        # the steps the author saw in the Studio: not ordered again
+    order = (lambda steps, groups: assembly_order(steps, groups, range(len(steps)))) if placed else assembly_order
     asm = None
     if outline and outline.get("assemblies"):
         asm = normalize_assemblies(outline, list(dict.fromkeys(st["part"] for st in lesson["steps"])))
-        lesson["steps"] = assembly_order(lesson["steps"], asm["assemblies"])
+        lesson["steps"] = order(lesson["steps"], asm["assemblies"])
     for key, edit in (texts or {}).items():
         st = _step_for(lesson["steps"], str(key))
         if st is None or not isinstance(edit, dict):
@@ -967,11 +972,13 @@ def author_lesson(lesson, outline=None, texts=None):
                     line["step_id"] = d["step_ids"][0]
         lesson["decisions"] = [d for d in lesson.get("decisions") or [] if d["step_ids"]]
     if asm:
-        lesson["steps"] = steps = assembly_order(lesson["steps"], asm["assemblies"])
+        lesson["steps"] = steps = order(lesson["steps"], asm["assemblies"])
         lesson["decisions"] = assembly_chapters(steps, asm["assemblies"])
         lesson["assemblies"] = asm["assemblies"]
         if asm.get("model"):
             lesson["title"] = lesson.setdefault("project", {})["name"] = asm["model"]
+    if draft:
+        lesson["placed"] = True
     for st in lesson["steps"]:
         st.pop("on", None)
         st.pop("off", None)

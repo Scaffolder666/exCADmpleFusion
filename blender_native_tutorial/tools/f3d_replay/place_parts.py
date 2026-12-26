@@ -375,7 +375,7 @@ def _rewrite(opening, info, spot, looks):
                 a["moves"] = [{"transform": "translate", "value": v, "orient_axis": "Z"} for v in one]
             old = {k: v for k, v in old.items() if k not in ("how", "do")}
             if old["id"] == first["id"]:
-                old = dict(old, id=old["id"] + ":move")
+                old = dict(old, id=old["id"] + ":move", **({"rec": "%s:move" % old["rec"]} if "rec" in old else {}))      # its own texts
             out[old["id"]] = dict(old, operator="object.transform", args=a, tool="Move", title=("Push the %s in (G)" if way == "push" else
                                                                                                "Move the %s in (G)") % first["part"])
     return out

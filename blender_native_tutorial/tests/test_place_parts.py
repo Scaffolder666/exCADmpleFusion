@@ -1,5 +1,6 @@
 """Where a part is made: on its face, on a face in front of it, or beside the model (tools/f3d_replay/place_parts.py)."""
 import copy
+import json
 import math
 import sys
 from pathlib import Path
@@ -132,3 +133,15 @@ def test_euler_angles_give_the_axes_back():
 def test_it_is_not_drawn_where_it_would_stick_through_another_part():
     way = lambda order: built(lesson(order, pin=info([spot(6., through=['wall'])])), 'pin')[1][0]['args']['place']
     assert way(['body', 'wall', 'pin']) == 'beside' and way(['body', 'pin', 'wall']) == 'push'
+
+
+def test_the_studio_edits_the_steps_that_are_exported():
+    """draft: what the Studio shows; sent back at export with moved chapter borders, the steps and their order stay."""
+    L = lesson(['body', 'nut'], nut=info([spot(0.)]))
+    outline = {'assemblies': [{'title': 'All', 'parts': ['BODY', 'NUT']}]}
+    seen = json.loads(json.dumps(R.author_lesson(copy.deepcopy(L), outline, None, True)))
+    assert seen['placed'] and 'places' not in seen
+    assert any(st['operator'] == 'object.primitive_draw' for st in seen['steps'])
+    out = R.author_lesson(seen, {'assemblies': [{'title': 'Nut', 'parts': ['NUT']}, {'title': 'Body', 'parts': ['BODY']}]})
+    assert [st['id'] for st in out['steps']] == [st['id'] for st in seen['steps']]
+    assert 'placed' not in out

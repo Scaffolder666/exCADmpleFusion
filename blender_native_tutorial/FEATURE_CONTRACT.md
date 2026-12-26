@@ -2504,3 +2504,11 @@ Feature IDs changed: F17 (turn size). Version 1.24.0. This replaces the adaptive
 Automated tests: `tests` 173 passed; `puree_ui` 320 passed, 9 skipped (the tests of growing turns were replaced by a test that they never grow).
 
 Desktop checks (real mouse, small V4, turn size not held by the test): steps 15-31 and 34-49 passed in a row, each with the step card; before, the card changed at step 30. The other steps were not played again with 1.24.0. Not checked: the voice, a Mac, a real person.
+
+## Change report: The Studio shows the steps the learner gets (2026-12-26)
+
+Request (user): what is uploaded to the site should be turned into the tutorial there; the Studio still showed the recording (80 recorded steps and 11 modifiers for the small V4), and only the export was rewritten.
+
+Service (`tools/f3d_replay`), no player change and no new player version: `/lesson` takes `"draft": true` and answers with the final steps, marked `placed`. The Studio asks for it as soon as the parts are grouped, shows and edits those steps, and sends them back at export; a placed lesson keeps its steps and their order, also when chapter borders were moved. No AI is used for it. How many steps come out depends on the model and on its chapters. Studio side: `assets/placed.js` on `history-based-studio`.
+
+Tests: `tests` 174 passed. Checked in a browser with the small V4: the exported lesson has the same 66 steps as the one played in Blender with a real mouse.
