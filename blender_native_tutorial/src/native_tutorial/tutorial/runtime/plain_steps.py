@@ -54,6 +54,8 @@ def sentence(steps, index):
     if operator == 'object.primitive_add':
         kind = str(args.get('kind') or 'shape').replace('_', ' ').replace('uv ', '').replace('ico ', '')
         return f'Add a {kind}. It will become the {name}.'
+    if operator == 'object.primitive_draw':
+        return f'Draw the {name} right on the face where it sits.'
     if operator == 'object.transform':
         if args.get('transform') == 'translate':
             return f'Move the {name} onto the coloured shape.'

@@ -2453,3 +2453,19 @@ Automated tests: `tests` 156 passed; `puree_ui` 323 passed, 9 skipped.
 Desktop checks (real mouse, Radial engine): steps 12, 19-20, 60-63, 113-114, 117-120, 145-146, 401-402, 662 passed. The other steps were not played with 1.21.0. Not checked: a Mac, a small screen, a real person.
 
 Known limitation found: every part is added at the world origin. Seen from the opening view the part being made is at least 90 % hidden by other parts in 429 of 672 steps; 86 parts need 207 drags along single axes. No change made; a decision is pending.
+
+## Change report: A part drawn on its face, pilot (2026-12-26)
+
+Request (user): parts should be made where they belong, as a designer does, not at the origin and then moved; "好" to a trial with one fastener of the Radial engine.
+
+Feature IDs changed: F10, F12, F16 (a new kind of step), F02 (panel position). Version 1.22.0.
+
+- New step `object.primitive_draw`: with Blender's own Add Cylinder tool the learner drags the base on the face, moves up for the height and clicks. It replaces add, scale, apply, turn and move. A shape with few sides then gets its Vertices in Blender's small panel. Close is right (a quarter of the size); otherwise the card says what is off, and to press Ctrl+Z and draw again. The player reads only; it never picks the tool or adds the part.
+- The panel stays below Blender's tool settings bar, which is long for this tool.
+- No published lesson has this step yet. The converter does not make it: a trial lesson was made by hand for the three head nuts (672 steps become 661). The screw first meant for the trial has no face to sit on yet when it is made; at that point of the lesson 50 of the 86 parts have one.
+
+Automated tests: `tests` 158 passed; `puree_ui` 325 passed, 9 skipped.
+
+Desktop checks (real mouse): in the usual lesson, steps 145-147 and 322-324 passed as before. In the trial lesson, the three nuts, two of them on a slanted face, landed within 0.15 mm; a nut drawn too small and one too flat were noticed, undone and drawn again. Not checked: a Mac, a real person.
+
+Known limitation: Blender keeps the Add Cylinder tool after the step. In a later step that asks for a click on a part in the view, that click could draw a cylinder; to be solved before more parts change.

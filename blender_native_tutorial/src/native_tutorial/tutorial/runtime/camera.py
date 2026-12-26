@@ -87,6 +87,16 @@ def pulling_eye(normal,eye,steep=.87,angle=PULL_ANGLE):
     return _add(_mul(n,math.cos(angle)),_mul(normalize(side),math.sin(angle)))
 
 
+def drawing_eye(normal,eye):
+    """From where to look when a shape is drawn on a face that looks along `normal`, or None when `eye` will do: the face
+    has to be seen well enough to draw on it, and not from straight above, or the height has no way to go on the screen."""
+    n,e=normalize(normal),normalize(eye)
+    if n is None or e is None or .5<=_dot(n,e)<=.8:return None
+    side=_sub(e,_mul(n,_dot(n,e)))
+    if _len(side)<.05:side=_sub((0,0,1),_mul(n,n[2])) if abs(n[2])<.9 else (0.,-1.,0.)
+    return _add(_mul(n,.68),_mul(normalize(side),.73))
+
+
 def handle_eye(axis,eye):
     """The same for Blender's arrows and boxes, or None when this one can be taken from here. Else the nearest view,
     from above or below as now, in which all three can: the next directions of the same part need no other view."""
@@ -185,7 +195,8 @@ def focus_target(model_points,selected_points,kind,offset=(0,0,0)):
 
 SMALLEST_EDIT=.035   # a part of which one face has to be clicked
 SMALLEST=.017        # work smaller than this share of the view distance cannot be made out
-SHAPING=('object.primitive_add','object.transform','object.transform_apply')
+DRAWN=12.            # a shape drawn on a face is seen from this many times its size: its height is judged by eye
+SHAPING=('object.primitive_add','object.primitive_draw','object.transform','object.transform_apply')
 
 
 def move_zoom(pixels,way,at,distance):
@@ -211,6 +222,7 @@ def work_target(steps,index,model_radius):
     found=sphere([v for s in steps[first:last+1] for f in (s['frames'][0],s['frames'][-1]) for v in f['vertices']])
     if found is None:return None
     centre,radius=found
+    if step.get('operator')=='object.primitive_draw':return centre,radius,min(1.3*model_radius,DRAWN*radius)
     whole=smallest(step)==SMALLEST
     return centre,radius,max(4.2*radius,min((1.3 if whole else .85)*model_radius,radius/smallest(step)))
 

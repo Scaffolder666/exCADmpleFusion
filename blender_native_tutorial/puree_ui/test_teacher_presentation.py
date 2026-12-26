@@ -38,6 +38,11 @@ class CameraTests(unittest.TestCase):
             new=cam['pulling_eye'](normal,eye)
             self.assertAlmostEqual(sum(a*b for a,b in zip(new,normal)),math.cos(math.radians(50)))
         self.assertIsNone(cam['pulling_eye']((0,0,1),(.7,0,.7)))         # leans enough: the learner's angle stays
+    def test_a_face_is_drawn_on_from_a_slant(self):
+        eye=cam['drawing_eye'];n=(0,0,1)
+        self.assertIsNone(eye(n,(.7,0,.7)))                              # good as it is
+        for seen in ((0,0,1),(1,0,.1),(.3,.2,-1)):                       # from straight above, edge-on, from behind
+            self.assertAlmostEqual(eye(n,seen)[2],.68)
     def test_a_part_is_moved_with_the_whole_way_in_the_picture(self):
         zoom=cam['move_zoom']
         self.assertEqual(zoom(200,((0,0,0),2),(0,0,0),20),1.)

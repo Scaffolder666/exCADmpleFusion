@@ -106,6 +106,19 @@ def other_modifier(got, wanted):
     return {'key': 'undo', 'title': 'That is another tool', 'text': f'You added “{got}”. Press Ctrl+Z, then choose {wanted}.'}
 
 
+DRAWN = {'away': ('That is another place', 'draw it again on the coloured shape'),
+         'small': ('A little too small', 'draw it again, across the whole coloured shape'),
+         'big': ('A little too big', 'draw it again, only as wide as the coloured shape'),
+         'flat': ('A little too flat', 'draw it again. After you let go, move up to the top of the coloured shape, then click'),
+         'tall': ('A little too tall', 'draw it again. After you let go, move up only to the top of the coloured shape, then click')}
+
+
+def drawn(what):
+    """A shape drawn on a face, but not close enough (new_shape.drawn)."""
+    title, do = DRAWN[what]
+    return {'key': 'undo', 'title': title, 'text': f'Press Ctrl+Z, then {do}.'}
+
+
 def add_again(kind):
     return {'key': 'undo', 'title': 'Go back a little', 'text': f'The {kind} does not have the right size yet. Press Ctrl+Z and add it again: its numbers are in the small panel at the bottom left.'}
 

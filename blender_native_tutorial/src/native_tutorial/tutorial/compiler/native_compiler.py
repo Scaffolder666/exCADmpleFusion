@@ -726,8 +726,8 @@ def _object_step(objects,step):
         if 'FINISHED' not in add(size=float(a['size']),location=tuple(a['location'])):raise RuntimeError('Could not add the part')
         obj=bpy.context.active_object;objects[step['object']]=obj
         start=(obj.matrix_world.to_translation(),obj.matrix_world.to_quaternion())
-    elif op=='object.primitive_add':
-        # Recorded lessons: Add ▸ Mesh ▸ <kind> (Shift+A) with the author's panel settings.
+    elif op in ('object.primitive_add','object.primitive_draw'):
+        # Recorded lessons: Add ▸ Mesh ▸ <kind> (Shift+A) with the author's panel settings, or drawn on a face at its full size.
         if bpy.context.object is not None and bpy.context.object.mode!='OBJECT':bpy.ops.object.mode_set(mode='OBJECT')
         add=getattr(bpy.ops.mesh,'primitive_'+a['kind']+'_add')
         if 'FINISHED' not in add(**a['params'],location=tuple(a['location']),rotation=tuple(a['rotation'])):

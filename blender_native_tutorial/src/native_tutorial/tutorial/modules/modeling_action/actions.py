@@ -29,6 +29,7 @@ TOL_SPAN=.005        # positions: 0.5 % of the model's size (a cutter 2 mm off c
 TOL_DRAG=.15
 TOL_DRAG_SPAN=.04
 TOL_SEEN=.03         # a smaller change than this share of the part cannot be judged by eye
+ROUND=12              # from this many sides on a circle looks round (runtime/new_shape.py)
 TOL_SIZE=.25          # a whole part's size, by eye
 HANDLE_REACH=3.       # growing more than this takes several pulls of the Scale tool's handle
 TOL_PLACE=.03         # a whole part's place, by eye: 3 % of the model so far,
@@ -281,6 +282,20 @@ def object_actions(step,mm=None):
                         'again':'In the panel: '+text.replace('  ·  ',', ')+'.',
                         'you':'Open the panel at the bottom left and set '+text.replace('  ·  ',', '),
                         'check':at})
+        return out
+    if op=='object.primitive_draw':
+        # Blender's Add Cylinder tool: the base is dragged on the face, then the height pulled up (user decision 2026-12-26)
+        kind=a['kind'].title();shape=dict(a['params']);sides=int(shape['vertices'])
+        spec={'type':'obj_drawn','place':mine,'kind':a['kind'],'shape':shape,'location':a['location'],'rotation':a['rotation'],
+              'objects':sum(1 for p in places.values() if not p.get('given'))}
+        out=[{'key':'draw','keycap':'','label':f'Add {kind} tool  ▸  drag the base, then move up','anchor':None,'hand':f'Add {kind} tool  ▸  drag the base, then move up',
+              'say':f'I take the Add {kind} tool. I drag across the coloured shape, let go, move up to its height, and click.',
+              'again':'I drag the base, let go, move up and click.',
+              'you':f'Take the Add {kind} tool from the toolbar on the left. Drag across the coloured shape, let go, move up to its height, and click','check':spec}]
+        if sides<ROUND:
+            out.append({'key':'part_place','keycap':'F9','fields':[('Vertices',str(sides))],'label':f'Adjust panel  ▸  Vertices {sides}','anchor':REDO_ANCHOR,
+                        'say':f'Blender draws it round. In the small panel at the bottom left I set Vertices to {sides}, and it has {sides} sides.',
+                        'again':f'In the panel: Vertices {sides}.','you':f'In the small panel at the bottom left, set Vertices to {sides}','check':spec})
         return out
     if op=='object.transform' and a.get('moves') and step.get('stages'):
         # S X, S Y, S Z as one step (user decision 2026-12-23): one action per move, ticked

@@ -8,6 +8,7 @@ import math
 
 ROUND = 12              # with this many sides or more a circle looks round: 16, 32 and 64 are equally right
 CLOSE = .02
+EYE = .25               # sizes judged by eye
 # Blender's panel in widget units (5.3, interface sizes 1 and 2): middle of the first row and of its head from the
 # top, from row to row, height; Location X, Y, Z are counted from the bottom.
 FIRST, HEAD, PITCH, HIGH = 2.12, .62, 1.11, 1.05
@@ -54,6 +55,25 @@ def wrong(kind, want, points, off=(0, 0, 0)):
             return row, want[row]
     axis = next((i for i, d in enumerate(off) if abs(d) > CLOSE * size), None)
     return None if axis is None else ('xyz'[axis], None)
+
+
+def drawn(points, radius, depth, near):
+    """What is wrong with a cylinder drawn on a face, or None: 'away' (another place or another face), 'small', 'big',
+    'flat' or 'tall'. points: seen from the lesson's own cylinder, whose Z points away from the face. Its sides do not
+    matter here, and close is right: a quarter of its size, and `near` for its place."""
+    low, high = min(p[2] for p in points), max(p[2] for p in points)
+    tall = high - low
+    if tall <= 0 or any(min(p[2] - low, high - p[2]) > .02 * tall for p in points):
+        return 'away'                       # it stands on another face
+    x, y = ((min(p[i] for p in points) + max(p[i] for p in points)) / 2 for i in (0, 1))
+    if math.hypot(x, y) > near or abs(low + depth / 2) > max(.25 * depth, .1 * radius):
+        return 'away'
+    wide = max(math.hypot(p[0] - x, p[1] - y) for p in points) / radius
+    if not 1 - EYE <= wide <= 1 + EYE:
+        return 'small' if wide < 1 else 'big'
+    if not 1 - EYE <= tall / depth <= 1 + EYE:
+        return 'flat' if tall < depth else 'tall'
+    return None
 
 
 def place(want, row, high):

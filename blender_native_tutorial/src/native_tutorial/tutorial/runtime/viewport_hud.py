@@ -67,6 +67,7 @@ class PlayerHUD:
         self.hover = None
         # A lesson of parts, while the learner works: a slim panel (user decision 2026-12-26).
         self.slim = 0              # its height, 0 = the whole panel
+        self.under = 0.            # how much of the view's top Blender's own bars cover
         self.unfolded = False      # the learner asked for the whole panel
         self.section = None        # the section that is open, and whether its work has begun
         self.begun = False
@@ -84,7 +85,7 @@ class PlayerHUD:
         w = self._whole(width)
         h = 42 if self.collapsed else min(max(440, self.h), max(1, height-2*margin))
         x = clamp(width-w-18 if self.x is None else self.x, margin, width-w-margin)
-        top = clamp(height-45 if self.top is None else self.top, h+margin, height-margin)
+        top = clamp(height-max(45,self.under+6) if self.top is None else self.top, h+margin, height-margin)
         if self.slim and not self.collapsed:      # the same corner at the top right
             x+=w-min(SLIM,w);w=min(SLIM,w);h=min(self.slim,top-margin)
         y = top-h

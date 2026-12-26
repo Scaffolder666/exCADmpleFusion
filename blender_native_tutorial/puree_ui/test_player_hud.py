@@ -16,6 +16,9 @@ class PlayerTests(unittest.TestCase):
         return {'ready':True,'index':0,'overview_text':'A stand holds a phone.',
                 'steps':[{'title':'Support','reasoning':'Stability'},
                          {'title':'Retention','reasoning':'Prevent sliding'}]}
+    def test_the_panel_stays_below_blenders_bars(self):
+        hud=HUD();hud.under=80.;_,y,_,h=hud._panel(1500,900)
+        self.assertLessEqual(y+h,900-80)
     def test_no_assist_button(self):
         # User decision 2026-12-06: no separate settings button; freeform is the
         # Watch mode and the checklist closes with its own ×.
