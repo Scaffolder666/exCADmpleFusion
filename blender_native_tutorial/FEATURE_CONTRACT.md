@@ -2296,11 +2296,14 @@ What the learner sees:
 - A modifier whose adding step was skipped is asked for before its settings.
 - A size change too small to see is shown as a pull that can be seen.
 - The hand's caption stays below Blender's bars.
+- Moved in X, then Y, then Z: a direction that is right stays ticked while the next one is not right yet.
+- A part put near its place by eye: the face to click and the outline to pull to follow the learner's own part; the dashed rest of the model stays where it is.
+- Before one face of a small part is clicked, the view comes nearer (a part at least 3.5 % of the view distance, 1.7 % before).
 
 Protected features checked: learner autonomy (F-invariant) unchanged; the checks only read the scene.
 
-Regression tests run / outcomes: `pytest tests` 151 passed; `pytest puree_ui` 313 passed, 9 skipped.
+Regression tests run / outcomes: `pytest tests` 152 passed; `pytest puree_ui` 314 passed, 9 skipped.
 
-Desktop checks performed / remaining: in Blender 5.3 under xvfb with real mouse events, each section starting from parts built by the script. Every step that had stopped the run (23, 199, 203, 205, 208, 344, 360, 379, 512, 524, 532, 547) passes after the change. The run through all 672 steps is still going on. Not checked: Mac, a person.
+Desktop checks performed / remaining: in Blender 5.3 under xvfb with real mouse events, each section starting from parts built by the script. Every step that had stopped the run (23, 100, 107, 117, 199, 203, 205, 208, 344, 360, 379, 512, 524, 532, 547) passes after the change. The run through all 672 steps is still going on. Not checked: Mac, a person.
 
 Known limitations or unintended effects: a hidden part has to be found in the list by the learner: the list gets a yellow frame, not a hand on the name. Checked at step 360 with the wrong part selected; the script then chose the part itself, without scrolling the list.
