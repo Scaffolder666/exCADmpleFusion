@@ -421,22 +421,31 @@ def _request_tool_view(turn):
     the eye, the border of an inset is no wider than its yellow circle, and a very small pull is seen from nearer.
     Once per step, view only."""
     i=turn['first'];step=S['lesson']['steps'][i if i!=START else 0];op=step.get('operator')
-    if i==START or not S['lesson'].get('project') or S.get('tool_view')==i:return
+    if i==START or not S['lesson'].get('project') or S.get('tool_view')==(i,tuple(turn.get('needs',()))):return
     along=camera.selection_normal(step['frames'][0]) if op in ('mesh.extrude_region_move','mesh.bevel') and 'use' in turn.get('needs',()) else None
     if op=='transform.resize':
         spec=next((x.get('check') or {} for x in _subs(step) if x['key'] in turn.get('needs',())),{})
         if spec.get('type')=='axis_factor':along=tuple(float(j==int(spec['axis'])) for j in range(3))
-    if along is None and not (op=='mesh.inset' and 'use' in turn.get('needs',())):return
+    ring=None
+    if op=='object.transform' and 'obj_rotate' in turn.get('needs',()):
+        found=turning.motion(step['frames'][0]['vertices'],step['frames'][-1]['vertices']);ring=found and tuple(float(x) for x in found[0])
+    move=_part_move(turn,step) if op=='object.transform' and ring is None else None
+    if move:along=move[0]
+    if along is None and ring is None and not (op=='mesh.inset' and 'use' in turn.get('needs',())):return
     found=TEACHER.target(S['window_id'],S['area_id'])
     if not found or TEACHER.focus_to is not None or not camera.may_refocus(time.monotonic(),TEACHER.learner_input_at):return
     target=camera.work_target(S['lesson']['steps'],i,_model_sphere(S['lesson'])[1])
     if not target:return
-    S['tool_view']=i;view=found[1].spaces.active.region_3d;rotation=view.view_rotation.copy()
+    S['tool_view']=(i,tuple(turn.get('needs',())));view=found[1].spaces.active.region_3d;rotation=view.view_rotation.copy()
     at=_learner_selection_world() or view.view_location      # seen from where the camera is: beside the middle, that is another angle
-    eye=camera.pulling_eye(along,view.view_location+rotation@Vector((0,0,view.view_distance))-at) if along else None
+    seen=view.view_location+rotation@Vector((0,0,view.view_distance))-at
+    eye=camera.pulling_eye(along,seen) if along else camera.turning_eye(ring,seen) if ring else None
     if eye:rotation=teacher.looking_from(eye) or rotation
     if op=='mesh.extrude_region_move' and _pull_px(step,rotation)<camera.PULL_PX:target=camera.pulled_part(step) or target      # a few pixels long: come close to the face itself
-    zoom=1. if op=='transform.resize' else camera.pull_zoom(_pull_px(step,rotation),_handle_px() if op=='mesh.inset' else None,target[1],view.view_distance)
+    if move:
+        zoom=camera.pull_zoom(_pull_px(step,rotation,move[:2]),None,move[2][1],view.view_distance)
+        if zoom<1:target=move[2]
+    zoom=zoom if move else 1. if op=='transform.resize' or ring else camera.pull_zoom(_pull_px(step,rotation),_handle_px() if op=='mesh.inset' else None,target[1],view.view_distance)
     if eye or zoom!=1:TEACHER.go_to((Vector(target[0])+TEACHER.offset,view.view_distance*zoom,rotation),found[1])
 
 
@@ -1085,18 +1094,23 @@ def _part_drag(ctx,project,step,sub,lt,still=False):
     c=screen(c3)
     if c is None:return None
     unit=(screen(c3+view.view_rotation@Vector((1,0,0)))-c).length or 1.     # pixels per scene unit here
+    points=_world_points(obj) if obj else None
+    left=_part_left(S['turn'],step,sub,(obj,0,points.min(0),points.max(0))) if points is not None else None      # from where it is now, also after a pull too far
     if sub.get('pull'):
-        out=Vector((.94,-.34));grab=c+out*55*k
-        return grab+out*(200*k*lt),grab,None
+        out=Vector((.94,-.34));grab=c+out*(55 if not left or left[1]>0 else 160)*k
+        return grab+out*((200 if not left or left[1]>0 else -90)*k*lt),grab,None
     if sub['key'].startswith('obj_rotate'):
         turn=turning.motion(step['frames'][0]['vertices'],step['frames'][-1]['vertices'])
         if not turn:return None
-        axis=Vector(turn[0]).normalized();towards=view.view_rotation@Vector((0,0,1));angle=min(turn[1],math.radians(70))
+        axis=Vector(turn[0]).normalized()*(-1 if left and left[1]<0 else 1);towards=view.view_rotation@Vector((0,0,1));angle=min(abs(left[1]) if left else turn[1],math.radians(70))
         u=turning.ring_spot(axis,towards,angle);from_=0. if u is not None else -angle/2
         u=Vector(u) if u is not None else towards-axis*towards.dot(axis)
         if u.length<.2:u=(view.view_rotation@Vector((1,0,0)));u-=axis*u.dot(axis)
         u=u.normalized()*RING*handle/unit
-        at=lambda q:screen(c3+Matrix.Rotation(q,3,axis)@u)
+        ring=[screen(c3+Matrix.Rotation(q*math.pi/90,3,axis)@u) for q in range(180)];first=screen(c3+u);way=1 if axis.dot(towards)>=0 else -1
+        def at(q):       # Blender turns by the angle the mouse goes round on the screen: that place on the ring
+            if first is None or None in ring or (first-c).length<1:return None
+            want=(first-c).normalized();want.rotate(Matrix.Rotation(way*q,2));return max(ring,key=lambda p:(p-c).normalized().dot(want))
         i=max(range(3),key=lambda j:abs(axis[j]));grab,pos=at(from_),at(from_+angle*lt)
         return (pos,grab,AXIS_RGBA[i]) if grab is not None and pos is not None else None
     i='XYZ'.find(op_actions.hand_axis(a if not a.get('moves') else _move_of(a,sub)))
@@ -1108,9 +1122,9 @@ def _part_drag(ctx,project,step,sub,lt,still=False):
     grab=c+d*long*.95
     if sub['key'].startswith('obj_resize'):
         size=lambda b:max(1e-9,b['hi'][i]-b['lo'][i])
-        return grab.lerp(c+d*long*max(.3,min(2.6,size(place)/size(start))),lt),grab,AXIS_RGBA[i]
+        return grab.lerp(c+d*long*max(.3,min(2.6,1+left[1] if left else size(place)/size(start))),lt),grab,AXIS_RGBA[i]
     if not mine:return grab,grab,AXIS_RGBA[i]                # the part moves under the hand
-    way=_place_centre(place)[i]-_place_centre(start)[i];goal=screen(c3+e*way);off=(goal-c) if goal is not None else d*40*k
+    way=left[1] if left else _place_centre(place)[i]-_place_centre(start)[i];goal=screen(c3+e*way);off=(goal-c) if goal is not None else d*40*k
     if off.length<40*k:off=d*(40*k if way>=0 else -40*k)
     return grab+off*lt,grab,AXIS_RGBA[i]
 
@@ -2738,17 +2752,46 @@ def _other_handle(turn,step,key,item):
     turned=item[0].matrix_world.to_quaternion()
     if (turn.get('at') or (None,))[0]!=key:turn['at']=(key,item[2],item[3],turned)       # as this pull began
     _,lo,hi,then=turn['at']
+    left=_part_left(turn,step,sub,item)
     if what=='obj_rotate':
         goal=turning.motion(step['frames'][0]['vertices'],step['frames'][-1]['vertices']);by=turned@then.inverted()
         angle=min(by.angle,2*math.pi-by.angle)
-        return following.handle('turned',sub['hand']) if goal and angle>math.radians(12) and abs(by.axis.dot(Vector(goal[0]).normalized()))<.9 else None
+        return following.handle('turned',sub['hand']) if goal and angle>math.radians(12) and abs(by.axis.dot(Vector(goal[0]).normalized()))<.9 else _not_there(what,sub,left)
     a=step['args'];axis='XYZ'.find(op_actions.hand_axis(a if not a.get('moves') else _move_of(a,sub)));goal=(_subs(step)[-1].get('check') or {}).get('place')
     if axis<0 or not goal:return None
     size=lambda l,h:[y-x for x,y in zip(l,h)];mid=lambda l,h:[(x+y)/2 for x,y in zip(l,h)]
     if what=='obj_resize':
-        return following.handle('resized',sub['hand']) if following.other_way(axis,size(lo,hi),size(item[2],item[3]),size(goal['lo'],goal['hi']),[.15*s for s in size(lo,hi)]) else None
+        return following.handle('resized',sub['hand']) if following.other_way(axis,size(lo,hi),size(item[2],item[3]),size(goal['lo'],goal['hi']),[.15*s for s in size(lo,hi)]) else _not_there(what,sub,left)
     tol=max(.02*_model_span(),.1*max(size(lo,hi)))
-    return following.handle('moved',sub['hand']) if following.other_way(axis,mid(lo,hi),mid(item[2],item[3]),mid(goal['lo'],goal['hi']),[tol]*3) else None
+    return following.handle('moved',sub['hand']) if following.other_way(axis,mid(lo,hi),mid(item[2],item[3]),mid(goal['lo'],goal['hi']),[tol]*3) else _not_there(what,sub,left)
+
+
+def _part_left(turn,step,sub,item):
+    """(done, left) of one move, turn or resize of a whole part along its own handle, since this pull began: scene units,
+    radians, or shares of the size. Read-only."""
+    a=step['args'];check=sub.get('check') or {};key,lo,hi,then=turn['at'] if turn.get('at') else (None,item[2],item[3],None)
+    if key!=sub['key']:lo,hi,then=item[2],item[3],None
+    if sub['key'].startswith('obj_rotate'):
+        goal=turning.motion(step['frames'][0]['vertices'],step['frames'][-1]['vertices'])
+        if not goal:return None
+        by=item[0].matrix_world.to_quaternion()@then.inverted() if then else None
+        done=math.remainder(by.angle*(1 if by.axis.dot(Vector(goal[0]))>=0 else -1),math.tau) if by else 0.
+        return done,math.remainder(goal[1]-done,math.tau)
+    i='XYZ'.find(op_actions.hand_axis(a if not a.get('moves') else _move_of(a,sub)));place=check.get('place')
+    if i<0 or not place:return None
+    if sub['key'].startswith('obj_resize'):
+        was,now,want=(max(1e-9,h[i]-l[i]) for l,h in ((lo,hi),(item[2],item[3]),(place['lo'],place['hi'])))
+        return now/was-1,want/now-1
+    was,now,want=((h[i]+l[i])/2 for l,h in ((lo,hi),(item[2],item[3]),(place['lo'],place['hi'])))
+    return now-was,want-now
+
+
+def _not_there(what,sub,left):
+    """Pulled by the right handle and let go, but not at the goal: go on from there. The action itself is not done, or it would be ticked."""
+    if not left or _dragging():return None
+    done,rest=left;seen={'obj_rotate':math.radians(4),'obj_resize':.04,'obj_translate':.01*_model_span()}[what]
+    if abs(done)<seen:return None
+    return following.not_there(what,sub['hand'],rest<0 if what=='obj_resize' else done*rest<0,sub.get('pull') or '')
 
 
 def _follow(turn):
@@ -2774,16 +2817,28 @@ PULLS={'mesh.extrude_region_move':'distance','mesh.inset':'thickness','mesh.beve
 SAME_PX=6       # nobody sees, or can pull, a smaller difference than this
 
 
-def _pull_px(step,rotation=None):
+def _part_move(turn,step):
+    """(axis, length left, (centre, radius) of the part here and there) of the move the learner is asked for, or None. Read-only."""
+    key=next((k for k in turn.get('needs',()) if k.startswith('obj_translate')),None);sub=_sub(step,key) if key else None
+    win,_,_=_learner_window();obj=win.view_layer.objects.active if win else None
+    if not sub or not (sub.get('check') or {}).get('place') or obj is None or obj.type!='MESH' or obj.name not in turn.get('mine',()):return None
+    points=_world_points(obj);left=_part_left(turn,step,sub,(obj,0,points.min(0),points.max(0)))
+    a=step['args'];i='XYZ'.find(op_actions.hand_axis(a if not a.get('moves') else _move_of(a,sub)))
+    if not left or i<0:return None
+    axis=tuple(float(j==i) for j in range(3));there=points.copy();there[:,i]+=left[1]
+    return axis,abs(left[1]),camera.sphere([tuple(p-TEACHER.offset) for q in (points,there) for p in (Vector(q.min(0)),Vector(q.max(0)))])
+
+
+def _pull_px(step,rotation=None,move=None):
     """How long the step's whole pull is on the learner's screen, in pixels (seen from `rotation`, else as now)."""
     found=TEACHER.target(S['window_id'],S['area_id'])
     if not found:return 0.
     view=found[1].spaces.active.region_3d;at=_learner_selection_world() or view.view_location
     a,b=(location_3d_to_region_2d(found[2],view,q) for q in (at,at+view.view_rotation@Vector((1,0,0))))
     if a is None or b is None:return 0.
-    n=camera.selection_normal(step['frames'][0]) if step['operator']=='mesh.extrude_region_move' else None
+    n=move[0] if move else camera.selection_normal(step['frames'][0]) if step['operator']=='mesh.extrude_region_move' else None
     facing=abs(Vector(n).dot((rotation or view.view_rotation)@Vector((0,0,1)))) if n else 0.
-    return (b-a).length*abs(float(step['args'].get(PULLS[step['operator']]) or 0))*math.sqrt(max(0.,1-facing*facing))
+    return (b-a).length*(move[1] if move else abs(float(step['args'].get(PULLS[step['operator']]) or 0)))*math.sqrt(max(0.,1-facing*facing))
 
 
 def _pulled_enough(step,share):

@@ -87,6 +87,15 @@ def pulling_eye(normal,eye):
     return _add(_mul(n,math.cos(PULL_ANGLE)),_mul(normalize(side),math.sin(PULL_ANGLE)))
 
 
+def turning_eye(axis,eye):
+    """From where to look when a part is turned about `axis`, or None when `eye` will do. Blender turns it by the angle
+    the mouse goes round on the screen: with the ring seen from its edge, a short way along it is half a turn."""
+    n,e=normalize(axis),normalize(eye)
+    if n is None or e is None or abs(_dot(n,e))>=.6:return None
+    if _dot(n,e)<0:n=_mul(n,-1)
+    return _add(_mul(n,math.cos(PULL_ANGLE)),_mul(normalize(_sub(e,_mul(n,_dot(n,e)))),math.sin(PULL_ANGLE)))
+
+
 PULL_PX=30      # a pull shorter than this on the screen is hard to do and to see
 
 

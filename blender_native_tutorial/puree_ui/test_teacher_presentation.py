@@ -38,6 +38,12 @@ class CameraTests(unittest.TestCase):
             new=cam['pulling_eye'](normal,eye)
             self.assertAlmostEqual(sum(a*b for a,b in zip(new,normal)),math.cos(math.radians(50)))
         self.assertIsNone(cam['pulling_eye']((0,0,1),(.7,0,.7)))         # leans enough: the learner's angle stays
+    def test_a_ring_is_never_seen_from_its_edge(self):
+        import math
+        for axis,eye in (((0,1,0),(.9,.2,.4)),((0,1,0),(.9,-.2,.4)),((0,0,1),(1,0,0))):
+            new=cam['turning_eye'](axis,eye);self.assertAlmostEqual(abs(sum(a*b for a,b in zip(new,axis))),math.cos(math.radians(50)))
+            self.assertGreater(sum(a*b for a,b in zip(new,eye)),.5)                 # still from the learner's side
+        self.assertIsNone(cam['turning_eye']((1,0,0),(.8,0,.6)))
     def test_a_tiny_pull_is_seen_from_nearer(self):
         zoom=cam['pull_zoom']
         self.assertEqual(zoom(60,None,1,100),1)

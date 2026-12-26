@@ -83,5 +83,13 @@ class FollowingTests(unittest.TestCase):
         self.assertTrue(following.modifier_added(steps, 3, 2, 1))
 
 
+    def test_a_whole_part_goes_on_from_where_it_is(self):
+        far = following.not_there('obj_rotate', 'Rotate tool  ▸  turn the green ring, holding Ctrl', True)
+        self.assertEqual(far['key'], 'more')                 # no Ctrl+Z needed
+        self.assertEqual(far['text'], 'It turned too far. Turn the green ring back a little, until it fits the coloured shape.')
+        self.assertEqual(following.not_there('obj_translate', 'Move tool  ▸  drag the red arrow', False)['text'],
+                         'Drag the red arrow a little more, until it is at the coloured shape.')
+        self.assertIn('Press S, then X, and move the mouse nearer to it', following.not_there('obj_resize', 'press S, X', True, 'X')['text'])
+
 if __name__ == '__main__':
     unittest.main()

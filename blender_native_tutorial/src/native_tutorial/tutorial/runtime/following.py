@@ -50,6 +50,23 @@ def handle(did, hand):
     return {'key': 'undo', 'title': 'Go back a little', 'text': f'That {did} it another way. Press Ctrl+Z, then {hand[:1].lower()}{hand[1:]}.'}
 
 
+def not_there(kind, hand, over, keys=''):
+    """A whole part moved, turned or sized the right way, but not to its goal: go on from where it is, without Ctrl+Z.
+    hand: what the step asks for ('Drag the red arrow'); over: past the goal, or too big; keys: pulled with S, then this."""
+    colour = next((c for c in ('red', 'green', 'blue') if c in hand), '')
+    grip = f'the {colour} ' + {'obj_translate': 'arrow', 'obj_rotate': 'ring', 'obj_resize': 'box'}[kind]
+    if keys:
+        do = f'Press S, then {keys}, and move the mouse {"nearer to it" if over else "farther away"}'
+    elif kind == 'obj_rotate':
+        do = f'Turn {grip} {"back a little" if over else "a little more"}'
+    else:
+        do = f'Drag {grip} {"back a little" if over else "a little more"}'
+    was = {'obj_translate': 'That went too far', 'obj_rotate': 'It turned too far', 'obj_resize': 'It is too big now'}[kind]
+    fits = 'is at' if kind == 'obj_translate' else 'fits'
+    return {'key': 'more', 'title': 'A little back' if over else 'A little further',
+            'text': (was + '. ' if over else '') + f'{do}, until it {fits} the coloured shape.'}
+
+
 def other_modifier(got, wanted):
     return {'key': 'undo', 'title': 'That is another tool', 'text': f'You added “{got}”. Press Ctrl+Z, then choose {wanted}.'}
 
