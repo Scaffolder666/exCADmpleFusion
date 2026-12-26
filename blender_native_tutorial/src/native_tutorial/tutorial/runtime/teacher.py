@@ -122,6 +122,13 @@ def _shifted_centre(goal,area,view):
         return centre
 
 
+def looking_from(eye):
+    """The view's rotation, with Z up, for an eye in this direction; None straight from above or below."""
+    z=Vector(eye).normalized();x=Vector((0,0,1)).cross(z)
+    if x.length<1e-6:return None
+    x.normalize();return Matrix((x,z.cross(x),z)).transposed().to_quaternion()
+
+
 class Teacher:
     # Undo gives every scene a new Python object: the tutorial's scene is known by its number.
     @property
@@ -235,10 +242,7 @@ class Teacher:
         rot=view.view_rotation.copy()
         if view.view_perspective=='PERSP':
             eye=camera.eye_direction(normal,tuple(rot@Vector((0,0,1))))
-            forward=-Vector(eye);x=forward.cross(Vector((0,0,1)))
-            if x.length>1e-6:
-                x.normalize();z=Vector(eye);y=z.cross(x)
-                rot=Matrix((x,y,z)).transposed().to_quaternion()
+            rot=looking_from(eye) or rot
         # Remember the teacher's framing so the learner can return to it later.
         self.view_goal=(Vector(center),float(distance),rot)
         if not force and not camera.may_refocus(now,self.learner_input_at):return

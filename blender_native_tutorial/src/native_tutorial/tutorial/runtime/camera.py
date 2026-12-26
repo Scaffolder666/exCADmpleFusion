@@ -73,6 +73,31 @@ def turning_drag(normal,eye):
     return (x/size,y/size) if size>1e-6 else (1.,0.)
 
 
+PULL_ANGLE=math.radians(50)
+
+
+def pulling_eye(normal,eye):
+    """From where to look when something is pulled along `normal`, or None when `eye` will do. Pulled toward the
+    eye, nothing moves on the screen: then the view leans to the side it already leans to."""
+    n,e=normalize(normal),normalize(eye)
+    if n is None or e is None or abs(_dot(n,e))<.87:return None
+    if _dot(n,e)<0:e=_mul(e,-1)
+    side=_sub(e,_mul(n,_dot(n,e)))
+    if _len(side)<.05:side=_sub((0,0,1),_mul(n,n[2])) if abs(n[2])<.9 else (0.,-1.,0.)
+    return _add(_mul(n,math.cos(PULL_ANGLE)),_mul(normalize(side),math.sin(PULL_ANGLE)))
+
+
+PULL_PX=30      # a pull shorter than this on the screen is hard to do and to see
+
+
+def pull_zoom(pixels,most,radius,distance):
+    """How much nearer (<1) or farther (>1) to look so that a pull of `pixels` can be done by hand: no longer than
+    .65 of `most` (a handle that is drawn inward), and not tiny, as long as work of this radius stays in the picture."""
+    if most and pixels>.65*most:return pixels/(.65*most)
+    if not 0<pixels<PULL_PX:return 1.
+    return min(1.,max(pixels/PULL_PX,.45,radius/(.24*distance)))
+
+
 def in_sight(frame,eye):
     """Whether any selected face or edge looks toward the eye position. True when nothing is selected.
 

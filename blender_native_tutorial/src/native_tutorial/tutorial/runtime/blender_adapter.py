@@ -222,6 +222,7 @@ def _tick():
                 S['last_tick']=time.monotonic();_redraw();return .035
             # During the learner's turn the teacher's card is hidden, so playback
             # must not wait for it to appear; the turn check below runs instead.
+            if S['playing'] and S.get('turn'):_request_tool_view(S['turn'])
             if S['playing'] and (S.get('turn') or {}).get('phase')=='show':_request_work_focus(pos)      # not in time before the turn began
             elif S['playing'] and (S.get('turn') or {}).get('phase')=='you':_keep_work_in_picture(S['turn'])
             if S['playing'] and not S.get('turn'):
@@ -390,6 +391,29 @@ def _keep_work_in_picture(turn):
     centre=tuple(c+o for c,o in zip(target[0],TEACHER.offset))
     view=found[1].spaces.active.region_3d
     if not camera.fits(centre,target[1],*TEACHER.looking_at(found[1])):TEACHER.go_to((Vector(centre),float(view.view_distance),view.view_rotation.copy()),found[1])
+
+
+def _request_tool_view(turn):
+    """Before a face is pulled out or inset: a view in which Blender's handle can do it. Extrude is not pulled toward
+    the eye, the border of an inset is no wider than its yellow circle, and a very small pull is seen from nearer.
+    Once per step, view only."""
+    i=turn['first'];step=S['lesson']['steps'][i if i!=START else 0];op=step.get('operator')
+    if i==START or not S['lesson'].get('project') or S.get('tool_view')==i:return
+    along=camera.selection_normal(step['frames'][0]) if op in ('mesh.extrude_region_move','mesh.bevel') and 'use' in turn.get('needs',()) else None
+    if op=='transform.resize':
+        spec=next((x.get('check') or {} for x in _subs(step) if x['key'] in turn.get('needs',())),{})
+        if spec.get('type')=='axis_factor':along=tuple(float(j==int(spec['axis'])) for j in range(3))
+    if along is None and not (op=='mesh.inset' and 'use' in turn.get('needs',())):return
+    found=TEACHER.target(S['window_id'],S['area_id'])
+    if not found or TEACHER.focus_to is not None or not camera.may_refocus(time.monotonic(),TEACHER.learner_input_at):return
+    target=camera.work_target(S['lesson']['steps'],i,_model_sphere(S['lesson'])[1])
+    if not target:return
+    S['tool_view']=i;view=found[1].spaces.active.region_3d;rotation=view.view_rotation.copy()
+    at=_learner_selection_world() or view.view_location      # seen from where the camera is: beside the middle, that is another angle
+    eye=camera.pulling_eye(along,view.view_location+rotation@Vector((0,0,view.view_distance))-at) if along else None
+    if eye:rotation=teacher.looking_from(eye) or rotation
+    zoom=1. if op=='transform.resize' else camera.pull_zoom(_pull_px(step,rotation),_handle_px() if op=='mesh.inset' else None,target[1],view.view_distance)
+    if eye or zoom!=1:TEACHER.go_to((Vector(target[0])+TEACHER.offset,view.view_distance*zoom,rotation),found[1])
 
 
 def _request_whole_focus():
@@ -991,6 +1015,7 @@ def _learner_tool():
 
 
 RING=1.05       # Blender's turning rings are this much bigger than its arrows are long (measured)
+BEVEL_DOT=1.3   # and the yellow dot of its Bevel tool this much farther out
 
 
 def _handle_px():
@@ -1001,10 +1026,11 @@ def _handle_px():
 
 def _tool_drag(ctx,project,step,lt):
     """(hand, where it took hold) on the handle Blender draws for a face tool: the yellow plus of Extrude,
-    the yellow circle of Inset. None for other tools."""
+    the yellow circle of Inset, the yellow dot of Bevel. None for other tools."""
     op=step['operator']
-    if op not in ('mesh.extrude_region_move','mesh.inset'):return None
-    first,last=step['frames'][0],step['frames'][-1];c=Vector(engine.selected_centroid(first));at=project(c)
+    if op not in ('mesh.extrude_region_move','mesh.inset','mesh.bevel'):return None
+    first,last=step['frames'][0],step['frames'][-1];now=_learner_selection_world() if (S.get('turn') or {}).get('phase')=='you' else None
+    c=now-TEACHER.offset if now is not None else Vector(engine.selected_centroid(first));at=project(c)      # where the learner's own face is now
     beside=project(c+ctx.space_data.region_3d.view_rotation@Vector((1,0,0)))
     if at is None or beside is None or (beside-at).length<1e-6:return None
     if op=='mesh.inset':
@@ -1012,7 +1038,11 @@ def _tool_drag(ctx,project,step,lt):
         return a-d.normalized()*min((beside-at).length*float(step['args'].get('thickness',0)),d.length*.8)*lt,a
     n=camera.selection_normal(first)
     if n is None:return None
-    a=project(c+Vector(n)*_handle_px()/(beside-at).length);way=project(Vector(engine.selected_centroid(last)))
+    a=project(c+Vector(n)*_handle_px()*(BEVEL_DOT if op=='mesh.bevel' else 1.)/(beside-at).length)
+    if op=='mesh.bevel':      # pulled away from the middle: that far is how wide the new strip gets
+        if a is None or (a-at).length<1:return None
+        return a+(a-at).normalized()*max(12.,(beside-at).length*float(step['args'].get('offset',0)))*lt,a
+    way=project(Vector(engine.selected_centroid(last)))
     return (a+(way-at)*lt,a) if a is not None and way is not None else None
 
 
@@ -1065,6 +1095,20 @@ def _move_of(a,sub):
     """The one move of a step made of several (X, then Y, then Z) that this action does."""
     number=int(sub['key'].split(':')[1]) if ':' in sub['key'] else 1
     return dict(a,**a['moves'][number-1])
+
+
+def _face_scale_drag(ctx,step,sub):
+    """On the learner's turn to scale a selected face: the hand on Blender's own coloured box, from where their face is
+    now, over and over. Same answer as _handle_drag; None for anything else."""
+    spec=sub.get('check') or {};middle=_learner_selection_world()
+    if spec.get('type')!='axis_factor' or not S['lesson'].get('project') or (S.get('turn') or {}).get('phase')!='you' or middle is None:return None
+    view=ctx.space_data.region_3d;screen=lambda q:location_3d_to_region_2d(ctx.region,view,q)
+    i=int(spec['axis']);f=float(spec['value']);e=Vector((0,0,0));e[i]=1.
+    c=screen(middle);side=screen(middle+view.view_rotation@Vector((1,0,0)))
+    tip=screen(middle+e*_handle_px()/max(1e-6,(side-c).length)) if c is not None and side is not None else None
+    if tip is None or (tip-c).length<3:return None
+    lt=min(1.,(time.monotonic()%2.8)/2.);lt=lt*lt*(3-2*lt);colour=('red','green','blue')[i]
+    return tip.lerp(c+(tip-c)*max(.3,min(2.6,f)),lt),tip,f'Drag the {colour} handle '+('toward the middle' if f<1 else 'outward'),AXIS_RGBA[i]
 
 
 def _handle_drag(ctx,project,step,sub,lt):
@@ -1150,7 +1194,7 @@ def _draw_teacher_gesture():
     ctx=bpy.context;region=ctx.region
     p=engine.position(S['lesson'],S['elapsed']);step=p['step'];stage=p['stage']
     fix=(S.get('turn') or {}).get('fix')
-    if stage not in ('TOOL','SELECT','OPERATE','PARAMETER') or fix and not fix.get('place'):return      # the card says what to put right first
+    if stage not in ('TOOL','SELECT','OPERATE','PARAMETER') or fix and not fix.get('place') and fix['key']!='more':return      # the card says what to put right first
     def project(point):
         return location_3d_to_region_2d(region,ctx.space_data.region_3d,Vector(_reference_point(point)))
     def center(frame):
@@ -1186,6 +1230,8 @@ def _draw_teacher_gesture():
         pos=_control_point(ctx,'selectmode',mode) or rest;click=True;label=blender_look.SELECT_LABELS[mode]+' select'
     elif need=='select' and phase in ('TOOL','TOOLPICK','WAIT'):       # not the tool before the face is picked
         pos=targets[-1];click=True;label=_action_text(step,'select')
+    elif need=='mode' and phase!='MODE':
+        pos=_control_point(ctx,'mode') or rest;click=True;label='Choose '+('Object Mode' if _object_step(step) else 'Edit Mode')
     elif phase=='MODE':
         pos,click=_toward(rest,_control_point(ctx,'mode'),pt);label='Object Mode' if _object_step(step) else 'Edit Mode'
     elif phase in ('TOOL','TOOLPICK'):
@@ -1223,9 +1269,9 @@ def _draw_teacher_gesture():
             # The teacher's Adjust panel is drawn in Edit Mode only (2026-12-21:
             # in Object Mode the hand went to an empty corner).
             panel=_redo_rect(ctx,p) if sub.get('fields') and _shown_modes(p)[0]=='EDIT' else None
-            drag=_handle_drag(ctx,project,step,sub,lt);part_drag=_part_drag(ctx,project,step,sub,lt)
+            drag=_face_scale_drag(ctx,step,sub) or _handle_drag(ctx,project,step,sub,lt);part_drag=_part_drag(ctx,project,step,sub,lt)
             pick=(fix or {}).get('place') or (sub['check'].get('place') if sub['check']['type']=='obj_pick' else None)
-            if fix:label=fix['title']
+            if fix and fix['key']!='more':label=fix['title']
             if pick:
                 # The part to click (2026-12-21: the hand stayed on the current part).
                 q=project(_place_centre(pick))
@@ -1271,7 +1317,7 @@ def _draw_teacher_gesture():
             pos,drag_from=_tool_drag(ctx,project,step,t) or (pos,drag_from)
             label='Drag / extrude  '+blender_look._len(args['distance'],'g')
         elif op=='mesh.bevel':
-            pos=targets[0]+Vector((t*35,-t*25));label='Drag / bevel  '+blender_look._len(args.get('offset',0),'g')
+            pos,drag_from=_tool_drag(ctx,project,step,t) or (targets[0]+Vector((t*35,-t*25)),drag_from);label='Drag / bevel  '+blender_look._len(args.get('offset',0),'g')
         elif op=='mesh.inset':
             pos,drag_from=_tool_drag(ctx,project,step,t) or (pos,drag_from)
             label='Drag / inset  '+blender_look._len(args.get('thickness',0),'g')
@@ -2339,9 +2385,7 @@ def _clip_view(clip,step,now):
     if not found:return
     area,region=found[1],found[2];space=area.spaces.active
     target,distance,eye=clips.view(clip,step,space.lens,region.width,region.height)
-    z=Vector(eye);x=Vector((0,0,1)).cross(z)
-    x=x.normalized() if x.length>1e-6 else Vector((1,0,0))
-    goal=(Vector(target)+TEACHER.offset,distance,Matrix((x,z.cross(x),z)).transposed().to_quaternion())
+    goal=(Vector(target)+TEACHER.offset,distance,teacher.looking_from(eye) or space.region_3d.view_rotation.copy())
     TEACHER.view_goal=goal
     if camera.may_refocus(now,TEACHER.learner_input_at):TEACHER.go_to(goal,area)
 
@@ -2548,7 +2592,61 @@ def _follow(turn):
     if not changed:S['picked']=(index,_selection_progress(index,index))      # what the tool will be used on
     at,picked=S.get('picked') or (None,None)
     if at!=index or not picked or 'select' in turn['needs'] and not changed:return None       # being asked for the selection right now
-    return following.selection(picked,changed)
+    wrong=following.selection(picked,changed)
+    if wrong or not changed or 'use' not in turn['needs']:return wrong
+    share=_pulled_share(step)
+    return None if share is None or share<.02 or _pulled_enough(step,share) else following.pulled(share,step['operator'])
+
+
+PULLS={'mesh.extrude_region_move':'distance','mesh.inset':'thickness','mesh.bevel':'offset'}      # tools whose handle is pulled once
+SAME_PX=6       # nobody sees, or can pull, a smaller difference than this
+
+
+def _pull_px(step,rotation=None):
+    """How long the step's whole pull is on the learner's screen, in pixels (seen from `rotation`, else as now)."""
+    found=TEACHER.target(S['window_id'],S['area_id'])
+    if not found:return 0.
+    view=found[1].spaces.active.region_3d;at=_learner_selection_world() or view.view_location
+    a,b=(location_3d_to_region_2d(found[2],view,q) for q in (at,at+view.view_rotation@Vector((1,0,0))))
+    if a is None or b is None:return 0.
+    n=camera.selection_normal(step['frames'][0]) if step['operator']=='mesh.extrude_region_move' else None
+    facing=abs(Vector(n).dot((rotation or view.view_rotation)@Vector((0,0,1)))) if n else 0.
+    return (b-a).length*abs(float(step['args'].get(PULLS[step['operator']]) or 0))*math.sqrt(max(0.,1-facing*facing))
+
+
+def _pulled_enough(step,share):
+    return following.near(share,step['operator'],abs(1-share)*_pull_px(step)<SAME_PX*_k())
+
+
+def _pulled_share(step):
+    """How much of the way the learner has pulled the face out, drawn its border inward or cut its edges off;
+    None for other tools. Read-only."""
+    if step.get('operator') not in PULLS or not step.get('frames'):return None
+    _,obj=_learner_edit_mesh()
+    if obj is None:return None
+    import bmesh
+    now=[obj.matrix_world@v.co-TEACHER.offset for v in bmesh.from_edit_mesh(obj.data).verts if v.select]
+    if not now or not (S.get('lesson') or {}).get('project'):return None
+    def ends(frame):
+        points=[Vector(frame['vertices'][i]) for i in {i for f in frame.get('selected_faces') or () for i in frame['faces'][f]}]
+        return points or [Vector(engine.selected_centroid(frame))]
+    middle=lambda ps:sum(ps,Vector())/len(ps)
+    start,goal=ends(step['frames'][0]),ends(step['frames'][-1])
+    if step['operator']=='mesh.bevel':       # how far the old corners are from the nearest new ones
+        away=lambda ps:sum(min((p-c).length for p in ps) for c in start)/len(start)
+        whole=away([Vector(v) for v in step['frames'][-1]['vertices']])
+        return away([obj.matrix_world@v.co-TEACHER.offset for v in bmesh.from_edit_mesh(obj.data).verts])/whole if whole>1e-6 else None
+    if len(now)!=len(goal):return None        # something else is selected now
+    if step['operator']=='mesh.inset':
+        reach=lambda ps:sum((p-middle(ps)).length for p in ps)/len(ps)
+        whole=reach(start)-reach(goal);return (reach(start)-reach(now))/whole if whole>1e-6 else None
+    way=middle(goal)-middle(start)
+    return (middle(now)-middle(start)).dot(way)/way.length_squared if way.length>1e-6 else None
+
+
+def _dragging():
+    """A tool is in the middle of its drag: what is there now is not yet what the learner made."""
+    return any(m.bl_idname.startswith(('MESH_OT','TRANSFORM_OT')) for w in bpy.context.window_manager.windows for m in w.modal_operators)
 
 
 def _follow_tick(turn,now):
@@ -2586,7 +2684,7 @@ def _action_tick(turn,now):
         return
     if now<turn['next_check']:return
     turn['next_check']=now+ACTION_CHECK_INTERVAL
-    if _learner_ahead(turn['first'],now):return
+    if _dragging() or _learner_ahead(turn['first'],now):return      # judged once the mouse is let go
     try:
         if 'select' in turn['needs']:turn['sel']=_selection_progress(turn['first'],turn['first'])
         turn['checklist']=_action_items(turn)
@@ -2594,7 +2692,7 @@ def _action_tick(turn,now):
         turn['checklist']=[];S['status']='Action check: '+str(exc)
     _follow_tick(turn,now)
     _update_help(turn,now)
-    if turn['checklist'] and all(it['done'] for it in turn['checklist']) and turn.get('fix_key')!='undo':      # never a tick for the wrong shape
+    if turn['checklist'] and all(it['done'] for it in turn['checklist']) and turn.get('fix_key') not in ('undo','more'):      # never a tick for the wrong shape
         turn['ok_at']=now;turn['state']='match';turn['fix']=None
 
 
@@ -3070,6 +3168,10 @@ def _check_turn(first,last):
     if t.get('wire'):return _check_wire_turn(obj,first,last,t)
     verts,faces=_learner_points(obj)
     if not faces or len(faces)>40000:return 'shape',None,[]
+    if first==last:       # one pull by hand is judged as a pull, by eye: "about there" counts (user, 2026-12-24)
+        step=S['lesson']['steps'][last];share=_pulled_share(step)
+        if share is not None and share>=.02:
+            return ('match',100,[]) if _pulled_enough(step,share) else ('bigger' if share>1 else 'smaller',None,[])
     from mathutils.bvhtree import BVHTree
     lo=[min(v[i] for v in verts) for i in range(3)];hi=[max(v[i] for v in verts) for i in range(3)]
     span=max(h-l for h,l in zip(hi,lo))
@@ -3191,14 +3293,6 @@ def _tilted_there(item,want,start):
     last=turn['last'] if turn and turn['last']!=START else engine.position(S['lesson'],S['elapsed'])['index']
     shape=turning.shape_in_box(steps[:last+1],want);points=_world_points(item[0]) if shape is not None else None
     return points is not None and turning.moved_there(points,shape,want,start,tol)
-
-
-def _model_span():
-    """The size of the teacher's model so far (the parts placed by the step at hand)."""
-    turn=S.get('turn');steps=S['lesson']['steps']
-    index=turn['last'] if turn and turn['last']!=START else engine.position(S['lesson'],S['elapsed'])['index']
-    boxes=[p for p in steps[index].get('placements') or [] if not p.get('given')]
-    return max((max(b['hi'][i] for b in boxes)-min(b['lo'][i] for b in boxes) for i in range(3)),default=0.) if boxes else 0.
 
 
 def _exact_place(item,want):
@@ -4001,6 +4095,7 @@ def _drag_hint():
         need=next((it['key'] for it in turn.get('checklist') or () if not it['done']),None) or turn['needs'][-1]
         sub=_sub(step,need);spec=(sub or {}).get('check') or {}
         if spec.get('type') not in ('axis_factor','sel_axis_dim','axis_move','sel_axis_centre'):return None
+        if spec['type']=='axis_factor' and _face_scale_drag(bpy.context,step,sub):return None      # the hand itself shows it
         i=int(spec['axis']);e=Vector((0,0,0));e[i]=1.
         if spec['type'] in ('axis_factor','sel_axis_dim'):
             f=float(spec['value']) if spec['type']=='axis_factor' else float(spec['value'])/2

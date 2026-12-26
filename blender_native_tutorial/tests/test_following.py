@@ -48,6 +48,28 @@ class FollowingTests(unittest.TestCase):
     def test_mode(self):
         self.assertEqual(following.mode('Edit Mode')['title'], 'First go back to Edit Mode')
 
+    def test_several_things_are_them(self):
+        self.assertIn('click them in the picture. They get', following.part('foot screws')['text'])
+        self.assertIn('click it in the picture. It gets', following.part('boss')['text'])
+
+    def test_no_function_is_defined_twice(self):
+        # The later one silently replaces the first (2026-12-25 and 26: _placed, _near).
+        import ast
+        for path in (Path(__file__).resolve().parents[1] / 'src').rglob('*.py'):
+            names = [n.name for n in ast.parse(path.read_text(encoding='utf8')).body if isinstance(n, (ast.FunctionDef, ast.ClassDef))]
+            self.assertEqual(sorted(set(names)), sorted(names), path)
+
+    def test_a_short_or_long_pull_is_told_apart(self):
+        plus, circle, bevel = 'mesh.extrude_region_move', 'mesh.inset', 'mesh.bevel'
+        self.assertEqual([following.near(x) for x in (.7, .85, 1.2, 2.1)], [False, True, True, False])
+        self.assertEqual([following.near(x, plus, True) for x in (.2, .6, 1.5)], [False, True, True])     # a few pixels off
+        self.assertEqual([following.near(x, bevel) for x in (.3, .6, 1.9, 2.5)], [False, True, True, False])
+        self.assertEqual(following.pulled(.55, plus)['key'], 'more')
+        self.assertIn('yellow plus', following.pulled(.55, plus)['text'])
+        self.assertIn('yellow circle', following.pulled(.7, circle)['text'])
+        self.assertIn('Ctrl+Z', following.pulled(1.3, plus)['text'])
+        self.assertIn('too thin', following.pulled(.3, bevel)['text'])      # a second bevel would not make the first wider
+
 
 if __name__ == '__main__':
     unittest.main()

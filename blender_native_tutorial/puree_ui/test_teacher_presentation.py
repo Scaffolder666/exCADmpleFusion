@@ -32,6 +32,19 @@ class CameraTests(unittest.TestCase):
         drag=cam['turning_drag']
         x,y=drag((0,0,-1),(0,-.8,.6));self.assertAlmostEqual(x,0);self.assertGreater(y,.9)       # from below: drag up
         x,y=drag((1,0,0),(0,-1,0));self.assertLess(x,-.9);self.assertAlmostEqual(y,0)             # from the right: drag left
+    def test_nothing_is_pulled_toward_the_eye(self):
+        import math
+        for normal,eye in (((0,-1,0),(0,-1,0)),((0,0,1),(.1,0,.99)),((1,0,0),(.95,.3,0))):
+            new=cam['pulling_eye'](normal,eye)
+            self.assertAlmostEqual(sum(a*b for a,b in zip(new,normal)),math.cos(math.radians(50)))
+        self.assertIsNone(cam['pulling_eye']((0,0,1),(.7,0,.7)))         # leans enough: the learner's angle stays
+    def test_a_tiny_pull_is_seen_from_nearer(self):
+        zoom=cam['pull_zoom']
+        self.assertEqual(zoom(60,None,1,100),1)
+        self.assertAlmostEqual(zoom(15,None,1,100),.5)
+        self.assertEqual(zoom(3,None,1,100),.45)
+        self.assertAlmostEqual(zoom(15,None,20,100),20/24)      # the work stays in the picture
+        self.assertAlmostEqual(zoom(130,78,1,100),130/(.65*78))      # an inset cannot be wider than its circle
     def test_adding_scaling_and_turning_a_part_share_one_view(self):
         box=lambda at,r:{'vertices':[(at+x,y,z) for x in (-r,r) for y in (-r,r) for z in (-r,r)]}
         make=lambda op,at,r,**args:{'operator':op,'object':'p1','args':args,'frames':[box(at,r)]}
@@ -593,6 +606,16 @@ class SelectionGuideTests(unittest.TestCase):
         self.assertEqual(self.tc['selection_text']((3,4,0),'edges'),'Select the 4 yellow edges:  3/4')
         self.assertEqual(self.tc['selection_text']((4,4,0),'edges','Ctrl+B'),'✓ 4 edges selected  ·  now Ctrl+B')
         self.assertEqual(self.tc['selection_text']((4,4,1),'edges'),'Too many edges selected  ·  click a flashing edge again')
+    def test_one_click_on_a_face_is_asked_as_a_face(self):
+        # Radial step 19: Bevel all round a face picked in Face select. "Select the 4 flashing edges" was wrong.
+        frame=dict(self.step['frames'][0],selected_faces=[1],selected_edges=[[4,5],[5,6],[6,7],[7,4]])
+        bevel=dict(self.step,select={'mode':'FACE','indices':[1]},frames=[frame])
+        self.assertEqual([self.tc['selection_target'](bevel)[k] for k in ('kind','mids')],['faces',[(0,0,1)]])
+        self.assertEqual(self.tc['selection_target'](dict(bevel,select={'mode':'EDGE'}))['kind'],'edges')
+        # Scaling the face just pulled out: a lost selection is noticed there too.
+        scale={'operator':'transform.resize','select':'keep','frames':[frame]}
+        self.assertEqual(self.tc['selection_target'](scale)['kind'],'faces')
+        self.assertIsNone(self.tc['selection_target'](dict(scale,select='all_faces')))
     def test_card_title_names_the_four_edges(self):
         # The card's top line must agree with the learner line below it ("4 edges", not "the flashing edge").
         tree=ast.parse((ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8'))

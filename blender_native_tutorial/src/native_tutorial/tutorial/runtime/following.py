@@ -33,7 +33,8 @@ def part(name, moved=(), ready=False):
         what = f'the {moved[0]}' if len(moved) == 1 else f'{len(moved)} other parts'
         return {'key': 'undo', 'title': 'Go back a little',
                 'text': f'That changed {what}, not only the {name}. {BACK.format(what="part") if len(moved) == 1 else "Press Ctrl+Z until they are back"}, then click the {name}.'}
-    return None if ready else {'key': 'part', 'title': f'First click the {name}', 'text': f'This step is about the {name}, so click it in the picture. It gets an orange outline.'}
+    it, gets = ('them', 'They get') if name.endswith('s') and not name.endswith('ss') else ('it', 'It gets')
+    return None if ready else {'key': 'part', 'title': f'First click the {name}', 'text': f'This step is about the {name}, so click {it} in the picture. {gets} an orange outline.'}
 
 
 def other_way(axis, before, now, goal, tol):
@@ -47,6 +48,23 @@ def handle(did, hand):
     """did: 'moved', 'turned' or 'resized'; hand: what the step asks for ('Drag the red arrow')."""
     hand = hand.split('▸')[-1].strip().replace(' • ', ', ')
     return {'key': 'undo', 'title': 'Go back a little', 'text': f'That {did} it another way. Press Ctrl+Z, then {hand[:1].lower()}{hand[1:]}.'}
+
+
+def near(share, operator='', same=False):
+    """Pulled about as far as the teacher did: by eye is good enough. A bevel is a thin strip, so its width may
+    differ more. `same`: what is left cannot be seen on the learner's screen."""
+    low, high = (.5, 2) if operator == 'mesh.bevel' else (.8, 1.25)
+    return low <= share <= high or same and .3 <= share <= 2.5
+
+
+def pulled(share, operator):
+    """share: how much of the way a face was pulled out, its border drawn inward or its edges cut off; 1 when it is there."""
+    if operator == 'mesh.bevel':
+        return {'key': 'undo', 'title': 'Go back a little', 'text': f'That edge is too {"wide" if share > 1 else "thin"}. Press Ctrl+Z, then drag a little {"less" if share > 1 else "more"}.'}
+    if share > 1:
+        return {'key': 'undo', 'title': 'Go back a little', 'text': 'That went too far. Press Ctrl+Z, then drag a little less.'}
+    return {'key': 'more', 'title': 'A little further', 'text': 'Drag the yellow circle inward again, until the border meets the coloured line.' if operator == 'mesh.inset' else
+            'Drag the yellow plus again, until it reaches the coloured shape.'}
 
 
 def missing():

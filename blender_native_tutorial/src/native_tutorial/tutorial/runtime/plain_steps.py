@@ -80,7 +80,7 @@ def sentence(steps, index):
         return SET.get(kind, 'Set the modifier until it matches the coloured shape.')
     if operator == 'object.modifier_apply':
         return f'Make the change to the {name} permanent.'
-    select = step.get('select')
+    select = _selected(steps, index)
     mode = select.get('mode') if isinstance(select, dict) else {'all_edges': 'EDGE', 'all_verts': 'VERT'}.get(select, 'FACE')
     many = not isinstance(select, dict) or len(select.get('indices') or [0, 0]) > 1
     thing = THINGS.get(mode, 'part') + ('s' if many else '')
@@ -89,6 +89,16 @@ def sentence(steps, index):
         return ''
     text = text.format(thing=thing, name=name)
     return text.replace('it reaches', 'they reach').replace('it matches', 'they match').replace('inside it', 'inside them') if many and '{thing}' in MESH[operator] else text
+
+
+def _selected(steps, index):
+    """The step's selection; one kept from the step before is that step's (so one face stays 'the marked face')."""
+    part = steps[index].get('object')
+    while steps[index].get('select') == 'keep':
+        index = next((i for i in range(index - 1, -1, -1) if steps[i].get('object') == part), None)
+        if index is None:
+            return 'keep'
+    return steps[index].get('select')
 
 
 def fill(lesson):

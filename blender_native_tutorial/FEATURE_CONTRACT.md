@@ -2213,4 +2213,27 @@ Regression tests run / outcomes: `pytest tests` 135 passed; `pytest puree_ui` 30
 
 Desktop checks performed / remaining: in Blender 5.3 under xvfb with real mouse and key events: move by three arrows, scale by handles and by S with an axis key, rotate by the ring; wrong part, wrong arrow and wrong ring, each put right with a real Ctrl+Z. Opened again with and without the parts. V8 and H-Quad panels open without errors. All 672 steps are being played in sections by a script that calls Blender's tools (some with the build before the last fixes); that script skips a click on given faces when it cannot make it, so it does not prove those clicks. Not checked: Mac, real voice, a real person.
 
-Known limitations or unintended effects: turning is accepted within about 10 degrees. After a rough Inset (step 663) the earlier selection is kept without a check.
+Known limitations or unintended effects: turning is accepted within about 10 degrees.
+
+## Change report: Face steps done with a real mouse (2026-12-26)
+
+Request (user): the same goal, Radial engine only.
+
+Target feature IDs: F12 (hand, caption), F14 (view), F17 (checks and recovery, read-only), F13 (card texts).
+
+Protected neighboring features: learner autonomy, as above. Lessons of one part keep their checks and hints.
+
+Files changed and why:
+- `modules/target_selection/logic.py`: a Bevel around one face picked in Face select asks for "the flashing face", not "the 4 flashing edges". Scaling a face that was kept selected now notices a lost selection.
+- `runtime/blender_adapter.py`: the hand takes Blender's own handle for Extrude (yellow plus), Inset (yellow circle), Bevel (yellow dot) and Scale on a face (coloured box). One pull is judged as a pull: within about a fifth, or a few pixels on the learner's screen, counts; twice as far no longer does. Judged only once the mouse is let go. "Choose Object Mode" is said at the mode menu.
+- `runtime/camera.py`, `runtime/teacher.py`: before a pull the view leans when the handle points at the eye, comes nearer for a very small pull, and goes back when an inset is wider than its circle. View only, once per step, never within 1.5 s of learner input.
+- `runtime/following.py`: "A little further", "That went too far", "That edge is too thin".
+- `runtime/plain_steps.py`: a kept selection of one face is "the marked face".
+
+Behavior changes approved by user: the goal, and "about there counts" (2026-12-24); the limits above are the developer's proposal.
+
+Regression tests run / outcomes: `pytest tests` 138 passed; `pytest puree_ui` 310 passed, 9 skipped. New: no function may be defined twice in a module.
+
+Desktop checks performed / remaining: in Blender 5.3 under xvfb with real mouse events, starting at the step with the earlier parts in place: all 33 Edit Mode steps of the lesson passed, each at least once (some before the last wording changes). A pull too short and one too far were each named and put right. Redraw time is unchanged. Not checked: Mac, real voice, a real person.
+
+Known limitations or unintended effects: a very small Bevel is accepted from about a third to two and a half times its width.

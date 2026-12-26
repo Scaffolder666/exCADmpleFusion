@@ -81,6 +81,10 @@ class PlainStepTests(unittest.TestCase):
         one['steps'][0]['do'] = 'Bring in a pin.'
         self.assertEqual(plain_steps.fill(one)['steps'][0]['do'], 'Bring in a pin.')
         stand = {'steps': [{'id': 'a', 'operator': 'mesh.inset', 'title': 'Inset'}]}
+        face = {'object': 'p', 'part': 'Pin', 'mode': 'EDIT_MESH'}
+        kept = plain_steps.fill({'steps': [dict(face, rec=1, operator='mesh.extrude_region_move', select={'mode': 'FACE', 'indices': [5]}),
+                                           dict(face, rec=2, operator='transform.resize', select='keep')]})
+        self.assertEqual(kept['steps'][1]['do'], 'Resize the marked face until it matches the coloured shape.')
         self.assertEqual(plain_steps.fill(stand), {'steps': [{'id': 'a', 'operator': 'mesh.inset', 'title': 'Inset'}]})
 
 

@@ -1,12 +1,26 @@
 """Pure selection target, progress, and checklist logic."""
 SELECT_KIND = {'mesh.bevel': 'edges', 'mesh.inset': 'faces', 'mesh.extrude_region_move': 'faces'}
 
+def _kind(step, frame):
+    """What the learner clicks. Whole faces when the step was made in Face select and the selected edges are just
+    the edges of the selected faces: a click on the face takes all of them (user goal 2026-12-26)."""
+    kind = SELECT_KIND.get(step.get('operator'))
+    if step.get('operator') == 'transform.resize' and step.get('select') == 'keep':
+        kind = 'edges'
+    ids, select = frame.get('selected_faces') or [], step.get('select')
+    if kind != 'edges' or not ids or not (select == 'keep' or isinstance(select, dict) and select.get('mode') == 'FACE'):
+        return kind if step.get('operator') in SELECT_KIND else None
+    around = {tuple(sorted(e)) for i in ids for e in zip(frame['faces'][i], frame['faces'][i][1:] + frame['faces'][i][:1])}
+    if around == {tuple(sorted(e)) for e in frame.get('selected_edges') or []}:
+        return 'faces'
+    return kind if step.get('operator') in SELECT_KIND else None
+
 def selection_target(step):
     """{'kind', 'mids', 'lines'} for a step whose tool needs a partial selection
     of edges or faces (from the teacher's first frame), else None."""
-    kind = SELECT_KIND.get(step.get('operator'))
     frames = step.get('frames') or []
-    if not kind or not frames:
+    kind = _kind(step, frames[0]) if frames else None
+    if not kind:
         return None
     f = frames[0]
     vs = f['vertices']
