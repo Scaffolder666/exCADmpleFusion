@@ -5,7 +5,7 @@ import re
 import subprocess
 import tempfile
 from pathlib import Path
-from mathutils import Vector, Matrix
+from mathutils import Vector, Matrix, Quaternion
 import time
 from .. import engine
 from ... import op_actions
@@ -141,7 +141,7 @@ class Teacher:
         self.window_id=None;self.area_id=None
         self.speech=None;self.spoken=None;self.said=set()
         self.audio_dir=None;self.audio_file=None;self.audio_phase=None;self.audio_error=None
-        self.focus_key=None;self.focus_from=None;self.focus_to=None;self.focus_time=0
+        self.focus_key=None;self.focus_from=None;self.focus_to=None;self.focus_time=0;self.round=None
         self.tool_id=None
         # Displayed teacher state (drawn imitation of Blender's headers only).
         self.teacher_mode='OBJECT';self.select_mode='VERT';self.prev_select_mode='VERT'
@@ -149,7 +149,7 @@ class Teacher:
         self.learner_input_at=None;self.focus_area=None;self.focus_last=None
         self.view_goal=None;self.settled=None;self.cut_short=False
     def note_learner_input(self,click=False):
-        self.learner_input_at=time.monotonic()
+        self.learner_input_at=time.monotonic();self.round=None
         if self.focus_to is not None:
             self.focus_to=None;self.cut_short=click       # stopped half way by their work, not by turning the view themselves
     def target(self,window_id,area_id):
@@ -254,6 +254,22 @@ class Teacher:
         self.focus_from=(view.view_location.copy(),float(view.view_distance),view.view_rotation.copy())
         self.focus_to=(_shifted_centre(goal,area,view),goal[1],goal[2].copy())
         self.focus_time=time.monotonic();self.focus_area=area.as_pointer();self.focus_last=None
+
+    def go_round(self,goal,area):
+        """Once round the finished model, until the learner clicks or turns the view. Only the view moves."""
+        self.round=(goal,area.as_pointer(),time.monotonic(),None)
+
+    def step_round(self):
+        if self.round is None:return
+        goal,area,since,last=self.round;found=self.target(self.window_id,area) if self.window_id else None
+        if not found:self.round=None;return
+        view=found[1].spaces.active.region_3d;now=time.monotonic()-since
+        if last and ((view.view_location-last[0]).length>1e-4 or last[1].rotation_difference(view.view_rotation).angle>1e-3):
+            self.round=None;return                 # the learner turned it: theirs
+        turned=Quaternion((0,0,1),camera.round_angle(now))@goal[2]
+        view.view_location=_shifted_centre((goal[0],goal[1],turned),found[1],view);view.view_rotation=turned
+        self.round=None if now>=camera.ROUND_SECONDS else (goal,area,since,(view.view_location.copy(),view.view_rotation.copy()))
+        found[1].tag_redraw()
 
     def looking_at(self,area):
         """(centre, distance) of the learner's view, as if no panel took a part of it. Only reads the view."""

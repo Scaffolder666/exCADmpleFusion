@@ -53,6 +53,12 @@ def handle(did, hand):
     return {'key': 'undo', 'title': 'Go back a little', 'text': f'That {did} it another way. Press Ctrl+Z, then {hand[:1].lower()}{hand[1:]}.'}
 
 
+def finished(title, whole, unsaved):
+    """(title, line) after the last step. whole: every part of the lesson is in the learner's own scene."""
+    return ((f'You built it: {title}' if whole else f'The whole model: {title}'),
+            'Hold the mouse wheel and drag to look at it from every side.' + (' To keep it, press Ctrl+S.' if unsaved else ''))
+
+
 QUIET = 6.      # seconds without a click or key: the learner may be looking for what to do
 
 

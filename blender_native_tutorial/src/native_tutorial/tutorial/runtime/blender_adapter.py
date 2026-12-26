@@ -315,9 +315,56 @@ def _tick():
             S['elapsed']=_stop_at_op_point(old,engine.advance_with_voice(S['lesson'],S['elapsed'],delta*speed,waiting))
             _maybe_start_turn(old['index'],now)
         else:S['elapsed']=min(engine.total_seconds(S['lesson']),S['elapsed']+delta*speed)
-        if S['elapsed']>=engine.total_seconds(S['lesson']):S['playing']=False
+        if S['elapsed']>=engine.total_seconds(S['lesson']):
+            S['playing']=False;_start_ending(now)
         _redraw()
+    if _ending():_ending_tick(time.monotonic())
     return .035
+
+
+def _start_ending(now):
+    """After the last step the learner sees all they built, once round (user decision 2026-12-26)."""
+    lesson=S['lesson']
+    if not lesson.get('project') or not S['hud_open'] or S.get('studio_mode'):return
+    made={s.get('object') for s in lesson['steps'] if s.get('frames')};win,_,_=_learner_window()
+    mine=[o for o in (win.view_layer if win else bpy.context.view_layer).objects if o.type in ('MESH','CURVE')]
+    S['ending']={'lesson':id(lesson),'since':now,'stage':'far','whole':len(mine)>=len(made)}
+
+def _ending():
+    e=S.get('ending')
+    return bool(e and S['lesson'] and e['lesson']==id(S['lesson']) and not S['playing'] and not S.get('overview_active') and S['elapsed']>=engine.total_seconds(S['lesson']))
+
+
+def _ending_tick(now):
+    """Back to the whole model, then once round it. View only; the first click or turn of the view ends it."""
+    e=S['ending'];found=TEACHER.target(S['window_id'],S['area_id']);lesson=S['lesson']
+    words=following.finished(lesson.get('title') or 'the model',e['whole'],False)
+    TEACHER.narrate({'index':('ending',e['since']),'stage':'ENDING'},float(bpy.context.window_manager.excadmple_speed),lesson,text_override='. '.join(words))
+    S['finish_sentence']=True
+    if e['stage']!='rest' and (TEACHER.learner_input_at or 0.)>e['since']:e['stage']='rest'
+    if found and e['stage']!='rest' and not TEACHER.focus_pending():
+        if e['stage']=='far':
+            centre,radius=_model_sphere(lesson)
+            e['goal']=(Vector(centre)+TEACHER.offset,3.3*radius,teacher.looking_from(camera.DEFAULT_EYE));e['stage']='round'
+            TEACHER.view_goal=e['goal'];TEACHER.go_to(e['goal'],found[1])       # Reset view comes back here
+        else:e['stage']='rest';TEACHER.go_round(e['goal'],found[1])
+    TEACHER.step_round();_redraw()
+
+
+def _draw_ending():
+    """One card, nothing marked and nothing dimmed but the panel: the model is what there is to see."""
+    ctx=bpy.context;k=_k();left,bottom,right,_=_usable_window(ctx);right=min(right,_free_right(ctx))
+    title,line=following.finished(S['lesson'].get('title') or 'the model',S['ending']['whole'],bpy.data.is_dirty)
+    ts=round(20*k);fs=round(17*k);pad=16*k;w=min(right-left-20*k,560*k)
+    title=_wrap_px(title,w-2*pad,ts,2);line=_wrap_px(line,w-2*pad,fs,3)
+    h=2*pad+len(title)*ts*1.25+8*k+len(line)*fs*1.4;x=left+(right-left-w)/2;y=bottom+24*k
+    gpu.state.blend_set('ALPHA')
+    try:
+        _card(x,y,w,h,k);ty=y+h-pad
+        for row in title:ty-=ts*1.25;_font(x+pad,ty+3*k,row,ts,ACCENT)
+        ty-=8*k
+        for row in line:ty-=fs*1.4;_font(x+pad,ty+3*k,row,fs,INK)
+    finally:gpu.state.blend_set('NONE')
 
 
 def _stage_beat(pos,scripted,first_use):
@@ -693,7 +740,7 @@ def _hud_state():
     seconds=engine.total_seconds(spec) if ops else 0.
     overview=bool(S.get('overview_active'))
     overview_view=_orientation_presentation(spec,S.get('orientation_index',0)) if spec['steps'] else {'text':''}
-    return {'ready':bool(S['lesson']),'playing':S['playing'],'view_away':_view_away(),
+    return {'ready':bool(S['lesson']),'playing':S['playing'],'view_away':_view_away() and not TEACHER.round,
             'autoplay':S['autoplay'] and S['worker'] is not None,
             'elapsed':S['elapsed'],'total':engine.total_seconds(spec) if spec['steps'] else 0.,
             'index':-1 if overview else engine.decision_index(spec,op_index),
@@ -1940,8 +1987,12 @@ def _draw_teacher_blender_ui():
 
 def _draw_viewport_pixels():
     if _hud_target(bpy.context):S['callout_button']=None;S['callout_more']=None;S['callout_concept']=None;S['attention_overlay']=None
-    _draw_2d()
     player=_hud_target(bpy.context) and not S.get('studio_mode') and S.get('studio_player')
+    if _ending():
+        _draw_hud()
+        if player:_rest_panel();_draw_ending()
+        return
+    _draw_2d()
     if player:
         _draw_teacher_blender_ui()
         if not _hand_lit():_draw_teacher_gesture()
@@ -4318,6 +4369,14 @@ def _hand_lit():
     return target in (None,'properties') or target in ('add','Object',op_actions.REDO_ANCHOR) or isinstance(target,tuple)     # or on the tool to click first
 
 
+def _rest_panel():
+    """The bright panel steps back: it is not what to look at now."""
+    if not S.get('hud_open') or getattr(S.get('hud'),'collapsed',True):return
+    x,y,w,h=S['hud'].panel(_hud_width(bpy.context),bpy.context.region.height)[:4];gpu.state.blend_set('ALPHA')
+    try:_rect(x,y,w,h,PANEL_REST)
+    finally:gpu.state.blend_set('NONE')
+
+
 def _draw_spotlight():
     """In the viewport: dim all but the part of the model to look at (all of it
     when the place to look is a toolbar or header control)."""
@@ -4329,10 +4388,7 @@ def _draw_spotlight():
     hole=None if _focus_ui() or _in_the_list() else _model_hole(region)
     if hole:hole=(hole[0],hole[1],max(1,min(hole[2],_free_right(bpy.context)-70*_k()-hole[0])),hole[3])      # its light does not spill onto the panel
     if _dim_on():_dim_except(region.width,region.height,hole,soft=70*_k())
-    elif _hands_off() and S.get('hud_open') and not getattr(S.get('hud'),'collapsed',True):
-        x,y,w,h=S['hud'].panel(_hud_width(bpy.context),region.height)[:4];gpu.state.blend_set('ALPHA')
-        try:_rect(x,y,w,h,PANEL_REST)      # the bright panel steps back too
-        finally:gpu.state.blend_set('NONE')
+    elif _hands_off():_rest_panel()
 
 
 def _ui_place(ctx,region,target,area=None,edit=None):
@@ -4720,6 +4776,12 @@ def _batch(kind,positions,color):
 
 def _draw_3d():
     if not _view_is_target():return
+    if _ending():
+        if not S['ending']['whole']:         # steps were skipped: the lesson's own parts stand in for the missing ones
+            gpu.state.blend_set('ALPHA');gpu.state.depth_test_set('LESS_EQUAL')
+            try:_draw_references(engine.position(S['lesson'],S['elapsed']),_blender_theme())
+            finally:gpu.state.depth_test_set('NONE');gpu.state.blend_set('NONE')
+        return
     if S.get('studio_player'):
         frame=getattr(TEACHER,'frame',None)
         if frame is None:return
@@ -5065,7 +5127,7 @@ def _part_references(p):
     each part's latest shape so far, drawn as lines and a faint fill, never added
     to the learner's scene. The part being taught now is not among them."""
     lesson=S['lesson'];steps=lesson['steps']
-    overview=bool(S.get('overview_active'))
+    overview=bool(S.get('overview_active')) or _ending()
     upto=len(steps) if overview else p['index']
     now=None if overview else steps[p['index']].get('object')
     last={}

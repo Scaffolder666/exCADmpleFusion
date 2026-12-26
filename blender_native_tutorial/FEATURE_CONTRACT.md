@@ -2340,3 +2340,17 @@ Found by the run and repaired:
 Regression tests run / outcomes: `pytest tests` 155 passed; `pytest puree_ui` 315 passed, 9 skipped.
 
 Desktop checks performed / remaining: real mouse under xvfb. Every step was played at least once, in pieces and by several versions, not in one go by this version. Steps 154 and 630 (a pull of about 10 pixels) stopped only because the script always pulled the same few pixels; it now pulls farther each time, and they pass. Step 144 stopped once and passed when replayed; the cause is not known. A second run with 1.19.4 is to follow. Not checked: a person, a Mac, a real voice.
+
+## Change report: The whole model at the end (2026-12-26)
+
+Request (user): after the last step the picture stayed on one small part. Asked whether the view should step back and go once round the finished engine: "同意".
+
+Feature IDs changed: F14 (view), F13 (one card). Version 1.20.0. No new control.
+
+Behavior: in a lesson made of parts, when playback reaches the end the teacher's marks go, the view steps back to the whole model and goes round it once in 14 seconds. A click, a key or turning the view stops it for good; Reset view returns to the whole model. One card: "You built it: <title>", how to turn the view, and Ctrl+S when the file is not saved. With parts missing from the learner's scene the card says "The whole model: <title>" and the missing parts are shown as dashed lines. On a Mac the title and the first sentence are spoken. Only the view moves; seeking to the end does not start it.
+
+Files changed: `runtime/blender_adapter.py` (`_start_ending`, `_ending`, `_ending_tick`, `_draw_ending`, `_rest_panel`), `runtime/teacher.py` (`go_round`, `step_round`), `runtime/camera.py` (`round_angle`), `runtime/following.py` (`finished`).
+
+Regression tests run / outcomes: `pytest tests` 156 passed; `pytest puree_ui` 315 passed, 9 skipped.
+
+Desktop checks performed / remaining: real mouse under xvfb on the Radial engine: one full round, a round stopped by dragging the view, and one with every second part removed. Not checked: the voice, a Mac, other lessons.

@@ -213,6 +213,14 @@ def ease(t):
     return t*t*(3-2*t)
 
 
+ROUND_SECONDS=14.       # once round the finished model
+
+
+def round_angle(seconds):
+    """How far round the finished model the view is, in radians: off slowly, and gently to a stop where it began."""
+    return math.tau*ease(seconds/ROUND_SECONDS)
+
+
 def may_refocus(now,last_learner_input):
     return last_learner_input is None or now-last_learner_input>=LEARNER_GRACE
 

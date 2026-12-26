@@ -114,6 +114,13 @@ class FollowingTests(unittest.TestCase):
         self.assertEqual(seen([1]), (0, 1, 1))      # the back is still the wrong face
         self.assertEqual(seen([5]), (0, 1, 1))
 
+    def test_the_last_card_says_what_was_built(self):
+        self.assertEqual(following.finished('Radial engine', True, True), ('You built it: Radial engine',
+            'Hold the mouse wheel and drag to look at it from every side. To keep it, press Ctrl+S.'))
+        title, line = following.finished('Radial engine', False, False)      # steps were skipped: no false praise
+        self.assertEqual(title, 'The whole model: Radial engine')
+        self.assertNotIn('Ctrl+S', line)
+
     def test_nothing_points_while_the_learner_works(self):
         work = following.working
         self.assertFalse(work(10., 9., 11.))            # just asked: one place to look

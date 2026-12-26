@@ -371,7 +371,7 @@ class SpotlightTests(unittest.TestCase):
         self.assertEqual(keys({'needs':['use'],'checklist':[]}),('use',))
         for name in ('_part_move','_request_tool_view'):self.assertIn('_asked_keys(turn)',self.fn[name])
     def test_spotlight_is_draw_only(self):
-        for name in ('_draw_spotlight','_model_hole','_dim_except','_focus_ui','_draw_real_ui','_learner_operating','_dim_on'):
+        for name in ('_start_ending','_ending_tick','_draw_ending','_rest_panel','_draw_spotlight','_model_hole','_dim_except','_focus_ui','_draw_real_ui','_learner_operating','_dim_on'):
             for bad in ('bpy.ops','select_set(','mode_set','.active=','undo_push'):
                 self.assertNotIn(bad,self.fn[name],(name,bad))
     def test_part_being_changed_and_the_hand_stay_lit(self):
