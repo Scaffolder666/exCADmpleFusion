@@ -296,9 +296,9 @@ def object_actions(step,mm=None):
         spec={'type':'obj_drawn','place':mine,'kind':a['kind'],'shape':shape,'location':a['location'],'rotation':a['rotation'],
               'objects':sum(1 for p in places.values() if not p.get('given'))}
         out=[{'key':'draw','keycap':'','label':f'Add {kind} tool  ▸  drag the base, then move up','anchor':None,'hand':f'Add {kind} tool  ▸  drag the base, then move up',
-              'say':f'I take the Add {kind} tool. I drag across the coloured shape, let go, move up to its height, and click.',
+              'say':f'I take the Add {kind} tool. I drag from corner to corner of the yellow box, let go, move up to its top, and click.',
               'again':'I drag the base, let go, move up and click.',
-              'you':f'Take the Add {kind} tool from the toolbar on the left. Drag across the coloured shape, let go, move up to its height, and click','check':spec}]
+              'you':f'Take the Add {kind} tool from the toolbar on the left. Drag from corner to corner of the yellow box, let go, move up to its top, and click','check':spec}]
         if sides<ROUND:
             out.append({'key':'part_place','keycap':'F9','fields':[('Vertices',str(sides))],'label':f'Adjust panel  ▸  Vertices {sides}','anchor':REDO_ANCHOR,
                         'say':f'Blender draws it round. In the small panel at the bottom left I set Vertices to {sides}, and it has {sides} sides.',

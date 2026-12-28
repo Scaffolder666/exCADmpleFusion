@@ -151,5 +151,16 @@ class FollowingTests(unittest.TestCase):
                          'It is too big. Drag the green box a little toward the middle, until it fits the coloured shape.')
         self.assertIn('Press S, then X, and move the mouse nearer to it', following.not_there('obj_resize', 'press S, X', True, 'X')['text'])
 
+    def test_one_word_says_where_the_learner_stands(self):
+        v = following.verdict
+        self.assertEqual([v('show', False, None), v('you', False, None), v('you', True, None)], ['watch', 'yours', 'right'])
+        self.assertEqual(v('you', False, following.drawn('small')), 'wrong')
+        self.assertEqual(v('you', False, following.pulled(.5, 'mesh.extrude_region_move')), 'wrong')
+        self.assertEqual(v('you', False, following.selection((0, 1, 0, 'faces'), False)), 'yours')      # nothing done yet
+        self.assertEqual(v('you', False, following.selection((0, 1, 2, 'faces'), False)), 'wrong')      # another one picked
+
+    def test_a_shape_drawn_across_the_visible_circle_points_to_the_box(self):
+        self.assertIn('corner to corner of the yellow box', following.drawn('small')['text'])
+
 if __name__ == '__main__':
     unittest.main()

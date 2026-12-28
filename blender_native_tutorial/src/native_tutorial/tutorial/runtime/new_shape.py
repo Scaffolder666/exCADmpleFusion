@@ -72,7 +72,8 @@ def drawn(points, shape, near):
     if tall <= 0 or any(min(p[2] - low, high - p[2]) > .02 * tall for p in points):
         return 'away'                       # it stands on another face
     x, y = ((min(p[i] for p in points) + max(p[i] for p in points)) / 2 for i in (0, 1))
-    if math.hypot(x, y) > near or abs(low + depth / 2) > max(.25 * depth, .05 * max(across)):
+    aside = math.hypot(x, y) > near
+    if aside and any(abs(v) > a / 2 for v, a in zip((x, y), across)) or abs(low + depth / 2) > max(.25 * depth, .05 * max(across)):
         return 'away'
     if 'radius' in shape:           # its corners need not lie along X or Y
         wide = [max(math.hypot(p[0] - x, p[1] - y) for p in points) / shape['radius']]
@@ -83,6 +84,8 @@ def drawn(points, shape, near):
         return 'small'
     if any(w > 1 + b for w, b in zip(wide, by)):
         return 'big'
+    if aside:                       # as big as asked, but beside its place; one drawn too small from the right corner is 'small'
+        return 'away'
     if not 1 - EYE <= tall / depth <= 1 + EYE:
         return 'flat' if tall < depth else 'tall'
     return None

@@ -1289,9 +1289,9 @@ def _part_drag(ctx,project,step,sub,lt,still=False):
     return grab+off*lt,grab,AXIS_RGBA[i]
 
 
-def _draw_drag(ctx,step,lt):
-    """Drawing a shape on a face: (pos, from, what to do now, the box around it all) of the hand. First from one corner of
-    the base to the other, then up. It starts at a corner that the learner can point at: no other part is in front of it."""
+def _draw_corners(ctx,step):
+    """(screen, x, y) for a shape to draw on a face: screen(i, j, k) is a point of its box in the view, from -1 to 1 along
+    each side; the drag goes from (x, y) to (-x, -y). It starts at a corner that no other part is in front of."""
     a=step['args'];sx,sy,d=new_shape.sizes(a['params'])
     m=Matrix.Translation(Vector(a['location'])+TEACHER.offset)@Euler(a['rotation'],'XYZ').to_matrix().to_4x4()
     view=ctx.space_data.region_3d;screen=lambda x,y,z:location_3d_to_region_2d(ctx.region,view,m@Vector((x*sx/2,y*sy/2,z*d/2)))
@@ -1302,14 +1302,64 @@ def _draw_drag(ctx,step,lt):
         hit=ctx.scene.ray_cast(ctx.view_layer.depsgraph,region_2d_to_origin_3d(ctx.region,view,q),region_2d_to_vector_3d(ctx.region,view,q))
         return hit[0] and hit[2].dot(m.col[2].xyz)>.95 and (hit[1]-m@Vector((way[0]*sx/2,way[1]*sy/2,-d/2))).length<.1*max(sx,sy)
     onfloor=a.get('place')=='beside' or abs(m.translation.z-d/2)<1e-3*d        # nothing there to point at: Blender takes the floor
-    x,y=next((w for f in (1.5,1.) for w in ways if free(w) and (f==1. or free((w[0]*f,w[1]*f)))),ways[0]) if not onfloor else ways[0];a0,a1,top=screen(x,y,-1),screen(-x,-y,-1),screen(-x,-y,1)
+    x,y=next((w for f in (1.5,1.) for w in ways if free(w) and (f==1. or free((w[0]*f,w[1]*f)))),ways[0]) if not onfloor else ways[0]
+    return screen,x,y
+
+
+def _draw_drag(ctx,step,lt):
+    """Drawing a shape on a face: (pos, from, what to do now, the box around it all) of the hand. First from one corner of
+    the base to the other, then up."""
+    screen,x,y=_draw_corners(ctx,step);a0,a1,top=screen(x,y,-1),screen(-x,-y,-1),screen(-x,-y,1)
     if None in (a0,a1,top):return None
     if (S.get('turn') or {}).get('phase')=='you':lt=min(1.,(time.monotonic()%4.2)/3.4)
     wide,high=min(1.,lt/.6),max(0.,(lt-.6)/.4);wide,high=(v*v*(3-2*v) for v in (wide,high))
-    corners=[q for q in (screen(i,j,k) for i in (-1,1) for j in (-1,1) for k in (-1,1)) if q is not None];pad=20*_k()
+    corners=[q for q in (screen(i,j,k) for i in (-1,1) for j in (-1,1) for k in (-1,1)) if q is not None]+[Vector(q) for q in S.get('draw_tags') or ()];pad=20*_k()
     x0,y0=min(q.x for q in corners)-pad,min(q.y for q in corners)-pad
     box=(x0,y0,max(q.x for q in corners)+pad-x0,max(q.y for q in corners)+pad-y0)
-    return (a1.lerp(top,high),a1,'Let go, move up, click',box) if high>0 else (a0.lerp(a1,wide),a0,'Drag across the coloured shape',box)
+    return (a1.lerp(top,high),a1,'Let go, move up, click',box) if high>0 else (a0.lerp(a1,wide),a0,'Drag from corner to corner',box)
+
+
+DRAW_MARKS=('1  Press here','2  Let go here','3  Click up here')
+
+
+def _draw_drawing_marks():
+    """The box Blender draws a shape in, with where to press, let go and click (user request 2026-12-28). A cylinder does
+    not touch the corners of its box: dragged across the circle one sees, it comes out a third too small. Draw-only."""
+    turn=S.get('turn') or {};ctx=bpy.context
+    if not S.get('lesson') or ctx.region.type!='WINDOW' or turn.get('ok_at') or turn.get('first')==START:return
+    if turn:index=turn['first'];asked=next((it['key'] for it in turn.get('checklist') or () if not it['done']),None)
+    else:
+        p=engine.position(S['lesson'],S['elapsed']);index=p['index'];asked=(_current_sub(p) or {}).get('key') if p['stage']=='OPERATE' else None
+    step=S['lesson']['steps'][index]
+    if asked!='draw' or step.get('operator')!='object.primitive_draw' or isinstance(_focus_ui(),tuple):return      # first the tool
+    screen,x,y=_draw_corners(ctx,step);k=_k()
+    box={c:screen(*c) for c in ((i,j,l) for i in (-1,1) for j in (-1,1) for l in (-1,1))};spots=[screen(x,y,-1),screen(-x,-y,-1),screen(-x,-y,1)]
+    S['draw_tags']=[]
+    if None in box.values() or None in spots:return
+    base,rest=[],[]
+    for a in box:
+        for axis in range(3):
+            if a[axis]>0:continue
+            b=tuple(1 if n==axis else v for n,v in enumerate(a));p0,p1=box[a],box[b];n=max(1,round((p1-p0).length/(9*k)))
+            line=rest if a[2]>0 or axis==2 else base
+            line+=[tuple(p0.lerp(p1,t/n)) for i in range(n) for t in (i,i+.55)]
+    middle=(spots[0]+spots[1])/2;fs=round(14*k);pad=7*k;taken=[];h=fs+2*pad
+    left,bottom,right,top=_usable_window(ctx)
+    gpu.state.blend_set('ALPHA')
+    try:
+        for lines,wide in ((rest,1.5),(base,3.)):
+            if lines:gpu.state.line_width_set(wide*_dpi());_segments(lines,FOCUS_YELLOW)
+        gpu.state.line_width_set(1)
+        for spot in spots:_disc(spot.x,spot.y,7*k,INK);_disc(spot.x,spot.y,5*k,FOCUS_YELLOW)
+        flat=(spots[2]-spots[1]).length<2.5*h;side=1 if spots[2].x>=spots[1].x else -1       # 2 and 3 are close together: one goes to each side
+        for i,(spot,text) in enumerate(zip(spots,DRAW_MARKS)):
+            w=_measure(text,fs)+2*pad;away=spot-middle;away=away.normalized() if away.length>1 else Vector((0,1))
+            if flat and i:away=Vector((side if i==2 else -side,.6))
+            x0=spot.x+away.x*16*k-(w if away.x<0 else 0);y0=spot.y+away.y*16*k-h/2
+            x0=min(max(x0,left+8*k),right-w-8*k);y0=min(max(y0,bottom+8*k),top-h-8*k)
+            while any(x0<a+c+4*k and a<x0+w+4*k and y0<b+h+4*k and b<y0+h+4*k for a,b,c in taken):y0+=h+5*k       # a flat shape: 3 stands above 2
+            S['draw_tags']+=[(x0,y0),(x0+w,y0+h)];taken.append((x0,y0,w));_card(x0,y0,w,h,k,radius=7,shadow=False,line=1.5);_font(x0+pad,y0+pad+k,text,fs,INK)
+    finally:gpu.state.line_width_set(1);gpu.state.blend_set('NONE')
 
 
 def _move_of(a,sub):
@@ -2123,7 +2173,7 @@ def _draw_viewport_pixels():
         _draw_clip()
         _draw_turn_callouts()
         _draw_drag_hint()
-        if not S.get('clip'):_draw_aid_marks()
+        if not S.get('clip'):_draw_aid_marks();_draw_drawing_marks()
     if _hud_target(bpy.context) and bpy.context.region.type=='WINDOW':
         overlay=S.get('attention_overlay')
         # During the learner's turn the turn card replaces the teacher's card.
@@ -2222,7 +2272,7 @@ def _maybe_start_turn(index,now):
 # tool, the select mode, the selection), and waits until the learner has done
 # the same in their own Blender (read only); the operation itself is the turn at
 # the end of the step. Larger turn sizes merge these holds (adapt.holds_at).
-ACTION_OK_SECONDS=.9
+ACTION_OK_SECONDS=1.3
 ACTION_CHECK_INTERVAL=.35
 
 
@@ -2743,7 +2793,10 @@ def _learner_ahead(index,now):
     # A part added inside the model (a cutter) is invisible to the shape check:
     # the operation's own actions must be done too (found in the 64-step enclosure, 2026-12-08).
     if not all(_sub_done(index,sub['key']) for sub in _subs(S['lesson']['steps'][index]) if sub['check']['type']!='match'):return False
-    if S.get('turn') and S['turn'].get('action'):S['turn']=None
+    turn=S.get('turn')
+    if turn and turn.get('action') and turn.get('phase')=='you' and not turn['ok_at']:
+        turn.update(ok_at=now,state='match',fix=None,ahead=True);return True       # first the card says that it is right (user request 2026-12-28)
+    if turn and turn.get('action'):S['turn']=None
     TEACHER.gesture_frozen=None
     pr=_practice()
     pr['done']=index;pr['stats']=None;pr.pop('action_skips',None);S['turn_passed']=index
@@ -2932,18 +2985,19 @@ def _step_banner(ctx):
     text=_save_hint(S['intro_done']) or _step_label(S['intro_done']);fs=round(17*k);pad=14*k
     said,when=S.get('hand_says') or ('',0)
     if text==said and time.monotonic()-when<.5:return       # the hand says it already
-    w=_measure(text,fs)+2*pad;h=fs+2*pad
-    return (left+(right-left-w)/2,top-h-56*k,w,h),text,fs
+    kind='right' if S.get('turn_passed')==S['intro_done'] else 'watch'
+    w=_measure(text,fs)+2*pad+_verdict_wide(kind,24*k)+10*k;h=fs+2*pad
+    return (left+(right-left-w)/2,top-h-56*k,w,h),text,fs,kind
 
 
 def _draw_step_banner():
     """Which step the teacher is showing, at the top of the viewport (draw-only)."""
     banner=_step_banner(bpy.context);k=_k()
     if not banner:return
-    (x,y,w,h),text,fs=banner
+    (x,y,w,h),text,fs,kind=banner
     gpu.state.blend_set('ALPHA')
     try:
-        _card(x,y,w,h,k);_font(x+14*k,y+16*k,text,fs,INK)
+        th=24*k;_card(x,y,w,h,k);_draw_verdict(x+14*k,y+(h-th)/2,th,kind,k);_font(x+24*k+_verdict_wide(kind,th),y+16*k,text,fs,INK)
     finally:gpu.state.blend_set('NONE')
 
 
@@ -3252,6 +3306,7 @@ def _action_tick(turn,now):
     if turn['ok_at']:
         if now-turn['ok_at']>=ACTION_OK_SECONDS and not TEACHER.voice_pending():   # the explanation is read to the end
             _end_turn('pass',now);S['last_tick']=now
+            if turn.get('ahead'):S['ahead_check']=0.;_learner_ahead(turn['first'],now)
         return
     if now<turn['next_check']:return
     turn['next_check']=now+ACTION_CHECK_INTERVAL
@@ -4137,7 +4192,7 @@ def _draw_turn_card():
     ok=bool(turn['ok_at'])
     title='';what=_turn_text(turn)   # phase is shown by teacher cursor vs learner spotlight, not a text label
     label=_turn_label(turn)       # what we are doing, always above the action (user feedback 2026-12-08)
-    status='✓  Done' if ok else TURN_STATUS.get(turn['state'],'')     # no score (user decision 2026-12-05)
+    status='✓  Right' if ok else TURN_STATUS.get(turn['state'],'')     # no score (user decision 2026-12-05)
     ts=round(22*k);bs=round(17*k);fs=round(15*k);pad=18*k;bh=38*k;gap=10*k
     status=status.replace('{base}',_base_kind().title())
     sel=turn.get('sel')
@@ -4259,6 +4314,16 @@ def _aside(turn):
     return _sub(S['lesson']['steps'][turn['first']],key) if key in hiding.KEYS else None
 
 
+def _verdict_wide(kind,h):
+    return _measure(VERDICTS[kind][0],round(h*.6))+h*.9
+
+
+def _draw_verdict(x,y,h,kind,k):
+    """The coloured word on a card: watch, your turn, not right yet, or right."""
+    text,colour=VERDICTS[kind];size=round(h*.6)
+    _rrect(x,y,_verdict_wide(kind,h),h,h/2,colour);_font(x+h*.45,y+(h-size)/2+2*k,text,size,(1,1,1,1))
+
+
 def _draw_task_card(turn,status,ok,replay_hint,window,k):
     """The step card of a lesson written as tasks (user request 2026-12-24): a picture, what to do in
     one sentence and, in grey, what it is good for. The buttons stand on their own ground at the right (user decision
@@ -4270,7 +4335,7 @@ def _draw_task_card(turn,status,ok,replay_hint,window,k):
     picture=None if turn.get('fix') and not ok else _step_picture(first,last,pw,ph)
     tx=pad+(pw+14*k if picture else 0)
     fix=turn.get('fix') if not ok else None;looking=not ok and not fix and _looking()
-    if fix:status=''        # behind: what to put right first, instead of the step
+    if fix or ok:status=''        # behind: what to put right first, instead of the step
     skip='Next  ›' if ok else 'Skip  ›';side=_measure(skip,ss+k)+22*k     # the buttons, one above the other
     named=fix['title'] if fix else 'Look at the other side' if looking else ''
     words=_you_do(step,'look',False)[0].upper()+_you_do(step,'look',False)[1:]+'.' if looking else fix['text'] if fix else _step_do(first)
@@ -4279,11 +4344,13 @@ def _draw_task_card(turn,status,ok,replay_hint,window,k):
     if looking:status=''
     if not status and not ok and not fix:status=_pick_line(turn)
     reason='' if fix or looking or ok else aside['why'] if aside else _step_reason(first)
+    kind=following.verdict(turn.get('phase'),ok,fix);th=24*k;tag=_verdict_wide(kind,th)+10*k;beside=named or status       # what is wrong, or what to choose, stands beside the word
     for w in (470*k,570*k,690*k):        # as narrow as the words allow
         w=min(right-left-20*k,w);room=w-tx-side-2*pad-14*k
-        title=_wrap_px(named,room,ts,2) if named else [];text=_wrap_px(words,room,fs,5);grey=_wrap_px(reason,room,ss,2) if reason else []
-        if len(title)+len(text)+len(grey)+bool(status)<=4 and (not status or _measure(status,fs)<=room):break
-    lines=len(title)*ts*1.3+len(text)*fs*1.4+len(grey)*ss*1.45+(fs*1.5 if status else 0);body=max(ph if picture else 0,2*bh+gap,lines)
+        fits=not beside or _measure(beside,fs)<=room-tag
+        title=[] if fits else _wrap_px(beside,room,fs,2);text=_wrap_px(words,room,fs,5);grey=_wrap_px(reason,room,ss,2) if reason else []
+        if len(title)+len(text)+len(grey)<=3 and fits:break
+    lines=th+4*k+len(title)*fs*1.4+len(text)*fs*1.4+len(grey)*ss*1.45;body=max(ph if picture else 0,2*bh+gap,lines)
     h=pad*2+body;x=left+(right-left-w)/2;y=bottom+24*k
     S['turn_card_rect']=(x,y,w,h)
     gpu.state.blend_set('ALPHA')
@@ -4294,7 +4361,7 @@ def _draw_task_card(turn,status,ok,replay_hint,window,k):
             _arrow(x+24*k,y+h,point[0]+6*k,point[1]-(4*k if point[1]>y+h else 0),k*1.4,(1.,.78,.05,a))
         _card(x,y,w,h,k)
         ground=side+2*pad;_rrect(x+w-ground,y+1.5*k,ground-1.5*k,h-3*k,10*k,CONTROLS);_rect(x+w-ground,y+1.5*k,12*k,h-3*k,CONTROLS)     # where one presses
-        _rrect(x,y+h-4*k,w,4*k,2*k,(.16,.62,.32,1) if ok else (TEACHER_SOLID+(1.,) if turn.get('phase')=='show' else ACCENT))
+        _rrect(x,y+h-4*k,w,4*k,2*k,VERDICTS[kind][1])
         up=y+h-pad
         if picture:
             px,py=x+pad,up-(body+ph)/2
@@ -4313,10 +4380,12 @@ def _draw_task_card(turn,status,ok,replay_hint,window,k):
             _font(rx+(rw-_measure(caption,size))/2,ry+(rh-size)/2+3*k,caption,size,(1,1,1,1) if primary else (.30,.39,.47,1))
             S['turn_buttons'][action]=rect
         base=mid+lines/2
-        for line in title:base-=ts*1.3;_font(x+tx,base+ts*.25,line,ts,ACCENT)
+        base-=th;_draw_verdict(x+tx,base,th,kind,k)
+        if beside and fits:_font(x+tx+tag,base+(th-fs)/2+2*k,beside,fs,VERDICTS[kind][1])
+        base-=4*k
+        for line in title:base-=fs*1.4;_font(x+tx,base+fs*.3,line,fs,VERDICTS[kind][1])
         for line in text:base-=fs*1.4;_font(x+tx,base+fs*.3,line,fs,INK)
         for line in grey:base-=ss*1.45;_font(x+tx,base+ss*.3,line,ss,(.40,.44,.50,1))
-        if status:_font(x+tx,base-fs*1.2,status,fs,(.16,.55,.28,1) if ok else ACCENT)
     finally:gpu.state.blend_set('NONE')
 
 
@@ -5700,6 +5769,7 @@ def _rect(x,y,w,h,color):
 
 INK=blender_draw.INK
 ACCENT=blender_draw.ACCENT
+VERDICTS={'watch':('Watch',(.48,.33,.80,1)),'yours':('Your turn',ACCENT),'wrong':('✗  Not right yet',(.80,.20,.16,1)),'right':('✓  Right',(.16,.62,.32,1))}      # following.verdict
 UI_BOOST=blender_draw.UI_BOOST
 
 

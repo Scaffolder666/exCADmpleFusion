@@ -80,3 +80,10 @@ def test_a_long_thin_rod_may_be_a_little_thicker_than_a_quarter():
     rod = {'vertices': 32, 'radius': 1., 'depth': 40.}
     drawn = lambda r: n.drawn(tube(32, r, r, 40.), rod, 1.)
     assert drawn(1.35) is None and drawn(1.5) == 'big' and drawn(.5) == 'small'     # nobody sees .35 on a part 40 long
+
+
+def test_too_small_from_the_right_corner_is_small_not_another_place():
+    box = {'x': 2., 'y': 2., 'z': 2.}
+    half = [(x, y, z) for x in (-1., 0.) for y in (-1., 0.) for z in (-1., 1.)]
+    beside = [(x+.8, y, z) for x, y, z in cube()]
+    assert n.drawn(half, box, .3) == 'small' and n.drawn(beside, box, .3) == 'away'

@@ -629,7 +629,7 @@ class TurnCheckTests(unittest.TestCase):
     def test_no_score_on_the_card_details_only_on_request(self):
         src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
         self.assertNotIn('% match',src)                        # user decision: no score
-        self.assertIn("'✓  Done' if ok",src)
+        self.assertIn("'✓  Right' if ok",src)
         r=self.tc['judge']([(.027,.107)]*20,[],[.0116]*50,4.)
         lines=self.tc['feedback'](r,{'operator':'mesh.inset','args':{'thickness':2.4/22.5}},22.5)
         self.assertEqual(len(lines),1)                         # no reason given -> no reason line

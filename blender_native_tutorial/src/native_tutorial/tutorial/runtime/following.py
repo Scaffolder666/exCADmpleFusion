@@ -20,10 +20,20 @@ def selection(picked, changed):
         text = (f'You have {got} of {wanted}. Hold Shift and click the others.' if 0 < got < wanted else
                 f'Something else is selected too. Click the marked {one} again' + (', then the others with Shift.' if wanted > 1 else '.') if got else
                 f'Click the marked {one}.' if wanted == 1 else 'Click one, then hold Shift and click the others.')
-        return {'key': 'select', 'title': f'First select the {marked}', 'text': text}
+        return {'key': 'select', 'title': f'First select the {marked}', 'text': text, 'slip': bool(extra)}
     said = (f'Only {got} of the {marked} {"was" if got == 1 else "were"} selected' if 0 < got < wanted else
             f'More than the {marked} was selected' if got else f'The {marked} {"was" if wanted == 1 else "were"} not selected')
-    return {'key': 'undo', 'title': 'Go back a little', 'text': f'{said}, so the tool made another shape. {BACK.format(what="shape")}, then select the {marked}.'}
+    return {'key': 'undo', 'title': 'Try again', 'text': f'{said}, so the tool made another shape. {BACK.format(what="shape")}, then select the {marked}.'}
+
+
+def verdict(phase, ok, fix):
+    """The one word on the learner's card, so that nobody has to guess (user request 2026-12-28): 'watch' while the
+    teacher shows, 'yours', 'wrong' once something was done that has to be done again or further, 'right'."""
+    if ok:
+        return 'right'
+    if fix and (fix['key'] in ('undo', 'more') or fix.get('slip')):
+        return 'wrong'
+    return 'watch' if phase == 'show' else 'yours'
 
 
 def part(name, moved=(), ready=False, listed=''):
@@ -31,7 +41,7 @@ def part(name, moved=(), ready=False, listed=''):
     ready: the learner has clicked this part, and only it; listed: its name in their own list, when others cover it."""
     if moved:
         what = f'the {moved[0]}' if len(moved) == 1 else f'{len(moved)} other parts'
-        return {'key': 'undo', 'title': 'Go back a little',
+        return {'key': 'undo', 'title': 'Try again',
                 'text': f'That changed {what}, not only the {name}. {BACK.format(what="part") if len(moved) == 1 else "Press Ctrl+Z until they are back"}, then click the {name}.'}
     it, gets = ('them', 'They get') if name.endswith('s') and not name.endswith('ss') else ('it', 'It gets')
     if listed and not ready:
@@ -50,7 +60,7 @@ def other_way(axis, before, now, goal, tol):
 def handle(did, hand):
     """did: 'moved', 'turned' or 'resized'; hand: what the step asks for ('Drag the red arrow')."""
     hand = hand.split('▸')[-1].strip().replace(' • ', ', ')
-    return {'key': 'undo', 'title': 'Go back a little', 'text': f'That {did} it another way. Press Ctrl+Z, then {hand[:1].lower()}{hand[1:]}.'}
+    return {'key': 'undo', 'title': 'Try again', 'text': f'That {did} it another way. Press Ctrl+Z, then {hand[:1].lower()}{hand[1:]}.'}
 
 
 def finished(title, whole, unsaved):
@@ -106,11 +116,11 @@ def other_modifier(got, wanted):
     return {'key': 'undo', 'title': 'That is another tool', 'text': f'You added “{got}”. Press Ctrl+Z, then choose {wanted}.'}
 
 
-DRAWN = {'away': ('That is another place', 'draw it again on the coloured shape'),
-         'small': ('A little too small', 'draw it again, across the whole coloured shape'),
-         'big': ('A little too big', 'draw it again, only as wide as the coloured shape'),
-         'flat': ('A little too flat', 'draw it again. After you let go, move up to the top of the coloured shape, then click'),
-         'tall': ('A little too tall', 'draw it again. After you let go, move up only to the top of the coloured shape, then click')}
+DRAWN = {'away': ('That is another place', 'draw it again in the yellow box'),
+         'small': ('A little too small', 'draw it again, from corner to corner of the yellow box'),
+         'big': ('A little too big', 'draw it again, from corner to corner of the yellow box'),
+         'flat': ('A little too flat', 'draw it again. After you let go, move up to the top of the yellow box, then click'),
+         'tall': ('A little too tall', 'draw it again. After you let go, move up only to the top of the yellow box, then click')}
 
 
 def drawn(what):
@@ -120,7 +130,7 @@ def drawn(what):
 
 
 def add_again(kind):
-    return {'key': 'undo', 'title': 'Go back a little', 'text': f'The {kind} does not have the right size yet. Press Ctrl+Z and add it again: its numbers are in the small panel at the bottom left.'}
+    return {'key': 'undo', 'title': 'Try again', 'text': f'The {kind} does not have the right size yet. Press Ctrl+Z and add it again: its numbers are in the small panel at the bottom left.'}
 
 
 def near(share, operator='', same=False):
@@ -133,9 +143,9 @@ def near(share, operator='', same=False):
 def pulled(share, operator):
     """share: how much of the way a face was pulled out, its border drawn inward or its edges cut off; 1 when it is there."""
     if operator == 'mesh.bevel':
-        return {'key': 'undo', 'title': 'Go back a little', 'text': f'That edge is too {"wide" if share > 1 else "thin"}. Press Ctrl+Z, then drag a little {"less" if share > 1 else "more"}.'}
+        return {'key': 'undo', 'title': 'Try again', 'text': f'That edge is too {"wide" if share > 1 else "thin"}. Press Ctrl+Z, then drag a little {"less" if share > 1 else "more"}.'}
     if share > 1:
-        return {'key': 'undo', 'title': 'Go back a little', 'text': 'That went too far. Press Ctrl+Z, then drag a little less.'}
+        return {'key': 'undo', 'title': 'Try again', 'text': 'That went too far. Press Ctrl+Z, then drag a little less.'}
     return {'key': 'more', 'title': 'A little further', 'text': 'Drag the yellow circle inward again, until the border meets the coloured line.' if operator == 'mesh.inset' else
             'Drag the yellow plus again, until it reaches the coloured shape.'}
 

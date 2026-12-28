@@ -2650,3 +2650,18 @@ Feature IDs changed: F13 (only for steps that carry a callout). Version 1.31.0.
 Automated tests: `tests` 191 passed; `puree_ui` 326 passed, 9 skipped; website 85 passed.
 
 Checked: in a browser (step plays, callout plays, tile clicked, taken out) and in Blender 5.3 under xvfb with a real mouse on step 31 of the small V4, in the slim panel. Not checked by eye: the large panel.
+
+## Change report: One word says where the learner stands; the box to draw in is marked (2026-12-28)
+
+Request (user): shapes that look right by eye are refused, because Blender draws a cylinder in the box around it: mark that. And say clearly right or wrong at every stage, "do not make me guess"; wrong: try again, right: go on.
+
+Feature IDs changed: F12, F16 (cards and checks of a turn). Version 1.32.0.
+
+- Every card starts with one coloured word (`following.verdict`): Watch, Your turn, Not right yet, Right. This replaces the earlier choice to show the phase by the cursor only.
+- Right was never shown when a step was finished in one go: the player went straight on. Now the green card stays 1.3 s first.
+- `object.primitive_draw`: the box is drawn in yellow with "1 Press here", "2 Let go here", "3 Click up here". Dragged across the visible circle, a cylinder comes out at 71 % of its size, under the 75 % that is accepted. The limits themselves did not change.
+- A shape drawn too small from the right corner is now called too small, not "another place".
+
+Automated tests: `tests` 194 passed; `puree_ui` 325 passed, 9 skipped.
+
+Desktop checks (real mouse, Blender 5.3 under xvfb, small V4): steps 5, 25, 28, 31-33, 41 and 63, and most of 17, some with a mistake made on purpose (too small, too flat, wrong arrow). Not checked: the other steps with this version, the voice, a Mac, a real person.
