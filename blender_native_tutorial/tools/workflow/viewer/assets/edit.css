@@ -41,25 +41,24 @@
 .ol .name{flex:1}.ol .name[contenteditable=true]{outline:2px solid var(--now);outline-offset:4px;border-radius:3px;cursor:text}
 .more{border:0;background:none;color:var(--mute);font-size:18px;line-height:1;width:30px;height:30px;border-radius:6px;flex:none}.more:hover{background:var(--sub)}
 .ol .kids{padding-left:44px}
-.pc{display:grid;grid-template-columns:84px minmax(0,1fr) 18px 30px;gap:12px;align-items:center;padding:8px 6px;border-bottom:1px solid var(--line);cursor:pointer}
+.pc{display:grid;grid-template-columns:84px minmax(0,1fr) 30px;gap:12px;align-items:center;padding:8px 6px;border-bottom:1px solid var(--line);cursor:pointer}
 .pc img{width:84px;height:63px;object-fit:cover;border-radius:7px;background:var(--well)}
 .pc .pick{background:none;border:0;padding:0;text-align:left;font-weight:650;font-size:14.5px}
 .pc .ti{display:flex;flex-wrap:wrap;gap:8px;color:light-dark(#5a6a94,#a4b0d0);margin-top:5px}
-.pc .mk{color:var(--mark);font-size:18px}
-.pc.em{box-shadow:inset 5px 0 var(--mark);padding-left:14px;background:light-dark(#fffaf0,#2c2719)}
+.pc .ti span{position:relative;display:inline-flex}
 .card{border-top:6px solid var(--now-line);border-radius:10px;box-shadow:0 0 0 1px var(--line),0 4px 14px #0000001a;margin:10px 1px 12px;padding:12px;background:var(--panel)}
-.card .top{display:grid;grid-template-columns:120px minmax(0,1fr) 30px;gap:14px}
+.card .top{margin-bottom:12px;display:grid;grid-template-columns:120px minmax(0,1fr) 30px;gap:14px}
 .card .top img{width:120px;height:90px;object-fit:cover;border-radius:8px;background:var(--well)}
 .card .pn{margin:0 0 2px;font-size:12.5px;font-weight:600;color:var(--mute)}
 .card .doit{margin:0 0 4px;font-size:17px;font-weight:600;line-height:1.3;color:var(--title)}
 .card .say{margin:0;font-size:15px;line-height:1.4}
+.card .for{margin:3px 0 0;font-size:13.5px;line-height:1.4;color:var(--mute)}
 .card [contenteditable=true]{border-radius:4px;cursor:text}.card [contenteditable=true]:hover{background:var(--sub)}
 .card [contenteditable=true]:focus{outline:2px solid var(--now);outline-offset:3px;background:none}
 .card .emr{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
 .card .emr>span{color:var(--mute);font-size:12.5px;font-weight:650}
 .card .emr button{display:flex;gap:6px;align-items:center;border:1.5px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 12px;font-weight:650;font-size:14px;min-height:36px}
 .card .emr button[aria-pressed=true]{background:var(--mark);border-color:var(--mark);color:#fff}
-.card .emr em{font:800 11px Helvetica,Arial,sans-serif;background:#fff;color:#8a4f00;border-radius:5px;padding:2px 6px}
 .card .md{display:flex;gap:7px;margin-top:8px}
 .card .md>small{width:52px;flex:none;align-self:center;font-weight:650;line-height:1.2;color:var(--mute)}
 .card .md>div{display:flex;flex-wrap:wrap;gap:8px 7px}
@@ -67,11 +66,11 @@
 .tb small{font-weight:600;font-size:11px;color:light-dark(#5d6885,#b4bdd6);background:var(--sub);border-radius:4px;padding:1px 6px}
 .tb.on{background:var(--now);border-color:var(--now);color:#fff}.tb.on small{background:#ffffff2e;color:#fff}
 .tb.hot{border-color:var(--mark);box-shadow:0 0 0 1px var(--mark)}
-.tb.hot::after{content:'★';position:absolute;right:-6px;top:-10px;color:var(--mark);font-size:16px;text-shadow:0 0 2px #fff,0 0 2px #fff}
+:is(.tb,.ti span).hot::after{content:'★';position:absolute;right:-6px;top:-10px;color:var(--mark);font-size:16px;text-shadow:0 0 2px #fff,0 0 2px #fff}
 .card details{border-top:1px solid var(--line);margin-top:12px;padding-top:9px;font-size:13.5px;color:var(--mute)}
 .card summary{cursor:pointer}.card details p{margin:7px 0 0;color:var(--ink)}
-.preview :is(.emr,.more,.mk){display:none}.preview .tb.hot{border-color:var(--line);box-shadow:none}.preview .tb.on.hot{border-color:var(--now)}.preview .tb.hot::after{content:none}
-.preview .pc.em{box-shadow:none;background:none;padding-left:6px}.preview #line i{display:none}
+.preview :is(.emr,.more){display:none}.preview .tb.hot{border-color:var(--line);box-shadow:none}.preview :is(.tb,.ti span).hot::after{content:none}
+.preview #line i{display:none}
 #modeSwitch{display:inline-flex;border:1.5px solid var(--slate);border-radius:8px;overflow:hidden}
 .ph #modeSwitch button{border:0;border-radius:0;background:var(--panel);color:var(--ink);padding:5px 14px;font-weight:650}
 .ph #modeSwitch button[aria-pressed=true]{background:var(--slate);color:#fff}
@@ -81,7 +80,7 @@
 /* Clips: an emphasis takes its own time */
 .preview .clip{display:none}
 .clip{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:10px;align-items:center;margin:0 0 8px;padding:7px 10px 7px 7px;border-radius:9px;border:1.5px solid var(--mark);background:light-dark(#fffaf0,#2c2719)}
-.clip p{margin:0;font-size:14.5px;line-height:1.35}.clip .cp{width:36px;height:36px;border:0;border-radius:7px;background:var(--mark);color:#fff;display:grid;place-items:center;padding:0}
+.clip p{margin:0;font-size:14.5px;line-height:1.35}.clip small{display:block;margin-top:2px;font-size:12.5px;color:var(--mute)}.clip .cp{width:36px;height:36px;border:0;border-radius:7px;background:var(--mark);color:#fff;display:grid;place-items:center;padding:0}
 .clip .sec{display:flex;align-items:center;gap:5px;font-size:13px;color:var(--mute);white-space:nowrap}.clip .sec button{width:26px;height:26px;padding:0;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
 #say{position:absolute;z-index:4;left:50%;bottom:62px;transform:translateX(-50%);width:max-content;max-width:80%;background:#1c1d24e6;color:#fff;font-size:20px;font-weight:600;line-height:1.35;text-align:center;border-radius:10px;padding:10px 18px;pointer-events:none}
 #cue .big{display:block;margin-bottom:2px}
@@ -90,8 +89,7 @@
 /* Blender's icons stand on Blender's own dark ground, in both themes */
 .bi{box-sizing:border-box;flex:none;display:inline-block;vertical-align:middle;padding:2px;border-radius:5px;background:#303030}
 .bi.nk{display:inline-grid;place-items:center;padding:0 4px;color:#fff;font-weight:700;line-height:1;white-space:nowrap}
-#cue .bb .bi{position:static}.clip .cp{background:none}
-.clip .cp .bi{width:36px;height:36px;padding:5px;border-radius:7px}
+#cue .bb .bi{position:static}
 
 #voiceB[aria-pressed=false]{opacity:.6}.cols:not(.rec) #voiceB{display:none}
 

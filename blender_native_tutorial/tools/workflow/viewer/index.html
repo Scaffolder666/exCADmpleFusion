@@ -705,7 +705,7 @@ function applyAssemblies(m,asm){const runs=[];
     const r=queue.splice(k<0?0:k,1)[0];out.push(r);done[r.obj]=(done[r.obj]||0)+1}
   const ops=out.flatMap(r=>r.ops),chapters=[];let g=-1;
   out.forEach(r=>{const gg=Math.max(g,group[r.obj]??asm.assemblies.length-1);
-    if(gg!==g){g=gg;const a=asm.assemblies[g];chapters.push({id:'asm-'+(g+1),title:a.title,why:a.why,step_ids:[],script:a.why?[{step_id:r.ops[0].id,phase:'OPEN',speech:a.why}]:[]})}
+    if(gg!==g){g=gg;const a=asm.assemblies[g];chapters.push({id:'asm-'+(g+1),title:Emphasis.sentence(a.title),why:a.why,step_ids:[],script:a.why?[{step_id:r.ops[0].id,phase:'OPEN',speech:a.why}]:[]})}
     chapters.at(-1).step_ids.push(...r.ops.map(o=>o.id))});
   // sections: the AI's (one visible result each, named like video chapters: user decision 2026-12-23),
   // else the rule units; a section never crosses a chapter

@@ -35,3 +35,7 @@ test('a part turned beside the model lies there as it was drawn',()=>{
   const r=apply(m,L),v=r.frames[r.operations[1].id].v,at=j=>v.filter((_,i)=>i%3===j);
   assert.ok(Math.abs(Math.max(...at(2))-8)<1e-9&&Math.abs(Math.min(...at(2)))<1e-9&&Math.abs(Math.max(...at(0))-31)<1e-9);
 });
+test('a part that stands on the floor is drawn on the floor; only a part on another one has a marked face',()=>{
+  const how=z=>{const m=model();for(const k of ['a','b','c'])m.frames[k].v=box([0,0,z],[9,9,1]);const L=lesson();L.steps[0].args.location=[0,0,z];const r=apply(m,L);return r.content.steps[r.operations[0].id].how};
+  assert.match(how(1),/on the floor, right where it goes/);assert.match(how(5),/on the coloured shape/);
+});

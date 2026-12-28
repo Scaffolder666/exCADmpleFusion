@@ -10,9 +10,9 @@ For each step write:
 - "do": one plain sentence of at most 14 words: what to do and what it is for, as said to a friend
   (e.g. "Turn it on its side, so it faces the front of the case."). No numbers, keys, tool names or file names like "CylHole2".
 - "emphasize": a list of what the learner should notice in this step: "tool", "mode", both, or [] for nothing.
-  Choose few, about one step in eight, or the marks lose their meaning. Mark "tool" where a tool is new ("newTool") and matters
-  again later, or where the result depends on using it well. Mark "mode" only on a step with "enters", where working in the
-  wrong mode would spoil the step. Repeats, small moves and housekeeping get [].
+  Every mark needs a reason the learner can check. Mark "tool" only on a step with "newTool", if the tool is needed again
+  later or is hard to guess. Mark "mode" only on a step with "enters", where working in the wrong mode would spoil the step.
+  Choose few of these, or the marks lose their meaning. Every other step gets [].
 - "say": only for a step with marks, what the teacher says while the lesson stops there: {"tool":str} and/or {"mode":str}, at most 18 words each,
   one or two short sentences, no numbers and no keys. For "tool": what this tool does, then what it does for this part
   (e.g. "Rotate turns a part. The plug has to face the front, so turn it now."). For "mode": tell them to switch, and what they can do there

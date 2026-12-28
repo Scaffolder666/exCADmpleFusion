@@ -14,7 +14,7 @@ async function call(body,reply){
 // The viewer's grouping code, run as written in index.html.
 const html=fs.readFileSync(__dirname+'/../index.html','utf8');
 const src=html.slice(html.indexOf('const USES='),html.indexOf('\n\n',html.indexOf('function applyAssemblies')));
-const viewer=new Function(`const objName=o=>o?.args?.object||o?.source_name||'';${src};return {partsSummary,applyAssemblies}`)();
+const viewer=new Function('Emphasis',`const objName=o=>o?.args?.object||o?.source_name||'';${src};return {partsSummary,applyAssemblies}`)(require('../assets/emphasis.js'));
 
 test('prompt asks for 4 to 8 chapters, main body first, every part once, short names',()=>{
   for(const s of ['4 to 8 chapters','Main body first','Every part appears exactly once','Never invent a function','never a file name','at most 3 words','at most 4 words'])

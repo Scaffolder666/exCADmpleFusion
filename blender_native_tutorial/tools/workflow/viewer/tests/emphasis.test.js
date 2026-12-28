@@ -28,13 +28,31 @@ test('the author adds and removes one kind at a time; an older star still counts
   assert.deepEqual(E.merge(undefined,{star:true}),{tool:true});
   assert.deepEqual(E.merge({tool:true},{star:false}),{});
 });
+test('every mark has a reason: the first use of a tool, the first time in a mode',()=>{
+  const f=E.firstRound(plug);
+  assert.equal(E.reason(plug,1,'tool',f),'first use of Scale, and it comes back 2 times');
+  assert.equal(E.reason(plug,5,'mode',f),'first time in Edit Mode');
+  assert.equal(E.reason(plug,8,'tool',f),'');
+  const {checkWording}=require('../api/_lib/wording.js');
+  assert.deepEqual(checkWording({steps:[{key:'1',title:'Turn it',how:'Press R.',emphasize:['tool']}]},[{key:'1',how:'Press R.'}])[0].emphasize,[]);
+});
+test('a part that is worked on again gets its own row, where that work is done',()=>{
+  const ops=[rec('object.primitive_draw','OBJECT','Foot'),rec('object.primitive_draw','OBJECT','FootHole'),mod('Bevel','Foot'),mod('Boolean','Foot'),rec('object.primitive_draw','OBJECT','Pin'),mod('Boolean','Foot')];
+  const r=E.runs(ops,0,5,o=>o.args.object);
+  assert.deepEqual(r.map(x=>[E.runTitle(ops,x),x.steps]),[['Foot',[0]],['Foot hole',[1]],['Finish the foot',[2,3]],['Pin',[4]],['Cut the foot',[5]]]);
+});
+test('exact sizes and shortcuts show only where a step has any',()=>{
+  assert.equal(E.exact('Pick the Add Cube tool. Draw the Foot on the floor, right where it goes.'),false);
+  for(const s of ['Set Width 0.8 mm.','Press G.','Add Modifier ▸ Generate'])assert.equal(E.exact(s),true,s);
+  assert.equal(E.sentence('Engine Frame'),'Engine frame');assert.equal(E.sentence('V8 ECU'),'V8 ECU');
+});
 test('part names read as words',()=>{
   assert.equal(E.partTitle('BackScrew2'),'Back screw 2');
   assert.equal(E.partTitle('Cylinder.002'),'Cylinder 002');
 });
 test('the AI answer keeps a plain sentence, and marks only what applies',()=>{
   const {checkWording}=require('../api/_lib/wording.js');
-  const steps=[{key:'1',part:'Plug',how:'Press R.'},{key:'2',part:'Plug',how:'Press Tab.',enters:'Edit Mode'}];
+  const steps=[{key:'1',part:'Plug',how:'Press R.',newTool:true},{key:'2',part:'Plug',how:'Press Tab.',enters:'Edit Mode'}];
   const out=checkWording({steps:[{key:'1',title:'Turn the Plug',how:'Press R.',do:'Turn it on its side.',emphasize:['tool','mode','tool','colour'],say:{tool:'Rotate turns a part.',mode:'Not here.'}},
     {key:'2',title:'Open the Plug',how:'Press Tab.',do:'Type 90 now.',emphasize:['mode'],say:{mode:'Type 90.'}}]},steps);
   assert.deepEqual(out[0].emphasize,['tool']);assert.equal(out[0].do,'Turn it on its side.');

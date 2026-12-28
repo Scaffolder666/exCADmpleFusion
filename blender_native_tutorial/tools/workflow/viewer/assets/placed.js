@@ -35,10 +35,14 @@
       if(near(b.mid,draw.args.location,tol)&&(!flat||fits(b.size,size,tol,draw.args.kind)))return out}
     return null}
 
-  function words(st,place,kind,name){
+  // Standing on the floor (the first part, usually) there is no face to mark; a first part in the air has only its shape.
+  function where(st,first){const {location:l,params:p,rotation:r}=st.args,h=p.z??p.depth;
+    if(near(r,[0,0,0],1e-6)&&Math.abs(l[2]-h/2)<=.01*h)return 'on the floor, right where it goes.';
+    return first?'right on the coloured shape.':'on the marked face, right where it goes.'}
+  function words(st,place,kind,name,first){
     if(st.operator==='object.primitive_draw')return {title:'Draw the '+name,how:'Pick the Add '+kind+' tool. '+({
       push:'Draw the '+name+' on the marked face. It is pushed in next.',
-      beside:'Draw the '+name+' on the floor beside the model, where nothing hides it. It is moved in next.'}[place]||'Draw the '+name+' on the marked face, right where it goes.')};
+      beside:'Draw the '+name+' on the floor beside the model, where nothing hides it. It is moved in next.'}[place]||'Draw the '+name+' '+where(st,first))};
     if(st.args.transform==='rotate')return {title:'Turn the '+name,how:'Rotate the '+name+' until it fits the coloured shape.'};
     return place==='push'?{title:'Push the '+name+' in',how:'Push the '+name+' straight in, onto the coloured shape.'}
       :{title:'Move the '+name+' in',how:'Move the '+name+' onto the coloured shape.'}}
@@ -60,7 +64,7 @@
         const kind=now[0].args.kind==='cube'?'Cube':'Cylinder',place=now[0].args.place;
         made=[now[0],...moves].map((s,i)=>{const id=ops[0].id+'~'+i,draw=!i,op=draw?'object.primitive_draw':'transform.'+s.args.transform;
           frames[id]={...end,v:found[i],s:[]};
-          text[id]={...words(s,place,kind,name),tool:draw?'Add '+kind:s.args.transform==='rotate'?'Rotate (R)':'Move (G)'};
+          text[id]={...words(s,place,kind,name,s===lesson.steps[0]),tool:draw?'Add '+kind:s.args.transform==='rotate'?'Rotate (R)':'Move (G)'};
           return {...ops[0],id,operator:text[id].tool,args:{object:name,recorded:{op,props:draw?{kind:kind.toLowerCase()}:s.args.transform==='rotate'?{orient_axis:s.args.orient_axis,value:s.args.value}:{},
             mode:'OBJECT',seq:s.rec,place},settings:{},changed:[]}}});
         units.push({id:'make-'+ops[0].id,title:'Make the '+name,step_ids:made.map(o=>o.id)});ops.slice(0,k).forEach(o=>gone.add(o.id));

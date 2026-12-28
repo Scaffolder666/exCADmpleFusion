@@ -84,6 +84,24 @@
       was=m;
       if(e.tool||e.mode)out.set(i,e)});
     return out}
+  // Why a step can be marked: only a tool's first use and the first time in a mode count, and the card says which.
+  function reason(ops,i,kind,first){
+    if(!first.get(i)?.[kind])return '';
+    if(kind==='mode')return 'first time in '+mode(ops[i]);
+    const t=tool(ops[i]),later=ops.slice(i+1).filter(o=>{const x=tool(o);return x.name===t.name&&!!x.modifier===!!t.modifier}).length;
+    return 'first use of '+t.name+(later?', and it comes back '+(later===1?'once':later+' times'):'')}
+  // One row each time the work moves on to another part, as in the Blender player: [part, its steps, back again?]
+  function runs(ops,from,to,nameOf){const out=[],seen=new Set();
+    for(let i=from;i<=to;i++){const n=nameOf(ops[i]);
+      if(!out.length||out.at(-1).name!==n)out.push({name:n,steps:[],again:seen.has(n)});
+      seen.add(n);out.at(-1).steps.push(i)}
+    return out}
+  function runTitle(ops,run){const t=partTitle(run.name);if(!run.again)return t;
+    return (run.steps.every(i=>ops[i].args?.modifier&&tool(ops[i]).name==='Boolean')?'Cut the ':'Finish the ')+t.toLowerCase()}
+  // Sizes, keys and menus are worth a closer look; words that only repeat the sentence above are not.
+  const exact=how=>/\d|\u25b8|\b(?:press|shift|ctrl|alt|tab|enter)\b/i.test(how||'');
+  // "Engine Frame" -> "Engine frame", like every other heading
+  const sentence=s=>String(s||'').replace(/ ([A-Z])(?=[a-z]+\b)/g,x=>x.toLowerCase());
   // The author's choice wins, one kind at a time; `star` is the older draft's mark for a whole step.
   function merge(first,edit){
     const mine=edit?.emphasis||{},out={};
@@ -92,5 +110,5 @@
 
   const SHORT={cyl:'cylinder',ctr:'centre',cbore:'counterbore'};
   const partTitle=n=>capital(String(n||'').replace(/([a-z])([A-Z])/g,'$1 $2').replace(/([A-Za-z])(\d)/g,'$1 $2').replace(/[._]+/g,' ').trim().toLowerCase().replace(/[a-z]+/g,w=>SHORT[w]||w))||'Part';
-  return {KINDS,clipText,clipSeconds,tool,mode,rows,firstRound,merge,partTitle}
+  return {KINDS,clipText,clipSeconds,tool,mode,rows,runs,runTitle,firstRound,reason,exact,sentence,merge,partTitle}
 });
