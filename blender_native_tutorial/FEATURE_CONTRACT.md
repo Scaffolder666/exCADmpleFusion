@@ -2596,7 +2596,7 @@ Request (user): yes to adding it automatically, and the author must be able to c
 Feature IDs changed: none in the player; the Studio (`history-based-studio`, `assets/hiding.js`) now writes `hide` and `show` into the lesson it exports.
 
 - First choice, by rule and without AI: a part that is pushed straight through exactly one other part and ends behind it. That part is hidden for the push and for copies made right after it. A part that is only moved past others hides nothing.
-- The author changes it on the step's card: "Hide", with "Nothing" and the parts that stand at that moment, the nearest first. The 3D view shows the hidden part as an outline.
+- On the step's card "Hide end plate" (H) and "Show end plate" (Alt H) stand among the Steps, since the learner does them (user, same day: not beside Emphasize). The author adds, changes or removes them in the card's ⋯ menu; the parts that stand at that moment are listed, the nearest first. The 3D view shows the hidden part as an outline.
 - Offered for whole-part steps in Object Mode (draw, move, rotate, scale, copy). Not in Edit Mode, where H hides faces, and not for modifiers.
 
 Checked: website tests 88 passed. In a browser, small V4: the rule picks "Push the crank pin in" and its copy, the end plate; H-Quad one step, Radial (99-step recording) none. Two lessons exported from the Studio, imported into Blender 5.3 under xvfb and played with a real mouse: the rule's one from "Draw the crank pin" on, and one where the author hides the end plate for "Draw the cylinder". Not checked: a Mac, the voice, a real person. Lessons exported earlier must be exported again.
