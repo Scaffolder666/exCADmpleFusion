@@ -106,6 +106,7 @@ these ways alone; counts are after the program's corrections; no person has comp
 | Generated from the final artifact | TutorialPlan (Li, Zhang, Fitzmaurice; Autodesk Research) | Static text + images, KLM-optimal, 2D AutoCAD, 4 command families, ≤12 objects / 41 actions, 6-expert rating study, no novices | 3D, procedure from provenance, interactive, 411-step V8 |
 | Generated from demonstrations / logs | Grabler et al. 2009; MixT (Chi et al. 2012) | Tutorials to read or watch | Tutorials to do, checked |
 | In-app guidance | Sketch-Sketch Revolution (Fernquist et al. 2011); GamiCAD (Li et al. 2012); Pause-and-Play (Pongnumkul et al. 2011) | Guided practice on simple tasks | Hundreds of steps of 3D modeling |
+| Interface rebuilt by AI for a task | TaskLens (Liu & Sra, DIS 2026) | Simplified Blender interfaces, 32 beginners: lower task load, better performance | A whole model taught step by step, each result checked. Closest new work; compare head-on |
 | 3D construction history | MeshFlow (Denning et al., SIGGRAPH 2011) | Hierarchical history to watch | Hierarchical history to learn by doing. Reviewers will ask; compare head-on |
 
 ## Expected objections and answers
@@ -120,7 +121,8 @@ these ways alone; counts are after the program's corrections; no person has comp
 
 ## To do before claiming novelty
 
-The citations above come from memory. Run a systematic search for 2020–2026
+Which paper supports which feature, checked on the web: [LITERATURE_SUPPORT.md](LITERATURE_SUPPORT.md).
+Citations in this file that are not in that table come from memory. Run a systematic search for 2020–2026
 work, especially LLM-generated software tutorials and 3D/CAD tutorial
 generation, before submission.
 
