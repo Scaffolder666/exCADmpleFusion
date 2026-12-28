@@ -37,7 +37,8 @@ from mathutils import Euler, Matrix, Vector
 from mathutils.bvhtree import BVHTree
 from .. import engine
 from ... import turn_check, op_actions, tutorial
-from . import viewport_hud, teacher, guidance, teaching, attention, camera, blender_look, adapt, compilation, scene_units, turning, clips, properties_guide, new_shape, outline, following, hiding, learner_lock
+from types import SimpleNamespace
+from . import viewport_hud, teacher, guidance, teaching, attention, camera, blender_look, adapt, compilation, scene_units, turning, clips, properties_guide, new_shape, outline, following, hiding, learner_lock, snapping
 from ..visuals import blender_draw, step_picture
 TOUR=guidance.Tour()
 TEACHER=teacher.Teacher()
@@ -154,6 +155,24 @@ def _write_grid(view,want,saved):
     return keep
 
 
+def _sync_snap():
+    """Points to snap to at 1, 2 and 3 of the yellow box, only while the learner is asked to draw it (snapping)."""
+    found=TEACHER.target(S['window_id'],S['area_id']) if S['window_id'] else None;turn=S.get('turn') or {};step=None
+    if any(snapping.drawing(w) for w in bpy.context.window_manager.windows):return
+    if found and S['hud_open'] and S['lesson'] and not S.get('studio_mode') and turn.get('phase')=='you' and not turn.get('ok_at') and turn.get('first')!=START:
+        step=S['lesson']['steps'][turn['first']]
+        if step.get('operator')!='object.primitive_draw' or next((it['key'] for it in turn.get('checklist') or () if not it['done']),None)!='draw':step=None
+    if step is None:snapping.remove();return
+    win,area,region=found;ctx=SimpleNamespace(region=region,space_data=area.spaces.active,scene=win.scene,view_layer=win.view_layer)
+    _,x,y=_draw_corners(ctx,step);x,y=(math.copysign(1,v) for v in (x,y));a=step['args'];half=Vector(new_shape.sizes(a['params']))/2
+    turned=Euler(a['rotation'],'XYZ');at=lambda *c:Vector(a['location'])+TEACHER.offset+turned.to_matrix()@Vector([v*h for v,h in zip(c,half)])
+    snapping.show(win.scene,(at(x,y,-1),at(-x,-y,-1),at(-x,-y,1)),turned)
+
+
+@persistent
+def _saving(*_):snapping.remove()          # never in the learner's file; back at the next tick
+
+
 @persistent
 def _undone(*_):S['undone']=True
 
@@ -165,6 +184,8 @@ def _tick():
         _show_lock(next((w for w in bpy.context.window_manager.windows if w.as_pointer()==S['window_id']),None),False)
     try:_sync_units()
     except Exception:pass
+    try:_sync_snap()
+    except Exception as exc:S['status']='Snap: '+str(exc)
     if was_compiling and S['worker'] is None or S.pop('draw_again',False):_redraw()
     if S.get('studio_mode'):
         return .1
@@ -332,7 +353,7 @@ def _start_ending(now):
     lesson=S['lesson']
     if not lesson.get('project') or not S['hud_open'] or S.get('studio_mode'):return
     made={s.get('object') for s in lesson['steps'] if s.get('frames')};win,_,_=_learner_window()
-    mine=[o for o in (win.view_layer if win else bpy.context.view_layer).objects if o.type in ('MESH','CURVE')]
+    mine=[o for o in (win.view_layer if win else bpy.context.view_layer).objects if o.type in ('MESH','CURVE') and not snapping.is_point(o)]
     S['ending']={'lesson':id(lesson),'since':now,'stage':'far','whole':len(mine)>=len(made)}
 
 def _ending():
@@ -1303,13 +1324,21 @@ def _draw_corners(ctx,step):
         return hit[0] and hit[2].dot(m.col[2].xyz)>.95 and (hit[1]-m@Vector((way[0]*sx/2,way[1]*sy/2,-d/2))).length<.1*max(sx,sy)
     onfloor=a.get('place')=='beside' or abs(m.translation.z-d/2)<1e-3*d        # nothing there to point at: Blender takes the floor
     x,y=next((w for f in (1.5,1.) for w in ways if free(w) and (f==1. or free((w[0]*f,w[1]*f)))),ways[0]) if not onfloor else ways[0]
+    edge,middle=screen(math.copysign(1,x),math.copysign(1,y),-1),screen(0,0,-1)      # at most 4 pixels from the corner: near enough to snap to it
+    if edge is not None and middle is not None and (edge-middle).length>1:near=max(.94,1-4*_k()/(edge-middle).length)/.94;x,y=x*near,y*near
     return screen,x,y
+
+
+def _draw_spots(ctx,step):
+    """(screen, [1, 2, 3]): where to press, let go and click. Only 1 must lie on the face: 2 and 3 are the corners themselves."""
+    screen,x,y=_draw_corners(ctx,step);fx,fy=math.copysign(1,-x),math.copysign(1,-y)
+    return screen,[screen(x,y,-1),screen(fx,fy,-1),screen(fx,fy,1)]
 
 
 def _draw_drag(ctx,step,lt):
     """Drawing a shape on a face: (pos, from, what to do now, the box around it all) of the hand. First from one corner of
     the base to the other, then up."""
-    screen,x,y=_draw_corners(ctx,step);a0,a1,top=screen(x,y,-1),screen(-x,-y,-1),screen(-x,-y,1)
+    screen,(a0,a1,top)=_draw_spots(ctx,step)
     if None in (a0,a1,top):return None
     if (S.get('turn') or {}).get('phase')=='you':lt=min(1.,(time.monotonic()%4.2)/3.4)
     wide,high=min(1.,lt/.6),max(0.,(lt-.6)/.4);wide,high=(v*v*(3-2*v) for v in (wide,high))
@@ -1332,8 +1361,8 @@ def _draw_drawing_marks():
         p=engine.position(S['lesson'],S['elapsed']);index=p['index'];asked=(_current_sub(p) or {}).get('key') if p['stage']=='OPERATE' else None
     step=S['lesson']['steps'][index]
     if asked!='draw' or step.get('operator')!='object.primitive_draw' or isinstance(_focus_ui(),tuple):return      # first the tool
-    screen,x,y=_draw_corners(ctx,step);k=_k()
-    box={c:screen(*c) for c in ((i,j,l) for i in (-1,1) for j in (-1,1) for l in (-1,1))};spots=[screen(x,y,-1),screen(-x,-y,-1),screen(-x,-y,1)]
+    screen,spots=_draw_spots(ctx,step);k=_k()
+    box={c:screen(*c) for c in ((i,j,l) for i in (-1,1) for j in (-1,1) for l in (-1,1))}
     S['draw_tags']=[]
     if None in box.values() or None in spots:return
     base,rest=[],[]
@@ -3402,7 +3431,7 @@ def _start_turn(now):
     S['turn']={'first':START,'last':START,'since':now,'ok_at':None,'next_check':now,'state':'waiting'}
     try:    # the objects already there (e.g. Blender's default cube, which a cube lesson starts from)
         win,_,_=_learner_window();layer=win.view_layer if win else bpy.context.view_layer
-        S['start_uids']={o.session_uid for o in layer.objects if o.type=='MESH'}
+        S['start_uids']={o.session_uid for o in layer.objects if o.type=='MESH' and not snapping.is_point(o)}
     except Exception:S['start_uids']=set()
     try:_request_whole_focus()
     except Exception as exc:S['status']='View: '+str(exc)
@@ -3435,7 +3464,7 @@ def _check_start():
     win,_,_=_learner_window()
     layer=win.view_layer if win else bpy.context.view_layer
     active=layer.objects.active
-    objs=[o for o in layer.objects if o.type=='MESH' and o.visible_get(view_layer=layer)]
+    objs=[o for o in layer.objects if o.type=='MESH' and not snapping.is_point(o) and o.visible_get(view_layer=layer)]
     objs.sort(key=lambda o:o!=active)
     mode=active.mode if active else 'OBJECT'
     old=S.get('start_uids') or set()
@@ -3824,7 +3853,7 @@ def _scene_parts():
     layer=win.view_layer if win else bpy.context.view_layer
     out=[]
     for o in layer.objects:
-        if o.type not in ('MESH','CURVE') or not (o.visible_get(view_layer=layer) or o.hide_get(view_layer=layer)):continue      # hidden with H: still in its place
+        if o.type not in ('MESH','CURVE') or snapping.is_point(o) or not (o.visible_get(view_layer=layer) or o.hide_get(view_layer=layer)):continue      # hidden with H: still in its place
         if o.type=='CURVE':          # a curve as drawn: the line, or its tube (2026-12-19)
             co=_curve_drawn(o)
             if co is None:continue
@@ -4781,7 +4810,7 @@ def _part_shift(index):
 def _face_shift(index,step):
     """A shape is drawn on the face the learner made, by eye a little higher or lower than the lesson's: how far that face
     is from the lesson's. Measured until the shape is there, then kept, because the shape covers the face. Reads only."""
-    win,_,_=_learner_window();count=len(win.scene.objects) if win else 0
+    win,_,_=_learner_window();count=sum(not snapping.is_point(o) for o in win.scene.objects) if win else 0
     seen=S.get('face_shift');now=time.monotonic()
     if seen and seen[0]==index and (count>seen[1] or now-seen[2]<.3):return seen[3]
     by=Vector((0,0,0));a=step['args']
@@ -6410,6 +6439,7 @@ def register():
     if _file_loaded not in bpy.app.handlers.load_post:
         bpy.app.handlers.load_post.append(_file_loaded)
     if _undone not in bpy.app.handlers.undo_post:bpy.app.handlers.undo_post.append(_undone)
+    if _saving not in bpy.app.handlers.save_pre:bpy.app.handlers.save_pre.append(_saving)
 
 
 def unregister():
@@ -6418,7 +6448,7 @@ def unregister():
     S['hud_open']=False;S['hud_token']+=1
     if S['hud']:S['hud'].reset_input()
     S['hud']=None
-    try:_sync_units()          # the learner's own units back
+    try:_sync_units();snapping.remove()          # the learner's own units and snap settings back
     except Exception:pass
     worker=S.get('worker')
     if worker and worker.poll() is None:
@@ -6436,6 +6466,7 @@ def unregister():
             bpy.types.SpaceProperties.draw_handler_remove(S['draw_properties_'+kind],kind);S['draw_properties_'+kind]=None
     if bpy.app.timers.is_registered(_tick):bpy.app.timers.unregister(_tick)
     if _undone in bpy.app.handlers.undo_post:bpy.app.handlers.undo_post.remove(_undone)
+    if _saving in bpy.app.handlers.save_pre:bpy.app.handlers.save_pre.remove(_saving)
     if _file_loaded in bpy.app.handlers.load_post:bpy.app.handlers.load_post.remove(_file_loaded)
     for prop in ('excadmple_speed',):
         if hasattr(bpy.types.WindowManager,prop):delattr(bpy.types.WindowManager,prop)

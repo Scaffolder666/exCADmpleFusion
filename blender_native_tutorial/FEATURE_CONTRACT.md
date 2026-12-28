@@ -2665,3 +2665,19 @@ Feature IDs changed: F12, F16 (cards and checks of a turn). Version 1.32.0.
 Automated tests: `tests` 194 passed; `puree_ui` 325 passed, 9 skipped.
 
 Desktop checks (real mouse, Blender 5.3 under xvfb, small V4): steps 5, 25, 28, 31-33, 41 and 63, and most of 17, some with a mistake made on purpose (too small, too flat, wrong arrow). Not checked: the other steps with this version, the voice, a Mac, a real person.
+
+## Change report: The mouse goes exactly to the points of the yellow box (2026-12-28)
+
+Request (user): something like snapping, to draw accurately. The temporary points and snap settings were asked about and approved, as an exception to F17.
+
+Feature IDs changed: F16 (drawing turns), F17 (one more approved exception, below). Version 1.33.0.
+
+- `runtime/snapping.py`: for as long as the learner is asked to draw, three lone points stand at 1, 2 and 3 of the box, and Blender's own Snap is on, to points only. No key to press. Within about 10 pixels the mouse goes exactly to the point; further away the tool draws freely, as before. Checks and limits did not change.
+- The points cannot be seen, selected or rendered, are left out of every list of the learner's parts, and are not saved in a file. Nothing changes while the draw tool runs. Afterwards the learner's own snap settings come back, also after Undo and Redo.
+- Dot 1 stands at most 4 pixels inside the corner (it has to lie on the face), dots 2 and 3 on the corners themselves.
+
+Automated tests: `tests` 198 passed; `puree_ui` 325 passed, 9 skipped.
+
+Desktop checks (real mouse, Blender 5.3 under xvfb): all 15 drawing steps of the small V4, the mouse 4 to 9 pixels beside each point. 14 came out exactly as in the lesson, where without snapping they were 1 to 19 % off, small ones more. Undo, Redo, saving and the learner's own settings were checked too. Not checked: a Mac, a real person.
+
+Known limitation: a point that is behind another part in the view cannot be snapped to. In the small V4 that is step 29 (End disk): 2.6 % off, still called right.
