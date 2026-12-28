@@ -24,7 +24,7 @@ test('the first round marks a tool where it is first used and a mode where it is
   assert.deepEqual(f.get(7),{tool:true});
 });
 test('the author adds and removes one kind at a time; an older star still counts',()=>{
-  assert.deepEqual(E.merge({tool:true,mode:true},{emphasis:{tool:false,view:{d:[1,0,0]}}}),{view:{d:[1,0,0]},mode:true});
+  assert.deepEqual(E.merge({tool:true,mode:true},{emphasis:{tool:false,view:{d:[1,0,0]}}}),{mode:true});
   assert.deepEqual(E.merge(undefined,{star:true}),{tool:true});
   assert.deepEqual(E.merge({tool:true},{star:false}),{});
 });
@@ -62,5 +62,5 @@ test('every clip has words and enough time to hear them',()=>{
 });
 test('the tools on the screen carry Blender\'s own icons',()=>{
   const code=require('node:fs').readFileSync(require('node:path').join(__dirname,'../assets/blender_icons.js'),'utf8'),icons=new Function(code+';return BLENDER_ICONS')();
-  for(const k of ['Scale','Rotate','Move','Inset','Extrude','Bevel','Loop Cut','Cube','Cylinder','Boolean*','Bevel*','Mirror*','Array*','Edit Mode','Object Mode','view'])assert.match(icons[k]?.svg||'',/<path/,k);
+  for(const k of ['Scale','Rotate','Move','Inset','Extrude','Bevel','Loop Cut','Cube','Cylinder','Boolean*','Bevel*','Mirror*','Array*','Edit Mode','Object Mode'])assert.match(icons[k]?.svg||'',/<path/,k);
 });

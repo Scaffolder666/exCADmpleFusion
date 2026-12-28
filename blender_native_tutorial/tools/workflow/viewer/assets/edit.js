@@ -6,7 +6,7 @@ const recorded=()=>!!M?.provenance?.history_limit;
 const iconName=t=>t.modifier?(BLENDER_ICONS[t.name+'*']?t.name+'*':'Modifier*'):t.name;
 function toolIcon(k,z=20,key=''){const c=BLENDER_ICONS[k];
   return c?`<svg class="bi" viewBox="${c.box}" width="${z}" height="${z}" aria-hidden="true">${c.svg}</svg>`:`<span class="bi nk" style="min-width:${z}px;height:${z}px;font-size:${Math.round(z*.55)}px">${esc(key)}</span>`}
-const clipIcon=(kind,o,z)=>{const t=Emphasis.tool(o);return kind==='tool'?toolIcon(iconName(t),z,t.key||t.name):toolIcon(kind==='mode'?Emphasis.mode(o):'view',z)};
+const clipIcon=(kind,o,z)=>{const t=Emphasis.tool(o);return kind==='tool'?toolIcon(iconName(t),z,t.key||t.name):toolIcon(Emphasis.mode(o),z)};
 const keyCaps=k=>k.split(' ').map(x=>`<kbd>${x}</kbd>`).join(' ');
 let preview=false,cueShown='',rowMenu=null;
 
@@ -19,12 +19,12 @@ function whyMarked(i,kind){const r=Emphasis.reason(M.operations,i,kind,firstRoun
 function clipSay(i,kind){const o=M.operations[i],ai=kind==='tool'&&Emphasis.known(o)?'':wordOf(o)?.say?.[kind];return emphasisOf(i)[kind]?.say??(ai?plain(ai):Emphasis.clipText(kind,o))}
 function emphasisOf(i){const o=M.operations[i];return Emphasis.merge(aiRound(i)||firstRound().get(i),st().steps[o.id])}
 function setEmphasis(i,kind,value){const id=M.operations[i].id,x=st().steps[id]||(st().steps[id]={});(x.emphasis||(x.emphasis={}))[kind]=value;persist()}
-// An emphasis is a clip of its own, put in before the step: first the mode, then the view, then the tool.
-const CLIP_ORDER=['mode','view','tool'];
+// An emphasis is a clip of its own, put in before the step: first the mode, then the tool.
+const CLIP_ORDER=['mode','tool'];
 function clipsOf(i){const e=emphasisOf(i);return CLIP_ORDER.filter(k=>e[k]).map(k=>{const say=clipSay(i,k);return {kind:k,say,sec:e[k].sec??Emphasis.clipSeconds(say)}})}
 function setClip(i,kind,v){setEmphasis(i,kind,{...(emphasisOf(i)[kind]||{}),...v});retime(i,kind)}
 function retime(i,kind){buildTimeline();const c=kind&&T[i].clips.find(c=>c.kind===kind);playing=false;stopAt=null;setPlay();seek((c?c.start:T[i].start)+.01);renderEdit();renderHier()}
-function playClip(i,kind){const c=T[i].clips.find(c=>c.kind===kind);if(!c)return;endIntro();seek(c.start+.01,true);camStep=-1;playing=true;stopAt=c.end-.02;setPlay()}
+function playClip(i,kind){const c=T[i].clips.find(c=>c.kind===kind);if(!c)return;endIntro();seek(c.start+.01,true);playing=true;stopAt=c.end-.02;setPlay()}
 function emphasisExport(){const out={};M.operations.forEach((o,i)=>{const key=stepKey(o),e=emphasisOf(i),clips=clipsOf(i);if(key&&clips.length)out[key]={...out[key],...Object.fromEntries(clips.map(c=>[c.kind,{...(e[c.kind]===true?{}:e[c.kind]),say:c.say,sec:c.sec}]))}});return out}
 // New wording can bring clips, so later steps start later. The playhead stays on the same moment of the same step.
 function retimeAll(){const r=T[cur],inAct=time>=r.act,at=time-(inAct?r.act:r.start),stop=stopAt===null?null:stopAt-r.end;buildTimeline();const n=T[cur];if(stop!==null)stopAt=n.end+stop;
@@ -32,11 +32,6 @@ function retimeAll(){const r=T[cur],inAct=time>=r.act,at=time-(inAct?r.act:r.sta
 // For the AI: is this tool new here, and does the step change mode?
 function stepNews(m,o){const i=m.operations.indexOf(o),mode=Emphasis.mode(o);if(!(m._newTools instanceof Map))m._newTools=Emphasis.firstRound(m.operations);
   return {...(m._newTools.get(i)?.tool?{newTool:true}:{}),...(i&&Emphasis.mode(m.operations[i-1])!==mode?{enters:mode}:{})}}
-
-/* The camera of an emphasized view, relative to the part, so it also fits another window size. */
-function cameraNow(){const b=stepBox(cur)||bounds(M),t=camGoal?.t||CT.target,p=camGoal?.pos||C.position,v=p.clone().sub(t),round=a=>a.map(x=>+x.toFixed(3));
-  return {d:round(v.clone().normalize().toArray()),k:+(v.length()/b.r).toFixed(3),o:round(t.clone().sub(b.c).divideScalar(b.r).toArray())}}
-function keepView(){if(recorded()&&!playing&&!preview&&emphasisOf(cur).view&&time>=T[cur].clips.find(c=>c.kind==='view').start)setEmphasis(cur,'view',{...emphasisOf(cur).view,...cameraNow()})}
 
 /* Choosing a step shows it once: it plays to its end and stops there, on the finished shape. */
 let stopAt=null;
@@ -72,7 +67,7 @@ function cardHtml(run){const o=M.operations[cur],t=text(o),e=emphasisOf(cur),ed=
     <p class="doit" contenteditable="${ed}" data-f="title" data-id="${o.id}">${esc(title)}</p><p class="say" contenteditable="${ed}" data-f="do" data-id="${o.id}">${esc(sayOf(cur))}</p>${why?`<p class="for" contenteditable="${ed}" data-f="why" data-id="${o.id}">${esc(why)}</p>`:''}</div>${moreButton('part',run.steps[0],part)}</div>
     <div class="made"><span>Steps</span>${Emphasis.rows(M.operations,run.steps).map(r=>`<div class="md"><div>${r.tiles.map(x=>{const n=x.steps.filter(i=>Emphasis.tool(M.operations[i]).name===x.name).length,on=x.steps.includes(cur);
       return `<button type="button" class="tb${on?' on':''}" data-seek="${x.steps.find(i=>i>cur&&on)??x.steps[0]}">${BLENDER_ICONS[iconName(x)]?toolIcon(iconName(x),28):''}${esc(x.name)}${n>1?' ×'+n:''}${x.key||x.modifier?`<em>${x.key||'Modifier'}</em>`:''}</button>`}).join('')}</div><small>${r.mode}</small></div>`).join('')}</div>
-    <div class="act"><div class="emr"><span>Emphasize</span>${button('tool','Tool','Stop here and explain this tool')}${button('view','View','Turn the model to the angle you want, then click: the lesson stops there and shows it')}${button('mode','Mode','Stop here and say which mode to use')}</div>
+    <div class="act"><div class="emr"><span>Emphasize</span>${button('tool','Tool','Stop here and explain this tool')}${button('mode','Mode','Stop here and say which mode to use')}</div>
     ${T[cur].clips.map(c=>`<div class="clip" data-clip="${c.kind}"><button type="button" class="cp" title="Play this explanation" aria-label="Play this explanation"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M7 4v16l13-8z" fill="currentColor"/></svg></button>
       <div><p contenteditable="${ed}">${esc(c.say)}</p><small>${esc(whyMarked(cur,c.kind))}</small></div><span class="sec" title="As long as it takes to say this. Change it to stay longer or shorter."><button type="button" data-d="-1" aria-label="Shorter">−</button>${c.sec} s<button type="button" data-d="1" aria-label="Longer">+</button></span></div>`).join('')}</div></div>`}
 function partRow(run){const {steps}=run,part=Emphasis.runTitle(M.operations,run),tools=[...new Map(steps.map(i=>Emphasis.tool(M.operations[i])).filter(t=>t.name!=='Apply').map(t=>[iconName(t),t])).values()];
@@ -90,7 +85,7 @@ function renderEdit(){const box=$('notes'),scroll=box.scrollTop,secs=sections(),
 function wireEdit(box){loadNoteThumbs(box);
   box.querySelectorAll('[data-open]').forEach(b=>b.onclick=e=>{if(e.target.isContentEditable)return;const g=+b.dataset.open;endIntro();playStep(sections()[g].start);startIntro(g)});
   box.querySelectorAll('[data-seek]').forEach(b=>b.onclick=e=>{if(e.target.closest('.more'))return;endIntro();playStep(+b.dataset.seek)});
-  box.querySelectorAll('[data-emph]').forEach(b=>b.onclick=()=>{const k=b.dataset.emph,on=!emphasisOf(cur)[k];setEmphasis(cur,k,on&&k==='view'?cameraNow():on);camStep=-1;retime(cur,on?k:null);if(on)playClip(cur,k);box.querySelector(`[data-emph="${k}"]`)?.focus()});
+  box.querySelectorAll('[data-emph]').forEach(b=>b.onclick=()=>{const k=b.dataset.emph,on=!emphasisOf(cur)[k];setEmphasis(cur,k,on);retime(cur,on?k:null);if(on)playClip(cur,k);box.querySelector(`[data-emph="${k}"]`)?.focus()});
   box.querySelectorAll('.card [data-f]').forEach(el=>{el.onfocus=()=>{playing=false;setPlay()};el.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();el.blur()}};
     el.onblur=()=>{const {id,f}=el.dataset,v=el.textContent.trim(),x=st().steps[id]||{},i=M.operations.findIndex(o=>o.id===id),shown=f==='do'?sayOf(i):f==='title'?titleOf(i):f==='why'?plain(text(M.operations[i]).why):text(M.operations[i])[f];
       if(v===shown)return;if(v)st().steps[id]={...x,[f]:v};else{delete x[f];if(!Object.keys(x).length)delete st().steps[id]}persist();cueShown='';if(!v)renderEdit()}});
@@ -145,7 +140,7 @@ function showCue(){const box=$('cue'),pill=$('modePill'),sub=$('say'),c=intro?nu
   const o=M.operations[cur],t=Emphasis.tool(o),q=(time-c.start)/(c.end-c.start),switched=c.kind!=='mode'||q>.3,mode=Emphasis.mode(o),other=mode==='Edit Mode'?'Object Mode':'Edit Mode',key=cur+c.kind+switched+c.say;
   if(key===cueShown)return;cueShown=key;$('stage').classList.add('clipon');sub.hidden=false;sub.textContent=c.say;
   pill.hidden=c.kind!=='mode';pill.textContent=(switched?mode:other)+' ▾';pill.classList.toggle('edit',(switched?mode:other)==='Edit Mode');
-  box.hidden=c.kind==='view';box.dataset.at=c.kind==='mode'?'pill':'part';
+  box.hidden=false;box.dataset.at=c.kind==='mode'?'pill':'part';
   box.innerHTML='<svg width="36" height="42" viewBox="0 0 40 46"><path d="M3 2v34l9-8 7 15 7-3-7-15h13z" fill="#7047cc" stroke="#fff" stroke-width="2.5"/></svg><div class="bb">'+
     (c.kind==='mode'?`${mode}<small>press <kbd>Tab</kbd></small>`:`<span class="big">${toolIcon(iconName(t),40,t.key||t.name)}</span>${esc(t.name)}<small>${t.key?'press '+keyCaps(t.key):t.modifier?'Modifiers tab':''}</small>`)+'</div>';
   const b=box.lastElementChild;box._w=b.offsetWidth+30;box._h=b.offsetHeight+34;box._part=stepBox(cur)||bounds(M)}
