@@ -1,0 +1,313 @@
+# Related Work
+
+Draft chapter, 2026-12-28. Numbers in brackets point to the references at the end. Notes for us, not for the paper, are in the last section.
+
+exCAMple turns a finished 3D model into a lesson that a novice carries out inside Blender. We build on seven lines of work: why complex software is hard to learn, what kind of knowledge people gain from following steps, how instructions should look, how tutorials work inside an application, how a 3D interface can guide the hand and the eye, how tutorials can be generated, and how people share and reuse each other's work. We end with where exCAMple fits and what this work does not show.
+
+## 1. Learning complex software
+
+Learnability has many definitions and measures [[1]](#r1). For 3D software the difficulty is well documented. First-time users of Fusion 360 differed in how they looked for help, and many had trouble recognizing which help was relevant [[2]](#r2). Casual makers at 3D printing centers depended on the staff at almost every stage [[3]](#r3). More generally, people avoid manuals because they are hard to search and explain too little, and just as often ask a colleague or try things on their own [[5]](#r5). They mostly explore when they have a task, and they still often need support [[4]](#r4). Exploration also has a cost: older adults in one study took longer and repeated the same failed selections [[7]](#r7).
+
+Knowing the commands is not enough either. Even experienced users often miss efficient strategies, because neither the task nor the tool suggests them [[6]](#r6), and CAD teaching has made a similar case for teaching expertise and not only commands [[10]](#r10).
+
+Help comes in several forms. Web tutorials serve people with an immediate goal, people who want to grow their skills, and novices who want to watch how an expert works [[8]](#r8). Other tools make trial and error safer [[9]](#r9). Assistants based on large language models can give step-by-step answers, but many users followed the answers word for word even when they were wrong [[11]](#r11).
+
+**What we take from this.** Our lessons are built around one real model, run inside Blender, and show a way of working and not only a list of commands. AI helps to prepare a lesson, but a program checks the proposed steps before a learner sees them.
+
+## 2. Procedural and conceptual knowledge
+
+Learning a skill is often described as moving from knowing facts about it to being able to do it through practice [[12]](#r12). Knowing how and knowing why support each other: in mathematics, each one helps the other grow [[13]](#r13), [[14]](#r14). For devices, the role of a mental model of how the device works has been studied directly [[15]](#r15). Novices also tend to sort problems by how they look on the surface, while experts sort them by principle [[18]](#r18). Different kinds of knowledge need different kinds of instruction [[17]](#r17).
+
+This creates a real tension for step-by-step tutorials. A review of procedural instructions found a trade-off: specific steps help people perform well at first, while more general instructions, which ask for some problem solving, help learning and transfer [[16]](#r16). In the same way, good performance during practice is not a reliable sign of long-term learning [[19]](#r19).
+
+**What we take from this.** exCAMple mainly teaches procedure. It adds a small amount of conceptual support: a sentence that gives the reason for a step, short explanations of tools, and chapters named after their goal. We do not claim that this produces conceptual understanding. Very detailed steps may even work against transfer, so learning has to be measured separately, on a new task without the tutorial.
+
+## 3. From demonstration to independent work
+
+Solving problems without guidance can use up the mental capacity that learning needs [[23]](#r23). Studying worked examples can take less time and lead to faster solutions on similar problems [[24]](#r24), and there are established principles for designing such examples [[25]](#r25). Labels that group steps by their purpose help learners form subgoals and solve new problems [[20]](#r20). They also helped novices who were learning to build mobile apps [[21]](#r21). Learners themselves can write such labels for how-to videos, at a quality close to the author's [[22]](#r22).
+
+Support should also change over time. The idea of scaffolding comes from studies of tutoring [[28]](#r28). Cognitive apprenticeship places skills in real tasks and moves from modeling and coaching to independent work [[29]](#r29). Steps can be handed over to the learner one at a time [[26]](#r26), and support that helps novices may become a burden for people who know more [[27]](#r27). Practice is not a guarantee, however. A study of videos for software training did not find a clear benefit from adding practice [[30]](#r30).
+
+**What we take from this.** In each step of exCAMple the teacher demonstrates first and the learner then does the same step. Steps are grouped into chapters by purpose. We only cover the first part of this theory: the amount of support does not yet decrease as the learner improves.
+
+## 4. Presenting instructions
+
+Several findings speak for combining pictures, short demonstrations and words. In online help, instructions with pictures, still or moving, led to more completed tasks in less time and with fewer errors than text alone [[32]](#r32). A formative study for MixT favored a mix of text, images and short videos over static or video tutorials [[31]](#r31). Watching alone may be weaker: in one early study, people who learned from animated demonstrations were slower later on [[33]](#r33). Animation in general is not always better than still pictures [[40]](#r40). Guidelines for recorded demonstrations ask for short, task-focused clips with a visual and a spoken cue for each step [[34]](#r34).
+
+Research on multimedia learning gives more detailed advice. It lists ways to reduce cognitive load [[35]](#r35) and supports cutting material into segments [[36]](#r36), pointing at what matters [[37]](#r37), and placing words next to what they describe [[38]](#r38). Combining spoken and written words is more delicate. It helped learners with little prior knowledge, but mainly when there were no pictures, and a few key terms worked better than the full text [[39]](#r39).
+
+Structure matters for longer material. Shorter videos hold attention better [[41]](#r41). ToolScape put steps and pictures of intermediate results on the video timeline, and learners performed better and felt more confident [[43]](#r43). Other systems divide a video into two levels of steps [[44]](#r44) or into chapters with summaries [[45]](#r45), let people use the video as if it were the software [[47]](#r47), or warn learners when they miss a step [[46]](#r46). How-to videos also hold much more than instructions, such as reasons, tips and descriptions [[42]](#r42).
+
+**What we take from this.** Each step has one card with a picture and a short text, a spoken sentence, and a pointer to the place it is about. The timeline shows the chapters and how long each one is.
+
+## 5. Interactive tutorials inside the application
+
+Early work already limited what a novice could do. Blocking common error states in a word processor led to faster and better learning [[48]](#r48). Stencils let users click only the right control: they finished 26% faster with fewer errors, but learned about as much as with a paper tutorial [[49]](#r49). ToolClips placed short videos inside the application and users completed seven times as many unfamiliar tasks as with standard online help [[50]](#r50). Pause-and-Play waits until the user has caught up with the video [[51]](#r51). DocWizards walks users through a procedure recorded from an expert [[56]](#r56), and Ambient Help keeps relevant help visible without lowering productivity [[57]](#r57). Darkening everything except one region is an effective way to direct attention, especially on large displays [[58]](#r58).
+
+Feedback is the other main ingredient. In a programming tutor, immediate feedback gave the most efficient learning, although test results were similar across the tutored groups [[59]](#r59). GamiCAD recognizes success and failure in AutoCAD in real time, and its game version led to faster work and more completed tasks than a plain one [[53]](#r53). Other games teach through competition [[54]](#r54) or puzzles [[55]](#r55).
+
+Two systems are especially close to ours. Sketch-Sketch Revolution generates a tutorial from an artist's recorded history and helps the user redraw the result [[52]](#r52). It works on 2D drawing. TaskLens uses AI to build simplified Blender interfaces for a task, and 32 beginners had a lower task load, performed better and learned more domain concepts while working [[60]](#r60). AQuA answers questions about Fusion 360 tutorial videos [[61]](#r61).
+
+**What we take from this.** exCAMple waits for the learner, checks the result of each step, and holds back the learner's input only while the teacher demonstrates. TaskLens changes the interface for a task. We leave Blender's interface as it is and teach the construction of a whole model.
+
+## 6. Guiding the hand and the eye in 3D
+
+**Acting.** Direct manipulation lets people act on visible objects and see the result [[71]](#r71). Snap-dragging showed that snapping makes precise drawing possible without grids or constraints [[62]](#r62), and Snap-and-Go made alignment much faster [[63]](#r63). Help with drawing does not have to take the work away from the user: with PortraitSketch, novices made better drawings and still felt involved [[64]](#r64).
+
+**Seeing.** Moving the view is a known problem for beginners in 3D [[65]](#r65), and an indicator such as ViewCube shows from which side one is looking [[66]](#r66). There are many methods for automatic cameras [[67]](#r67) and for objects that hide each other [[68]](#r68). Animating a change of view helps people remember where things are [[69]](#r69).
+
+**Knowing what to do next.** Feedback about the current mode reduces mode errors, and feedback one can feel works better than feedback one only sees [[70]](#r70). Guides shown at the place of action, while the user moves, helped people learn gestures better than video [[72]](#r72) or help menus [[73]](#r73). YouMove teaches body movements by slowly taking the guidance away, and doubled learning and short-term retention compared with video [[74]](#r74).
+
+**What we take from this.** During a drawing step, exCAMple marks the points to click and turns on snapping. The view moves smoothly to a side from which the place can be seen, parts in the way become transparent, and mode changes are pointed out. Most of these papers studied other tasks, so they make our choices reasonable but do not test them.
+
+## 7. Generating and editing tutorials
+
+**From recordings.** Grabler et al. generated photo editing tutorials from a demonstration. Users were 20–44% faster and made 60–95% fewer errors than with hand-designed tutorials or screen recordings [[75]](#r75). Chronicle keeps the whole history of a document so that others can see how each part was made [[77]](#r77). MeshFlow groups the construction of a 3D mesh into levels, and was found more helpful than video or documents for understanding it [[78]](#r78). It is the closest work to ours on 3D histories, but its history is for viewing, not for doing.
+
+**From the final result.** TutorialPlan starts from a finished 2D CAD drawing and plans the steps to reproduce it as text and images [[76]](#r76). Assembly instructions have been planned from the geometry of the parts, deciding the order and the pictures together [[79]](#r79). Instructions based on how people think about assembly cut assembly time by 35% and errors by 50% [[80]](#r80). Cutaway [[81]](#r81) and exploded views [[82]](#r82) can be generated to reveal hidden parts.
+
+**With a person in control.** Work on mixed-initiative interfaces combines automation with direct control by the user [[83]](#r83), and design guidelines for AI also plan for the cases where the system is wrong [[84]](#r84). In a comparison of two copilots, the one that guided the user scored higher on control, usefulness and learnability than the one that did everything, although full automation saved time on simple tasks [[85]](#r85).
+
+**What we take from this.** exCAMple starts from the recorded construction of a model. AI groups the parts, chooses among possible ways to make each one and words the steps. The author can then change the lesson. The result is something to do, not only something to read or watch.
+
+## 8. Community and reuse
+
+People share both tutorials and designs. In a large survey, makers valued open sharing, learning and creativity over profit and status [[93]](#r93). People who learn crafts online often have to try a technique before they can judge what they found [[92]](#r92). But writing good tutorials is hard. A close study of ten DIY projects found that accurate information, clear tools and skills, and the order of steps all need more care [[94]](#r94). Many Photoshop tutorials did not help users avoid common errors [[88]](#r88). On Instructables, authors and readers use project documentation in different ways [[95]](#r95).
+
+A community can improve help after it is published. Learners did better when they could choose among several demonstrations of the same step [[86]](#r86). Comments can be tied to the part of a tutorial they are about [[87]](#r87), users can collect and share their own notes on top of an application [[89]](#r89), and earlier questions can be found by pointing at the interface [[91]](#r91). DiscoverySpace offers novices actions taken from the Photoshop community [[90]](#r90).
+
+Shared 3D models are widely reused, but not easily. Work on Thingiverse has described how designs are remixed [[96]](#r96) and what stops people from using, changing and printing them, and it calls for more explanation from designers [[99]](#r99). Models are easier to change when they carry the designer's intent [[100]](#r100). Remixing can also be a way to learn: in Scratch, people who remixed more used a wider range of commands [[97]](#r97). There is a trade-off, however, since works that invite many remixes tend to lead to less original ones [[98]](#r98).
+
+**What we take from this.** A shared model shows the result but rarely how it was made. exCAMple can turn a recorded model into a lesson, and the lesson file can be passed on. This is a first step towards community reuse, not a full answer. We do not have a place to publish lessons, and learners cannot comment on them or add their own demonstrations. We leave this to future work.
+
+## 9. Where exCAMple fits
+
+Existing systems either generate tutorials that people read or watch, or guide people through mostly short tasks inside an application. exCAMple connects the two: it turns an existing 3D model into a lesson that novices carry out in Blender itself, one checked step at a time, and that its author can still edit.
+
+| | Starts from | What the learner gets | What we do differently |
+| --- | --- | --- | --- |
+| Grabler et al. [[75]](#r75), MixT [[31]](#r31) | Recorded demonstration | Tutorial to read or watch | The learner does each step and it is checked |
+| TutorialPlan [[76]](#r76) | Finished 2D drawing | Text and images | 3D, from the recorded construction, done in the software |
+| MeshFlow [[78]](#r78) | 3D mesh history | Levels of the history to look at | The history becomes a lesson to carry out |
+| Sketch-Sketch Revolution [[52]](#r52) | Artist's 2D history | Guided drawing | 3D models with many parts |
+| Stencils [[49]](#r49), Pause-and-Play [[51]](#r51), GamiCAD [[53]](#r53) | Tutorials or videos made beforehand | Guidance or pacing for a task | The lesson is generated from a model, then edited |
+| TaskLens [[60]](#r60) | Task description | Simplified Blender interface | A whole model, step by step, in the normal interface |
+
+## 10. What this work does not show
+
+Four limits follow from the literature.
+
+1. **Procedure more than concepts.** exCAMple teaches how a model is built. Its explanations are short, and we have not shown that learners gain conceptual understanding.
+2. **Detailed steps may help now and not later.** Specific instructions improve first performance but not always learning [[16]](#r16), [[19]](#r19), and Stencils users were faster without learning more [[49]](#r49). A study must therefore include a task without the tutorial, preferably also some days later.
+3. **Community reuse is only partly supported.** Lessons can be made from existing models and passed on as files, but there is no shared library and no comments.
+4. **Earlier findings do not validate our system.** They come from other software, other tasks and other learners. They make our design choices reasonable. Three of these choices have little direct support and need evidence of their own: holding back all input during the demonstration, accepting a shape that is about right, and snapping the mouse to the marked points, which learners could come to rely on.
+
+## References
+
+<a id="r1"></a>[1] Grossman et al., CHI (2009). [A survey of software learnability: metrics, methodologies and guidelines](https://doi.org/10.1145/1518701.1518803).
+
+<a id="r2"></a>[2] Kiani et al., CHI (2019). [Beyond "One-Size-Fits-All": Understanding the Diversity in How Software Newcomers Discover and Make Use of Help Resources](https://doi.org/10.1145/3290605.3300570).
+
+<a id="r3"></a>[3] Hudson et al., CHI (2016). [Understanding Newcomers to 3D Printing: Motivations, Workflows, and Barriers of Casual Makers](https://doi.org/10.1145/2858036.2858266).
+
+<a id="r4"></a>[4] Rieman, ACM Transactions on Computer-Human Interaction (1996). [A field study of exploratory learning strategies](https://doi.org/10.1145/234526.234527).
+
+<a id="r5"></a>[5] Novick & Ward, SIGDOC (2006). [Why don't people read the manual?](https://doi.org/10.1145/1166324.1166329).
+
+<a id="r6"></a>[6] Bhavnani & John, Human–Computer Interaction (2000). [The Strategic Use of Complex Computer Systems](https://doi.org/10.1207/s15327051hci1523_3).
+
+<a id="r7"></a>[7] Mahmud et al., CHI (2020). [Learning Through Exploration: How Children, Adults, and Older Adults Interact with a New Feature-Rich Application](https://doi.org/10.1145/3313831.3376414).
+
+<a id="r8"></a>[8] Lafreniere et al., ICWSM (2013). [Understanding the Roles and Uses of Web Tutorials](https://doi.org/10.1609/icwsm.v7i1.14413).
+
+<a id="r9"></a>[9] Masson et al., CHI (2022). [Supercharging Trial-and-Error for Learning Complex Software Applications](https://doi.org/10.1145/3491102.3501895).
+
+<a id="r10"></a>[10] Chester, International Journal of Technology and Design Education (2007). [Teaching for CAD expertise](https://doi.org/10.1007/s10798-006-9015-z).
+
+<a id="r11"></a>[11] Khurana et al., IUI (2024). [Why and When LLM-Based Assistants Can Go Wrong: Investigating the Effectiveness of Prompt-Based Interactions for Software Help-Seeking](https://doi.org/10.1145/3640543.3645200).
+
+<a id="r12"></a>[12] Anderson, Psychological Review (1982). [Acquisition of cognitive skill](https://doi.org/10.1037/0033-295x.89.4.369).
+
+<a id="r13"></a>[13] Rittle-Johnson et al., Journal of Educational Psychology (2001). [Developing conceptual understanding and procedural skill in mathematics: An iterative process](https://doi.org/10.1037/0022-0663.93.2.346).
+
+<a id="r14"></a>[14] Rittle-Johnson et al., Educational Psychology Review (2015). [Not a One-Way Street: Bidirectional Relations Between Procedural and Conceptual Knowledge of Mathematics](https://doi.org/10.1007/s10648-015-9302-x).
+
+<a id="r15"></a>[15] Kieras & Bovair, Cognitive Science (1984). [The role of a mental model in learning to operate a device](https://doi.org/10.1016/s0364-0213(84)80003-8).
+
+<a id="r16"></a>[16] Eiriksdottir & Catrambone, Human Factors: The Journal of the Human Factors and Ergonomics Society (2011). [Procedural Instructions, Principles, and Examples: How to Structure Instructions for Procedural Tasks to Enhance Performance, Learning, and Transfer](https://doi.org/10.1177/0018720811419154).
+
+<a id="r17"></a>[17] Koedinger et al., Cognitive Science (2012). [The Knowledge‐Learning‐Instruction Framework: Bridging the Science‐Practice Chasm to Enhance Robust Student Learning](https://doi.org/10.1111/j.1551-6709.2012.01245.x).
+
+<a id="r18"></a>[18] Chi et al., Cognitive Science (1981). [Categorization and Representation of Physics Problems by Experts and Novices](https://doi.org/10.1207/s15516709cog0502_2).
+
+<a id="r19"></a>[19] Soderstrom & Bjork, Perspectives on Psychological Science (2015). [Learning Versus Performance: An Integrative Review](https://doi.org/10.1177/1745691615569000).
+
+<a id="r20"></a>[20] Catrambone, Journal of Experimental Psychology: General (1998). [The subgoal learning model: Creating better examples so that students can solve novel problems](https://doi.org/10.1037/0096-3445.127.4.355).
+
+<a id="r21"></a>[21] Margulieux et al., ICER (2012). [Subgoal-labeled instructional material improves performance and transfer in learning to develop mobile applications](https://doi.org/10.1145/2361276.2361291).
+
+<a id="r22"></a>[22] Weir et al., CHI Extended Abstracts (2014). [Learnersourcing subgoal labels for how-to videos](https://doi.org/10.1145/2559206.2579416).
+
+<a id="r23"></a>[23] Sweller, Cognitive Science (1988). [Cognitive Load During Problem Solving: Effects on Learning](https://doi.org/10.1207/s15516709cog1202_4).
+
+<a id="r24"></a>[24] Sweller & Cooper, Cognition and Instruction (1985). [The Use of Worked Examples as a Substitute for Problem Solving in Learning Algebra](https://doi.org/10.1207/s1532690xci0201_3).
+
+<a id="r25"></a>[25] Atkinson et al., Review of Educational Research (2000). [Learning from Examples: Instructional Principles from the Worked Examples Research](https://doi.org/10.2307/1170661).
+
+<a id="r26"></a>[26] Renkl & Atkinson, Educational Psychologist (2003). [Structuring the Transition From Example Study to Problem Solving in Cognitive Skill Acquisition: A Cognitive Load Perspective](https://doi.org/10.1207/s15326985ep3801_3).
+
+<a id="r27"></a>[27] Kalyuga et al., Educational Psychologist (2003). [The Expertise Reversal Effect](https://doi.org/10.1207/s15326985ep3801_4).
+
+<a id="r28"></a>[28] Wood et al., Journal of Child Psychology and Psychiatry (1976). [The Role of Tutoring in Problem Solving](https://doi.org/10.1111/j.1469-7610.1976.tb00381.x).
+
+<a id="r29"></a>[29] Collins et al., Thinking: The Journal of Philosophy for Children (1988). [Cognitive Apprenticeship: Teaching the Craft of Reading, Writing and Mathematics](https://doi.org/10.5840/thinking19888129).
+
+<a id="r30"></a>[30] van der Meij et al., Computers in Human Behavior (2018). [Effects of practice with videos for software training](https://doi.org/10.1016/j.chb.2017.11.029).
+
+<a id="r31"></a>[31] Chi et al., UIST (2012). [MixT: automatic generation of step-by-step mixed media tutorials](https://doi.org/10.1145/2380116.2380130).
+
+<a id="r32"></a>[32] Harrison, CHI (1995). [A comparison of still, animated, or nonillustrated on-line help with written or spoken instructions in a graphical user interface](https://doi.org/10.1145/223904.223915).
+
+<a id="r33"></a>[33] Palmiter et al., International Journal of Man-Machine Studies (1991). [Animated demonstrations vs written instructions for learning procedural tasks: a preliminary investigation](https://doi.org/10.1016/0020-7373(91)90019-4).
+
+<a id="r34"></a>[34] Plaisant & Shneiderman, VL/HCC (2005). [Show Me! Guidelines for Producing Recorded Demonstrations](https://doi.org/10.1109/vlhcc.2005.57).
+
+<a id="r35"></a>[35] Mayer & Moreno, Educational Psychologist (2003). [Nine Ways to Reduce Cognitive Load in Multimedia Learning](https://doi.org/10.1207/s15326985ep3801_6).
+
+<a id="r36"></a>[36] Rey et al., Educational Psychology Review (2019). [A Meta-analysis of the Segmenting Effect](https://doi.org/10.1007/s10648-018-9456-4).
+
+<a id="r37"></a>[37] Schneider et al., Educational Research Review (2018). [A meta-analysis of how signaling affects learning with media](https://doi.org/10.1016/j.edurev.2017.11.001).
+
+<a id="r38"></a>[38] Schroeder & Cenkci, Educational Psychology Review (2018). [Spatial Contiguity and Spatial Split-Attention Effects in Multimedia Learning Environments: a Meta-Analysis](https://doi.org/10.1007/s10648-018-9435-9).
+
+<a id="r39"></a>[39] Adesope & Nesbit, Journal of Educational Psychology (2012). [Verbal redundancy in multimedia learning environments: A meta-analysis](https://doi.org/10.1037/a0026147).
+
+<a id="r40"></a>[40] Tversky et al., International Journal of Human-Computer Studies (2002). [Animation: can it facilitate?](https://doi.org/10.1006/ijhc.2002.1017).
+
+<a id="r41"></a>[41] Guo et al., L@S (2014). [How video production affects student engagement: an empirical study of MOOC videos](https://doi.org/10.1145/2556325.2566239).
+
+<a id="r42"></a>[42] Yang et al., CHI (2023). [Beyond Instructions: A Taxonomy of Information Types in How-to Videos](https://kixlab.github.io/website-files/2023/chi2023-videomap-paper.pdf).
+
+<a id="r43"></a>[43] Kim et al., CHI (2014). [Crowdsourcing step-by-step information extraction to enhance existing how-to videos](https://doi.org/10.1145/2556288.2556986).
+
+<a id="r44"></a>[44] Truong et al., CHI (2021). [Automatic Generation of Two-Level Hierarchical Tutorials from Instructional Makeup Videos](https://doi.org/10.1145/3411764.3445721).
+
+<a id="r45"></a>[45] Pavel et al., UIST (2014). [Video digests: a browsable, skimmable format for informational lecture videos](https://doi.org/10.1145/2642918.2647400).
+
+<a id="r46"></a>[46] Yang et al., IUI (2022). [SoftVideo: Improving the Learning Experience of Software Tutorial Videos with Collective Interaction Data](https://doi.org/10.1145/3490099.3511106).
+
+<a id="r47"></a>[47] Nguyen & Liu, CHI (2015). [Making Software Tutorial Video Responsive](https://doi.org/10.1145/2702123.2702209).
+
+<a id="r48"></a>[48] Carroll & Carrithers, Communications of the ACM (1984). [Training wheels in a user interface](https://doi.org/10.1145/358198.358218).
+
+<a id="r49"></a>[49] Kelleher & Pausch, CHI (2005). [Stencils-based tutorials: design and evaluation](https://doi.org/10.1145/1054972.1055047).
+
+<a id="r50"></a>[50] Grossman & Fitzmaurice, CHI (2010). [ToolClips: an investigation of contextual video assistance for functionality understanding](https://doi.org/10.1145/1753326.1753552).
+
+<a id="r51"></a>[51] Pongnumkul et al., UIST (2011). [Pause-and-play: automatically linking screencast video tutorials with applications](https://doi.org/10.1145/2047196.2047213).
+
+<a id="r52"></a>[52] Fernquist et al., UIST (2011). [Sketch-sketch revolution: an engaging tutorial system for guided sketching and application learning](https://doi.org/10.1145/2047196.2047245).
+
+<a id="r53"></a>[53] Li et al., UIST (2012). [GamiCAD: a gamified tutorial system for first time autocad users](https://doi.org/10.1145/2380116.2380131).
+
+<a id="r54"></a>[54] Li et al., CHI (2014). [CADament: a gamified multiplayer software tutorial system](https://doi.org/10.1145/2556288.2556954).
+
+<a id="r55"></a>[55] Dong et al., CHI (2012). [Discovery-based games for learning software](https://doi.org/10.1145/2207676.2208358).
+
+<a id="r56"></a>[56] Bergman et al., UIST (2005). [DocWizards: a system for authoring follow-me documentation wizards](https://doi.org/10.1145/1095034.1095067).
+
+<a id="r57"></a>[57] Matejka et al., CHI (2011). [Ambient help](https://doi.org/10.1145/1978942.1979349).
+
+<a id="r58"></a>[58] Khan et al., CHI (2005). [Spotlight: directing users' attention on large displays](https://doi.org/10.1145/1054972.1055082).
+
+<a id="r59"></a>[59] Corbett & Anderson, CHI (2001). [Locus of feedback control in computer-based tutoring: impact on learning rate, achievement and attitudes](https://doi.org/10.1145/365024.365111).
+
+<a id="r60"></a>[60] Liu & Sra, DIS (2026). [TaskLens: Generating Task-Conditioned Scaffolded Interfaces for Learning Professional Creative Software](https://doi.org/10.1145/3800645.3813081).
+
+<a id="r61"></a>[61] Yang et al., CHI (2024). [AQuA: Automated Question-Answering in Software Tutorial Videos with Visual Anchors](https://doi.org/10.1145/3613904.3642752).
+
+<a id="r62"></a>[62] Bier & Stone, SIGGRAPH (1986). [Snap-dragging](https://doi.org/10.1145/15886.15912).
+
+<a id="r63"></a>[63] Baudisch et al., CHI (2005). [Snap-and-go: helping users align objects without the modality of traditional snapping](https://doi.org/10.1145/1054972.1055014).
+
+<a id="r64"></a>[64] Xie et al., UIST (2014). [PortraitSketch: face sketching assistance for novices](https://doi.org/10.1145/2642918.2647399).
+
+<a id="r65"></a>[65] Fitzmaurice et al., I3D (2008). [Safe 3D navigation](https://doi.org/10.1145/1342250.1342252).
+
+<a id="r66"></a>[66] Khan et al., I3D (2008). [ViewCube: a 3D orientation indicator and controller](https://doi.org/10.1145/1342250.1342253).
+
+<a id="r67"></a>[67] Christie et al., Computer Graphics Forum (2008). [Camera Control in Computer Graphics](https://doi.org/10.1111/j.1467-8659.2008.01181.x).
+
+<a id="r68"></a>[68] Elmqvist & Tsigas, IEEE Transactions on Visualization and Computer Graphics (2008). [A Taxonomy of 3D Occlusion Management for Visualization](https://doi.org/10.1109/tvcg.2008.59).
+
+<a id="r69"></a>[69] Bederson & Boltman, InfoVis (1999). [Does animation help users build mental maps of spatial information?](https://doi.org/10.1109/infvis.1999.801854).
+
+<a id="r70"></a>[70] Sellen et al., Human-Computer Interaction (1992). [The Prevention of Mode Errors Through Sensory Feedback](https://doi.org/10.1207/s15327051hci0702_1).
+
+<a id="r71"></a>[71] Shneiderman, Computer (1983). [Direct Manipulation: A Step Beyond Programming Languages](https://doi.org/10.1109/mc.1983.1654471).
+
+<a id="r72"></a>[72] Freeman et al., ITS (2009). [ShadowGuides: visualizations for in-situ learning of multi-touch and whole-hand gestures](https://doi.org/10.1145/1731903.1731935).
+
+<a id="r73"></a>[73] Bau & Mackay, UIST (2008). [OctoPocus: a dynamic guide for learning gesture-based command sets](https://doi.org/10.1145/1449715.1449724).
+
+<a id="r74"></a>[74] Anderson et al., UIST (2013). [YouMove: enhancing movement training with an augmented reality mirror](https://doi.org/10.1145/2501988.2502045).
+
+<a id="r75"></a>[75] Grabler et al., SIGGRAPH (2009). [Generating photo manipulation tutorials by demonstration](https://doi.org/10.1145/1576246.1531372).
+
+<a id="r76"></a>[76] Li et al., IJCAI (2013). [TutorialPlan: Automated Tutorial Generation from CAD Drawings](https://ijcai.org/proceedings/2013/298).
+
+<a id="r77"></a>[77] Grossman et al., UIST (2010). [Chronicle: capture, exploration, and playback of document workflow histories](https://doi.org/10.1145/1866029.1866054).
+
+<a id="r78"></a>[78] Denning et al., SIGGRAPH (2011). [MeshFlow: interactive visualization of mesh construction sequences](https://doi.org/10.1145/1964921.1964961).
+
+<a id="r79"></a>[79] Agrawala et al., SIGGRAPH (2003). [Designing effective step-by-step assembly instructions](https://doi.org/10.1145/1201775.882352).
+
+<a id="r80"></a>[80] Heiser et al., AVI (2004). [Identification and validation of cognitive design principles for automated generation of assembly instructions](https://doi.org/10.1145/989863.989917).
+
+<a id="r81"></a>[81] Li et al., SIGGRAPH (2007). [Interactive cutaway illustrations of complex 3D models](https://doi.org/10.1145/1275808.1276416).
+
+<a id="r82"></a>[82] Li et al., SIGGRAPH (2008). [Automated generation of interactive 3D exploded view diagrams](https://doi.org/10.1145/1399504.1360700).
+
+<a id="r83"></a>[83] Horvitz, CHI (1999). [Principles of mixed-initiative user interfaces](https://doi.org/10.1145/302979.303030).
+
+<a id="r84"></a>[84] Amershi et al., CHI (2019). [Guidelines for Human-AI Interaction](https://doi.org/10.1145/3290605.3300233).
+
+<a id="r85"></a>[85] Khurana et al., CHI (2025). [Do It For Me vs. Do It With Me: Investigating User Perceptions of Different Paradigms of Automation in Copilots for Feature-Rich Software](https://doi.org/10.1145/3706598.3713431).
+
+<a id="r86"></a>[86] Lafreniere et al., CHI (2013). [Community enhanced tutorials: improving tutorials with multiple demonstrations](https://doi.org/10.1145/2470654.2466235).
+
+<a id="r87"></a>[87] Bunt et al., CHI (2014). [TaggedComments: promoting and integrating user comments in online application tutorials](https://doi.org/10.1145/2556288.2557118).
+
+<a id="r88"></a>[88] Lount & Bunt, SIGDOC (2014). [Characterizing Web-Based Tutorials: Exploring Quality, Community, and Showcasing Strategies](https://doi.org/10.1145/2666216.2666221).
+
+<a id="r89"></a>[89] Vermette et al., PACM HCI (CSCW) (2017). [Social CheatSheet: An Interactive Community-Curated Information Overlay for Web Applications](https://doi.org/10.1145/3134737).
+
+<a id="r90"></a>[90] Fraser et al., DIS (2016). [DiscoverySpace: Suggesting Actions in Complex Software](https://doi.org/10.1145/2901790.2901849).
+
+<a id="r91"></a>[91] Chilana et al., CHI (2012). [LemonAid: selection-based crowdsourced contextual help for web applications](https://doi.org/10.1145/2207676.2208620).
+
+<a id="r92"></a>[92] Torrey et al., CHI (2009). [Learning how: the search for craft knowledge on the internet](https://doi.org/10.1145/1518701.1518908).
+
+<a id="r93"></a>[93] Kuznetsov & Paulos, NordiCHI (2010). [Rise of the expert amateur: DIY projects, communities, and cultures](https://doi.org/10.1145/1868914.1868950).
+
+<a id="r94"></a>[94] Wakkary et al., CHI (2015). [Tutorial Authorship and Hybrid Designers: The Joy (and Frustration) of DIY Tutorials](https://doi.org/10.1145/2702123.2702550).
+
+<a id="r95"></a>[95] Tseng & Resnick, DIS (2014). [Product versus process: representing and appropriating DIY projects online](https://doi.org/10.1145/2598510.2598540).
+
+<a id="r96"></a>[96] Oehlberg et al., CHI (2015). [Patterns of Physical Design Remixing in Online Maker Communities](https://doi.org/10.1145/2702123.2702175).
+
+<a id="r97"></a>[97] Dasgupta et al., CSCW (2016). [Remixing as a Pathway to Computational Thinking](https://doi.org/10.1145/2818048.2819984).
+
+<a id="r98"></a>[98] Hill & Monroy-Hernández, American Behavioral Scientist (2012). [The Remixing Dilemma: The Trade-Off Between Generativity and Originality](https://doi.org/10.1177/0002764212469359).
+
+<a id="r99"></a>[99] Alcock et al., GROUP (2016). [Barriers to Using, Customizing, and Printing 3D Designs on Thingiverse](https://doi.org/10.1145/2957276.2957301).
+
+<a id="r100"></a>[100] Hofmann et al., CHI (2018). [Greater than the Sum of its PARTs: Expressing and Reusing Design Intent in 3D Models](https://doi.org/10.1145/3173574.3173875).
+
+## Notes for us (take out before submission)
+
+- **Read before citing.** Titles, authors, years and links were checked on 2026-12-28. Most papers were read as abstracts only. For [10], [12], [14], [15], [25], [27], [40], [71] not even the abstract was found, so the sentences about them are kept general.
+- **Read these ten first:** TaskLens [60], MeshFlow [78], Grabler et al. [75], Sketch-Sketch Revolution [52], Stencils [49], Pause-and-Play [51], TutorialPlan [76], Eiriksdottir & Catrambone [16], Learning Versus Performance [19], Product versus Process [95].
+- **100 references is a lot for one chapter.** Most venues will want it shorter. Sections 5, 7 and 9 are the ones to keep.
+- **Before claiming to be first,** search once more for 2020–2026 work on tutorials made by language models and on 3D/CAD tutorials.
+- The Chinese list with one reason per paper: [RELATED_WORK_100.md](RELATED_WORK_100.md). Feature by feature: [LITERATURE_SUPPORT.md](LITERATURE_SUPPORT.md).

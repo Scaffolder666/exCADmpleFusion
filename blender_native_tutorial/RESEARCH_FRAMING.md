@@ -122,7 +122,7 @@ these ways alone; counts are after the program's corrections; no person has comp
 ## To do before claiming novelty
 
 Which paper supports which feature, checked on the web: [LITERATURE_SUPPORT.md](LITERATURE_SUPPORT.md).
-Related work, 100 papers by theme: [RELATED_WORK_100.md](RELATED_WORK_100.md).
+Related work chapter (draft, 100 papers, with the limits stated): [RELATED_WORK.md](RELATED_WORK.md). The list by theme, in Chinese: [RELATED_WORK_100.md](RELATED_WORK_100.md).
 Citations in this file that are not in that table come from memory. Run a systematic search for 2020–2026
 work, especially LLM-generated software tutorials and 3D/CAD tutorial
 generation, before submission.

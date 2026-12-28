@@ -52,7 +52,7 @@
 36. [A Meta-analysis of the Segmenting Effect](https://doi.org/10.1007/s10648-018-9456-4). Rey et al., Educational Psychology Review, 2019.<br>把内容切成小段有帮助。这是一步一卡的理由。
 37. [A meta-analysis of how signaling affects learning with media](https://doi.org/10.1016/j.edurev.2017.11.001). Schneider et al., Educational Research Review, 2018.<br>提示重点有助于记住和运用。这是高亮和箭头的理由。
 38. [Spatial Contiguity and Spatial Split-Attention Effects in Multimedia Learning Environments: a Meta-Analysis](https://doi.org/10.1007/s10648-018-9435-9). Schroeder & Cenkci, Educational Psychology Review, 2018.<br>文字放在它说的东西旁边，学得更好。这是 Callout 的理由。
-39. [Verbal redundancy in multimedia learning environments: A meta-analysis](https://doi.org/10.1037/a0026147). Adesope & Nesbit, Journal of Educational Psychology, 2012.<br>声音加上几个关键词的字，效果最好。所以字幕要短。
+39. [Verbal redundancy in multimedia learning environments: A meta-analysis](https://doi.org/10.1037/a0026147). Adesope & Nesbit, Journal of Educational Psychology, 2012.<br>声音加上几个关键词的字，比整句字幕好。所以字幕要短。注意：好处主要出现在没有图的材料里，我们有图。
 40. [Animation: can it facilitate?](https://doi.org/10.1006/ijhc.2002.1017) °. Tversky et al., International Journal of Human-Computer Studies, 2002.<br>动画不一定比静止图好，要慢、要清楚。
 41. [How video production affects student engagement: an empirical study of MOOC videos](https://doi.org/10.1145/2556325.2566239). Guo et al., L@S, 2014.<br>690 万次观看：短视频更留得住人。
 42. [Beyond Instructions: A Taxonomy of Information Types in How-to Videos](https://kixlab.github.io/website-files/2023/chi2023-videomap-paper.pdf). Yang et al., CHI, 2023.<br>教学视频里不只有步骤，还有原因、提示和说明。可以对照我们的卡片少了什么。
@@ -69,7 +69,7 @@
 52. [Sketch-sketch revolution: an engaging tutorial system for guided sketching and application learning](https://doi.org/10.1145/2047196.2047245). Fernquist et al., UIST, 2011.<br>带着新手画出专家的画，教程从画家的操作里自动生成。和我们很像，但它是 2D 画画。
 53. [GamiCAD: a gamified tutorial system for first time autocad users](https://doi.org/10.1145/2380116.2380131). Li et al., UIST, 2012.<br>AutoCAD 里每步告诉你对错，做得更快、更投入。
 54. [CADament: a gamified multiplayer software tutorial system](https://doi.org/10.1145/2556288.2556954). Li et al., CHI, 2014.<br>几个人比赛学 CAD，会互相学到做法。
-55. [Discovery-based games for learning software](https://doi.org/10.1145/2207676.2208358). Dong et al., CHI, 2012.<br>用拼图游戏学 Photoshop。它提醒我们：一步步跟着做，不一定能深入理解。
+55. [Discovery-based games for learning software](https://doi.org/10.1145/2207676.2208358). Dong et al., CHI, 2012.<br>用拼图游戏学 Photoshop，可以补充示范型的教程；还能想起以前学过又忘了的做法。
 56. [DocWizards: a system for authoring follow-me documentation wizards](https://doi.org/10.1145/1095034.1095067). Bergman et al., UIST, 2005.<br>专家做一遍，就生成带人操作的向导；多数人更喜欢它。
 57. [Ambient help](https://doi.org/10.1145/1978942.1979349). Matejka et al., CHI, 2011.<br>旁边一直有相关帮助，不影响干活。
 58. [Spotlight: directing users' attention on large displays](https://doi.org/10.1145/1054972.1055082). Khan et al., CHI, 2005.<br>周围变暗、只亮一处，更容易找到该看的地方。
