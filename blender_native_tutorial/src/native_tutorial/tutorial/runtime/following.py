@@ -19,7 +19,7 @@ def selection(picked, changed):
     if not changed:
         text = (f'You have {got} of {wanted}. Hold Shift and click the others.' if 0 < got < wanted else
                 f'Something else is selected too. Click the marked {one} again' + (', then the others with Shift.' if wanted > 1 else '.') if got else
-                f'Click the marked {one}.' if wanted == 1 else f'Click one, then hold Shift and click the others.')
+                f'Click the marked {one}.' if wanted == 1 else 'Click one, then hold Shift and click the others.')
         return {'key': 'select', 'title': f'First select the {marked}', 'text': text}
     said = (f'Only {got} of the {marked} {"was" if got == 1 else "were"} selected' if 0 < got < wanted else
             f'More than the {marked} was selected' if got else f'The {marked} {"was" if wanted == 1 else "were"} not selected')

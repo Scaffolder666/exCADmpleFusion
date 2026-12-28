@@ -275,9 +275,6 @@ class LookTests(unittest.TestCase):
         self.assertEqual(look['select_mode']('highest_edges'),'EDGE')
         self.assertEqual(look['select_mode']('top_face'),'FACE')
         self.assertEqual(look['select_mode']('all_verts'),'VERT')
-    def test_tool_location_for_menu_only_operators(self):
-        self.assertIn('Face ▸ Intersect (Boolean)',look['tool_location']('mesh.intersect_boolean',False,True))
-        self.assertEqual(look['tool_location']('mesh.inset',True,True),'Left toolbar')
     def test_no_follow_along_hint(self):
         # Follow-along was removed; the turn checklist covers Tab / select mode.
         self.assertNotIn('learner_mode_hint',look)
@@ -520,7 +517,6 @@ class TurnTakingTests(unittest.TestCase):
         tb=self.eng['turn_bounds']
         self.assertEqual([tb(lesson,i,'STEP') for i in range(6)],[(0,0),(1,1),(2,2),(3,4),(3,4),(5,5)])
         self.assertEqual(tb(lesson,3,'FEATURE'),(1,5))
-        self.assertEqual(self.eng['FOLLOW_LEVELS'],('STEP','FEATURE','CHAPTER'))
     def test_check_only_reads_the_learner(self):
         for name in ('_check_turn','_learner_points','_turn_target','_turn_tick','_draw_turn_card'):
             for banned in ('bpy.ops','select_set','mode_set','tool_set_by_id','update_edit_mesh','from_pydata',

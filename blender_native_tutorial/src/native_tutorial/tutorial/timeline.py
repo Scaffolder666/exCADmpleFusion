@@ -28,9 +28,6 @@ def turn_unit(lesson,index):
     return first,last
 
 
-FOLLOW_LEVELS=('STEP','FEATURE','CHAPTER')
-
-
 def turn_bounds(lesson,index,level='FEATURE'):
     """(first, last) steps the teacher demonstrates before the learner's turn.
     STEP: one operation (a run of Shift+D copies: the first alone, the rest

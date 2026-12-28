@@ -389,7 +389,6 @@ class Teacher:
         sample=p['sample']
         frame=step['frames'][sample]
         if p['stage']=='OPERATE':      # Scale/Move: one axis after another, as the learner does it
-            from ... import op_actions
             t=max(0.,min(1.,(p['fraction']-.32)/(.79-.32)))
             if step.get('hide') or step.get('show'):        # the part moves once the one in its way is hidden
                 t=hiding.own_time(step,t,len(op_actions.sub_actions(step)));frame=step['frames'][round(t*(len(step['frames'])-1))]

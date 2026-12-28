@@ -868,29 +868,6 @@ def shape_points(entries):
     return out
 
 
-def copy_offset(a, b, tol=1e-3):
-    """The translation that turns body recipe a into b, or None."""
-    if shape_points(a) != shape_points(b):
-        return None
-    t = None
-    for ea, eb in zip(a, b):
-        sa, sb = ea["shape"], eb["shape"]
-        for la, lb in zip(sa["loops"], sb["loops"]):
-            for (_, pa), (_, pb) in zip(la["curves"], lb["curves"]):
-                for x, y in zip(pa, pb):
-                    d = y - x
-                    if t is None:
-                        t = d
-                    elif (d - t).length > tol:
-                        return None
-        for key in ("vec", "axis"):
-            if key in sa and (sa[key] - sb[key]).length > tol:
-                return None
-        if "angle" in sa and abs(sa["angle"] - sb["angle"]) > 1e-6:
-            return None
-    return t
-
-
 def same_shape(a, b, tol=1e-3):
     """The translation that moves body a onto body b (their meshes), or None."""
     va = sorted(tuple(round(c, 3) for c in v.co) for v in a.data.vertices)

@@ -314,15 +314,6 @@ def _safe_id(text):
     return "".join(char.lower() if char.isalnum() else "-" for char in text).strip("-")[:48] or "object"
 
 
-def _settings_text(settings):
-    values = [(key, value) for key, value in settings.items()
-              if key not in {"enabled_in_viewport", "enabled_in_render"}]
-    if not values:
-        return "No readable public settings were exposed for this modifier."
-    return "Recorded settings: " + "; ".join(f"{key} = {json.dumps(value, ensure_ascii=False)}"
-                                            for key, value in values) + "."
-
-
 def _shape_modifiers(obj):
     return [m for m in obj.modifiers if m.type not in NON_SHAPE]
 

@@ -64,10 +64,6 @@ def _signature(wf):
     return out
 
 
-def _stage_name(wf, i):
-    return wf['operations'][i].get('algorithm_group') or ''
-
-
 def part_facts(name, wf, compiled):
     """Size and the intermediate geometry after each operation (from the
     validated compile's own frames)."""

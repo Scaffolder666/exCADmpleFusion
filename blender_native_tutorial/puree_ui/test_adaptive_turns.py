@@ -295,7 +295,7 @@ class SayWhatFirstTests(unittest.TestCase):
         self.assertIn('TEACHER.gesture_since=now',body)        # the hand waits for the sentence
         self.assertIn('_step_intro(pos,time.monotonic())',self.fn['_tick'])
         t=self.fn['_tick'];self.assertLess(t.index('_step_intro('),t.index('_maybe_action_hold(pos,time.monotonic())'))
-        self.assertIn('_step_label(',self.fn['_draw_step_banner'])
+        self.assertIn('_step_label(',self.fn['_step_banner'])
     def test_card_names_the_step_not_just_your_turn(self):
         body=self.fn['_draw_turn_card']
         self.assertIn('_turn_label(turn)',body);self.assertNotIn("title='Your turn'",body)

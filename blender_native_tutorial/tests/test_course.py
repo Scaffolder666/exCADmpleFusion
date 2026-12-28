@@ -579,6 +579,8 @@ class RecordedLessonTests(unittest.TestCase):
         recap = d['script'][-1]                                       # a recap as the chapter ends (2026-12-23)
         self.assertEqual((recap['step_id'], recap['phase'], recap['confirm']), (d['step_ids'][-1], 'WHY', False))
         self.assertEqual(recap['speech'], 'That finishes the body: B, A. The model is complete.')
+        self.assertEqual(RL.chapter_recap('Valves', ['ValvePlate', 'CenterDisk2', 'ECU'], None),
+                         'That finishes the valves: valve plate, center disk 2, ECU. The model is complete.')
         from native_tutorial.tutorial.runtime import teaching
         teaching.validate_script(d)
         self.assertTrue(d['reasoning'].startswith('The shell.') and 'The shell.' in d['script'][0]['speech'])

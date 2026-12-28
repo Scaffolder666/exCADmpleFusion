@@ -25,7 +25,7 @@ def sentence(title):
     return re.sub(r' [A-Z](?=[a-z]+\b)',lambda m:m.group().lower(),str(title))
 
 
-def _tool(lesson,index):
+def tool_of(lesson,index):
     """(icon, word) of a step's tool; None for a step that only tidies up (Apply Scale)."""
     step=lesson['steps'][index];icon=clips.icon(lesson,index);operator=str(step.get('operator'))
     if operator in WORDS and WORDS[operator] is None:return None
@@ -40,7 +40,7 @@ def _parts(lesson,first,last):
     for i in range(first,last+1):
         step=lesson['steps'][i];name=plain(step.get('part') or step.get('object')) or str(step.get('title') or 'Step')
         if not rows or rows[-1]['name']!=name:rows.append({'name':name,'object':step.get('object'),'first':i,'last':i,'tools':[]})
-        row=rows[-1];row['last']=i;tool=_tool(lesson,i)
+        row=rows[-1];row['last']=i;tool=tool_of(lesson,i)
         if row['tools'] and tool==(row['tools'][-1]['icon'],row['tools'][-1]['word']):row['tools'][-1]['last']=i
         elif tool:row['tools'].append({'icon':tool[0],'word':tool[1],'first':i,'last':i})
         else:

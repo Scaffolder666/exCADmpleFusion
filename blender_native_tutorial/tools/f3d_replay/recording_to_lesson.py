@@ -904,9 +904,16 @@ def assembly_chapters(steps, assemblies):
     return result
 
 
+def spoken_name(name):
+    """ValvePlate -> valve plate, CenterDisk2 -> center disk 2; ECU stays."""
+    text = re.sub(r"([a-z])([A-Z])", r"\1 \2", re.sub(r"([A-Za-z])(\d)", r"\1 \2", name))
+    return " ".join(w if w.isupper() else w.lower() for w in re.split(r"[._\s]+", text) if w)
+
+
 def chapter_recap(title, parts, following):
     """One spoken line as a chapter ends: what was built and what comes next.
     The same words as the Studio's Notes (recapText in index.html)."""
+    parts = [spoken_name(p) for p in parts]
     made = (", ".join(parts[:4]) + (" and %d more" % (len(parts) - 4) if len(parts) > 4 else "")) if parts else ""
     name = title[:1].lower() + title[1:] if title[1:2].islower() else title     # "ECU wiring" stays
     text = "That finishes the %s%s." % (name, (": " + made) if made else "")
@@ -1091,18 +1098,6 @@ def sizes(expect):
     hi = [max(v["hi"][i] for v in expect.values()) for i in range(3)]
     whole = math.dist(lo, hi) or 1.0
     return {k: math.dist(v["lo"], v["hi"]) / whole for k, v in expect.items()}
-
-
-def regroup(lesson_path, expect_path, sections_path, out_path):
-    """Put an already written lesson into design stages (no Blender needed;
-    compile and check the result like a new lesson)."""
-    lesson = json.load(open(lesson_path))
-    sections = json.load(open(sections_path)) if sections_path else None
-    expect = json.load(open(expect_path))["expect"]
-    lesson["steps"] = steps = design_order(lesson["steps"], sizes(expect), sections)
-    lesson["decisions"] = stage_chapters(steps, sections)
-    json.dump(lesson, open(out_path, "w"), indent=1)
-    return lesson
 
 
 # ------------------------------------------------------------- outside Blender

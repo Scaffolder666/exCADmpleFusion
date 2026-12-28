@@ -63,12 +63,6 @@ def perpendicular(d):
     return u.normalized()
 
 
-def plane_loop(centre, n, size):
-    u = perpendicular(n)
-    w = n.cross(u)
-    return [centre + size * (a * u + b * w) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-
-
 def filled(name, loops, normal):
     """A planar region from closed loops (scanfill: nested loops make holes)."""
     bm = bmesh.new()

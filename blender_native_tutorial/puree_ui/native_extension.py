@@ -185,7 +185,7 @@ class EXCAM_PT_studio(bpy.types.Panel):
 
 CLASSES=(EXCAM_OT_choose,EXCAM_OT_drop,EXCAM_FH_drop,EXCAM_OT_play,EXCAM_OT_studio,EXCAM_PT_studio)
 def register():
-    backend.register(include_panel=False)
+    backend.register()
     backend.S['studio_state']=_studio_state
     backend.S['studio_action']=_studio_action
     for cls in CLASSES:bpy.utils.register_class(cls)

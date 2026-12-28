@@ -1373,10 +1373,6 @@ def _handle_drag(ctx,project,step,sub,lt):
     return pos,grab,f'Drag the {"red" if i==0 else "green" if i==1 else "blue"} {"handle" if scale else "arrow"} ({name}) · {what}',col
 
 
-def _num_text(x):
-    return format(x,'.2f').rstrip('0').rstrip('.')
-
-
 def _disc(x,y,r,color):
     return blender_draw.disc(x,y,r,color)
 
@@ -1459,7 +1455,7 @@ def _draw_teacher_gesture():
     elif phase in ('TOOL','TOOLPICK'):
         tid=teacher.TOOL_IDS.get(step.get('operator'))
         goal=_control_point(ctx,('tool',tid)) if tid else None
-        pos,click=_toward(targets[-1] if phase=='TOOLPICK' else rest,goal,pt);label=step.get('tool','Tool')
+        pos,click=_toward(targets[-1] if phase=='TOOLPICK' else rest,goal,pt);label=_tool_name(p['index']) or 'Tool'
         if (S.get('turn') or {}).get('phase')=='you':label=f'Click the {label} tool'
     elif phase=='WAIT':
         pos=rest;click=False;label=''
@@ -2051,7 +2047,7 @@ def _draw_teacher_blender_ui():
             label='Edit Mode' if mode=='EDIT' else 'Object Mode'
             tw=_measure('EXCAMPLE',fs)+24*k;mw=_measure(label+'  ▾',fs)+46*k;bw=38*k
             total=tw+8*k+mw+(3*bw+10*k if mode=='EDIT' else 0)
-            x=max(8,min(_free_right(ctx)-total-8,q.x-total/2));y=max(8,min(region.height-bh-8,q.y+44*k))
+            x=max(_visible_left(ctx)+8,min(_free_right(ctx)-total-8,q.x-total/2));y=max(8,min(region.height-bh-8,q.y+44*k))
             _card(x,y,tw,bh,k,radius=8,shadow=False)
             _font(x+12*k,y+(bh-fs)/2+2*k,'EXCAMPLE',fs,INK)
             bx=x+tw+8*k
@@ -2834,6 +2830,13 @@ CLIP_EDGE=(.96,.62,.04,1)      # orange: what the author emphasizes, as in the S
 CLIP_ICONS=Path(__file__).resolve().parent.parent/'visuals'/'icons'
 
 
+def _step_icon(x,y,size,index,k,letter):
+    """The step's tool as Blender draws it, a letter only where there is no picture."""
+    name=clips.icon(S['lesson'],index);picture=_picture_file(CLIP_ICONS/(name+'.icon')) if name else None
+    _tool_icon(x,y,size,None if picture else TEACHER.tool_id,k,'' if picture else letter)
+    if picture:_draw_texture(picture[0],x+size*.14,y+size*.14,size*.72,size*.72)
+
+
 def _draw_clip():
     """What the teacher says in a clip, large, with the tool's own icon and key (draw-only)."""
     c=S.get('clip')
@@ -2844,10 +2847,10 @@ def _draw_clip():
     pad=18*k;fs=round(21*k);small=round(16*k);icon=64*k if clip['kind']=='tool' else 0
     room=min(620*k,right-left-24*k)-2*pad-(icon+pad if icon else 0)
     if room<120*k:return
-    head=''
+    head='';name=_tool_name(c['step'])
     if clip['kind']=='tool':
-        key=str(step.get('shortcut') or '').strip();head=str(step.get('tool') or '')+('   '+key if key else '')
-    lines=_wrap_px(attention.without_name(clip['say'],str(step.get('tool') or '') if head else ''),room,fs,5)
+        key=str(step.get('shortcut') or '').strip();head=name+('   '+key if key else '')
+    lines=_wrap_px(attention.without_name(clip['say'],name if head else ''),room,fs,5)
     text_h=len(lines)*fs*1.4+(small*1.7 if head else 0);h=max(text_h,icon)+2*pad
     w=max([_measure(l,fs) for l in lines]+[_measure(head,small) if head else 0])+2*pad+(icon+pad if icon else 0)
     x=left+(right-left-w)/2;y=bottom+36*k
@@ -2857,10 +2860,7 @@ def _draw_clip():
         tx=x+pad;ty=y+h-pad
         if icon:
             _toolbar_entries(ctx)
-            letter=(str(step.get('shortcut') or '') or str(step.get('tool') or ' '))[:1].upper();iy=y+(h-icon)/2
-            name=clips.icon(S['lesson'],c['step']);picture=_picture_file(CLIP_ICONS/(name+'.icon')) if name else None
-            _tool_icon(tx,iy,icon,None if picture else TEACHER.tool_id,k,'' if picture else letter)
-            if picture:_draw_texture(picture[0],tx+icon*.14,iy+icon*.14,icon*.72,icon*.72)
+            _step_icon(tx,y+(h-icon)/2,icon,c['step'],k,(str(step.get('shortcut') or '') or str(step.get('tool') or ' '))[:1].upper())
             tx+=icon+pad
         if head:_font(tx,ty-small,head,small,ACCENT);ty-=small*1.7
         for n,l in enumerate(lines):_font(tx,ty-fs-n*fs*1.4+fs*.12,l,fs,INK)
@@ -2918,18 +2918,32 @@ def _save_hint(i):
     return 'Good moment to save: press Ctrl+S.' if i and lesson['steps'][i].get('id') in starts else ''
 
 
-def _draw_step_banner():
-    """Which step the teacher is showing, at the top of the viewport (draw-only)."""
+def _tool_name(index):
+    """The tool as the panel calls it: a modifier by its own name (Array), not 'Modifier'."""
+    step=S['lesson']['steps'][index]
+    return outline.tool_of(S['lesson'],index)[1] if step['operator'] in ('object.modifier_add','object.modifier_set') else str(step.get('tool') or '')
+
+
+def _step_banner(ctx):
+    """(rect, text, size) of the step's title at the top of the view, or None."""
     if not S['lesson'] or S.get('overview_active') or S.get('turn') or S.get('intro_done') is None:return
     if S['intro_done']>=len(S['lesson']['steps']):return
-    ctx=bpy.context;k=_k();left,bottom,right,top=_usable_window(ctx);right=min(right,_free_right(ctx))
+    k=_k();left,bottom,right,top=_usable_window(ctx);right=min(right,_free_right(ctx))
     text=_save_hint(S['intro_done']) or _step_label(S['intro_done']);fs=round(17*k);pad=14*k
     said,when=S.get('hand_says') or ('',0)
     if text==said and time.monotonic()-when<.5:return       # the hand says it already
-    w=_measure(text,fs)+2*pad;h=fs+2*pad;x=left+(right-left-w)/2;y=top-h-56*k
+    w=_measure(text,fs)+2*pad;h=fs+2*pad
+    return (left+(right-left-w)/2,top-h-56*k,w,h),text,fs
+
+
+def _draw_step_banner():
+    """Which step the teacher is showing, at the top of the viewport (draw-only)."""
+    banner=_step_banner(bpy.context);k=_k()
+    if not banner:return
+    (x,y,w,h),text,fs=banner
     gpu.state.blend_set('ALPHA')
     try:
-        _card(x,y,w,h,k);_font(x+pad,y+pad+2*k,text,fs,INK)
+        _card(x,y,w,h,k);_font(x+14*k,y+16*k,text,fs,INK)
     finally:gpu.state.blend_set('NONE')
 
 
@@ -3349,7 +3363,7 @@ def _start_explain(state):
     base=_base_kind()
     if base=='empty':      # a recorded lesson: every part is built from an empty scene
         if state=='match':return 'Let’s start from an empty scene.'
-        return 'Let’s clear the scene first, then build every part ourselves.'
+        return 'You will build every part yourself, so the old shapes can go.'
     if state=='match':
         return f'Let’s start from the {base}.'      # user script review 2026-12-10
     how='' if _ui_exact('add') else f' Open Add in the menu bar at the top of the view, then Mesh, then {base.title()}.'
@@ -5456,7 +5470,6 @@ FOCUS_YELLOW=(1.,.78,.05,1.)
 FOCUS_ARROW=(1.,.78,.05,1.)
 GEOMETRY_FOCUS_FILL=(.87,.72,1.,.34)  # a slightly brighter lavender over the teacher model
 GEOMETRY_FOCUS_EDGE=(.91,.78,1.,.92)
-GHOST_FAINT=(.92,.94,.97,.07)          # whole target shape: faint white
 GHOST_CHANGE=(*FOCUS_YELLOW[:3],.42)    # the region this turn changes
 GHOST_EDGE=(*FOCUS_YELLOW[:3],.95)
 SELECT_GUIDE=FOCUS_YELLOW              # edges/faces the learner should select (2026-12-06)
@@ -5682,11 +5695,6 @@ def _draw_shaded(mesh,base,light_mode='STUDIO',alpha=1.,at=None):
 
 def _rect(x,y,w,h,color):
     return blender_draw.rect(x,y,w,h,color)
-
-
-
-def _line(points,color):
-    return blender_draw.line(points,color)
 
 
 
@@ -5969,7 +5977,7 @@ def _draw_teaching_card(p,stage,step,anchor):
     shortcut=step.get('shortcut','')
     icon=(52 if compact else 64)*k if tool_target else 0
     if tool_target:
-        title=step.get('tool') or beat.get('title') or 'Tool'
+        title=_tool_name(p['index']) or beat.get('title') or 'Tool'
     else:
         title=beat.get('title') or step.get('title','')
         if offscreen:caption='Outside the view: orbit or pan to see it. '+caption
@@ -6005,7 +6013,7 @@ def _draw_teaching_card(p,stage,step,anchor):
     ch+=pad
     panel=None
     if _hud_target(ctx) and S['hud']:panel=S['hud'].panel(_hud_width(ctx),H)
-    obstacles=[r for r in (panel,_redo_rect(ctx,p),spot,_teacher_screen_rect(ctx)) if r]
+    obstacles=[r for r in (panel,_redo_rect(ctx,p),spot,_teacher_screen_rect(ctx),(_step_banner(ctx) or (None,))[0]) if r]
     cx,cy,cw,ch=attention.best_bubble((ax,ay),(cw,ch),(left,bottom,right,top),obstacles)
     gpu.state.blend_set('ALPHA')
     try:
@@ -6045,7 +6053,7 @@ def _draw_teaching_card(p,stage,step,anchor):
             _rrect(cx,cy+ch-7*k,cw,7*k,3*k,ACCENT)
             y=cy+ch-pad
             if tool_target:
-                _tool_icon(cx+pad,y-icon,icon,TEACHER.tool_id,k,title[:1].upper())
+                _step_icon(cx+pad,y-icon,icon,p['index'],k,title[:1].upper())
                 tx=cx+pad+icon+16*k;ty=y-icon/2-head*.4
                 _font(tx,ty,title[:34],round(head),INK)
                 if shortcut:_keycap(tx+_measure(title[:34],round(head))+14*k,ty-6*k,shortcut,False,k)
@@ -6311,8 +6319,7 @@ def _file_loaded(_dummy):
 
 _registered_classes=[]
 
-def register(include_panel=False):
-    """include_panel is kept for compatibility; the Studio owns the N-panel entry."""
+def register():
     for cls in CLASSES:
         bpy.utils.register_class(cls)
         _registered_classes.append(cls)

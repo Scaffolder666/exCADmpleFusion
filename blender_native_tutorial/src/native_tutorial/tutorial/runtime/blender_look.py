@@ -190,11 +190,6 @@ MENU_PATHS={
 }
 
 
-def tool_location(operator,has_toolbar_tool,toolbar_visible):
-    if not has_toolbar_tool:return MENU_PATHS.get(operator,'F3 search')
-    return 'Left toolbar' if toolbar_visible else 'Toolbar in Edit Mode'
-
-
 # --- Toolbar slot estimate ---------------------------------------------------
 # Blender draws the single-column toolbar with ToolSelectPanelHelper: each tool
 # (or tool group) is one button of scale_y 1.75 UI units; separators start a new

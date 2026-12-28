@@ -320,7 +320,7 @@ def strip(L, edges, F, z0, h):
     e0 = side[i0]
     t = (e0['b'] - e0['a']) / np.linalg.norm(e0['b'] - e0['a'])
     left = np.array([-t[1], t[0]])
-    pj = E[partner[best[0] + i0 if False else (best[0] + i0) % n][0]]
+    pj = E[partner[(best[0] + i0) % n][0]]
     sgn = 1 if np.dot(pj['a'] - e0['a'], left) > 0 else -1
     off = sgn * w * left                      # from this side across the band
     g = 'band'
