@@ -1,8 +1,8 @@
 /* Editing screen for a recorded Blender lesson: player and timeline on the left, outline with part cards on the right.
    Same signs as the Blender player: purple is what is being done now; orange marks what the author emphasizes. */
-.rec{--now:light-dark(#7047cc,#8f6be0);--now-line:#b88ff2;--mark:#f59e0b;--title:light-dark(#1a75d1,#6db0f5);--slate:#4d6378;--well:#f1eff8}
+.rec,.studio-tools{--now:light-dark(#7047cc,#8f6be0);--now-line:#b88ff2;--mark:#f59e0b;--title:light-dark(#1a75d1,#6db0f5);--slate:#4d6378;--well:#f1eff8}
 .cols.rec #hier,.cols.rec [data-resize="1"],.rec #vtitle,.rec #vsub,.rec #cap,.rec #sourceTime,.rec .seekw,.rec #tabs,.rec #lvB,.rec #editB{display:none!important}
-.cols:not(.rec) :is(#modeSwitch,#undoB){display:none}
+.app:not(:has(.cols.rec)) :is(#modeSwitch,#undoB){display:none}
 .rec .bar{justify-content:flex-start}.rec .bar label{margin-left:auto}
 .rec #videoP #stage,#videoP .rec #stage,.cols.rec #stage{flex:1 1 auto;aspect-ratio:auto;max-height:none;min-height:300px;margin-top:10px;background:#3f3f3f}
 @media(min-width:901px){.cols.rec:not(.fullnotes){grid-template-columns:minmax(0,var(--rec-a,1.62fr)) 11px minmax(0,var(--rec-b,1fr))}}
@@ -71,8 +71,8 @@
 .preview :is(.act,.more){display:none}
 .preview #line i{display:none}
 #modeSwitch{display:inline-flex;border:1.5px solid var(--slate);border-radius:8px;overflow:hidden}
-.ph #modeSwitch button{border:0;border-radius:0;background:var(--panel);color:var(--ink);padding:5px 14px;font-weight:650}
-.ph #modeSwitch button[aria-pressed=true]{background:var(--slate);color:#fff}
+#modeSwitch button{border:0;border-radius:0;background:var(--panel);color:var(--ink);padding:5px 14px;font-weight:650}
+#modeSwitch button[aria-pressed=true]{background:var(--slate);color:#fff}
 #rowMenu{position:fixed;z-index:30;display:grid;min-width:210px;background:var(--panel);border:1px solid var(--line);border-radius:9px;box-shadow:0 8px 28px #0003;padding:5px}
 #rowMenu button{border:0;background:none;text-align:left;padding:9px 11px;border-radius:6px;font-size:14px}#rowMenu button:is(:hover,:focus-visible){background:var(--sub)}
 
@@ -97,7 +97,6 @@
 .app.empty .brand { order: -1; }
 .app.empty .studio-tools { flex-direction: column; justify-content: center; gap: 12px; width: min(420px, 100%); padding: 28px; }
 .app.empty .studio-tools > label { justify-content: center; width: 100%; min-height: 44px; font-size: 15px; }
-.app.empty .studio-tools > label:has(#studioBlend) { order: -1; }
 .app.empty #studioStatus { flex: none; text-align: center; }
 
 /* A callout: a sentence and a line to a spot on the model */
