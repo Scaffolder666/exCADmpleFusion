@@ -2606,3 +2606,20 @@ Checked: website tests 88 passed. In a browser, small V4: the rule picks "Push t
 Request (user): "不对别加了", about Hide in the authoring interface.
 
 The Studio no longer offers, chooses or exports hidden parts; it is as it was before the report above. Do not add it again without approval. The player still understands `hide` and `show` on a step (1.28.0), but nothing writes them, so no lesson exported now asks for it.
+
+## Change report: Hidden work shows through by itself (2026-12-28)
+
+Request (user): "挡住的零件你自动处理一下": parts in the way are the software's business, not the author's or the learner's.
+
+Feature ID changed: F13 (drawing only). Version 1.29.0.
+
+- During the learner's turn in Object Mode, where another part stands in front of the part they work on (or its fresh copy), their part shows through it in a pale colour. The visible side looks as before. The teacher's coloured part already showed through.
+- F17 unchanged: the learner's part is only read; nothing is hidden, selected or changed. No button, setting or text was added.
+- Studio (`history-based-studio`): the part being made shows through the parts in front of it in the 3D view.
+- Studio card: a line leads from the tool, or from the name of the mode, to the added explanation about it.
+
+Automated tests: `tests` 189 passed; `puree_ui` 326 passed, 9 skipped; website 83 passed. The new drawing itself has no automated test.
+
+Desktop checks (real mouse, Blender 5.3 under xvfb), small V4: steps 31-32, 45, and 48-49 played through. Not checked: the other steps, a Mac, a real person.
+
+Known limitation: in the test, step 49 opened directly, with parts placed by the test script, ends in an empty view after a drag that went too far; 1.28.0 does the same. Coming from step 48 it works.

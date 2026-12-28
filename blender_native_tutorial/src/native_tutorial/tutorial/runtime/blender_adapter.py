@@ -4999,7 +4999,7 @@ def _draw_3d():
         finally:
             gpu.state.color_mask_set(True,True,True,True)
             gpu.state.depth_mask_set(True);gpu.state.depth_test_set('NONE');gpu.state.blend_set('NONE')
-        try:_draw_ghost(p)
+        try:_draw_ghost(p);_draw_behind()
         except (AttributeError,ReferenceError,RuntimeError,IndexError,KeyError) as exc:S['status']='Target overlay: '+str(exc)
         return
 # Teaching aids (user request 2026-12-20): while the teacher demonstrates a part
@@ -5488,6 +5488,42 @@ def _draw_ghost(p):
         gpu.state.line_width_set(1)
     finally:
         gpu.state.depth_mask_set(True);gpu.state.depth_test_set('NONE');gpu.state.blend_set('NONE')
+
+
+BEHIND=(.95,.97,1.,.5)         # the learner's own part, where another part stands in front of it
+_BEHIND_CACHE={}
+
+
+def _parts_at_work():
+    """The selected parts of the learner's that this turn is about, a fresh copy included, in Object Mode."""
+    turn=S.get('turn') or {};win,_,_=_learner_window()
+    if turn.get('phase')!='you' or 'others' not in turn or win is None or S.get('overview_active'):return []
+    layer=win.view_layer;active=layer.objects.active
+    if active is not None and active.mode!='OBJECT':return []
+    return [o for o in layer.objects if o.type=='MESH' and o.name not in turn['others'] and o.select_get(view_layer=layer) and o.visible_get(view_layer=layer)][:4]
+
+
+def _draw_behind():
+    """Where another part hides the part the learner works on, it shows through (user decision 2026-12-28: parts in
+    the way are the software's business). Reads the learner's part; hides and changes nothing (F17)."""
+    parts=_parts_at_work()
+    if not parts:return
+    graph=bpy.context.evaluated_depsgraph_get();eye=Vector(bpy.context.region_data.view_matrix.inverted().translation);shader=_shader()
+    gpu.state.blend_set('ALPHA');gpu.state.depth_mask_set(False);gpu.state.depth_test_set('GREATER');gpu.state.face_culling_set('BACK')
+    try:
+        for obj in parts:
+            shape=obj.evaluated_get(graph);mesh=shape.data;key=(obj.name,len(mesh.vertices),len(mesh.polygons),tuple(round(v,5) for c in (shape.bound_box[0],shape.bound_box[6]) for v in c))
+            if _BEHIND_CACHE.get('key')!=key:
+                mesh.calc_loop_triangles();points=[v.co.copy() for v in mesh.vertices]
+                _BEHIND_CACHE.update(key=key,batch=batch_for_shader(shader,'TRIS',{'pos':points},indices=[tuple(t.vertices) for t in mesh.loop_triangles]))
+            # A hair nearer to the eye than the part itself, so that the part does not count as in front of itself.
+            place=shape.matrix_world
+            with gpu.matrix.push_pop():
+                gpu.matrix.multiply_matrix(Matrix.Translation(eye)@Matrix.Scale(.997,4)@Matrix.Translation(-eye)@place)
+                gpu.state.face_culling_set('FRONT' if place.determinant()<0 else 'BACK')
+                shader.bind();shader.uniform_float('color',BEHIND);_BEHIND_CACHE['batch'].draw(shader)
+    finally:
+        gpu.state.face_culling_set('NONE');gpu.state.depth_mask_set(True);gpu.state.depth_test_set('NONE');gpu.state.blend_set('NONE')
 
 
 PICK_DONE=(.35,.85,.45,1.)      # an item the learner has already selected
