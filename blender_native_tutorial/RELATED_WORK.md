@@ -2,7 +2,7 @@
 
 Draft chapter, 2026-12-28. Numbers in brackets point to the references at the end. Notes for us, not for the paper, are in the last section.
 
-exCAMple turns a finished 3D model into a lesson that a novice carries out inside Blender. We build on seven lines of work: why complex software is hard to learn, what kind of knowledge people gain from following steps, how instructions should look, how tutorials work inside an application, how a 3D interface can guide the hand and the eye, how tutorials can be generated, and how people share and reuse each other's work. We end with where exCAMple fits and what this work does not show.
+exCAMple turns a 3D model, together with the record of how it was built, into a lesson that a novice carries out inside Blender. We build on eight lines of work: why complex software is hard to learn, what kind of knowledge people gain from following steps, how support moves from demonstration to independent work, how instructions should look, how tutorials work inside an application, how a 3D interface can guide the hand and the eye, how tutorials can be generated, and how people share and reuse each other's work. We end with where exCAMple fits and what this work does not show.
 
 ## 1. Learning complex software
 
@@ -82,7 +82,7 @@ Shared 3D models are widely reused, but not easily. Work on Thingiverse has desc
 
 ## 9. Where exCAMple fits
 
-Existing systems either generate tutorials that people read or watch, or guide people through mostly short tasks inside an application. exCAMple connects the two: it turns an existing 3D model into a lesson that novices carry out in Blender itself, one checked step at a time, and that its author can still edit.
+Existing systems either generate tutorials that people read or watch, or guide people through mostly short tasks inside an application. exCAMple connects the two: it turns the recorded construction of a 3D model into a lesson that novices carry out in Blender itself, one checked step at a time, and that its author can still edit.
 
 | | Starts from | What the learner gets | What we do differently |
 | --- | --- | --- | --- |
@@ -95,12 +95,13 @@ Existing systems either generate tutorials that people read or watch, or guide p
 
 ## 10. What this work does not show
 
-Four limits follow from the literature.
+Five limits follow from the literature.
 
 1. **Procedure more than concepts.** exCAMple teaches how a model is built. Its explanations are short, and we have not shown that learners gain conceptual understanding.
 2. **Detailed steps may help now and not later.** Specific instructions improve first performance but not always learning [[16]](#r16), [[19]](#r19), and Stencils users were faster without learning more [[49]](#r49). A study must therefore include a task without the tutorial, preferably also some days later.
-3. **Community reuse is only partly supported.** Lessons can be made from existing models and passed on as files, but there is no shared library and no comments.
-4. **Earlier findings do not validate our system.** They come from other software, other tasks and other learners. They make our design choices reasonable. Three of these choices have little direct support and need evidence of their own: holding back all input during the demonstration, accepting a shape that is about right, and snapping the mouse to the marked points, which learners could come to rely on.
+3. **The record matters.** Our best lessons need a recorded or exported history. From a bare final shape the steps have to be inferred, and they are less reliable.
+4. **Community reuse is only partly supported.** Lessons can be made from recorded models and passed on as files, but there is no shared library and no comments.
+5. **Earlier findings do not validate our system.** They come from other software, other tasks and other learners. They make our design choices reasonable. Three of these choices have little direct support and need evidence of their own: holding back all input during the demonstration, accepting a shape that is about right, and snapping the mouse to the marked points, which learners could come to rely on.
 
 ## References
 
