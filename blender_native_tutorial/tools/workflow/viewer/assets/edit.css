@@ -56,9 +56,9 @@
 .card [contenteditable=true]:focus{outline:2px solid var(--now);outline-offset:3px;background:none}
 .card .emr{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .card .emr button{display:flex;gap:6px;align-items:center;border:1.5px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 12px;font-weight:650;font-size:14px;min-height:36px}
-.card .emr button[aria-pressed=true]{background:var(--mark);border-color:var(--mark);color:#fff}
+.card .emr button{border-style:dashed;border-color:var(--mark)}.card .emr b{color:var(--mark);font-size:19px;line-height:1}
 .card .made{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:flex-start}
-.card .made>span,.card .emr>span{width:76px;flex:none;font-size:13px;font-weight:650;color:var(--mute)}.card .made>span{padding-top:12px}
+.card .made>span{width:76px;flex:none;font-size:13px;font-weight:650;color:var(--mute)}.card .made>span{padding-top:12px}
 .card .md{border-bottom:2px solid var(--line)}.card .md>div{display:flex;flex-wrap:wrap;gap:4px}
 .card .md>small{display:block;padding:3px 0 4px;text-align:center;font-size:11.5px;font-weight:600;color:var(--mute)}
 .tb{position:relative;width:68px;border:0;background:none;border-radius:9px;display:grid;justify-items:center;align-content:start;gap:3px;padding:7px 2px 6px;font-size:12px;font-weight:600;line-height:1.15;text-align:center}
@@ -66,7 +66,8 @@
 .tb.on{background:var(--now);color:#fff}.tb.on em{color:#e6daff}
 /* The author's half: its own ground, reaching the edges of the card */
 .card .act{margin:14px -12px -12px;padding:12px;border-radius:0 0 10px 10px;border-top:1px solid var(--line);background:light-dark(#eceff5,#20242e)}
-.card .act .clip{margin:10px 0 0;background:var(--panel)}
+.card .act .clip{margin:0 0 10px;background:var(--panel);grid-template-columns:36px minmax(0,1fr) auto auto}
+.card .rm{width:26px;height:26px;padding:0;border:0;background:none;color:var(--mute);font-size:19px;line-height:1}.card .rm:hover{color:var(--ink)}
 .preview :is(.act,.more){display:none}
 .preview #line i{display:none}
 #modeSwitch{display:inline-flex;border:1.5px solid var(--slate);border-radius:8px;overflow:hidden}
