@@ -25,6 +25,9 @@ regression checks and known limitations.
   units on close; nothing else in the scene is written. With it, and put
   back the same way, goes the grid scale of the tutorial's own 3D view (user
   decision 2026-12-26), so that Add ▸ Mesh makes parts of the right size.
+  While the teacher demonstrates, the learner's clicks and keys are kept from
+  Blender (user decision 2026-12-28, `runtime/learner_lock.py`); their turn,
+  Pause and the end give everything back at once.
 - Preserve the STEP + optional context workflow, consistent Studio/Player HUD,
   fabrication-oriented chapters, actual native operation results, teaching
   gestures, contextual visual/audio guidance and local first-visit Next.

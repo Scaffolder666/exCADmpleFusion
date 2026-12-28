@@ -27,12 +27,15 @@ def write(entries):
     temporary.replace(p)
 
 def entries():
-    demo={'id':DEMO,'title':'Phone stand','status':'ready','kind':'example',
+    """The learner's own lessons; no examples on the first screen (user decision 2026-12-28)."""
+    return read()
+
+def _demo():
+    return {'id':DEMO,'title':'Phone stand','status':'ready','kind':'example',
           'context':'Authored demo tutorial','lesson':str(ROOT/'tutorial'/'content'/'phone_stand'/'lesson.json')}
-    return [demo]+read()
 
 def get(ident):
-    return next((e for e in entries() if e['id']==ident),None)
+    return next((e for e in entries() if e['id']==ident),_demo() if ident==DEMO else None)     # the demo: for the tests only
 
 def add_file(path):
     p=Path(path).expanduser().resolve()
@@ -46,6 +49,10 @@ def add_file(path):
         from .. import engine
         from .. import load_tutorial
         lesson=load_tutorial(p,engine.read_spec)['lesson']
+        data=p.read_bytes();records=read()
+        same=next((e for e in records if e.get('kind')=='lesson' and e.get('lesson') and Path(e['lesson']).is_file() and Path(e['lesson']).read_bytes()==data),None)
+        if same:                         # opened before: the same picture, and on from where the learner was
+            records.remove(same);write([same]+records);return same
     elif p.suffix.lower() in ('.step','.stp'):
         with p.open('rb') as f:header=f.read(4096).upper()
         if b'ISO-10303-21' not in header:

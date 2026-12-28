@@ -46,7 +46,7 @@ def contains(rect, x, y):
     return a <= x < a+w and b <= y < b+h
 
 
-OUTLINE_ROLES=('block','mark','playhead','chapter','chapter_head','section','part_card','part_now','tool','slim_head','slim_part','slim_now','slim_tool')
+OUTLINE_ROLES=('block','mark','playhead','chapter_head','section','part_card','part_now','tool','slim_head','slim_part','slim_now','slim_tool')
 SLIM=266      # width of the panel while the learner works
 
 
@@ -63,10 +63,11 @@ class PlayerHUD:
         self.reason_stage = None
         self.capture = None
         self.last_active = None
-        self.browse = False        # a lesson of parts: the pictures of all chapters are shown
         self.hover = None
         # A lesson of parts, while the learner works: a slim panel (user decision 2026-12-26).
         self.slim = 0              # its height, 0 = the whole panel
+        self.short = 0             # the first screen is only as high as its lessons need
+        self.foot = None           # where the slim panel stands while its timeline is dragged
         self.under = 0.            # how much of the view's top Blender's own bars cover
         self.unfolded = False      # the learner asked for the whole panel
         self.section = None        # the section that is open, and whether its work has begun
@@ -76,7 +77,7 @@ class PlayerHUD:
         self.dpi = 1.
 
     def reset_input(self):
-        self.capture = None
+        self.capture = self.foot = None
         self.hover = None
 
     def _panel(self, width, height):
@@ -85,25 +86,36 @@ class PlayerHUD:
         w = self._whole(width)
         h = 42 if self.collapsed else min(max(440, self.h), max(1, height-2*margin))
         x = clamp(width-w-18 if self.x is None else self.x, margin, width-w-margin)
-        top = clamp(height-max(45,self.under+6) if self.top is None else self.top, h+margin, height-margin)
+        top = clamp(self._highest(height) if self.top is None else self.top, h+margin, height-margin)
         if self.slim and not self.collapsed:      # the same corner at the top right
             x+=w-min(SLIM,w);w=min(SLIM,w);h=min(self.slim,top-margin)
+            if self.capture and self.foot is not None:top=min(self.foot+h,height-margin)
+        elif self.short:h=min(h,self.short)
         y = top-h
         return x,y,w,h
 
-    def _fold(self,state):
+    def _fold(self,state,width,height):
         """Slim while the learner works on a section; whole when a section opens, so that it is seen first."""
-        shown=state.get('outline');self.slim=0
-        if not shown or state.get('studio') or state.get('overview') or self.browse:return
+        shown=state.get('outline');self.slim=self.short=0
+        if state.get('studio'):
+            rows=(len(state.get('entries',[]))+1)//2
+            self.short=106+rows*((self._whole(width)-44)/2*.95+10)+(12 if rows else 0)+(24 if state.get('status') else 0);return
+        if not shown or state.get('overview'):return
         chapter=shown['chapters'][min(max(state.get('index',0),0),len(shown['chapters'])-1)];now=state.get('step',0)
         section=next((s for s in chapter['sections'] if s['first']<=now<=s['last']),chapter['sections'][0])
         if self.section!=section['first']:self.section=section['first'];self.begun=False
         if state.get('asked'):self.begun=True
-        if not self.begun or self.unfolded:return
+        if self.capture and self.capture[0]=='SEEK':      # the timeline stays under the pointer
+            if self.foot is None:return
+        elif not self.begun or self.unfolded:return
         parts=section['parts'];at=next((k for k,p in enumerate(parts) if p.get('state')=='now'),0)
         self.slim_parts=(chapter,parts[max(0,at-2):at],parts[at],parts[at+1:at+2])
         lines=-(-len(parts[at]['tools'])//4)
         self.slim=42+(len(self.slim_parts[1])+1)*23+34+max(66,lines*36)+8+38+(22 if state.get('error') else 0)
+        if self.foot is not None:        # it grows upwards: names of parts before are left out under Blender's bars
+            while self.slim_parts[1] and self.foot+self.slim>self._highest(height):self.slim_parts[1].pop(0);self.slim-=23
+
+    def _highest(self,height):return height-max(45,self.under+6)
 
     def _whole(self,width):return min(max(340, self.w), max(1, width-16))
 
@@ -112,9 +124,14 @@ class PlayerHUD:
         scale=self._scale(width,height)
         return tuple(v*scale for v in self._panel(width/scale,height/scale))
 
+    def over(self, x, y, width, height):
+        """Is the pointer on the panel (or holding one of its controls)?"""
+        scale=self._scale(width,height)
+        return bool(self.capture) or contains(self._panel(width/scale,height/scale),x/scale,y/scale)
+
     def _layout(self, width, height, state):
         """Return the panel and its visible controls, with semantic actions."""
-        self._fold(state)
+        self._fold(state,width,height)
         panel = (x,y,w,h) = self._panel(width,height);top = y+h
         items = []
         self.reason_rect=None
@@ -126,23 +143,17 @@ class PlayerHUD:
             self._layout_slim(panel,state,add)
             return panel,items,0
         studio=state.get('studio',False)
-        title='●  EXCAMPLE  ·  '+('LIBRARY' if studio else str(state.get('title','Tutorial')).upper())
+        title='●  EXCAMPLE  ·  '+('LESSONS' if studio else str(state.get('title','Tutorial')).upper())
         add(title, (x+5,top-36,max(1,w-83),36), 'MOVE')
         add('+' if self.collapsed else '–', (x+w-72,top-33,30,30), 'COLLAPSE')
         add('×', (x+w-38,top-33,30,30), 'CLOSE')
-        if self.collapsed or h < 270 or w < 250:
+        if self.collapsed or w < 250 or h < 270 and not studio:
             return panel, items, 0
         if studio:
-            busy=state.get('busy',False)
-            add('New tutorial from a design',(x+10,top-73,w-20,25))
-            add(state.get('model') or 'Design file or exported lesson',(x+10,top-110,w-20,34),'STUDIO_MODEL',enabled=not busy)
-            add(state.get('context') or 'Design intent & fabrication notes (optional)',(x+10,top-150,w-58,34),'STUDIO_CONTEXT',enabled=not busy)
-            add('x',(x+w-36,top-150,34,34),'STUDIO_CLEAR',enabled=bool(state.get('context')) and not busy)
-            add('Building…' if busy else 'Build tutorial',(x+10,top-194,w-20,37),'STUDIO_UPLOAD',selected=True,enabled=bool(state.get('model')) and not busy)
-            add('Tutorial Library',(x+10,top-227,w-20,25))
-            entries=state.get('entries',[])
-            # Library as a grid of tiles: model thumbnail above, title below.
-            list_top=top-234;list_bottom=y+28;gap=10;cols=2
+            busy=state.get('busy',False);entries=state.get('entries',[])
+            add('Open a lesson…',(x+12,top-94,w-24,46),'STUDIO_OPEN',selected=True,enabled=not busy)
+            # The lessons opened before, as pictures: model above, title below.
+            list_top=top-108;list_bottom=y+(28 if state.get('status') else 12);gap=10;cols=2
             tile_w=(w-20-14-gap*(cols-1))/cols;tile_h=tile_w*.95
             rows=max(1,int((list_top-list_bottom+gap)/(tile_h+gap)))
             total_rows=(len(entries)+cols-1)//cols
@@ -158,8 +169,8 @@ class PlayerHUD:
                 thumb_y=list_top-thumb-(track_h-thumb)*self.scroll/max_scroll
                 add('',(x+w-13,list_bottom,4,track_h),'SCROLL_TRACK')
                 add('',(x+w-13,thumb_y,4,thumb),'SCROLL_THUMB')
-            add(state.get('status',''),(x+10,y+4,w-30,18))
-            add('//',(x+w-18,y,18,18),'RESIZE')
+            if state.get('status'):add(state['status'],(x+10,y+6,w-20,18),role='status')
+            if max_scroll:add('//',(x+w-18,y,18,18),'RESIZE')
             return panel,items,max_scroll
         if state.get('outline'):
             return panel,items,self._layout_outline(panel,state,add)
@@ -167,7 +178,7 @@ class PlayerHUD:
         ready=state.get('ready',False)
         # Controls row: Library, then round Previous / Pause / Play buttons.
         row=top-36-56
-        add('‹ Library',(x+12,row+9,104,32),'LIBRARY',role='pill')
+        add('‹ Lessons',(x+12,row+9,104,32),'LIBRARY',role='pill')
         d=44
         add('↑',(x+w-12-3*d-20,row+3,d,d),'PREVIOUS',enabled=ready,role='round')
         add('Ⅱ',(x+w-12-2*d-8,row+3,d,d),'PAUSE',enabled=running,role='round')
@@ -241,18 +252,14 @@ class PlayerHUD:
         add('//',(x+w-16,y,16,16),'RESIZE')
         return panel,items,max_scroll
 
-    # A lesson made of parts (user decision 2026-12-25): choose a chapter by its picture, then
-    # follow one section part by part. One timeline under both; the same signs as in the Studio.
+    # A lesson made of parts: the timeline of all chapters, and above it the step it stands at (user decision
+    # 2026-12-28; no page to choose a chapter first). The same signs as in the Studio.
     def _layout_outline(self,panel,state,add):
         x,y,w,h=panel;top=y+h;chapters=state['outline']['chapters'];now=state.get('step',0)
         running=bool(state.get('playing') or state.get('autoplay'));ready=state.get('ready',False)
         current=min(max(state.get('index',0),0),len(chapters)-1)
-        choose=bool(state.get('overview') or self.browse)
         row=top-36-54;d=42
-        if choose:
-            add('‹ Library',(x+12,row+8,100,32),'LIBRARY',role='pill')
-            if not state.get('overview'):add('Overview',(x+118,row+8,94,32),'OVERVIEW',role='pill')
-        else:add('‹ All chapters',(x+12,row+8,132,32),'BROWSE',role='pill')
+        add('‹ Lessons',(x+12,row+8,104,32),'LIBRARY',role='pill')
         add('Ⅱ',(x+w-12-2*d-8,row+3,d,d),'PAUSE',enabled=running,role='round')
         add('▶',(x+w-12-d,row+3,d,d),'PLAY',enabled=not running,role='round_primary')
         self._timeline(panel,state,current,add)
@@ -264,13 +271,11 @@ class PlayerHUD:
             for j,line in enumerate(lines):add(line,(x+16,bottom+(len(lines)-1-j)*19,w-32,19),role='reason_body',color=SLATE)
             bottom+=len(lines)*19+8
         add('//',(x+w-16,y,16,16),'RESIZE')
-        if choose:rows=self._chapter_rows(panel,row-6-bottom,chapters,-1 if state.get('overview') else current)
-        else:
-            c=chapters[current]
-            add(f"{current+1}  {c['title']}",(x+12,row-66,w-24-(120 if state.get('view_away') else 0),60),role='chapter_head',
-                entry={'picture':('chapter',c['first'],c['last'])})
-            if state.get('view_away'):add('◎  Reset view',(x+w-12-114,row-51,114,30),'RESET_VIEW',enabled=ready,role='pill')
-            row-=70;rows=self._part_rows(panel,c,now)
+        c=chapters[current]
+        add(f"{current+1}  {c['title']}",(x+12,row-66,w-24-(120 if state.get('view_away') else 0),60),role='chapter_head',
+            entry={'picture':('chapter',c['first'],c['last'])})
+        if state.get('view_away'):add('◎  Reset view',(x+w-12-114,row-51,114,30),'RESET_VIEW',enabled=ready,role='pill')
+        row-=70;rows=self._part_rows(panel,c,now)
         room=row-6-bottom
         def fits(start):                 # how many rows from this one on fill the room
             used=0
@@ -280,7 +285,7 @@ class PlayerHUD:
             return len(rows)-start
         max_scroll=next(k for k in range(len(rows)) if k+fits(k)>=len(rows))
         at=next((k for k,r in enumerate(rows) if r.get('now')),0)
-        key=(choose,current,at)
+        key=(current,at)
         if key!=self.last_active:        # the row being made comes into view, with the one before it
             self.last_active=key
             if at<self.scroll or at>=self.scroll+fits(self.scroll):self.scroll=max(0,at-1)
@@ -331,21 +336,6 @@ class PlayerHUD:
         for m in outline['marks']:
             if box[2]*m-last>=8:last=box[2]*m;add('',(box[0]+last,box[1]+6,7,7),role='mark')     # one dot for steps next to each other
         add('',(x+12,y+10,w-24,54),'SEEK',clamp(state.get('elapsed',0.)/max(.001,state.get('total',0.)),0,1),role='playhead')
-
-    def _chapter_rows(self,panel,room,chapters,current):
-        x,y,w,h=panel;gap=10;cols=2;lines=(len(chapters)+1)//2
-        cw=(w-24-gap-(16 if lines*128>room else 0))/cols;height=clamp(room/lines,128,cw*.95+gap)
-        rows=[]
-        for r in range(lines):
-            items=[]
-            for c,chapter in enumerate(chapters[r*cols:r*cols+cols]):
-                k=r*cols+c
-                items.append(dict(label=f"{k+1}  {chapter['title']}",box=(x+12+c*(cw+gap),0,cw,height-gap),role='chapter',
-                    action='FOLLOW_CHAPTER' if k==current else 'GOTO',value=chapter.get('resume',chapter['first']),selected=k==current,
-                    entry={'picture':('chapter',chapter['first'],chapter['last'])},
-                    subtitle=f"{max(1,round(chapter['minutes']))} min",progress=chapter.get('progress',0.)))
-            rows.append({'height':height,'items':items,'now':0<=current and r==current//cols})
-        return rows
 
     def _part_rows(self,panel,chapter,now):
         x,y,w,h=panel;rows=[];left=x+12;wide=w-24
@@ -525,7 +515,7 @@ class PlayerHUD:
             if action=='RESIZE':
                 font(a+2,b+2,label,11,(.60,.64,.70,1));continue
             # Generic buttons (pills, studio controls and library entries).
-            primary=action in ('STUDIO_UPLOAD','GUIDE_NEXT') or (action=='FOLLOW' and selected)
+            primary=action in ('STUDIO_OPEN','GUIDE_NEXT') or (action=='FOLLOW' and selected)
             if action:
                 fill=SLATE if primary else (1,1,1,1)
                 if hot:fill=tint(SLATE,.85) if primary else (.93,.95,.97,1)
@@ -555,14 +545,6 @@ class PlayerHUD:
             if c>measure(label,size)+(5 if small else 10):font(a+(4 if small else 7),b+(4 if small else d-17),label,size,paper if selected else INK)
         elif role=='mark':card(a-c/2,b,c,d,c/2,STAR,paper,1)
         elif role=='playhead':round_rect(a+c*item['value']-1.5,b,3,d,1.5,PLAYHEAD)
-        elif role=='chapter':
-            card(a,b,c,d,12,tint(NOW,.10) if selected else faint,NOW if selected or hot else line,2.5 if selected else 1.5)
-            picture(a+6,b+44,c-12,d-50,tint(NOW,.10) if selected else faint)
-            font(a+12,b+24,fit(label,14,c-24),14,NOW if selected else INK)
-            font(a+12,b+8,item['subtitle'],11,MUTED)
-            if item['progress']>=1:font(a+c-24,b+8,'✓',15,DONE)
-            elif item['progress']>0:
-                round_rect(a+66,b+11,c-80,4,2,tint(NOW,.15));round_rect(a+66,b+11,max(4,(c-80)*item['progress']),4,2,NOW)
         elif role=='chapter_head':
             picture(a,b,d,d,PANEL_BG)
             words=label.split(' ');lines=['']
@@ -652,7 +634,8 @@ class PlayerHUD:
         if typ!='LEFTMOUSE': return False
         if val=='RELEASE':
             if self.capture:
-                self.capture=None
+                action,_,_,_=self.capture;self.capture=None;self.foot=None
+                if action=='SEEK':send('SETTLE',self.went_on)      # let go: the step it stands at begins
                 return True
             return False
         if val!='PRESS' or not inside: return False
@@ -669,22 +652,19 @@ class PlayerHUD:
                 self.capture=('RESIZE',x,y,(a,b+h,w,h))
             elif action=='COLLAPSE':
                 self.x,self.top=a,b+h
-                if self.slim or self.begun and state.get('outline') and not self.collapsed and not self.browse and not state.get('overview'):self.unfolded=not self.unfolded
+                if self.slim or self.begun and state.get('outline') and not self.collapsed and not state.get('overview'):self.unfolded=not self.unfolded
                 else:self.collapsed=not self.collapsed
                 self.capture=('CLICK',x,y,None)
             elif action in ('SEEK','SPEED_SET'):
                 self.capture=(action,x,y,item['rect'])
+                if action=='SEEK':self.foot=b if self.slim else None;self.went_on=bool(state.get('playing'))
                 send(action,clamp((x-item['rect'][0])/max(1,item['rect'][2]),0,1))
             elif action in ('SCROLL_TRACK','SCROLL_THUMB'):
                 track=next(r['rect'] for r in items if r['action']=='SCROLL_TRACK')
                 if action=='SCROLL_TRACK':
                     self.scroll=round(clamp((track[1]+track[3]-y)/max(1,track[3]),0,1)*max_scroll)
                 self.capture=('SCROLL',x,y,(self.scroll,track[3]))
-            elif action in ('BROWSE','FOLLOW_CHAPTER'):       # only the panel changes: the lesson stays where it is
-                self.browse=action=='BROWSE';self.scroll=0;self.last_active=None
-                self.capture=('CLICK',x,y,None)
             else:
-                if action in ('GOTO','OVERVIEW'):self.browse=False
                 send(action,item['value'])
                 # Consume the release of a control click too, so it cannot
                 # finish a native select action in the model behind the HUD.

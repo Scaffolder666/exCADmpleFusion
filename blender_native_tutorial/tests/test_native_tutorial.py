@@ -281,8 +281,8 @@ class ViewportHUDTests(unittest.TestCase):
         self.assertTrue(self.event('LEFTMOUSE','RELEASE',x+w+42,y-32))
         self.assertGreater(self.layout()[0][2],w)
         self.click('SEEK')
-        self.assertEqual(self.actions[-1][0],'SEEK')
-        self.assertAlmostEqual(self.actions[-1][1],.5)
+        self.assertEqual([a for a,_ in self.actions[-2:]],['SEEK','SETTLE'])      # let go: that step begins
+        self.assertAlmostEqual(self.actions[-2][1],.5)
         self.assertFalse(self.event('MOUSEMOVE','NOTHING',2,2))
 
     def test_layout_stays_in_viewport_after_resize(self):

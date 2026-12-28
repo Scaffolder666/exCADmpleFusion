@@ -35,7 +35,7 @@ from bpy_extras.view3d_utils import location_3d_to_region_2d,region_2d_to_origin
 from mathutils import Euler, Matrix, Vector
 from .. import engine
 from ... import turn_check, op_actions, tutorial
-from . import viewport_hud, teacher, guidance, teaching, attention, camera, blender_look, adapt, compilation, scene_units, turning, clips, properties_guide, new_shape, outline, following
+from . import viewport_hud, teacher, guidance, teaching, attention, camera, blender_look, adapt, compilation, scene_units, turning, clips, properties_guide, new_shape, outline, following,learner_lock
 from ..visuals import blender_draw, step_picture
 TOUR=guidance.Tour()
 TEACHER=teacher.Teacher()
@@ -159,6 +159,8 @@ def _undone(*_):S['undone']=True
 def _tick():
     was_compiling=S['worker'] is not None
     _poll_compile()
+    if S.get('lock_shown') and not _locked():       # their turn began and the mouse has not moved
+        _show_lock(next((w for w in bpy.context.window_manager.windows if w.as_pointer()==S['window_id']),None),False)
     try:_sync_units()
     except Exception:pass
     if was_compiling and S['worker'] is None:_redraw()
@@ -833,7 +835,9 @@ def _thumbnail_mesh(entry):
         if lesson:
             compiled=_cache_path(lesson)
             if compiled.exists():
-                frame=engine.read_compiled(compiled)['steps'][-1]['frames'][-1]
+                steps=engine.read_compiled(compiled)['steps'];parts=list(step_picture.finished(steps).values())
+                if len(parts)>1:return _joined(parts)
+                frame=steps[-1]['frames'][-1]
                 tris=frame.get('triangles') or [f[:3] for f in frame['faces']]
                 return frame['vertices'],tris
             reference=Path(lesson).parent/'reference.json'
@@ -843,6 +847,13 @@ def _thumbnail_mesh(entry):
                 return data['vertices'],data['faces']
     except Exception:pass
     return None
+
+
+def _joined(parts):
+    """All parts of a finished model as one mesh: (vertices, triangles)."""
+    import numpy as np
+    at=np.cumsum([0]+[len(v) for v,_,_ in parts[:-1]])
+    return np.concatenate([v for v,_,_ in parts]),np.concatenate([t+k for (_,_,t),k in zip(parts,at)])
 
 
 def _thumbnail_triangles(vertices,triangles):
@@ -962,16 +973,6 @@ def _draw_hud():
     if hud is None:return
     hud.under=(ctx.region.height-_visible_top(ctx))/hud._scale(_hud_width(ctx),ctx.region.height)
     state=_hud_state()
-    if S.get('lesson') and not S.get('studio_mode'):           # offscreen first: it resets the blend state
-        if state.get('outline'):
-            _,items,_=hud.layout(_hud_width(ctx),ctx.region.height,state)
-            missing=[i['entry'] for i in items if 'picture' in (i.get('entry') or {}) and (id(S['lesson']),*i['entry']['picture']) not in _PLACES]
-            for entry in missing[:2]:_place_picture(entry)      # a few at a time: the view never stalls
-            if missing[2:]:_redraw()
-        else:
-            for d in state.get('steps') or []:
-                if d.get('end') is not None:_step_thumb(d['end'])
-            if state.get('final_index') is not None:_step_thumb(state['final_index'])
     gpu.state.blend_set('ALPHA')
     try:
         hud.dpi=_dpi()
@@ -986,6 +987,21 @@ def _draw_hud():
                 _dim_rect(panel, .12)
     finally:
         gpu.state.blend_set('NONE')
+
+
+def _prepare_pictures():
+    """The panel's pictures that are not there yet. Last in a drawing pass: what is drawn after an offscreen
+    picture in the same pass is lost, so a panel drawn after it would be gone until something moves."""
+    if S['hud'] is None or not S.get('lesson') or S.get('studio_mode'):return
+    ctx=bpy.context;state=_hud_state();lesson=id(S['lesson'])
+    if state.get('outline'):
+        _,items,_=S['hud'].layout(_hud_width(ctx),ctx.region.height,state)
+        missing=[i['entry'] for i in items if 'picture' in (i.get('entry') or {}) and (lesson,*i['entry']['picture']) not in _PLACES]
+        for entry in missing[:2]:_place_picture(entry)      # a few at a time: the view never stalls
+    else:
+        missing=[k for k in [d.get('end') for d in state.get('steps') or []]+[state.get('final_index')] if k is not None and (lesson,k) not in _STEP_THUMBS]
+        for k in missing:_step_thumb(k)
+    if missing:_redraw()
 
 
 def _draw_focus_frame(rect,color):
@@ -2081,6 +2097,7 @@ def _draw_viewport_pixels():
         overlay=S.get('attention_overlay')
         # During the learner's turn the turn card replaces the teacher's card.
         if overlay and not S.get('turn'):overlay()
+        _prepare_pictures()
 
 
 def _toggle_concept():
@@ -4810,6 +4827,9 @@ def _hud_action(context,area,region,action,value):
         elif action=='GOTO':
             S['overview_active']=False;S['overview_hold']=None
             _jump_to_step(value);_play()
+        elif action=='SETTLE' and S['lesson']:      # the timeline was let go: that step from its start, on if it was playing
+            _jump_to_step(engine.position(S['lesson'],S['elapsed'])['index'])
+            if value:_play()
         elif action in ('NEXT','PREVIOUS') and S['lesson']:
             p=engine.position(S['lesson'],S['elapsed'])
             chapters=engine.design_decisions(S['lesson'])
@@ -5957,7 +5977,7 @@ def load_lesson(path):
     S['overview_active']=False;S['overview_hold']=None
     S['orientation_index']=0;S['orientation_started']=None;S['orientation_hold']=None
     S['orientation_focus']=None;S['orientation_triangles']=[];S['orientation_edges']=[]
-    if S['hud']:S['hud'].scroll=0;S['hud'].last_active=None;S['hud'].browse=False
+    if S['hud']:S['hud'].scroll=0;S['hud'].last_active=None
     S['steps_done']=set();S['outline_at']=None;S['progress_save']=None;_PLACES.clear()
     S['spec']=loaded['path']
     S['loaded_tutorial']=loaded
@@ -5970,6 +5990,18 @@ def load_lesson(path):
 _PASSIVE_EVENTS={'MOUSEMOVE','INBETWEEN_MOUSEMOVE','TIMER','TIMER0','TIMER1','TIMER2',
                  'TIMER_JOBS','TIMER_AUTOSAVE','TIMER_REPORT','TIMERREGION','NONE',
                  'WINDOW_DEACTIVATE','ACTIONZONE_AREA','ACTIONZONE_REGION'}
+
+
+def _locked():
+    return learner_lock.locked(S,bool(TOUR.waiting))
+
+
+def _show_lock(win,on):
+    """Blender's own "not here" pointer while the learner's clicks do nothing. Only the pointer is set."""
+    if not win or bool(S.get('lock_shown'))==on:return
+    S['lock_shown']=on
+    if on:win.cursor_modal_set('STOP')
+    else:win.cursor_modal_restore()
 
 
 def _note_learner_event(event):
@@ -6008,7 +6040,7 @@ class EXCAD_OT_open_floating(bpy.types.Operator):
             self.hud.reset_input()
             self.hud.collapsed=False
             S['hud_token']+=1
-            self.token=S['hud_token']
+            self.token=S['hud_token'];self.down=False
             S['hud_open']=True
             context.window_manager.modal_handler_add(self)
             if not S.get('studio_mode') and S['lesson'] is None and S['worker'] is None:
@@ -6026,6 +6058,7 @@ class EXCAD_OT_open_floating(bpy.types.Operator):
         if self.token!=S['hud_token']:
             return {'CANCELLED','PASS_THROUGH'}
         if not S['hud_open']:
+            _show_lock(context.window,False)
             # Eat only the release corresponding to the close button.
             if self.hud.capture and event.type=='LEFTMOUSE' and event.value=='RELEASE':
                 self.hud.reset_input()
@@ -6041,24 +6074,30 @@ class EXCAD_OT_open_floating(bpy.types.Operator):
                    and a.type=='VIEW_3D'),None)
         if area is None:
             S['hud_open']=False;S['playing']=False;S['autoplay']=False;S['visible']=False
-            self.hud.reset_input()
+            self.hud.reset_input();_show_lock(win,False)
             return {'CANCELLED','PASS_THROUGH'}
         region=next((r for r in area.regions if r.type=='WINDOW'),None)
         if region is None:return {'PASS_THROUGH'}
         x,y=event.mouse_x-region.x,event.mouse_y-region.y
         if event.type=='LEFTMOUSE' and event.value=='RELEASE' and S.pop('callout_capture',False):
             return {'RUNNING_MODAL'}
-        # Never capture shortcuts, native modeling, or another editor.
+        # The learner's clicks and keys reach Blender whenever it is not the teacher's part (learner_lock).
         # When dragging a HUD control, retain ownership until mouse release.
+        locked=_locked()
+        down=self.down
+        if event.type=='LEFTMOUSE':self.down=event.value!='RELEASE' and not locked
+        self.hud.dpi=_dpi()
+        _show_lock(win,locked and not self.hud.over(x,y,_hud_width(context),region.height))
         if not self.hud.capture:
             if not (0<=x<region.width and 0<=y<region.height):
                 if self.hud.hover is not None:
                     self.hud.hover=None;area.tag_redraw()
-                return {'PASS_THROUGH'}
+                return {'RUNNING_MODAL'} if locked and learner_lock.keeps_back(event.type,event.value,False,down) else {'PASS_THROUGH'}
             # Overlapping N-sidebar/toolbar should keep their native input.
             if any(r.type in ('UI','TOOLS','HEADER','TOOL_HEADER') and r.width>1 and r.height>1
                    and r.x<=event.mouse_x<r.x+r.width and r.y<=event.mouse_y<r.y+r.height
                    for r in area.regions):
+                if locked and learner_lock.keeps_back(event.type,event.value,False,down):return {'RUNNING_MODAL'}
                 _note_learner_event(event)
                 return {'PASS_THROUGH'}
         # The contextual Next is owned by its local callout, not the player HUD.
@@ -6084,7 +6123,6 @@ class EXCAD_OT_open_floating(bpy.types.Operator):
                 _hud_action(context,area,region,'GUIDE_NEXT',None)
                 return {'RUNNING_MODAL'}
         previous_hover=self.hud.hover
-        self.hud.dpi=_dpi()
         try:
             consumed=self.hud.handle(event,x,y,_hud_width(context),region.height,_hud_state(),
                                       lambda action,value:_hud_action(context,area,region,action,value))
@@ -6096,6 +6134,7 @@ class EXCAD_OT_open_floating(bpy.types.Operator):
         # Modeling events are the learner's own input. The reference has no
         # object, mode, selection or tool state to reset, so playback can continue.
         if consumed or previous_hover!=self.hud.hover:area.tag_redraw()
+        if not consumed and locked and learner_lock.keeps_back(event.type,event.value,True,down):return {'RUNNING_MODAL'}
         if not consumed:_note_learner_event(event)
         return {'RUNNING_MODAL'} if consumed else {'PASS_THROUGH'}
 

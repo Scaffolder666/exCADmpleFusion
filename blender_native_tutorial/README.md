@@ -18,10 +18,9 @@ A change to one feature must not silently remove or weaken another. In
 particular, tutorial playback and navigation must never change the learner's
 geometry, scene, selection, modeling mode, active tool or Undo history.
 
-The current Studio has STEP upload, optional TXT/JSON context and a persistent
-Tutorial Library. The same floating HUD becomes the Player, with a short
-overview, directly playable fabrication-related decisions, persistent reasoning,
-and basic transport. Tool/geometry attention, cursor gestures, speech and local
+The first screen opens a lesson exported by the website, or one opened before.
+The same floating panel becomes the Player: one timeline with a block per
+chapter, and above it the step it stands at. Tool/geometry attention, cursor gestures, speech and local
 first-visit Next appear in context. There is no Watch/Follow, Repeat, manual
 authoring, or exposed AI connection panel.
 
@@ -38,7 +37,7 @@ For initial STEP setup only, add `--with-step`. For initial Gemini credential
 setup only, add `--configure-gemini`. The credential stays on the local machine.
 Do not commit it. Disable the earlier legacy native_tutorial add-on to avoid
 registration conflicts. Reopen Blender, press N in the 3D Viewport and choose
-**exCAMple → Open Tutorial Library**. See [native build instructions](puree_ui/README.md).
+**EXCAMPLE → Lessons**. See [native build instructions](puree_ui/README.md).
 
 The builder runs the current regression scripts and syntax/package/import
 checks before reporting a successful install. Desktop interaction remains

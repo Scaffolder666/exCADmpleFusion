@@ -280,15 +280,18 @@ FAINT = (.47, .51, .60)
 _WHOLE = {}
 
 
+def finished(steps):
+    """{part: its finished mesh} without the parts that only cut others."""
+    cutters = _cutters(steps)
+    last = {s.get('object'): s['frames'][-1] for s in steps if s.get('frames') and s.get('object') not in cutters}
+    return {name: _mesh(frame) for name, frame in last.items()}
+
+
 def _whole(steps):
-    """{part: its finished mesh} without the parts that only cut others; kept for the lesson shown last."""
+    """The finished parts, kept for the lesson shown last."""
     if id(steps) not in _WHOLE:
-        cutters, parts = _cutters(steps), {}
-        for step in steps:
-            if step.get('frames') and step.get('object') not in cutters:
-                parts[step.get('object')] = step['frames'][-1]
         _WHOLE.clear()
-        _WHOLE[id(steps)] = {name: _mesh(frame) for name, frame in parts.items()}
+        _WHOLE[id(steps)] = finished(steps)
     return _WHOLE[id(steps)]
 
 

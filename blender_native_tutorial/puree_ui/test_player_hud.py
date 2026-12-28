@@ -100,8 +100,8 @@ class PlayerTests(unittest.TestCase):
         _,items,_=hud.layout(1600,1000,state);x,y,w,h=next(i for i in items if test(i))['rect'];calls=[]
         self.assertTrue(hud.handle(Event(),x+w/2,y+h/2,1600,1000,state,lambda a,v:calls.append((a,v))));hud.reset_input()
         return calls
-    def test_parts_choose_then_follow(self):
-        # User decision 2026-12-25: choose a chapter by its picture, then follow one section part by part.
+    def test_parts_timeline_with_the_step_above(self):
+        # User decision 2026-12-28: no page to choose a chapter first; the timeline is the way around.
         hud=HUD();state=self.outline()
         panel,items,_=hud.layout(1600,1000,state)
         self.assertEqual([(i['label'],i.get('state')) for i in items if i['role'] in ('part_card','part_now')],[('Part 0','done'),('Part 1',None),('Part 2','next')])
@@ -109,12 +109,7 @@ class PlayerTests(unittest.TestCase):
         self.assertEqual([(i['label'],i['selected'],i['star']) for i in items if i['role']=='tool'],[('Cube',False,False),('Move',True,True)])
         self.assertFalse([i for i in items if i['role'] in ('card','chip')])
         self.assertTrue(all(i['rect'][1]>=panel[1] and i['rect'][0]>=panel[0] for i in items))
-        self.assertEqual(self.click(hud,state,lambda i:i['label']=='‹ All chapters'),[])                    # the lesson stays where it is
-        _,items,_=hud.layout(1600,1000,state)
-        self.assertEqual([i['label'] for i in items if i['role']=='chapter'],['1  Base','2  Housing'])
-        self.assertEqual(self.click(hud,state,lambda i:i['label']=='1  Base'),[]);self.assertFalse(hud.browse)  # back to the same place
-        self.click(hud,state,lambda i:i['label']=='‹ All chapters')
-        self.assertEqual(self.click(hud,state,lambda i:i['label']=='2  Housing'),[('GOTO',10-2)]);self.assertFalse(hud.browse)
+        self.assertFalse([i for i in items if i['role']=='chapter' or i['action'] in ('BROWSE','OVERVIEW')])
         self.assertEqual(self.click(hud,state,lambda i:i['label']=='Part 2'),[('GOTO',4)])
         self.assertEqual(self.click(hud,state,lambda i:i['label']=='Shape the foot'),[('GOTO',6)])
     def test_the_panel_is_slim_while_the_learner_works(self):
@@ -137,11 +132,25 @@ class PlayerTests(unittest.TestCase):
         drawn=[]
         HUD().draw(1600,1000,dict(self.outline(),asked=True,view_away=True,error='Off'),lambda *a:None,lambda *a:drawn.append(a[2]),lambda t,s:len(str(t))*s*.5,lambda *a:None,lambda *a:drawn.append(a[3]),lambda x,y,w,h,e:drawn.append(e['picture'][0]))
         for what in ('chapter','part','icon:cube','Part 1','Move','◎  Reset view','Off'):self.assertIn(what,drawn)
-    def test_parts_overview_shows_the_chapters_and_its_words(self):
-        hud=HUD();state=dict(self.outline(),overview=True,index=-1);_,items,_=hud.layout(1600,1000,state)
-        self.assertEqual(len([i for i in items if i['role']=='chapter']),2)
-        self.assertFalse([i for i in items if i['role']=='chapter' and i['selected']])
+    def test_parts_opening_shows_the_first_step_and_its_words(self):
+        hud=HUD();state=dict(self.outline(),overview=True,index=-1,step=0);_,items,_=hud.layout(1600,1000,state)
+        self.assertEqual([i['label'] for i in items if i['role']=='chapter_head'],['1  Base'])
         self.assertTrue([i for i in items if 'A stand holds a phone.' in i['label']])
+    def test_dragging_the_timeline(self):
+        # It stays under the pointer, shows the step it stands at, and that step begins when it is let go.
+        hud=HUD();state=dict(self.outline(),asked=True,playing=True);size=(1600,1000);calls=[];send=lambda a,v:calls.append((a,v))
+        def event(kind,value,x):e=Event();e.type,e.value=kind,value;return hud.handle(e,x,y,*size,state,send)
+        slim,items,_=hud.layout(*size,state);x,y,w,h=next(i for i in items if i['action']=='SEEK')['rect'];y+=h/2
+        self.assertTrue(event('LEFTMOUSE','PRESS',x+w*.3));state.update(asked=False,playing=False,step=8,index=1)     # dragged into chapter 2
+        self.assertTrue(event('MOUSEMOVE','NOTHING',x+w*.9))
+        panel,items,_=hud.layout(*size,state)
+        self.assertEqual(panel[2],slim[2]);self.assertAlmostEqual(panel[1],slim[1])
+        self.assertEqual([i['label'] for i in items if i['role'] in ('slim_head','slim_now')],['2  Housing','Part 4'])
+        hud.foot=1000/hud._scale(*size)-60-slim[3]/hud._scale(*size);state.update(step=3,index=0);panel,items,_=hud.layout(*size,state)
+        self.assertLessEqual(panel[1]+panel[3],1000-45*hud._scale(*size)+.1)                             # never under Blender's own bars
+        self.assertTrue(event('LEFTMOUSE','RELEASE',x+w*.9))
+        self.assertEqual([a for a,_ in calls],['SEEK','SEEK','SETTLE']);self.assertAlmostEqual(calls[1][1],.9);self.assertIs(calls[2][1],True)
+        self.assertGreater(hud.layout(*size,state)[0][3],slim[3])                                         # the new section, whole
     def test_parts_timeline_is_the_seek_bar(self):
         hud=HUD();state=self.outline();_,items,_=hud.layout(1600,1000,state)
         a,b=[i['rect'] for i in items if i['role']=='block'];self.assertGreater(a[2],2.5*b[2])       # as wide as the chapter is long
@@ -165,6 +174,12 @@ class PlayerTests(unittest.TestCase):
         state['steps'][1].update(tools=['Cube','Bevel'])
         _,items,_=hud.layout(1600,1000,state)
         self.assertEqual({i['label'] for i in items if i.get('role')=='chip'},{'CUBE','BEVEL'})
+    def test_the_first_screen_only_opens_lessons(self):
+        # User decision 2026-12-28: no examples, nothing to upload or build.
+        hud=HUD();panel,items,_=hud.layout(1600,1000,{'studio':True,'entries':[]})
+        self.assertEqual([(i['label'],i['action']) for i in items if i['action'] not in ('MOVE','COLLAPSE','CLOSE')],[('Open a lesson…','STUDIO_OPEN')])
+        self.assertLess(panel[3],.3*1000)
+        two=dict(studio=True,entries=[{'id':'a','title':'V4','lesson':None}]);self.assertGreater(hud.layout(1600,1000,two)[0][3],panel[3])
     def test_library_is_a_grid_of_tiles(self):
         hud=HUD()
         state={'studio':True,'entries':[{'id':str(i),'title':f'Tutorial {i}','lesson':None} for i in range(7)]}

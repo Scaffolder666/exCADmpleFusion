@@ -485,10 +485,9 @@ class ThesisWordingTests(unittest.TestCase):
         beat=attention['presented_beat']({'id':'s','operator':'mesh.bevel','tool':'Bevel','tool_why':'Why.'},'TOOL',None,True)
         self.assertNotIn('try Bevel on your own model',attention['narration'](beat,True))
     def test_studio_and_status_words(self):
-        for w in ('New tutorial from a design','Design file','Design intent & fabrication notes (optional)','Build tutorial',
-                  'How it’s used · how it’s made'):
+        for w in ('Open a lesson…','How it’s used · how it’s made'):
             self.assertIn(w,self.hud,w)
-        for gone in ('Upload Model','Load Context','Artifact, use and fabrication context','WHY · BACKGROUND','AI-inferred design rationale','Animation speed','WHY: FABRICATION'):
+        for gone in ('New tutorial from a design','Build tutorial','All chapters','Upload Model','Load Context','Artifact, use and fabrication context','WHY · BACKGROUND','AI-inferred design rationale','Animation speed','WHY: FABRICATION'):
             self.assertNotIn(gone,self.hud,gone)
         compile_ui=(ROOT/'tutorial'/'runtime'/'compilation.py').read_text(encoding='utf8')
         self.assertIn('Building with real Blender operations',compile_ui)
