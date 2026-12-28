@@ -453,14 +453,14 @@ def _curve_actions(step,op,a,mine,mm):
 
 # Modifiers (2026-12-18): what each one is for, said the first time it is added.
 MODIFIER_INFO={
-    'MIRROR':('Mirror','Generate','Mirror builds the other half for us: we model one side and Blender keeps the other side the same.'),
+    'MIRROR':('Mirror','Generate','Mirror makes the other side for you.'),
     # Since Blender 5.0 the menu's plain "Array" adds another tool, with other settings.
-    'ARRAY':('Array (Legacy)','Generate','Array repeats the part: we model one and Blender lines up the copies. Change the one and every copy follows.'),
-    'BEVEL':('Bevel','Generate','The Bevel modifier rounds the sharp edges, the way a real cast or machined part has no knife-sharp corners.'),
-    'SOLIDIFY':('Solidify','Generate','Solidify gives a thin surface a wall thickness, like sheet metal.'),
-    'SUBSURF':('Subdivision Surface','Generate','Subdivision Surface smooths the shape by splitting every face; the few points we placed still steer it.'),
-    'BOOLEAN':('Boolean','Generate','Boolean cuts one part with another: the other part is the tool, like a drill or a mould.'),
-    'SCREW':('Screw','Generate','Screw spins the profile around an axis, like a lathe turning a part.'),
+    'ARRAY':('Array (Legacy)','Generate','Array makes copies in a row.'),
+    'BEVEL':('Bevel','Generate','Bevel cuts off the sharp edges.'),
+    'SOLIDIFY':('Solidify','Generate','Solidify makes a thin surface thicker.'),
+    'SUBSURF':('Subdivision Surface','Generate','Subdivision Surface makes the shape rounder.'),
+    'BOOLEAN':('Boolean','Generate','Boolean cuts one shape out of another.'),
+    'SCREW':('Screw','Generate','Screw spins an outline around a line.'),
     'WELD':('Weld','Generate','Weld joins points that sit on top of each other.'),
     'TRIANGULATE':('Triangulate','Generate','Triangulate splits every face into triangles.'),
 }

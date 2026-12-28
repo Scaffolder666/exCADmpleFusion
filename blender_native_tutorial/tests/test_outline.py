@@ -47,14 +47,17 @@ class OutlineTests(unittest.TestCase):
         part = first['sections'][0]['parts'][0]
         self.assertEqual((part['name'], part['first'], part['last']), ('Mount holes', 0, 2))
         self.assertEqual([(t['word'], t['icon'], t['last']) for t in part['tools']], [('Cylinder', 'cylinder', 0), ('Scale', 'scale', 2)])   # Apply is no picture
-        self.assertTrue(first['sections'][1]['parts'][0]['tools'][0]['star'])
+        self.assertNotIn('star', first['sections'][1]['parts'][0]['tools'][0])       # nothing that needs explaining (2026-12-28)
         self.assertEqual(b['marks'], [30 / 70])
         self.assertEqual([p['name'] for p in second['sections'][0]['parts']], ['Mount holes', 'Base'])
         self.assertAlmostEqual(first['to'], second['from'])
 
     def test_a_part_only_cut_again_says_so(self):
         b = outline.build(lesson(), [{'title': 'All', 'start': 0, 'end': 6}], lambda i: i * 10., 70.)
-        self.assertEqual([p['name'] for p in b['chapters'][0]['sections'][0]['parts']], ['Mount holes', 'Base', 'Mount holes', 'Cut the base'])
+        self.assertEqual([p['name'] for p in b['chapters'][0]['sections'][0]['parts']], ['Mount holes', 'Base', 'Finish the mount holes', 'Cut the base'])
+
+    def test_headings_are_sentences(self):
+        self.assertEqual([outline.sentence(t) for t in ('Pistons and Cylinders', 'V8 ECU', 'The VTEC Cover')], ['Pistons and cylinders', 'V8 ECU', 'The VTEC cover'])
 
     def test_only_steps_gone_through_are_ticked(self):
         b = outline.progress(built(), 6, {0, 1, 2}, 70.)

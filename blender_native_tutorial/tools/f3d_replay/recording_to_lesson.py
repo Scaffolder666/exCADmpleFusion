@@ -885,7 +885,7 @@ def assembly_chapters(steps, assemblies):
         a = assemblies[g]
         parts = list(dict.fromkeys(re.sub(r"\.\d{3}$", "", st["part"]) for st in sts))
         made.append(parts)
-        speech = "Group %d of %d: %s. %s" % (n + 1, len(runs), a["title"], a.get("why") or "")
+        speech = "%s. %s" % (a["title"], a.get("why") or "")
         result.append({"id": "c%d" % (n + 1), "title": a["title"][:120],
                        "reasoning": (a.get("why") or a["title"] + ".")[:1800],      # what a learner reads; counts stay out
                        "source": "ai-inferred", "step_ids": [st["id"] for st in sts],
@@ -1069,8 +1069,7 @@ def write(blend_out, expect_out, give=(), sections=None):
     mm = float(data.get("mm_per_unit") or 0) or None
     lesson = {"format": FORMAT, "title": title, "base": {"kind": "cube" if cube else "empty"}, "unit": "Blender units",
               "steps": steps, "method": "blend-recording",
-              "overview": "Build %s in Blender the way it was recorded: %d parts, %d operations." % (
-                  title, len(names), len(steps)),
+              "overview": "We make it part by part. There are %d parts." % len(names),
               "project": {"name": title, "parts": sum(1 for v in report.values() if v == "taught"),
                           "generator": "blend-recording"}}
     if mm:

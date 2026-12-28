@@ -2539,3 +2539,19 @@ Repaired afterwards (F07), found on the radial engine (86 parts), "Move the flyw
 Tests: `tests` 178 passed; `puree_ui` 324 passed, 9 skipped.
 
 Desktop checks (real mouse and keys under xvfb, small V4): at step 19, during the demonstration, clicks and keys in the view and clicks on the toolbar, a menu, a Properties tab and the Outliner changed nothing; the view could be turned; after Pause, X deleted. Dragging the timeline from the whole and the slim panel looked at in pictures. With the lock, steps 0-5, 14-21, 24-29 and 40-48 were done as asked. Not checked: a Mac (its file window, trackpad), other Blender windows of the same session (not locked), clicking the axis ball at the top right (kept back like other clicks), a real person.
+
+## Change report: The Blender cards follow the Studio's card (2026-12-28)
+
+Request (user): "Blender 里的卡片也同样改一下", after the Studio's card was changed: what is only to look at apart from what one operates, no exact sizes, the simplest words, nothing said twice, no signs that need explaining.
+
+Feature IDs changed: F07, F11, F13, F18; F09 (words of the STEP prompt). Version 1.26.0. No new control, one removed.
+
+- Step card: picture, sentence and a short grey reason (at most 16 words, no numbers) at the left; Skip and Watch again on their own ground at the right. The "+" with exact sizes and shortcuts is gone; the lesson file keeps them.
+- Panel: no orange frame or dot on tools; tools are pictures without a frame, the current one purple. The dots on the timeline stay. A part worked on again is "Finish the …" or "Cut the …". Chapter titles are in sentence case.
+- Words: one short sentence per tool, as in the Studio. A card's text does not repeat its heading, and the banner at the top goes while the hand says the same. New lessons no longer say "Group 1 of 4" or count operations; the player leaves "Group 1 of 4" out of older ones.
+
+Automated tests: `tests` 180 passed; `puree_ui` 326 passed, 9 skipped.
+
+Desktop checks (real mouse, Blender 5.3 under xvfb): small V4 step 0, Radial steps 2 (with the wrong part selected first) and 10. A first try found a missing import that no test had caught; a test now checks it. Not checked: the other steps with 1.26.0, the voice, a Mac, a real person.
+
+Known limitations: words the AI wrote into lessons exported earlier stay as they are ("Draws box shapes. Use it to block out the base foot."); exporting again from the Studio gives the short ones.

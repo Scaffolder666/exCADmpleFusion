@@ -551,7 +551,7 @@ class RecordedLessonTests(unittest.TestCase):
         chs = RL.assembly_chapters(out, asm)
         self.assertEqual([(c['title'], c['step_ids']) for c in chs],
                          [('Engine block', ['b1', 'c1', 'b2']), ('Crank train', ['r1']), ('Cooling', ['f1', 'f2'])])
-        self.assertEqual(chs[0]['script'][0]['speech'], 'Group 1 of 3: Engine block. The block and its bores.')
+        self.assertEqual(chs[0]['script'][0]['speech'], 'Engine block. The block and its bores.')
         self.assertTrue(all(c['source'] == 'ai-inferred' for c in chs) and all('group_index' not in x for x in out))
         self.assertEqual(RL.normalize_assemblies(dict(reply, model='  V8   engine '), names)['model'], 'V8 engine')   # the model's name for the title
         self.assertNotIn('model', RL.normalize_assemblies(reply, names))

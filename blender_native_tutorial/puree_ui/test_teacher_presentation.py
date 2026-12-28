@@ -447,6 +447,7 @@ class GenerationPromptTests(unittest.TestCase):
                      'the teacher first shows it','Adjust Last Operation panel','one axis at a time','selecting FIRST and then clicking the toolbar tool','naming the select mode before every selection','drag the yellow plus handle','dragging the Scale/Move handles','looping arrow','no upper limit: as many as the design needs','WHOLE FIRST, THEN DETAIL','HUMAN MODELING LOGIC','a noun phrase naming what the feature is',"never a nameless 'Add a cube'",'spoken = shown','the view that shows the change best',"'Layout · Engine block'",'stays after the operations of the part it reads'):
             self.assertIn(rule,src,rule)
         self.assertIn('write so a 14-year-old understands',src)
+        self.assertIn('use the simplest words and say nothing twice',src)
         self.assertIn('do not preview or name a tool introduced later',src)
         self.assertIn('introduces the mode before the tool',src)
         self.assertIn('name the tool once when showing where to click',src)
@@ -939,6 +940,22 @@ class VoicePaceTests(unittest.TestCase):
         self.assertIn('GHOST_CHANGE=(*FOCUS_YELLOW[:3],.42)',src)
 
 
+class SimplestWordsTests(unittest.TestCase):
+    """The simplest words and nothing twice on one card (user decision 2026-12-28)."""
+    def test_words(self):
+        self.assertEqual(attention['without_name']('Scale makes a part bigger or smaller.','Scale'),'Makes a part bigger or smaller.')
+        self.assertEqual(attention['without_name']('Base frame. Holds the engine.','Base Frame'),'Holds the engine.')
+        self.assertEqual(attention['without_name']('Movement is slow.','Move'),'Movement is slow.')
+        self.assertEqual(attention['speech_text']({'speech':'Group 1 of 4: Base Frame. Holds the engine.'}),'Base Frame. Holds the engine.')
+        beat=attention['presented_beat']({'operator':'object.transform','tool':'Move'},'TOOL',None)
+        self.assertEqual(beat['caption'],'Move slides a part.')
+        for text in list(attention['TOOL_COPY'].values())+list(attention['TOOL_WORDS'].values()):self.assertLessEqual(len(text.split()),12,text)
+    def test_every_module_used_is_imported(self):
+        # 1.26.0 while being made: a missing import showed only when Blender drew the card.
+        src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
+        for name in ('re','math','time'):self.assertIn('\nimport '+name+'\n',src)
+
+
 class AuthorWordsOnCardTests(unittest.TestCase):
     """A recorded lesson's author/AI instruction replaces the action label on the card (user request 2026-12-24)."""
     def test_card_uses_told_how_only_for_recorded_action_turns(self):
@@ -948,10 +965,11 @@ class AuthorWordsOnCardTests(unittest.TestCase):
         self.assertIn("not any('rec' in st for st in lesson['steps'])",src)     # STEP lessons keep their cards
         self.assertIn("if not turn.get('action') or turn['first']==START",src)
 
-    def test_task_card_leads_with_the_task_and_folds_the_keys_away(self):
+    def test_task_card_leads_with_the_task_and_has_no_exact_sizes(self):
         src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
         body=src.split('def _draw_task_card')[1].split('\ndef ')[0]
         self.assertIn("else _step_do(first)\n",body)
-        self.assertIn("keys=_wrap_px(exact,w-2*pad,ss,4) if opened else []",body)
-        self.assertIn("('TURN_MORE','–' if opened else '+'",body)        # the "+" opens and closes them
+        self.assertNotIn('TURN_MORE',body)             # no exact sizes and shortcuts (user decision 2026-12-28)
+        self.assertIn("_step_reason(first)",body)
+        self.assertIn('CONTROLS',body)                 # what one presses is on its own ground
         self.assertIn("turn.get('action') and turn['first']!=START and _step_do(turn['first'])",src)   # other lessons keep their card

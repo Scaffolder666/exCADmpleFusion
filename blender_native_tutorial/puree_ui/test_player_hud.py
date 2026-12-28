@@ -90,7 +90,7 @@ class PlayerTests(unittest.TestCase):
     def outline(self,parts=3):
         """Two chapters; the first has two sections, the first of them with three parts of two steps each."""
         def made(k,state):return {'name':f'Part {k}','first':2*k,'last':2*k+1,'state':state,'tools':[
-            {'icon':'cube','word':'Cube','first':2*k,'last':2*k,'star':False,'state':'done'},{'icon':'move','word':'Move','first':2*k+1,'last':2*k+1,'star':True,'state':'now'}]}
+            {'icon':'cube','word':'Cube','first':2*k,'last':2*k,'state':'done'},{'icon':'move','word':'Move','first':2*k+1,'last':2*k+1,'state':'now'}]}
         rows=[made(k,'done' if k==0 else 'now' if k==1 else 'next') for k in range(parts)];n=2*parts
         one={'title':'Base','first':0,'last':n+1,'from':0.,'to':.75,'minutes':8,'progress':.3,'done':False,'resume':3,'sections':[
             {'title':'Mount the plate','first':0,'last':n-1,'state':'now','parts':rows},{'title':'Shape the foot','first':n,'last':n+1,'state':'next','parts':[made(parts,'next')]}]}
@@ -106,7 +106,7 @@ class PlayerTests(unittest.TestCase):
         panel,items,_=hud.layout(1600,1000,state)
         self.assertEqual([(i['label'],i.get('state')) for i in items if i['role'] in ('part_card','part_now')],[('Part 0','done'),('Part 1',None),('Part 2','next')])
         self.assertEqual([i['label'] for i in items if i['role']=='section'],['Mount the plate','Shape the foot'])   # only the open one shows its parts
-        self.assertEqual([(i['label'],i['selected'],i['star']) for i in items if i['role']=='tool'],[('Cube',False,False),('Move',True,True)])
+        self.assertEqual([(i['label'],i['selected']) for i in items if i['role']=='tool'],[('Cube',False),('Move',True)])
         self.assertFalse([i for i in items if i['role'] in ('card','chip')])
         self.assertTrue(all(i['rect'][1]>=panel[1] and i['rect'][0]>=panel[0] for i in items))
         self.assertFalse([i for i in items if i['role']=='chapter' or i['action'] in ('BROWSE','OVERVIEW')])

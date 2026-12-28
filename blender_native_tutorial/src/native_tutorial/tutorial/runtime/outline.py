@@ -20,6 +20,11 @@ def plain(name):
     return ' '.join(w[0].upper()+w[1:] if i==0 else w if w.isupper() and len(w)>1 else w.lower() for i,w in enumerate(text))[:60]
 
 
+def sentence(title):
+    """'Pistons and Cylinders' -> 'Pistons and cylinders', like every other heading; 'V8 ECU' stays."""
+    return re.sub(r' [A-Z](?=[a-z]+\b)',lambda m:m.group().lower(),str(title))
+
+
 def _tool(lesson,index):
     """(icon, word) of a step's tool; None for a step that only tidies up (Apply Scale)."""
     step=lesson['steps'][index];icon=clips.icon(lesson,index);operator=str(step.get('operator'))
@@ -29,7 +34,7 @@ def _tool(lesson,index):
     return icon,(word[4:] if word.startswith('Add ') else word).split(' ')[0] if icon else word
 
 
-def _parts(lesson,first,last,marked):
+def _parts(lesson,first,last):
     """The parts made in steps first..last, one row each time the work moves on to another part."""
     rows=[]
     for i in range(first,last+1):
@@ -37,11 +42,10 @@ def _parts(lesson,first,last,marked):
         if not rows or rows[-1]['name']!=name:rows.append({'name':name,'object':step.get('object'),'first':i,'last':i,'tools':[]})
         row=rows[-1];row['last']=i;tool=_tool(lesson,i)
         if row['tools'] and (tool is None or tool==(row['tools'][-1]['icon'],row['tools'][-1]['word'])):row['tools'][-1]['last']=i
-        elif tool:row['tools'].append({'icon':tool[0],'word':tool[1],'first':i,'last':i,'star':False})
-        if i in marked and row['tools']:row['tools'][-1]['star']=True
-    for k,row in enumerate(rows):          # the same part again, only to be cut: its name alone would look like a repeat
-        if [t['word'] for t in row['tools']]==['Boolean'] and any(r['object']==row['object'] for r in rows[:k]):
-            row['name']='Cut the '+row['name'][0].lower()+row['name'][1:]
+        elif tool:row['tools'].append({'icon':tool[0],'word':tool[1],'first':i,'last':i})
+    for k,row in enumerate(rows):          # the same part again: its name alone would look like a repeat (as in the Studio)
+        if any(r['object']==row['object'] for r in rows[:k]):
+            row['name']=('Cut the ' if [t['word'] for t in row['tools']]==['Boolean'] else 'Finish the ')+(row['name'] if row['name'][:2].isupper() else row['name'][0].lower()+row['name'][1:])
     return rows
 
 
@@ -51,8 +55,8 @@ def build(lesson,chapters,start,total):
     for c in chapters:
         spans=[(str(x.get('title') or 'Section'),index[x['step_ids'][0]],index[x['step_ids'][-1]]) for x in c.get('sections') or ()
                if x.get('step_ids') and x['step_ids'][0] in index and x['step_ids'][-1] in index]
-        sections=[{'title':t,'first':a,'last':b,'parts':_parts(lesson,a,b,marked)} for t,a,b in spans or [('',c['start'],c['end'])]]
-        out.append({'title':str(c.get('title') or 'Chapter'),'first':c['start'],'last':c['end'],'sections':sections,
+        sections=[{'title':t,'first':a,'last':b,'parts':_parts(lesson,a,b)} for t,a,b in spans or [('',c['start'],c['end'])]]
+        out.append({'title':sentence(c.get('title') or 'Chapter'),'first':c['start'],'last':c['end'],'sections':sections,
                     'from':start(c['start'])/total,'to':(start(c['end']+1) if c['end']+1<len(lesson['steps']) else total)/total})
     return {'chapters':out,'marks':sorted(start(i)/total for i in marked)}
 

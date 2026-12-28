@@ -26,6 +26,7 @@ import bpy
 import blf
 import gpu
 import math
+import re
 import time
 from pathlib import Path
 from bpy.app.handlers import persistent
@@ -1590,8 +1591,9 @@ def _draw_teacher_gesture():
         # The task being completed leads; what the hand presses is the small line
         # under it (user request 2026-12-24).
         task=_task_name(p['index']) if stage=='OPERATE' or label.startswith('Click the ') else ''
+        if task:S['hand_says']=(task,time.monotonic())
         head=_fit_text(task,size,free-20-28*k);small=round(15*k) if task else size
-        if task and step['operator']=='object.transform' and _step_do(p['index']) and not (S.get('turn') or {}).get('more_open') and op_actions.is_typing(label):
+        if task and step['operator']=='object.transform' and _step_do(p['index']) and op_actions.is_typing(label):
             # Sized or placed by eye: how to do it with the mouse. Sizes and keys show once the card's bottom line is open;
             # settings that must be typed (a modifier's numbers) always show.
             label=(_current_sub(p) or {}).get('hand') or _step_label(p['index'])
@@ -2801,9 +2803,10 @@ def _draw_clip():
     pad=18*k;fs=round(21*k);small=round(16*k);icon=64*k if clip['kind']=='tool' else 0
     room=min(620*k,right-left-24*k)-2*pad-(icon+pad if icon else 0)
     if room<120*k:return
-    lines=_wrap_px(clip['say'],room,fs,5);head=''
+    head=''
     if clip['kind']=='tool':
         key=str(step.get('shortcut') or '').strip();head=str(step.get('tool') or '')+('   '+key if key else '')
+    lines=_wrap_px(attention.without_name(clip['say'],str(step.get('tool') or '') if head else ''),room,fs,5)
     text_h=len(lines)*fs*1.4+(small*1.7 if head else 0);h=max(text_h,icon)+2*pad
     w=max([_measure(l,fs) for l in lines]+[_measure(head,small) if head else 0])+2*pad+(icon+pad if icon else 0)
     x=left+(right-left-w)/2;y=bottom+36*k
@@ -2856,6 +2859,8 @@ def _draw_step_banner():
     if S['intro_done']>=len(S['lesson']['steps']):return
     ctx=bpy.context;k=_k();left,bottom,right,top=_usable_window(ctx);right=min(right,_free_right(ctx))
     text=_save_hint(S['intro_done']) or _step_label(S['intro_done']);fs=round(17*k);pad=14*k
+    said,when=S.get('hand_says') or ('',0)
+    if text==said and time.monotonic()-when<.5:return       # the hand says it already
     w=_measure(text,fs)+2*pad;h=fs+2*pad;x=left+(right-left-w)/2;y=top-h-56*k
     gpu.state.blend_set('ALPHA')
     try:
@@ -4130,6 +4135,12 @@ def _step_do(index):
     return str(S['lesson']['steps'][index].get('do') or '').strip()
 
 
+def _step_reason(index):
+    """What the step is good for, if the lesson says it in one short sentence without sizes."""
+    text=str(S['lesson']['steps'][index].get('why') or '').strip()
+    return text if _step_do(index) and len(text.split())<=16 and not re.search(r'\d',text) else ''
+
+
 _PICTURES={}
 
 
@@ -4148,10 +4159,14 @@ def _step_picture(first,last,w,h):
     return _PICTURES[key]
 
 
+CONTROLS=(.925,.937,.961,1)      # the Studio's ground for what one presses
+
+
 def _draw_task_card(turn,status,ok,replay_hint,window,k):
     """The step card of a lesson written as tasks (user request 2026-12-24): a picture, what to do in
-    one sentence, and the exact sizes and keys folded away behind the "+". Slim (user decision 2026-12-26): the name
-    of the step is at the hand already, so the card has a title only when it says something else."""
+    one sentence and, in grey, what it is good for. The buttons stand on their own ground at the right (user decision
+    2026-12-28: what to look at and what to press are apart, no exact sizes). Slim (user decision 2026-12-26): the name of
+    the step is at the hand already, so the card has a title only when it says something else."""
     left,bottom,right,_=window;first,last=turn['first'],turn['last'];step=S['lesson']['steps'][first]
     ts=round(18*k);fs=round(17*k);ss=round(14*k);pad=11*k;bh=30*k;gap=6*k
     pw,ph=round(138*k),round(92*k)
@@ -4159,20 +4174,18 @@ def _draw_task_card(turn,status,ok,replay_hint,window,k):
     tx=pad+(pw+14*k if picture else 0)
     fix=turn.get('fix') if not ok else None;looking=not ok and not fix and _looking()
     if fix:status=''        # behind: what to put right first, instead of the step
-    exact='' if fix else str(step.get('how') or '').strip();opened=bool(turn.get('more_open')) and bool(exact)
-    skip='Next  ›' if ok else 'Skip  ›';side=max(_measure(skip,ss+k)+22*k,2*bh+gap)     # the buttons, one above the other
+    skip='Next  ›' if ok else 'Skip  ›';side=_measure(skip,ss+k)+22*k     # the buttons, one above the other
     named=fix['title'] if fix else 'Look at the other side' if looking else ''
     words=_you_do(step,'look',False)[0].upper()+_you_do(step,'look',False)[1:]+'.' if looking else fix['text'] if fix else _step_do(first)
     if looking:status=''
     if not status and not ok and not fix:status=_pick_line(turn)
+    reason='' if fix or looking or ok else _step_reason(first)
     for w in (470*k,570*k,690*k):        # as narrow as the words allow
-        w=min(right-left-20*k,w);room=w-tx-side-14*k-pad
-        title=_wrap_px(named,room,ts,2) if named else [];text=_wrap_px(words,room,fs,5)
-        if len(title)+len(text)+bool(status)<=4 and (not status or _measure(status,fs)<=room):break
-    keys=_wrap_px(exact,w-2*pad,ss,4) if opened else []
-    foot=len(keys)*ss*1.4+10*k if keys else 0
-    lines=len(title)*ts*1.3+len(text)*fs*1.4+(fs*1.5 if status else 0);body=max(ph if picture else 0,2*bh+gap,lines)
-    h=pad*2+body+foot;x=left+(right-left-w)/2;y=bottom+24*k
+        w=min(right-left-20*k,w);room=w-tx-side-2*pad-14*k
+        title=_wrap_px(named,room,ts,2) if named else [];text=_wrap_px(words,room,fs,5);grey=_wrap_px(reason,room,ss,2) if reason else []
+        if len(title)+len(text)+len(grey)+bool(status)<=4 and (not status or _measure(status,fs)<=room):break
+    lines=len(title)*ts*1.3+len(text)*fs*1.4+len(grey)*ss*1.45+(fs*1.5 if status else 0);body=max(ph if picture else 0,2*bh+gap,lines)
+    h=pad*2+body;x=left+(right-left-w)/2;y=bottom+24*k
     S['turn_card_rect']=(x,y,w,h)
     gpu.state.blend_set('ALPHA')
     try:
@@ -4181,6 +4194,7 @@ def _draw_task_card(turn,status,ok,replay_hint,window,k):
             a=.75+.25*math.sin(time.monotonic()*5)
             _arrow(x+24*k,y+h,point[0]+6*k,point[1]-(4*k if point[1]>y+h else 0),k*1.4,(1.,.78,.05,a))
         _card(x,y,w,h,k)
+        ground=side+2*pad;_rrect(x+w-ground,y+1.5*k,ground-1.5*k,h-3*k,10*k,CONTROLS);_rect(x+w-ground,y+1.5*k,12*k,h-3*k,CONTROLS)     # where one presses
         _rrect(x,y+h-4*k,w,4*k,2*k,(.16,.62,.32,1) if ok else (TEACHER_SOLID+(1.,) if turn.get('phase')=='show' else ACCENT))
         up=y+h-pad
         if picture:
@@ -4191,9 +4205,8 @@ def _draw_task_card(turn,status,ok,replay_hint,window,k):
                 at=[(px+p[0]*pw,py+p[1]*ph) for p in points]
                 if len(at)>2:blender_draw.curved_arrow(at,.42*k,ACCENT)      # a turn
                 else:_arrow(*at[0],*at[1],.42*k,ACCENT)
-        bx=x+w-pad-side;mid=up-body/2;small=(side-gap)/2
-        for action,caption,rect in (('TURN_SKIP',skip,(bx,mid+gap/2,side,bh)),('TURN_REPLAY','↺',(bx,mid-gap/2-bh,small if exact else side,bh)),
-                                    ('TURN_MORE','–' if opened else '+',(bx+small+gap,mid-gap/2-bh,small,bh)))[:3 if exact else 2]:
+        bx=x+w-pad-side;mid=up-body/2
+        for action,caption,rect in (('TURN_SKIP',skip,(bx,mid+gap/2,side,bh)),('TURN_REPLAY','↺',(bx,mid-gap/2-bh,side,bh))):
             rx,ry,rw,rh=rect;primary=action=='TURN_SKIP'
             if replay_hint and action=='TURN_REPLAY':_rrect(rx-4*k,ry-4*k,rw+8*k,rh+8*k,rh/2+4*k,SELECT_GUIDE)
             if not primary:_rrect(rx-1.5*k,ry-1.5*k,rw+3*k,rh+3*k,rh/2+1.5*k,(.30,.39,.47,1))
@@ -4203,10 +4216,8 @@ def _draw_task_card(turn,status,ok,replay_hint,window,k):
         base=mid+lines/2
         for line in title:base-=ts*1.3;_font(x+tx,base+ts*.25,line,ts,ACCENT)
         for line in text:base-=fs*1.4;_font(x+tx,base+fs*.3,line,fs,INK)
+        for line in grey:base-=ss*1.45;_font(x+tx,base+ss*.3,line,ss,(.40,.44,.50,1))
         if status:_font(x+tx,base-fs*1.2,status,fs,(.16,.55,.28,1) if ok else ACCENT)
-        if keys:
-            line_y=y+pad+foot-6*k;_rect(x+pad,line_y,w-2*pad,max(1,k),(.89,.90,.92,1));base=line_y-ss*1.4
-            for line in keys:_font(x+pad,base,line,ss,(.30,.34,.40,1));base-=ss*1.4
     finally:gpu.state.blend_set('NONE')
 
 
@@ -5842,7 +5853,8 @@ def _draw_teaching_card(p,stage,step,anchor):
         title=beat.get('title') or step.get('title','')
         if offscreen:caption='Outside the view: orbit or pan to see it. '+caption
     text_w=cw-2*pad
-    lines=_wrap_px(caption,text_w,round(body),99)
+    lines=_wrap_px(attention.without_name(caption,title),text_w,round(body),99)
+    if not tool_target:title=outline.sentence(title)
     # Progressive disclosure: tip / how-to / menu location only on request.
     cue=(p['index'],stage)
     if S.get('card_more_cue')!=cue:S['card_more']=False;S['card_concept']=False;S['card_more_cue']=cue

@@ -318,7 +318,7 @@ class PlayerHUD:
             tool=next((t['word'] for t in part['tools'] if t['first']<=state.get('step',0)<=t['last']),''))
         for k,t in enumerate(part['tools']):
             add(t['word'],(x+96+k%4*39,slot-64-k//4*36,32,32),'GOTO',t['first'],t['first']<=state.get('step',0)<=t['last'],
-                role='slim_tool',state=t.get('state'),star=t['star'],icon=t['icon'])
+                role='slim_tool',state=t.get('state'),icon=t['icon'])
         slot-=tall+4;away=state.get('view_away')
         for p in after:name(p,w-22-(114 if away else 0))
         if away:add('◎  Reset view',(x+w-122,slot-24,112,24),'RESET_VIEW',enabled=state.get('ready',False),role='pill')
@@ -349,14 +349,14 @@ class PlayerHUD:
                 if part.get('state')!='now':
                     rows.append({'height':72,'items':[dict(label=part['name'],box=(left,4,wide,64),wide=True,role='part_card',
                         action='GOTO',value=part['first'],state=part.get('state'),tools=[t['icon'] or t['word'] for t in part['tools']],
-                        star=any(t['star'] for t in part['tools']),entry={'picture':('part',part['first'],part['last'])})]})
+                        entry={'picture':('part',part['first'],part['last'])})]})
                     continue
                 per=max(1,int((wide-16-104)//50));lines=max(1,-(-len(part['tools'])//per));height=max(98,40+lines*60)
                 items=[dict(label=part['name'],box=(left,4,wide,height-8),wide=True,role='part_now',
                             entry={'picture':('part',part['first'],part['last'])})]
                 for k,t in enumerate(part['tools']):
                     items.append(dict(label=t['word'],box=(left+100+k%per*50,height-36-(k//per+1)*60+6,46,54),role='tool',action='GOTO',
-                        value=t['first'],selected=t['first']<=now<=t['last'],state=t.get('state'),star=t['star'],icon=t['icon']))
+                        value=t['first'],selected=t['first']<=now<=t['last'],state=t.get('state'),icon=t['icon']))
                 rows.append({'height':height,'items':items,'now':True})
         return rows
 
@@ -567,7 +567,7 @@ class PlayerHUD:
             font(a+9,b+d-21,fit(label,14,c-24-side),14,INK);font(a+c-9-side,b+d-21,item['tool'],13,NOW)
             picture(a+7,b+d-91,70,56,tint(NOW,.10))
         elif role=='slim_tool':
-            if selected or item['star'] or hot:round_rect(a-3,b-3,c+6,d+6,8,NOW if selected or hot else STAR)
+            if selected or hot:round_rect(a-3,b-3,c+6,d+6,8,NOW)
             to['icon'](a,b,c,item['icon'] or label)
             if item['state']=='done':
                 card(a+c-8,b+d-8,12,12,6,DONE,paper,1);centered('✓',a+c-8,b+d-9,12,12,8,paper)
@@ -589,13 +589,11 @@ class PlayerHUD:
             card(a,b,c,d,10,tint(NOW,.10),NOW,2.5);picture(a+7,b+d-7-min(80,d-14),86,min(80,d-14),tint(NOW,.10))
             font(a+100,b+d-23,fit(label,15,c-110),15,INK)
         elif role=='tool':
-            card(a,b,c,d,7,NOW if selected else faint,STAR if item['star'] else NOW if selected or hot else line,2 if item['star'] else 1.5)
+            if selected or hot:card(a,b,c,d,7,NOW if selected else faint,NOW,1.5)       # a picture, not a button; the current one is purple
             to['icon'](a+(c-30)/2,b+19,30,item['icon'] or label)
             text=fit(label,10,c-2);centered(text,a,b+3,c,12,10,paper if selected else INK)
             if item['state']=='done':
                 card(a+c-9,b+d-9,14,14,7,DONE,paper,1);centered('✓',a+c-9,b+d-10,14,14,9,paper)
-            elif item['star']:
-                card(a+c-7,b+d-7,10,10,5,STAR,paper,1)
 
     def handle(self,event,x,y,width,height,state,send):
         """Return True ONLY for pointer events owned by this HUD.

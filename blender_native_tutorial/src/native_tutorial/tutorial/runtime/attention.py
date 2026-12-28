@@ -3,6 +3,7 @@
 No Blender API, persistence, mesh, or playback ownership. Durations are real
 seconds, independent of nominal modeling time and speed.
 """
+import re
 try:
     from .blender_look import TOOL_TIERS as TIERS, TOOL_TIPS as TIPS, MENU_PATHS
 except ImportError:  # loaded standalone (tests)
@@ -11,27 +12,38 @@ except ImportError:  # loaded standalone (tests)
     _look=_runpy.run_path(str(_Path(__file__).with_name('blender_look.py')))
     TIERS,TIPS,MENU_PATHS=_look['TOOL_TIERS'],_look['TOOL_TIPS'],_look['MENU_PATHS']
 
-TOOL_COPY={
-    'mesh.extrude_region_move':'Extend the selected region along the extrusion direction.',
-    'mesh.bevel':'Soften the selected edges by removing a controlled amount of material.',
-    'mesh.inset':'Create a smaller face inside the selected face.',
-    'transform.translate':'Move the selected geometry to the intended position.',
-    'transform.rotate':'Rotate the selected geometry about the specified axis.',
-    'transform.resize':'Resize the selected geometry to the intended proportions.',
-    'mesh.subdivide':'Divide the selected geometry into smaller elements.',
-    'mesh.intersect_boolean':'Combine or cut geometry using the specified Boolean operation.',
-    'mesh.duplicate_move':'Copy the selection and move the copy into place.',
-    'mesh.loopcut_slide':'Cut a new edge loop around the faces and slide it into place.',
-    'object.primitive_add':'Start from a simple ready-made shape.',
-    'object.primitive_draw':'Drawn near its place, the part needs few moves.',
+TOOL_COPY={        # the simplest words (user decision 2026-12-28), the same as in the Studio
+    'mesh.extrude_region_move':'Extrude pulls a face out.',
+    'mesh.bevel':'Bevel cuts off a sharp edge.',
+    'mesh.inset':'Inset draws a smaller outline inside a face.',
+    'transform.translate':'Move slides a part.',
+    'transform.rotate':'Rotate turns a part.',
+    'transform.resize':'Scale makes a part bigger or smaller.',
+    'mesh.subdivide':'Subdivide splits a face into smaller ones.',
+    'mesh.intersect_boolean':'Boolean cuts one shape out of another.',
+    'mesh.duplicate_move':'Duplicate makes a copy.',
+    'mesh.loopcut_slide':'Loop Cut adds a line around the shape.',
+    'object.primitive_add':'Start from a simple shape.',
+    'object.primitive_draw':'Draw the shape near its place.',
     'object.transform':'Move, turn or resize the whole part.',
-    'object.transform_apply':'Take the size it has now as its normal size, so the next tools work evenly.',
-    'object.modifier_add':'A modifier changes how the part looks. The part itself stays as it is, so you can always change your mind.',
-    'object.modifier_set':'These are the settings of the modifier. Change them until the part fits.',
-    'object.modifier_apply':'Make what the modifier does permanent.',
+    'object.transform_apply':'Apply saves the size.',
+    'object.modifier_add':'A modifier changes the part. You can always take it off.',
+    'object.modifier_set':'Change the settings until the part fits.',
+    'object.modifier_apply':'Apply makes the change stay.',
     'object.duplicate':'Make a second one of this part.',
     'object.join':'Make several parts one part.',
 }
+
+# One operator, several tools: the words go by the tool's name.
+TOOL_WORDS={'Move':'Move slides a part.','Rotate':'Rotate turns a part.','Scale':'Scale makes a part bigger or smaller.',
+    'Add Cube':'Add Cube makes a box.','Add Cylinder':'Add Cylinder makes a round part.'}
+
+
+def without_name(text,name):
+    """The sentence under a heading that already says the name: 'Scale' / 'Makes a part bigger or smaller.'"""
+    m=re.match(re.escape(name)+r'(?:\.? +)(?=\S)',text,re.I) if name else None
+    return text[m.end()].upper()+text[m.end()+1:] if m else text
+
 
 def presented_beat(step,stage,scripted,first_use=True):
     """Preserve authored cues; add a tool cue only where it teaches something.
@@ -47,7 +59,7 @@ def presented_beat(step,stage,scripted,first_use=True):
     tier=TIERS.get(op,'core')
     if tier=='basic' and (not first_use or str(op).startswith('mesh.primitive_')):return None   # Add is taught by the start turn
     name=step.get('tool') or 'Native operation'
-    why=step.get('tool_why') or TOOL_COPY.get(op,'Use this tool on the marked part.')
+    why=step.get('tool_why') or str(op).startswith('object.') and TOOL_WORDS.get(name) or TOOL_COPY.get(op,'Use this tool on the marked part.')
     # No key-list 'how' text (user 2026-12-10: no shortcuts); the menu path says where it is.
     details=[t for t in (step.get('tip') or TIPS.get(op,''),
                          (MENU_PATHS[op]+'.') if op in MENU_PATHS else '') if t] if first_use else []
@@ -72,7 +84,8 @@ def speech_text(beat,concise=False):
     2026-12-06): "speech" is the detailed version, "speech_short" the concise
     one. Tutorials made before then have only "speech", used for both."""
     if not beat:return ''
-    return ((beat.get('speech_short') or '') if concise else '').strip() or beat.get('speech','').strip()
+    text=((beat.get('speech_short') or '') if concise else '').strip() or beat.get('speech','').strip()
+    return re.sub(r'^Group \d+ of \d+: ','',text)      # lessons made before 2026-12-28 count the chapters aloud
 
 
 def narration(beat,will_wait,concise=False):
