@@ -163,7 +163,7 @@ def _tick():
         _show_lock(next((w for w in bpy.context.window_manager.windows if w.as_pointer()==S['window_id']),None),False)
     try:_sync_units()
     except Exception:pass
-    if was_compiling and S['worker'] is None:_redraw()
+    if was_compiling and S['worker'] is None or S.pop('draw_again',False):_redraw()
     if S.get('studio_mode'):
         return .1
     if S['hud_open']:
@@ -1001,7 +1001,7 @@ def _prepare_pictures():
     else:
         missing=[k for k in [d.get('end') for d in state.get('steps') or []]+[state.get('final_index')] if k is not None and (lesson,k) not in _STEP_THUMBS]
         for k in missing:_step_thumb(k)
-    if missing:_redraw()
+    S['draw_again']=bool(missing)       # asked for by the clock: a redraw asked for while drawing is forgotten
 
 
 def _draw_focus_frame(rect,color):
@@ -3134,7 +3134,7 @@ def _follow_tick(turn,now):
 def _action_tick(turn,now):
     if turn.get('phase')=='show':
         # The teacher has shown the action and explains it; then the learner's
-        # turn (user request 2026-12-08). Checked meanwhile: doing it already counts.
+        # turn (user request 2026-12-08). Checked meanwhile: what is right already counts.
         if now-turn['since']>=SHOW_SECONDS and not TEACHER.voice_pending():
             turn['phase']='you';turn['you_since']=now
             try:already=all(_action_done(turn['first'],a,turn) for a in turn['needs'])
