@@ -919,8 +919,13 @@ function frameAt(i,p){const o=M.operations[i];
     const q=Math.round(Math.min(1,Math.max(0,(p-.08)/.6))*TWEEN_N);if(q===TWEEN_N)return {mesh:M.frames[o.id],key:o.id+':f'};
     const t=q/TWEEN_N,e=t<.5?2*t*t:1-2*(1-t)**2,k=M.id+'|'+i+'|'+q;return {mesh:tweenMeshes[k]||(tweenMeshes[k]=tweenMesh(i,e)),key:o.id+':'+q}}
   const a=(M.anim&&M.anim[o.id])||[];const k=Math.floor(p*(a.length+1));return k<a.length?{mesh:a[k],key:o.id+':'+k}:{mesh:M.frames[o.id],key:o.id+':f'}}
+// Where another part stands in front of the part being made, it shows through, as in the Blender player (user decision
+// 2026-12-28). The visible side marks its pixels first, so a part never shines through itself.
+const BEHIND=new THREE.MeshBasicMaterial({color:0x9f76ed,transparent:true,opacity:.55,depthFunc:THREE.GreaterDepth,depthWrite:false,side:THREE.DoubleSide,stencilWrite:true,stencilFunc:THREE.EqualStencilFunc,stencilRef:0,stencilZPass:THREE.IncrementStencilOp});
+function showBehind(g){const m=g.children[0],see=new THREE.Mesh(m.geometry,BEHIND);see.renderOrder=5;
+  Object.assign(m.material,{stencilWrite:true,stencilRef:1,stencilZPass:THREE.ReplaceStencilOp});m.renderOrder=4;g.add(see)}
 function showFrame(i,p){if(!S||M.native&&!M.provenance.geometry_available)return;setAid(i);const f=M.native&&!(M.replay&&partSel<0)?{mesh:M.reference,key:'final'}:frameAt(i,p),key=M.id+f.key+(!M.native&&$('ghost').checked?'g':'');if(shown===key)return;shown=key;
-  if(obj)S.remove(obj);obj=group(f.mesh,false,M.ctx&&!M.native?NOW:null);S.add(obj);
+  if(obj)S.remove(obj);obj=group(f.mesh,false,M.ctx&&!M.native?NOW:null);if(recorded())showBehind(obj);S.add(obj);
   // A selected group of identical parts: the rest turns see-through so parts
   // inside a casing stay visible, and the selection is drawn solid on top.
   if(M.native&&f.mesh.s?.length){obj.children.forEach(c=>{c.material.transparent=true;c.material.opacity=.12;c.material.depthWrite=false});

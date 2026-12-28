@@ -66,9 +66,20 @@ function cardHtml(run){const o=M.operations[cur],t=text(o),e=emphasisOf(cur),ed=
   return `<div class="card" data-part="${esc(run.name)}"><div class="top">${partImg(run.name)}<div>${title.toLowerCase().includes(Emphasis.partTitle(run.name).toLowerCase())?'':`<p class="pn">${esc(part)}</p>`}
     <p class="doit" contenteditable="${ed}" data-f="title" data-id="${o.id}">${esc(title)}</p><p class="say" contenteditable="${ed}" data-f="do" data-id="${o.id}">${esc(sayOf(cur))}</p>${why?`<p class="for" contenteditable="${ed}" data-f="why" data-id="${o.id}">${esc(why)}</p>`:''}</div>${moreButton('part',run.steps[0],part)}</div>
     <div class="made"><span>Steps</span>${Emphasis.rows(M.operations,run.steps).map(r=>`<div class="md"><div>${r.tiles.map(x=>{const n=x.steps.filter(i=>Emphasis.tool(M.operations[i]).name===x.name).length,on=x.steps.includes(cur);
-      return `<button type="button" class="tb${on?' on':''}" data-seek="${x.steps.find(i=>i>cur&&on)??x.steps[0]}">${BLENDER_ICONS[iconName(x)]?toolIcon(iconName(x),28):''}${esc(x.name)}${n>1?' ×'+n:''}${x.key||x.modifier?`<em>${x.key||'Modifier'}</em>`:''}</button>`}).join('')}</div><small>${r.mode}</small></div>`).join('')}</div>
+      return `<button type="button" class="tb${on?' on':''}" data-seek="${x.steps.find(i=>i>cur&&on)??x.steps[0]}">${BLENDER_ICONS[iconName(x)]?toolIcon(iconName(x),28):''}${esc(x.name)}${n>1?' ×'+n:''}${x.key||x.modifier?`<em>${x.key||'Modifier'}</em>`:''}</button>`}).join('')}</div><small><span>${r.mode}</span></small></div>`).join('')}</div>
     <div class="act">${T[cur].clips.map(c=>`<div class="clip" data-clip="${c.kind}"><button type="button" class="cp" title="Play this explanation" aria-label="Play this explanation"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M7 4v16l13-8z" fill="currentColor"/></svg></button>
       <div><p contenteditable="${ed}">${esc(c.say)}</p><small>${esc(whyMarked(cur,c.kind))}</small></div><span class="sec" title="As long as it takes to say this. Change it to stay longer or shorter."><button type="button" data-d="-1" aria-label="Shorter">−</button>${c.sec} s<button type="button" data-d="1" aria-label="Longer">+</button></span><button type="button" class="rm" data-emph="${c.kind}" title="Take it out" aria-label="Take it out">×</button></div>`).join('')}<div class="emr">${add('tool','Explain the tool')}${add('mode','Explain the mode')}</div></div></div>`}
+// Lines from what is explained (the lit tool, the name of its mode) to the words about it, like a callout on a drawing.
+// They go round the mode's name and round a box in between; measured again when the panel changes its width.
+function callouts(){const card=$('notes').querySelector('.card');if(!card)return;card.querySelector('.co')?.remove();card.querySelectorAll('.told').forEach(e=>e.classList.remove('told'));
+  const tile=card.querySelector('.tb.on'),mode=tile?.closest('.md').querySelector('small span'),clips=[...card.querySelectorAll('.clip')];if(!tile||!clips.length)return;
+  const o=card.getBoundingClientRect(),box=e=>{const b=e.getBoundingClientRect();return {l:b.left-o.left,r:b.right-o.left,t:b.top-o.top-card.clientTop,b:b.bottom-o.top-card.clientTop,x:(b.left+b.right)/2-o.left}},m=box(mode);
+  const lines=clips.map((c,k)=>{const at=c.dataset.clip==='mode'?mode:tile,a=box(at),to=box(c);at.classList.add('told');
+    const left=Math.min(a.l,m.l)-7,right=Math.max(a.r,m.r)+7,x=at===mode||a.x<m.l-4||a.x>m.r+4?a.x:k?right:left;
+    const start=`M${a.x} ${a.b}`+(x===a.x?'':`V${a.b+3}H${x}`);
+    return {a,d:start+(k?`V${box(card.querySelector('.act')).t-6}H${o.width-6}V${(to.t+to.b)/2}H${to.r}`:`V${to.t}`)}});
+  card.insertAdjacentHTML('beforeend',`<svg class="co" aria-hidden="true">${lines.map(l=>`<path d="${l.d}"/><circle cx="${l.a.x}" cy="${l.a.b}" r="4"/>`).join('')}</svg>`)}
+new ResizeObserver(()=>callouts()).observe($('notes'));
 function partRow(run){const {steps}=run,part=Emphasis.runTitle(M.operations,run),tools=[...new Map(steps.map(i=>Emphasis.tool(M.operations[i])).filter(t=>t.name!=='Apply').map(t=>[iconName(t),t])).values()];
   return `<div class="pc" data-part="${esc(run.name)}" data-seek="${steps[0]}">${partImg(run.name)}<div><button type="button" class="pick">${esc(part)}</button><div class="ti" title="${esc(tools.map(t=>t.name).join(', '))}">${tools.map(t=>toolIcon(iconName(t),22,t.key||t.name)).join('')}</div></div>${moreButton('part',steps[0],part)}</div>`}
 const moreButton=(kind,start,name)=>`<button type="button" class="more" data-more="${kind}" data-start="${start}" aria-label="Change ${esc(name)}">⋯</button>`;
@@ -79,7 +90,7 @@ function renderEdit(){const box=$('notes'),scroll=box.scrollTop,secs=sections(),
   const row=(cls,on,num,title,seek,kind,start)=>`<div class="r ${cls}${on?' on':''}"><button type="button" class="go" data-open="${seek}" aria-expanded="${on}"><span>${on?'▾':'▸'}</span><b>${num}</b><span class="name" data-name="${kind}:${start}">${esc(title)}</span></button>${moreButton(kind,start,title)}</div>`;
   box.innerHTML='<div class="ol">'+chs.map((c,k)=>row('c',k===open.ch,k+1,c.title,secs.findIndex(s=>s.ch===k),'chapter',c.start)+(k!==open.ch?'':secs.map((s,g)=>s.ch!==k?'':
     row('s',g===secSel,secLabel(s).replace('Section ',''),s.title,g,'section',s.start)+(g!==secSel?'':`<div class="kids">${runsIn(s).map(r=>r.steps.includes(cur)?cardHtml(r):partRow(r)).join('')}</div>`)).join(''))).join('')+'</div>';
-  box.scrollTop=scroll;wireEdit(box);
+  box.scrollTop=scroll;wireEdit(box);callouts();
   renderLine();cueShown='';showCue(stepPhase(cur))}   // new words and marks show everywhere at once
 function wireEdit(box){loadNoteThumbs(box);
   box.querySelectorAll('[data-open]').forEach(b=>b.onclick=e=>{if(e.target.isContentEditable)return;const g=+b.dataset.open;endIntro();playStep(sections()[g].start);startIntro(g)});
