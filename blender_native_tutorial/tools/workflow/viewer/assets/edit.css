@@ -45,7 +45,6 @@
 .pc img{width:84px;height:63px;object-fit:cover;border-radius:7px;background:var(--well)}
 .pc .pick{background:none;border:0;padding:0;text-align:left;font-weight:650;font-size:14.5px}
 .pc .ti{display:flex;flex-wrap:wrap;gap:8px;color:light-dark(#5a6a94,#a4b0d0);margin-top:5px}
-.pc .ti span{position:relative;display:inline-flex}
 .card{border-top:6px solid var(--now-line);border-radius:10px;box-shadow:0 0 0 1px var(--line),0 4px 14px #0000001a;margin:10px 1px 12px;padding:12px;background:var(--panel)}
 .card .top{margin-bottom:12px;display:grid;grid-template-columns:120px minmax(0,1fr) 30px;gap:14px}
 .card .top img{width:120px;height:90px;object-fit:cover;border-radius:8px;background:var(--well)}
@@ -65,12 +64,10 @@
 .tb{position:relative;width:68px;border:0;background:none;border-radius:9px;display:grid;justify-items:center;align-content:start;gap:3px;padding:7px 2px 6px;font-size:12px;font-weight:600;line-height:1.15;text-align:center}
 .tb em{font-style:normal;font-size:11px;color:var(--mute)}
 .tb.on{background:var(--now);color:#fff}.tb.on em{color:#e6daff}
-:is(.tb,.ti span).hot::after{content:'★';position:absolute;right:-6px;top:-10px;color:var(--mark);font-size:16px;text-shadow:0 0 2px #fff,0 0 2px #fff}
-.card .tb.hot::after{right:12px;top:-2px}
 /* The author's half: its own ground, reaching the edges of the card */
 .card .act{margin:14px -12px -12px;padding:12px;border-radius:0 0 10px 10px;border-top:1px solid var(--line);background:light-dark(#eceff5,#20242e)}
 .card .act .clip{margin:10px 0 0;background:var(--panel)}
-.preview :is(.act,.more){display:none}.preview :is(.tb,.ti span).hot::after{content:none}
+.preview :is(.act,.more){display:none}
 .preview #line i{display:none}
 #modeSwitch{display:inline-flex;border:1.5px solid var(--slate);border-radius:8px;overflow:hidden}
 .ph #modeSwitch button{border:0;border-radius:0;background:var(--panel);color:var(--ink);padding:5px 14px;font-weight:650}

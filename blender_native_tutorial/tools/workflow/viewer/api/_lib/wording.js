@@ -26,12 +26,12 @@ function checkWording(reply,steps){
   return steps.map(s=>{
     const x=got.get(String(s.key)),title=flat(x?.title),how=flat(x?.how),why=flat(x?.why);
     const ok=title&&how&&title.split(' ').length<=8&&how.length<=400&&keepsFacts(s.how,how,s.part&&!(title.includes(s.part))?s.part:'');
-    const w=why&&why.split(' ').length<=20&&onlyKnownNumbers(why,numbersOf(byPart[s.part]))?{why}:{};
+    const w=why&&why.split(' ').length<=16&&onlyKnownNumbers(why,numbersOf(byPart[s.part]))?{why}:{};
     // one plain sentence, without numbers or keys; what to point out, only where it applies
-    const say=flat(x?.do);if(say&&say.split(' ').length<=18&&!/\d/.test(say))w.do=say;
+    const say=flat(x?.do);if(say&&say.split(' ').length<=14&&!/\d/.test(say))w.do=say;
     if(Array.isArray(x?.emphasize))w.emphasize=x.emphasize.filter((k,i,a)=>a.indexOf(k)===i&&(k==='tool'&&s.newTool||k==='mode'&&s.enters));
     // the teacher's words for each mark; without usable ones the page has a fixed sentence
-    const spoken=Object.fromEntries((w.emphasize||[]).map(k=>[k,flat(x.say?.[k])]).filter(([,t])=>t&&t.split(' ').length<=24&&!/\d/.test(t)));
+    const spoken=Object.fromEntries((w.emphasize||[]).map(k=>[k,flat(x.say?.[k])]).filter(([,t])=>t&&t.split(' ').length<=14&&!/\d/.test(t)));
     if(Object.keys(spoken).length)w.say=spoken;
     return ok?{key:s.key,title,how,...w}:{key:s.key,kept:true,...w};
   });

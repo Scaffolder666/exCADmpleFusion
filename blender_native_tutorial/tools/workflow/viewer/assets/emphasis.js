@@ -35,16 +35,15 @@
   const MODIFIERS={Boolean:'Use one shape to cut or join another.',Array:'Copy it in a row.',Mirror:'Copy it to the other side.',
     Bevel:'Trim the sharp edges.',Solidify:'Give it some thickness.',Subsurf:'Make it rounder.'};
   // What a tool is for, said once in its own clip.
-  const EXPLAIN={'Add Cube':'Add Cube draws a box where you drag. Drag the base, then move up for the height.',
-    'Add Cylinder':'Add Cylinder draws a round part where you drag. Drag the base, then move up for the height.',Scale:'Scale makes a part bigger or smaller. Pull away to grow it.',Rotate:'Rotate turns a part. Use it when the part faces the wrong way.',
-    Move:'Move slides a part to where it belongs.',Inset:'Inset draws a smaller outline inside a face. You can then pull just that part.',
-    Extrude:'Extrude pulls a face out and builds new walls behind it.',Bevel:'Bevel cuts off a sharp edge, so it is smooth to touch.',
-    Boolean:'Boolean lets one shape cut a hole in another.',Array:'Array makes copies in a row. Change one and they all change.',
-    Mirror:'Mirror builds the other side for you.',Apply:'Apply saves the size, so later changes stay even.','Loop Cut':'Loop Cut adds a line around the shape, so you can bend or pull there.'};
+  const EXPLAIN={'Add Cube':'Add Cube makes a box.','Add Cylinder':'Add Cylinder makes a round part.',Scale:'Scale makes a part bigger or smaller.',
+    Rotate:'Rotate turns a part.',Move:'Move slides a part.',Inset:'Inset draws a smaller outline inside a face.',Extrude:'Extrude pulls a face out.',
+    Bevel:'Bevel cuts off a sharp edge.',Boolean:'Boolean cuts one shape out of another.',Array:'Array makes copies in a row.',
+    Mirror:'Mirror makes the other side for you.',Apply:'Apply saves the size.','Loop Cut':'Loop Cut adds a line around the shape.'};
+  const known=o=>!!EXPLAIN[tool(o).name];
   function clipText(kind,o){
-    if(kind==='tool'){const t=tool(o);return EXPLAIN[t.name]||(/primitive/.test(opOf(o))?'Start with a simple '+t.name.toLowerCase()+'. You shape it into the part next.':t.name+'. '+t.say)}
+    if(kind==='tool'){const t=tool(o);return EXPLAIN[t.name]||(/primitive/.test(opOf(o))?'Start with a simple '+t.name.toLowerCase()+'.':t.name+'. '+t.say)}
     if(kind==='view')return 'Let us look from this side first.';
-    return mode(o)==='Edit Mode'?'Switch to Edit Mode first. Now you can change just one face.':'Go back to Object Mode. Now you work on the whole part again.'}
+    return mode(o)==='Edit Mode'?'Switch to Edit Mode to change just one face.':'Go back to Object Mode to use the whole part.'}
   const clipSeconds=say=>Math.max(4,Math.round(say.split(/\s+/).length/2.4+1.5));   // time to hear it at a calm pace
   const capital=s=>s.replace(/^./,c=>c.toUpperCase());
   // {name, key, modifier, say}
@@ -87,9 +86,9 @@
   // Why a step can be marked: only a tool's first use and the first time in a mode count, and the card says which.
   function reason(ops,i,kind,first){
     if(!first.get(i)?.[kind])return '';
-    if(kind==='mode')return 'first time in '+mode(ops[i]);
-    const t=tool(ops[i]),later=ops.slice(i+1).filter(o=>{const x=tool(o);return x.name===t.name&&!!x.modifier===!!t.modifier}).length;
-    return 'first use of '+t.name+(later?', and it comes back '+(later===1?'once':later+' times'):'')}
+    if(kind==='mode')return 'first time in this mode';
+    const t=tool(ops[i]),all=ops.slice(i).filter(o=>{const x=tool(o);return x.name===t.name&&!!x.modifier===!!t.modifier}).length;
+    return 'new tool'+(all>1?', used '+all+' times':'')}
   // One row each time the work moves on to another part, as in the Blender player: [part, its steps, back again?]
   function runs(ops,from,to,nameOf){const out=[],seen=new Set();
     for(let i=from;i<=to;i++){const n=nameOf(ops[i]);
@@ -108,5 +107,5 @@
 
   const SHORT={cyl:'cylinder',ctr:'centre',cbore:'counterbore'};
   const partTitle=n=>capital(String(n||'').replace(/([a-z])([A-Z])/g,'$1 $2').replace(/([A-Za-z])(\d)/g,'$1 $2').replace(/[._]+/g,' ').trim().toLowerCase().replace(/[a-z]+/g,w=>SHORT[w]||w))||'Part';
-  return {KINDS,clipText,clipSeconds,tool,mode,rows,runs,runTitle,firstRound,reason,sentence,merge,partTitle}
+  return {KINDS,known,clipText,clipSeconds,tool,mode,rows,runs,runTitle,firstRound,reason,sentence,merge,partTitle}
 });

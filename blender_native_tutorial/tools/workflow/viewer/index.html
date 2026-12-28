@@ -647,7 +647,7 @@ function wordOf(o){const w=words[M.id+':'+stepKey(o)],r=M.content.steps[o.id]||{
 function text(o){const r=M.content.steps[o.id]||{},w=wordOf(o)||{},e=st().steps[o.id]||{};return {...r,...w,...e,_e:e}}
 // Plain wording from the AI (/api/wording), one chapter per call (at most WORD_BATCH steps), kept per model in the browser. The draft from
 // the recording stays underneath; a step the AI could not word faithfully keeps it. Author edits come on top.
-let words={},wordQueue=[],wordBusy=0,wordOff=false,wordDone=[],wordPending=new Map();const WORD_AT_ONCE=4,WORD_BATCH=150;try{words=JSON.parse(localStorage.getItem('cadpipe-words-v2')||'{}')||{}}catch(e){}
+let words={},wordQueue=[],wordBusy=0,wordOff=false,wordDone=[],wordPending=new Map();const WORD_AT_ONCE=4,WORD_BATCH=150;try{words=JSON.parse(localStorage.getItem('cadpipe-words-v3')||'{}')||{}}catch(e){}
 function aiStatus(message){const el=$('aiStatus');if(el){el.hidden=!message;el.textContent=message}}
 function wordSections(from,all){if(wordOff||!M?.provenance?.history_limit)return;const secs=sections(),first=secs[from]?.ch??0,by=new Map();
   secs.forEach((x,g)=>{if(!by.has(x.ch))by.set(x.ch,[]);by.get(x.ch).push(g)});
@@ -671,7 +671,7 @@ async function wordOne(q){wordBusy++;const m=q.m;
     const r=await fetch('/api/wording',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     if(!r.ok){wordOff=true;aiStatus('AI wording is unavailable. Recorded instructions are kept. Reload to retry.');return}
     const out=await r.json(),draft=Object.fromEntries(body.steps.map(x=>[x.key,x.how]));for(const x of out.steps||[])words[m.id+':'+x.key]={...(x.kept?{kept:true}:{title:x.title,how:x.how,_ai:true}),...(x.why?{why:x.why}:{}),...(x.do?{do:x.do}:{}),...(x.emphasize?{emphasize:x.emphasize}:{}),...(x.say?{say:x.say}:{}),d:draft[x.key]};for(const [n,g] of Object.entries(out.parts||{}))words[m.id+':part:'+n]={goal:g};
-    try{localStorage.setItem('cadpipe-words-v2',JSON.stringify(words))}catch(e){}
+    try{localStorage.setItem('cadpipe-words-v3',JSON.stringify(words))}catch(e){}
     if(M===m&&!editing){if(recorded())retimeAll();if(recorded()||q.ops.some(x=>x.g===secSel))renderNotes()}}
   catch(e){wordOff=true;aiStatus('AI wording is unavailable. Recorded instructions are kept. Reload to retry.')}
   finally{if(--q.remaining.n===0){wordPending.get(m)?.delete(q.ch);if(!wordPending.get(m)?.size)wordPending.delete(m)}wordBusy--;wordNext()}}

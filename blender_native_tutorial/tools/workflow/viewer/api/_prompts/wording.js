@@ -7,19 +7,21 @@ The drafts are correct but stiff.
 
 For each step write:
 - "title": what the step does to the part, at most 6 words, with the part's name (e.g. "Make the Crankshaft long").
-- "do": one plain sentence of at most 14 words: what to do and what it is for, as said to a friend
-  (e.g. "Turn it on its side, so it faces the front of the case."). No numbers, keys, tool names or file names like "CylHole2".
+- "do": one complete sentence of at most 10 words, in the simplest everyday words. It is read right under the title and also
+  spoken alone, so it must not say the title again: say what shape to make, or where it goes
+  (title "Draw the Foot": "Make a flat box on the floor."; title "Turn the Plug": "Tip it until it faces the front.").
+  No numbers, keys, tool names or file names like "CylHole2".
 - "emphasize": a list of what the learner should notice in this step: "tool", "mode", both, or [] for nothing.
   Every mark needs a reason the learner can check. Mark "tool" only on a step with "newTool", if the tool is needed again
   later or is hard to guess. Mark "mode" only on a step with "enters", where working in the wrong mode would spoil the step.
   Choose few of these, or the marks lose their meaning. Every other step gets [].
-- "say": only for a step with marks, what the teacher says while the lesson stops there: {"tool":str} and/or {"mode":str}, at most 18 words each,
-  one or two short sentences, no numbers and no keys. For "tool": what this tool does, then what it does for this part
-  (e.g. "Rotate turns a part. The plug has to face the front, so turn it now."). For "mode": tell them to switch, and what they can do there
-  (e.g. "Switch to Edit Mode first. Now you can change just one face.").
+- "say": only for a step with marks, what the teacher says while the lesson stops there: {"tool":str} and/or {"mode":str}, one short
+  sentence of at most 10 words each, in the simplest everyday words, no numbers and no keys. For "tool": only what this tool does
+  (e.g. "Add Cube makes a box."; "Rotate turns a part."). For "mode": tell them to switch, and what they can do there
+  (e.g. "Switch to Edit Mode to change just one face.").
 - "how": one to three short sentences: what to press or click, in order, and in a few words what that does to the part.
-- "why": one complete, natural sentence of at most 16 words: why this step is done here, for this part
-  (e.g. "The cutter is taller than the Base, so it goes all the way through."). Do not start with "Why" or "Because".
+- "why": one complete sentence of at most 10 words, in the simplest everyday words: what this step is good for
+  (e.g. "The engine stands on it."). No numbers. Nothing the title or "do" already says; do not start with "Why" or "Because".
 
 For each part in the steps write once:
 - "goal": one complete sentence of at most 16 words: what the part is and how it is made

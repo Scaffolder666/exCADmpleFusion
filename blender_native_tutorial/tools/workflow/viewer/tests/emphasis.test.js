@@ -30,8 +30,8 @@ test('the author adds and removes one kind at a time; an older star still counts
 });
 test('every mark has a reason: the first use of a tool, the first time in a mode',()=>{
   const f=E.firstRound(plug);
-  assert.equal(E.reason(plug,1,'tool',f),'first use of Scale, and it comes back 2 times');
-  assert.equal(E.reason(plug,5,'mode',f),'first time in Edit Mode');
+  assert.equal(E.reason(plug,1,'tool',f),'new tool, used 3 times');
+  assert.equal(E.reason(plug,5,'mode',f),'first time in this mode');
   assert.equal(E.reason(plug,8,'tool',f),'');
   const {checkWording}=require('../api/_lib/wording.js');
   assert.deepEqual(checkWording({steps:[{key:'1',title:'Turn it',how:'Press R.',emphasize:['tool']}]},[{key:'1',how:'Press R.'}])[0].emphasize,[]);
