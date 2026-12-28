@@ -797,7 +797,7 @@ function init3d(){if(!window.THREE)return;const el=$('stage');
   R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.setClearColor(0x3f3f3f);el.prepend(R.domElement);
   S=new THREE.Scene();lights(S);   // the ground of Blender's own 3D view
   C=new THREE.PerspectiveCamera(35,1.6,.01,200);C.up.set(0,0,1);CT=new THREE.OrbitControls(C,R.domElement);CT.enableDamping=true;CT.addEventListener('start',()=>{camGoal=null;endIntro()});
-  const ro=new ResizeObserver(()=>{const w=el.clientWidth,h=el.clientHeight;R.setSize(w,h,false);C.aspect=w/h;C.updateProjectionMatrix()});ro.observe(el)}
+  const ro=new ResizeObserver(()=>{const w=el.clientWidth,h=el.clientHeight;R.setSize(w,h,false);C.aspect=w/h;C.updateProjectionMatrix()});ro.observe(el);wireCallout()}
 // A recorded .blend: when the step moves to another part, the camera glides to
 // that part with the model around it, keeping the learner's view direction (2026-12-19).
 let camPart=null,camGoal=null;
@@ -1113,8 +1113,8 @@ function detailTiles(i,includeView=true){const o=M.operations[i],f=M.frames[o.id
 function partThumb(i){const k=M.id+'p'+i,f=M.frames[M.operations[i].id];return thumbs[k]||(thumbs[k]=f?.v?.length?thumb(f,192,144):stepThumb(i))}
 
 /* ----- timeline ----- */
-function buildTimeline(){let t=0;T=M.operations.map((o,i)=>{const r={start:t,clips:[]};if(recorded())for(const c of clipsOf(i)){r.clips.push({...c,start:t,end:t+c.sec});t+=c.sec}
-    r.act=t;t+=+(text(o).duration||3);r.end=t;return r});TOTAL=t||1;renderSourceTime()}
+function buildTimeline(){let t=0;T=M.operations.map((o,i)=>{const r={start:t,clips:[]},all=recorded()?clipsOf(i):[],after=all.find(c=>c.kind==='callout');for(const c of all){if(c===after)continue;r.clips.push({...c,start:t,end:t+c.sec});t+=c.sec}
+    r.act=t;t+=+(text(o).duration||3);r.done=t;if(after){r.clips.push({...after,start:t,end:t+after.sec});t+=after.sec}r.end=t;return r});TOTAL=t||1;renderSourceTime()}
 // The compact strip links to the same step times used by the player.
 function renderSourceTime(){
   const panel=$('sourceTime'),track=$('sourceTimeTrack'),ticks=$('sourceTimeTicks');
@@ -1144,7 +1144,7 @@ function syncSourceTime(i){
   })
 }
 // How far the step's own motion is, 0 to 1. Clips come before it; a Tool clip shows the motion once and takes it back.
-function stepPhase(i){const r=T[i],c=r.clips.find(c=>time<c.end);if(!c)return Math.min(.999,(time-r.act)/(r.end-r.act));
+function stepPhase(i){const r=T[i],c=r.clips.find(c=>time>=c.start&&time<c.end);if(!c||c.kind==='callout')return Math.min(.999,(time-r.act)/(r.done-r.act));
   if(c.kind!=='tool')return 0;const q=(time-c.start)/(c.end-c.start);return q<.2?0:q<.55?(q-.2)/.35:q<.8?.999:0}
 function stepAt(t){const i=T.findIndex(r=>t<r.end);return i<0?T.length-1:i}
 let notesLocation=null;
@@ -3056,4 +3056,4 @@ function wireTreeSelection(box,G,svg){
   paint()
 }
 </script>
-<script src="assets/edit.js"></script>
+<script src="assets/callout.js"></script><script src="assets/edit.js"></script>

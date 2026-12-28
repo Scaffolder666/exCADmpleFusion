@@ -1,12 +1,13 @@
 /* What a recorded step is called on the editing screen, and what is emphasized in it for the learner.
-   Two things can be emphasized in a step: its tool and the mode it happens in. The best view is chosen by itself.
+   Three things can be added to a step: its tool explained, its mode explained, and a callout to a spot on the model
+   (only by the author). The best view is chosen by itself.
    The first round comes from the AI (or, without it, from firstRound below); the author adds or removes. */
 (function(root,factory){
   const api=factory();
   if(typeof module==='object'&&module.exports)module.exports=api;
   else root.Emphasis=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
-  const KINDS=['tool','mode'];
+  const KINDS=['tool','mode','callout'];
   const opOf=o=>o?.args?.recorded?.op||'';
   // [operator, tool name, key, plain sentence when the lesson has none]
   const TOOLS=[
@@ -41,6 +42,7 @@
     Mirror:'Mirror makes the other side for you.',Apply:'Apply saves the size.','Loop Cut':'Loop Cut adds a line around the shape.'};
   const known=o=>!!EXPLAIN[tool(o).name];
   function clipText(kind,o){
+    if(kind==='callout')return 'This is the '+partTitle(o?.args?.object).toLowerCase()+'.';
     if(kind==='tool'){const t=tool(o);return EXPLAIN[t.name]||(/primitive/.test(opOf(o))?'Start with a simple '+t.name.toLowerCase()+'.':t.name+'. '+t.say)}
     return mode(o)==='Edit Mode'?'Switch to Edit Mode to change just one face.':'Go back to Object Mode to use the whole part.'}
   const clipSeconds=say=>Math.max(4,Math.round(say.split(/\s+/).length/2.4+1.5));   // time to hear it at a calm pace
