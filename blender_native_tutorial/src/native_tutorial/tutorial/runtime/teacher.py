@@ -9,7 +9,7 @@ from mathutils import Vector, Matrix, Quaternion
 import time
 from .. import engine
 from ... import op_actions
-from . import camera, blender_look
+from . import camera, blender_look, hiding
 
 TOOL_IDS={
     'mesh.extrude_region_move':'builtin.extrude_region',
@@ -391,6 +391,8 @@ class Teacher:
         if p['stage']=='OPERATE':      # Scale/Move: one axis after another, as the learner does it
             from ... import op_actions
             t=max(0.,min(1.,(p['fraction']-.32)/(.79-.32)))
+            if step.get('hide') or step.get('show'):        # the part moves once the one in its way is hidden
+                t=hiding.own_time(step,t,len(op_actions.sub_actions(step)));frame=step['frames'][round(t*(len(step['frames'])-1))]
             frame=op_actions.axis_frame(step,t,blender_look) or frame
         if not hasattr(self,'lesson_bounds'):
             vs=[v for f in step['frames'] for v in f['vertices']]

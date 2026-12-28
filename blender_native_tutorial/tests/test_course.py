@@ -843,7 +843,7 @@ class HierarchyAndAidTests(unittest.TestCase):
         self.assertEqual(f['_place_centre'](place), [1, 0, 7])
         self.assertEqual(len(f['_place_corners'](place)), 8)
         a = (ROOT / 'src/native_tutorial/tutorial/runtime/blender_adapter.py').read_text()
-        self.assertIn("sub['check']['type']=='obj_pick'", a)
+        self.assertIn("pick=(fix or {}).get('place') or _pick_place(step,sub['key'])", a)
         self.assertIn("pick_hole=_screen_box(project,_place_corners(pick))", a)
         self.assertIn("pts=[m@Vector(c) for c in _place_corners(place)]", a)       # learner turn: only it stays bright
         self.assertIn("_dim_except(region.width,region.height,pick_hole,PICK_DIM)", a)

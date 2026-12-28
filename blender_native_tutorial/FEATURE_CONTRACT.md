@@ -2572,3 +2572,19 @@ Measured on the lessons' own shapes: steps with more than a third of the work hi
 Desktop checks (real mouse, Blender 5.3 under xvfb): small V4 steps 22, 36, 37, 44; Radial steps 366, 372. A first version turned below the model at V4 step 37; that is no longer possible. Not checked: the other steps, a Mac, a real person.
 
 Known limitations: work that lies inside other parts stays hidden from every side. Opening the small V4 directly at step 37 and dragging the bore did not tick in the test, with 1.26.0 as well; coming from step 36 it does.
+
+## Change report: Hiding a part that is in the way, first trial (2026-12-28)
+
+Request (user): "可以教如何隐藏一些文件？", then "好" to one step on the small V4 as a sample.
+
+Feature IDs changed: F07, F13, F14 (only for steps that carry the mark). Version 1.28.0.
+
+- A step of a lesson may say `hide: [part id]` and `show: [part id]`. The learner then clicks that part and presses H before the step's own work, and presses Alt H (Option H on a Mac) after it. The player hides nothing itself. No converter or Studio writes these marks yet, so lessons made so far play as before.
+- While the part in the way is being hidden the teacher's own part waits; the hand points at the part to hide, away from the coloured goal. Doing the step without hiding counts too. Another part hidden by mistake: the player says so and asks for Ctrl+Z.
+- For all lessons: a part the learner hid with H still counts as being in its place. Before, it was taken for a changed one.
+
+Automated tests: `tests` 189 passed; `puree_ui` 326 passed, 9 skipped.
+
+Desktop checks (real mouse and keys, Blender 5.3 under xvfb): small V4 "Push the crank pin in" with the end plate hidden, the copy after it, and the plate brought back; the same step with the wrong part hidden first. Without marks: small V4 step 35, Radial step 10. Not checked: a Mac, the voice, a real person.
+
+Open: which steps get the mark. A simple rule (one part is pushed straight through another one and ends behind it) finds one step in the small V4; it is not in the converter.

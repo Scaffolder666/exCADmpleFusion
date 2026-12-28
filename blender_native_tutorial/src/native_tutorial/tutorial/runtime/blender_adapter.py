@@ -37,7 +37,7 @@ from mathutils import Euler, Matrix, Vector
 from mathutils.bvhtree import BVHTree
 from .. import engine
 from ... import turn_check, op_actions, tutorial
-from . import viewport_hud, teacher, guidance, teaching, attention, camera, blender_look, adapt, compilation, scene_units, turning, clips, properties_guide, new_shape, outline, following,learner_lock
+from . import viewport_hud, teacher, guidance, teaching, attention, camera, blender_look, adapt, compilation, scene_units, turning, clips, properties_guide, new_shape, outline, following, hiding, learner_lock
 from ..visuals import blender_draw, step_picture
 TOUR=guidance.Tour()
 TEACHER=teacher.Teacher()
@@ -463,7 +463,7 @@ def _free_side(i,eye,distance):
     """From where the work of step i is not behind the parts made before it, or None when it is seen already."""
     steps=S['lesson']['steps'];step=steps[i];made={}
     for s in steps[:i]:
-        if s.get('object')!=step.get('object') and s.get('frames'):made[s.get('object')]=s['frames'][-1]
+        if s.get('object')!=step.get('object') and s.get('frames') and s.get('object') not in (step.get('hide') or ()):made[s.get('object')]=s['frames'][-1]
     points=camera.work_points(step)
     if not made or not points:return None
     trees=[BVHTree.FromPolygons([Vector(v) for v in f['vertices']],[q for q in f['faces'] if len(q)>2]) for f in made.values()]
@@ -1191,7 +1191,7 @@ def _put_down(turn):
     Select tool has to be picked first. Reads only."""
     if turn.get('phase')!='you' or bpy.context.mode!='OBJECT' or not (_learner_tool() or '').startswith('builtin.primitive_'):return False
     if turn.get('fix'):return turn['fix']['key']=='part'
-    return next((it['key'] for it in turn.get('checklist') or () if not it['done']),None) in ('pick','pick_part','copy_move')
+    return next((it['key'] for it in turn.get('checklist') or () if not it['done']),None) in ('pick','pick_part','copy_move','hide_part')
 
 
 def _learner_tool():
@@ -1486,7 +1486,7 @@ def _draw_teacher_gesture():
             # in Object Mode the hand went to an empty corner).
             panel=_redo_rect(ctx,p) if sub.get('fields') and _shown_modes(p)[0]=='EDIT' else None
             drag=_face_scale_drag(ctx,step,sub) or _handle_drag(ctx,project,step,sub,lt);part_drag=_part_drag(ctx,project,step,sub,lt)
-            pick=(fix or {}).get('place') or (sub['check'].get('place') if sub['check']['type']=='obj_pick' else None)
+            pick=(fix or {}).get('place') or _pick_place(step,sub['key'])
             if fix and fix['key']!='more':label=fix['title']
             if _put_down(S.get('turn') or {}):
                 pos=_control_point(ctx,_focus_ui()) or rest;drag_from=pos;label=PUT_DOWN
@@ -1500,7 +1500,7 @@ def _draw_teacher_gesture():
                     pos,_=_toward(rest,edge[0],lt);drag_from=edge[0]-edge[2]*70*_k()
                     label=label+' · this way'
                 else:
-                    free=_part_spot(pick) if (S.get('turn') or {}).get('phase')=='you' else None      # where no other part is in front of it
+                    free=_part_spot(pick,_goal_box(step) if sub['key']=='hide_part' else None) if (S.get('turn') or {}).get('phase')=='you' and sub['key']!='show_parts' else None      # where no other part is in front of it
                     pos,_=_toward(rest,free[1] if free and free[1] is not None else q,lt);drag_from=pos
                     pick_hole=_screen_box(project,_place_corners(pick))
             elif sub['key'] in MODIFIER_KEYS:
@@ -1611,7 +1611,8 @@ def _draw_teacher_gesture():
         free=max(200*k,_free_right(ctx));extra=28*k+(kw+10*k if key else 0)
         # The task being completed leads; what the hand presses is the small line
         # under it (user request 2026-12-24).
-        task=_task_name(p['index']) if stage=='OPERATE' or label.startswith('Click the ') else ''
+        aside=_current_sub(p) or {}
+        task=aside['title'] if aside.get('key') in hiding.KEYS and not fix else _task_name(p['index']) if stage=='OPERATE' or label.startswith('Click the ') else ''
         if task:S['hand_says']=(task,time.monotonic())
         head=_fit_text(task,size,free-20-28*k);small=round(15*k) if task else size
         if task and step['operator']=='object.transform' and _step_do(p['index']) and op_actions.is_typing(label):
@@ -1686,11 +1687,16 @@ def _place_corners(place):
     return [[x,y,z] for x in (lo[0],hi[0]) for y in (lo[1],hi[1]) for z in (lo[2],hi[2])]
 
 
+def _goal_box(step):
+    """Where the step's own part goes, as a place."""
+    vs=step['frames'][-1]['vertices'];return {'lo':[min(v[i] for v in vs) for i in range(3)],'hi':[max(v[i] for v in vs) for i in range(3)]}
+
+
 def _pick_place(step,key):
     """The place of the part a pick action clicks, or None."""
     sub=_sub(step,key) if key else None
     spec=(sub or {}).get('check') or {}
-    return spec.get('place') if spec.get('type')=='obj_pick' else None
+    return spec.get('place') if spec.get('type') in ('obj_pick','obj_hidden','obj_shown') else None
 
 
 def _properties_area():
@@ -2276,6 +2282,8 @@ def _subs(step):
                                'say':'Now we work on the '+name+' again, so I click it first.',
                                'again':'Click the '+name+'.','you':'Click the '+name,
                                'check':{'type':'obj_pick','place':sw}}]+_SUBS_CACHE[key]
+        if _SUBS_CACHE[key] and _object_step(step):
+            before,after=hiding.actions(step,outline.plain);_SUBS_CACHE[key]=before+_SUBS_CACHE[key]+after
     return _SUBS_CACHE[key]
 
 
@@ -2949,13 +2957,14 @@ FOLLOWED={'object.transform','object.modifier_add','object.modifier_set','object
 PICK_PX=8      # Blender's own reach around a click
 
 
-def _part_spot(place):
+def _part_spot(place,beside=None):
     """(name, where on the screen) of the learner's part at `place`: a spot of it that no other part covers or crowds, so that a
-    click there takes it; (name, None) when others cover all of it, None when it is not there or not in view. Read-only."""
+    click there takes it; (name, None) when others cover all of it, None when it is not there or not in view.
+    beside: a box to stay clear of on the screen, where the coloured goal is drawn. Read-only."""
     found=TEACHER.target(S['window_id'],S['area_id']);win,_,_=_learner_window()
     if not found or not win:return None
     region=found[2];view=found[1].spaces.active.region_3d;now=time.monotonic();seen=S.get('part_spot')
-    key=(tuple(place['lo']),tuple(place['hi']),region.width,region.height,tuple(round(x,4) for row in view.perspective_matrix for x in row))
+    key=(tuple(place['lo']),tuple(place['hi']),bool(beside),region.width,region.height,tuple(round(x,4) for row in view.perspective_matrix for x in row))
     if seen and seen[0]==key and now-seen[1]<1.:return seen[2]
     off=lambda it:float(abs(it[2]-place['lo']).sum()+abs(it[3]-place['hi']).sum())
     obj=min((it for it in _scene_parts() if _same_place(it,place)),key=off,default=(None,))[0];spot=None
@@ -2964,6 +2973,8 @@ def _part_spot(place):
         # the middle of a face, and between it and each corner: the edge of a part is hard to hit
         points=[m@f.center.lerp(obj.data.vertices[v].co,.6) for f in some(faces) for v in some(f.vertices)[:8]]+[m@f.center for f in some(faces)]
         points=[q for q in (location_3d_to_region_2d(region,view,p) for p in points) if q is not None and 0<=q.x<region.width and 0<=q.y<region.height]
+        goal=beside and _screen_box(lambda c:location_3d_to_region_2d(region,view,Vector(c)+TEACHER.offset),_place_corners(beside))
+        if goal:points=[q for q in points if not (goal[0]<=q.x<=goal[0]+goal[2] and goal[1]<=q.y<=goal[1]+goal[3])] or points
         layer=win.view_layer;free=[];reach=PICK_PX*bpy.context.preferences.system.ui_scale
         def hit(q):          # (part, how far away) under this point of the screen
             eye=region_2d_to_origin_3d(region,view,q);h=win.scene.ray_cast(layer.depsgraph,eye,region_2d_to_vector_3d(region,view,q))
@@ -2986,6 +2997,10 @@ def _follow_part(turn,step):
     """Is the learner working on this step's part? Read-only (following.part)."""
     key=next((it['key'] for it in turn.get('checklist') or () if not it['done']),None);spec=(_sub(step,key) or {}).get('check') or {}
     boxes=[b for b in (spec.get('start'),spec.get('place')) if b]
+    if key in hiding.KEYS:
+        win,_,_=_learner_window();there={it[0].name for it in _there(spec['place'])}
+        wrong=key=='hide_part' and any(it[0].hide_get(view_layer=win.view_layer) and it[0].name not in there for it in _scene_parts())
+        return hiding.other(outline.plain(spec['place']['part']).lower()) if wrong else None
     if step.get('operator') not in FOLLOWED or not boxes:return None
     parts=_scene_parts()
     if 'mine' not in turn:       # as the learner's turn begins: which of their parts it is, and where the others are
@@ -3684,14 +3699,14 @@ OBJECT_TOL=.03     # a placed part's box as typed: within 3 % of its own size; b
 
 
 def _scene_parts():
-    """Read-only: every visible mesh object of the learner as (object, vertex
+    """Read-only: every mesh object of the learner, hidden with H or not, as (object, vertex
     count, scene box lo, hi), from its mesh as last left in Object Mode."""
     import numpy as np
     win,_,_=_learner_window()
     layer=win.view_layer if win else bpy.context.view_layer
     out=[]
     for o in layer.objects:
-        if o.type not in ('MESH','CURVE') or not o.visible_get(view_layer=layer):continue
+        if o.type not in ('MESH','CURVE') or not (o.visible_get(view_layer=layer) or o.hide_get(view_layer=layer)):continue      # hidden with H: still in its place
         if o.type=='CURVE':          # a curve as drawn: the line, or its tube (2026-12-19)
             co=_curve_drawn(o)
             if co is None:continue
@@ -3865,6 +3880,11 @@ def _object_check(spec):
     """Read-only checks of one Object Mode action (actions.py 'obj_*')."""
     win,_,_=_learner_window()
     active=win.view_layer.objects.active if win else None
+    if spec['type'] in ('obj_hidden','obj_shown'):
+        away=any(it[0].hide_get(view_layer=win.view_layer) for it in _there(spec['place'])) if win else False
+        if spec['type']=='obj_shown':return not away
+        turn=S.get('turn') or {};i=turn.get('first')
+        return away or i not in (None,START) and _check_turn(i,i)[0]=='match'      # done without hiding it: fine too
     if active is not None and (spec['type'].startswith('curve_') or spec['type']=='obj_mesh'):return _curve_check(spec,active)
     if active is None or active.type not in ('MESH','CURVE') or active.mode!='OBJECT':return False
     item=next((it for it in _scene_parts() if it[0]==active),None)
@@ -4170,6 +4190,12 @@ def _step_picture(first,last,w,h):
 CONTROLS=(.925,.937,.961,1)      # the Studio's ground for what one presses
 
 
+def _aside(turn):
+    """The part to hide, or to bring back, that is asked for now: the card is about that; None otherwise."""
+    items=turn.get('checklist') or ();key=next((it['key'] for it in items if not it['done']),items[-1]['key'] if items else None)
+    return _sub(S['lesson']['steps'][turn['first']],key) if key in hiding.KEYS else None
+
+
 def _draw_task_card(turn,status,ok,replay_hint,window,k):
     """The step card of a lesson written as tasks (user request 2026-12-24): a picture, what to do in
     one sentence and, in grey, what it is good for. The buttons stand on their own ground at the right (user decision
@@ -4185,9 +4211,11 @@ def _draw_task_card(turn,status,ok,replay_hint,window,k):
     skip='Next  ›' if ok else 'Skip  ›';side=_measure(skip,ss+k)+22*k     # the buttons, one above the other
     named=fix['title'] if fix else 'Look at the other side' if looking else ''
     words=_you_do(step,'look',False)[0].upper()+_you_do(step,'look',False)[1:]+'.' if looking else fix['text'] if fix else _step_do(first)
+    aside=None if fix or looking else _aside(turn)
+    if aside:words=aside['you']+'.'
     if looking:status=''
     if not status and not ok and not fix:status=_pick_line(turn)
-    reason='' if fix or looking or ok else _step_reason(first)
+    reason='' if fix or looking or ok else aside['why'] if aside else _step_reason(first)
     for w in (470*k,570*k,690*k):        # as narrow as the words allow
         w=min(right-left-20*k,w);room=w-tx-side-2*pad-14*k
         title=_wrap_px(named,room,ts,2) if named else [];text=_wrap_px(words,room,fs,5);grey=_wrap_px(reason,room,ss,2) if reason else []
