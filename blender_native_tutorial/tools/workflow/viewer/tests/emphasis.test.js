@@ -41,9 +41,7 @@ test('a part that is worked on again gets its own row, where that work is done',
   const r=E.runs(ops,0,5,o=>o.args.object);
   assert.deepEqual(r.map(x=>[E.runTitle(ops,x),x.steps]),[['Foot',[0]],['Foot hole',[1]],['Finish the foot',[2,3]],['Pin',[4]],['Cut the foot',[5]]]);
 });
-test('exact sizes and shortcuts show only where a step has any',()=>{
-  assert.equal(E.exact('Pick the Add Cube tool. Draw the Foot on the floor, right where it goes.'),false);
-  for(const s of ['Set Width 0.8 mm.','Press G.','Add Modifier ▸ Generate'])assert.equal(E.exact(s),true,s);
+test('chapter titles read like the other headings',()=>{
   assert.equal(E.sentence('Engine Frame'),'Engine frame');assert.equal(E.sentence('V8 ECU'),'V8 ECU');
 });
 test('part names read as words',()=>{

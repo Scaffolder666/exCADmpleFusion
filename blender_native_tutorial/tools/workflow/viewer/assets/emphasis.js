@@ -98,8 +98,6 @@
     return out}
   function runTitle(ops,run){const t=partTitle(run.name);if(!run.again)return t;
     return (run.steps.every(i=>ops[i].args?.modifier&&tool(ops[i]).name==='Boolean')?'Cut the ':'Finish the ')+t.toLowerCase()}
-  // Sizes, keys and menus are worth a closer look; words that only repeat the sentence above are not.
-  const exact=how=>/\d|\u25b8|\b(?:press|shift|ctrl|alt|tab|enter)\b/i.test(how||'');
   // "Engine Frame" -> "Engine frame", like every other heading
   const sentence=s=>String(s||'').replace(/ ([A-Z])(?=[a-z]+\b)/g,x=>x.toLowerCase());
   // The author's choice wins, one kind at a time; `star` is the older draft's mark for a whole step.
@@ -110,5 +108,5 @@
 
   const SHORT={cyl:'cylinder',ctr:'centre',cbore:'counterbore'};
   const partTitle=n=>capital(String(n||'').replace(/([a-z])([A-Z])/g,'$1 $2').replace(/([A-Za-z])(\d)/g,'$1 $2').replace(/[._]+/g,' ').trim().toLowerCase().replace(/[a-z]+/g,w=>SHORT[w]||w))||'Part';
-  return {KINDS,clipText,clipSeconds,tool,mode,rows,runs,runTitle,firstRound,reason,exact,sentence,merge,partTitle}
+  return {KINDS,clipText,clipSeconds,tool,mode,rows,runs,runTitle,firstRound,reason,sentence,merge,partTitle}
 });

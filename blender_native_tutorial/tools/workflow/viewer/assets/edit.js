@@ -8,7 +8,7 @@ function toolIcon(k,z=20,key=''){const c=BLENDER_ICONS[k];
   return c?`<svg class="bi" viewBox="${c.box}" width="${z}" height="${z}" aria-hidden="true">${c.svg}</svg>`:`<span class="bi nk" style="min-width:${z}px;height:${z}px;font-size:${Math.round(z*.55)}px">${esc(key)}</span>`}
 const clipIcon=(kind,o,z)=>{const t=Emphasis.tool(o);return kind==='tool'?toolIcon(iconName(t),z,t.key||t.name):toolIcon(kind==='mode'?Emphasis.mode(o):'view',z)};
 const keyCaps=k=>k.split(' ').map(x=>`<kbd>${x}</kbd>`).join(' ');
-let preview=false,exactOpen=false,cueShown='',rowMenu=null;
+let preview=false,cueShown='',rowMenu=null;
 
 /* What is emphasized in step i: {tool, view, mode}. The author's choice, over the AI's, over the plain rule. */
 function firstRound(){return M._firstRound instanceof Map?M._firstRound:(M._firstRound=Emphasis.firstRound(M.operations))}
@@ -64,18 +64,17 @@ const titleOf=i=>plain(text(M.operations[i]).title||Emphasis.tool(M.operations[i
 const runsIn=s=>Emphasis.runs(M.operations,s.start,s.end,objName);
 function sayOf(i){const o=M.operations[i],t=text(o);return plain(t.do||t.why||Emphasis.tool(o).say)}
 const partImg=n=>{const have=thumbs[partKey(n)];return `<img alt="" data-part-pic="${esc(n)}"${have?` src="${have}"`:''}>`};
-// A card, from the step to the author's choices: what to do and what for; where this step is among the part's tools;
-// what is emphasized here and the reason; exact sizes and keys, where the step has any.
+// A card has two halves (user decision 2026-12-28). The upper one shows: what to do and what for, and the steps of the
+// part with the current one lit. The lower one is where the author acts: what to emphasize, its words and its time.
 function cardHtml(run){const o=M.operations[cur],t=text(o),e=emphasisOf(cur),ed=!preview,title=titleOf(cur),part=Emphasis.runTitle(M.operations,run),why=t.do&&t.why&&(t._e.why||!/\d/.test(t.why))?plain(t.why):'';
   const button=(k,label,tip)=>`<button type="button" data-emph="${k}" aria-pressed="${!!e[k]}" title="${tip}">${clipIcon(k,o,22)}${label}</button>`;
   return `<div class="card" data-part="${esc(run.name)}"><div class="top">${partImg(run.name)}<div>${title.toLowerCase().includes(Emphasis.partTitle(run.name).toLowerCase())?'':`<p class="pn">${esc(part)}</p>`}
     <p class="doit" contenteditable="${ed}" data-f="title" data-id="${o.id}">${esc(title)}</p><p class="say" contenteditable="${ed}" data-f="do" data-id="${o.id}">${esc(sayOf(cur))}</p>${why?`<p class="for" contenteditable="${ed}" data-f="why" data-id="${o.id}">${esc(why)}</p>`:''}</div>${moreButton('part',run.steps[0],part)}</div>
-    ${Emphasis.rows(M.operations,run.steps).map(r=>`<div class="md"><small>${r.mode}</small><div>${r.tiles.map(x=>{const n=x.steps.filter(i=>Emphasis.tool(M.operations[i]).name===x.name).length,on=x.steps.includes(cur);
-      return `<button type="button" class="tb${on?' on':''}${!on&&x.steps.some(i=>emphasisOf(i).tool)?' hot':''}" data-seek="${x.steps.find(i=>i>cur&&on)??x.steps[0]}">${BLENDER_ICONS[iconName(x)]?toolIcon(iconName(x),28):''}${esc(x.name)}${n>1?' ×'+n:''}${x.key||x.modifier?`<small>${x.key||'Modifier'}</small>`:''}</button>`}).join('')}</div></div>`).join('')}
-    <div class="emr"><span>Emphasize</span>${button('tool','Tool','Stop here and explain this tool')}${button('view','View','Turn the model to the angle you want, then click: the lesson stops there and shows it')}${button('mode','Mode','Stop here and say which mode to use')}</div>
+    <div class="made"><span>Steps</span>${Emphasis.rows(M.operations,run.steps).map(r=>`<div class="md"><div>${r.tiles.map(x=>{const n=x.steps.filter(i=>Emphasis.tool(M.operations[i]).name===x.name).length,on=x.steps.includes(cur);
+      return `<button type="button" class="tb${on?' on':''}${!on&&x.steps.some(i=>emphasisOf(i).tool)?' hot':''}" data-seek="${x.steps.find(i=>i>cur&&on)??x.steps[0]}">${BLENDER_ICONS[iconName(x)]?toolIcon(iconName(x),28):''}${esc(x.name)}${n>1?' ×'+n:''}${x.key||x.modifier?`<em>${x.key||'Modifier'}</em>`:''}</button>`}).join('')}</div><small>${r.mode}</small></div>`).join('')}</div>
+    <div class="act"><div class="emr"><span>Emphasize</span>${button('tool','Tool','Stop here and explain this tool')}${button('view','View','Turn the model to the angle you want, then click: the lesson stops there and shows it')}${button('mode','Mode','Stop here and say which mode to use')}</div>
     ${T[cur].clips.map(c=>`<div class="clip" data-clip="${c.kind}"><button type="button" class="cp" title="Play this explanation" aria-label="Play this explanation"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M7 4v16l13-8z" fill="currentColor"/></svg></button>
-      <div><p contenteditable="${ed}">${esc(c.say)}</p><small>${esc(whyMarked(cur,c.kind))}</small></div><span class="sec" title="As long as it takes to say this. Change it to stay longer or shorter."><button type="button" data-d="-1" aria-label="Shorter">−</button>${c.sec} s<button type="button" data-d="1" aria-label="Longer">+</button></span></div>`).join('')}
-    ${Emphasis.exact(t.how)?`<details${exactOpen?' open':''}><summary>Exact sizes and shortcuts</summary><p contenteditable="${ed}" data-f="how" data-id="${o.id}">${esc(t.how)}</p></details>`:''}</div>`}
+      <div><p contenteditable="${ed}">${esc(c.say)}</p><small>${esc(whyMarked(cur,c.kind))}</small></div><span class="sec" title="As long as it takes to say this. Change it to stay longer or shorter."><button type="button" data-d="-1" aria-label="Shorter">−</button>${c.sec} s<button type="button" data-d="1" aria-label="Longer">+</button></span></div>`).join('')}</div></div>`}
 // A star sits on the very tool, view or mode that is explained in this row.
 function partRow(run){const {steps}=run,part=Emphasis.runTitle(M.operations,run),tools=[...new Map(steps.map(i=>Emphasis.tool(M.operations[i])).filter(t=>t.name!=='Apply').map(t=>[iconName(t),t])).values()],
     stars=new Map();for(const i of steps)for(const k of Object.keys(emphasisOf(i)))stars.set(k==='tool'?iconName(Emphasis.tool(M.operations[i])):k,[i,k]);
@@ -103,7 +102,6 @@ function wireEdit(box){loadNoteThumbs(box);
     el.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>setClip(i,k,{sec:Math.max(2,Math.min(20,c.sec+ +b.dataset.d))}));
     p.onfocus=()=>{playing=false;setPlay()};p.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();p.blur()}};
     p.onblur=()=>{const v=p.textContent.replace(/\s+/g,' ').trim();if(v&&v!==c.say)setClip(i,k,{say:v,sec:Emphasis.clipSeconds(v)});else p.textContent=c.say}});
-  box.querySelectorAll('.card details').forEach(d=>d.ontoggle=()=>{exactOpen=d.open});
   box.querySelectorAll('.more').forEach(b=>b.onclick=e=>{e.stopPropagation();openRowMenu(b)})}
 function syncEdit(fromUser){const g=secOf(cur),moved=g!==secSel;secSel=g;
   if(moved)renderHier();
