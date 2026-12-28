@@ -509,6 +509,7 @@ body.pane-resizing,body.pane-resizing *{cursor:col-resize!important;user-select:
       <p class="vtitle" id="vtitle"></p>
       <p class="vsub" id="vsub"></p>
       <div id="stage">
+        <div id="prep"><b>Preparing your lesson</b><span id="prepNow" aria-hidden="true"></span></div>
         <div id="noMeshMessage" hidden><strong>3D replay not available yet</strong><br>Real Fusion history is loaded. Use the transcript or hierarchy to browse the extracted operations. The source file did not provide a usable final mesh.</div>
                 <div class="bar">
           <button id="play" aria-label="Play"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg></button>
@@ -590,7 +591,9 @@ function text(o){const r=M.content.steps[o.id]||{},w=wordOf(o)||{},e=st().steps[
 // Plain wording from the AI (/api/wording), one chapter per call (at most WORD_BATCH steps), kept per model in the browser. The draft from
 // the recording stays underneath; a step the AI could not word faithfully keeps it. Author edits come on top.
 let words={},wordQueue=[],wordBusy=0,wordOff=false,wordDone=[],wordPending=new Map();const WORD_AT_ONCE=4,WORD_BATCH=150;try{words=JSON.parse(localStorage.getItem('cadpipe-words-v3')||'{}')||{}}catch(e){}
-function aiStatus(message){const el=$('aiStatus');if(el){el.hidden=!message;el.textContent=message}}
+function aiStatus(message){const el=$('aiStatus');if(el){el.hidden=!message;el.textContent=message;if(message)$('prepNow').textContent=message}}
+// Until the chapters are final there is nothing to play or edit yet: work on the draft would be lost.
+function preparing(on){document.body.classList.toggle('prep',on);for(const e of [$('stage').querySelector('.bar'),$('line'),$('notes'),$('modeSwitch')])e.inert=on;$('outB').disabled=on}
 function wordSections(from,all){if(wordOff||!M?.provenance?.history_limit)return;const secs=sections(),first=secs[from]?.ch??0,by=new Map();
   secs.forEach((x,g)=>{if(!by.has(x.ch))by.set(x.ch,[]);by.get(x.ch).push(g)});
   for(const ch of all?[...by.keys()].sort((a,b)=>(a<first)-(b<first)||a-b):[first]){
@@ -1709,7 +1712,7 @@ async function exportBlenderLesson(){if(!M.blender_lesson&&recorded()){$('save')
     L.emphasis=emphasisExport();
     const blob=new Blob([JSON.stringify(L,null,1)],{type:'application/json'}),a=document.createElement('a');
     a.href=URL.createObjectURL(blob);a.download=(L.title||M.title||'model').replace(/[^A-Za-z0-9_-]+/g,'_')+'.lesson.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
-    $('save').hidden=false;$('save').textContent='Lesson exported. Drag the file into Blender\'s 3D view while the EXCAMPLE library is open, or pick it there under Design file.'}
+    $('save').hidden=false;$('save').textContent='Lesson exported. In Blender, press N, choose EXCAMPLE, then Open a lesson…'}
   catch(e){$('save').hidden=false;$('save').textContent=e.message}
   finally{b.disabled=false;b.textContent=was}}
 function renderTabsOnly(){const secs=sections();$('tabs').querySelectorAll('button').forEach((b,g)=>{const s=secs[g];if(s)b.innerHTML=`<small>${secLabel(s).replace('Section ','')}</small>${esc(s.title)}`})}
@@ -1750,12 +1753,14 @@ async function groupNow(k,m){
   // chapters the author already changed are kept
   if(plain.edited)return;
   const g=applyAssemblies(await placeParts(m,a),a);showGrouped(k,plain,g)}
-function pick(k){endIntro();M=DATA.models[k];markChanges();groupParts(k);M=DATA.models[k];$('cols').classList.toggle('rec',recorded());
-  $('stage').classList.toggle('source-model',!!M.native);const noMesh=!!M.native&&!M.provenance.geometry_available;$('stage').classList.toggle('no-mesh',noMesh);$('noMeshMessage').hidden=!noMesh;img=!noMesh;time=0;cur=0;secSel=0;playing=false;setPlay();fit();renderAll();$('cap').textContent=text(M.operations[0]).how||'';if(recorded()){playStep(0);startIntro(0)}}
+function pick(k){endIntro();M=DATA.models[k];markChanges();const ready=groupParts(k),first=M=DATA.models[k];$('cols').classList.toggle('rec',recorded());
+  $('stage').classList.toggle('source-model',!!M.native);const noMesh=!!M.native&&!M.provenance.geometry_available;$('stage').classList.toggle('no-mesh',noMesh);$('noMeshMessage').hidden=!noMesh;img=!noMesh;time=0;cur=0;secSel=0;playing=false;setPlay();fit();renderAll();$('cap').textContent=text(M.operations[0]).how||'';
+  // It plays by itself once its chapters are final, so nothing is said twice.
+  preparing(recorded());if(recorded())ready.catch(()=>{}).then(()=>{if(DATA.models[k]!==M)return;preparing(false);if(M===first&&!playing&&time<.05){playStep(0);startIntro(0)}})}
 
 $('hLay').onclick=()=>setHierMode('layers');$('hTree').onclick=()=>setHierMode('tree');$('hLay').classList.toggle('on',hierMode==='layers');$('hTree').classList.toggle('on',hierMode==='tree');
 /* ----- controls ----- */
-$('play').onclick=()=>{stopAt=null;if(time>=TOTAL-.5)time=0;playing=!playing;setPlay();if(!playing)endIntro();else if(recorded()&&time-T[sections()[secSel].start].start<.05)startIntro(secSel)};
+$('play').onclick=()=>{stopAt=null;if(time>=TOTAL-.5)seek(0,true);playing=!playing;setPlay();if(!playing)endIntro();else if(recorded()&&time-T[sections()[secSel].start].start<.05)startIntro(secSel)};
 $('nextb').onclick=()=>seek(T[Math.min(cur+1,T.length-1)].start+.01,true);
 $('seek').oninput=e=>seek(+e.target.value/1000*TOTAL,true);
 $('ghost').onchange=()=>{shown=null;seek(time)};
@@ -1798,7 +1803,7 @@ $('notes').addEventListener('click',e=>{
 });
 $('lvB').onclick=()=>{detail=!detail;$('lvB').setAttribute('aria-pressed',String(detail));renderNotes()};
 $('editB').onclick=()=>{editing=!editing;$('editB').textContent=editing?'Done':'Edit Notes';if(editing){playing=false;setPlay();$('save').hidden=false;$('save').textContent='Editing: click any title or step text to change it. The steps and their order stay fixed.'}renderNotes()};
-document.addEventListener('keydown',e=>{if(e.target.closest('[contenteditable=true],input,select'))return;if(e.key===' '){e.preventDefault();$('play').click()}if(e.key==='ArrowRight')$('nextb').click();if(e.key==='ArrowLeft')seek(T[Math.max(cur-1,0)].start+.01,true)});
+document.addEventListener('keydown',e=>{if(document.body.classList.contains('prep')||e.target.closest('[contenteditable=true],input,select'))return;if(e.key===' '){e.preventDefault();$('play').click()}if(e.key==='ArrowRight')$('nextb').click();if(e.key==='ArrowLeft')seek(T[Math.max(cur-1,0)].start+.01,true)});
 
 let studioStarted=false;
 function loadViewerPackage(d){
@@ -1895,8 +1900,8 @@ $('studioBlend').onchange=async e=>{
     if(!out)throw new Error('Blender service returned an unreadable response.');
     loadViewerPackage(out);
     const p=out.provenance||{},le=out.models?.[0]?.blender_lesson_error;
-    const n=(k,w)=>`${k} ${w}${k===1?'':'s'}`,made=(p.recorded_steps||0)+(p.modifier_stages||0);
-    status.textContent=`${f.name}: ${n(p.objects,'part')}, ${n(made,'step')}.`+(p.recorded_steps?'':' The modeling was not recorded, so only the modifiers can be taught.');
+    const n=(k,w)=>`${k} ${w}${k===1?'':'s'}`;
+    status.textContent=`${f.name}: ${n(p.objects,'part')}.`+(p.recorded_steps?'':' The modeling was not recorded, so only the modifiers can be taught.');
     if(le)status.textContent+=' It cannot be exported to Blender: '+le;
   }catch(err){
     status.textContent=controller.signal.aborted?'This took more than 15 minutes, so it was stopped. Try again.':
