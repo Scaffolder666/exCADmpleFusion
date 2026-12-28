@@ -2591,7 +2591,7 @@ Open: which steps get the mark. A simple rule (one part is pushed straight throu
 
 ## Change report: The Studio decides which part is hidden (2026-12-28)
 
-Request (user): "可以，然后我们可以在 authoring interface 控制", after the trial above.
+Request (user): yes to adding it automatically, and the author must be able to control it in the authoring interface.
 
 Feature IDs changed: none in the player; the Studio (`history-based-studio`, `assets/hiding.js`) now writes `hide` and `show` into the lesson it exports.
 
