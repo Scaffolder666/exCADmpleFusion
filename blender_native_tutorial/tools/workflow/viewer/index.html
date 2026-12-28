@@ -617,7 +617,7 @@ body.pane-resizing,body.pane-resizing *{cursor:col-resize!important;user-select:
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script src="assets/emphasis.js"></script><script src="assets/voice.js"></script><script src="assets/blender_icons.js"></script>
 <script src="assets/grouping.js"></script><script src="assets/placed.js"></script>
-<script src="assets/ways.js"></script><script src="assets/hiding.js"></script>
+<script src="assets/ways.js"></script>
 <script src="assets/teaching_suggestions.js"></script>
 <script>
 const NAMES={R_21822:'Rocker bearing',R_116762:'L-bracket with 8 holes',S_45007:'Plate with fillet and holes',S_119123:'Turned body with steps',R_37040:'Base plate (podstawa)',
@@ -771,8 +771,7 @@ function blendBuilt(i){if(!M.provenance?.history_limit)return null;
     const n=objOf(ops[j]);if(n&&n!==now&&!M._hidden.has(n)&&M.frames[ops[j].id]?.t?.length)
       last.set(n,{id:ops[j].id,inSection:!!section&&j>=section.start});
   }
-  if(!last.size)return null;const out=new THREE.Group(),away=last.get(hiddenAt(i));
-  if(away){out.add(group({...M.frames[away.id],s:[]},true));last.delete(hiddenAt(i))}      // the learner has hidden it: only its outline
+  if(!last.size)return null;const out=new THREE.Group();
   for(const {id,inSection} of last.values()){
     // Completed objects in this section are solid light grey. Earlier sections
     // remain translucent context so the current part stays easy to identify.
@@ -1795,7 +1794,7 @@ async function exportBlenderLesson(){if(!M.blender_lesson&&recorded()){$('save')
       return Object.keys(visible).length?[{chapter:s.ch+1,section:s.j,title:s.title,
         firstStep:stepKey(M.operations[s.start]),modules:visible}]:[];
     });
-    L.emphasis=emphasisExport();Hiding.write(L,M.operations,hiddenPlan(),stepKey);
+    L.emphasis=emphasisExport();
     const blob=new Blob([JSON.stringify(L,null,1)],{type:'application/json'}),a=document.createElement('a');
     a.href=URL.createObjectURL(blob);a.download=(L.title||M.title||'model').replace(/[^A-Za-z0-9_-]+/g,'_')+'.lesson.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
     $('save').hidden=false;$('save').textContent='Lesson exported. Drag the file into Blender\'s 3D view while the EXCAMPLE library is open, or pick it there under Design file.'}
