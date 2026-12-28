@@ -66,6 +66,9 @@
 .tb.on{background:var(--now);color:#fff}.tb.on em{color:#e6daff}
 /* The author's half: its own ground, reaching the edges of the card */
 .card .act{margin:14px -12px -12px;padding:12px;border-radius:0 0 10px 10px;border-top:1px solid var(--line);background:light-dark(#eceff5,#20242e)}
+.card .hid{margin-top:10px}.card .hid select{max-width:220px;min-height:36px;padding:6px 10px;border:1.5px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font-family:inherit;font-size:14px;font-weight:650}
+.card .hid.on select{background:var(--mark);border-color:var(--mark);color:#fff}.card .hid option{background:var(--panel);color:var(--ink)}
+.card .hid small{flex-basis:100%;padding-left:84px;font-size:12.5px;line-height:1.4;color:var(--mute)}
 .card .act .clip{margin:10px 0 0;background:var(--panel)}
 .preview :is(.act,.more){display:none}
 .preview #line i{display:none}

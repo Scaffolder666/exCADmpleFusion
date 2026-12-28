@@ -26,6 +26,17 @@ function setClip(i,kind,v){setEmphasis(i,kind,{...(emphasisOf(i)[kind]||{}),...v
 function retime(i,kind){buildTimeline();const c=kind&&T[i].clips.find(c=>c.kind===kind);playing=false;stopAt=null;setPlay();seek((c?c.start:T[i].start)+.01);renderEdit();renderHier()}
 function playClip(i,kind){const c=T[i].clips.find(c=>c.kind===kind);if(!c)return;endIntro();seek(c.start+.01,true);playing=true;stopAt=c.end-.02;setPlay()}
 function emphasisExport(){const out={};M.operations.forEach((o,i)=>{const key=stepKey(o),e=emphasisOf(i),clips=clipsOf(i);if(key&&clips.length)out[key]={...out[key],...Object.fromEntries(clips.map(c=>[c.kind,{...(e[c.kind]===true?{}:e[c.kind]),say:c.say,sec:c.sec}]))}});return out}
+// The part the learner hides during step i, or '': the author's choice over the plain rule (Hiding).
+function hidesByRule(){if(!(M._hides instanceof Map)){if(!(M._hidden instanceof Set))M._hidden=new Set(M.operations.filter(o=>o.args?.object_state?.hidden_in_viewport).map(objName));M._hides=Hiding.inTheWay(M,M._hidden)}return M._hides}
+function copiedFrom(o){const steps=M.blender_lesson?.steps||[],s=steps.find(s=>String(s.rec)===stepKey(o)),from=s?.args?.source;return from?steps.find(x=>x.object===from)?.part||'':''}
+const hiddenPlan=()=>Hiding.plan(M.operations,hidesByRule(),o=>st().steps[o.id]?.hide,copiedFrom);
+const hiddenAt=i=>recorded()&&Hiding.can(M.operations[i])?hiddenPlan()[i]:'';
+function setHidden(i,name){const id=M.operations[i].id;(st().steps[id]||(st().steps[id]={})).hide=name;persist();shown=null;camStep=-1;seek(time);renderEdit();$('notes').querySelector('[data-hide]')?.focus()}
+function hideRow(i){const o=M.operations[i];if(!Hiding.can(o))return '';hidesByRule();
+  const parts=Hiding.standing(M,i,M._hidden);if(/duplicate/.test(o.args.recorded.op))parts.delete(copiedFrom(o));if(!parts.size)return '';
+  const plan=hiddenPlan(),now=plan[i],me=Hiding.box(M.frames[o.id].v).mid,far=new Map([...parts].map(([n,f])=>[n,Math.hypot(...Hiding.box(f.v).mid.map((x,k)=>x-me[k]))])),names=[...parts.keys()].sort((a,b)=>far.get(a)-far.get(b));
+  const why=!now?'':[plan[i-1]===now?'':(st().steps[o.id]?.hide?'Added by you.':`It is in the way of the ${Emphasis.partTitle(objName(o)).toLowerCase()}.`)+' The learner hides it with H.',plan[i+1]===now?'':'Alt H brings it back after this step.'].filter(Boolean).join(' ');
+  return `<label class="emr hid${now?' on':''}"><span>Hide</span><select data-hide title="A part that is in the way">${['',...names].map(n=>`<option value="${esc(n)}"${n===now?' selected':''}>${n?esc(Emphasis.partTitle(n)):'Nothing'}</option>`).join('')}</select>${why?`<small>${esc(why)}</small>`:''}</label>`}
 // New wording can bring clips, so later steps start later. The playhead stays on the same moment of the same step.
 function retimeAll(){const r=T[cur],inAct=time>=r.act,at=time-(inAct?r.act:r.start),stop=stopAt===null?null:stopAt-r.end;buildTimeline();const n=T[cur];if(stop!==null)stopAt=n.end+stop;
   time=inAct?n.act+at:n.clips.length?n.start+Math.min(at,n.act-n.start-.01):n.act}
@@ -69,7 +80,7 @@ function cardHtml(run){const o=M.operations[cur],t=text(o),e=emphasisOf(cur),ed=
       return `<button type="button" class="tb${on?' on':''}" data-seek="${x.steps.find(i=>i>cur&&on)??x.steps[0]}">${BLENDER_ICONS[iconName(x)]?toolIcon(iconName(x),28):''}${esc(x.name)}${n>1?' ×'+n:''}${x.key||x.modifier?`<em>${x.key||'Modifier'}</em>`:''}</button>`}).join('')}</div><small>${r.mode}</small></div>`).join('')}</div>
     <div class="act"><div class="emr"><span>Emphasize</span>${button('tool','Tool','Stop here and explain this tool')}${button('mode','Mode','Stop here and say which mode to use')}</div>
     ${T[cur].clips.map(c=>`<div class="clip" data-clip="${c.kind}"><button type="button" class="cp" title="Play this explanation" aria-label="Play this explanation"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M7 4v16l13-8z" fill="currentColor"/></svg></button>
-      <div><p contenteditable="${ed}">${esc(c.say)}</p><small>${esc(whyMarked(cur,c.kind))}</small></div><span class="sec" title="As long as it takes to say this. Change it to stay longer or shorter."><button type="button" data-d="-1" aria-label="Shorter">−</button>${c.sec} s<button type="button" data-d="1" aria-label="Longer">+</button></span></div>`).join('')}</div></div>`}
+      <div><p contenteditable="${ed}">${esc(c.say)}</p><small>${esc(whyMarked(cur,c.kind))}</small></div><span class="sec" title="As long as it takes to say this. Change it to stay longer or shorter."><button type="button" data-d="-1" aria-label="Shorter">−</button>${c.sec} s<button type="button" data-d="1" aria-label="Longer">+</button></span></div>`).join('')}${hideRow(cur)}</div></div>`}
 function partRow(run){const {steps}=run,part=Emphasis.runTitle(M.operations,run),tools=[...new Map(steps.map(i=>Emphasis.tool(M.operations[i])).filter(t=>t.name!=='Apply').map(t=>[iconName(t),t])).values()];
   return `<div class="pc" data-part="${esc(run.name)}" data-seek="${steps[0]}">${partImg(run.name)}<div><button type="button" class="pick">${esc(part)}</button><div class="ti" title="${esc(tools.map(t=>t.name).join(', '))}">${tools.map(t=>toolIcon(iconName(t),22,t.key||t.name)).join('')}</div></div>${moreButton('part',steps[0],part)}</div>`}
 const moreButton=(kind,start,name)=>`<button type="button" class="more" data-more="${kind}" data-start="${start}" aria-label="Change ${esc(name)}">⋯</button>`;
@@ -86,6 +97,7 @@ function wireEdit(box){loadNoteThumbs(box);
   box.querySelectorAll('[data-open]').forEach(b=>b.onclick=e=>{if(e.target.isContentEditable)return;const g=+b.dataset.open;endIntro();playStep(sections()[g].start);startIntro(g)});
   box.querySelectorAll('[data-seek]').forEach(b=>b.onclick=e=>{if(e.target.closest('.more'))return;endIntro();playStep(+b.dataset.seek)});
   box.querySelectorAll('[data-emph]').forEach(b=>b.onclick=()=>{const k=b.dataset.emph,on=!emphasisOf(cur)[k];setEmphasis(cur,k,on);retime(cur,on?k:null);if(on)playClip(cur,k);box.querySelector(`[data-emph="${k}"]`)?.focus()});
+  box.querySelectorAll('[data-hide]').forEach(x=>x.onchange=()=>setHidden(cur,x.value));
   box.querySelectorAll('.card [data-f]').forEach(el=>{el.onfocus=()=>{playing=false;setPlay()};el.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();el.blur()}};
     el.onblur=()=>{const {id,f}=el.dataset,v=el.textContent.trim(),x=st().steps[id]||{},i=M.operations.findIndex(o=>o.id===id),shown=f==='do'?sayOf(i):f==='title'?titleOf(i):f==='why'?plain(text(M.operations[i]).why):text(M.operations[i])[f];
       if(v===shown)return;if(v)st().steps[id]={...x,[f]:v};else{delete x[f];if(!Object.keys(x).length)delete st().steps[id]}persist();cueShown='';if(!v)renderEdit()}});
