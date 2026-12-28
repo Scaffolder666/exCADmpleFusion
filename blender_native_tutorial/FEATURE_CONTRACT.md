@@ -2534,6 +2534,8 @@ Feature IDs changed: F17, F03, F05, F07, F02 (panel). Version 1.25.0.
 - Player: the chapter page and "All chapters" are removed. The timeline stays under the pointer while it is dragged; letting go starts the step it stands at and goes on if the lesson was playing.
 - Repaired: a panel picture made for the first time could make the panel vanish until the next redraw.
 
-Tests: `tests` 178 passed; `puree_ui` 322 passed, 9 skipped.
+Repaired afterwards (F07), found on the radial engine (86 parts), "Move the flywheel in" with another part selected: the hand pointed so close to the cover that a click took the cover, and the cover, exactly as high as the flywheel has to go, ticked the move. The hand now points where no nearer part is within 8 px, and another part never ticks a move. Checked with a real mouse on that step and on the small V4, step 16.
+
+Tests: `tests` 178 passed; `puree_ui` 324 passed, 9 skipped.
 
 Desktop checks (real mouse and keys under xvfb, small V4): at step 19, during the demonstration, clicks and keys in the view and clicks on the toolbar, a menu, a Properties tab and the Outliner changed nothing; the view could be turned; after Pause, X deleted. Dragging the timeline from the whole and the slim panel looked at in pictures. With the lock, steps 0-5, 14-21, 24-29 and 40-48 were done as asked. Not checked: a Mac (its file window, trackpad), other Blender windows of the same session (not locked), clicking the axis ball at the top right (kept back like other clicks), a real person.

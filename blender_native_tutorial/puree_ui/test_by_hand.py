@@ -95,5 +95,26 @@ class StartOfAStepTests(unittest.TestCase):
         sub = {'key': 'mod_set', 'fields': [('Operation', 'Union'), ('Object', 'MountHoles')]}
         self.assertEqual(OPS['hand_lines'](step, sub)[1], 'In the modifier panel, set Operation to Union, then click the Object box and pick the mount holes from the list')
 
+
+class OtherPartTests(unittest.TestCase):
+    """Radial engine, flywheel: the cover sits exactly as high as the flywheel has to go, and a few pixels beside it on the screen."""
+    def test_another_part_at_the_same_height_does_not_tick_the_move(self):
+        import types
+        part = types.SimpleNamespace(name='cover', type='MESH', mode='OBJECT')
+        win = types.SimpleNamespace(view_layer=types.SimpleNamespace(objects=types.SimpleNamespace(active=part)))
+        state = {'turn': {'others': {'cover': None}}}
+        env = {'S': state, '_learner_window': lambda: (win, None, None), '_scene_parts': lambda: [(part, 8, 0, 1)], '_placed': lambda *a: False,
+               '_model_span': lambda: 100., '_tilted_there': lambda *a: True, 'op_actions': types.SimpleNamespace(box_fits=lambda *a: False)}
+        exec('def _object_check' + SOURCE.split('def _object_check')[1].split('\ndef ')[0], env)
+        spec = {'type': 'obj_at', 'place': {}, 'axis': 2}
+        self.assertFalse(env['_object_check'](spec))
+        state['turn'] = {'others': {'base': None}}       # their own part, also one they made again
+        self.assertTrue(env['_object_check'](spec))
+
+    def test_the_hand_points_where_blender_takes_this_part(self):
+        body = SOURCE.split('def _part_spot')[1].split('\ndef ')[0]
+        self.assertIn('if clear(q,far)', body)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -2933,8 +2933,11 @@ SHOW_SECONDS=2.0      # the teacher's part of a hold lasts at least this long (a
 FOLLOWED={'object.transform','object.modifier_add','object.modifier_set','object.modifier_apply'}      # steps about one part that is there already
 
 
+PICK_PX=8      # Blender's own reach around a click
+
+
 def _part_spot(place):
-    """(name, where on the screen) of the learner's part at `place`: a spot of it that no other part covers, so that a
+    """(name, where on the screen) of the learner's part at `place`: a spot of it that no other part covers or crowds, so that a
     click there takes it; (name, None) when others cover all of it, None when it is not there or not in view. Read-only."""
     found=TEACHER.target(S['window_id'],S['area_id']);win,_,_=_learner_window()
     if not found or not win:return None
@@ -2948,12 +2951,19 @@ def _part_spot(place):
         # the middle of a face, and between it and each corner: the edge of a part is hard to hit
         points=[m@f.center.lerp(obj.data.vertices[v].co,.6) for f in some(faces) for v in some(f.vertices)[:8]]+[m@f.center for f in some(faces)]
         points=[q for q in (location_3d_to_region_2d(region,view,p) for p in points) if q is not None and 0<=q.x<region.width and 0<=q.y<region.height]
-        layer=win.view_layer;free=[]
+        layer=win.view_layer;free=[];reach=PICK_PX*bpy.context.preferences.system.ui_scale
+        def hit(q):          # (part, how far away) under this point of the screen
+            eye=region_2d_to_origin_3d(region,view,q);h=win.scene.ray_cast(layer.depsgraph,eye,region_2d_to_vector_3d(region,view,q))
+            return (h[4].name,(h[1]-eye).length) if h[0] else (None,math.inf)
+        def clear(q,far):    # Blender takes the nearest part a few pixels around a click: is it this one all around?
+            around=[hit(q+Vector((math.cos(a),math.sin(a)))*reach) for a in (i*math.pi/4 for i in range(8))]
+            return all(name==obj.name or away>far for name,away in around)
         for q in points:
-            hit=win.scene.ray_cast(layer.depsgraph,region_2d_to_origin_3d(region,view,q),region_2d_to_vector_3d(region,view,q))
-            if hit[0] and hit[4].name==obj.name:free.append(q)
+            name,far=hit(q)
+            if name==obj.name:free.append((q,far))
         if free:
-            mid=sum(free,Vector((0,0)))/len(free);spot=(obj.name,min(free,key=lambda q:(q-mid).length))
+            mid=sum((q for q,_ in free),Vector((0,0)))/len(free);free.sort(key=lambda it:(it[0]-mid).length)
+            spot=(obj.name,next((q for q,far in free if clear(q,far)),None))
         elif points:spot=(obj.name,None)
     S['part_spot']=(key,now,spot)
     return spot
@@ -3860,6 +3870,7 @@ def _object_check(spec):
         # one of several moves in a row (S X, S Y, S Z): done once the part is where it, or a later one, puts it
         if any(_placed(item,p,spec) for p in spec.get('places') or [spec['place']]):return True
         axis=spec.get('axis');place,start=spec['place'],spec.get('start')
+        if active.name in (S.get('turn') or {}).get('others',()):return False      # another part that happens to be as high (or as far) as this one goes
         return axis is not None and (op_actions.box_fits(item[2],item[3],place,start,_model_span(),axis) or _tilted_there(item,place,start,axis))
     if spec['type']=='obj_applied':      # Ctrl+A leaves the shape where it is: the numbers themselves read 0, 0 and 1 again
         turned=active.matrix_basis.to_quaternion().angle
