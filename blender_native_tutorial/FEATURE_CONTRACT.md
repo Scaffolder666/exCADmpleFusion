@@ -2637,3 +2637,16 @@ Feature IDs changed: F13, F14 (only for steps that carry a callout). Version 1.3
 Automated tests: `tests` 190 passed; `puree_ui` 326 passed, 9 skipped; website 84 passed.
 
 Checked: in a browser on the live site, add, write, play, turn the view, take out, export; the exported lesson imported into Blender 5.3 under xvfb and played with a real mouse, steps 31-32 of the small V4, and with the spot moved to another part and out of the picture. Not checked: the voice, Watch mode, a callout on the very last step, a Mac, a real person.
+
+## Change report: A callout is seen among the steps (2026-12-28)
+
+Request (user): the callout should also show in the steps.
+
+Feature IDs changed: F13 (only for steps that carry a callout). Version 1.31.0.
+
+- Studio: a Callout tile stands after its step in the card's Steps row, and is the lit one while it plays; a click plays it. A closed part shows the same picture among its tools.
+- Player: the same picture after its tool in the panel, lit while the callout plays, and a dot on the timeline of the large panel. A click goes to the step it belongs to.
+
+Automated tests: `tests` 191 passed; `puree_ui` 326 passed, 9 skipped; website 85 passed.
+
+Checked: in a browser (step plays, callout plays, tile clicked, taken out) and in Blender 5.3 under xvfb with a real mouse on step 31 of the small V4, in the slim panel. Not checked by eye: the large panel.

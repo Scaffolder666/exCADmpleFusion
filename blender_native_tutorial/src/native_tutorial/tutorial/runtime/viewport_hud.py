@@ -50,6 +50,11 @@ OUTLINE_ROLES=('block','mark','playhead','chapter_head','section','part_card','p
 SLIM=266      # width of the panel while the learner works
 
 
+def _plays(tool,state):
+    """This picture is what plays now: the step's tool, or the callout after it."""
+    return tool['first']<=state.get('step',0)<=tool['last'] and bool(tool.get('callout'))==bool(state.get('callout'))
+
+
 class PlayerHUD:
     def __init__(self):
         self.x = self.top = None
@@ -275,7 +280,7 @@ class PlayerHUD:
         add(f"{current+1}  {c['title']}",(x+12,row-66,w-24-(120 if state.get('view_away') else 0),60),role='chapter_head',
             entry={'picture':('chapter',c['first'],c['last'])})
         if state.get('view_away'):add('◎  Reset view',(x+w-12-114,row-51,114,30),'RESET_VIEW',enabled=ready,role='pill')
-        row-=70;rows=self._part_rows(panel,c,now)
+        row-=70;rows=self._part_rows(panel,c,state)
         room=row-6-bottom
         def fits(start):                 # how many rows from this one on fill the room
             used=0
@@ -315,9 +320,9 @@ class PlayerHUD:
         for p in before:name(p);slot-=23
         lines=-(-len(part['tools'])//4);tall=34+max(66,lines*36)
         add(part['name'],(x+9,slot-tall,w-18,tall-2),role='slim_now',entry={'picture':('part',part['first'],part['last'])},
-            tool=next((t['word'] for t in part['tools'] if t['first']<=state.get('step',0)<=t['last']),''))
+            tool=next((t['word'] for t in part['tools'] if _plays(t,state)),''))
         for k,t in enumerate(part['tools']):
-            add(t['word'],(x+96+k%4*39,slot-64-k//4*36,32,32),'GOTO',t['first'],t['first']<=state.get('step',0)<=t['last'],
+            add(t['word'],(x+96+k%4*39,slot-64-k//4*36,32,32),'GOTO',t['first'],_plays(t,state),
                 role='slim_tool',state=t.get('state'),icon=t['icon'])
         slot-=tall+4;away=state.get('view_away')
         for p in after:name(p,w-22-(114 if away else 0))
@@ -337,8 +342,8 @@ class PlayerHUD:
             if box[2]*m-last>=8:last=box[2]*m;add('',(box[0]+last,box[1]+6,7,7),role='mark')     # one dot for steps next to each other
         add('',(x+12,y+10,w-24,54),'SEEK',clamp(state.get('elapsed',0.)/max(.001,state.get('total',0.)),0,1),role='playhead')
 
-    def _part_rows(self,panel,chapter,now):
-        x,y,w,h=panel;rows=[];left=x+12;wide=w-24
+    def _part_rows(self,panel,chapter,state):
+        now=state.get('step',0);x,y,w,h=panel;rows=[];left=x+12;wide=w-24
         for section in chapter['sections']:
             here=section['first']<=now<=section['last']
             if section['title']:
@@ -356,7 +361,7 @@ class PlayerHUD:
                             entry={'picture':('part',part['first'],part['last'])})]
                 for k,t in enumerate(part['tools']):
                     items.append(dict(label=t['word'],box=(left+100+k%per*50,height-36-(k//per+1)*60+6,46,54),role='tool',action='GOTO',
-                        value=t['first'],selected=t['first']<=now<=t['last'],state=t.get('state'),icon=t['icon']))
+                        value=t['first'],selected=_plays(t,state),state=t.get('state'),icon=t['icon']))
                 rows.append({'height':height,'items':items,'now':True})
         return rows
 

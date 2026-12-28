@@ -56,6 +56,15 @@ class OutlineTests(unittest.TestCase):
         b = outline.build(lesson(), [{'title': 'All', 'start': 0, 'end': 6}], lambda i: i * 10., 70.)
         self.assertEqual([p['name'] for p in b['chapters'][0]['sections'][0]['parts']], ['Mount holes', 'Base', 'Finish the mount holes', 'Cut the base'])
 
+    def test_a_callout_is_a_picture_after_its_step(self):
+        spec = lesson(); mark = lambda: {'callout': {'say': 'Look.', 'at': [0, 0, 0]}}
+        tools = lambda: [(t['word'], t['first'], t['last']) for t in outline._parts(spec, 0, 2)[0]['tools']]
+        spec['emphasis'] = {'1': mark()}
+        self.assertEqual(tools(), [('Cylinder', 0, 0), ('Scale', 1, 2), ('Callout', 1, 1)])       # Apply still belongs to Scale
+        spec['emphasis'] = {'5': mark()}
+        self.assertEqual(outline._parts(spec, 0, 6)[-1]['name'], 'Cut the base')
+        self.assertEqual(outline.build(spec, [{'title': 'All', 'start': 0, 'end': 6}], lambda i: i * 10., 70.)['marks'], [50 / 70])
+
     def test_headings_are_sentences(self):
         self.assertEqual([outline.sentence(t) for t in ('Pistons and Cylinders', 'V8 ECU', 'The VTEC Cover')], ['Pistons and cylinders', 'V8 ECU', 'The VTEC cover'])
 

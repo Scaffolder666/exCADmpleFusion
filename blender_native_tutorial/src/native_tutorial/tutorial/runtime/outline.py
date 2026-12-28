@@ -36,22 +36,25 @@ def _tool(lesson,index):
 
 def _parts(lesson,first,last):
     """The parts made in steps first..last, one row each time the work moves on to another part."""
-    rows=[]
+    rows=[];callouts=clips.callouts(lesson)
     for i in range(first,last+1):
         step=lesson['steps'][i];name=plain(step.get('part') or step.get('object')) or str(step.get('title') or 'Step')
         if not rows or rows[-1]['name']!=name:rows.append({'name':name,'object':step.get('object'),'first':i,'last':i,'tools':[]})
         row=rows[-1];row['last']=i;tool=_tool(lesson,i)
-        if row['tools'] and (tool is None or tool==(row['tools'][-1]['icon'],row['tools'][-1]['word'])):row['tools'][-1]['last']=i
+        if row['tools'] and tool==(row['tools'][-1]['icon'],row['tools'][-1]['word']):row['tools'][-1]['last']=i
         elif tool:row['tools'].append({'icon':tool[0],'word':tool[1],'first':i,'last':i})
+        else:
+            for t in [t for t in row['tools'] if not t.get('callout')][-1:]:t['last']=i
+        if i in callouts:row['tools'].append({'icon':'callout','word':'Callout','first':i,'last':i,'callout':True})     # it plays after its step
     for k,row in enumerate(rows):          # the same part again: its name alone would look like a repeat (as in the Studio)
         if any(r['object']==row['object'] for r in rows[:k]):
-            row['name']=('Cut the ' if [t['word'] for t in row['tools']]==['Boolean'] else 'Finish the ')+(row['name'] if row['name'][:2].isupper() else row['name'][0].lower()+row['name'][1:])
+            row['name']=('Cut the ' if {t['word'] for t in row['tools'] if not t.get('callout')}=={'Boolean'} else 'Finish the ')+(row['name'] if row['name'][:2].isupper() else row['name'][0].lower()+row['name'][1:])
     return rows
 
 
 def build(lesson,chapters,start,total):
     """The outline of a whole lesson. chapters: engine.design_decisions; start(i): when step i begins."""
-    marked=clips.by_step(lesson);index={s.get('id'):i for i,s in enumerate(lesson['steps'])};out=[]
+    marked={**clips.by_step(lesson),**clips.callouts(lesson)};index={s.get('id'):i for i,s in enumerate(lesson['steps'])};out=[]
     for c in chapters:
         spans=[(str(x.get('title') or 'Section'),index[x['step_ids'][0]],index[x['step_ids'][-1]]) for x in c.get('sections') or ()
                if x.get('step_ids') and x['step_ids'][0] in index and x['step_ids'][-1] in index]

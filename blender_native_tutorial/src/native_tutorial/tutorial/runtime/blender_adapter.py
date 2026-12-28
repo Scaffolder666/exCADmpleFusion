@@ -793,7 +793,7 @@ def _hud_state():
             'follow_level':S.get('follow_level','FEATURE'),'follow_labels':FOLLOW_LABELS,
             'final_index':len(spec['steps'])-1 if spec['steps'] else None,
             'title':str(spec.get('title','Design steps')),'steps':chapters,
-            'outline':_outline(spec,op_index,seconds,overview),'step':op_index,
+            'outline':_outline(spec,op_index,seconds,overview),'step':op_index,'callout':(S.get('clip') or {'todo':[{}]})['todo'][0].get('kind')=='callout',
             'asked':(S.get('turn') or {}).get('phase')=='you',
             'status':S['status'],'error':S['error']}
 
@@ -835,6 +835,11 @@ def _place_picture(entry):
 
 def _hud_icon(x,y,size,operator):
     """Chapter card icon: Blender's real icon of the decision's key tool."""
+    if operator=='icon:callout':       # a box, a line and the spot, as in the Studio
+        _tool_icon(x,y,size,None,size/64);at=lambda u,v:(x+size*u/20,y+size*(1-v/20))
+        gpu.state.line_width_set(max(1.5,size/14))
+        _segments([at(2.5,3),at(11.5,3),at(11.5,9),at(2.5,9),at(2.5,3)],(1,1,1,1));_segments([at(11.5,6),at(15,6),at(15,13)],(1,1,1,1))
+        gpu.state.line_width_set(1);_disc(*at(15,15),size*.11,CLIP_EDGE);return
     if operator.startswith('icon:'):
         picture=_picture_file(CLIP_ICONS/(operator[5:]+'.icon'))
         _tool_icon(x,y,size,None,size/64,'' if picture else operator[5:6])
