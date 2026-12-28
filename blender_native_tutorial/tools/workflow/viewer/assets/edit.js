@@ -6,7 +6,7 @@ const recorded=()=>!!M?.provenance?.history_limit;
 const iconName=t=>t.modifier?(BLENDER_ICONS[t.name+'*']?t.name+'*':'Modifier*'):t.name;
 function toolIcon(k,z=20,key=''){const c=BLENDER_ICONS[k];
   return c?`<svg class="bi" viewBox="${c.box}" width="${z}" height="${z}" aria-hidden="true">${c.svg}</svg>`:`<span class="bi nk" style="min-width:${z}px;height:${z}px;font-size:${Math.round(z*.55)}px">${esc(key)}</span>`}
-const clipIcon=(kind,o,z)=>{if(kind==='callout')return CALLOUT_ICON;const t=Emphasis.tool(o);return kind==='tool'?toolIcon(iconName(t),z,t.key||t.name):toolIcon(Emphasis.mode(o),z)};
+const clipIcon=(kind,o,z)=>{if(kind==='callout')return calloutIcon(z);const t=Emphasis.tool(o);return kind==='tool'?toolIcon(iconName(t),z,t.key||t.name):toolIcon(Emphasis.mode(o),z)};
 const keyCaps=k=>k.split(' ').map(x=>`<kbd>${x}</kbd>`).join(' ');
 let preview=false,cueShown='',rowMenu=null;
 
@@ -66,12 +66,13 @@ function cardHtml(run){const o=M.operations[cur],t=text(o),e=emphasisOf(cur),ed=
   const add=(k,label)=>e[k]?'':`<button type="button" data-emph="${k}"><b>+</b>${clipIcon(k,o,22)}${label}</button>`;
   return `<div class="card" data-part="${esc(run.name)}"><div class="top">${partImg(run.name)}<div>${title.toLowerCase().includes(Emphasis.partTitle(run.name).toLowerCase())?'':`<p class="pn">${esc(part)}</p>`}
     <p class="doit" contenteditable="${ed}" data-f="title" data-id="${o.id}">${esc(title)}</p><p class="say" contenteditable="${ed}" data-f="do" data-id="${o.id}">${esc(sayOf(cur))}</p>${why?`<p class="for" contenteditable="${ed}" data-f="why" data-id="${o.id}">${esc(why)}</p>`:''}</div>${moreButton('part',run.steps[0],part)}</div>
-    <div class="made"><span>Steps</span>${Emphasis.rows(M.operations,run.steps).map(r=>`<div class="md"><div>${r.tiles.map(x=>{const n=x.steps.filter(i=>Emphasis.tool(M.operations[i]).name===x.name).length,on=x.steps.includes(cur);
-      return `<button type="button" class="tb${on?' on':''}" data-seek="${x.steps.find(i=>i>cur&&on)??x.steps[0]}">${BLENDER_ICONS[iconName(x)]?toolIcon(iconName(x),28):''}${esc(x.name)}${n>1?' ×'+n:''}${x.key||x.modifier?`<em>${x.key||'Modifier'}</em>`:''}</button>`}).join('')}</div><small>${r.mode}</small></div>`).join('')}</div>
+    <div class="made"><span>Steps</span>${Emphasis.rows(M.operations,run.steps,i=>!!emphasisOf(i).callout).map(r=>`<div class="md"><div>${r.tiles.map(x=>{if(x.callout)return `<button type="button" class="tb" data-callout="${x.steps[0]}">${calloutIcon(28)}Callout</button>`;
+      const n=x.steps.filter(i=>Emphasis.tool(M.operations[i]).name===x.name).length,on=x.steps.includes(cur);
+      return `<button type="button" class="tb" data-steps="${x.steps}" data-seek="${x.steps.find(i=>i>cur&&on)??x.steps[0]}">${BLENDER_ICONS[iconName(x)]?toolIcon(iconName(x),28):''}${esc(x.name)}${n>1?' ×'+n:''}${x.key||x.modifier?`<em>${x.key||'Modifier'}</em>`:''}</button>`}).join('')}</div><small>${r.mode}</small></div>`).join('')}</div>
     <div class="act">${T[cur].clips.map(c=>`<div class="clip" data-clip="${c.kind}"><button type="button" class="cp" title="Play this explanation" aria-label="Play this explanation"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M7 4v16l13-8z" fill="currentColor"/></svg></button>
       <div><p contenteditable="${ed}">${esc(c.say)}</p><small>${esc(whyMarked(cur,c.kind))}</small></div><span class="sec" title="As long as it takes to say this. Change it to stay longer or shorter."><button type="button" data-d="-1" aria-label="Shorter">−</button>${c.sec} s<button type="button" data-d="1" aria-label="Longer">+</button></span><button type="button" class="rm" data-emph="${c.kind}" title="Take it out" aria-label="Take it out">×</button></div>`).join('')}<div class="emr">${add('tool','Explain the tool')}${add('mode','Explain the mode')}${add('callout','Callout')}</div></div></div>`}
 function partRow(run){const {steps}=run,part=Emphasis.runTitle(M.operations,run),tools=[...new Map(steps.map(i=>Emphasis.tool(M.operations[i])).filter(t=>t.name!=='Apply').map(t=>[iconName(t),t])).values()];
-  return `<div class="pc" data-part="${esc(run.name)}" data-seek="${steps[0]}">${partImg(run.name)}<div><button type="button" class="pick">${esc(part)}</button><div class="ti" title="${esc(tools.map(t=>t.name).join(', '))}">${tools.map(t=>toolIcon(iconName(t),22,t.key||t.name)).join('')}</div></div>${moreButton('part',steps[0],part)}</div>`}
+  return `<div class="pc" data-part="${esc(run.name)}" data-seek="${steps[0]}">${partImg(run.name)}<div><button type="button" class="pick">${esc(part)}</button><div class="ti" title="${esc(tools.map(t=>t.name).join(', '))}">${tools.map(t=>toolIcon(iconName(t),22,t.key||t.name)).join('')}${steps.some(i=>emphasisOf(i).callout)?calloutIcon(22):''}</div></div>${moreButton('part',steps[0],part)}</div>`}
 const moreButton=(kind,start,name)=>`<button type="button" class="more" data-more="${kind}" data-start="${start}" aria-label="Change ${esc(name)}">⋯</button>`;
 function renderEdit(){const box=$('notes'),scroll=box.scrollTop,secs=sections(),chs=chapters();secSel=Math.max(0,Math.min(secSel,secs.length-1));notesLocation='section:'+secSel;clearInterval(gifTimer);
   if(M.content.assemblies&&!M.byRule)wordSections(secSel);
@@ -85,6 +86,7 @@ function renderEdit(){const box=$('notes'),scroll=box.scrollTop,secs=sections(),
 function wireEdit(box){loadNoteThumbs(box);
   box.querySelectorAll('[data-open]').forEach(b=>b.onclick=e=>{if(e.target.isContentEditable)return;const g=+b.dataset.open;endIntro();playStep(sections()[g].start);startIntro(g)});
   box.querySelectorAll('[data-seek]').forEach(b=>b.onclick=e=>{if(e.target.closest('.more'))return;endIntro();playStep(+b.dataset.seek)});
+  box.querySelectorAll('.tb[data-callout]').forEach(b=>b.onclick=()=>playClip(+b.dataset.callout,'callout'));
   box.querySelectorAll('[data-emph]').forEach(b=>b.onclick=()=>{const k=b.dataset.emph,on=!emphasisOf(cur)[k];if(k==='callout'&&on){startPick(cur);return}setEmphasis(cur,k,on);retime(cur,on?k:null);if(on)playClip(cur,k);box.querySelector(`[data-emph="${k}"]`)?.focus()});
   box.querySelectorAll('.card [data-f]').forEach(el=>{el.onfocus=()=>{playing=false;setPlay()};el.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();el.blur()}};
     el.onblur=()=>{const {id,f}=el.dataset,v=el.textContent.trim(),x=st().steps[id]||{},i=M.operations.findIndex(o=>o.id===id),shown=f==='do'?sayOf(i):f==='title'?titleOf(i):f==='why'?plain(text(M.operations[i]).why):text(M.operations[i])[f];
@@ -135,7 +137,9 @@ function renderLine(){const chs=chapters(),on=sections()[secSel]?.ch;
 function placeHead(){const u=$('line').querySelector('u');if(!u)return;u.style.left=time/TOTAL*100+'%';$('line').setAttribute('aria-valuenow',Math.round(time));$('line').setAttribute('aria-valuetext',mmss(time))}
 
 /* On the model: the teacher's cursor and bubble, only where the author emphasizes something */
-function showCue(){const box=$('cue'),pill=$('modePill'),sub=$('say'),c=intro?null:clipNow();
+// The tile of what plays now is lit: the tool, or the callout after it.
+function lightTile(c){const now=c?.kind==='callout';document.querySelectorAll('.card .tb').forEach(b=>b.classList.toggle('on',b.dataset.callout?now&&+b.dataset.callout===cur:!now&&b.dataset.steps.split(',').includes(String(cur))))}
+function showCue(){const box=$('cue'),pill=$('modePill'),sub=$('say'),c=intro?null:clipNow();lightTile(c);
   if(picking!==null&&(playing||picking!==cur))endPick();
   if(picking!==null){box.hidden=pill.hidden=true;showCallout(null);sub.hidden=false;sub.textContent='Click the spot on the model';return}
   if(c?.kind!=='callout')showCallout(null);

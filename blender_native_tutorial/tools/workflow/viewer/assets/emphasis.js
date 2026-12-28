@@ -60,16 +60,18 @@
   const mode=o=>!o?.args?.modifier&&o?.args?.recorded?.mode==='EDIT'?'Edit Mode':'Object Mode';
   const quiet=o=>/^object\.transform_apply/.test(opOf(o));   // housekeeping: no tile of its own
 
-  // The tools of one part, as rows of one mode; the same tool twice in a row is one tile.
-  function rows(ops,indexes){
+  // The tools of one part, as rows of one mode; the same tool twice in a row is one tile. A step's callout is a tile after it.
+  function rows(ops,indexes,hasCallout=()=>false){
     const out=[];
+    const callout=i=>{if(hasCallout(i))out.at(-1)?.tiles.push({name:'Callout',callout:true,steps:[i]})};
     for(const i of indexes){const o=ops[i];
-      if(quiet(o)){out.at(-1)?.tiles.at(-1)?.steps.push(i);continue}
+      if(quiet(o)){out.at(-1)?.tiles.findLast(t=>!t.callout)?.steps.push(i);callout(i);continue}
       const t=tool(o),m=mode(o);
       if(out.at(-1)?.mode!==m)out.push({mode:m,tiles:[]});
       const last=out.at(-1).tiles.at(-1);
       if(last&&last.name===t.name&&!!last.modifier===!!t.modifier)last.steps.push(i);
-      else out.at(-1).tiles.push({...t,steps:[i]})}
+      else out.at(-1).tiles.push({...t,steps:[i]});
+      callout(i)}
     return out}
 
   // Without the AI: each tool where it is first used, and each mode where the lesson first enters it.

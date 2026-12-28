@@ -69,3 +69,9 @@ test('a callout is only ever the author\'s, and has words before any are written
   assert.deepEqual(E.merge(undefined,{emphasis:{callout:{at:[1,2,3]}}}),{callout:{at:[1,2,3]}});
   assert.equal(E.clipText('callout',rec('object.primitive_draw','OBJECT','CrankPin')),'This is the crank pin.');
 });
+test('a callout is a tile after the step it belongs to',()=>{
+  const ops=[rec('object.primitive_draw','OBJECT'),rec('transform.translate','OBJECT'),rec('transform.translate','OBJECT')],names=at=>E.rows(ops,[0,1,2],i=>i===at).flatMap(r=>r.tiles.map(t=>[t.callout?'Callout':'tool',t.steps]));
+  assert.deepEqual(names(-1),[['tool',[0]],['tool',[1,2]]]);
+  assert.deepEqual(names(1),[['tool',[0]],['tool',[1]],['Callout',[1]],['tool',[2]]]);
+  assert.deepEqual(names(2),[['tool',[0]],['tool',[1,2]],['Callout',[2]]]);
+});

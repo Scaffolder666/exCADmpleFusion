@@ -1,7 +1,7 @@
 /* A callout (user decision 2026-12-28): the author clicks a spot on the model and writes a sentence about it. When the
    step is done, the sentence stands beside the model with a line to that spot, and is spoken. */
 let picking=null;   // the step whose spot is being chosen
-const CALLOUT_ICON='<svg class="bi" viewBox="0 0 20 20" width="22" height="22" aria-hidden="true"><path d="M2.500 3h9v6h-9zM11.500 6H15v7" fill="none" stroke="#fff" stroke-width="1.600"/><circle cx="15" cy="15" r="2.200" fill="#f59e0b"/></svg>';
+const calloutIcon=z=>`<svg class="bi" viewBox="0 0 20 20" width="${z}" height="${z}" aria-hidden="true"><path d="M2.500 3h9v6h-9zM11.500 6H15v7" fill="none" stroke="#fff" stroke-width="1.600"/><circle cx="15" cy="15" r="2.200" fill="#f59e0b"/></svg>`;
 function startPick(i){if(picking===i){endPick();return}endIntro();playing=false;stopAt=null;setPlay();seek(T[i].done-.02,true);picking=i;$('stage').classList.add('pick');cueShown='';showCue()}
 function endPick(){picking=null;$('stage').classList.remove('pick');cueShown='';showCue()}
 // The spot under the pointer: on the part being made if it is there, even behind another one, else on the nearest part.
