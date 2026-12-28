@@ -8,7 +8,7 @@ function toolIcon(k,z=20,key=''){const c=BLENDER_ICONS[k];
   return c?`<svg class="bi" viewBox="${c.box}" width="${z}" height="${z}" aria-hidden="true">${c.svg}</svg>`:`<span class="bi nk" style="min-width:${z}px;height:${z}px;font-size:${Math.round(z*.55)}px">${esc(key)}</span>`}
 const clipIcon=(kind,o,z)=>{if(kind==='callout')return calloutIcon(z);const t=Emphasis.tool(o);return kind==='tool'?toolIcon(iconName(t),z,t.key||t.name):toolIcon(Emphasis.mode(o),z)};
 const keyCaps=k=>k.split(' ').map(x=>`<kbd>${x}</kbd>`).join(' ');
-let preview=false,cueShown='',rowMenu=null;
+let cueShown='',rowMenu=null;
 
 /* What is emphasized in step i: {tool, view, mode}. The author's choice, over the AI's, over the plain rule. */
 function firstRound(){return M._firstRound instanceof Map?M._firstRound:(M._firstRound=Emphasis.firstRound(M.operations))}
@@ -62,22 +62,22 @@ function sayOf(i){const o=M.operations[i],t=text(o);return plain(t.do||t.why||Em
 const partImg=n=>{const have=thumbs[partKey(n)];return `<img alt="" data-part-pic="${esc(n)}"${have?` src="${have}"`:''}>`};
 // A card has two halves (user decision 2026-12-28). The upper one shows: what to do and what for, and the steps of the
 // part with the current one lit. The lower one is where the author adds an explanation: its words and its time.
-function cardHtml(run){const o=M.operations[cur],t=text(o),e=emphasisOf(cur),ed=!preview,title=titleOf(cur),part=Emphasis.runTitle(M.operations,run),why=t.do&&t.why&&(t._e.why||!/\d/.test(t.why))?plain(t.why):'';
+function cardHtml(run){const o=M.operations[cur],t=text(o),e=emphasisOf(cur),title=titleOf(cur),part=Emphasis.runTitle(M.operations,run),why=t.do&&t.why&&(t._e.why||!/\d/.test(t.why))?plain(t.why):'';
   const add=(k,label)=>e[k]?'':`<button type="button" data-emph="${k}"><b>+</b>${clipIcon(k,o,22)}${label}</button>`;
   return `<div class="card" data-part="${esc(run.name)}"><div class="top">${partImg(run.name)}<div>${title.toLowerCase().includes(Emphasis.partTitle(run.name).toLowerCase())?'':`<p class="pn">${esc(part)}</p>`}
-    <p class="doit" contenteditable="${ed}" data-f="title" data-id="${o.id}">${esc(title)}</p><p class="say" contenteditable="${ed}" data-f="do" data-id="${o.id}">${esc(sayOf(cur))}</p>${why?`<p class="for" contenteditable="${ed}" data-f="why" data-id="${o.id}">${esc(why)}</p>`:''}</div>${moreButton('part',run.steps[0],part)}</div>
+    <p class="doit" contenteditable="true" data-f="title" data-id="${o.id}">${esc(title)}</p><p class="say" contenteditable="true" data-f="do" data-id="${o.id}">${esc(sayOf(cur))}</p>${why?`<p class="for" contenteditable="true" data-f="why" data-id="${o.id}">${esc(why)}</p>`:''}</div>${moreButton('part',run.steps[0],part)}</div>
     <div class="made"><span>Steps</span>${Emphasis.rows(M.operations,run.steps,i=>!!emphasisOf(i).callout).map(r=>`<div class="md"><div>${r.tiles.map(x=>{if(x.callout)return `<button type="button" class="tb" data-callout="${x.steps[0]}">${calloutIcon(28)}Callout</button>`;
       const n=x.steps.filter(i=>Emphasis.tool(M.operations[i]).name===x.name).length,on=x.steps.includes(cur);
       return `<button type="button" class="tb" data-steps="${x.steps}" data-seek="${x.steps.find(i=>i>cur&&on)??x.steps[0]}">${BLENDER_ICONS[iconName(x)]?toolIcon(iconName(x),28):''}${esc(x.name)}${n>1?' ×'+n:''}${x.key||x.modifier?`<em>${x.key||'Modifier'}</em>`:''}</button>`}).join('')}</div><small>${r.mode}</small></div>`).join('')}</div>
     <div class="act">${T[cur].clips.map(c=>`<div class="clip" data-clip="${c.kind}"><button type="button" class="cp" title="Play this explanation" aria-label="Play this explanation"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M7 4v16l13-8z" fill="currentColor"/></svg></button>
-      <div><p contenteditable="${ed}">${esc(c.say)}</p><small>${esc(whyMarked(cur,c.kind))}</small></div><span class="sec" title="As long as it takes to say this. Change it to stay longer or shorter."><button type="button" data-d="-1" aria-label="Shorter">−</button>${c.sec} s<button type="button" data-d="1" aria-label="Longer">+</button></span><button type="button" class="rm" data-emph="${c.kind}" title="Take it out" aria-label="Take it out">×</button></div>`).join('')}<div class="emr">${add('tool','Explain the tool')}${add('mode','Explain the mode')}${add('callout','Callout')}</div></div></div>`}
+      <div><p contenteditable="true">${esc(c.say)}</p><small>${esc(whyMarked(cur,c.kind))}</small></div><span class="sec" title="As long as it takes to say this. Change it to stay longer or shorter."><button type="button" data-d="-1" aria-label="Shorter">−</button>${c.sec} s<button type="button" data-d="1" aria-label="Longer">+</button></span><button type="button" class="rm" data-emph="${c.kind}" title="Take it out" aria-label="Take it out">×</button></div>`).join('')}<div class="emr">${add('tool','Explain the tool')}${add('mode','Explain the mode')}${add('callout','Callout')}</div></div></div>`}
 function partRow(run){const {steps}=run,part=Emphasis.runTitle(M.operations,run),tools=[...new Map(steps.map(i=>Emphasis.tool(M.operations[i])).filter(t=>t.name!=='Apply').map(t=>[iconName(t),t])).values()];
   return `<div class="pc" data-part="${esc(run.name)}" data-seek="${steps[0]}">${partImg(run.name)}<div><button type="button" class="pick">${esc(part)}</button><div class="ti" title="${esc(tools.map(t=>t.name).join(', '))}">${tools.map(t=>toolIcon(iconName(t),22,t.key||t.name)).join('')}${steps.some(i=>emphasisOf(i).callout)?calloutIcon(22):''}</div></div>${moreButton('part',steps[0],part)}</div>`}
 // Nothing to choose (a section's first part): no button.
 const moreButton=(kind,start,name)=>!rowActions(kind,start).length?'':`<button type="button" class="more" data-more="${kind}" data-start="${start}" aria-label="Change ${esc(name)}">⋯</button>`;
 function renderEdit(){const box=$('notes'),scroll=box.scrollTop,secs=sections(),chs=chapters();secSel=Math.max(0,Math.min(secSel,secs.length-1));notesLocation='section:'+secSel;clearInterval(gifTimer);
   if(M.content.assemblies&&!M.byRule)wordSections(secSel);
-  $('outB').hidden=!(M.blender_lesson||M.content.assemblies);$('undoB').hidden=treeModel!==M.id||!treeUndo.length;$('cols').classList.toggle('preview',preview);
+  $('outB').hidden=!(M.blender_lesson||M.content.assemblies);$('undoB').hidden=treeModel!==M.id||!treeUndo.length;
   const open=secs[secSel];
   const row=(cls,on,num,title,seek,kind,start)=>`<div class="r ${cls}${on?' on':''}"><button type="button" class="go" data-open="${seek}" aria-expanded="${on}"><span>${on?'▾':'▸'}</span><b>${num}</b><span class="name" data-name="${kind}:${start}">${esc(title)}</span></button>${moreButton(kind,start,title)}</div>`;
   box.innerHTML='<div class="ol">'+chs.map((c,k)=>row('c',k===open.ch,k+1,c.title,secs.findIndex(s=>s.ch===k),'chapter',c.start)+(k!==open.ch?'':secs.map((s,g)=>s.ch!==k?'':
@@ -196,8 +196,7 @@ function partPicture(name){const s=sections()[secSel],key=partKey(name);if(thumb
   const line=$('line'),at=e=>{const r=line.getBoundingClientRect();endIntro();seek(Math.max(0,Math.min(.9999,(e.clientX-r.left)/r.width))*TOTAL,true)};let drag=false;
   line.onpointerdown=e=>{drag=true;line.setPointerCapture(e.pointerId);at(e)};line.onpointermove=e=>{if(drag)at(e)};line.onpointerup=line.onpointercancel=()=>{drag=false};
   wireVoice();
-  const [ed,pv]=$('modeSwitch').children,set=v=>{preview=v;ed.setAttribute('aria-pressed',String(!v));pv.setAttribute('aria-pressed',String(v));closeRowMenu();renderNotes()};
-  ed.onclick=()=>set(false);pv.onclick=()=>set(true);$('undoB').onclick=undoOutline;
+  $('undoB').onclick=undoOutline;
   document.addEventListener('pointerdown',e=>{if(rowMenu&&!rowMenu.contains(e.target)&&!e.target.closest('.more'))closeRowMenu()});
   for(const id of ['cue','modePill','secTitle','say']){const el=document.createElement('div');el.id=id;el.hidden=true;$('stage').append(el)}
 }

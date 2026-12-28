@@ -546,7 +546,7 @@ body.pane-resizing,body.pane-resizing *{cursor:col-resize!important;user-select:
     <div class="pane-resizer" data-resize="1" role="separator" aria-label="Resize Chapters and Notes" aria-orientation="vertical" tabindex="0"></div>
     <section class="pane" id="notesP">
       <div class="ph"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>NOTES</h2>
-        <button id="lvB" aria-pressed="false" title="Concise: what to do and why. Detailed: full sentences and what each tool does.">Detailed</button><button class="blue" id="editB">Edit Notes</button><button class="blue" id="outB" hidden title="Download this tutorial as edited here, for the Blender player (EXCAMPLE ▸ Open a lesson…)">Export lesson</button><button id="undoB" hidden title="Undo the last change to chapters and sections">Undo</button><span id="modeSwitch" role="group" aria-label="Screen"><button type="button" aria-pressed="true">Edit</button><button type="button" aria-pressed="false" title="Only what the learner sees">Preview</button></span><button id="full" aria-label="Expand notes" title="Expand notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
+        <button id="lvB" aria-pressed="false" title="Concise: what to do and why. Detailed: full sentences and what each tool does.">Detailed</button><button class="blue" id="editB">Edit Notes</button><button class="blue" id="outB" hidden title="Download this tutorial as edited here, for the Blender player (EXCAMPLE ▸ Open a lesson…)">Export lesson</button><button id="undoB" hidden title="Undo the last change to chapters and sections">Undo</button><button id="full" aria-label="Expand notes" title="Expand notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
       <p class="save" id="save" hidden></p>
       <p class="save" id="aiStatus" role="status" hidden></p>
       <div class="tabs" id="tabs" role="tablist"></div>
@@ -593,7 +593,7 @@ function text(o){const r=M.content.steps[o.id]||{},w=wordOf(o)||{},e=st().steps[
 let words={},wordQueue=[],wordBusy=0,wordOff=false,wordDone=[],wordPending=new Map();const WORD_AT_ONCE=4,WORD_BATCH=150;try{words=JSON.parse(localStorage.getItem('cadpipe-words-v3')||'{}')||{}}catch(e){}
 function aiStatus(message){const el=$('aiStatus');if(el){el.hidden=!message;el.textContent=message;if(message)$('prepNow').textContent=message}}
 // Until the chapters are final there is nothing to play or edit yet: work on the draft would be lost.
-function preparing(on){document.body.classList.toggle('prep',on);for(const e of [$('stage').querySelector('.bar'),$('line'),$('notes'),$('modeSwitch')])e.inert=on;$('outB').disabled=on}
+function preparing(on){document.body.classList.toggle('prep',on);for(const e of [$('stage').querySelector('.bar'),$('line'),$('notes')])e.inert=on;$('outB').disabled=on}
 function wordSections(from,all){if(wordOff||!M?.provenance?.history_limit)return;const secs=sections(),first=secs[from]?.ch??0,by=new Map();
   secs.forEach((x,g)=>{if(!by.has(x.ch))by.set(x.ch,[]);by.get(x.ch).push(g)});
   for(const ch of all?[...by.keys()].sort((a,b)=>(a<first)-(b<first)||a-b):[first]){
@@ -1909,7 +1909,7 @@ $('studioBlend').onchange=async e=>{
   }finally{clearInterval(tick);clearTimeout(deadline);input.disabled=false}
 };
 // Everything that is done with the whole lesson stands in the top bar (user decision 2026-12-28).
-$('studioBlend').closest('label').after($('outB'));$('studioStatus').after($('undoB'),$('modeSwitch'));
+$('studioBlend').closest('label').after($('outB'));$('studioStatus').after($('undoB'));
 $('studioPackage').onchange=async e=>{
   try{const f=e.target.files[0];if(f){const data=JSON.parse(await f.text());if(data.format==='excadmple-extract')historyAsNote(data,data.source?.file||f.name);else loadViewerPackage(data)}}
   catch(err){$('studioStatus').textContent=err.message}
