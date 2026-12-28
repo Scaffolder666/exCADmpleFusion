@@ -2623,3 +2623,17 @@ Automated tests: `tests` 189 passed; `puree_ui` 326 passed, 9 skipped; website 8
 Desktop checks (real mouse, Blender 5.3 under xvfb), small V4: steps 31-32, 45, and 48-49 played through. Not checked: the other steps, a Mac, a real person.
 
 Known limitation: in the test, step 49 opened directly, with parts placed by the test script, ends in an empty view after a drag that went too far; 1.28.0 does the same. Coming from step 48 it works.
+
+## Change report: A callout can be added to a step (2026-12-28)
+
+Request (user): the callout line is one more thing the author can add, next to explaining the tool and the mode (not lines on the card, which were a misunderstanding and are gone).
+
+Feature IDs changed: F13, F14 (only for steps that carry a callout). Version 1.30.0.
+
+- Studio: "+ Callout" on a step's card, a click on the model, and a sentence. It gets a dot on the timeline, its seconds and a × like the other explanations. Only the author adds callouts; the AI does not. One per step. Until words are written it says "This is the <part>.".
+- Lesson file: `emphasis[action].callout = {say, sec, at: [x, y, z]}`, in the lesson's own coordinates. Older players leave it out.
+- Player (`clips.callouts`, `_maybe_callout`, `_draw_callout`): once the learner has done the step (in Watch mode, once the teacher has shown it), the sentence stands beside the model with a line to the spot, and is spoken. It keeps clear of the panel and changes side with the spot. If the spot is out of the picture, the view goes back until it is in. Drawing and view only (F17).
+
+Automated tests: `tests` 190 passed; `puree_ui` 326 passed, 9 skipped; website 84 passed.
+
+Checked: in a browser on the live site, add, write, play, turn the view, take out, export; the exported lesson imported into Blender 5.3 under xvfb and played with a real mouse, steps 31-32 of the small V4, and with the spot moved to another part and out of the picture. Not checked: the voice, Watch mode, a callout on the very last step, a Mac, a real person.

@@ -97,7 +97,7 @@ def _time_set(t):
     TEACHER.stop_voice();TEACHER.said=set()      # after a seek or Replay the teacher may say it again
     TEACHER.step=None;TEACHER.focus_key=None;TEACHER.gesture_key=None
     TEACHER.focus_to=None;TEACHER.teacher_mode='OBJECT'
-    S['tip_hold']=None;S['clip']=None;S['clips_done']=None;S['jumped_to']=None;S['work_seen']=None
+    S['tip_hold']=None;S['clip']=None;S['clips_done']=None;S['callout_done']=None;S['jumped_to']=None;S['work_seen']=None
     S['turn']=None;S['turn_passed']=None;S['replay_detail']=False;S['held_points']=set();TEACHER.gesture_frozen=None;S['step_sigs']={};S['mods_before']={};S['parts_before']={};S['op_ref']={};S['replay_ref']={};S['intro_done']=None;S['intro_speaking']=False
     pr=S.get('practice')
     if pr and pr.get('done') is not None and S['lesson'] and float(t)<engine.turn_end(S['lesson'],pr['done'])-1e-6:pr['done']=None
@@ -318,6 +318,7 @@ def _tick():
             waiting=teaching.hold_for_beat(TEACHER.focus_pending(),TEACHER.voice_pending(),bool(TOUR.waiting))
             S['elapsed']=_stop_at_op_point(old,engine.advance_with_voice(S['lesson'],S['elapsed'],delta*speed,waiting))
             _maybe_start_turn(old['index'],now)
+            if not S.get('turn'):_maybe_callout(old['index'],now)
         else:S['elapsed']=min(engine.total_seconds(S['lesson']),S['elapsed']+delta*speed)
         if S['elapsed']>=engine.total_seconds(S['lesson']):
             S['playing']=False;_start_ending(now)
@@ -2117,7 +2118,7 @@ def _draw_viewport_pixels():
         _draw_spotlight()       # everything above is dimmed except where to look; the cards below stay bright
         if _hand_lit():_draw_teacher_gesture()
         _draw_turn_card()
-        _draw_step_banner()
+        if not S.get('clip') or S['clip']['todo'][0]['kind']!='callout':_draw_step_banner()      # a callout says enough
         _draw_clip()
         _draw_turn_callouts()
         _draw_drag_hint()
@@ -2804,6 +2805,24 @@ def _play_clips(pos,now):
     return True
 
 
+def _maybe_callout(index,now):
+    """The clock leaves step `index`, done by the teacher and the learner: the author's callout about it comes first."""
+    end=engine.turn_end(S['lesson'],index)
+    if S.get('callout_done')==index or S['elapsed']<end-1e-6:return
+    S['callout_done']=index;clip=clips.callouts(S['lesson']).get(index)
+    if not clip:return
+    S['elapsed']=end-1e-4
+    S['clips_done']=None;S['clip']={'step':index,'todo':[clip],'n':-1,'t':0.,'last':now}
+    found=TEACHER.target(S['window_id'],S['area_id'])
+    if not found:return
+    view=found[1].spaces.active.region_3d;spot=Vector(clip['at'])+TEACHER.offset;at=location_3d_to_region_2d(found[2],view,spot)
+    with bpy.context.temp_override(window=found[0],area=found[1],region=found[2]):left,bottom,right,top=_usable_window(bpy.context)
+    if at is None or not (left+20*_k()<at.x<right-20*_k() and bottom+20*_k()<at.y<top-20*_k()):       # out of the picture: the view goes there, with the work
+        work=camera.work_target(S['lesson']['steps'],index,_model_sphere(S['lesson'])[1]);centre=(Vector(work[0])+Vector(clip['at']))/2 if work else Vector(clip['at'])
+        reach=(Vector(clip['at'])-centre).length+(work[1] if work else 0.)
+        TEACHER.request_focus(('callout',index),tuple(centre+TEACHER.offset),max(4.2*reach,work[2] if work else 0.),None,found[1])
+
+
 CLIP_EDGE=(.96,.62,.04,1)      # orange: what the author emphasizes, as in the Studio
 
 
@@ -2815,6 +2834,7 @@ def _draw_clip():
     c=S.get('clip')
     if not c or c['n']<0 or not S['lesson'] or S.get('turn') or S.get('overview_active'):return
     clip=c['todo'][c['n']];step=S['lesson']['steps'][c['step']]
+    if clip['kind']=='callout':return _draw_callout(c,clip)
     ctx=bpy.context;k=_k();left,bottom,right,top=_card_window(ctx)
     pad=18*k;fs=round(21*k);small=round(16*k);icon=64*k if clip['kind']=='tool' else 0
     room=min(620*k,right-left-24*k)-2*pad-(icon+pad if icon else 0)
@@ -2839,6 +2859,30 @@ def _draw_clip():
             tx+=icon+pad
         if head:_font(tx,ty-small,head,small,ACCENT);ty-=small*1.7
         for n,l in enumerate(lines):_font(tx,ty-fs-n*fs*1.4+fs*.12,l,fs,INK)
+    finally:gpu.state.blend_set('NONE')
+
+
+def _draw_callout(c,clip):
+    """The author's sentence beside the model, with a line to the spot it is about, as in the Studio (draw-only)."""
+    ctx=bpy.context;k=_k();left,bottom,right,top=_card_window(ctx);region=ctx.region
+    right=min(right,_free_right(ctx));top=min(top,_visible_top(ctx))      # beside the panel, not on it
+    at=location_3d_to_region_2d(region,ctx.region_data,Vector(clip['at'])+TEACHER.offset)
+    pad=16*k;fs=round(20*k);lines=_wrap_px(clip['say'],min(330*k,(right-left)*.4),fs,5)
+    w=max(_measure(l,fs) for l in lines)+2*pad;h=len(lines)*fs*1.4+2*pad-fs*.3
+    middle=(left+right)/2;beside=c.get('left')
+    if at is not None and (beside is None or (at.x<left+(right-left)*.38 if beside else at.x>left+(right-left)*.62)):beside=c['left']=at.x>middle
+    x=left+24*k if beside in (True,None) else right-24*k-w
+    y=top-(64 if beside in (True,None) else 24)*k-h      # below Blender's own words in the corner
+    if at is not None and at.y>y-40*k:y=max(bottom+30*k,at.y-60*k-h)       # the spot is high up: the words go below it
+    gpu.state.blend_set('ALPHA')
+    try:
+        if at is not None:
+            my=y+h/2;edge=x+w if beside else x;clear=at.x>edge+10*k if beside else at.x<edge-10*k
+            road=[(edge,my),(at.x,my),(at.x,at.y)] if clear else [(max(x+14*k,min(x+w-14*k,at.x)),y if at.y<my else y+h),(at.x,at.y)]
+            gpu.state.line_width_set(3*k);blender_draw.segments(road,CLIP_EDGE)
+            _disc(at.x,at.y,8*k,(1,1,1,1));_disc(at.x,at.y,6*k,CLIP_EDGE);gpu.state.line_width_set(1)
+        _card(x,y,w,h,k,border=CLIP_EDGE,line=3)
+        for n,l in enumerate(lines):_font(x+pad,y+h-pad-fs*.85-n*fs*1.4,l,fs,INK)
     finally:gpu.state.blend_set('NONE')
 
 

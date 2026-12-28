@@ -1,7 +1,9 @@
 """Clips: short teacher moments the author put in before a step in the Studio
 (user decision 2026-12-25). An exported lesson carries them as
 
-    lesson['emphasis'] = {recorded action: {'mode'|'tool': {'say', 'sec'}}}
+    lesson['emphasis'] = {recorded action: {'mode'|'tool': {'say', 'sec'}, 'callout': {'say', 'sec', 'at'}}}
+
+A callout (2026-12-28) is a sentence with a line to the spot `at` on the model; it comes once the step is done.
 
 The view is not one of them (user decision 2026-12-28): the player always goes to the best one
 by itself, and a view in an older lesson is left out. Pure logic; no Blender API."""
@@ -19,19 +21,40 @@ def _clip(kind,value):
     return {'kind':kind,'say':say,'sec':sec}
 
 
+def _spot(value):
+    try:at=tuple(float(v) for v in value)
+    except (TypeError,ValueError):return None
+    return at if len(at)==3 and all(abs(v)<1e9 for v in at) else None
+
+
+def _places(lesson):
+    """{key of a recorded action: (its first step, its last step)}; a saved modifier is its last change."""
+    out={}
+    for i,step in enumerate(lesson['steps']):
+        if step.get('rec') is not None:out[str(step['rec'])]=(out.get(str(step['rec']),(i,))[0],i)
+        if step.get('operator')=='object.modifier_set':
+            out['mod:%s:%s'%(step.get('part'),(step.get('args') or {}).get('name'))]=(i,i)
+    return out
+
+
+def callouts(lesson):
+    """{step index: clip with 'at'}: shown when the last step of that action is done."""
+    marks=lesson.get('emphasis');out={}
+    for key,(_,last) in (_places(lesson) if isinstance(marks,dict) else {}).items():
+        kinds=marks.get(key);value=kinds.get('callout') if isinstance(kinds,dict) else None
+        clip=_clip('callout',value);at=_spot(value.get('at')) if clip else None
+        if at:out[last]=dict(clip,at=at)
+    return out
+
+
 def by_step(lesson):
     """{step index: [clip, ...]}. One recorded action can be several steps: its clips come before the first
     of them; a saved modifier ('mod:PART:NAME') is its last change, as for the author's texts."""
     marks=lesson.get('emphasis')
     if not isinstance(marks,dict):return {}
-    first,modifier={},{}
-    for i,step in enumerate(lesson['steps']):
-        if step.get('rec') is not None:first.setdefault(str(step['rec']),i)
-        if step.get('operator')=='object.modifier_set':
-            modifier['mod:%s:%s'%(step.get('part'),(step.get('args') or {}).get('name'))]=i
-    out={}
+    places=_places(lesson);out={}
     for key,kinds in marks.items():
-        i=first.get(str(key),modifier.get(str(key)))
+        i=places.get(str(key),(None,))[0]
         if i is None or not isinstance(kinds,dict):continue
         clips=[c for c in (_clip(kind,kinds.get(kind)) for kind in ORDER) if c]
         if lesson['steps'][i].get('operator')=='object.primitive_draw':       # the Studio's words are for the Add menu

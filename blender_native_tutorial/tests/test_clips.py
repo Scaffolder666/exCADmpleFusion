@@ -26,6 +26,16 @@ def test_clips_come_before_the_first_step_of_their_action_mode_then_tool_and_no_
     assert set(found) == {0, 3} and found[3][0]['sec'] == 20
 
 
+def test_a_callout_comes_after_the_last_step_of_its_action_and_needs_a_spot():
+    mark = {'callout': {'say': 'This moves the piston.', 'sec': 4, 'at': [1, 2, 3.5]}}
+    found = clips.callouts(lesson({'7': mark, 'mod:Base:Bevel': mark}))
+    assert set(found) == {1, 3} and found[1] == {'kind': 'callout', 'say': 'This moves the piston.', 'sec': 4, 'at': (1, 2, 3.5)}
+    assert clips.by_step(lesson({'7': mark})) == {}
+    for at in (None, [1, 2], ['a', 1, 2], 5, [float('nan'), 0, 0]):
+        assert clips.callouts(lesson({'7': {'callout': {'say': 'x', 'at': at}}})) == {}
+    assert clips.callouts(lesson(None)) == clips.callouts(lesson({'7': True})) == {}
+
+
 @pytest.mark.parametrize('emphasis', [None, [], {'7': True}, {'7': {'tool': True}}, {'99': {'tool': {'say': 'x'}}},
                                       {'7': {'view': VIEW}}, {'7': {'tool': {'say': ' '}}}])
 def test_broken_or_old_marks_are_left_out(emphasis):
