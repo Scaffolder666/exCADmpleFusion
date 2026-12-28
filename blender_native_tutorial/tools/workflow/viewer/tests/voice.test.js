@@ -15,3 +15,17 @@ test('a sentence is said once, and the next one waits for it',()=>{
   V.toggle();V.say('c','Three.');assert.equal(spoken.length,2);V.toggle();
   delete globalThis.speechSynthesis;delete globalThis.SpeechSynthesisUtterance;
 });
+test('the first sentence waits for voices that come late, and is not lost',async()=>{
+  const spoken=[];let voices=[];globalThis.SpeechSynthesisUtterance=function(t){this.text=t};
+  globalThis.speechSynthesis={getVoices:()=>voices,speak:u=>spoken.push(u.text),cancel(){}};
+  V.say('late','One.');assert.deepEqual(spoken,[]);assert.equal(V.busy(),true);
+  voices=[v('Ava')];await new Promise(r=>setTimeout(r,150));assert.deepEqual(spoken,['One.']);
+  V.stop();voices=[];V.say('gone','Two.');V.stop();voices=[v('Ava')];await new Promise(r=>setTimeout(r,150));assert.deepEqual(spoken,['One.']);
+  delete globalThis.speechSynthesis;delete globalThis.SpeechSynthesisUtterance;
+});
+test('switching the voice on again says the step that is playing',()=>{
+  const spoken=[];globalThis.SpeechSynthesisUtterance=function(t){this.text=t};
+  globalThis.speechSynthesis={getVoices:()=>[v('Ava')],speak:u=>spoken.push(u.text),cancel(){}};
+  V.toggle();V.say('s','One.');V.toggle();V.say('s','One.');assert.deepEqual(spoken,['One.']);V.stop();
+  delete globalThis.speechSynthesis;delete globalThis.SpeechSynthesisUtterance;
+});
