@@ -2555,3 +2555,20 @@ Automated tests: `tests` 180 passed; `puree_ui` 326 passed, 9 skipped.
 Desktop checks (real mouse, Blender 5.3 under xvfb): small V4 step 0, Radial steps 2 (with the wrong part selected first) and 10. A first try found a missing import that no test had caught; a test now checks it. Not checked: the other steps with 1.26.0, the voice, a Mac, a real person.
 
 Known limitations: words the AI wrote into lessons exported earlier stay as they are ("Draws box shapes. Use it to block out the base foot."); exporting again from the Studio gives the short ones.
+
+## Change report: No emphasis on the view; the best view is chosen by itself (2026-12-28)
+
+Request (user): emphasis is only for the tool and the mode; "正常来说，就是应该要选择直接默认选择最好的 view，为什么还要再加强呢？没必要。"
+
+Feature IDs changed: F13 (clips), F14 (camera). Version 1.27.0.
+
+- The Studio has no View button, and the player shows no View clip. A view saved in an older draft or lesson is left out silently.
+- Before the learner's turn the player now also checks whether other parts stand in front of the work. If more than a third of it is hidden, the view turns to the nearest side from which it is seen clearly better: always from above, and one from which the face can be pulled or the part moved. Otherwise the view stays. Only the view moves, and never while the learner is turning it.
+
+Automated tests: `tests` 184 passed; `puree_ui` 326 passed, 9 skipped; website 83 passed.
+
+Measured on the lessons' own shapes: steps with more than a third of the work hidden, small V4 23 of 65 -> 11, Radial 222 of 445 -> 160, with 4 and 10 extra turns.
+
+Desktop checks (real mouse, Blender 5.3 under xvfb): small V4 steps 22, 36, 37, 44; Radial steps 366, 372. A first version turned below the model at V4 step 37; that is no longer possible. Not checked: the other steps, a Mac, a real person.
+
+Known limitations: work that lies inside other parts stays hidden from every side. Opening the small V4 directly at step 37 and dragging the bore did not tick in the test, with 1.26.0 as well; coming from step 36 it does.

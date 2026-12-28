@@ -34,6 +34,7 @@ from bpy.props import FloatProperty
 from gpu_extras.batch import batch_for_shader
 from bpy_extras.view3d_utils import location_3d_to_region_2d,region_2d_to_origin_3d,region_2d_to_vector_3d
 from mathutils import Euler, Matrix, Vector
+from mathutils.bvhtree import BVHTree
 from .. import engine
 from ... import turn_check, op_actions, tutorial
 from . import viewport_hud, teacher, guidance, teaching, attention, camera, blender_look, adapt, compilation, scene_units, turning, clips, properties_guide, new_shape, outline, following,learner_lock
@@ -439,8 +440,8 @@ def _request_teacher_focus(pos,decision,beat):
 
 
 def _request_work_focus(pos):
-    """Lessons made of parts: when a step's work is too small to see, or out of the picture, the view goes
-    there before the learner's turn. A view that already shows it stays. View only."""
+    """Lessons made of parts: when a step's work is too small to see, out of the picture or behind other parts, the
+    view goes there before the learner's turn. A view that already shows it stays. View only."""
     lesson=S['lesson'];i=pos['index']
     if S.get('work_seen')==i or (S.get('turn') or {}).get('phase')=='you' or not _step_do(i) or camera.curve_target(lesson['steps'],i):return
     found=TEACHER.target(S['window_id'],S['area_id'])
@@ -449,7 +450,27 @@ def _request_work_focus(pos):
     target=camera.work_target(lesson['steps'],i,_model_sphere(lesson)[1])
     if not target:return
     centre,radius,distance=target;centre=tuple(c+o for c,o in zip(centre,TEACHER.offset))
-    if not camera.fits(centre,radius,*TEACHER.looking_at(found[1]),distance,camera.smallest(lesson['steps'][i])):TEACHER.request_focus(('work',i),centre,distance,None,found[1])
+    at=TEACHER.looking_at(found[1]);there=camera.fits(centre,radius,*at,distance,camera.smallest(lesson['steps'][i]))
+    view=found[1].spaces.active.region_3d
+    side=None if view.view_perspective=='ORTHO' else _free_side(i,tuple(view.view_rotation@Vector((0,0,1))),at[1] if there else distance)
+    if side:
+        TEACHER.view_goal=(Vector(centre),at[1] if there else distance,teacher.looking_from(side) or view.view_rotation.copy())
+        TEACHER.focus_key=('work',i);TEACHER.go_to(TEACHER.view_goal,found[1])
+    elif not there:TEACHER.request_focus(('work',i),centre,distance,None,found[1])
+
+
+def _free_side(i,eye,distance):
+    """From where the work of step i is not behind the parts made before it, or None when it is seen already."""
+    steps=S['lesson']['steps'];step=steps[i];made={}
+    for s in steps[:i]:
+        if s.get('object')!=step.get('object') and s.get('frames'):made[s.get('object')]=s['frames'][-1]
+    points=camera.work_points(step)
+    if not made or not points:return None
+    trees=[BVHTree.FromPolygons([Vector(v) for v in f['vertices']],[q for q in f['faces'] if len(q)>2]) for f in made.values()]
+    def behind(point,origin):
+        way=Vector(point)-Vector(origin);far=way.length
+        return far>0 and any(t.ray_cast(Vector(origin),way/far,far*.999)[0] is not None for t in trees)
+    return camera.free_eye(eye,points,distance,behind,camera.suits(step))
 
 
 def _keep_work_in_picture(turn):
@@ -2743,7 +2764,7 @@ def _step_intro(pos,now):
 
 
 def _play_clips(pos,now):
-    """The author's clips before a step (clips.py): the teacher says one thing about the mode, the angle or
+    """The author's clips before a step (clips.py): the teacher says one thing about the mode or
     the tool, then the step is shown. True while one plays. View and drawing only."""
     i=pos['index']
     if S.get('clips_done')==i:return False
@@ -2763,7 +2784,6 @@ def _play_clips(pos,now):
             TEACHER.gesture_since=now-(.9 if c.get('mode_shown') else 0.)      # the way to the mode menu was just shown
             return False
         clip=c['todo'][c['n']]
-        if clip.get('d'):_clip_view(clip,pos['step'],now)
         TEACHER.narrate({'index':('clip',i,c['n']),'stage':'CLIP'},speed,S['lesson'],text_override=clip['say'])
     clip=c['todo'][c['n']]
     TEACHER.gesture_since=now;TEACHER.gesture_frozen=None
@@ -2774,18 +2794,6 @@ def _play_clips(pos,now):
         frames=pos['step']['frames'];TEACHER.frame=frames[round(clips.tool_progress(c['t']/clip['sec'])*(len(frames)-1))]
     S['last_tick']=now
     return True
-
-
-def _clip_view(clip,step,now):
-    """Goes round to the angle the author chose. Only the view, and not while the learner is moving it;
-    Reset view brings it back later."""
-    found=TEACHER.target(S['window_id'],S['area_id'])
-    if not found:return
-    area,region=found[1],found[2];space=area.spaces.active
-    target,distance,eye=clips.view(clip,step,space.lens,region.width,region.height)
-    goal=(Vector(target)+TEACHER.offset,distance,teacher.looking_from(eye) or space.region_3d.view_rotation.copy())
-    TEACHER.view_goal=goal
-    if camera.may_refocus(now,TEACHER.learner_input_at):TEACHER.go_to(goal,area)
 
 
 CLIP_EDGE=(.96,.62,.04,1)      # orange: what the author emphasizes, as in the Studio

@@ -208,6 +208,43 @@ def in_sight(frame,eye):
     return False
 
 
+def work_points(step,most=12):
+    """Some points of what the step changes, spread over it."""
+    a,b=(step['frames'][0]['vertices'],step['frames'][-1]['vertices']) if step.get('frames') else ((),())
+    points=[w for v,w in zip(a,b) if v!=w] if len(a)==len(b) else b
+    points=points or b;n=min(most,len(points))
+    return [tuple(points[k*(len(points)-1)//max(1,n-1)]) for k in range(n)]
+
+
+def suits(step):
+    """Tells whether a face can be pulled, or a part moved, on the screen from an eye direction: no second turn later."""
+    op=step.get('operator')
+    if op=='mesh.extrude_region_move':
+        n=selection_normal(step['frames'][0]);return lambda v:n is None or pulling_eye(n,v) is None
+    if op=='object.transform' and (step.get('args') or {}).get('transform')=='translate':
+        way=[abs(x) for x in step['args'].get('value') or (0,0,0)];axis=tuple(float(i==way.index(max(way))) for i in range(3))
+        return lambda v:handle_eye(axis,v) is None
+    return lambda v:True
+
+
+def free_eye(eye,points,distance,behind,suits=lambda v:True,most=.34,gain=.25):
+    """From where to look when more than a third of the work is behind other parts (behind(point,origin)), or None when
+    it is seen well enough or no side is clearly better. The nearest free side, never from below: that turns people round."""
+    e=normalize(eye);centre=_mul(tuple(map(sum,zip(*points))),1/len(points))
+    hidden=lambda v:sum(bool(behind(p,_add(centre,_mul(v,distance)))) for p in points)/len(points)
+    if e is None:return None
+    now=hidden(e)
+    if now<=most:return None
+    turn,up=math.atan2(e[1],e[0]),math.asin(max(-1.,min(1.,e[2])));ways=[]
+    for h in sorted({max(up,math.radians(10)),math.radians(60),math.radians(30)}):
+        for k in range(12):ways.append((math.cos(h)*math.cos(turn+k*math.pi/6),math.cos(h)*math.sin(turn+k*math.pi/6),math.sin(h)))
+    ways=[(hidden(v),v) for v in ways if suits(v)];near=lambda v:_dot(v,e)
+    free=[(h,v) for h,v in ways if h<=most and h<=now-gain]
+    if free:return max(free,key=lambda x:near(x[1])-x[0])[1]
+    best=min(ways,key=lambda x:(x[0],-near(x[1])),default=None)
+    return best[1] if best and best[0]<=now-gain else None
+
+
 def focus_target(model_points,selected_points,kind,offset=(0,0,0)):
     """Return (center, view_distance) for a chapter overview or a detail stop."""
     model=sphere(model_points)
