@@ -66,7 +66,7 @@ function sayOf(i){const o=M.operations[i],t=text(o);return plain(t.do||t.why||Em
 const partImg=n=>{const have=thumbs[partKey(n)];return `<img alt="" data-part-pic="${esc(n)}"${have?` src="${have}"`:''}>`};
 // A card, from the step to the author's choices: what to do and what for; where this step is among the part's tools;
 // what is emphasized here and the reason; exact sizes and keys, where the step has any.
-function cardHtml(run){const o=M.operations[cur],t=text(o),e=emphasisOf(cur),ed=!preview,title=titleOf(cur),part=Emphasis.runTitle(M.operations,run),why=t.do&&t.why?plain(t.why):'';
+function cardHtml(run){const o=M.operations[cur],t=text(o),e=emphasisOf(cur),ed=!preview,title=titleOf(cur),part=Emphasis.runTitle(M.operations,run),why=t.do&&t.why&&(t._e.why||!/\d/.test(t.why))?plain(t.why):'';
   const button=(k,label,tip)=>`<button type="button" data-emph="${k}" aria-pressed="${!!e[k]}" title="${tip}">${clipIcon(k,o,22)}${label}</button>`;
   return `<div class="card" data-part="${esc(run.name)}"><div class="top">${partImg(run.name)}<div>${title.toLowerCase().includes(Emphasis.partTitle(run.name).toLowerCase())?'':`<p class="pn">${esc(part)}</p>`}
     <p class="doit" contenteditable="${ed}" data-f="title" data-id="${o.id}">${esc(title)}</p><p class="say" contenteditable="${ed}" data-f="do" data-id="${o.id}">${esc(sayOf(cur))}</p>${why?`<p class="for" contenteditable="${ed}" data-f="why" data-id="${o.id}">${esc(why)}</p>`:''}</div>${moreButton('part',run.steps[0],part)}</div>
