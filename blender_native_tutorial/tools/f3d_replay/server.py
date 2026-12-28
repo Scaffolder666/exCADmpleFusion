@@ -43,6 +43,8 @@ import threading
 import time
 import hashlib
 import uuid
+import zlib
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -50,6 +52,7 @@ BLENDER = os.environ.get("BLENDER", "blender")
 ORIGINS = [o.strip() for o in os.environ.get(
     "ALLOWED_ORIGINS", "https://excadmplefusion.vercel.app").split(",") if o.strip()]
 MAX_BODY = int(os.environ.get("MAX_BODY_MB", "30")) * 1024 * 1024
+KEEP_ALIVE_S = 20
 TIMEOUT = int(os.environ.get("REPLAY_TIMEOUT_S", "600"))
 
 
@@ -116,13 +119,16 @@ def run_plan(extract, plan):
         shutil.rmtree(work, ignore_errors=True)
 
 
-def _attach_lesson(model, src, work):
-    """The Blender lesson of a recorded .blend (user decision 2026-12-23: the Studio
-    exports it; the Blender player only plays it). A failure leaves the preview."""
+def _run_lesson(src, work):
     out = os.path.join(work, "lesson")
     proc = subprocess.run(["python3", os.path.join(HERE, "recording_to_lesson.py"), "run", src, out, BLENDER],
                           capture_output=True, text=True, timeout=TIMEOUT * 3)
-    stem = os.path.join(out, os.path.splitext(os.path.basename(src))[0])
+    return proc, os.path.join(out, os.path.splitext(os.path.basename(src))[0])
+
+
+def _attach_lesson(model, proc, stem):
+    """The Blender lesson of a recorded .blend (user decision 2026-12-23: the Studio
+    exports it; the Blender player only plays it). A failure leaves the preview."""
     if proc.returncode == 0 and os.path.exists(stem + ".lesson.json"):
         model["blender_lesson"] = json.load(open(stem + ".lesson.json"))
     else:
@@ -141,9 +147,16 @@ def run_blend(data, name):
         src, out = os.path.join(work, stem + ".blend"), os.path.join(work, "tutorial-player.json")
         with open(src, "wb") as fh:
             fh.write(data)
-        proc = subprocess.run([BLENDER, "-b", "--factory-startup", "--disable-autoexec", src,
-                               "--python", os.path.join(HERE, "blend_to_player.py"), "--", out],
-                              capture_output=True, text=True, timeout=TIMEOUT)
+        # The lesson is written beside the preview, not after it. One thread each: with more,
+        # Blender's Booleans wait for each other, several times slower on Cloud Run.
+        lesson = ThreadPoolExecutor(1)
+        lesson_run = lesson.submit(_run_lesson, src, work)
+        try:
+            proc = subprocess.run([BLENDER, "-b", "-t", "1", "--factory-startup", "--disable-autoexec", src,
+                                   "--python", os.path.join(HERE, "blend_to_player.py"), "--", out],
+                                  capture_output=True, text=True, timeout=TIMEOUT)
+        finally:
+            lesson.shutdown()
         if not os.path.exists(out):
             text = proc.stdout + proc.stderr
             reason = next((line.split(":", 1)[1].strip() for line in reversed(text.splitlines())
@@ -151,7 +164,7 @@ def run_blend(data, name):
             raise RuntimeError(reason or "Blender could not read this file. " + text[-800:])
         package = json.load(open(out))
         if package.get("models") and package["models"][0].get("provenance", {}).get("recorded_step_count"):
-            _attach_lesson(package["models"][0], src, work)     # only a .blend with Recorder steps has a lesson
+            _attach_lesson(package["models"][0], *lesson_run.result())     # only a .blend with Recorder steps has a lesson
         return package
     finally:
         shutil.rmtree(work, ignore_errors=True)
@@ -283,6 +296,34 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def reply_when_done(self, work):
+        """Answer with work()'s (code, payload). A browser gives up on a server that says nothing for five
+        minutes: a long job starts its answer early and sends blanks, which JSON ignores, until it is done.
+        The code is 200 by then, so the page looks at "error"."""
+        with ThreadPoolExecutor(1) as pool:
+            job = pool.submit(work)
+            try:
+                return self.reply(*job.result(timeout=KEEP_ALIVE_S))
+            except FutureTimeout:
+                pass
+            gz = "gzip" in (self.headers.get("Accept-Encoding") or "")
+            pack = zlib.compressobj(6, zlib.DEFLATED, 31) if gz else None
+            self.send_response(200)
+            self.cors()
+            self.send_header("Content-Type", "application/json")
+            if gz:
+                self.send_header("Content-Encoding", "gzip")
+            self.end_headers()
+            while True:
+                try:
+                    payload = job.result(timeout=KEEP_ALIVE_S)[1]
+                    break
+                except FutureTimeout:
+                    self.wfile.write(pack.compress(b" ") + pack.flush(zlib.Z_SYNC_FLUSH) if gz else b" ")
+                    self.wfile.flush()
+            body = json.dumps(payload).encode()
+            self.wfile.write(pack.compress(body) + pack.flush() if gz else body)
+
     def do_OPTIONS(self):
         self.send_response(204)
         self.cors()
@@ -308,14 +349,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(400, {"error": "This is not a Blender (.blend) file."})
             from urllib.parse import parse_qs, urlparse
             name = (parse_qs(urlparse(self.path).query).get("name") or ["model.blend"])[0]
-            try:
-                with HEAVY:
-                    out = run_blend(data, name)
-                return self.reply(200, out)
-            except subprocess.TimeoutExpired:
-                return self.reply(504, {"error": "Blender took longer than %d s on this file." % TIMEOUT})
-            except Exception as e:
-                return self.reply(422, {"error": str(e)})
+
+            def work():
+                try:
+                    with HEAVY:
+                        return 200, run_blend(data, name)
+                except subprocess.TimeoutExpired:
+                    return 504, {"error": "Blender took longer than %d s on this file." % TIMEOUT}
+                except Exception as e:
+                    return 422, {"error": str(e)}
+            return self.reply_when_done(work)
         if route == "/view":
             try:
                 req = json.loads(data)

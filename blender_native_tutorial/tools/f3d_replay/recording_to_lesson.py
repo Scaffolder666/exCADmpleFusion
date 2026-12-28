@@ -1146,7 +1146,7 @@ def _compile(blender, spec, output):
     cli = os.path.join(src, "native_tutorial", "tutorial", "compiler", "compiler_cli.py")
     if os.path.exists(output):
         os.remove(output)       # never check a stale compile
-    r = subprocess.run([blender, "-b", "--factory-startup", "--python-exit-code", "1", "--python", cli, "--",
+    r = subprocess.run([blender, "-b", "-t", "1", "--factory-startup", "--python-exit-code", "1", "--python", cli, "--",
                         "--spec", spec, "--output", output], capture_output=True, text=True)
     if r.returncode != 0 or not os.path.exists(output):
         print(r.stdout[-3000:], r.stderr[-3000:])
@@ -1154,7 +1154,7 @@ def _compile(blender, spec, output):
 
 
 def _script(blender, *args, blend=()):
-    return subprocess.run([blender, "-b", "--factory-startup", *blend, "--python", os.path.abspath(__file__), "--", *args],
+    return subprocess.run([blender, "-b", "-t", "1", "--factory-startup", *blend, "--python", os.path.abspath(__file__), "--", *args],
                           capture_output=True, text=True)
 
 
