@@ -94,3 +94,12 @@
 .clip .cp .bi{width:36px;height:36px;padding:5px;border-radius:7px}
 
 #voiceB[aria-pressed=false]{opacity:.6}.cols:not(.rec) #voiceB{display:none}
+
+/* Nothing opened yet: only the way in (user decision 2026-12-28), as on the Blender player's first screen. */
+.app.empty .cols { display: none; }
+.app.empty { display: grid; grid-template: auto auto / minmax(0, 100%); place-content: center; justify-items: center; min-height: 100vh; }
+.app.empty .brand { order: -1; }
+.app.empty .studio-tools { flex-direction: column; justify-content: center; gap: 12px; width: min(420px, 100%); padding: 28px; }
+.app.empty .studio-tools > label { justify-content: center; width: 100%; min-height: 44px; font-size: 15px; }
+.app.empty .studio-tools > label:has(#studioBlend) { order: -1; }
+.app.empty #studioStatus { flex: none; text-align: center; }

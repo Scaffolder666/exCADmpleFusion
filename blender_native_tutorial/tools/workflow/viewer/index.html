@@ -559,12 +559,12 @@ body.pane-resizing,body.pane-resizing *{cursor:col-resize!important;user-select:
 </style>
 <link rel="stylesheet" href="assets/edit.css">
 
-<div class="app">
+<div class="app empty">
   <div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>exCAMple Authoring Studio</div>
   <div class="cols" id="cols">
     <section class="pane" id="videoP">
       <div class="ph"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z" fill="currentColor"/></svg>CAD MODEL</h2><select class="blue" id="part" aria-label="Part"></select></div>
-      <p class="vtitle" id="vtitle">Loading…</p>
+      <p class="vtitle" id="vtitle"></p>
       <p class="vsub" id="vsub"></p>
       <div id="stage">
         <div id="noMeshMessage" hidden><strong>3D replay not available yet</strong><br>Real Fusion history is loaded. Use the transcript or hierarchy to browse the extracted operations. The source file did not provide a usable final mesh.</div>
@@ -1897,6 +1897,7 @@ function loadViewerPackage(d){
   if(d?.format!=='excample.viewer.v1'||!Array.isArray(d.models)||!d.models.length||
     d.models.some(m=>!Array.isArray(m.operations)||!m.operations.length||!m.content||!m.frames||!m.reference))
     throw new Error('Not a generated exCAMple viewer package.');
+  document.querySelector('.app').classList.remove('empty');   // first: the 3D view measures its place
   DATA=d;
   $('part').innerHTML=d.models.map((m,k)=>`<option value="${k}">${esc(nameOf(m))}</option>`).join('');
   $('part').onchange=e=>pick(+e.target.value);
@@ -1906,7 +1907,7 @@ function loadViewerPackage(d){
 }
 const studio=document.createElement('div');
 studio.className='studio-tools';
-studio.innerHTML='<label class="blue" style="cursor:pointer">Open draft<input id="studioPackage" type="file" accept=".json" hidden></label><label class="blue" style="cursor:pointer" title="Blender reads the file on the exCAMple server with its scripts turned off; nothing is kept">Upload Blender file (.blend)<input id="studioBlend" type="file" accept=".blend" hidden></label><label hidden style="display:none">Generate Note from F3D<input id="studioF3d" type="file" accept=".f3d" hidden></label><label hidden class="blue" style="cursor:pointer">Quick model check (local)<input id="studioInspect" type="file" accept=".f3d" hidden></label><button class="blue" id="resumeStudioJob" hidden>Resume extraction</button><button class="blue" id="exportNote" hidden>Save authoring draft</button><button class="blue" id="restoreDraft" style="display:none" hidden>Restore last draft</button><button class="blue" id="aiPlan" hidden>Plan unmatched bodies with AI</button><button class="blue" id="exportLesson" hidden>Download Blender lesson</button><div id="studioReadiness" hidden style="flex-basis:100%;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--panel)"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><strong id="readinessTitle">Model readiness</strong><span id="readinessBadge" style="font-size:12px;font-weight:700"></span></div><div id="readinessRows" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-top:10px"></div><small id="readinessNote" style="display:block;margin-top:10px;color:var(--mute)"></small></div><div id="studioProgress" hidden><div class="progress-head"><strong id="progressStage"></strong><span id="progressElapsed"></span></div><div class="progress-track" role="progressbar" aria-label="Authoring preparation" id="progressTrack"><div id="progressFill"></div></div><div class="progress-labels"><span>Upload</span><span>Fusion extraction</span><span>Download</span><span>Draft</span></div><small id="progressDetail"></small></div><span id="studioStatus" role="status" style="font-size:12px;color:var(--mute)">Upload a recorded .blend file to prepare your tutorial.</span><details id="studioDetails" hidden><summary>Technical extraction report</summary><pre id="studioReport" style="white-space:pre-wrap;max-height:220px;overflow:auto"></pre></details>';
+studio.innerHTML='<label class="blue" style="cursor:pointer">Open draft<input id="studioPackage" type="file" accept=".json" hidden></label><label class="blue" style="cursor:pointer" title="Blender reads the file on the exCAMple server with its scripts turned off; nothing is kept">Upload a .blend file<input id="studioBlend" type="file" accept=".blend" hidden></label><label hidden style="display:none">Generate Note from F3D<input id="studioF3d" type="file" accept=".f3d" hidden></label><label hidden class="blue" style="cursor:pointer">Quick model check (local)<input id="studioInspect" type="file" accept=".f3d" hidden></label><button class="blue" id="resumeStudioJob" hidden>Resume extraction</button><button class="blue" id="exportNote" hidden>Save authoring draft</button><button class="blue" id="restoreDraft" style="display:none" hidden>Restore last draft</button><button class="blue" id="aiPlan" hidden>Plan unmatched bodies with AI</button><button class="blue" id="exportLesson" hidden>Download Blender lesson</button><div id="studioReadiness" hidden style="flex-basis:100%;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--panel)"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><strong id="readinessTitle">Model readiness</strong><span id="readinessBadge" style="font-size:12px;font-weight:700"></span></div><div id="readinessRows" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-top:10px"></div><small id="readinessNote" style="display:block;margin-top:10px;color:var(--mute)"></small></div><div id="studioProgress" hidden><div class="progress-head"><strong id="progressStage"></strong><span id="progressElapsed"></span></div><div class="progress-track" role="progressbar" aria-label="Authoring preparation" id="progressTrack"><div id="progressFill"></div></div><div class="progress-labels"><span>Upload</span><span>Fusion extraction</span><span>Download</span><span>Draft</span></div><small id="progressDetail"></small></div><span id="studioStatus" role="status" style="font-size:12px;color:var(--mute)">Your recorded model becomes a lesson.</span><details id="studioDetails" hidden><summary>Technical extraction report</summary><pre id="studioReport" style="white-space:pre-wrap;max-height:220px;overflow:auto"></pre></details>';
 document.querySelector('.app').prepend(studio);
 function renderReadiness(title,badge,rows,note,tone='warn'){
   const panel=$('studioReadiness'), colors={pass:'#16794b',warn:'#9a6700',fail:'#b42318',pending:'#52606d'}, bg={pass:'#eaf7ef',warn:'#fff7df',fail:'#fff0ef',pending:'#f2f4f7'};
@@ -2505,7 +2506,6 @@ $('studioInspect').onchange=async e=>{
   }catch(err){$('studioStatus').textContent=err.message}
   finally{e.target.value=''}
 };
-$('vtitle').textContent='Open a generated tutorial JSON to begin.';
 // Teaching annotations live on the existing tutorial graph.
 let graphTeachingTarget=null;
 const authorSide=()=>{const s=st();return s.teachingV1||(s.teachingV1={notes:{},custom:[]})};
