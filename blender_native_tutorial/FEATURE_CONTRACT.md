@@ -2600,3 +2600,9 @@ Feature IDs changed: none in the player; the Studio (`history-based-studio`, `as
 - Offered for whole-part steps in Object Mode (draw, move, rotate, scale, copy). Not in Edit Mode, where H hides faces, and not for modifiers.
 
 Checked: website tests 88 passed. In a browser, small V4: the rule picks "Push the crank pin in" and its copy, the end plate; H-Quad one step, Radial (99-step recording) none. Two lessons exported from the Studio, imported into Blender 5.3 under xvfb and played with a real mouse: the rule's one from "Draw the crank pin" on, and one where the author hides the end plate for "Draw the cylinder". Not checked: a Mac, the voice, a real person. Lessons exported earlier must be exported again.
+
+## Change report: Hiding a part is taken out of the Studio (2026-12-28)
+
+Request (user): "不对别加了", about Hide in the authoring interface.
+
+The Studio no longer offers, chooses or exports hidden parts; it is as it was before the report above. Do not add it again without approval. The player still understands `hide` and `show` on a step (1.28.0), but nothing writes them, so no lesson exported now asks for it.
