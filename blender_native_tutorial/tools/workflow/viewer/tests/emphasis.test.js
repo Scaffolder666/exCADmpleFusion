@@ -75,3 +75,8 @@ test('a callout is a tile after the step it belongs to',()=>{
   assert.deepEqual(names(1),[['tool',[0]],['tool',[1]],['Callout',[1]],['tool',[2]]]);
   assert.deepEqual(names(2),[['tool',[0]],['tool',[1,2]],['Callout',[2]]]);
 });
+test('a part that was there already is no tool to explain',()=>{
+  const o={operator:'Existing mesh · history unavailable',args:{object:'Lid'}};
+  assert.equal(E.tool(o).name,'Start shape');
+  assert.equal(E.firstRound([o,rec('transform.translate','OBJECT')]).has(0),false);
+});

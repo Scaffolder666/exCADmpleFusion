@@ -16,11 +16,9 @@ button{cursor:pointer}
 button:focus-visible,select:focus-visible,[contenteditable]:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .app{display:flex;flex-direction:column;min-height:100vh;height:auto;padding:12px max(1.2vw,16px,env(safe-area-inset-right,0px)) 12px max(1.2vw,16px,env(safe-area-inset-left,0px));gap:10px}
 .brand{display:flex;align-items:center;gap:10px;font:400 30px Questrial,'Century Gothic',sans-serif}
-.ph h2,.tr-h,.selh{font-family:Questrial,'Century Gothic',sans-serif}
+.ph h2,.tr-h{font-family:Questrial,'Century Gothic',sans-serif}
 .brand svg{width:26px;height:26px;color:var(--blue)}
 .cols{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 30px minmax(0,.8fr) minmax(0,1.35fr);gap:10px;min-height:760px}
-.cols.nohier{grid-template-columns:minmax(0,1fr) 30px minmax(0,1.6fr)}
-.cols.nohier #hier{display:none}
 /* Layout C (user choice 2026-12-23): the Blender view gets the width; the hierarchy folds to its rail */
 .pane{background:var(--panel);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;min-height:0;height:max(760px,calc(100vh - 90px));overflow:hidden}
 .ph{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
@@ -50,9 +48,7 @@ select.blue{appearance:none;padding-right:28px;background:var(--blue) url("data:
 .bar input[type=range]{flex:1;accent-color:#e33}.seekw{flex:1;display:flex;flex-direction:column;gap:3px}.seekw input{width:100%}
 #chseg{display:flex;gap:3px;height:5px}#chseg i{background:rgba(255,255,255,.45);border-radius:2px;cursor:pointer}#chseg i.on{background:#fff}#chseg:empty{display:none}
 .bar label{display:flex;gap:4px;align-items:center;white-space:nowrap}
-.note-src{font-size:12px;color:var(--mute);padding:6px 16px 0;margin:0}
 .tr-h{font-size:17px;font-weight:500;padding:14px 16px 8px;margin:0;letter-spacing:.02em}
-.srcT{display:none!important}
 .source-time{margin:12px 16px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
 .source-time-head{display:flex;align-items:baseline;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:8px}
 .source-time-head strong{font-size:14px}.source-time-head span,.source-time-ticks{font-size:11px;color:var(--mute);font-variant-numeric:tabular-nums}
@@ -60,8 +56,6 @@ select.blue{appearance:none;padding-right:28px;background:var(--blue) url("data:
 .source-time-track button{flex:1 1 0;min-width:0;padding:2px;border:1px solid #b7a2ed;border-radius:4px;background:#eee7ff;color:#50319b;font-size:11px;font-weight:600}
 .source-time-track button.on{background:#7445d4;color:white;border-color:#7445d4}
 .source-time-ticks{position:relative;height:16px;margin-top:4px}.source-time-ticks span{position:absolute;transform:translateX(-50%)}.source-time-ticks span:first-child{transform:none}.source-time-ticks span:last-child{transform:translateX(-100%)}
-
-.srcT summary{cursor:pointer;color:var(--muted,#777)}
 #trans{flex:1;min-height:140px;border-top:1px solid var(--line)}
 .tl{display:grid;grid-template-columns:44px minmax(0,1fr) 24px;gap:10px;padding:8px 16px;font-size:13px;align-items:start;cursor:pointer}
 .tl:hover{background:var(--sub)}.tl.on{background:var(--bluebg)}
@@ -103,8 +97,6 @@ select.blue{appearance:none;padding-right:28px;background:var(--blue) url("data:
 #stage.no-mesh{aspect-ratio:auto;min-height:105px;background:var(--sub);color:var(--ink)}
 #stage.no-mesh canvas,#stage.no-mesh + .cap,#stage.no-mesh .bar{display:none}
 #noMeshMessage{padding:18px;font-size:13px;color:var(--mute)}
-.ck.text-step{padding:5px 10px;width:100%;text-align:center;overflow-wrap:anywhere}
-.ck.text-step.on{background:var(--bluebg)}
 #notes{min-height:180px}
 @media(max-width:1180px){.pane{height:auto;min-height:560px}.cols{min-height:0}#trans{max-height:420px}}
 .parts{max-height:200px;border-bottom:1px solid var(--line)}
@@ -112,13 +104,11 @@ select.blue{appearance:none;padding-right:28px;background:var(--blue) url("data:
 .pt:hover{background:rgba(42,109,244,.06)}.pt.on{background:rgba(42,109,244,.14)}.pt:focus-visible{outline:2px solid #2a6df4;outline-offset:-2px}
 .pt b{flex:none;min-width:3.4em;color:#2a6df4}.pt span{color:var(--mute);font-size:12px}
 .small-note{margin:0;padding:6px 16px;font-size:11.5px;color:var(--mute);border-bottom:1px solid var(--line)}
-.selh{font-size:13.5px;font-weight:500;letter-spacing:.04em;padding:10px 16px;border-bottom:1px solid var(--line);margin:0}
 #chain{flex:1;padding:12px 0}
 .ck{display:flex;flex-direction:column;align-items:center;cursor:pointer;font-size:11px;color:var(--mute)}
 .ck img{width:46px;height:34px;object-fit:cover;border-radius:3px;border:2px solid transparent;background:var(--sub)}
 .ck.on img{border-color:var(--blue)}.ck.on{color:var(--blue);font-weight:600}
 .ck+.ck::before{content:"";display:block;width:1px;height:14px;background:var(--mute);margin:2px 0}
-.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:12px 16px;border-bottom:1px solid var(--line);font-size:13px}
 .sw{display:flex;align-items:center;gap:8px}
 .sw button{width:38px;height:22px;border-radius:11px;border:1px solid var(--line);background:var(--sub);position:relative;padding:0}
 .sw button::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:left .15s}
@@ -143,7 +133,7 @@ select.blue{appearance:none;padding-right:28px;background:var(--blue) url("data:
 .stb.on .sbody{box-shadow:inset 0 0 0 2px var(--blue)}
 .stt{margin:0 0 4px;font-weight:700;font-size:15.5px}
 .stask{margin:2px 0 5px;font-size:15px;line-height:1.5;color:#334155}.stask:empty[contenteditable=true]{min-height:1.5em;outline:1px dashed #cbd5e1}.sth{margin:0;font-size:14.5px;line-height:1.6}
-.swhy{margin:3px 0 0;font-size:14px;color:#0f766e}.stool{margin:3px 0 0;font-size:13.5px;color:#475569}.stool b{color:#b45309}
+.swhy{margin:3px 0 0;font-size:14px;color:#0f766e}
 .parth{list-style:none;margin:14px 0 4px;padding:7px 10px;background:#eef4ff;border-radius:8px}.parth b{color:#2563eb;margin-right:8px}.parth span{color:#334155}
 #lvB[aria-pressed=true]{background:#1d4ed8;color:#fff}
 .sbody .vis{margin:12px 0 0;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
@@ -157,7 +147,6 @@ select.blue{appearance:none;padding-right:28px;background:var(--blue) url("data:
 .sec h3{font-family:Questrial,'Century Gothic',sans-serif;font-size:clamp(22px,1.8vw,28px);line-height:1.15;font-weight:500;margin:8px 0 18px}
 .sec ul{padding-left:20px;margin:0}
 .sec li{margin:6px 0;font-size:14.5px}
-.stp{color:var(--blue);cursor:pointer}
 .sec li.on{background:var(--bluebg);border-radius:4px}
 .kp{margin:10px 0 0 2px;font-size:14.5px}
 .kp b.h{display:block}
@@ -194,9 +183,7 @@ kbd{font:600 12px/1 system-ui,sans-serif;min-width:24px;padding:5px 6px;border-r
 #full{background:none;border:1px solid var(--line);border-radius:5px;width:34px;height:34px;display:grid;place-items:center;padding:0;color:var(--mute)}
 #full svg{width:18px;height:18px}
 .cols.fullnotes{grid-template-columns:minmax(0,1fr)}.cols.fullnotes>:not(#notesP){display:none}
-.chrel{margin:4px 0;color:#b4621b;font-weight:700;font-size:14px}.chparts{margin:8px 0;font-size:14px;color:#3b3f4c}
 .chsum{display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr);gap:14px;align-items:start;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--line)}.chsum img{width:100%;border-radius:8px;background:#e9ebf1}.chsum .chap{margin:0}.chsum p{margin:3px 0}
-.chneed{margin:2px 0 6px;color:#b4621b;font-size:14px}
 .ch-outline{margin:0 0 16px;border-bottom:1px solid var(--line);padding-bottom:12px}
 .ch-outline h4{margin:0 0 6px;font-size:13px;color:var(--mute)}
 .ch-outline button{display:flex;align-items:baseline;gap:8px;width:100%;text-align:left;padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink);margin:4px 0}
@@ -214,62 +201,27 @@ kbd{font:600 12px/1 system-ui,sans-serif;min-width:24px;padding:5px 6px;border-r
 .chap{font-size:12px;color:var(--mute);font-weight:600;letter-spacing:.06em;margin-top:30px;border-top:1px solid var(--line);padding-top:16px}
 .chap:first-child{margin-top:0;border:0;padding-top:0}
 .save{font-size:12px;color:var(--mute);padding:6px 16px;border-bottom:1px solid var(--line);margin:0}
-@media(max-width:1180px){html,body{height:auto}.cols,.cols.nohier{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.hide{display:none}.cols>#notesP{grid-column:1/-1}.app{height:auto}#trans,#notes,#chain{max-height:560px}#tree{min-height:240px}}
-@media(max-width:720px){.cols,.cols.nohier{grid-template-columns:minmax(0,1fr)}.vis{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:1180px){html,body{height:auto}.cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.hide{display:none}.cols>#notesP{grid-column:1/-1}.app{height:auto}#trans,#notes,#chain{max-height:560px}#tree{min-height:240px}}
+@media(max-width:720px){.cols{grid-template-columns:minmax(0,1fr)}.vis{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree .hier-row{display:flex;gap:6px;overflow-x:auto;padding:6px 0 9px}#tree.native-tree .hier-row button{flex:0 0 116px;border:1px solid var(--line);background:var(--panel);padding:6px;display:flex;flex-direction:column;gap:5px}#tree.native-tree .hier-row button.on{border:2px solid var(--blue);background:var(--bluebg)}.hier-row img,.node-no-image{width:100%;height:58px;object-fit:contain;background:var(--sub);display:grid;place-items:center;color:var(--mute)}.tl .ts{font-size:12px}#studioReadiness{display:none!important}#studioDetails{margin-left:auto}#studioStatus{flex:1;min-width:180px}#studioProgress{flex-basis:100%;padding:5px 2px 6px;min-width:0}.progress-head{display:flex;justify-content:space-between;gap:10px;font-size:13px;margin-bottom:7px}.progress-head span,#progressDetail{color:var(--mute);font-variant-numeric:tabular-nums}.progress-track{position:relative;height:7px;background:var(--sub);border-radius:10px;overflow:hidden}.progress-track #progressFill{height:100%;background:var(--blue);border-radius:10px;transition:width .25s}.progress-track.is-running:after{content:"";position:absolute;top:0;bottom:0;width:15%;left:var(--phase-start,0%);background:linear-gradient(90deg,transparent,var(--blue),transparent);animation:studioPulse 1.6s ease-in-out infinite alternate}.progress-track.is-error #progressFill{background:#b42318}.progress-track.is-paused #progressFill{background:#9a6700}.progress-labels{display:grid;grid-template-columns:repeat(4,1fr);font-size:11px;color:var(--mute);margin:5px 0 3px}.progress-labels span.active{color:var(--blue);font-weight:700}.progress-labels span.done{color:#16804a}@keyframes studioPulse{from{transform:translateX(0);opacity:.25}to{transform:translateX(65%);opacity:.9}}@media(prefers-reduced-motion:reduce){.progress-track.is-running:after{animation:none}}
+body .source-model .bar,body .source-model + .cap{display:none}.tl .ts{font-size:12px}#studioReadiness{display:none!important}#studioDetails{margin-left:auto}#studioStatus{flex:1;min-width:180px}#studioProgress{flex-basis:100%;padding:5px 2px 6px;min-width:0}.progress-head{display:flex;justify-content:space-between;gap:10px;font-size:13px;margin-bottom:7px}.progress-head span,#progressDetail{color:var(--mute);font-variant-numeric:tabular-nums}.progress-track{position:relative;height:7px;background:var(--sub);border-radius:10px;overflow:hidden}.progress-track #progressFill{height:100%;background:var(--blue);border-radius:10px;transition:width .25s}.progress-track.is-running:after{content:"";position:absolute;top:0;bottom:0;width:15%;left:var(--phase-start,0%);background:linear-gradient(90deg,transparent,var(--blue),transparent);animation:studioPulse 1.6s ease-in-out infinite alternate}.progress-track.is-error #progressFill{background:#b42318}.progress-track.is-paused #progressFill{background:#9a6700}.progress-labels{display:grid;grid-template-columns:repeat(4,1fr);font-size:11px;color:var(--mute);margin:5px 0 3px}.progress-labels span.active{color:var(--blue);font-weight:700}.progress-labels span.done{color:#16804a}@keyframes studioPulse{from{transform:translateX(0);opacity:.25}to{transform:translateX(65%);opacity:.9}}@media(prefers-reduced-motion:reduce){.progress-track.is-running:after{animation:none}}
 #authorMapToggle{align-self:flex-start;margin:4px 0 8px;font-size:12px}
-#tree.author-map{display:block;overflow:auto;min-height:220px;padding:8px;flex:3;cursor:auto;touch-action:auto}
-.teach-bank,.teach-section,.teach-step{border:1px solid var(--line);border-radius:8px;padding:8px;margin:5px 0;background:var(--panel)}
-.teach-bank{background:var(--sub)}
-.teach-bank small,.teach-section small{display:block;color:var(--mute);font-size:11px;margin:4px 0}
-.teach-item,.teach-attached>div{display:flex;align-items:center;justify-content:space-between;gap:5px;margin:5px 0;font-size:12px}
-.teach-item{cursor:grab}
-.author-map details{margin:8px 0 8px 4px;border-left:2px solid var(--line);padding-left:8px}
-.author-map summary{cursor:pointer;font-weight:700;font-size:13px;padding:5px}
-.teach-select,.teach-step>button{border:0;background:transparent;text-align:left;width:100%;font-size:12px;color:var(--fg)}
-.teach-select{font-weight:700}
-.teach-step{margin-left:12px;cursor:grab}
-.teach-section.active,.teach-step.active{border-color:var(--blue);background:var(--bluebg)}
-.author-map .drop-on{outline:2px solid var(--blue);background:var(--bluebg)}
-.teach-attached select{font-size:11px;max-width:95px}
 .teaching-note{font-size:13px;border-left:3px solid var(--line);padding:5px 9px;margin:7px 0;color:var(--mute)}
 .teaching-note.strong{border-color:var(--blue);color:var(--fg);background:var(--bluebg)}
 
-
 #tree.graph.teaching-enabled{display:flex;flex-direction:column}
 #tree.graph.teaching-enabled>svg{height:0;flex:1;min-height:150px;order:2}
-.graph-teaching{order:1;padding:7px 9px;border-bottom:1px solid var(--line);background:var(--panel);cursor:auto;touch-action:auto;max-height:130px;overflow:auto}
-.graph-teaching small{display:block;color:var(--mute);font-size:11px;margin-bottom:4px}
-.graph-chips{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
-.graph-chips button,.graph-note-control select{font-size:11px;padding:4px 6px}
-.graph-chips button[draggable=true]{cursor:grab;border:1px dashed #8b5cf6}
+.graph-note-control select{font-size:11px;padding:4px 6px}
 .graph-note-control{font-size:11px;display:flex;align-items:center;gap:4px}
-.gn.drop-on rect,.gn.teaching-selected rect{stroke:#7c3aed;stroke-width:3}
+.gn.drop-on rect{stroke:#7c3aed;stroke-width:3}
 .gn.drop-on path{stroke:#7c3aed;stroke-width:3}
-
-.graph-note-chip{cursor:grab;touch-action:none;border:1px dashed #8b5cf6!important}.graph-note-chip.carrying{cursor:grabbing;background:var(--bluebg)}
-
-.graph-teaching{max-height:220px;overflow:auto}
-.teaching-palette{display:flex;gap:7px;align-items:stretch;flex-wrap:wrap}
-.teaching-palette .graph-note-chip{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:65px;min-height:60px;padding:5px 3px;border:1px solid #c4b5fd!important;border-radius:8px;background:#f5f3ff;color:#5b21b6;font-size:10px;line-height:1.15;cursor:grab}
-.graph-note-chip svg,.teaching-ghost svg{width:23px;height:23px;flex:none}
-.teaching-palette .graph-note-chip:hover{background:#ede9fe;transform:translateY(-1px)}
+.teaching-ghost svg{width:23px;height:23px;flex:none}
 .teaching-ghost{position:fixed;z-index:9999;pointer-events:none;display:flex;align-items:center;gap:6px;background:#ede9fe;color:#5b21b6;border:1px solid #a78bfa;padding:8px;border-radius:8px;box-shadow:0 5px 18px #0003;font-size:12px}
 .teaching-ghost.over-target{background:#6d28d9;color:white}
 .gn.drop-on rect,.gn.drop-on path{fill:#ede9fe;stroke:#7c3aed;stroke-width:3.5}
 .graph-note-control{display:grid;grid-template-columns:1fr auto auto;width:100%;gap:4px;margin-top:5px}
 .graph-note-control textarea{grid-column:1/-1;width:100%;font:inherit;resize:vertical;border:1px solid var(--line);border-radius:5px;padding:4px}
-
-#tree.graph .teaching-palette{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;align-items:stretch}
-#tree.graph .teaching-palette .graph-note-chip{width:100%;min-width:0;min-height:52px;padding:4px 2px;overflow-wrap:anywhere}
-#tree.graph .graph-note-chip>svg{width:22px;height:22px;max-height:22px;flex:0 0 22px}
-#tree.graph .graph-teaching small{display:flex;align-items:center;justify-content:space-between}
-#tree.graph .graph-teaching small button{padding:1px 6px;font-size:12px}
 #tree.graph .graph-note-control svg{width:16px;height:16px}
-
-#notes .teaching-detail{display:block;padding:9px;margin-bottom:10px;background:var(--panel);border:1px solid #c4b5fd;border-radius:8px}
-#notes .teaching-detail .graph-note-control{margin:4px 0 8px}
 
 #tree.graph .gn .attached-tile{cursor:grab;pointer-events:all}
 #tree.graph .gn.tile-drop rect:first-child{fill:#ddd6fe;stroke:#6d28d9;stroke-width:3}
@@ -348,13 +300,10 @@ body .source-model .bar,body .source-model + .cap{display:none}#tree.native-tree
 #notes .stt{font-size:15px;font-weight:650;line-height:1.35}
 #notes .stask,#notes .sth{line-height:1.5}
 
-
 /* Thumbnails remain on chapter and section headings. */
 .compact-tree .ct-tiles{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
 .compact-tree .ct-step-group{display:flex;flex-direction:row;align-items:center;gap:4px}
 .compact-tree .ct-step{width:30px;height:30px;min-height:30px;display:grid;place-items:center;padding:0;font-size:12px}
-
-.tree-note-add{cursor:pointer}
 
 /* Studio workspace */
 :root {
@@ -427,7 +376,7 @@ body { font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif; }
 
 #videoP { overflow: auto; }
 .vtitle { padding: 12px 12px 2px; font-size: 15px; line-height: 1.35; }
-.vsub, #videoP .note-src { padding: 0 12px 9px; font-size: 11px; line-height: 1.45; }
+.vsub{ padding: 0 12px 9px; font-size: 11px; line-height: 1.45; }
 #videoP #stage { margin: 0 12px; aspect-ratio: 5/4; max-height: 55vh; min-height: 165px; border: 1px solid var(--line); border-radius: 7px; }
 #videoP .bar { padding: 4px 6px; gap: 4px; border-radius: 0 0 6px 6px; }
 #videoP .bar button { width: 26px; height: 28px; }
@@ -487,9 +436,6 @@ body { font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif; }
 #notes .compact-step.on .compact-preview, #notes .compact-step.on .step-summary,
 #notes .compact-step:not(.on) .step-expanded-copy { display: none; }
 #notes .step-instruction { margin: 4px 0 0; font-size: 13px; line-height: 1.45; color: var(--ink); }
-#notes .compact-step .barrow { gap: 8px; }
-#notes .compact-step .barrow img { width: 100%; aspect-ratio: 4/3; object-fit: contain; box-shadow: none; }
-#notes .compact-step .barrow figcaption { color: var(--mute); }
 #notes .compact-step .dts { margin-top: 10px; }
 #notes .compact-step .dt { border: 1px solid var(--line); box-shadow: none; }
 #notes .compact-step.on .sbody { background: var(--bluebg); border-color: var(--blue); box-shadow: none; }
@@ -502,8 +448,6 @@ body { font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif; }
 #notes .step-detail { clear: both; margin-top: 5px; font-size: 12px; color: var(--mute); }
 #notes .step-detail[hidden] { display: none !important; }
 #notes .step-detail .vis { margin-top: 6px; }
-#notes .barrow { overflow-x: auto; }
-#notes .barrow figure { flex-shrink: 0; }
 
 @media (min-width: 901px) {
   .app { display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: auto auto minmax(0,1fr); height: 100dvh; min-height: 540px; }
@@ -536,7 +480,6 @@ body { font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif; }
 .notes-chapter-preview small{color:var(--mute);font-size:11px}
 #tree .gn.tree-picked>rect:first-child{stroke:#2563eb;stroke-width:3}
 .tree-select-box{fill:#2563eb22;stroke:#2563eb;stroke-width:1;pointer-events:none}
-
 
 /* The separators occupy the existing gutters between the three panes. */
 .pane-resizer{display:flex;align-items:center;justify-content:center;cursor:col-resize;touch-action:none;outline-offset:-2px;user-select:none}
@@ -603,7 +546,7 @@ body.pane-resizing,body.pane-resizing *{cursor:col-resize!important;user-select:
     <div class="pane-resizer" data-resize="1" role="separator" aria-label="Resize Chapters and Notes" aria-orientation="vertical" tabindex="0"></div>
     <section class="pane" id="notesP">
       <div class="ph"><h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>NOTES</h2>
-        <button id="lvB" aria-pressed="false" title="Concise: what to do and why. Detailed: full sentences and what each tool does.">Detailed</button><button id="outB" hidden title="Download this tutorial as edited here, for the Blender player (EXCAMPLE > Library > add file)">Export lesson</button><button class="blue" id="editB">Edit Notes</button><button id="undoB" hidden title="Undo the last change to chapters and sections">Undo</button><span id="modeSwitch" role="group" aria-label="Screen"><button type="button" aria-pressed="true">Edit</button><button type="button" aria-pressed="false" title="Only what the learner sees">Preview</button></span><button id="full" aria-label="Expand notes" title="Expand notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
+        <button id="lvB" aria-pressed="false" title="Concise: what to do and why. Detailed: full sentences and what each tool does.">Detailed</button><button id="outB" hidden title="Download this tutorial as edited here, for the Blender player (EXCAMPLE ▸ Open a lesson…)">Export lesson</button><button class="blue" id="editB">Edit Notes</button><button id="undoB" hidden title="Undo the last change to chapters and sections">Undo</button><span id="modeSwitch" role="group" aria-label="Screen"><button type="button" aria-pressed="true">Edit</button><button type="button" aria-pressed="false" title="Only what the learner sees">Preview</button></span><button id="full" aria-label="Expand notes" title="Expand notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
       <p class="save" id="save" hidden></p>
       <p class="save" id="aiStatus" role="status" hidden></p>
       <div class="tabs" id="tabs" role="tablist"></div>
@@ -721,7 +664,6 @@ function applyAssemblies(m,asm){const runs=[];
     const same=u&&last&&(sc?last.sc===sc&&last.ch===u.ch:u===last);
     if(same)units.at(-1).step_ids.push(o.id);else units.push({id:(sc?'sec':(u?.id||o.id))+'~'+units.length,title:sc?.title||u?.title||m.content.steps?.[o.id]?.title||o.operator,step_ids:[o.id]});last=u});
   return {...m,id:m.id+'~asm',title:asm.model||m.title,operations:ops,content:{...m.content,chapters,follow_units:units,assemblies:asm.assemblies,dependencySuggestions:asm.dependencies||[]}}}
-
 
 /* ----- persistence ----- */
 try{edits=JSON.parse(localStorage.getItem('cadpipe-edits-v1')||'{}')||{}}catch(e){edits={}}
@@ -1017,41 +959,6 @@ const MENU={'mesh.subdivide':'Right-click ▸ Subdivide','object.shade_smooth':'
 const KEYS={'transform.translate':['G'],'transform.resize':['S'],'transform.rotate':['R'],'mesh.extrude_region_move':['E'],'mesh.extrude_region_shrink_fatten':['Alt','E'],
   'mesh.inset':['I'],'mesh.bevel':['Ctrl','B'],'mesh.loopcut_slide':['Ctrl','R'],'mesh.delete':['X'],'mesh.duplicate_move':['Shift','D'],'object.duplicate_move':['Shift','D'],
   'object.duplicate_move_linked':['Alt','D'],'object.join':['Ctrl','J'],'object.transform_apply':['Ctrl','A'],'mesh.merge':['M'],'transform.shrink_fatten':['Alt','S'],'mesh.subdivide':[],'object.shade_smooth':[],'mesh.bridge_edge_loops':[]};
-/* What each tool does, in one plain line: written once, used for every model (no AI). A tool missing here shows
-   no line; the step still has its own reason. */
-const TOOL_WHY={
- 'object.primitive_draw':'draws a simple shape right where you drag, on the face under the mouse',
- 'mesh.primitive_':'starts a part from a simple shape you can size exactly','curve.primitive_':'starts a curve that a tube or path can follow',
- 'transform.translate':'moves it; typing the distance puts it exactly in place','transform.resize':'changes its size; typing the factor makes it exact',
- 'transform.rotate':'turns it around one axis by an exact angle','object.transform_apply':'makes the current size the new normal, so later tools measure real sizes',
- 'mesh.extrude_region_move':'pulls a face out and builds new sides behind it','mesh.extrude_context_move':'pulls a face out and builds new sides behind it',
- 'mesh.extrude_region_shrink_fatten':'pushes faces out along the way they face','transform.shrink_fatten':'pushes faces in or out along the way they face',
- 'mesh.inset':'makes a smaller face inside a face, a border to build from','mesh.bevel':'rounds or cuts a sharp edge into a softer one',
- 'mesh.loopcut_slide':'adds a ring of edges around the part, so it can bend or be shaped there','mesh.loopcut':'adds a ring of edges around the part, so it can bend or be shaped there',
- 'mesh.subdivide':'splits faces into smaller ones, for more detail','mesh.bridge_edge_loops':'joins two open edge rings with a tube of faces',
- 'mesh.spin':'sweeps a profile around a center, like a lathe','mesh.merge':'joins several points into one','mesh.remove_doubles':'joins points that sit on top of each other',
- 'mesh.delete':'removes what is selected','mesh.dissolve_edges':'removes edges but keeps the surface','mesh.dissolve_faces':'joins faces into one','mesh.dissolve_verts':'removes points but keeps the surface','mesh.dissolve_limited':'cleans away edges that do not change the shape',
- 'mesh.edge_face_add':'fills the selected points or edges with a face','mesh.fill_grid':'fills a hole with a neat grid of faces','mesh.flip_normals':'turns faces to point the other way',
- 'mesh.normals_make_consistent':'makes all faces point outward','mesh.separate':'splits the selection off into its own part','mesh.knife_tool':'cuts new edges across faces by hand',
- 'mesh.duplicate_move':'copies the selection inside the same part','transform.edge_slide':'slides edges along the surface','transform.tilt':'tilts a curve point',
- 'object.duplicate_move':'copies the whole part, with the same shape and settings','object.duplicate':'copies the whole part, with the same shape and settings',
- 'object.duplicate_move_linked':'copies the part but keeps one shared shape: edit one, all change','object.join':'puts several parts together into one part',
- 'object.convert':'turns it into an ordinary mesh you can edit face by face','object.modifier_apply':"makes the modifier's result permanent",
- 'object.shade_smooth':'makes the surface look smooth without changing its shape','object.shade_flat':'shows every face flat again','object.shade_auto_smooth':'smooths curved areas and keeps sharp corners','object.shade_smooth_by_angle':'smooths curved areas and keeps sharp corners',
- 'object.subdivision_set':'smooths the shape with more, smaller faces','curve.extrude_move':'adds a new point to the end of the curve','curve.subdivide':'adds points between curve points',
- 'curve.cyclic_toggle':'closes the curve into a loop','curve.make_segment':'joins two curve ends','curve.switch_direction':'reverses which way the curve runs','curve.handle_type_set':'changes how the curve bends at a point','curve.delete':'removes curve points',
- 'mod:Boolean':'a modifier that cuts one part out of another, and can be changed later','mod:Array':'a modifier that copies the part in a row; one value moves all copies',
- 'mod:Mirror':'a modifier that copies the part to the other side, perfectly matched','mod:Bevel':'a modifier that rounds edges, and can be changed later',
- 'mod:Solidify':'a modifier that gives a thin surface a real thickness','mod:Subdivision Surface':'a modifier that smooths the shape with more faces',
- 'mod:Screw':'a modifier that sweeps a profile around an axis, like a lathe','mod:Weld':'a modifier that joins points that touch','mod:Curve':'a modifier that bends the part along a curve',
- 'mod:Simple Deform':'a modifier that twists, bends or tapers the part','mod:Displace':'a modifier that pushes the surface in and out','mod:Weighted Normal':'a modifier that makes flat faces look crisp',
- 'mod:Smooth by Angle':'smooths curved areas and keeps sharp corners','mod:Triangulate':'a modifier that splits faces into triangles','mod:Decimate':'a modifier that uses fewer faces',
- 'mod:Wireframe':'a modifier that turns edges into thin bars','mod:Skin':'a modifier that grows a thick shape around edges','mod:Lattice':'a modifier that bends the part with a cage','mod:Shrinkwrap':'a modifier that wraps the part onto another'};
-function toolKey(o){if(o.args?.modifier)return 'mod:'+String(o.operator||'').replace(/^Blender /,'').replace(/ \(.*\)$/,'');
-  const op=o.args?.recorded?.op||'';return /^(mesh|curve)\.primitive_/.test(op)?op.replace(/primitive_.*/,'primitive_'):op}
-function toolWhy(o){return TOOL_WHY[toolKey(o)]||''}
-// The first step of the model that uses each tool: there the tool is new and gets its line even in Concise.
-function firstUse(i){const k=toolKey(M.operations[i]);return !!k&&!M.operations.slice(0,i).some(x=>toolKey(x)===k)}
 // The command as keys and a typed value, or a menu path.
 function cmdOf(i){const o=M.operations[i],r=o.args?.recorded,op=r?.op||'',p=r?.props||{};let keys=KEYS[op]?[...KEYS[op]]:[],menu=MENU[op]||'',val='';
   if(/^transform\.(translate|resize)$/.test(op)){keys.push(...axisKeys(p.constraint_axis));val=vecText(p.value,p.constraint_axis)}
@@ -1759,8 +1666,9 @@ function wireNotes(){const n=$('notes');loadNoteThumbs(n);
 // titles and descriptions as edited here, each part in the first group that builds it.
 // The line spoken as a chapter ends (user decision 2026-12-23, after NoteIt): what was built, what comes next.
 // Same words as recording_to_lesson.chapter_recap, so the Blender lesson says what the Notes show.
+const spokenName=n=>n.replace(/([A-Za-z])(\d)/g,'$1 $2').replace(/([a-z])([A-Z])/g,'$1 $2').split(/[._\s]+/).filter(Boolean).map(w=>/[A-Z]/.test(w)&&w===w.toUpperCase()?w:w.toLowerCase()).join(' ');
 function recapText(k){const chs=chapters(),c=chs[k],ps=[];if(!c)return '';
-  for(let i=c.start;i<=c.end;i++){const n=objName(M.operations[i]);if(n&&!ps.includes(n))ps.push(n)}
+  for(let i=c.start;i<=c.end;i++){const n=objName(M.operations[i]);if(n&&!ps.includes(spokenName(n)))ps.push(spokenName(n))}
   const t=c.title,name=/^.[a-z]/.test(t)?t[0].toLowerCase()+t.slice(1):t,
     made=ps.length?': '+ps.slice(0,4).join(', ')+(ps.length>4?' and '+(ps.length-4)+' more':''):'';
   return 'That finishes the '+name+made+'.'+(chs[k+1]?' Next: '+chs[k+1].title+'.':' The model is complete.')}
@@ -1848,7 +1756,7 @@ function pick(k){endIntro();M=DATA.models[k];markChanges();groupParts(k);M=DATA.
 
 $('hLay').onclick=()=>setHierMode('layers');$('hTree').onclick=()=>setHierMode('tree');$('hLay').classList.toggle('on',hierMode==='layers');$('hTree').classList.toggle('on',hierMode==='tree');
 /* ----- controls ----- */
-$('play').onclick=()=>{stopAt=null;if(time>=TOTAL)time=0;playing=!playing;setPlay();if(!playing)endIntro();else if(recorded()&&time-T[sections()[secSel].start].start<.05)startIntro(secSel)};
+$('play').onclick=()=>{stopAt=null;if(time>=TOTAL-.1)time=0;playing=!playing;setPlay();if(!playing)endIntro();else if(recorded()&&time-T[sections()[secSel].start].start<.05)startIntro(secSel)};
 $('nextb').onclick=()=>seek(T[Math.min(cur+1,T.length-1)].start+.01,true);
 $('seek').oninput=e=>seek(+e.target.value/1000*TOTAL,true);
 $('ghost').onchange=()=>{shown=null;seek(time)};
@@ -1977,7 +1885,7 @@ $('studioBlend').onchange=async e=>{
       body=await new Response(f.stream().pipeThrough(new CompressionStream('gzip'))).blob();
     }
     if(body.size>limit){status.textContent=tooBig;return}
-    const waiting=()=>status.textContent=`Waiting for Blender to read the model and build/check its lesson · ${formatElapsed(start)}`;
+    const waiting=()=>status.textContent=`Reading the model · ${formatElapsed(start)}`;
     waiting();tick=setInterval(waiting,1000);
     // This stops the browser waiting. The service may still be processing the request.
     deadline=setTimeout(()=>controller.abort(),15*60*1000);
@@ -1988,11 +1896,12 @@ $('studioBlend').onchange=async e=>{
     if(!out)throw new Error('Blender service returned an unreadable response.');
     loadViewerPackage(out);
     const p=out.provenance||{},le=out.models?.[0]?.blender_lesson_error;
-    status.textContent=p.recorded_steps?`${f.name}: ${p.objects} mesh objects, ${p.recorded_steps} recorded modeling steps, ${p.modifier_stages} modifier steps · read in ${formatElapsed(start)}.`:`${f.name}: ${p.objects} mesh objects, ${p.modifier_stages} modifier steps · read in ${formatElapsed(start)}. Earlier hand modeling is not stored in a .blend file unless it was recorded with the exCAMple Recorder.`;
-    if(le)status.textContent+=' The Blender lesson could not be written: '+le;
+    const n=(k,w)=>`${k} ${w}${k===1?'':'s'}`,made=(p.recorded_steps||0)+(p.modifier_stages||0);
+    status.textContent=`${f.name}: ${n(p.objects,'part')}, ${n(made,'step')}.`+(p.recorded_steps?'':' The modeling was not recorded, so only the modifiers can be taught.');
+    if(le)status.textContent+=' It cannot be exported to Blender: '+le;
   }catch(err){
-    status.textContent=controller.signal.aborted?'Stopped waiting for Blender after 15 minutes. The service may still be processing. Your current draft was kept.':
-      'Blender import failed: '+(err.message||'connection interrupted')+'. Your current draft was kept.';
+    status.textContent=controller.signal.aborted?'This took more than 15 minutes, so it was stopped. Try again.':
+      err instanceof TypeError?'The server cannot be reached. Try again in a minute.':'This file could not be opened. '+(err.message||'');
   }finally{clearInterval(tick);clearTimeout(deadline);input.disabled=false}
 };
 $('studioPackage').onchange=async e=>{
@@ -2510,28 +2419,6 @@ $('studioInspect').onchange=async e=>{
 // Teaching annotations live on the existing tutorial graph.
 let graphTeachingTarget=null;
 const authorSide=()=>{const s=st();return s.teachingV1||(s.teachingV1={notes:{},custom:[]})};
-// Optional author annotations. Recorded steps and their images remain the base lesson.
-const noteTemplates=[
-  {kind:'reason',module:'designGoal',label:'Goal & reason',body:'Describe the supported goal and why it matters.'},
-  {kind:'selection',module:'selectionMode',label:'Selection & mode',body:'Describe the geometry and mode to select.'},
-  {kind:'action',module:'operations',label:'Essential operations',body:'Describe the recorded actions and parameters.'},
-  {kind:'check',module:'checkRecovery',label:'Check & recovery',body:'Describe the visible result and any supported recovery.'},
-  {kind:'selection',label:'Selection',body:'Describe the geometry to select for this step.'},
-  {kind:'tool',label:'Tool',body:'Explain the tool setting or behavior relevant to this step.'},
-  {kind:'check',label:'Result',body:'Describe the visible result to check before continuing.'},
-  {kind:'tip',label:'Tip',body:'Add a useful modeling tip for this step.'},
-  {kind:'warning',label:'Warning',body:'Describe a specific mistake to avoid in this step.'}
-];
-const teachingIcons={
-  reason:'<path d="M12 3a6 6 0 0 0-4 10.5V17h8v-3.5A6 6 0 0 0 12 3ZM9 20h6"/>',
-  tool:'<path d="M14 5a6 6 0 0 0-7 8L3 18l3 3 5-5a6 6 0 0 0 8-7l-4 3-3-3z"/>',
-  selection:'<path stroke-dasharray="3 2" d="M4 4h16v16H4z"/><path d="m9 8 7 5-4 1-2 4z"/>',
-  action:'<path d="M5 5l14 7-7 2-3 6z"/>',
-  check:'<path d="m4 12 5 5L20 6"/>',
-  tip:'<path d="M9 18h6m-5 3h4M8 14a6 6 0 1 1 8 0l-1 2H9z"/>',
-  warning:'<path d="M12 3 22 21H2zM12 9v5m0 3v1"/>'
-};
-function teachingIcon(kind){return '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+(teachingIcons[kind]||teachingIcons.action)+'</svg>'}
 const targetStep=i=>'step:'+i, targetSection=s=>'section:'+s.ch+':'+s.ustart;
 function teachingItems(key){return authorSide().notes[key]||[]}
 function teachingLine(n,key,j){
@@ -2556,23 +2443,6 @@ function sectionStepTeaching(i,s){
   const key=targetSection(s);
   return teachingItems(key).map((n,j)=>showTeaching(n,key)&&TeachingSuggestions.placement(n,s.start,s.end)===i?teachingLine(n,key,j):'').join('')
 }
-function addAuthoredTemplate(key,template){
-  const body=prompt(template.label+' for this '+(key.startsWith('step:')?'step':'section'), '');
-  if(!body?.trim())return false;
-  graphTeachingTarget=key;teachingAdd(key,{...template,body:body.trim(),authored:true});return true
-}
-function teachingAdd(key,n){if(!key||!n?.body)return;
-  const a=authorSide(),list=a.notes[key]||(a.notes[key]=[]);
-  if(!list.some(x=>x.kind===n.kind&&x.body===n.body))list.push({...n,level:'normal'});
-  persist();renderHier();renderNotes()}
-function teachingDrop(el,handler){
-  el.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('application/x-excam-teaching')){e.preventDefault();e.dataTransfer.dropEffect='copy';el.classList.add('drop-on')}});
-  el.addEventListener('dragleave',()=>el.classList.remove('drop-on'));
-  el.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();el.classList.remove('drop-on');
-    try{handler(JSON.parse(e.dataTransfer.getData('application/x-excam-teaching')))}catch(err){$('save').hidden=false;$('save').textContent='Could not apply this item.'}});
-}
-function teachingDrag(el,data){el.draggable=true;el.addEventListener('dragstart',e=>{
-  e.stopPropagation();e.dataTransfer.setData('application/x-excam-teaching',JSON.stringify(data));e.dataTransfer.effectAllowed='copy'})}
 function boundaryMove(i,dest){
   const ss=sections(),from=ss.findIndex(s=>i>=s.start&&i<=s.end),a=ss[from],b=ss[dest];
   if(!a||!b||a.ch!==b.ch||Math.abs(from-dest)!==1)return false;
@@ -2629,7 +2499,6 @@ function mapTeachingEntries(d){
     return true
   })
 }
-function graphPreview(key){return teachingPreview(key)}
 function wireTeachingGraph(box,G){
   if(!recordedStudio(M))return;
   const ns='http://www.w3.org/2000/svg';
@@ -2725,109 +2594,6 @@ function wireTreeTiles(box,G){
 
 // Compact authoring view: the section owns its tiles. No global palette.
 const tileColors={reason:'#e9d5ff',tool:'#fde68a',selection:'#fed7aa',action:'#bfdbfe',check:'#bbf7d0',tip:'#e9d5ff',warning:'#fecaca'};
-const tileShort={reason:'Why',tool:'Tool',selection:'Select',action:'How',check:'Result',tip:'Tip',warning:'Warning'};
-function tileLetter(i){let out='';for(let n=i+1;n;n=Math.floor((n-1)/26))out=String.fromCharCode(65+(n-1)%26)+out;return out}
-// Render the actual recorded geometry in the compact cards as it enters view.
-function fillCompactImages(box){
-  const images=[...box.querySelectorAll('img[data-ct-thumb]')];
-  const draw=img=>{
-    if(!img.isConnected||img.dataset.drawn)return;img.dataset.drawn='1';
-    const [a,b]=img.dataset.ctThumb.split(',').map(Number);
-    try{
-      const src=M.native?natThumb(a,b,112,84):a===b?stepThumb(a):rangeThumb(a,b,112,84);
-      if(src)img.src=src;else img.classList.add('ct-no-image');
-    }catch(e){img.classList.add('ct-no-image')}
-  };
-  if(!('IntersectionObserver' in window)){images.forEach(draw);return}
-  const observer=new IntersectionObserver(entries=>{
-    for(const e of entries){if(e.isIntersecting){observer.unobserve(e.target);draw(e.target)}}
-    if(!box.contains(images[0]))observer.disconnect();
-  },{root:box,rootMargin:'120px'});
-  images.forEach(img=>observer.observe(img));
-  // Disconnect observers attached to a previous render.
-  box._compactImageObserver?.disconnect();box._compactImageObserver=observer;
-}
-function compactImage(a,b){return '<img class="ct-thumb" alt="" data-ct-thumb="'+a+','+b+'">'}
-function renderCompactTree(box){
-  box.classList.remove('teaching-enabled');box.classList.add('compact-tree');
-  const secs=sections(),chs=chapters(),active=secs[secSel]?.ch??0;
-  const noteTile=(n,key,j)=>'<button type="button" class="ct-note '+(n.level==='high'?'ct-high':'')+'" style="--tile:'+ (tileColors[n.kind]||'#e9d5ff')+'" data-ct-note="'+esc(key)+'" data-n="'+j+'" title="'+esc(n.label+': '+n.body)+'">'+esc(tileShort[n.kind]||n.label)+'</button>';
-  const notes=key=>teachingItems(key).map((n,j)=>n.level==='hidden'||(n.origin==='recording'&&!n.authored&&!editing)?'':noteTile(n,key,j)).join('');
-  let html='<div class="ct-root">'+esc(M.title||'Model')+'</div><div class="ct-branches">';
-  chs.forEach((c,k)=>{
-    const open=k===active,needs=chapterNeeds()[k]||[];
-    html+='<div class="ct-chapter"><button type="button" class="ct-chapter-head '+(open?'ct-open':'')+'" data-ct-ch="'+k+'">'+compactImage(c.start,c.end)+'<b>'+ (k+1)+'</b><span>'+esc(c.title)+'</span>'+(needs.length?'<small title="Requires chapters '+needs.map(n=>n+1).join(', ')+'">← '+needs.map(n=>n+1).join(', ')+'</small>':'')+'</button>';
-    if(open){
-      html+='<div class="ct-sections">';
-      secs.forEach((sec,g)=>{if(sec.ch!==k)return;
-        const key=targetSection(sec),selected=g===secSel;
-        html+='<section class="ct-section '+(selected?'ct-active':'')+'" data-ct-section="'+g+'"><div class="ct-section-head"><button type="button" class="ct-section-name" data-ct-select="'+g+'">'+compactImage(sec.start,sec.end)+'<b>'+secLabel(sec).replace('Section ','')+'</b> '+esc(sec.title)+'</button><button type="button" class="ct-add" data-ct-add="'+g+'" aria-label="Add teaching block to section" title="Add teaching block">+</button></div>';
-        html+='<div class="ct-tiles">';
-        for(let i=sec.start;i<=sec.end;i++){
-          const sk=targetStep(i),title=text(M.operations[i]).title||M.operations[i].operator;
-          html+='<div class="ct-step-group"><button type="button" class="ct-step '+(cur===i?'ct-current':'')+'" data-ct-step="'+i+'" title="'+esc(title)+'" aria-label="'+esc('Step '+(i-sec.start+1)+': '+title)+'">' +tileLetter(i-sec.start)+'</button>'+notes(sk)+'</div>';
-        }
-        html+=notes(key)+'</div><div class="ct-menu" hidden></div></section>';
-      });
-      html+='</div>';
-    }
-    html+='</div>';
-  });box.innerHTML=html+'</div>';fillCompactImages(box);
-  const chooseSection=g=>{const sec=secs[g];if(!sec)return;secSel=g;seek(T[sec.start].start+.01,true);graphTeachingTarget=targetSection(sec);renderHier();renderNotes();revealNoteStep(cur,true)};
-  box.querySelectorAll('[data-ct-ch]').forEach(b=>b.onclick=()=>{const g=secs.findIndex(s=>s.ch===+b.dataset.ctCh);chooseSection(g)});
-  box.querySelectorAll('[data-ct-select]').forEach(b=>b.onclick=()=>chooseSection(+b.dataset.ctSelect));
-  box.querySelectorAll('[data-ct-step]').forEach(b=>b.onclick=()=>{
-    const i=+b.dataset.ctStep;secSel=secOf(i);seek(T[i].start+.01,true);graphTeachingTarget=targetStep(i);renderHier();renderNotes();
-    document.querySelector('#notes .stb[data-i="'+i+'"]')?.scrollIntoView({block:'nearest'});
-  });
-  box.querySelectorAll('[data-ct-note]').forEach(b=>b.onclick=()=>{
-    const key=b.dataset.ctNote;
-    if(key.startsWith('step:')){const i=+key.slice(5);secSel=secOf(i);seek(T[i].start+.01,true)}
-    else {const g=secs.findIndex(sec=>targetSection(sec)===key);if(g>=0){secSel=g;seek(T[secs[g].start].start+.01,true)}}
-    graphTeachingTarget=key;renderHier();renderNotes();
-    focusTeachingNote(key,+b.dataset.n);
-  });
-  box.querySelectorAll('[data-ct-add]').forEach(b=>b.onclick=()=>{
-    const g=+b.dataset.ctAdd,sec=secs[g],menu=b.closest('.ct-section').querySelector('.ct-menu'),was=menu.hidden;
-    box.querySelectorAll('.ct-menu').forEach(m=>m.hidden=true);if(!was)return;
-    const useStep=cur>=sec.start&&cur<=sec.end,sectionKey=targetSection(sec),stepKey=targetStep(cur);
-    menu.innerHTML='<label>Add to <select aria-label="Block destination"><option value="section">Section</option>'+(useStep?'<option value="step">'+esc(text(M.operations[cur]).title||'Current step')+'</option>':'')+'</select></label>'+
-      noteTemplates.map((n,j)=>'<button type="button" data-template="'+j+'"><i style="background:'+tileColors[n.kind]+'"></i>'+esc(n.label)+'</button>').join('');
-    menu.hidden=false;
-    menu.querySelectorAll('[data-template]').forEach(x=>x.onclick=()=>{
-      const key=menu.querySelector('select').value==='step'?stepKey:sectionKey;
-      const template=noteTemplates[+x.dataset.template];
-      if(addAuthoredTemplate(key,template))$('notes').scrollTop=0;
-    });
-  });
-  // Drag a letter to an adjacent section boundary, or a teaching tile to a
-  // section or letter. Capture on the button keeps touch and mouse consistent.
-  box.querySelectorAll('[data-ct-step],[data-ct-note]').forEach(b=>{
-    let d=null,ghost=null,hover=null,suppress=false;
-    const clear=()=>{ghost?.remove();ghost=null;hover?.classList.remove('ct-drop','ct-denied');hover=null;b.classList.remove('ct-carry')};
-    const destination=e=>{const el=document.elementFromPoint(e.clientX,e.clientY),secEl=el?.closest('[data-ct-section]');
-      if(!secEl||!box.contains(secEl))return null;
-      const g=+secEl.dataset.ctSection,step=el.closest('[data-ct-step]'),note=el.closest('[data-ct-note]');
-      return {g,el:step||secEl,key:step?targetStep(+step.dataset.ctStep):targetSection(secs[g]),note};};
-    b.onpointerdown=e=>{if(e.button!==0)return;d={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};suppress=false;b.setPointerCapture(e.pointerId)};
-    b.onpointermove=e=>{if(!d||d.id!==e.pointerId)return;
-      if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>5)d.moved=true;if(!d.moved)return;
-      b.classList.add('ct-carry');if(!ghost){ghost=document.createElement('div');ghost.className='ct-ghost';ghost.textContent=b.textContent;document.body.append(ghost)}
-      ghost.style.left=(e.clientX+12)+'px';ghost.style.top=(e.clientY+12)+'px';
-      if(hover)hover.classList.remove('ct-drop','ct-denied');
-      const dst=destination(e),ok=dst&&(b.dataset.ctStep!=null?canMoveBoundary(+b.dataset.ctStep,dst.g):true);
-      hover=dst?.el||null;if(hover)hover.classList.add(ok?'ct-drop':'ct-denied');ghost.classList.toggle('ct-ghost-ok',!!ok);
-    };
-    b.onpointerup=e=>{if(!d)return;const moved=d.moved,dst=destination(e);d=null;suppress=moved;clear();if(!moved||!dst)return;
-      if(b.dataset.ctStep!=null){const i=+b.dataset.ctStep;if(canMoveBoundary(i,dst.g)&&boundaryMove(i,dst.g)){
-        secSel=secOf(i);seek(T[i].start+.01,true);renderAll();}}
-      else{const key=b.dataset.ctNote,j=+b.dataset.n,to=dst.key,before=dst.note&&dst.note.dataset.ctNote===to?+dst.note.dataset.n:null;
-        if(moveTeachingTile(key,j,to,before)){graphTeachingTarget=to;renderHier();renderNotes();}}
-    };
-    b.onpointercancel=()=>{d=null;suppress=true;clear()};
-    const click=b.onclick;b.onclick=e=>{if(suppress){suppress=false;return}click?.(e)};
-  });
-}
 const originalStepBlock=stepBlock;
 stepBlock=function(i,s,printable){
   const html=originalStepBlock(i,s,printable),extra=teachingPreview(targetStep(i))+sectionStepTeaching(i,s);

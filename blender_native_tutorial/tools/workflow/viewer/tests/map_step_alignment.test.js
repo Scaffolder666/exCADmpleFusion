@@ -10,8 +10,8 @@ test('step labels include chapter, section and step',()=>{
   assert.equal(label({ch:1,j:2,start:20},20),'2.2.1');
 });
 test('map squares use the same step placement as Notes',()=>{
-  const src=html.slice(html.indexOf('function showTeaching('),html.indexOf('function addAuthoredTemplate('))+
-    html.slice(html.indexOf('function mapTeachingEntries('),html.indexOf('function graphPreview('));
+  const src=html.slice(html.indexOf('function showTeaching('),html.indexOf('function teachingPreview('))+
+    html.slice(html.indexOf('function mapTeachingEntries('),html.indexOf('function wireTeachingGraph('));
   const sec={ch:0,j:1,start:0,end:4,ustart:0};
   const notes={'section:0:0':[
     {origin:'ai',kind:'tip',evidence:['step:2']},

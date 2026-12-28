@@ -9,6 +9,7 @@
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
   const KINDS=['tool','mode','callout'];
   const opOf=o=>o?.args?.recorded?.op||'';
+  const given=o=>opOf(o)==='start'||!o?.args?.modifier&&/history unavailable/.test(o?.operator||'');   // a shape that was there already: no tool made it
   // [operator, tool name, key, plain sentence when the lesson has none]
   const TOOLS=[
     [/^transform\.resize/,'Scale','S','Make it the right size.'],
@@ -51,6 +52,7 @@
   function tool(o){
     if(o?.args?.modifier){const name=String(o.operator||'').replace(/^Blender /,'').replace(/ \(.*\)$/,'');
       return {name,key:'',modifier:true,say:MODIFIERS[name]||'Change the shape. You can undo this later.'}}
+    if(given(o)&&opOf(o)!=='start')return {name:'Start shape',key:'',say:'This part is already made.'};
     const op=opOf(o),add=/^mesh\.primitive_(?:uv_|ico_)?([a-z]+)_add/.exec(op);
     if(op==='object.primitive_draw')return {name:o.operator,key:'',say:{push:'Draw it on this face. You push it in next.',beside:'Draw it on the floor beside the model. You move it in next.'}[o.args.recorded.place]||'Draw it right where it goes.'};
     if(add)return {name:capital(add[1]),key:'Shift A',say:'Add a '+add[1]+' to start from.'};
@@ -78,7 +80,7 @@
   function firstRound(ops){
     const seen=new Set(),modes=new Set(),out=new Map();let was=null;
     ops.forEach((o,i)=>{
-      if(quiet(o)||opOf(o)==='start')return;
+      if(quiet(o)||given(o))return;
       const t=tool(o),k=t.name+(t.modifier?'*':''),m=mode(o),e={};
       if(!seen.has(k)){seen.add(k);e.tool=true}
       if(was!==null&&m!==was&&!modes.has(m)){modes.add(m);e.mode=true}
