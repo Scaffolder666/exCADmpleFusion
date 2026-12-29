@@ -474,7 +474,7 @@ def _request_work_focus(pos):
     centre,radius,distance=target;centre=tuple(c+o for c,o in zip(centre,TEACHER.offset))
     at=TEACHER.looking_at(found[1]);there=camera.fits(centre,radius,*at,distance,camera.smallest(lesson['steps'][i]))
     view=found[1].spaces.active.region_3d
-    front=_front_of_outline(i,view.view_rotation@Vector((0,0,1)))
+    front=_front_of_outline(i,view.view_rotation@Vector((0,0,1))) or camera.turned_shape(lesson['steps'],i) and camera.DEFAULT_EYE      # turned round: seen as a solid again
     if front:
         TEACHER.view_goal=(Vector(centre),distance,teacher.looking_from(front) or view.view_rotation.copy())
         TEACHER.focus_key=('work',i);TEACHER.go_to(TEACHER.view_goal,found[1]);return
@@ -5130,7 +5130,7 @@ def _draw_3d():
         edit=mode=='EDIT'
         phase,t=_gesture_phase(p)
         selecting=edit and p['stage']!='TOOL' and (p['stage']!='SELECT' or (phase=='SELECT' and t>.55))
-        mesh=_teacher_mesh(frame)
+        mesh=_teacher_mesh(frame,camera.turned_shape(S['lesson']['steps'],p['index']))
         theme=_blender_theme()
         if TEACHER.scene is not None:TEACHER.offset=teacher.learner_origin(TEACHER.scene,TEACHER.offset,TEACHER.world)+_part_shift(p['index'])   # follows the learner's model
         gpu.state.blend_set('ALPHA');gpu.state.depth_test_set('LESS_EQUAL');gpu.state.depth_mask_set(True)
@@ -5729,15 +5729,15 @@ def _draw_next_pick(shader,m,target,matches):
     batch_for_shader(shader,'LINES',{'pos':[m@Vector(v) for line in target['items'][nxt] for v in line]}).draw(shader)
 
 
-def _teacher_mesh(frame):
+def _teacher_mesh(frame,turned=None):
     """Triangles and per-triangle normals of a native snapshot, cached per frame."""
-    key=(id(S['lesson']),id(frame),len(frame['vertices']))
+    key=(id(S['lesson']),id(frame),len(frame['vertices']),bool(turned))
     if _MESH_CACHE.get('key')!=key:
         import numpy as np
         solid,selected,edges=engine.triangles(frame)
         # With live modifiers the teacher's part is drawn as Blender shows it
         # (all Array copies, both Mirror halves); Edit Mode lines stay the mesh's.
-        shape=engine.triangles(frame['shown'])[0] if frame.get('shown') else solid+selected
+        shape=engine.triangles(turned or frame['shown'])[0] if frame.get('shown') else solid+selected
         tris=np.array(shape,dtype=np.float32).reshape(-1,3)
         tri=tris.reshape(-1,3,3)
         normals=np.cross(tri[:,1]-tri[:,0],tri[:,2]-tri[:,0])

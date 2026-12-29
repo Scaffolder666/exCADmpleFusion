@@ -29,8 +29,9 @@ Exact = surface at most 0.5 % of the part's size away and volume within 1 %, the
 `step_to_blend.py` splits the file into its solids and runs `csgfirst.py` on each. If a learner can make every piece, that is written as `.shapes`, in the order it is made. `to_blend.py` makes the pieces in Blender with the same tools and records them, and the result goes the way of any recorded .blend.
 
 - Boxes and cylinders are drawn as such. Any other outline: a plane made into one point, the point pulled from corner to corner (E), filled (F), pulled up (E). Rounded corners are drawn sharp and rounded afterwards with Bevel.
+- Something round with steps in it: half the outline is drawn beside its axis, and the Screw modifier turns it all the way round. It is drawn where the part belongs, along the world axis it is turned round; only for a slanted axis upright, and then turned. A part that is one such outline is made this way when that takes fewer actions than stacking cylinders. Checked: S_119123, S_36088, R_37619, R_43928, 5 to 46 of 6000 points wrong. R_45422 becomes a lesson, but its shape was not checked: the checking script did not finish.
 - Checked on 14 parts with outlines (6000 points each, in or out compared with the STEP): 0 to 110 points wrong, 12 of the 14 at 33 or fewer. The lessons rebuild their .blend without a difference. Lengths: 8 to 343 steps; the long ones are too long to teach as they are.
-- Not made yet: outlines with a curved side that is neither a line nor a circle, turned and bent pieces, large engine parts. The Studio then says that the shape cannot be turned into steps yet.
+- Not made yet: outlines with a curved side that is neither a line nor a circle, half outlines with a curved side, bent pieces, large engine parts. The Studio then says that the shape cannot be turned into steps yet.
 - Rounded edges left out by the search are not put back; the Studio says so.
 
 ## Compared with others' programs, on the same 132 parts

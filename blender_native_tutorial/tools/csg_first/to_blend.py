@@ -2,7 +2,7 @@
 The .blend goes the way of every recorded model: Studio upload, or f3d_replay/recording_to_lesson.py.
   blender -b --factory-startup --python to_blend.py -- part.shapes part.blend
 A cube, cylinder or cone is Add, Scale, Rotate, Move. Any other outline is drawn corner by corner from one point (E), filled (F)
-and pulled up (E). A shape that cuts is a Boolean modifier on what it goes through."""
+and pulled up (E). Something round with steps in it is half an outline, drawn beside its axis and turned round by Screw. A shape that cuts is a Boolean modifier on what it goes through."""
 import hashlib, json, math, sys
 import bmesh, bpy
 from mathutils import Matrix, Vector
@@ -61,7 +61,7 @@ def edit(obj, op, label, props, pick=None, macros=(), **run):
         if sum(e.select for e in bm.edges) != len(pick): raise SystemExit("An edge to round was not found.")
     bmesh.update_edit_mesh(obj.data)
     on = [[e.index for e in seq if e.select] for seq in (bm.verts, bm.edges, bm.faces)]
-    P = [v.co for v in bm.verts if v.select]; f = [f for f in bm.faces if f.select]
+    P = [obj.matrix_world @ v.co for v in bm.verts if v.select]; f = [f for f in bm.faces if f.select]
     before = {"verts": len(on[0]), "edges": len(on[1]), "faces": len(on[2]), "normal": [round(c, 5) for c in f[0].normal] if len(f) == 1 else None,
               "all": len(P) == len(bm.verts), "all_faces": len(f) == len(bm.faces), "center": [round(sum(p[i] for p in P) / len(P), 5) for i in range(3)]}
     module, name = op.split("."); getattr(getattr(bpy.ops, module), name)(**(run or props)); obj.update_from_editmode()
@@ -132,6 +132,38 @@ def trace(p, name, way, soft):
     bpy.data.objects.remove(obj)
 
 
+def upright(p):
+    """a half outline as it is drawn: [(distance from the axis, height)] from its lowest point up, that point, its axis (never pointing
+    back), and whether that is one of the world's axes"""
+    a = Vector(p["axis"]).normalized(); k = max(range(3), key=lambda i: abs(a[i])); g = -1 if a[k] < 0 else 1
+    P = [(q[0], g * q[1]) for q in [p["start"]] + [s["to"] for s in p["path"]]]; low = min(h for _, h in P)
+    return [(r, h - low) for r, h in P][:None if p["open"] else -1], Vector(p["center"]) + a * g * low, a * g, "XYZ"[k] if abs(a[k]) > 1 - 1e-9 else None
+
+
+def lathe(p, name):
+    """half an outline from the axis back to the axis (closed when it stays beside it), and Screw turns it all the way round. It is drawn
+    right where it belongs, along the axis it is turned round; only for a slanted axis it is drawn upright and then turned. Drawn the
+    wrong way round, the part would be inside out"""
+    P, at, axis, along = upright(p); done = len(STEPS); first = min(range(len(P)), key=lambda i: (round(P[i][1], 5), P[i][0]))
+    up = Vector([float(k == (along or "Z")) for k in "XYZ"]); out = Vector((1, 0, 0) if up.z else (0, 0, 1))
+    P = P if p["open"] else P[first:] + P[:first]
+    for way in sorted((P, P[::-1] if p["open"] else P[:1] + P[:0:-1]), key=lambda w: w[0][1] > 1e-6):
+        obj = add("plane", name, {}); W = [out * r + up * h for r, h in way]; here = [round(c, 4) + 0.0 for c in at]
+        if along and max(map(abs, here)) > 1e-4: do(obj, "transform.translate", "Move", Matrix.Translation(here), {"value": here})
+        bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_mode(type="VERT")
+        edit(obj, "mesh.merge", "Merge at Center", {"type": "CENTER"}, "all")
+        if W[0].length > 1e-4: v = [round(c, 4) + 0.0 for c in W[0]]; edit(obj, "transform.translate", "Move", {"value": v})
+        for a, b in zip(W, W[1:]): pull(obj, b - a)
+        if not p["open"]: edit(obj, "mesh.edge_face_add", "New Edge/Face from Vertices", {}, "all")
+        bpy.ops.object.mode_set(mode="OBJECT")
+        if not along: place(obj, dict(shape="turned", axis=axis, center=at))
+        modify(obj, "Screw", "SCREW", steps=ROUND, axis=along or "Z", **({"use_merge_vertices": True} if p["open"] else {}))
+        bm = bmesh.new(); bm.from_object(obj, bpy.context.evaluated_depsgraph_get())
+        if all(e.is_manifold for e in bm.edges) and bm.calc_volume(signed=True) > 0: return obj
+        bpy.data.objects.remove(obj); del STEPS[done:]
+    raise SystemExit("A half outline did not become a solid.")
+
+
 def is_open(obj):
     bm = bmesh.new(); bm.from_mesh(obj.data); return not all(e.is_manifold for e in bm.edges)
 
@@ -151,6 +183,7 @@ def turns(p):
 
 def make(p, name):
     if p["shape"] == "outline": return draw(p, name)
+    if p["shape"] == "turned": return lathe(p, name)
     params = {"cube": {}, "cylinder": {}, "cone": {}}[p["shape"]]
     if p["shape"] == "cone" and p["radius2"] > 0: params = {"radius1": 1.0, "radius2": round(p["radius2"] / p["radius"], 4)}
     obj = add(p["shape"], name, params)
@@ -160,6 +193,10 @@ def make(p, name):
     b = selected(obj)
     m = obj.matrix_world.copy(); obj.data.transform(m); obj.matrix_world = Matrix.Identity(4)
     note("object.transform_apply", "Apply Object Transform", obj, {"location": False, "rotation": False}, b)
+    return place(obj, p)
+
+
+def place(obj, p):
     for axis, a in turns(p): do(obj, "transform.rotate", "Rotate", Matrix.Rotation(a, 4, axis), {"value": round(a, 6), "orient_axis": axis})
     c = [round(v, 4) + 0.0 for v in p["center"]]
     if max(map(abs, c)) > 1e-4: do(obj, "transform.translate", "Move", Matrix.Translation(c), {"value": c})
@@ -167,15 +204,23 @@ def make(p, name):
 
 
 def cut(obj, tool):
-    m = obj.modifiers.new(tool.name, "BOOLEAN"); m.object = tool; m.operation = "DIFFERENCE"; m.solver = "EXACT"
+    modify(obj, tool.name, "BOOLEAN", object=tool, operation="DIFFERENCE", solver="EXACT")
+
+
+def modify(obj, name, kind, **settings):
+    m = obj.modifiers.new(name, kind)
+    for k, v in settings.items(): setattr(m, k, v)
     plain = lambda v: round(v, 6) if isinstance(v, float) else sorted(v) if isinstance(v, set) else v.name if hasattr(v, "bl_rna") else v
     keep = {k.identifier: plain(getattr(m, k.identifier)) for k in m.bl_rna.properties
             if k.identifier not in MODIFIER_SKIP and k.type != "COLLECTION" and not k.is_readonly}
-    note("object.modifier_add", "Add Modifier", obj, {"type": "BOOLEAN"}, modifier={"type": "BOOLEAN", "name": m.name, "settings": keep})
+    note("object.modifier_add", "Add Modifier", obj, {"type": kind}, modifier={"type": kind, "name": m.name, "settings": keep})
 
 
 def word(p, op, first):
     """a plain name for a shape: what it looks like, never what it might be for"""
+    if p["shape"] == "turned":
+        P = upright(p)[0]; r, h = max(q[0] for q in P), max(q[1] for q in P)
+        return ("Hole" if p["open"] else "Groove") if op else "Body" if first else "Disc" if h < r else "Rod" if h > 4 * r else "Round block"
     if p["shape"] == "outline":
         if op: return "Opening"
         P = [Vector(s["to"]) for s in p["path"]]; wide = max((a - b).length for a in P for b in P)
@@ -190,6 +235,8 @@ def word(p, op, first):
 def floor(p):
     if p["shape"] == "outline":         # the first corner is drawn in the middle
         a = corners(p)[0][0][0][0]; return Vector((a.x, a.y, min(Vector(s["to"]).z for s in p["path"]) + min(0, p["vec"][2])))
+    if p["shape"] == "turned":
+        P, c, a, _ = upright(p); return Vector((c.x, c.y, min(c.z + a.z * h - math.sqrt(max(0, 1 - a.z ** 2)) * r for r, h in P)))
     c = Vector(p["center"])
     if p["shape"] == "cube": low = sum(abs(a[2]) * s / 2 for a, s in zip(p["axes"], p["size"]))
     else: z = min(1, abs(p["axis"][2])); low = z * p["depth"] / 2 + math.sqrt(1 - z * z) * p["radius"]
@@ -198,6 +245,7 @@ def floor(p):
 
 def shift(p, d):
     move = lambda v: list(Vector(v) - d)
+    if p["shape"] == "turned": p["center"] = move(p["center"]); return          # its corners are measured from there
     for q in [p, *p.get("path", ())]:
         for k in ("center", "start", "to"):
             if k in q: q[k] = move(q[k])

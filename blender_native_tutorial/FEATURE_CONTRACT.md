@@ -2699,3 +2699,21 @@ Automated tests: `tests` 204 passed; `puree_ui` 325 passed, 9 skipped; website 8
 Desktop checks (Blender 5.3 under xvfb, simulated learner): a small part (8 steps) and a bracket with a round end (38 steps) played from start to end. Drawing three sides with a real mouse was checked in plain Blender, outside a lesson. Not checked: a real mouse inside an outline lesson, a Mac, a real person.
 
 Known limitations: see `tools/csg_first/README.md`. Outlines with free curves, turned and bent pieces are refused. Some lessons get far too long (up to 343 steps).
+
+## Change report: Draw half the outline, then turn it round (2026-12-29)
+
+Request (user, on the proposal): "yes, first teach drawing half the outline and turning it round".
+
+Feature IDs changed: F11, F12, F16 (camera, cards and turns of the new steps). Version 1.35.0. No new control.
+
+- STEP upload: a round part with steps in it becomes a half outline and Blender's Screw modifier. No 3D cursor to place, and nothing to fill when the outline begins and ends on the axis.
+- It is drawn where the part belongs. For a part lying down, Screw first turns it round Z; the next step sets the right axis, and its card says so.
+- While drawing, the view looks straight at the outline. At Screw it goes back to the usual slanted view. The card and the coloured shape show the finished round part, not the one before its settings.
+- Studio: the same words, and Blender's own icon for Screw.
+- The STEP generation prompt is not used by this upload and is unchanged.
+
+Automated tests: `tests` 207 passed; `puree_ui` 325 passed, 9 skipped; website 89 passed.
+
+Desktop checks (Blender 5.3 under xvfb, simulated learner): a stepped rod lying down (13 steps) and a ring with steps (19 steps), from start to end. Not checked: a real mouse in these lessons, a Mac, a real person.
+
+Known limitations: half outlines with a curved side are not made; bent pieces neither.

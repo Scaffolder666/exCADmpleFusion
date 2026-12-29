@@ -43,7 +43,7 @@ MODIFIER_LABELS = {
     "ARRAY": "Array copies", "BEVEL": "Bevel edges", "BOOLEAN": "Boolean cut or union",
     "BUILD": "Build geometry animation modifier", "DECIMATE": "Decimate mesh",
     "DISPLACE": "Displace mesh", "NODES": "Geometry Nodes", "MIRROR": "Mirror geometry",
-    "REMESH": "Remesh geometry", "SCREW": "Screw / revolve geometry",
+    "REMESH": "Remesh geometry", "SCREW": "Turn the outline round",
     "SKIN": "Skin geometry", "SOLIDIFY": "Add wall thickness", "SUBSURF": "Subdivision surface",
     "TRIANGULATE": "Triangulate faces", "WELD": "Merge nearby vertices",
     "WEIGHTED_NORMAL": "Adjust surface normals",

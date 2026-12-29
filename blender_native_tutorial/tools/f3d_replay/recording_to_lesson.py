@@ -117,6 +117,9 @@ def _modifier_step(rec, base, ids, mods):
         add = {**st, "operator": "object.modifier_add",
                "args": {"type": mod["type"], "name": mod["name"], "settings": {}},
                "title": "Add %s %s modifier" % (_a(title), title), "tool": "Add Modifier"}
+        turned = mod["type"] == "SCREW"         # half an outline becomes something round
+        if turned:
+            add.update(title="Turn the outline round (Screw)", do="Turn the outline all the way round its middle line.")
         # fields already changed when the recorder first saw the modifier: taught as a
         # second step, the way a learner fills the panel after adding it
         default = MODIFIER_DEFAULTS.get(mod["type"]) or {}
@@ -124,9 +127,15 @@ def _modifier_step(rec, base, ids, mods):
         settings = _modifier_settings(mod["type"], changed, ids) if changed else {}
         if not settings:
             return add
-        return [add, {**st, "id": st["id"] + "s", "operator": "object.modifier_set",
-                      "args": {"name": mod["name"], "settings": settings},
-                      "title": "Set the %s modifier" % mod["name"], "tool": "Modifier"}]
+        put = {**st, "id": st["id"] + "s", "operator": "object.modifier_set", "args": {"name": mod["name"], "settings": settings},
+               "title": "Set the %s modifier" % mod["name"], "tool": "Modifier"}
+        if turned and "steps" in settings:
+            axis = settings.pop("axis", None)
+            if axis:
+                settings = put["args"]["settings"] = {"axis": axis, **settings}
+            put.update(title="Turn it round %s (Screw)" % axis if axis else "Make it rounder (Screw)",
+                       do=("Blender turns it round Z. This one goes round %s. " % axis if axis else "") + "More steps make it rounder." + (" Merge closes the middle." if settings.get("use_merge_vertices") else ""))
+        return [add, put]
     if op == "modifier.settings":
         kind = mods.get(mod.get("name"))
         if kind is None:

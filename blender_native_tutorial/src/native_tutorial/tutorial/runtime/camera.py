@@ -14,6 +14,7 @@ IN_SIGHT=.12                    # a face seen flatter than this (about 7 degrees
 
 def _add(a,b):return tuple(x+y for x,y in zip(a,b))
 def _sub(a,b):return tuple(x-y for x,y in zip(a,b))
+def _cross(a,b):return (a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0])
 def _mul(a,s):return tuple(x*s for x in a)
 def _dot(a,b):return sum(x*y for x,y in zip(a,b))
 def _len(a):return math.sqrt(_dot(a,a))
@@ -76,13 +77,30 @@ def outline_view(steps,index):
     """(which way the outline drawn at this step will face, all its corners) once it is filled, or None when nothing is drawn."""
     step=steps[index]
     if step.get('mode')=='OBJECT' or not step.get('frames') or not (is_line(step['frames'][0]) or is_line(step['frames'][-1])):return None
+    drawn=step['frames'][-1]['vertices']
     for s in steps[index:]:
         if s.get('object')!=step.get('object'):return None
         last=s['frames'][-1]
+        if s.get('mode')=='OBJECT':break          # half an outline: Screw turns it as it is
         if not is_line(last):
             n=selection_normal({**last,'selected_faces':list(range(len(last.get('faces',[]))))})
             return (n,last['vertices']) if n else None
-    return None
+        drawn=last['vertices']
+    if not turned_shape(steps,steps.index(s)):return None
+    a=drawn[0];b=max(drawn,key=lambda v:_len(_sub(v,a)));n=max((_cross(_sub(b,a),_sub(v,a)) for v in drawn),key=_len)
+    n=normalize(n)
+    return (n if _dot(n,(.9,-1.,.8))>0 else _mul(n,-1),drawn) if n else None         # seen from the front, the right or above
+
+
+def turned_shape(steps,index):
+    """What half an outline becomes once Screw turned it round and its settings are right, at the steps that do this; None at all others."""
+    def about(i,op):return 0<=i<len(steps) and steps[i].get('operator')==op and steps[i].get('object')==steps[index].get('object')
+    first=index
+    while about(first,'object.modifier_set'):first-=1
+    if not about(first,'object.modifier_add') or (steps[first].get('args') or {}).get('type')!='SCREW':return None
+    last=first
+    while about(last+1,'object.modifier_set'):last+=1
+    return steps[last]['frames'][-1].get('shown')
 
 
 def edges_normal(frame):
@@ -302,7 +320,7 @@ def work_target(steps,index,model_radius):
     """(centre, radius, view distance) around what one step changes: the part as it is and as it will be.
     Adding, scaling and turning a part share one view, so the picture does not jump at each step;
     moving it to its place has its own. A whole part is seen with what is around it, an edit from nearer."""
-    step=steps[index];drawn=outline_view(steps,index)
+    step=steps[index];drawn=outline_view(steps,index);turned=turned_shape(steps,index)
     if drawn:
         centre,radius=sphere(drawn[1]);return centre,radius,max(4.2*radius,min(1.3*model_radius,DRAWN*radius))      # one view for the whole outline
     def shaping(i):
@@ -312,7 +330,7 @@ def work_target(steps,index,model_radius):
     if shaping(index):
         while shaping(first-1):first-=1
         while shaping(last+1):last+=1
-    found=sphere([v for s in steps[first:last+1] for f in (s['frames'][0],s['frames'][-1]) for v in f['vertices']])
+    found=sphere([v for s in steps[first:last+1] for f in (s['frames'][0],s['frames'][-1]) for v in f['vertices']]+list(turned['vertices'] if turned else ()))
     if found is None:return None
     centre,radius=found
     if step.get('operator')=='object.primitive_draw':return centre,radius,max(4.2*radius,min(1.3*model_radius,DRAWN*radius))

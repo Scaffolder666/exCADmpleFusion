@@ -133,7 +133,7 @@ def guarded(fn, secs):
 
 class Tool:
     """kind, a mask function and a kernel solid that is only made when needed"""
-    def __init__(s, kind, desc, mask, make, drawn=None): s.kind, s.desc, s.mask, s.make, s.drawn, s._s = kind, desc, mask, make, drawn, None
+    def __init__(s, kind, desc, mask, make, drawn=None, turned=None): s.kind, s.desc, s.mask, s.make, s.drawn, s.turned, s._s = kind, desc, mask, make, drawn, turned, None
     def solid(s):
         if s._s is None: s._s = s.make()
         return s._s
@@ -329,7 +329,7 @@ def tools_of(T, size, limit):
                         return i
 
                     def make(w=w, holes=holes, p=p, z=z): return cq.Solid.revolve(w, holes, 360, V3(*p), V3(*(p + z)))
-                    tools.append(Tool("revolve", nm, mask, make))
+                    tools.append(Tool("revolve", nm, mask, make, turned=(w, holes, p, z, u)))
     return tools
 
 
@@ -464,10 +464,38 @@ def outline(w, vec):
     return dict(shape="outline", start=way[0][0].tolist(), path=[dict(to=b.tolist(), **(c or {})) for _, b, c in way], vec=[float(v) for v in vec])
 
 
-def drawn(k, op):
+def half(w, p, z, u, size):
+    """half an outline beside an axis, that is turned all the way round it: the way from corner to corner as (distance from the
+    axis, height), "open" when it begins and ends on the axis. None when it cannot be drawn"""
+    o = outline(w, [0, 0, 0])
+    if o is None or any("angle" in s for s in o["path"]): return None          # straight sides only, for now
+    flat = lambda q: [float((np.array(q) - p) @ u), float((np.array(q) - p) @ z)]; near = 1e-6 * size
+    a = flat(o["start"]); way = []
+    for s in o["path"]:
+        b = flat(s["to"]); way.append((a, b)); a = b
+    on = [i for i, (a, b) in enumerate(way) if abs(a[0]) < near and abs(b[0]) < near]
+    touch = [i for i, (a, _) in enumerate(way) if abs(a[0]) < near]
+    if min(a[0] for a, _ in way) < -near or len(on) > 1 or len(touch) != 2 * len(on): return None
+    if on: way = way[on[0] + 1:] + way[:on[0]]
+    lines = [way[0]]                    # sides that go straight on are one side
+    for q in way[1:]:
+        l = lines[-1]; d, e = np.subtract(l[1], l[0]), np.subtract(q[1], q[0])
+        if abs(d[0] * e[1] - d[1] * e[0]) < 1e-6 * np.linalg.norm(d) * np.linalg.norm(e) and d @ e > 0: lines[-1] = (l[0], q[1])
+        else: lines.append(q)
+    return dict(shape="turned", center=p.tolist(), axis=z.tolist(), open=bool(on), start=lines[0][0], path=[dict(to=b) for _, b in lines])
+
+
+def turned(k, op, size):
+    """as drawn(), for a piece that is turned round an axis"""
+    w, holes, p, z, u = k.turned; out = [half(q, p, z, u, size) for q in (w, *holes)]
+    return None if holes and op or None in out else [(op, out[0], False)] + [(1, h, True) for h in out[1:]]
+
+
+def drawn(k, op, size):
     """the shapes a learner makes for one piece: [(op, shape, only)], only = a hole in this piece alone; None when it cannot be made"""
     p = plain(k.solid())
     if p: return [(op, p, False)]
+    if k.turned: return turned(k, op, size)
     if not k.drawn: return None
     w, holes, vec = k.drawn; one = lambda q: plain(cq.Solid.extrudeLinear(q, [], V3(*vec))) or outline(q, vec)
     out = [(op, one(w), False)] + [(1, one(h), True) for h in holes]
@@ -475,6 +503,13 @@ def drawn(k, op):
 
 
 def solid_of(p):
+    if p["shape"] == "turned":
+        c, z = np.array(p["center"]), np.array(p["axis"]); u = basis(z)[0]; at = lambda q: V3(*(c + u * q[0] + z * q[1])); a = p["start"]; es = []
+        for q in p["path"]:
+            es.append(cq.Edge.makeLine(at(a), at(q["to"]))); a = q["to"]
+        if p["open"]: es.append(cq.Edge.makeLine(at(a), at(p["start"])))
+        s = cq.Solid.revolve(cq.Wire.assembleEdges(es), [], 360, V3(*c), V3(*(c + z)))
+        return s if s.Volume() > 0 else cq.Solid(s.wrapped.Reversed())
     if p["shape"] == "outline":
         a = p["start"]; es = []
         for q in p["path"]:
@@ -508,6 +543,18 @@ def grown(p, k, g, m):
     """the shape, longer by m at one end (g = 1 or -1) along its axis k"""
     if p["shape"] == "outline":
         v = np.array(p["vec"]); u = v / np.linalg.norm(v); q = shifted(p, -u * m if g < 0 else 0 * u); q["vec"] = (v + u * m).tolist(); return q
+    if p["shape"] == "turned":          # only a flat end can grow
+        q = json.loads(json.dumps(p)); P = [q["start"]] + [s["to"] for s in q["path"]][:None if p["open"] else -1]; top = max(g * a[1] for a in P)
+        ends = [a for a in P if abs(g * a[1] - top) < 1e-9 * max(1, abs(top))]; n = len(P)
+        for i, a in enumerate(P):
+            if a in ends:
+                for j in (i - 1, i + 1):
+                    if p["open"] and not 0 <= j < n: continue
+                    b = P[j % n]
+                    if b not in ends and abs(b[0] - a[0]) > 1e-6 * max(1, abs(a[0])): return p
+        for a in ends: a[1] += g * m
+        if not p["open"]: q["path"][-1]["to"] = list(q["start"])
+        return q
     a = np.array(p["axes"][k] if p["shape"] == "cube" else p["axis"]); q = shifted(p, g * a * m / 2)
     if q["shape"] == "cube": q["size"][k] += m
     else: q["depth"] += m
@@ -527,7 +574,7 @@ def stick_out(steps, size):
                 t = t.cut(solid_of(q))
             S = t if S is None else S.fuse(t); own.append((n, t)); out.append(dict(p)); continue
         if only:            # it cuts nothing but the shape before it, so it can stick out freely
-            p = dict(grown(grown(p, 2, 1, more), 2, -1, more) if p["shape"] != "cube" else p, cuts=[own[-1][0]])
+            p = dict(grown(grown(p, 2, 1, more), 2, -1, more) if p["shape"] not in ("cube", "turned") else p, cuts=[own[-1][0]])
             if p["shape"] == "cube":
                 v = np.array(steps[own[-1][0]][1].get("vec") or steps[own[-1][0]][1]["axes"][2]); k = max(range(3), key=lambda i: abs(np.array(p["axes"][i]) @ v))
                 p = dict(grown(grown(p, k, 1, more), k, -1, more), cuts=p["cuts"])
@@ -548,9 +595,20 @@ def works(k):
     except Exception: return False
 
 
+def lathe(T, tools, size):
+    """(how many things a learner does, the tool) when the whole part is one half outline turned round, else None"""
+    for k in tools:
+        if not k.turned or not works(k) or abs(k.solid().Volume() - T.Volume()) > 1e-6 * T.Volume(): continue
+        d = turned(k, 0, size)
+        if d and len(d) == 1 and abs(compare(k.solid(), T)[0] - 1) < 1e-5: return 3 + len(d[0][1]["path"]), k
+    return None
+
+
 def recover(T, size, limit, info, simple=False):
     tools = tools_of(T, size, limit); info["tools"] = len(tools)
-    if simple: tools = [k for k in tools if k.kind in SIMPLE]
+    if simple:
+        if "_whole" not in info: info["_whole"] = lathe(T, tools, size)
+        tools = [k for k in tools if k.kind in SIMPLE]
     if not tools: return None
     P, w = probes(T, size); t = inside(T, P, size * 1e-7)
     if left(limit) < (1 if simple else 5): info["note"] = "time"; return None
@@ -628,7 +686,11 @@ def main():
                 b = recover(sh, size, min(end, time.time() - T0 + 5), info, True)
                 if b and (abs(b[0] - 1) < 1e-5 and b[4] <= 0 or abs(b[0] - 1) < 1e-7) and len(b[2]) <= MOST: tries.append((len(b[2]), k, b, info["ops"], info["_t"]))
             b = None
-            if tries: _, _, b, info["ops"], info["_t"] = min(tries, key=lambda q: q[:2]); break
+            if tries: _, _, b, info["ops"], info["_t"] = min(tries, key=lambda q: q[:2])
+            whole = info.pop("_whole", None)                    # a shape is about 4 actions, cutting with it one more
+            if whole and (not b or sum(4 + o for o, _ in info["_t"]) > whole[0]):
+                b = (1., 0., [(0, 0)], whole[1].solid(), 0); info["ops"] = ["+revolve"]; info["_t"] = [(0, whole[1])]
+            if b: break
         if b:
             sol, ops, back = b[3], info["ops"], False
             if sh is not T:
@@ -654,7 +716,7 @@ def main():
             pieces = []; shapes = []
             for o, k in tt:
                 v, f = k.solid().tessellate(size * 5e-4, .12); pieces.append(dict(op=o, kind=k.kind, v=[[round(float(c), 6) for c in q.toTuple()] for q in v], f=[list(q) for q in f]))
-                d = drawn(k, o); shapes = shapes + d if d and shapes is not None else None
+                d = drawn(k, o, size); shapes = shapes + d if d and shapes is not None else None
             json.dump(pieces, open(out.replace(".json", ".pieces"), "w"))
             if shapes:                   # what a learner makes, in order (to_blend.py)
                 info["shapes"] = len(shapes)
@@ -662,7 +724,7 @@ def main():
             sol.exportStep(out.replace(".json", ".step"))
     except Exception as e:
         info["error"] = type(e).__name__ + ": " + str(e)[:120]
-    info.pop("_t", None); info["seconds"] = round(time.time() - T0, 1)
+    info.pop("_t", None); info.pop("_whole", None); info["seconds"] = round(time.time() - T0, 1)
     json.dump(info, open(out, "w")); print(json.dumps(info)[:400])
 
 

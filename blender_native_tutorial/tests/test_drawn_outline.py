@@ -66,6 +66,39 @@ class DrawnOutlineTests(unittest.TestCase):
         self.assertIn('Fill', conv._edit_step({'op': 'mesh.edge_face_add', 'props': {}}, {'id': 'x'})['do'])
 
 
+class TurnedOutlineTests(unittest.TestCase):
+    """Half an outline is turned all the way round by Screw (user request 2026-12-29)."""
+    def steps(self):
+        half = [(0, 0, 0), (0, 0, 2), (0, 5, 2), (0, 5, 0)]
+        line = lambda n, **more: {'vertices': [list(p) for p in half[:n]], 'faces': [], 'selected_faces': [], 'wire_edges': [[i, i + 1] for i in range(n - 1)], **more}
+        solid = lambda size: {'vertices': [[0, 0, 0], [size, 0, 0], [0, size, 0], [0, 0, size]], 'faces': [[0, 2, 1], [0, 1, 3], [1, 2, 3], [0, 3, 2]]}
+        part = lambda op, a, b, **args: {'object': 'p1', 'mode': 'OBJECT' if op.startswith('object') else 'EDIT_MESH', 'operator': op, 'args': args, 'frames': [a, b]}
+        return [part('mesh.extrude_region_move', line(n), line(n + 1), distance=1., direction=[0., 1., 0.]) for n in (1, 2, 3)] + [
+            part('object.modifier_add', line(4), line(4, shown=solid(9.)), type='SCREW', name='Screw', settings={}),
+            part('object.modifier_set', line(4, shown=solid(9.)), line(4, shown=solid(5.)), name='Screw', settings={'axis': 'Y', 'steps': 48})]
+
+    def test_it_is_drawn_seen_straight_and_then_seen_as_a_solid(self):
+        steps = self.steps()
+        for i in range(3):
+            self.assertEqual(tuple(abs(c) for c in camera.outline_view(steps, i)[0]), (1., 0., 0.))
+        self.assertIsNone(camera.outline_view(steps, 3))
+        self.assertIsNone(camera.turned_shape(steps, 2))
+        self.assertEqual(camera.turned_shape(steps, 3), camera.turned_shape(steps, 4))
+
+    def test_card_shows_the_shape_it_becomes_not_the_one_before_its_settings(self):
+        steps = self.steps()
+        for data in (picture.scene(steps, 1, 1), picture.scene(steps, 3, 3)):
+            self.assertEqual(data['after'][0].max(), 5.)
+
+    def test_the_recorded_modifier_is_said_as_turning(self):
+        conv.MODIFIER_DEFAULTS['SCREW'] = {'axis': 'Z', 'steps': 16, 'use_merge_vertices': False}
+        rec = {'op': 'object.modifier_add', 'modifier': {'type': 'SCREW', 'name': 'Screw', 'settings': {'axis': 'Y', 'steps': 48, 'use_merge_vertices': True}}}
+        add, put = conv._modifier_step(rec, {'id': 'x'}, {}, {})
+        self.assertIn('round', add['do'])
+        self.assertEqual(list(put['args']['settings']), ['axis', 'steps', 'use_merge_vertices'])
+        self.assertIn('goes round Y', put['do'])
+
+
 if __name__ == '__main__':
     unittest.main()
 

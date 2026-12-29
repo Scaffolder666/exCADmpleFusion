@@ -84,14 +84,14 @@ def _scene(steps, first, last, allowed):
     `before`/`after` are (vertices, faces, triangles); `new` flags the triangles of
     `after` this step made. `moved` is true when the whole part changed size or place."""
     name = steps[last].get('object')
-    drawn = camera.is_line(steps[last]['frames'][-1]) and next((s for s in steps[last:] if s.get('object') == name and s['frames'][-1]['faces']), None)
+    drawn = camera.is_line(steps[last]['frames'][-1]) and next((s for s in steps[last:] if s.get('object') == name and (s['frames'][-1]['faces'] or 'shown' in s['frames'][-1])), None)
     if drawn:                       # an outline being drawn: the whole of it, pale, and on it the sides so far
-        frame, whole = steps[last]['frames'][-1], _mesh(drawn['frames'][-1])
+        frame, whole = steps[last]['frames'][-1], _mesh(camera.turned_shape(steps, steps.index(drawn)) or drawn['frames'][-1])
         points, sides = np.asarray(frame['vertices'], dtype=float), frame.get('wire_edges') or []
         old = len(steps[last]['frames'][0].get('wire_edges') or []) if first == last else 0
         return {'context': [], 'before': None, 'after': whole, 'new': np.zeros(len(whole[2]), dtype=bool), 'moved': False, 'arrows': [], 'outline':
                 [(points[np.asarray(e, dtype=np.int64)].reshape(-1, 3), c) for e, c in ((sides[:old], EDGE), (sides[old:], PURPLE_EDGE)) if len(e)]}
-    after = _mesh(steps[last]['frames'][-1])
+    after = _mesh(camera.turned_shape(steps, last) or steps[last]['frames'][-1])
     earlier = [s for s in steps[:first] if s.get('object') == name and s.get('frames')]
     before = _mesh(earlier[-1]['frames'][-1]) if earlier else None
     cutters = _cutters(steps[:last + 1])
