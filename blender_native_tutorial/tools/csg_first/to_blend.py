@@ -182,6 +182,15 @@ def turns(p):
 
 
 def make(p, name):
+    obj = shape_of(p, name)
+    if "ring" in p:             # one is made, and copied round the axis
+        g = p["ring"]; n = g["n"]; bpy.context.view_layer.objects.active = obj; bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_mode(type="VERT")
+        edit(obj, "mesh.spin", "Spin", {"angle": round(2 * math.pi * (n - 1) / n, 6), "axis": [round(v, 6) + 0.0 for v in g["axis"]], "center": [round(v, 4) + 0.0 for v in g["center"]], "steps": n - 1, "dupli": True}, "all")
+        bpy.ops.object.mode_set(mode="OBJECT")
+    return obj
+
+
+def shape_of(p, name):
     if p["shape"] == "outline": return draw(p, name)
     if p["shape"] == "turned": return lathe(p, name)
     params = {"cube": {}, "cylinder": {}, "cone": {}}[p["shape"]]
@@ -218,6 +227,7 @@ def modify(obj, name, kind, **settings):
 
 def word(p, op, first):
     """a plain name for a shape: what it looks like, never what it might be for"""
+    if "ring" in p: return word({k: v for k, v in p.items() if k != "ring"}, op, False) + "s"
     if p["shape"] == "turned":
         P = upright(p)[0]; r, h = max(q[0] for q in P), max(q[1] for q in P)
         return ("Hole" if p["open"] else "Groove") if op else "Body" if first else "Disc" if h < r else "Rod" if h > 4 * r else "Round block"
@@ -245,6 +255,7 @@ def floor(p):
 
 def shift(p, d):
     move = lambda v: list(Vector(v) - d)
+    if "ring" in p: p["ring"]["center"] = move(p["ring"]["center"])
     if p["shape"] == "turned": p["center"] = move(p["center"]); return          # its corners are measured from there
     for q in [p, *p.get("path", ())]:
         for k in ("center", "start", "to"):

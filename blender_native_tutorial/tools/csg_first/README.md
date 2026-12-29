@@ -34,6 +34,19 @@ Exact = surface at most 0.5 % of the part's size away and volume within 1 %, the
 - Not made yet: outlines with a curved side that is neither a line nor a circle, half outlines with a curved side, bent pieces, large engine parts. The Studio then says that the shape cannot be turned into steps yet.
 - Rounded edges left out by the search are not put back; the Studio says so.
 
+## Harder parts: CADMAGEDDON writes the program (trial, not in the service yet)
+
+CADMAGEDDON (arXiv 2611.22563, github.com/kulibinai/cadmageddon, MIT) turns a mesh of one part into a CadQuery program; an AI chooses, its geometry tools measure. We use it unchanged except for two additions: `teaching_rules.md` at the end of its prompt (plain body first, one gap, copy it round), and a refusal of "done" while one outline has more than 14 sides. The AI was a cheap one, not the one used in the paper.
+
+`program_to_shapes.py` turns that program into `.shapes`, with outlines reduced to the corners a person would draw, and `to_blend.py` makes it with Spin for copies round an axis.
+
+| One part each, not the whole benchmark | Program, overlap with the original | Built in Blender | Steps |
+|---|---|---|---|
+| MCB, gear with 24 teeth | 0.98 | 0.98 | 35 |
+| CADENA-Bench, sprocket with 15 teeth and key slot | 0.96 | 0.96 | 36 |
+
+Without the two additions the overlap was 1.00 and 0.99, but all teeth were one outline of over 100 sides, which nobody would draw. The sprocket's run stopped at its money limit ($0.30); its last version was used, which has the key slot but leaves slightly more unfilled than the one before.
+
 ## Compared with others' programs, on the same 132 parts
 
 - GEOUNED (from faces to cuts): finished 120, 114 with the right volume. It only cuts blocks, which nobody would model that way.

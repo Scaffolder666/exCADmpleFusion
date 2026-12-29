@@ -728,4 +728,4 @@ def main():
     json.dump(info, open(out, "w")); print(json.dumps(info)[:400])
 
 
-main()
+if __name__ == "__main__": main()
