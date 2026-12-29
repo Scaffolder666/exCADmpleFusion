@@ -56,6 +56,8 @@ the way (`KEEP_REASONING`, `--keep-outputs`), so that repeated words cost a tent
 
 - GEOUNED (from faces to cuts): finished 120, 114 with the right volume. It only cuts blocks, which nobody would model that way.
 - InverseCSG (Du et al. 2018): tried on 17 parts, solved 4; the others ran out of time or stopped with errors.
+- InverseCSG on the 28 V8 parts (2026-12-29, 5 minutes a part, eps 0.01): 6 right (overlap 0.98 or more: V05, V06, V19, V21, V38, V40), all of them straight round bars or tubes and one flat plate. 18 ran out of time or ended with a wrong piece.
+  4 were not accepted: V25 and V02 have more than one closed surface; V01 and V03 have meshes with gaps, which is our input and not its fault. Ours on the same parts: 12 exact, 2 close.
 
 ## Limits
 
