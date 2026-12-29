@@ -153,11 +153,23 @@ def learner_mesh_from_frame(obj, frame, project):
     if obj.mode != 'OBJECT':bpy.ops.object.mode_set(mode='OBJECT')
     verts = frame['vertices']
     if project:verts = [tuple(obj.matrix_world.inverted() @ Vector(v)) for v in verts]
+    lines = frame.get('wire_edges') or []
+    if lines and not frame['faces'] and len(lines) == len(verts)-1:
+        # An outline is drawn stroke by stroke, as a learner does: which side its face looks to later depends on how it began.
+        near = {}
+        for a, b in lines:near.setdefault(a, []).append(b);near.setdefault(b, []).append(a)
+        way = [0]
+        while len(way) < len(verts):way.append(next((v for v in near[way[-1]] if v not in way), None))
+        if None not in way:
+            mesh = bpy.data.meshes.new('learner synced');mesh.from_pydata([verts[0]], [], []);mesh.vertices[0].select = True
+            obj.data = mesh;bpy.ops.object.mode_set(mode='EDIT');bpy.ops.mesh.select_mode(type='VERT')
+            for a, b in zip(way, way[1:]):
+                bpy.ops.mesh.extrude_region_move(TRANSFORM_OT_translate={'value': obj.matrix_world.to_3x3() @ (Vector(verts[b])-Vector(verts[a]))})
+            return
     mesh = bpy.data.meshes.new('learner synced');mesh.from_pydata(verts, frame.get('wire_edges') or [], frame['faces']);mesh.update()
     chosen = {i for f in frame.get('selected_faces') or [] for i in frame['faces'][f]}
     lines = {tuple(sorted(e)) for e in frame.get('selected_edges') or []}    # e.g. the new loop after Ctrl+R
     chosen |= {i for e in lines for i in e}
-    if not chosen and not frame['faces']:chosen = {len(verts)-1}     # an outline goes on from its newest point
     for v in mesh.vertices:v.select = v.index in chosen
     for e in mesh.edges:e.select = all(i in chosen for i in e.vertices) and (tuple(sorted(e.vertices)) in lines or bool(frame.get('selected_faces')))
     for f in mesh.polygons:f.select = all(i in chosen for i in f.vertices)

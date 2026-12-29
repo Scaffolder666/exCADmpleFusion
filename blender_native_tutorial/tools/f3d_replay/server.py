@@ -162,7 +162,9 @@ def run_step(data, name):
         print(proc.stderr[-3000:], flush=True)          # what the AI cost, for the service's log
         if proc.returncode or not os.path.exists(out):
             lines = [l for l in proc.stderr.splitlines() if l.strip()]
-            raise RuntimeError(lines[-1][:300] if lines else "This STEP file could not be read.")
+            e = RuntimeError(lines[-1][:300] if lines else "This STEP file could not be read.")
+            e.detail = [l[:200] for l in lines if l.startswith("ai")][-40:]     # how the AI got on: calls, dollars, versions
+            raise e
         made = json.loads(next(l for l in proc.stdout.splitlines() if l.startswith("STEP "))[5:])
         with open(out, "rb") as fh:
             package = run_blend(fh.read(), name)
@@ -390,7 +392,7 @@ class Handler(BaseHTTPRequestHandler):
                 except subprocess.TimeoutExpired:
                     return 504, {"error": "Blender took longer than %d s on this file." % TIMEOUT}
                 except Exception as e:
-                    return 422, {"error": str(e)}
+                    return 422, {"error": str(e), **({"detail": e.detail} if getattr(e, "detail", None) else {})}
             return self.reply_when_done(work)
         if route == "/view":
             try:
