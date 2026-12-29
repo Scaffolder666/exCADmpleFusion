@@ -10,6 +10,7 @@
   const KINDS=['tool','mode','callout'];
   const opOf=o=>o?.args?.recorded?.op||'';
   const given=o=>opOf(o)==='start'||!o?.args?.modifier&&/history unavailable/.test(o?.operator||'');   // a shape that was there already: no tool made it
+  const drawsSide=o=>{const b=o?.args?.recorded?.before;return /^mesh\.extrude/.test(opOf(o))&&b?.verts===1&&!b.edges};   // one side of an outline
   // [operator, tool name, key, plain sentence when the lesson has none]
   const TOOLS=[
     [/^transform\.resize/,'Scale','S','Make it the right size.'],
@@ -22,6 +23,7 @@
     [/^mesh\.bevel/,'Bevel','Ctrl B','Trim the sharp edges.'],
     [/^mesh\.loopcut/,'Loop Cut','Ctrl R','Add a line around the shape.'],
     [/^mesh\.(merge|remove_doubles)/,'Merge','M','Bring the chosen points together.'],
+    [/^mesh\.edge_face_add/,'Fill','F','Fill the outline, so it becomes a face.'],
     [/^mesh\.delete/,'Delete','X','Remove what you do not need.'],
     [/^(mesh|object)\.duplicate/,'Duplicate','Shift D','Make a copy.'],
     [/^object\.join/,'Join','Ctrl J','Join the pieces into one.'],
@@ -40,11 +42,14 @@
   const EXPLAIN={'Add Cube':'Add Cube makes a box.','Add Cylinder':'Add Cylinder makes a round part.',Scale:'Scale makes a part bigger or smaller.',
     Rotate:'Rotate turns a part.',Move:'Move slides a part.',Inset:'Inset draws a smaller outline inside a face.',Extrude:'Extrude pulls a face out.',
     Bevel:'Bevel cuts off a sharp edge.',Boolean:'Boolean cuts one shape out of another.',Array:'Array makes copies in a row.',
-    Mirror:'Mirror makes the other side for you.',Apply:'Apply saves the size.','Loop Cut':'Loop Cut adds a line around the shape.'};
+    Mirror:'Mirror makes the other side for you.',Apply:'Apply saves the size.','Loop Cut':'Loop Cut adds a line around the shape.',
+    Merge:'Merge turns several points into one.',Fill:'Fill turns an outline into a face.'};
   const known=o=>!!EXPLAIN[tool(o).name];
   function clipText(kind,o){
     if(kind==='callout')return 'This is the '+partTitle(o?.args?.object).toLowerCase()+'.';
+    if(kind==='tool'&&drawsSide(o))return 'Extrude pulls a point out. It leaves a line behind.';
     if(kind==='tool'){const t=tool(o);return EXPLAIN[t.name]||(/primitive/.test(opOf(o))?'Start with a simple '+t.name.toLowerCase()+'.':t.name+'. '+t.say)}
+    if(opOf(o)==='mesh.merge')return 'Switch to Edit Mode to draw your own shape.';
     return mode(o)==='Edit Mode'?'Switch to Edit Mode to change just one face.':'Go back to Object Mode to use the whole part.'}
   const clipSeconds=say=>Math.max(4,Math.round(say.split(/\s+/).length/2.4+1.5));   // time to hear it at a calm pace
   const capital=s=>s.replace(/^./,c=>c.toUpperCase());
@@ -57,7 +62,7 @@
     if(op==='object.primitive_draw')return {name:o.operator,key:'',say:{push:'Draw it on this face. You push it in next.',beside:'Draw it on the floor beside the model. You move it in next.'}[o.args.recorded.place]||'Draw it right where it goes.'};
     if(add)return {name:capital(add[1]),key:'Shift A',say:'Add a '+add[1]+' to start from.'};
     const t=TOOLS.find(([re])=>re.test(op));
-    if(t)return {name:t[1],key:t[2],say:t[3]};
+    if(t)return {name:t[1],key:t[2],say:drawsSide(o)?'Pull the point to the next corner.':t[3]};
     return {name:capital((op.split('.')[1]||String(o?.operator||'Step')).replace(/_/g,' ')),key:'',say:''}}
   const mode=o=>!o?.args?.modifier&&o?.args?.recorded?.mode==='EDIT'?'Edit Mode':'Object Mode';
   const quiet=o=>/^object\.transform_apply/.test(opOf(o));   // housekeeping: no tile of its own

@@ -11,6 +11,13 @@ test('tools are named as Blender names them, with their key',()=>{
   assert.equal(E.tool(plug[4]).key,'R');
   assert.equal(E.tool(rec('mesh.some_new_tool')).name,'Some new tool');
 });
+test('drawing an outline is said as drawing, not as pulling a face',()=>{
+  const side=rec('mesh.extrude_region_move','EDIT');side.args.recorded.before={verts:1,edges:0,faces:0};
+  assert.equal(E.tool(side).say,'Pull the point to the next corner.');
+  assert.match(E.clipText('tool',side),/point/);
+  assert.match(E.clipText('tool',plug[6]),/face/);
+  assert.deepEqual([E.tool(rec('mesh.edge_face_add','EDIT')).name,E.tool(rec('mesh.edge_face_add','EDIT')).key],['Fill','F']);
+});
 test('one row per mode; repeats share a tile; applying the size has no tile of its own',()=>{
   const r=E.rows(plug,plug.map((_,i)=>i));
   assert.deepEqual(r.map(x=>[x.mode,x.tiles.map(t=>t.name)]),[
@@ -62,7 +69,7 @@ test('every clip has words and enough time to hear them',()=>{
 });
 test('the tools on the screen carry Blender\'s own icons',()=>{
   const code=require('node:fs').readFileSync(require('node:path').join(__dirname,'../assets/blender_icons.js'),'utf8'),icons=new Function(code+';return BLENDER_ICONS')();
-  for(const k of ['Scale','Rotate','Move','Inset','Extrude','Bevel','Loop Cut','Cube','Cylinder','Boolean*','Bevel*','Mirror*','Array*','Edit Mode','Object Mode'])assert.match(icons[k]?.svg||'',/<path/,k);
+  for(const k of ['Scale','Rotate','Move','Inset','Extrude','Bevel','Loop Cut','Fill','Merge','Cube','Cylinder','Boolean*','Bevel*','Mirror*','Array*','Edit Mode','Object Mode'])assert.match(icons[k]?.svg||'',/<path/,k);
 });
 test('a callout is only ever the author\'s, and has words before any are written',()=>{
   assert.ok([...E.firstRound(plug).values()].every(e=>!e.callout));
