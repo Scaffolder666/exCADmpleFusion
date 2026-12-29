@@ -1,6 +1,6 @@
 """CSG first, then an order of steps: our own version of the Boolean search described in ABRA-CAD (arXiv 2611.37420, sec. 3.3).
 Tools come from the faces of the STEP part; + and - combinations are tested on points; the best one is rebuilt with a CAD kernel.
-usage: python csgfirst.py part.step out.json [seconds]"""
+usage: python csgfirst.py part.step out.json [seconds] [seed: other test points find other ways]"""
 import sys, json, time, math, warnings
 import numpy as np
 warnings.filterwarnings("ignore")
@@ -14,7 +14,7 @@ from OCP.BRepAlgoAPI import BRepAlgoAPI_Defeaturing
 from OCP.TopTools import TopTools_ListOfShape
 
 T0 = time.time()
-rng = np.random.default_rng(1)
+rng = np.random.default_rng(int(sys.argv[4]) if __name__ == "__main__" and len(sys.argv) > 4 else 1)
 V3 = cq.Vector
 
 
@@ -590,6 +590,14 @@ def stick_out(steps, size):
     return out
 
 
+def without_idle(made):
+    """Leaves out each cut that goes through none of the shapes before it: a learner would only see a loose block."""
+    keep = [i for i, m in enumerate(made) if not m["op"] or m["plain"].get("cuts") != []]
+    for i in keep:
+        if made[i]["plain"].get("cuts"): made[i]["plain"]["cuts"] = [keep.index(j) for j in made[i]["plain"]["cuts"]]
+    return [made[i] for i in keep]
+
+
 def works(k):
     try: s = k.solid(); return s is not None and not s.wrapped.IsNull() and s.Volume() > 0
     except Exception: return False
@@ -713,14 +721,18 @@ def main():
         if res:
             iou, dv, n, sol, ops, way, tt = max(res, key=lambda r: (min(r[0], .99999), r[5] == 'unrounded'))
             info.update(iou=round(iou, 7), dv=round(dv, 6), steps=n, ops=ops, way=way)
-            pieces = []; shapes = []
+            pieces = []
             for o, k in tt:
                 v, f = k.solid().tessellate(size * 5e-4, .12); pieces.append(dict(op=o, kind=k.kind, v=[[round(float(c), 6) for c in q.toTuple()] for q in v], f=[list(q) for q in f]))
-                d = drawn(k, o, size); shapes = shapes + d if d and shapes is not None else None
             json.dump(pieces, open(out.replace(".json", ".pieces"), "w"))
+            shapes = None                # of the closest result that a learner can make: the closest of all may have a side nobody can draw
+            for q in sorted(res, key=lambda q: -min(q[0], .99999)):
+                each = [drawn(k, o, size) for o, k in q[6]]
+                if all(each): shapes = [d for e in each for d in e]; info["shapes_iou"] = round(q[0], 7); info["shapes_way"] = q[5]; break
             if shapes:                   # what a learner makes, in order (to_blend.py)
                 info["shapes"] = len(shapes)
-                json.dump([dict(op=o, plain=q) for (o, _, _), q in zip(shapes, stick_out(shapes, size))], open(out.replace(".json", ".shapes"), "w"))
+                made = [dict(op=o, plain=q) for (o, _, _), q in zip(shapes, stick_out(shapes, size))]
+                json.dump(without_idle(made), open(out.replace(".json", ".shapes"), "w"))
             sol.exportStep(out.replace(".json", ".step"))
     except Exception as e:
         info["error"] = type(e).__name__ + ": " + str(e)[:120]

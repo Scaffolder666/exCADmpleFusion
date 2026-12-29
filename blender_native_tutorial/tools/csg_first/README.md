@@ -47,7 +47,9 @@ CADMAGEDDON (arXiv 2611.22563, github.com/kulibinai/cadmageddon, MIT) turns a me
 
 Without the two additions the overlap was 1.00 and 0.99, but all teeth were one outline of over 100 sides, which nobody would draw. The sprocket's run stopped at its money limit ($0.30); its last version was used, which has the key slot but leaves slightly more unfilled than the one before.
 
-In the service (`ai_program.py`): a STEP body goes to the AI when our own search finds nothing, or only an outline with more than
+The free search always comes first (30 s, then twice more for 90 s with other test points if it is less than 99 % the same). Only then the AI tries, and the closer of the two is used; less than 90 % is refused. In a file with several bodies, those that do not work are left out, and the Studio says how many. Of two ways to make a part, one that can be taught wins over a slightly closer one that cannot.
+
+In the service (`ai_program.py`): a STEP body goes to the AI when our own search does not come close enough, or finds only an outline with more than
 24 sides. One such body in a file, for now. The run ends as soon as the program can be taught, has the right number of holes and leaves at most 2.5 %. and has looked once more for a forgotten hole or slot. Of all versions that are about as close as the closest one, the last is taken: a key way is a tiny part of the volume. The result is compared
 with the original; under 90 % overlap it is refused, and the Studio shows the number. Nothing said is shortened on
 the way (`KEEP_REASONING`, `--keep-outputs`), so that repeated words cost a tenth.
