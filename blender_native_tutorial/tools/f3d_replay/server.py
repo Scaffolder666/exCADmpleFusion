@@ -20,7 +20,7 @@ POST /blend?name=model.blend   body: a .blend file (bytes)
                and made in Blender with its own tools (../csg_first/step_to_blend.py,
                run by $CAD_PYTHON); then it goes the way of a recorded .blend.
                A part that is too hard for that goes to an AI (../csg_first/ai_program.py),
-               if $GEMINI_API_KEY is set, within limits of money.
+               within limits of money.
 POST /view     body: {"lesson", "outline", "texts", "keys": [recorded action, ...] (at most 40)}
                reply: {"frames": {key: JPEG data URL}, "held": {key: bool}} — the real Blender
                window while the teacher shows each step (capture_view.py, the installed

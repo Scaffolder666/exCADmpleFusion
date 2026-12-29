@@ -2728,7 +2728,7 @@ Feature IDs changed: none in the player; the Studio's STEP upload only. No new c
 - Everything else goes the old way, free of cost. A recorded .blend is not touched by it.
 - Limits: 0.30 dollars for a part, 3 dollars a day on one server, one such body in a file. Under 90 % overlap with the original the result is refused.
 - The Studio says that the AI rebuilt the part and how much it is like the original, and asks the author to compare them.
-- Without `GEMINI_API_KEY` on the service, uploads work as before.
+- The service holds no key: it asks through the website, which uses the key it has and answers only this service (a token signed by Google).
 - The STEP generation prompt is not used by this upload and is unchanged.
 
 Automated tests: `tests` 211 passed; website 89 passed.

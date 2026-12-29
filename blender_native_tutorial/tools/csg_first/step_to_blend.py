@@ -1,7 +1,7 @@
 """One STEP file -> a .blend with a recording, ready for the Studio (f3d_replay/server.py runs this for an uploaded STEP file).
   python step_to_blend.py model.step out.blend BLENDER [seconds]      (a Python with cadquery)
 Every solid is taken apart by csgfirst.py, worked out anew for each file; to_blend.py makes the shapes in Blender.
-A solid it cannot take apart, or only with an outline nobody would draw, goes to an AI (ai_program.py), if the service has a key.
+A solid it cannot take apart, or only with an outline nobody would draw, goes to an AI (ai_program.py), if the service can reach it.
 Prints "STEP {...}" at the end: what was made, and what was left out."""
 import json, os, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor

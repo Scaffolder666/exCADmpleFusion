@@ -1,8 +1,7 @@
 #!/bin/sh
 # Build and deploy the replay service to Cloud Run in one step, from Cloud Shell
 # (after git pull) or from Cloud Build on each push (cloudbuild.yaml). The deploy
-# settings live here only, so both ways deploy the same service. GEMINI_API_KEY is set once in
-# the Cloud Run console and stays (--update-env-vars keeps what is not named here).
+# settings live here only, so both ways deploy the same service.
 set -e
 cd "$(dirname "$0")"
 ./prepare_image.sh

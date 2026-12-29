@@ -114,10 +114,10 @@ service account needs the roles Cloud Run Admin, Service Account User, Cloud Bui
 Editor, Storage Admin and Artifact Registry Writer (IAM). A push then runs the same
 `deploy.sh` (about 10 minutes).
 
-The AI for hard STEP parts (`../csg_first/ai_program.py`) needs a Gemini key, set once: Google Cloud console >
-Cloud Run > excadmple-replay > Edit & deploy new revision > Variables & Secrets > `GEMINI_API_KEY`. Later deploys
-keep it. Without it, STEP upload works as before. Limits: `CAD_MONEY` dollars for a part (0.30), `CAD_MONEY_DAY`
-for a day on one server (3).
+The AI for hard STEP parts (`../csg_first/ai_program.py`) needs no key here. The service asks the website
+(`api/cad.js` on `history-based-studio`), which uses its own `GEMINI_API_KEY`. The website answers only this service:
+it checks a token that Google signs for the service's account (`CAD_CALLER` there, if the account is another one).
+Limits: `CAD_MONEY` dollars for a part (0.30), `CAD_MONEY_DAY` for a day on one server (3).
 
 Then set `window.EXCAMPLE_REPLAY_URL` in the viewer to the service URL.
 

@@ -4,14 +4,17 @@ rebuild(solid, folder) -> (shapes, likeness 0..1). step_to_blend.py calls it.
 CADMAGEDDON's own program lies in $CADMAGEDDON (Dockerfile: a fixed version, with cadmageddon.patch and teaching_rules.md).
 It speaks to a chat server; here that is a small one on this machine, which passes everything on to Gemini, counts the
 money and stops at the limits: $CAD_MONEY dollars for a part, $CAD_MONEY_DAY for a day on this server.
-The key stays in this process: neither CADMAGEDDON nor the programs it writes can see it."""
-import datetime, glob, json, math, os, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
+On Cloud Run there is no key: the website asks Gemini with its own (its /api/cad), and knows this service by a token that
+Google signs for it. Elsewhere $GEMINI_API_KEY is used; neither CADMAGEDDON nor the programs it writes can see it."""
+import base64, datetime, glob, io, json, math, os, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HOME = os.environ.get("CADMAGEDDON", "")
 KEY = os.environ.get("GEMINI_API_KEY", "")
+SITE = os.environ.get("AI_SITE", "https://excadmplefusion.vercel.app/api/cad")
+CLOUD = bool(os.environ.get("K_SERVICE"))           # set by Cloud Run
 MODEL = os.environ.get("CAD_MODEL", "gemini-3.8-flash")
 PART, DAY = float(os.environ.get("CAD_MONEY", ".30")), float(os.environ.get("CAD_MONEY_DAY", "3"))
 LEDGER = os.path.join(tempfile.gettempdir(), "cad_money.json")
@@ -22,7 +25,7 @@ LIKE = .9                   # less than this is not the same part
 class Refused(Exception): pass
 
 
-def ready(): return bool(HOME and KEY and os.path.exists(os.path.join(HOME, "agent_run.py")))
+def ready(): return bool(HOME and (KEY or CLOUD) and os.path.exists(os.path.join(HOME, "agent_run.py")))
 
 
 def price():
@@ -40,13 +43,26 @@ def spent_today(more=0.):
     return total
 
 
+def small(data):
+    """a picture as WebP: the website takes at most 4.5 MB at once"""
+    from PIL import Image
+    out = io.BytesIO(); Image.open(io.BytesIO(base64.b64decode(data))).convert("RGB").save(out, "WEBP", quality=80); return base64.b64encode(out.getvalue()).decode()
+
+
+def where_to_ask():
+    """(address, headers)"""
+    if KEY: return "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent" % MODEL, {"x-goog-api-key": KEY}
+    r = urllib.request.Request("http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity?audience=" + SITE, headers={"Metadata-Flavor": "Google"})
+    return SITE, {"Authorization": "Bearer " + urllib.request.urlopen(r, timeout=10).read().decode()}
+
+
 def pieces(content):
     if isinstance(content, str): return [{"text": content}]
     out = []
     for p in content or []:
         if p["type"] == "text": out.append({"text": p["text"]})
         else:
-            head, data = p["image_url"]["url"].split(",", 1); out.append({"inlineData": {"mimeType": head[5:].split(";")[0], "data": data}})
+            out.append({"inlineData": {"mimeType": "image/webp", "data": small(p["image_url"]["url"].split(",", 1)[1])}})
     return out
 
 
@@ -62,11 +78,10 @@ def ask(q):
             "generationConfig": {"maxOutputTokens": q.get("max_tokens", 15000), "temperature": q.get("temperature", .2), "thinkingConfig": {"thinkingLevel": "medium"}}}
     for t in range(3):
         try:
-            r = urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent" % MODEL, json.dumps(body).encode(),
-                                       {"Content-Type": "application/json", "x-goog-api-key": KEY})
+            url, who = where_to_ask(); r = urllib.request.Request(url, json.dumps(body).encode(), {"Content-Type": "application/json", **who})
             return json.load(urllib.request.urlopen(r, timeout=300))
         except urllib.error.HTTPError as e:
-            if e.code not in (429, 500, 503) or t == 2: raise
+            if e.code not in (429, 500, 502, 503) or t == 2: raise
             time.sleep(8 * (t + 1))
 
 

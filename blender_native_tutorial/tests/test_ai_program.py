@@ -33,7 +33,7 @@ class AiProgramTests(unittest.TestCase):
         return json.load(opener.open(urllib.request.Request("http://127.0.0.1:%d/v1/chat/completions" % s.server_port, q)))
 
     def test_without_a_key_nothing_is_asked(self):
-        with mock.patch.object(A, "KEY", ""), mock.patch.object(A, "write_program") as w:
+        with mock.patch.object(A, "KEY", ""), mock.patch.object(A, "CLOUD", False), mock.patch.object(A, "write_program") as w:
             with self.assertRaises(A.Refused): A.rebuild(None, self.dir.name)
         w.assert_not_called()
 
@@ -52,6 +52,12 @@ class AiProgramTests(unittest.TestCase):
             s.spent = 0.
             with mock.patch.object(A, "DAY", .05), self.assertRaises(urllib.error.HTTPError): self.call(s)
         self.assertEqual(ask.call_count, 1); self.assertEqual(s.why, "money")
+
+    def test_without_a_key_of_its_own_it_asks_the_website_with_a_signed_token(self):
+        with mock.patch.object(A, "KEY", ""), mock.patch.object(A.urllib.request, "urlopen") as u:
+            u.return_value.read.return_value = b"signed"; url, who = A.where_to_ask()
+        self.assertEqual((url, who), (A.SITE, {"Authorization": "Bearer signed"}))
+        self.assertIn("audience=" + A.SITE, u.call_args[0][0].full_url)
 
     def test_yesterdays_money_does_not_count(self):
         json.dump({"day": "2000-01-01", "spent": 99}, open(A.LEDGER, "w"))
