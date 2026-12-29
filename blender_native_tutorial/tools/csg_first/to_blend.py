@@ -103,7 +103,8 @@ def main():
     if not all(p["plain"] for p in pieces): raise SystemExit("This part needs drawn outlines; to_blend.py only makes cubes, cylinders and cones.")
     for o in list(bpy.data.objects): bpy.data.objects.remove(o)
     spot = floor(pieces[0]["plain"])            # the first shape stands on the floor in the middle: it is made where it stays
-    words = [word(p["plain"], p["op"], k == 0) for k, p in enumerate(pieces)]; seen = {}; made = []
+    body = [p.get("body", 0) for p in pieces]
+    words = [word(p["plain"], p["op"], k == 0 or body[k] != body[k - 1]) for k, p in enumerate(pieces)]; seen = {}; made = []
     for p in pieces: p["plain"]["center"] = list(Vector(p["plain"]["center"]) - spot)
     for p, w in zip(pieces, words):
         seen[w] = seen.get(w, 0) + 1

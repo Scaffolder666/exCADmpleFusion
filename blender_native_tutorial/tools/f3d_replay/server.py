@@ -16,6 +16,9 @@ POST /blend?name=model.blend   body: a .blend file (bytes)
                A recorded .blend also gets its Blender lesson, written and proved
                by recording_to_lesson.py, as models[0].blender_lesson (or
                blender_lesson_error).
+               A STEP file (name=part.step) is first taken apart into simple shapes
+               and made in Blender with its own tools (../csg_first/step_to_blend.py,
+               run by $CAD_PYTHON); then it goes the way of a recorded .blend.
 POST /view     body: {"lesson", "outline", "texts", "keys": [recorded action, ...] (at most 40)}
                reply: {"frames": {key: JPEG data URL}, "held": {key: bool}} — the real Blender
                window while the teacher shows each step (capture_view.py, the installed
@@ -53,6 +56,7 @@ ORIGINS = [o.strip() for o in os.environ.get(
     "ALLOWED_ORIGINS", "https://excadmplefusion.vercel.app").split(",") if o.strip()]
 MAX_BODY = int(os.environ.get("MAX_BODY_MB", "30")) * 1024 * 1024
 KEEP_ALIVE_S = 20
+CAD_PYTHON = os.environ.get("CAD_PYTHON", "python3")       # a Python with cadquery, for STEP files
 TIMEOUT = int(os.environ.get("REPLAY_TIMEOUT_S", "600"))
 
 
@@ -138,6 +142,30 @@ def _attach_lesson(model, proc, stem):
 
 # A .blend starts with "BLENDER" (plain), or is gzip / Zstandard compressed.
 BLEND_MAGIC = (b"BLENDER", b"\x1f\x8b", b"\x28\xb5\x2f\xfd")
+
+
+STEP_MAGIC = b"ISO-10303-21"
+
+
+def run_step(data, name):
+    """A STEP file: its shapes are worked out, made in Blender and recorded, then read like any recorded .blend."""
+    work = tempfile.mkdtemp(prefix="step-")
+    try:
+        src, out = os.path.join(work, "in.step"), os.path.join(work, "out.blend")
+        with open(src, "wb") as fh:
+            fh.write(data)
+        proc = subprocess.run([CAD_PYTHON, os.path.join(HERE, "..", "csg_first", "step_to_blend.py"), src, out, BLENDER],
+                              capture_output=True, text=True, timeout=TIMEOUT)
+        if proc.returncode or not os.path.exists(out):
+            lines = [l for l in proc.stderr.splitlines() if l.strip()]
+            raise RuntimeError(lines[-1][:300] if lines else "This STEP file could not be read.")
+        made = json.loads(next(l for l in proc.stdout.splitlines() if l.startswith("STEP "))[5:])
+        with open(out, "rb") as fh:
+            package = run_blend(fh.read(), name)
+        package.setdefault("provenance", {})["step"] = made
+        return package
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
 
 
 def run_blend(data, name):
@@ -345,15 +373,16 @@ class Handler(BaseHTTPRequestHandler):
         if (self.headers.get("Content-Encoding") or "").lower() == "gzip":
             data = gzip.decompress(data)
         if route == "/blend":
-            if not data.startswith(BLEND_MAGIC):
-                return self.reply(400, {"error": "This is not a Blender (.blend) file."})
+            step = data[:200].lstrip().startswith(STEP_MAGIC)
+            if not step and not data.startswith(BLEND_MAGIC):
+                return self.reply(400, {"error": "This is not a STEP or Blender (.blend) file."})
             from urllib.parse import parse_qs, urlparse
             name = (parse_qs(urlparse(self.path).query).get("name") or ["model.blend"])[0]
 
             def work():
                 try:
                     with HEAVY:
-                        return 200, run_blend(data, name)
+                        return 200, (run_step if step else run_blend)(data, name)
                 except subprocess.TimeoutExpired:
                     return 504, {"error": "Blender took longer than %d s on this file." % TIMEOUT}
                 except Exception as e:
