@@ -37,13 +37,13 @@
     [/^(curve|modifier)\.settings/,'Settings','','Fine-tune the shape.'],
     [/^start$/,'Start shape','','Start from this shape.']];
   const MODIFIERS={Boolean:'Use one shape to cut or join another.',Array:'Copy it in a row.',Mirror:'Copy it to the other side.',
-    Bevel:'Trim the sharp edges.',Solidify:'Give it some thickness.',Subsurf:'Make it rounder.'};
+    Bevel:'Trim the sharp edges.',Solidify:'Give it some thickness.',Subsurf:'Make it rounder.',Screw:'Turn the outline all the way round its middle line.'};
   // What a tool is for, said once in its own clip.
   const EXPLAIN={'Add Cube':'Add Cube makes a box.','Add Cylinder':'Add Cylinder makes a round part.',Scale:'Scale makes a part bigger or smaller.',
     Rotate:'Rotate turns a part.',Move:'Move slides a part.',Inset:'Inset draws a smaller outline inside a face.',Extrude:'Extrude pulls a face out.',
     Bevel:'Bevel cuts off a sharp edge.',Boolean:'Boolean cuts one shape out of another.',Array:'Array makes copies in a row.',
     Mirror:'Mirror makes the other side for you.',Apply:'Apply saves the size.','Loop Cut':'Loop Cut adds a line around the shape.',
-    Merge:'Merge turns several points into one.',Fill:'Fill turns an outline into a face.'};
+    Screw:'Screw turns an outline round, into something solid.',Merge:'Merge turns several points into one.',Fill:'Fill turns an outline into a face.'};
   const known=o=>!!EXPLAIN[tool(o).name];
   function clipText(kind,o){
     if(kind==='callout')return 'This is the '+partTitle(o?.args?.object).toLowerCase()+'.';

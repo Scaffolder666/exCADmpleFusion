@@ -69,7 +69,7 @@ test('every clip has words and enough time to hear them',()=>{
 });
 test('the tools on the screen carry Blender\'s own icons',()=>{
   const code=require('node:fs').readFileSync(require('node:path').join(__dirname,'../assets/blender_icons.js'),'utf8'),icons=new Function(code+';return BLENDER_ICONS')();
-  for(const k of ['Scale','Rotate','Move','Inset','Extrude','Bevel','Loop Cut','Fill','Merge','Cube','Cylinder','Boolean*','Bevel*','Mirror*','Array*','Edit Mode','Object Mode'])assert.match(icons[k]?.svg||'',/<path/,k);
+  for(const k of ['Scale','Rotate','Move','Inset','Extrude','Bevel','Loop Cut','Fill','Merge','Cube','Cylinder','Boolean*','Bevel*','Mirror*','Array*','Screw*','Edit Mode','Object Mode'])assert.match(icons[k]?.svg||'',/<path/,k);
 });
 test('a callout is only ever the author\'s, and has words before any are written',()=>{
   assert.ok([...E.firstRound(plug).values()].every(e=>!e.callout));

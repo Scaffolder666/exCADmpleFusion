@@ -10,7 +10,7 @@ TOOL={'Scale':'transform.resize','Rotate':'transform.rotate','Move':'transform.t
  'Extrude':'mesh.extrude_region_move','Bevel':'mesh.bevel','Loop Cut':'mesh.loopcut_slide','Spin':'mesh.spin',
  'Add Cube':'mesh.primitive_cube_add_gizmo','Add Cylinder':'mesh.primitive_cylinder_add_gizmo'}
 MENU={'Cube':'mesh_cube','Cylinder':'mesh_cylinder','Cone':'mesh_cone','Circle':'mesh_circle','Sphere':'mesh_uvsphere','Torus':'mesh_torus','Plane':'mesh_plane','Grid':'mesh_grid',
- 'Curve':'curve_bezcurve','Boolean*':'mod_boolean','Array*':'mod_array','Mirror*':'mod_mirror','Bevel*':'mod_bevel','Solidify*':'mod_solidify','Subsurf*':'mod_subsurf',
+ 'Curve':'curve_bezcurve','Boolean*':'mod_boolean','Array*':'mod_array','Mirror*':'mod_mirror','Bevel*':'mod_bevel','Solidify*':'mod_solidify','Subsurf*':'mod_subsurf','Screw*':'mod_screw',
  'Modifier*':'modifier','Duplicate':'duplicate','Delete':'trash','Fill':'facesel','Merge':'automerge_on','Edit Mode':'editmode_hlt','Object Mode':'object_datamode','view':'hide_off'}
 def toolbar(p):
     d=p.read_bytes();assert d[:3]==b'VCO' and d[3]==0;b=d[8:];n=len(b)//18;xy,c=b[:n*6],b[n*6:n*18];order=[];by=defaultdict(str)

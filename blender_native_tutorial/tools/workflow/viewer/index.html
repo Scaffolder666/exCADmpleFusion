@@ -688,11 +688,11 @@ function group(mesh,isGhost,base){const g=geo(mesh,base),grp=new THREE.Group();
   if(!isGhost&&(mesh.e?.length||!mesh.t.length))grp.add(edgeTubes(mesh));return grp}
 // Selected edges (a recorded Loop Cut's new loops) as thin orange tubes: flat loops are not drawn as outline edges.
 function edgeTubes(mesh){const v=mesh.v,e=mesh.e,out=new THREE.Group(),P=i=>new THREE.Vector3(v[3*i],v[3*i+1],v[3*i+2]);
-  const box=new THREE.Box3();for(let i=0;i<v.length/3;i++)box.expandByPoint(P(i));const drawn=!mesh.t.length,r=drawn&&M?bounds(M).r*.012:box.getSize(new THREE.Vector3()).length()*.006||.01;
+  const box=new THREE.Box3();for(let i=0;i<v.length/3;i++)box.expandByPoint(P(i));const drawn=!mesh.t.length,r=drawn&&M?bounds(M).r*.008:box.getSize(new THREE.Vector3()).length()*.006||.01;
   const mat=new THREE.MeshBasicMaterial({color:drawn?0x9e75ed:0xe8501e}),up=new THREE.Vector3(0,1,0);
   for(let k=0;k<Math.min(e?.length||0,4000);k+=2){const a=P(e[k]),b=P(e[k+1]),d=b.clone().sub(a),len=d.length();if(!len)continue;
     const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,6,1,true),mat);m.position.copy(a).add(b).multiplyScalar(.5);m.quaternion.setFromUnitVectors(up,d.normalize());out.add(m)}
-  if(drawn)for(let i=0;i<v.length/3;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(r*2,12,8),mat);m.position.copy(P(i));out.add(m)}      // an outline being drawn: its corners
+  if(drawn)for(let i=0;i<v.length/3;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(r*1.7,12,8),mat);m.position.copy(P(i));out.add(m)}      // an outline being drawn: its corners
   return out}
 // A project: the parts the teacher already finished stay in place as feature-edge
 // wireframes over a faint fill (same look as the Blender player); the part being
