@@ -157,6 +157,7 @@ def learner_mesh_from_frame(obj, frame, project):
     chosen = {i for f in frame.get('selected_faces') or [] for i in frame['faces'][f]}
     lines = {tuple(sorted(e)) for e in frame.get('selected_edges') or []}    # e.g. the new loop after Ctrl+R
     chosen |= {i for e in lines for i in e}
+    if not chosen and not frame['faces']:chosen = {len(verts)-1}     # an outline goes on from its newest point
     for v in mesh.vertices:v.select = v.index in chosen
     for e in mesh.edges:e.select = all(i in chosen for i in e.vertices) and (tuple(sorted(e.vertices)) in lines or bool(frame.get('selected_faces')))
     for f in mesh.polygons:f.select = all(i in chosen for i in f.vertices)

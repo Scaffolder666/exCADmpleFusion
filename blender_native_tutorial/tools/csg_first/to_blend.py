@@ -102,14 +102,12 @@ def corners(p):
 
 
 def draw(p, name):
-    """one point, a side at a time (E; an arc is Spin), Fill (F), pull it up (E), round the edges (Bevel)"""
-    done = len(STEPS); far = json.loads(json.dumps(p)); shift(far, -Vector(p["vec"])); far["vec"] = [-v for v in p["vec"]]
-    for q in (p, far):          # the filled face has to look where it is pulled, and which side it looks to is up to Blender:
-        ways, soft = corners(q); home = ways[0][0][0]                                    # if need be, draw it at the other end
-        for way in sorted(ways, key=lambda w: (w[0][0] - home).length > 1e-6):          # stay at the first corner if possible
-            obj = trace(q, name, way, soft)
-            if obj: return obj
-            del STEPS[done:]
+    """one point, a side at a time (E; an arc is Spin), Fill (F), pull it up (E), turn every face outward (Shift+N), round the edges (Bevel)"""
+    done = len(STEPS); ways, soft = corners(p); home = ways[0][0][0]
+    for way in sorted(ways, key=lambda w: (w[0][0] - home).length > 1e-6):              # stay at the first corner if possible
+        obj = trace(p, name, way, soft)
+        if obj: return obj
+        del STEPS[done:]
     raise SystemExit("A drawn outline did not become a solid.")
 
 
@@ -118,13 +116,17 @@ def trace(p, name, way, soft):
     bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_mode(type="VERT")
     edit(obj, "mesh.merge", "Merge at Center", {"type": "CENTER"}, "all")
     if at.length > 1e-4: v = [round(c, 4) + 0.0 for c in at]; edit(obj, "transform.translate", "Move", {"value": v})
-    for a, b, c in way if way[-1][2] else way[:-1]:         # F draws the last side by itself
-        if not c: pull(obj, b - a); continue
-        turn = {"angle": round(-c[2], 6), "axis": [round(v, 6) + 0.0 for v in c[1]], "center": [round(v, 4) + 0.0 for v in c[0]], "steps": max(4, math.ceil(c[2] / (2 * math.pi) * ROUND)), "dupli": False}
+    for a, b, c in way:                                     # F draws the last side by itself, of an arc its last piece
+        last = b is way[-1][1]; n = c and max(4, math.ceil(c[2] / (2 * math.pi) * ROUND))
+        if not c:
+            if not last: pull(obj, b - a)
+            continue
+        turn = {"angle": round(-c[2] * (n - last) / n, 6), "axis": [round(v, 6) + 0.0 for v in c[1]], "center": [round(v, 4) + 0.0 for v in c[0]], "steps": n - last, "dupli": False}
         edit(obj, "mesh.spin", "Spin", turn)
-    if way[-1][2]: edit(obj, "mesh.remove_doubles", "Merge by Distance", {"threshold": round(1e-3 * max((b - a).length for a, b, _ in way), 6)}, "all")
     edit(obj, "mesh.edge_face_add", "New Edge/Face from Vertices", {}, "all")
     pull(obj, p["vec"])
+    # Which side F looks to is up to Blender, and changes if a learner leaves Edit Mode on the way. Inside out, a shape cuts nothing.
+    edit(obj, "mesh.normals_make_consistent", "Recalculate Outside", {"inside": False}, "all")
     for r in sorted({round(s[1], 4) for s in soft}, reverse=True):
         edit(obj, "mesh.bevel", "Bevel", {"offset": r, "segments": 8}, [s[0] + Vector(p["vec"]) / 2 for s in soft if round(s[1], 4) == r])
     bm = bmesh.from_edit_mesh(obj.data); size = bm.calc_volume(signed=True); bpy.ops.object.mode_set(mode="OBJECT")
