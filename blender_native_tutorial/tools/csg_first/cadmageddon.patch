@@ -1,5 +1,5 @@
 --- a/agent_run.py	2026-12-29 04:38:47.426007620 +0000
-+++ b/agent_run.py	2026-12-29 04:49:23.360707117 +0000
++++ b/agent_run.py	2026-12-29 05:09:27.333215248 +0000
 @@ -96,7 +96,7 @@
  # the choice at the end, and the command fence verbatim so the record of what was
  # actually run stays exact. The turn says it was compacted rather than leaving a
@@ -69,18 +69,19 @@
                  if (last_surface and NOT_FINISHED in last_surface
                          and not surface_refused):
                      # The volume says done (or nearly), the target's surface does not:
-@@ -1249,6 +1288,15 @@
+@@ -1249,6 +1288,16 @@
                                       "you call the part finished."})
              if ln.startswith("check: surface") and "--emit" in cmd:
                  last_surface = ln.split("check: ", 1)[1].strip()
-+        if ok and "--emit" in cmd and good_enough(out, emit):
++        if ok and "--emit" in cmd and "--undo" not in cmd and good_enough(out, emit):
 +            if close:           # it has looked for forgotten features before
 +                print("    good enough for a lesson", flush=True)
 +                log.append({"turn": calls, "cmd": None, "done": True, "usage": None})
 +                break
 +            close = True
 +            out += ("\n\nThis is close enough. Look ONCE more, with `residual`, for a whole feature that a "
-+                    "person would miss: a hole, a slot, a key way, a step. Build it, simply. If there is none, "
++                    "person would miss: a hole that is not round, a slot, a key way, a step. Build it, simply, "
++                    "measured in the middle of the part (`--at <middle> --to <end> --both`). If there is none, "
 +                    "reply DONE. Do not make the features you have more exact.")
          # Which command actually ran, when the reply held more than one. The
          # model drafts and discards commands as it reasons; it is entitled to

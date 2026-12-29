@@ -28,5 +28,8 @@ A program with the right shape that a person could not follow is not finished.
     e) `sketch run/res.stl --plane .. --at <one end of the teeth> --to <the other end> --use <that ring>
        --combine cut --base P --pattern "<count>@<axis>" --emit P --check`: one gap, copied round.
     f) holes: `sketch part.stl --op hole --use C0,C1,... --base P --emit P --check`; then other openings, each one cut.
+    g) a hole that is not round (a bore with a key way, a slot): one cut with its ring from `section part.stl` in the MIDDLE of
+       the part, `--at <middle> --to <one end> --both`. At a face it is often wider, from a small bevel, and cuts too much.
+       Look at the ring's outline: a round hole with a corner in it has a key way, which has to be cut.
 
 A DONE is refused while any outline has more than 14 sides.
