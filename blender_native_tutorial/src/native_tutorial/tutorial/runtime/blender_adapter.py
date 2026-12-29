@@ -1268,7 +1268,7 @@ def _tool_drag(ctx,project,step,lt):
     if camera.draws_side(step):       # the point itself, to the next corner
         there=project(Vector(engine.selected_centroid(last)))
         return (at+(there-at)*lt,at) if there is not None else None
-    n=camera.selection_normal(first) or camera.edges_normal(first)
+    n=camera.facing(first)
     if n is None:return None
     a=project(c+Vector(n)*_handle_px()*(BEVEL_DOT if op=='mesh.bevel' else 1.)/(beside-at).length)
     if op=='mesh.bevel':      # pulled away from the middle: that far is how wide the new strip gets
@@ -1539,7 +1539,8 @@ def _draw_teacher_gesture():
     need=next((it['key'] for it in turn.get('checklist') or () if not it['done']),None) if turn.get('phase')=='you' else None
     if looking:
         # The hand turns the view the way that brings the face to the front.
-        way=Vector(camera.turning_drag(camera.selection_normal(first),tuple(ctx.space_data.region_3d.view_rotation@Vector((0,0,1)))))
+        eye=tuple(ctx.space_data.region_3d.view_rotation@Vector((0,0,1)))
+        way=Vector(camera.turning_drag(camera.facing(first) or eye,eye))
         drag_from=start-way*60*_k();pos=drag_from+way*130*_k()*min(1.,(time.monotonic()*.6)%1.*1.3)
     elif need=='selectmode' and phase!='SELECTMODE':
         mode=blender_look.select_mode(step.get('select'))

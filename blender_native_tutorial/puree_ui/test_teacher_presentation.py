@@ -32,6 +32,11 @@ class CameraTests(unittest.TestCase):
         drag=cam['turning_drag']
         x,y=drag((0,0,-1),(0,-.8,.6));self.assertAlmostEqual(x,0);self.assertGreater(y,.9)       # from below: drag up
         x,y=drag((1,0,0),(0,-1,0));self.assertLess(x,-.9);self.assertAlmostEqual(y,0)             # from the right: drag left
+    def test_an_edge_to_click_also_says_which_way_to_turn(self):
+        box={'vertices':[[x,y,z] for x in (-1,1) for y in (-1,1) for z in (0,2)],'faces':[[0,1,3,2],[4,6,7,5],[0,4,5,1],[2,3,7,6],[0,2,6,4],[1,5,7,3]],
+             'selected_faces':[],'selected_edges':[[0,4]]}              # the lower front edge of a box
+        x,y,z=cam['facing'](box);self.assertAlmostEqual(x,0);self.assertLess(y,-.6);self.assertLess(z,-.6)
+        self.assertGreater(cam['turning_drag']((x,y,z),(0,-.8,.6))[1],.9)    # seen from above: drag up
     def test_nothing_is_pulled_toward_the_eye(self):
         import math
         for normal,eye in (((0,-1,0),(0,-1,0)),((0,0,1),(.1,0,.99)),((1,0,0),(.95,.3,0))):

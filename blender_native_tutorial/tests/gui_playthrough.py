@@ -628,7 +628,7 @@ def step():
             if need == 'look' and acts.get('did_need') != need:
                 # The side to click faces away: this learner turns the view until it shows.
                 acts['did'] = time.monotonic();acts['did_need'] = need
-                normal = nt.camera.selection_normal(step['frames'][0]) or (0, 1, 0)
+                normal = nt.camera.facing(step['frames'][0]) or (0, 1, 0)
                 area.spaces.active.region_3d.view_rotation = nt.Vector((normal[0]+.3, normal[1]+.2, normal[2]+.4)).to_track_quat('Z', 'Y')
                 log('  turned the view toward', [round(x, 2) for x in normal]);return .5
             wrong = state.setdefault('wrong_turns', {})

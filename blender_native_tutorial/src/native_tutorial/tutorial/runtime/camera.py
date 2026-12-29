@@ -231,6 +231,11 @@ def pull_zoom(pixels,most,radius,distance):
     return min(1.,max(pixels/PULL_PX,.3,radius/(.24*distance)))
 
 
+def facing(frame):
+    """Which way the selected faces look, or else the selected edges; None when nothing is selected."""
+    return selection_normal(frame) or edges_normal(frame)
+
+
 def in_sight(frame,eye):
     """Whether any selected face or edge looks toward the eye position. True when nothing is selected.
 
