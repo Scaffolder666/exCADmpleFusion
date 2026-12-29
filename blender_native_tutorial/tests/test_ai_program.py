@@ -23,7 +23,7 @@ class AiProgramTests(unittest.TestCase):
         p = mock.patch.object(A, "LEDGER", os.path.join(self.dir.name, "money.json")); p.start(); self.addCleanup(p.stop)
 
     def server(self):
-        s = ThreadingHTTPServer(("127.0.0.1", 0), A.Chat); s.spent, s.calls, s.why = 0., 0, None
+        s = ThreadingHTTPServer(("127.0.0.1", 0), A.Chat); s.spent, s.waited, s.calls, s.why = 0., 0., 0, None
         threading.Thread(target=s.serve_forever, daemon=True).start(); self.addCleanup(s.server_close); self.addCleanup(s.shutdown)
         return s
 

@@ -60,7 +60,7 @@ MAX_BODY = int(os.environ.get("MAX_BODY_MB", "30")) * 1024 * 1024
 KEEP_ALIVE_S = 20
 CAD_PYTHON = os.environ.get("CAD_PYTHON", "python3")       # a Python with cadquery, for STEP files
 TIMEOUT = int(os.environ.get("REPLAY_TIMEOUT_S", "600"))
-STEP_TIMEOUT = 840          # a part that needs the AI takes some minutes; the page waits 15
+STEP_TIMEOUT = 1380         # a part that needs the AI takes some minutes; the page waits 25
 
 
 def blender_version():

@@ -29,6 +29,7 @@ def log(*a):print('[gui]', *a, flush=True)
 
 def finish(ok, why=''):
     log('GUI PLAYTHROUGH', 'PASS' if ok else 'FAIL', why)
+    if os.environ.get('EXCAM_TEST_SAVE'):bpy.ops.wm.save_as_mainfile(filepath=os.environ['EXCAM_TEST_SAVE'], copy=True)     # what the learner built
     bpy.ops.wm.quit_blender()
     if not ok:sys.exit(1)
 

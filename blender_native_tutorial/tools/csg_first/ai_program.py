@@ -18,7 +18,7 @@ CLOUD = bool(os.environ.get("K_SERVICE"))           # set by Cloud Run
 MODEL = os.environ.get("CAD_MODEL", "gemini-3.8-flash")
 PART, DAY = float(os.environ.get("CAD_MONEY", ".30")), float(os.environ.get("CAD_MONEY_DAY", "3"))
 LEDGER = os.path.join(tempfile.gettempdir(), "cad_money.json")
-SECONDS = 700
+SECONDS = 1200              # money is the real limit; a slow machine only needs longer
 LIKE = .9                   # less than this is not the same part
 
 
@@ -95,13 +95,14 @@ class Chat(BaseHTTPRequestHandler):
     def do_POST(self):
         S = self.server; q = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         if S.spent >= PART or spent_today() >= DAY: S.why = "money"; return self.answer(400, {"error": {"message": "the money limit is reached"}})
+        t = time.time()
         try: a = ask(q)
         except Exception as e:                      # the key never stands in these messages
             S.why = "HTTP %s" % e.code if isinstance(e, urllib.error.HTTPError) else type(e).__name__
             return self.answer(400, {"error": {"message": S.why}})
         u = a.get("usageMetadata", {}); new, again, wrote = price()
         n, old = u.get("promptTokenCount", 0), u.get("cachedContentTokenCount", 0); out = u.get("candidatesTokenCount", 0) + u.get("thoughtsTokenCount", 0)
-        cost = ((n - old) * new + old * again + out * wrote) / 1e6; S.spent += cost; spent_today(cost); S.calls += 1
+        cost = ((n - old) * new + old * again + out * wrote) / 1e6; S.spent += cost; spent_today(cost); S.calls += 1; S.waited += time.time() - t
         print("ai call %d: %d in, %d of them repeated, %d out, $%.4f so far" % (S.calls, n, old, out, S.spent), file=sys.stderr, flush=True)
         c = (a.get("candidates") or [{}])[0]; text = "".join(p.get("text", "") for p in c.get("content", {}).get("parts", []) if not p.get("thought"))
         self.answer(200, {"id": "x", "object": "chat.completion", "created": 0, "model": MODEL,
@@ -114,12 +115,13 @@ def write_program(solid, folder):
     import cadquery as cq
     stl = os.path.join(folder, "part.stl"); size = solid.BoundingBox().DiagonalLength
     cq.exporters.export(cq.Workplane(obj=solid), stl, tolerance=size * 1e-4, angularTolerance=.1)
-    chat = ThreadingHTTPServer(("127.0.0.1", 0), Chat); chat.spent = 0.; chat.calls = 0; chat.why = None
+    chat = ThreadingHTTPServer(("127.0.0.1", 0), Chat); chat.spent = chat.waited = 0.; chat.calls = 0; began = time.time(); chat.why = None
     threading.Thread(target=chat.serve_forever, daemon=True).start()
-    env = {k: v for k, v in os.environ.items() if k != "GEMINI_API_KEY"}; env.update(PYVISTA_OFF_SCREEN="true", KEEP_REASONING="30", NO_PROXY="127.0.0.1", no_proxy="127.0.0.1")
+    env = {k: v for k, v in os.environ.items() if k != "GEMINI_API_KEY"}; env.update(PYVISTA_OFF_SCREEN="true", KEEP_REASONING="30", OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", LP_NUM_THREADS="1", VTK_SMP_MAX_THREADS="1", NO_PROXY="127.0.0.1", no_proxy="127.0.0.1")
     log = open(os.path.join(folder, "agent.txt"), "w")
     try:
-        # nothing is shortened on the way: what was said stays the same, and repeated words cost a tenth
+        # One thread for each tool: with more they wait for each other, several times slower on Cloud Run.
+        # Nothing is shortened on the way: what was said stays the same, and repeated words cost a tenth
         p = subprocess.Popen(["xvfb-run", "-a", sys.executable, os.path.join(HOME, "agent_run.py"), "--mesh", stl, "--out", os.path.join(folder, "ai"), "--no-export",
                               "--base-url", "http://127.0.0.1:%d/v1" % chat.server_port, "--model", MODEL, "--api-key", "none", "--context-window", "250000",
                               "--max-calls", "30", "--keep-outputs", "30", "--keep-image-commands", "30", "--keep-images", "30"],
@@ -127,6 +129,7 @@ def write_program(solid, folder):
         try: p.wait(SECONDS)
         except subprocess.TimeoutExpired: os.killpg(p.pid, 9); p.wait()
     finally: chat.shutdown(); log.close()
+    print("ai: %d s, %d of them waiting for its answers" % (time.time() - began, chat.waited), file=sys.stderr)
     log = os.path.join(folder, "ai", "part", "agent.log")
     if os.path.exists(log): print(open(log).read()[-6000:], file=sys.stderr)
     run = os.path.join(folder, "ai", "part", "run"); made = sorted(glob.glob(os.path.join(run, ".m2c_history", "reconstruction", "*.py")))
