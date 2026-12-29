@@ -58,6 +58,9 @@ the way (`KEEP_REASONING`, `--keep-outputs`), so that repeated words cost a tent
 - InverseCSG (Du et al. 2018): tried on 17 parts, solved 4; the others ran out of time or stopped with errors.
 - InverseCSG on the 28 V8 parts (2026-12-29, 5 minutes a part, eps 0.01): 6 right (overlap 0.98 or more: V05, V06, V19, V21, V38, V40), all of them straight round bars or tubes and one flat plate. 18 ran out of time or ended with a wrong piece.
   4 were not accepted: V25 and V02 have more than one closed surface; V01 and V03 have meshes with gaps, which is our input and not its fault. Ours on the same parts: 12 exact, 2 close.
+- CADMAGEDDON on the 14 V8 parts that our search does not get (2026-12-29, the cheap AI, $0.30 a part, 30 calls, with our teaching rules): 1 came close, the valve with its spring (V24, 0.97, for $0.05; our 20-minute limit ended the run). The spring is a sweep, which cannot be taught yet.
+  Best of the others: bevel gear 0.88, connecting rod 0.67, crankshaft 0.46, one pipe 0.04; four had no program yet when the money limit stopped them. One of these, the pipe V12, was run again with $1: it used its 30 calls ($0.49) and reached 0.45.
+  Rotor, carburetor, one cylinder head and the block were stopped by us before they were done, to save money. The paper spends $1.05 a part on its hardest set, so this is a result for our limits, not for the method.
 
 ## Limits
 
