@@ -228,6 +228,20 @@ def _selector(rec, prev_edit):
     return sel
 
 
+def _edges_by_place(sel, mesh, center):
+    """The same edges named by where they lie: the numbering can come out differently when the steps run again.
+    Only when the mesh before the step is recorded in the scene's own coordinates."""
+    if not isinstance(sel, dict) or sel.get("mode") != "EDGE" or not mesh or not center or len(sel["indices"]) > 200:
+        return sel
+    v, e = mesh.get("v") or [], mesh.get("e") or []
+    if 2 * max(sel["indices"]) + 1 >= len(e):
+        return sel
+    lines = [[_r(v[3 * k:3 * k + 3]) for k in e[2 * i:2 * i + 2]] for i in sel["indices"]]
+    points = {tuple(p) for line in lines for p in line}
+    mean = [sum(p[i] for p in points) / len(points) for i in range(3)]
+    return {"edges_on": lines} if math.dist(mean, center) < 1e-3 else sel
+
+
 def _edit_step(rec, base):
     op, props = rec["op"], rec.get("props") or {}
     macros = rec.get("macros") or []
@@ -514,9 +528,10 @@ def part_id(order, name):
     return "p%d" % (order.index(name) + 1)
 
 
-def convert(data, give=(), start=()):
+def convert(data, give=(), start=(), by_place=()):
     """(steps, report): lesson steps for every part, in the order the author
-    built them; parts with a tool the player cannot replay are listed in report."""
+    built them; parts with a tool the player cannot replay are listed in report.
+    by_place: parts whose edges are picked by where they lie, not by number."""
     by_part = {}
     for rec in merge_moves([dict(rec, seq=seq) for seq, rec in enumerate(data.get("steps", []))]):
         by_part.setdefault(rec.get("object"), []).append(rec)
@@ -585,6 +600,8 @@ def convert(data, give=(), start=()):
                         raise Unsupported("a part that does not start with Add or a copy")
                     # a loop cut works on the edge under the pointer, not on the selection
                     sel = "keep" if rec["op"] == "mesh.loopcut_slide" else _selector(rec, prev_edit)
+                    if name in by_place:
+                        sel = _edges_by_place(sel, last_mesh, (rec.get("before") or {}).get("center"))
                     made = _edit_step(dict(rec, _mesh=last_mesh), {**base, "select": sel, "mode": "EDIT_MESH"})
                     for st in made if isinstance(made, list) else [made]:
                         st.pop("normal_hint", None)
@@ -1056,14 +1073,14 @@ def _listing(names):
     return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
 
 
-def write(blend_out, expect_out, give=(), sections=None):
+def write(blend_out, expect_out, give=(), sections=None, by_place=()):
     import bpy
     text = bpy.data.texts.get(RECORDING_TEXT)
     if text is None:
         raise SystemExit("No exCAMple recording in this .blend")
     data = json.loads(text.as_string())
     _read_modifier_defaults()
-    parts, report, order = convert(data, set(give), set((data.get("start") or {}).keys()))
+    parts, report, order = convert(data, set(give), set((data.get("start") or {}).keys()), set(by_place))
     objs = {o.name: o for o in bpy.data.objects if o.type in ("MESH", "CURVE")}
     steps, expect = [], {}
     names = scene_parts(order, list(objs), data.get("start") or {})
@@ -1201,9 +1218,9 @@ def run(blend, out_dir, blender, sections="", outline=None):
     os.makedirs(out_dir, exist_ok=True)
     stem = os.path.join(out_dir, os.path.splitext(os.path.basename(blend))[0])
     raw, placed, done, want = (stem + e for e in (".lesson.json", ".placed.lesson.json", ".compiled.json", ".expect.json"))
-    give = []
-    for attempt in range(4):
-        w = _script(blender, "write", raw, want, ",".join(give), os.path.abspath(sections) if sections else "",
+    give, by_place = [], []
+    for attempt in range(5):
+        w = _script(blender, "write", raw, want, ",".join(give), os.path.abspath(sections) if sections else "", ",".join(by_place),
                     blend=("--disable-autoexec", blend))
         print("\n".join(l for l in w.stdout.splitlines() if l.startswith("[recording]")))
         if "[recording] wrote" not in w.stdout:
@@ -1217,7 +1234,8 @@ def run(blend, out_dir, blender, sections="", outline=None):
         print("[recording] attempt %d: differs %s" % (attempt + 1, json.dumps(bad)))
         if not bad:
             break
-        give += list(bad)
+        give += [name for name in bad if name in by_place]
+        by_place += [name for name in bad if name not in by_place]
     else:
         raise SystemExit("could not prove every part")
     order = json.load(open(outline)) if outline else None
@@ -1263,7 +1281,8 @@ if __name__ == "__main__":
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
     if argv[0] == "write":
         write(argv[1], argv[2], [g for g in (argv[3] if len(argv) > 3 else "").split(",") if g],
-              json.load(open(argv[4])) if len(argv) > 4 and argv[4] else None)
+              json.load(open(argv[4])) if len(argv) > 4 and argv[4] else None,
+              [g for g in (argv[5] if len(argv) > 5 else "").split(",") if g])
     elif argv[0] == "assemble":        # assemble LESSON OUTLINE OUT
         assemble(argv[1], argv[2], argv[3])
     elif argv[0] == "places":          # places LESSON COMPILED (in Blender): adds "places" to the lesson

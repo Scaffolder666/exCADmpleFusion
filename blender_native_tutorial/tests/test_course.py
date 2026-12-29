@@ -477,6 +477,15 @@ class RecordedLessonTests(unittest.TestCase):
         moved['steps'][3]['macros'][1]['props'] = {'value': [1, 0, 0], 'orient_matrix': [[0, 1, 0], [1, 0, 0], [0, 0, 1]]}
         self.assertIn('turned view', RL.convert(moved)[1]['Cylinder2'])
 
+    def test_edges_can_be_picked_by_where_they_lie(self):
+        mesh = {'v': [0, 0, 0, 4, 0, 0, 4, 2, 0], 'e': [0, 1, 1, 2, 2, 0]}
+        sel = {'indices': [1], 'mode': 'EDGE'}
+        found = RL._edges_by_place(sel, mesh, [4, 1, 0])
+        self.assertEqual(found, {'edges_on': [[[4, 0, 0], [4, 2, 0]]]})
+        self.assertTrue(schema.valid_selector(found))
+        self.assertEqual(RL._edges_by_place(sel, mesh, [9, 1, 0]), sel)      # not in the scene's own coordinates
+        self.assertEqual(RL._edges_by_place('all_edges', mesh, [4, 1, 0]), 'all_edges')
+
     def test_every_other_face_is_not_select_all(self):
         # Gear teeth (2026-12-20): every other side face touches every point of the cylinder.
         rec = {'reselected': True, 'select_mode': ['FACE'], 'before': {'all': True, 'all_faces': False, 'faces': 3},

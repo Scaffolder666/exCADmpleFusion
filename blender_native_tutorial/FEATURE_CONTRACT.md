@@ -2730,6 +2730,7 @@ Feature IDs changed: none in the player; the Studio's STEP upload only. No new c
 - The Studio says that the AI rebuilt the part and how much it is like the original, and asks the author to compare them.
 - The free search comes first and gets a second, longer try; the AI is asked only if that is less than 99 % the same, and the closer of the two is used (user decision 2026-12-29). Bodies that do not work are left out and counted in the Studio.
 - 1.35.1 (F11): when an edge faces away, the hand again shows which way to turn the view. It failed with an error for edges, only faces worked. Found on the spider robot's thigh.
+- STEP and .blend upload: when a part comes out differently on the check, its edges are picked by where they lie instead of by number before the part is given up. The thigh had two cutters shown finished; the learner could not cut with them, because a shown part is not in their scene.
 - The service holds no key: it asks through the website, which uses the key it has and answers only this service (a token signed by Google).
 - The STEP generation prompt is not used by this upload and is unchanged.
 - A drawn outline is pulled up and then gets Recalculate Outside (Shift+N), one step more. Which side F looks to is up to Blender and changes when a learner leaves Edit Mode on the way; an inside-out shape cuts nothing, without a word. Found when the learner's finished gear had no teeth although every step was ticked.
