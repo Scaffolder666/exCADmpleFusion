@@ -13,6 +13,9 @@
     "api/wording.js": {
       "maxDuration": 300
     },
+    "api/cad.js": {
+      "maxDuration": 300
+    },
     "api/ways.js": {
       "maxDuration": 120
     }
