@@ -1891,10 +1891,10 @@ $('studioBlend').onchange=async e=>{
       body=await new Response(f.stream().pipeThrough(new CompressionStream('gzip'))).blob();
     }
     if(body.size>limit){status.textContent=tooBig;return}
-    const waiting=()=>status.textContent=(cad&&Date.now()-start>60000?'A harder part: the AI needs about 5 minutes':'Reading the model')+` · ${formatElapsed(start)}`;
+    const waiting=()=>status.textContent=(cad&&Date.now()-start>60000?'A harder part: the AI needs 5 to 15 minutes':'Reading the model')+` · ${formatElapsed(start)}`;
     waiting();tick=setInterval(waiting,1000);
     // This stops the browser waiting. The service may still be processing the request.
-    deadline=setTimeout(()=>controller.abort(),15*60*1000);
+    deadline=setTimeout(()=>controller.abort(),25*60*1000);
     const r=await fetch(REPLAY_URL.replace(/\/$/,'')+'/blend?name='+encodeURIComponent(f.name),{
       method:'POST',headers:{'Content-Type':'application/octet-stream'},body,signal:controller.signal});
     const out=await r.json().catch(()=>null);
@@ -1907,7 +1907,7 @@ $('studioBlend').onchange=async e=>{
       `${f.name}: ${n(p.objects,'part')}.`+(p.recorded_steps?'':' The modeling was not recorded, so only the modifiers can be taught.');
     if(le)status.textContent+=' It cannot be exported to Blender: '+le;
   }catch(err){
-    status.textContent=controller.signal.aborted?'This took more than 15 minutes, so it was stopped. Try again.':
+    status.textContent=controller.signal.aborted?'This took more than 25 minutes, so it was stopped. Try again.':
       err instanceof TypeError?'The server cannot be reached. Try again in a minute.':'This file could not be opened. '+(err.message||'');
   }finally{clearInterval(tick);clearTimeout(deadline);input.disabled=false}
 };
