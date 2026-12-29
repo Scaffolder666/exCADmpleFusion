@@ -1903,7 +1903,7 @@ $('studioBlend').onchange=async e=>{
     loadViewerPackage(out);
     const p=out.provenance||{},le=out.models?.[0]?.blender_lesson_error;
     const n=(k,w)=>`${k} ${w}${k===1?'':'s'}`;
-    status.textContent=cad?`${f.name}: made from ${n(p.objects,'shape')}.`+(p.step?.rounding_left_out?' Its rounded edges are left out.':'')+(p.step?.ai_same?` The AI rebuilt this part. It is ${Math.floor(p.step.ai_same*100)}% like the original: compare them before you export.`:''):
+    status.textContent=cad?`${f.name}: made from ${n(p.objects,'shape')}.`+(p.step?.rounding_left_out?' Its rounded edges are left out.':'')+(p.step?.left_out?` ${p.step.left_out} of its ${p.step.bodies} bodies could not be made and are left out.`:'')+(p.step?.ai?' The AI rebuilt this part.':'')+(p.step?.ai||p.step?.same<.995?` It is ${Math.floor(p.step.same*100)}% like the original: compare them before you export.`:''):
       `${f.name}: ${n(p.objects,'part')}.`+(p.recorded_steps?'':' The modeling was not recorded, so only the modifiers can be taught.');
     if(le)status.textContent+=' It cannot be exported to Blender: '+le;
   }catch(err){
