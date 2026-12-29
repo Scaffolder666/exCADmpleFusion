@@ -12,6 +12,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && curl -fsSL "$BLENDER_URL" | tar -xJ -C /opt/blender --strip-components=1
 # STEP files are read with a CAD kernel, in a Python of its own
 RUN python3 -m venv /opt/cad && /opt/cad/bin/pip install --no-cache-dir cadquery==2.8.0 && /opt/cad/bin/python -c "import cadquery"
+# A part that is too hard for our own search: CADMAGEDDON (arXiv 2611.22563, MIT), one fixed version, with our small patch
+ARG CADMAGEDDON_VERSION=368fb87d5ff4c773c0c9ba79a4743c1ade50e813
+RUN /opt/cad/bin/pip install --no-cache-dir trimesh==5.2.6 rtree==1.4.1 networkx==3.7 shapely==2.2.0 scipy matplotlib==3.11.2 \
+         pillow==13.0.0 pyvista==0.49.3 pykdtree==1.4.3 manifold3d==4.0.0 openai==3.76.1 \
+    && mkdir -p /opt/cadmageddon && curl -fsSL "https://github.com/kulibinai/cadmageddon/archive/$CADMAGEDDON_VERSION.tar.gz" \
+     | tar -xz -C /opt/cadmageddon --strip-components=1 --exclude='*/assets' --exclude='*/freecad'
+COPY bundle_src/tools/csg_first/cadmageddon.patch bundle_src/tools/csg_first/teaching_rules.md /tmp/
+RUN apt-get update && apt-get install -y --no-install-recommends patch && rm -rf /var/lib/apt/lists/* \
+    && cd /opt/cadmageddon && patch -p1 < /tmp/cadmageddon.patch \
+    && (echo; cat /tmp/teaching_rules.md) >> prompts/reconstruction.md && /opt/cad/bin/python agent_run.py --help > /dev/null
+ENV CADMAGEDDON=/opt/cadmageddon
 ENV CAD_PYTHON=/opt/cad/bin/python BLENDER=/opt/blender/blender PORT=8080 PYTHONUNBUFFERED=1 PLAYER_PROFILE=/app/profile
 COPY bundle_src /app
 WORKDIR /app/tools/f3d_replay

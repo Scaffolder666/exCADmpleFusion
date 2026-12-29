@@ -154,6 +154,24 @@ def filled(steps, ring_of):
     return steps
 
 
+def placed(p, M):
+    """the shape where the part lies in its own file: M is turned, moved and resized, nothing else"""
+    k = abs(np.linalg.det(M[:3, :3])) ** (1 / 3); R = M[:3, :3] / k; q = json.loads(json.dumps(p))
+    at = lambda v: (M[:3, :3] @ np.array(v) + M[:3, 3]).tolist(); to = lambda v: (R @ np.array(v)).tolist()
+    for o in [q] + (q["path"] if q["shape"] == "outline" else []) + ([q["ring"]] if "ring" in q else []):
+        for n in ("center", "to", "start"):
+            if n in o: o[n] = at(o[n]) if len(o[n]) == 3 else [v * k for v in o[n]]
+        if "axis" in o: o["axis"] = to(o["axis"])
+    if q["shape"] == "turned":
+        for o in q["path"]: o["to"] = [v * k for v in o["to"]]
+    if "vec" in q: q["vec"] = [v * k for v in to(q["vec"])]
+    if "axes" in q: q["axes"] = [to(a) for a in q["axes"]]
+    if "size" in q: q["size"] = [v * k for v in q["size"]]
+    for n in ("radius", "radius2", "depth"):
+        if n in q: q[n] *= k
+    return q
+
+
 def main():
     src, dst = sys.argv[1:3]; ns = {"show_object": lambda *a, **k: None}
     exec(compile(open(src).read(), src, "exec"), ns)
@@ -175,6 +193,7 @@ def main():
         steps += [(op, rounder(s[0]) if op else s[0], False)] + [(1, rounder(h), True) for h in s[1:]]
     steps = filled(steps, ring_of); done = C.stick_out(steps, size)
     for k, g in ring_of.items(): done[k]["ring"] = g
+    if "_FRAME" in ns: back = np.linalg.inv(np.array(ns["_FRAME"], float)); done = [placed(p, back) for p in done]
     json.dump([dict(op=op, plain=p) for (op, _, _), p in zip(steps, done)], open(dst, "w"))
     print("SHAPES", len(steps), [(("cut " if op else "") + p["shape"] + (" x%d" % p["ring"]["n"] if "ring" in p else "") + (" %d sides" % len(p["path"]) if "path" in p else "")) for (op, _, _), p in zip(steps, done)])
 

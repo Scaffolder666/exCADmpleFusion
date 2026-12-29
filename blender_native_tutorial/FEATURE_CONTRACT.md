@@ -2717,3 +2717,20 @@ Automated tests: `tests` 207 passed; `puree_ui` 325 passed, 9 skipped; website 8
 Desktop checks (Blender 5.3 under xvfb, simulated learner): a stepped rod lying down (13 steps) and a ring with steps (19 steps), from start to end. Not checked: a real mouse in these lessons, a Mac, a real person.
 
 Known limitations: half outlines with a curved side are not made; bent pieces neither.
+
+## Change report: Hard STEP parts go to an AI (2026-12-29)
+
+Request (user): "yes, connect it to the website, let me upload the STEP directly".
+
+Feature IDs changed: none in the player; the Studio's STEP upload only. No new control.
+
+- A STEP body that our own search cannot take apart, or only with an outline of more than 24 sides, is rebuilt by CADMAGEDDON (arXiv 2611.22563) with a cheap AI (`tools/csg_first/ai_program.py`): plain body first, a tooth gap once and then copied round with Spin.
+- Everything else goes the old way, free of cost. A recorded .blend is not touched by it.
+- Limits: 0.30 dollars for a part, 3 dollars a day on one server, one such body in a file. Under 90 % overlap with the original the result is refused.
+- The Studio says that the AI rebuilt the part and how much it is like the original, and asks the author to compare them.
+- Without `GEMINI_API_KEY` on the service, uploads work as before.
+- The STEP generation prompt is not used by this upload and is unchanged.
+
+Automated tests: `tests` 211 passed; website 89 passed.
+
+Known limitations: tried on two parts (gear, sprocket). Free-form surfaces, sweeps and lofts cannot be taught. The outcome differs from run to run. The price of the AI doubles on 2027-01-01, so the limit then allows half as many calls.

@@ -34,7 +34,7 @@ Exact = surface at most 0.5 % of the part's size away and volume within 1 %, the
 - Not made yet: outlines with a curved side that is neither a line nor a circle, half outlines with a curved side, bent pieces, large engine parts. The Studio then says that the shape cannot be turned into steps yet.
 - Rounded edges left out by the search are not put back; the Studio says so.
 
-## Harder parts: CADMAGEDDON writes the program (trial, not in the service yet)
+## Harder parts: CADMAGEDDON writes the program
 
 CADMAGEDDON (arXiv 2611.22563, github.com/kulibinai/cadmageddon, MIT) turns a mesh of one part into a CadQuery program; an AI chooses, its geometry tools measure. We use it unchanged except for two additions: `teaching_rules.md` at the end of its prompt (plain body first, one gap, copy it round), and a refusal of "done" while one outline has more than 14 sides. The AI was a cheap one, not the one used in the paper.
 
@@ -46,6 +46,11 @@ CADMAGEDDON (arXiv 2611.22563, github.com/kulibinai/cadmageddon, MIT) turns a me
 | CADENA-Bench, sprocket with 15 teeth and key slot | 0.96 | 0.96 | 36 |
 
 Without the two additions the overlap was 1.00 and 0.99, but all teeth were one outline of over 100 sides, which nobody would draw. The sprocket's run stopped at its money limit ($0.30); its last version was used, which has the key slot but leaves slightly more unfilled than the one before.
+
+In the service (`ai_program.py`): a STEP body goes to the AI when our own search finds nothing, or only an outline with more than
+24 sides. One such body in a file, for now. The run ends as soon as the program can be taught, has the right number of holes and leaves at most 2.5 %. and has looked once more for a forgotten hole or slot. Of all versions that are about as close as the closest one, the last is taken: a key way is a tiny part of the volume. The result is compared
+with the original; under 90 % overlap it is refused, and the Studio shows the number. Nothing said is shortened on
+the way (`KEEP_REASONING`, `--keep-outputs`), so that repeated words cost a tenth.
 
 ## Compared with others' programs, on the same 132 parts
 
