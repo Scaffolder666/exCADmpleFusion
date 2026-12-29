@@ -6,5 +6,5 @@ set -e
 cd "$(dirname "$0")"
 ./prepare_image.sh
 gcloud run deploy excadmple-replay --source . --region us-central1 --quiet \
-  --memory 8Gi --cpu 4 --timeout 3600 --concurrency 4 --max-instances 2 --session-affinity \
+  --memory 8Gi --cpu 4 --timeout 3600 --concurrency 4 --max-instances 2 --session-affinity --execution-environment gen2 \
   --allow-unauthenticated --update-env-vars ALLOWED_ORIGINS=https://excadmplefusion.vercel.app

@@ -86,3 +86,25 @@
          # Which command actually ran, when the reply held more than one. The
          # model drafts and discards commands as it reasons; it is entitled to
          # know that the harness took the last and not one of the drafts.
+--- a/orthographic_views.py	2026-12-29 05:59:29.962365877 +0000
++++ b/orthographic_views.py	2026-12-29 05:59:29.963778086 +0000
+@@ -116,7 +116,7 @@
+ # real -- so it is a parameter and "origin" stays the default.
+ WINDOW_MODES = ("origin", "bounds")
+ WINDOW_DEFAULT = "origin"
+-SS = 4                                   # default supersampling factor
++SS = 2                                   # default supersampling factor
+ ALIGN = 32                               # output dims are a multiple of this
+ BLUE = (0.12, 0.44, 0.88)
+ INK = (0.16, 0.16, 0.16)
+--- a/isometric_views.py	2026-12-29 05:59:29.965413308 +0000
++++ b/isometric_views.py	2026-12-29 05:59:29.966592338 +0000
+@@ -97,7 +97,7 @@
+ KEYS = ("1", "2", "3", "4")
+ REF = 512.0                              # max_side the metrics below are drawn for
+ FONT = dict(title=15, axis=14)           # rasterised at 1:1, so real px
+-SS = 4                                   # default supersampling factor
++SS = 2                                   # default supersampling factor
+ ALIGN = 32                               # every image dimension is a multiple
+ INK = (0.16, 0.16, 0.16)
+ FIT = 1.03                               # slack around the tightest camera fit

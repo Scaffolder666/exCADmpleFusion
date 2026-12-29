@@ -21,7 +21,8 @@ RUN /opt/cad/bin/pip install --no-cache-dir trimesh==5.2.6 rtree==1.4.1 networkx
 COPY bundle_src/tools/csg_first/cadmageddon.patch bundle_src/tools/csg_first/teaching_rules.md /tmp/
 RUN apt-get update && apt-get install -y --no-install-recommends patch && rm -rf /var/lib/apt/lists/* \
     && cd /opt/cadmageddon && patch -p1 < /tmp/cadmageddon.patch \
-    && (echo; cat /tmp/teaching_rules.md) >> prompts/reconstruction.md && /opt/cad/bin/python agent_run.py --help > /dev/null
+    && (echo; cat /tmp/teaching_rules.md) >> prompts/reconstruction.md && /opt/cad/bin/python agent_run.py --help > /dev/null \
+    && /opt/cad/bin/python -m compileall -q .
 ENV CADMAGEDDON=/opt/cadmageddon
 ENV CAD_PYTHON=/opt/cad/bin/python BLENDER=/opt/blender/blender PORT=8080 PYTHONUNBUFFERED=1 PLAYER_PROFILE=/app/profile
 COPY bundle_src /app
@@ -31,5 +32,7 @@ RUN useradd -m replay \
     && BLENDER_USER_RESOURCES=/app/profile python3 /app/puree_ui/build_native.py --install --blender /opt/blender/blender \
     && chown -R replay /app/profile
 USER replay
+# the list of fonts is made once here, not in every container
+RUN /opt/cad/bin/python -c "import matplotlib.pyplot as p; p.figure().text(0, 0, 'x'); p.savefig('/tmp/x.png')" && rm /tmp/x.png
 EXPOSE 8080
 CMD ["python3", "server.py"]
