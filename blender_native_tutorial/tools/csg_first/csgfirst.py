@@ -146,6 +146,10 @@ def uniq(v, tol):
     return out
 
 
+MOST = 16       # more simple shapes than this is worse to follow than a drawn outline
+SIMPLE = ("cube", "cylinder", "cone")      # what Blender's Add menu has
+
+
 def tools_of(T, size, limit):
     tol = size * 1e-6; faces = T.Faces(); tools = []
     corners = np.array([arr(v.Center()) for v in T.Vertices()]) if T.Vertices() else np.zeros((0, 3))
@@ -185,6 +189,43 @@ def tools_of(T, size, limit):
 
                 def make(w=w, holes=holes, z=z, d=h1 - h0): return cq.Solid.extrudeLinear(w, holes, V3(*(z * d)))
                 tools.append(Tool("extrude", nm, mask, make))
+    # boxes, what a person starts from (Add Cube): round every flat face, pushed to every other level ...
+    def box(x, y, z, lo, hi):
+        if (hi - lo).min() < size * 1e-4: return
+        c = (lo + hi) / 2; c = c[0] * x + c[1] * y + c[2] * z
+        key = ("b",) + tuple(np.round(c / size, 5)) + tuple(np.round(np.sort(hi - lo) / size, 5)) + (round(max(abs(x)), 4),)
+        if key in seen: return
+        seen.add(key)
+
+        def mask(Q):
+            r = np.ones(len(Q), bool)
+            for d, l, h in zip((x, y, z), lo, hi): k = Q @ d; r &= (k > l) & (k < h)
+            return r
+
+        def make():
+            return cq.Workplane(cq.Plane(V3(*(lo[0] * x + lo[1] * y + lo[2] * z)), V3(*x), V3(*z))).box(*(hi - lo).tolist(), centered=False).val()
+        tools.append(Tool("cube", "", mask, make))
+
+    for n, c, f in planes:
+        z = n / np.linalg.norm(n); h0 = c @ z; lv = levels(z)
+        lines = [e for e in f.Edges() if e.geomType() == "LINE"]
+        x = arr(max(lines, key=lambda e: e.Length()).tangentAt(.5)) if lines else basis(z)[0]
+        x = x / np.linalg.norm(x); y = np.cross(z, x)
+        for w in [f.outerWire()] + f.innerWires():
+            P = pts_of_wire(w, tol)
+            if len(P) < 3: continue
+            q = np.c_[P @ x, P @ y]
+            for h1 in set(sorted(lv, key=lambda q: abs(q - h0))[:14] + [lv[0], lv[-1]]):
+                box(x, y, z, np.r_[q.min(0), min(h0, h1)], np.r_[q.max(0), max(h0, h1)])
+    # ... and round two flat faces that meet at a right angle
+    at = {}
+    for n, c, f in planes:
+        for e in f.Edges(): at.setdefault(e.hashCode(), []).append((n, f))
+    for two in at.values():
+        if len(two) != 2 or abs(two[0][0] @ two[1][0]) > 1e-6: continue
+        z, x = (n / np.linalg.norm(n) for n, _ in two); y = np.cross(z, x)
+        P = np.concatenate([pts_of_wire(f.outerWire(), tol) for _, f in two]); q = np.c_[P @ x, P @ y, P @ z]
+        box(x, y, z, q.min(0), q.max(0))
     # 2. turned faces: axis groups
     axes = []
     def axis(p, d):
@@ -336,6 +377,20 @@ def search(M, t, w, beam, depth, stop, big):
     return best
 
 
+def prune(M, t, w, ops):
+    """leave out every step that the result does not need"""
+    def err(o):
+        S = np.zeros(M.shape[1], bool)
+        for op, i in o: S = S | M[i] if op == 0 else S & ~M[i]
+        return (w * (S ^ t)).sum()
+    e = err(ops); k = len(ops) - 1
+    while k >= 0 and len(ops) > 1:
+        o = ops[:k] + ops[k + 1:]
+        if o[0][0] == 0 and err(o) <= e: ops = o
+        k -= 1
+    return ops
+
+
 def play(tools, ops):
     """rebuild with the kernel; every result must have a possible volume, else the step is tried again with a small tolerance"""
     S = None
@@ -368,16 +423,72 @@ def compare(S, T):
     return min(v, key=lambda x: abs(x - m)) if max(v) - min(v) > 1e-6 else max(v), a / b - 1
 
 
+def plain(solid):
+    """the Blender shape a person would add for this piece: a cube or a cylinder (centre, axes, sizes), else None"""
+    F = solid.Faces(); kinds = sorted(f.geomType() for f in F)
+    if kinds == ["PLANE"] * 6 and len(solid.Vertices()) == 8:
+        ax = []
+        for n in (arr(f.normalAt()) for f in F):
+            if all(abs(n @ a) < 1 - 1e-6 for a in ax): ax.append(n)
+        if len(ax) != 3 or any(abs(ax[i] @ ax[j]) > 1e-6 for i, j in ((0, 1), (0, 2), (1, 2))): return None
+        ax.sort(key=lambda a: -abs(a[2])); z = ax[0]; x = max(ax[1:], key=lambda a: abs(a[0])); z = z * (np.sign(z[np.argmax(abs(z))])); x = x * (np.sign(x[np.argmax(abs(x))])); y = np.cross(z, x)
+        P = np.array([arr(v.Center()) for v in solid.Vertices()]); q = P @ np.array([x, y, z]).T; lo, hi = q.min(0), q.max(0); c = (lo + hi) / 2
+        return dict(shape="cube", center=(c[0] * x + c[1] * y + c[2] * z).tolist(), axes=[x.tolist(), y.tolist(), z.tolist()], size=(hi - lo).tolist())
+    flat = [f for f in F if f.geomType() == "PLANE"]; curved = [f for f in F if f.geomType() == "CYLINDER"]
+    if curved and len(flat) == 2 and len(F) == len(curved) + 2 and not any(f.innerWires() for f in flat):
+        s = BRepAdaptor_Surface(curved[0].wrapped).Cylinder(); r = s.Radius(); a, b = (arr(f.Center()) for f in flat); h = np.linalg.norm(b - a)
+        if h > 0 and abs(solid.Volume() - math.pi * r * r * h) < 1e-6 * solid.Volume():
+            return dict(shape="cylinder", center=((a + b) / 2).tolist(), axis=((b - a) / h).tolist(), radius=r, depth=float(h))
+    if kinds in (["CONE", "PLANE"], ["CONE", "PLANE", "PLANE"]):
+        flat.sort(key=lambda f: -f.Area()); r = [math.sqrt(f.Area() / math.pi) for f in flat] + [0.]
+        a = arr(flat[0].Center()); n = arr(flat[0].normalAt()); h = 3 * solid.Volume() / (math.pi * (r[0] ** 2 + r[0] * r[1] + r[1] ** 2))
+        return dict(shape="cone", center=(a - n * h / 2).tolist(), axis=(-n).tolist(), radius=r[0], radius2=r[1], depth=float(h))
+    return None
+
+
+def solid_of(p):
+    c = np.array(p["center"])
+    if p["shape"] == "cube":
+        x, y, z = (np.array(a) for a in p["axes"]); s = np.array(p["size"]); o = c - (s[0] * x + s[1] * y + s[2] * z) / 2
+        return cq.Workplane(cq.Plane(V3(*o), V3(*x), V3(*z))).box(*s.tolist(), centered=False).val()
+    a = np.array(p["axis"]); o = c - a * p["depth"] / 2
+    if p["shape"] == "cylinder": return cq.Solid.makeCylinder(p["radius"], p["depth"], V3(*o), V3(*a))
+    return cq.Solid.makeCone(p["radius"], p["radius2"], p["depth"], V3(*o), V3(*a))
+
+
+def stick_out(steps, size):
+    """A person lets the shape that cuts stick out of the part: a cut that ends exactly in a face is hard to place, and
+    unreliable in Blender. Every side of a cutter grows as long as that takes nothing more away. Each cut also learns
+    which earlier shapes it goes through. steps: (op, plain) in order."""
+    S = None; own = []; out = []; more = .04 * size
+    for n, (op, p) in enumerate(steps):
+        t = solid_of(p)
+        if op == 0: S = t if S is None else S.fuse(t); own.append((n, t)); out.append(dict(p)); continue
+        p = dict(p); take = S.intersect(t).Volume(); same = lambda q: abs(S.intersect(solid_of(q)).Volume() - take) < 1e-6 * max(take, size ** 3 * 1e-9)
+        ends = [(k, g) for k in range(3) for g in (1, -1)] if p["shape"] == "cube" else [(2, 1), (2, -1)] if p["shape"] == "cylinder" else []
+        for k, g in ends:
+            for m in (more, more / 4, more / 16):              # far if there is room, a little otherwise
+                q = json.loads(json.dumps(p)); a = np.array(q["axes"][k] if q["shape"] == "cube" else q["axis"])
+                q["center"] = (np.array(q["center"]) + g * a * m / 2).tolist()
+                if q["shape"] == "cube": q["size"][k] += m
+                else: q["depth"] += m
+                if same(q): p = q; break
+        p["cuts"] = [i for i, k in own if k.intersect(t).Volume() > 1e-9 * k.Volume()]
+        S = S.cut(t); out.append(p)
+    return out
+
+
 def works(k):
     try: s = k.solid(); return s is not None and not s.wrapped.IsNull() and s.Volume() > 0
     except Exception: return False
 
 
-def recover(T, size, limit, info):
+def recover(T, size, limit, info, simple=False):
     tools = tools_of(T, size, limit); info["tools"] = len(tools)
+    if simple: tools = [k for k in tools if k.kind in SIMPLE]
     if not tools: return None
     P, w = probes(T, size); t = inside(T, P, size * 1e-7)
-    if left(limit) < 5: info["note"] = "time"; return None
+    if left(limit) < (1 if simple else 5): info["note"] = "time"; return None
     M = np.array([k.mask(P) for k in tools]); best = None; dead = set()
     bb = T.BoundingBox(); lo, hi = np.array([bb.xmin, bb.ymin, bb.zmin]) - size * .01, np.array([bb.xmax, bb.ymax, bb.zmax]) + size * .01
     out = ((P < lo) | (P > hi)).any(1); big = M[:, out].any(1)      # reaches outside the part: may cut, never add
@@ -385,14 +496,14 @@ def recover(T, size, limit, info):
         keep = np.arange(len(tools))
         if len(tools) > 2500:
             g = np.maximum((M * w) @ (t * 1.), (M * w) @ (~t * 1.)); keep = np.argsort(-g)[:2500]
-        err, S, ops = search(M[keep], t, w, 12, 45, lambda: left(limit) < 4, big[keep])
-        ops = [(o, int(keep[i])) for o, i in ops]
+        err, S, ops = search(M[keep], t, w, 24 if simple else 12, MOST if simple else 45, lambda: left(limit) < (1 if simple else 4), big[keep])
+        ops = prune(M, t, w, [(o, int(keep[i])) for o, i in ops])
         bad = [i for _, i in ops if not works(tools[i])]
         if bad: M[bad] = False; dead |= set(bad); continue
         try: sol = play(tools, ops); iou, dv = compare(sol, T)
         except Exception as e: info["note"] = "kernel: " + type(e).__name__; break
         if best is None or (abs(iou - 1) >= 1e-5 and iou > best[0]) or (abs(iou - 1) < 1e-5 and (err, -iou) < (best[4], -best[0])): best = (iou, dv, ops, sol, err)
-        if (abs(iou - 1) < 1e-5 and err <= 0) or left(limit) < 6: break
+        if (abs(iou - 1) < 1e-5 and err <= 0) or abs(iou - 1) < 1e-7 or left(limit) < (1 if simple else 6): break
         # points where the rebuilt part is still wrong
         new = []
         for d in (lambda: sol.cut(T), lambda: T.cut(sol)):
@@ -444,10 +555,27 @@ def main():
         if bl:
             body = guarded(lambda: unround(T, bl), 10)
         info["unrounded"] = body is not None
-        b = recover(T, size, limit * (.5 if body else 1), info)          # as it is
+        for sh, way in ((T, "simple"), (body, "simple unrounded")):         # only cubes, cylinders and cones first
+            if sh is None: continue
+            tries = []; end = time.time() - T0 + min(limit * .5, 12)
+            for k in range(5):                                  # other test points give another way: the shortest is kept
+                if left(end) < 2: break
+                b = recover(sh, size, min(end, time.time() - T0 + 5), info, True)
+                if b and (abs(b[0] - 1) < 1e-5 and b[4] <= 0 or abs(b[0] - 1) < 1e-7) and len(b[2]) <= MOST: tries.append((len(b[2]), k, b, info["ops"], info["_t"]))
+            b = None
+            if tries: _, _, b, info["ops"], info["_t"] = min(tries, key=lambda q: q[:2]); break
+        if b:
+            sol, ops, back = b[3], info["ops"], False
+            if sh is not T:
+                r = guarded(lambda: reround(sol, bl, T), 15)
+                if r is not None: sol, ops, back = r, ops + ["round"], True
+            i2, d2 = compare(sol, T)
+            if abs(i2 - 1) < 1e-5 or sh is not T and i2 > .99: res.append((i2, d2, len(b[2]) + back, sol, ops, way, info["_t"]))
+        if res: b = body = None
+        else: b = recover(T, size, (time.time() - T0) + limit * (.5 if body else 1), info)          # as it is
         if b: res.append((b[0], b[1], len(b[2]), b[3], info.get("ops"), "plain", info["_t"]))
         if body and not (b and abs(b[0] - 1) < 1e-5 and b[4] <= 0):                      # without its rounded edges, which come back at the end
-            b = recover(body, size, limit, info)
+            b = recover(body, size, (time.time() - T0) + limit * .5, info)
             if b:
                 info["body_iou"] = round(b[0], 7); sol, back = b[3], False
                 try:
@@ -460,7 +588,9 @@ def main():
             info.update(iou=round(iou, 7), dv=round(dv, 6), steps=n, ops=ops, way=way)
             pieces = []
             for o, k in tt:
-                v, f = k.solid().tessellate(size * 5e-4, .12); pieces.append(dict(op=o, kind=k.kind, v=[[round(float(c), 6) for c in q.toTuple()] for q in v], f=[list(q) for q in f]))
+                v, f = k.solid().tessellate(size * 5e-4, .12); pieces.append(dict(op=o, kind=k.kind, plain=plain(k.solid()), v=[[round(float(c), 6) for c in q.toTuple()] for q in v], f=[list(q) for q in f]))
+            if all(p["plain"] for p in pieces):
+                for p, q in zip(pieces, stick_out([(p["op"], p["plain"]) for p in pieces], size)): p["plain"] = q
             json.dump(pieces, open(out.replace(".json", ".pieces"), "w"))
             sol.exportStep(out.replace(".json", ".step"))
     except Exception as e:

@@ -786,6 +786,27 @@ def stage_chapters(steps, sections=None):
     return result
 
 
+def shape_chapters(steps):
+    """One chapter per shape of a single part, in the order they were made: a shape that is added, or a shape and the cut
+    it makes."""
+    runs = []
+    for st in steps:
+        if not runs or st["operator"] == "object.primitive_add":
+            runs.append([])
+        runs[-1].append(st)
+    result = []
+    for n, sts in enumerate(runs):
+        name = spoken_name(sts[0]["part"])
+        cut = list(dict.fromkeys(spoken_name(st["part"]) for st in sts if st["operator"] == "object.modifier_add"))
+        text = "Cut %s into the %s." % (name, " and the ".join(cut)) if cut else ("Start with the %s." if n == 0 else "Add the %s.") % name
+        title = sts[0]["part"]
+        result.append({"id": "c%d" % (n + 1), "title": title[:120], "reasoning": text, "source": "rule-generated",
+                       "step_ids": [st["id"] for st in sts],
+                       "script": [{"step_id": sts[0]["id"], "phase": "TOOL", "target": "overview", "title": title[:120],
+                                   "caption": "", "speech": text, "confirm": False}]})
+    return result
+
+
 # Subassemblies (user decision 2026-12-19, "像拼乐高一样，一个大部分一个大部分的拼"):
 # a recorded multi-part model is taught one big group at a time, like a kit. The AI
 # groups the parts once, in the Studio (api/assemble.js on history-based-studio), and
@@ -1082,8 +1103,11 @@ def write(blend_out, expect_out, give=(), sections=None):
     if mm:
         lesson["source_scale"] = {"mm_per_unit": mm}
     if steps:
-        lesson["steps"] = steps = design_order(steps, sizes(expect), sections)
-        lesson["decisions"] = stage_chapters(steps, sections)
+        if data.get("order") == "as made":      # one part, taken apart by csg_first: each shape is cut or added in turn
+            lesson["decisions"] = shape_chapters(steps)
+        else:
+            lesson["steps"] = steps = design_order(steps, sizes(expect), sections)
+            lesson["decisions"] = stage_chapters(steps, sections)
     json.dump(lesson, open(blend_out, "w"), indent=1)
     json.dump({"expect": expect, "report": report}, open(expect_out, "w"), indent=1)
     print("[recording] wrote %d steps; %s" % (len(steps), json.dumps(report)))

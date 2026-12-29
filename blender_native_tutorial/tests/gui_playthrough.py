@@ -155,7 +155,7 @@ def learner_mesh_from_frame(obj, frame, project):
     obj.data = mesh;bpy.ops.object.mode_set(mode='EDIT')
 
 
-OBJ_DOABLE = ('mode', 'pick_part', 'add', 'part_place', 'turn_part', 'pick', 'linked', 'move_copy',
+OBJ_DOABLE = ('draw', 'mode', 'pick_part', 'add', 'part_place', 'turn_part', 'pick', 'linked', 'move_copy',
               'obj_translate', 'obj_rotate', 'obj_resize', 'apply', 'mod_add', 'mod_set', 'mod_apply', 'copy_move', 'join',
               'curve_add', 'curve_pick', 'curve_move', 'curve_bevel', 'convert')
 WHOLE_PART = ('OBJECT', 'EDIT_CURVE')       # taught by their own actions (curves: 2026-12-19)
@@ -315,6 +315,12 @@ def do_obj(nt, step, need):
         bpy.ops.object.transform_apply(location=a['location'], rotation=a['rotation'], scale=a['scale'])
     elif need == 'add':
         (bpy.ops.mesh.primitive_plane_add if a['kind'] == 'plane' else bpy.ops.mesh.primitive_cube_add)()
+    elif need == 'draw':                # drawn with the Add Cube / Add Cylinder tool: true size, where the box is
+        p = a['params']
+        if a['kind'] == 'cube':bpy.ops.mesh.primitive_cube_add(size=2, location=a['location'], rotation=a['rotation'])
+        else:bpy.ops.mesh.primitive_cylinder_add(vertices=p['vertices'], radius=p['radius'], depth=p['depth'], location=a['location'], rotation=a['rotation'])
+        if a['kind'] == 'cube':
+            obj = bpy.context.active_object;obj.data.transform(Matrix.Diagonal((p['x']/2, p['y']/2, p['z']/2, 1)));obj.data.update()
     elif need == 'part_place':          # the Adjust panel's Size and Location
         obj = bpy.context.active_object
         obj.data.transform(Matrix.Scale(float(a['size'])/2, 4));obj.data.update();obj.location = a['location']
@@ -431,6 +437,8 @@ def build_object_step(nt, step):
     if built(nt, step, mine):return
     if step['operator'] in ('object.part_add', 'object.primitive_add'):
         for need in ('add', 'part_place'):do_obj(nt, step, need)
+    elif step['operator'] == 'object.primitive_draw':
+        do_obj(nt, step, 'draw')
     elif step['operator'] == 'object.transform':
         for k in range(len(step['args'].get('moves') or [0])):       # each move in turn, as the learner types them
             do_obj(nt, step, 'obj_'+step['args']['transform']+(':%d' % (k + 1) if k else ''))
@@ -758,7 +766,7 @@ def step():
             if not state.get('started'):return finish(False, 'no start turn')
             if state.get('ahead') is None and ENTRY == 'demo-phone-stand':return finish(False, 'the learner-ahead case never ran')
             acts = state.get('actions', {});got = acts.get('done', set())|({acts['did_need']} if acts.get('did_need') else set())
-            want = {'mode', 'tool', 'selectmode'} if ENTRY == 'demo-phone-stand' else {'mode'}
+            want = {'mode', 'tool', 'selectmode'} if ENTRY == 'demo-phone-stand' else {'mode'} if any(x.get('mode') == 'EDIT_MESH' for x in S['lesson']['steps']) else set()
             want |= set(filter(None, os.environ.get('EXCAM_TEST_SUBS', '').split(',')))     # operation actions that must have been held
             if not want <= got:return finish(False, 'action holds ticked only %s'%sorted(got))
             if not state.get('you'):return finish(False, 'no "Your turn" after the teacher showed an action')
