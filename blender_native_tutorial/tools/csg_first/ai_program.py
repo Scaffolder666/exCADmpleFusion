@@ -135,6 +135,7 @@ def write_program(solid, folder):
     run = os.path.join(folder, "ai", "part", "run"); made = sorted(glob.glob(os.path.join(run, ".m2c_history", "reconstruction", "*.py")))
     if not made:
         raise Refused("The AI's limit for today is reached. Try again tomorrow." if chat.why == "money" and spent_today() >= DAY else
+                      "The AI's credit has run out. Add funds in Google AI Studio, then try again." if chat.why == "HTTP 402" else
                       "The AI could not be reached. Try again later." if chat.why and chat.why != "money" else "This shape cannot be turned into steps yet.")
     return made, chat.spent
 
