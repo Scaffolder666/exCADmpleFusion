@@ -474,11 +474,21 @@ def _request_work_focus(pos):
     centre,radius,distance=target;centre=tuple(c+o for c,o in zip(centre,TEACHER.offset))
     at=TEACHER.looking_at(found[1]);there=camera.fits(centre,radius,*at,distance,camera.smallest(lesson['steps'][i]))
     view=found[1].spaces.active.region_3d
+    front=_front_of_outline(i,view.view_rotation@Vector((0,0,1)))
+    if front:
+        TEACHER.view_goal=(Vector(centre),distance,teacher.looking_from(front) or view.view_rotation.copy())
+        TEACHER.focus_key=('work',i);TEACHER.go_to(TEACHER.view_goal,found[1]);return
     side=None if view.view_perspective=='ORTHO' else _free_side(i,tuple(view.view_rotation@Vector((0,0,1))),at[1] if there else distance)
     if side:
         TEACHER.view_goal=(Vector(centre),at[1] if there else distance,teacher.looking_from(side) or view.view_rotation.copy())
         TEACHER.focus_key=('work',i);TEACHER.go_to(TEACHER.view_goal,found[1])
     elif not there:TEACHER.request_focus(('work',i),centre,distance,None,found[1])
+
+
+def _front_of_outline(i,eye):
+    """An outline is drawn seen straight from the front, so that the mouse is where the corner goes. From the nearer side."""
+    drawn=camera.outline_view(S['lesson']['steps'],i)
+    return tuple(Vector(drawn[0])*(-1 if Vector(drawn[0]).dot(eye)<0 else 1)) if drawn else None
 
 
 def _free_side(i,eye,distance):
@@ -572,13 +582,19 @@ def _request_tool_view(turn):
         along=_part_axis(turn,step) or along
     hidden=_part_hidden(turn,step)
     drawn=op=='object.primitive_draw' and 'draw' in asked and tuple(Euler(step['args']['rotation'],'XYZ').to_matrix()@Vector((0,0,1)))
+    front=_front_of_outline(i,TEACHER.target(S['window_id'],S['area_id'])[1].spaces.active.region_3d.view_rotation@Vector((0,0,1))) if TEACHER.target(S['window_id'],S['area_id']) else None
     edges='select' in asked and len(step['frames'][0].get('selected_edges') or ())>1 and not step['frames'][0].get('selected_faces')
-    if along is None and ring is None and not (op=='mesh.inset' and 'use' in asked) and not hidden and not drawn and not edges:return
+    if along is None and ring is None and not (op=='mesh.inset' and 'use' in asked) and not hidden and not drawn and not edges and not front:return
     found=TEACHER.target(S['window_id'],S['area_id'])
     if not found or TEACHER.focus_to is not None or not camera.may_refocus(time.monotonic(),TEACHER.learner_input_at):return
     target=camera.work_target(S['lesson']['steps'],i,_model_sphere(S['lesson'])[1])
     if not target:return
     S['tool_view']=(i,asked);view=found[1].spaces.active.region_3d;rotation=view.view_rotation.copy()
+    if front:
+        rotation=teacher.looking_from(front) or rotation;centre=Vector(target[0])+TEACHER.offset
+        at=TEACHER.looking_at(found[1])
+        if (rotation@Vector((0,0,1))).dot(view.view_rotation@Vector((0,0,1)))<.9998 or not camera.fits(centre,target[1],*at,target[2]):TEACHER.go_to((centre,target[2],rotation),found[1])
+        return
     win,_,_=_learner_window();part=win.view_layer.objects.active if win and op=='object.transform' else None
     at=part.matrix_world.translation if part else _learner_selection_world() or view.view_location      # seen from where the camera is: beside the middle, that is another angle
     flat=view.view_perspective=='ORTHO';seen=rotation@Vector((0,0,1)) if flat else view.view_location+rotation@Vector((0,0,view.view_distance))-at
@@ -1249,6 +1265,9 @@ def _tool_drag(ctx,project,step,lt):
     if op=='mesh.inset':
         d=Vector((-1.,.35)).normalized()*_handle_px();a=at+d      # to the left: the caption stands on the right
         return a-d.normalized()*min((beside-at).length*float(step['args'].get('thickness',0)),d.length*.8)*lt,a
+    if camera.draws_side(step):       # the point itself, to the next corner
+        there=project(Vector(engine.selected_centroid(last)))
+        return (at+(there-at)*lt,at) if there is not None else None
     n=camera.selection_normal(first) or camera.edges_normal(first)
     if n is None:return None
     a=project(c+Vector(n)*_handle_px()*(BEVEL_DOT if op=='mesh.bevel' else 1.)/(beside-at).length)

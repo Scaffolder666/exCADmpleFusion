@@ -399,7 +399,7 @@ def _recorded_by_object(data, mesh_objects):
             if any(m.type == kind for m in obj.modifiers):
                 continue
         after = step.get("after") or {}
-        if not (after.get("t") or after.get("e")):
+        if not (after.get("t") or after.get("e") or after.get("v") and step.get("mode") == "EDIT"):       # one point: an outline starts there
             continue
         out.setdefault(obj.name, []).append(step)
     return out
@@ -842,6 +842,8 @@ def _teach(step, mm):
         return ("Spin", _spin_text(props, mm, select), "Spin")
     if op in ("mesh.extrude_region_move", "mesh.extrude_context_move", "view3d.edit_mesh_extrude_move_normal"):
         move = _macro(step, "transform.translate")
+        if _draws(step):
+            return ("Draw the next side", f"Press E, {_move_text(move, mm)}: the point leaves a line behind.", "Extrude (E)")
         return ("Extrude", f"{select} Press E, {_move_text(move, mm)}.", "Extrude (E)")
     if op == "mesh.extrude_region_shrink_fatten":
         d = _macro(step, "transform.shrink_fatten").get("value", 0)
@@ -872,6 +874,8 @@ def _teach(step, mm):
         if step.get("mode") == "EDIT" and points is not None:
             what = "the point" if len(points) == 1 else "the points"
         if op == "transform.translate":
+            if step.get("mode") == "EDIT" and (step.get("before") or {}).get("verts") == 1:
+                return ("Move the point to the first corner", f"Press G, {_move_text(props, mm)}.", "Move (G)")
             return ("Move", f"{select} Press G, {_move_text(props, mm)}.", "Move (G)")
         if op == "transform.shrink_fatten":
             return ("Shrink/Fatten", f"{select} Press Alt+S, type {_length(props.get('value', 0), mm)}, Enter.", "Shrink/Fatten")
@@ -945,6 +949,12 @@ def _teach(step, mm):
             label)
 
 
+def _draws(step):
+    """One side of an outline: a single point is extruded."""
+    before = step.get("before") or {}
+    return "extrude" in step.get("op", "") and before.get("verts") == 1 and not before.get("edges")
+
+
 PLACING = ("transform.translate", "transform.rotate", "transform.resize", "object.transform_apply")
 
 
@@ -974,6 +984,10 @@ def _feature_title(name, steps):
         angle = round(math.degrees((spin.get("props") or {}).get("angle", 2 * math.pi)))
         shape = "a ring" if angle >= 359 else "half a shell" if angle == 180 else f"a {angle}° sweep"
         return f"Draw a profile and spin it into {shape}" if len(steps) > 1 else f"Spin the profile into {shape}"
+    if any(_draws(s) for s in steps):
+        return f"Draw the {name}'s outline"
+    if ops == ["mesh.edge_face_add", "mesh.extrude_region_move"]:
+        return "Fill the outline and pull it up"
     first = steps[0].get("before") or {}
     facing = _facing(first.get("normal"))
     face = f"the {facing} face" if facing else "the selected faces"

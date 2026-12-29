@@ -17,11 +17,11 @@ def take_apart(solid, stem, seconds):
     try:
         subprocess.run([sys.executable, os.path.join(HERE, "csgfirst.py"), stem + ".step", stem + ".json", str(seconds)],
                        capture_output=True, timeout=seconds * 3, env=env)
-        info = json.load(open(stem + ".json")); pieces = json.load(open(stem + ".pieces"))
+        info = json.load(open(stem + ".json")); pieces = json.load(open(stem + ".shapes")) if os.path.exists(stem + ".shapes") else None
     except (subprocess.TimeoutExpired, OSError, ValueError):
         return {}, None
     good = info.get("iou", 0) > .99999 or info.get("way") == "simple unrounded"
-    return info, pieces if good and all(p["plain"] for p in pieces) else None
+    return info, pieces if good else None
 
 
 def main():
@@ -36,18 +36,18 @@ def main():
             done = list(pool.map(lambda k: take_apart(solids[k], os.path.join(tmp, "s%d" % k), seconds), range(len(solids))))
         missing = [k + 1 for k, (_, p) in enumerate(done) if p is None]
         if missing and len(solids) == 1:
-            raise SystemExit("This shape cannot be made from cubes, cylinders and cones yet.")
+            raise SystemExit("This shape cannot be turned into steps yet.")
         if missing:
-            raise SystemExit("%d of the %d bodies cannot be made from cubes, cylinders and cones yet." % (len(missing), len(solids)))
+            raise SystemExit("%d of the %d bodies cannot be turned into steps yet." % (len(missing), len(solids)))
         pieces = []
         for k, (_, ps) in enumerate(done):
             first = len(pieces)
             for p in ps:
                 p["plain"]["cuts"] = [i + first for i in p["plain"].get("cuts") or ()]
                 pieces.append(dict(op=p["op"], plain=p["plain"], body=k + 1 if len(done) > 1 else 0))
-        json.dump(pieces, open(os.path.join(tmp, "all.pieces"), "w"))
+        json.dump(pieces, open(os.path.join(tmp, "all.shapes"), "w"))
         r = subprocess.run([blender, "-b", "-t", "1", "--factory-startup", "--python", os.path.join(HERE, "to_blend.py"), "--",
-                            os.path.join(tmp, "all.pieces"), os.path.abspath(out)], capture_output=True, text=True, timeout=300)
+                            os.path.join(tmp, "all.shapes"), os.path.abspath(out)], capture_output=True, text=True, timeout=300)
     if not os.path.exists(out): raise SystemExit("Blender could not make the shapes. " + (r.stdout + r.stderr)[-300:])
     print("STEP", json.dumps({"bodies": len(solids), "shapes": len(pieces),
                               "rounding_left_out": any(i.get("way") == "simple unrounded" for i, _ in done)}))

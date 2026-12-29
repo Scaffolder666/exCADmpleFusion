@@ -1,14 +1,16 @@
 """The steps of csgfirst.py, done in Blender with its own tools and written down as the exCAMple Recorder writes them.
 The .blend goes the way of every recorded model: Studio upload, or f3d_replay/recording_to_lesson.py.
-  blender -b --factory-startup --python to_blend.py -- part.pieces part.blend
-Every shape is Add, Scale, Rotate, Move; a shape that cuts is a Boolean modifier on what it goes through."""
+  blender -b --factory-startup --python to_blend.py -- part.shapes part.blend
+A cube, cylinder or cone is Add, Scale, Rotate, Move. Any other outline is drawn corner by corner from one point (E), filled (F)
+and pulled up (E). A shape that cuts is a Boolean modifier on what it goes through."""
 import hashlib, json, math, sys
-import bpy
+import bmesh, bpy
 from mathutils import Matrix, Vector
 
 STEPS = []
 EYE = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
 MODIFIER_SKIP = {"rna_type", "name"}
+ROUND = 48          # sides of a full circle in a drawn outline
 
 
 def shape(obj):
@@ -44,6 +46,96 @@ def do(obj, op, label, matrix, props):
     note(op, label, obj, {**props, "orient_matrix": EYE}, b)
 
 
+def edit(obj, op, label, props, pick=None, macros=(), **run):
+    """one Edit Mode action on `pick` ("all", or the middles of the edges to pick; None: what the last action left picked)"""
+    if isinstance(pick, list): bpy.ops.mesh.select_mode(type="EDGE")
+    bm = bmesh.from_edit_mesh(obj.data)
+    if pick == "all":
+        for v in bm.verts: v.select = True
+        bm.select_flush(True)
+    elif pick:
+        for seq in (bm.faces, bm.edges, bm.verts):
+            for e in seq: e.select_set(False)
+        for e in bm.edges:
+            if any(((e.verts[0].co + e.verts[1].co) / 2 - q).length < 1e-3 for q in pick): e.select_set(True)
+        if sum(e.select for e in bm.edges) != len(pick): raise SystemExit("An edge to round was not found.")
+    bmesh.update_edit_mesh(obj.data)
+    on = [[e.index for e in seq if e.select] for seq in (bm.verts, bm.edges, bm.faces)]
+    P = [v.co for v in bm.verts if v.select]; f = [f for f in bm.faces if f.select]
+    before = {"verts": len(on[0]), "edges": len(on[1]), "faces": len(on[2]), "normal": [round(c, 5) for c in f[0].normal] if len(f) == 1 else None,
+              "all": len(P) == len(bm.verts), "all_faces": len(f) == len(bm.faces), "center": [round(sum(p[i] for p in P) / len(P), 5) for i in range(3)]}
+    module, name = op.split("."); getattr(getattr(bpy.ops, module), name)(**(run or props)); obj.update_from_editmode()
+    STEPS.append({"op": op, "label": label, "props": props, "macros": list(macros), "object": obj.name, "mode": "EDIT", "before": before, "select_mode": ["EDGE" if isinstance(pick, list) else "VERT"],
+                  "before_indices": dict(zip(("verts", "edges", "faces"), on)), "before_hash": None, "reselected": bool(pick), "after": shape(obj)})
+
+
+def pull(obj, by):
+    by = [round(c, 4) + 0.0 for c in by]
+    edit(obj, "mesh.extrude_region_move", "Extrude Region and Move", {}, None, [{"op": "mesh.extrude_region", "props": {}}, {"op": "transform.translate", "props": {"value": by}}], TRANSFORM_OT_translate={"value": by})
+
+
+def corners(p):
+    """([ways round], [(corner, how far from it the round begins)]). A way is [(corner, next corner, None or the arc between them)]. A round corner between two
+    straight sides is drawn sharp and rounded afterwards, as people do. Best way first: from a sharp corner, last side straight."""
+    a = Vector(p["start"]); way = []
+    for s in p["path"]:
+        b = Vector(s["to"]); way.append((a, b, (Vector(s["center"]), Vector(s["axis"]), s["angle"]) if "angle" in s else None)); a = b
+    up = Vector(p["vec"]).normalized(); n = Vector((0, 0, 0))
+    for a, b, c in way:
+        m = [a] + ([c[0] + Matrix.Rotation(c[2] * k / 8, 3, c[1]) @ (a - c[0]) for k in range(1, 8)] if c else []) + [b]
+        for u, v in zip(m, m[1:]): n += (u - way[0][0]).cross(v - way[0][0])
+    if n.dot(up) > 0: way = [(b, a, c and (c[0], -c[1], c[2])) for a, b, c in reversed(way)]
+    soft = []; k = 0
+    while k < len(way):
+        (a, b, c), (p0, p1, x), (q0, q1, y) = way[k], way[k - 1], way[(k + 1) % len(way)]
+        if c and not x and not y and c[2] < 3.2 and len(way) > 2:
+            d, e = (p1 - p0).normalized(), (q1 - q0).normalized(); r = (a - c[0]).length; half = c[2] > 3.1
+            if (c[1].cross(a - c[0]).normalized() - d).length < 1e-3 and (c[1].cross(b - c[0]).normalized() - e).length < 1e-3 and (half or c[2] < 2.8):
+                sharp = [a + d * r, b - e * r] if half else [a + d * r * math.tan(c[2] / 2)]; deep = (sharp[0] - a).length * (.999 if half else 1)
+                soft += [(q, deep) for q in sharp]; n = len(way)
+                way[k - 1] = (p0, sharp[0], None); way[(k + 1) % n] = (sharp[-1], q1, None); way[k:k + 1] = [(*sharp, None)] if half else []
+                continue
+        k += 1
+    back = [(b, a, c and (c[0], -c[1], c[2])) for a, b, c in reversed(way)]
+    ways = [w[k:] + w[:k] for w in (way, back) for k in range(len(w))]
+    return sorted(ways, key=lambda w: 2 * bool(w[-1][2]) + bool(w[0][2])), soft
+
+
+def draw(p, name):
+    """one point, a side at a time (E; an arc is Spin), Fill (F), pull it up (E), round the edges (Bevel)"""
+    done = len(STEPS); far = json.loads(json.dumps(p)); shift(far, -Vector(p["vec"])); far["vec"] = [-v for v in p["vec"]]
+    for q in (p, far):          # the filled face has to look where it is pulled, and which side it looks to is up to Blender:
+        ways, soft = corners(q); home = ways[0][0][0]                                    # if need be, draw it at the other end
+        for way in sorted(ways, key=lambda w: (w[0][0] - home).length > 1e-6):          # stay at the first corner if possible
+            obj = trace(q, name, way, soft)
+            if obj: return obj
+            del STEPS[done:]
+    raise SystemExit("A drawn outline did not become a solid.")
+
+
+def trace(p, name, way, soft):
+    obj = add("plane", name, {}); at = way[0][0]
+    bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_mode(type="VERT")
+    edit(obj, "mesh.merge", "Merge at Center", {"type": "CENTER"}, "all")
+    if at.length > 1e-4: v = [round(c, 4) + 0.0 for c in at]; edit(obj, "transform.translate", "Move", {"value": v})
+    for a, b, c in way if way[-1][2] else way[:-1]:         # F draws the last side by itself
+        if not c: pull(obj, b - a); continue
+        turn = {"angle": round(-c[2], 6), "axis": [round(v, 6) + 0.0 for v in c[1]], "center": [round(v, 4) + 0.0 for v in c[0]], "steps": max(4, math.ceil(c[2] / (2 * math.pi) * ROUND)), "dupli": False}
+        edit(obj, "mesh.spin", "Spin", turn)
+    if way[-1][2]: edit(obj, "mesh.remove_doubles", "Merge by Distance", {"threshold": round(1e-3 * max((b - a).length for a, b, _ in way), 6)}, "all")
+    edit(obj, "mesh.edge_face_add", "New Edge/Face from Vertices", {}, "all")
+    pull(obj, p["vec"])
+    for r in sorted({round(s[1], 4) for s in soft}, reverse=True):
+        edit(obj, "mesh.bevel", "Bevel", {"offset": r, "segments": 8}, [s[0] + Vector(p["vec"]) / 2 for s in soft if round(s[1], 4) == r])
+    bm = bmesh.from_edit_mesh(obj.data); size = bm.calc_volume(signed=True); bpy.ops.object.mode_set(mode="OBJECT")
+    if size > 0 and not is_open(obj): return obj
+    bpy.data.objects.remove(obj)
+
+
+def is_open(obj):
+    bm = bmesh.new(); bm.from_mesh(obj.data); return not all(e.is_manifold for e in bm.edges)
+
+
 def turns(p):
     """[(axis, angle)] about the world's axes, for a shape that was added upright"""
     if p["shape"] == "cube":
@@ -58,6 +150,7 @@ def turns(p):
 
 
 def make(p, name):
+    if p["shape"] == "outline": return draw(p, name)
     params = {"cube": {}, "cylinder": {}, "cone": {}}[p["shape"]]
     if p["shape"] == "cone" and p["radius2"] > 0: params = {"radius1": 1.0, "radius2": round(p["radius2"] / p["radius"], 4)}
     obj = add(p["shape"], name, params)
@@ -83,6 +176,10 @@ def cut(obj, tool):
 
 def word(p, op, first):
     """a plain name for a shape: what it looks like, never what it might be for"""
+    if p["shape"] == "outline":
+        if op: return "Opening"
+        P = [Vector(s["to"]) for s in p["path"]]; wide = max((a - b).length for a in P for b in P)
+        return "Body" if first else "Plate" if Vector(p["vec"]).length < .25 * wide else "Block"
     s = sorted(p["size"]) if p["shape"] == "cube" else sorted([2 * p["radius"], p["depth"]])
     if op: return {"cube": "Opening", "cylinder": "Hole", "cone": "Cone hole"}[p["shape"]]
     if p["shape"] == "cube": return "Body" if first else "Plate" if s[0] < .25 * s[1] else "Bar" if s[2] > 3 * s[1] else "Block"
@@ -91,21 +188,29 @@ def word(p, op, first):
 
 
 def floor(p):
+    if p["shape"] == "outline":         # the first corner is drawn in the middle
+        a = corners(p)[0][0][0][0]; return Vector((a.x, a.y, min(Vector(s["to"]).z for s in p["path"]) + min(0, p["vec"][2])))
     c = Vector(p["center"])
     if p["shape"] == "cube": low = sum(abs(a[2]) * s / 2 for a, s in zip(p["axes"], p["size"]))
     else: z = min(1, abs(p["axis"][2])); low = z * p["depth"] / 2 + math.sqrt(1 - z * z) * p["radius"]
     return Vector((c.x, c.y, c.z - low))
 
 
+def shift(p, d):
+    move = lambda v: list(Vector(v) - d)
+    for q in [p, *p.get("path", ())]:
+        for k in ("center", "start", "to"):
+            if k in q: q[k] = move(q[k])
+
+
 def main():
     src, out = sys.argv[sys.argv.index("--") + 1:][:2]
     pieces = json.load(open(src))
-    if not all(p["plain"] for p in pieces): raise SystemExit("This part needs drawn outlines; to_blend.py only makes cubes, cylinders and cones.")
     for o in list(bpy.data.objects): bpy.data.objects.remove(o)
     spot = floor(pieces[0]["plain"])            # the first shape stands on the floor in the middle: it is made where it stays
     body = [p.get("body", 0) for p in pieces]
     words = [word(p["plain"], p["op"], k == 0 or body[k] != body[k - 1]) for k, p in enumerate(pieces)]; seen = {}; made = []
-    for p in pieces: p["plain"]["center"] = list(Vector(p["plain"]["center"]) - spot)
+    for p in pieces: shift(p["plain"], spot)
     for p, w in zip(pieces, words):
         seen[w] = seen.get(w, 0) + 1
         obj = make(p["plain"], w if words.count(w) == 1 else "%s %d" % (w, seen[w])); made.append(obj)

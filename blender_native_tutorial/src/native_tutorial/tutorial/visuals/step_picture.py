@@ -6,7 +6,7 @@ import math
 
 import numpy as np
 
-from ..runtime import turning
+from ..runtime import camera, turning
 
 EYE = (.55, -.85, .62)          # the same 3/4 view as the library and navigation pictures
 GREY = (.70, .73, .78)
@@ -84,6 +84,13 @@ def _scene(steps, first, last, allowed):
     `before`/`after` are (vertices, faces, triangles); `new` flags the triangles of
     `after` this step made. `moved` is true when the whole part changed size or place."""
     name = steps[last].get('object')
+    drawn = camera.is_line(steps[last]['frames'][-1]) and next((s for s in steps[last:] if s.get('object') == name and s['frames'][-1]['faces']), None)
+    if drawn:                       # an outline being drawn: the whole of it, pale, and on it the sides so far
+        frame, whole = steps[last]['frames'][-1], _mesh(drawn['frames'][-1])
+        points, sides = np.asarray(frame['vertices'], dtype=float), frame.get('wire_edges') or []
+        old = len(steps[last]['frames'][0].get('wire_edges') or []) if first == last else 0
+        return {'context': [], 'before': None, 'after': whole, 'new': np.zeros(len(whole[2]), dtype=bool), 'moved': False, 'arrows': [], 'outline':
+                [(points[np.asarray(e, dtype=np.int64)].reshape(-1, 3), c) for e, c in ((sides[:old], EDGE), (sides[old:], PURPLE_EDGE)) if len(e)]}
     after = _mesh(steps[last]['frames'][-1])
     earlier = [s for s in steps[:first] if s.get('object') == name and s.get('frames')]
     before = _mesh(earlier[-1]['frames'][-1]) if earlier else None
@@ -265,6 +272,14 @@ def render(steps, first, last, width, height, allowed=None):
                 gpu.state.depth_test_set('NONE')
                 faces(data['after'], PURPLE, .26)
                 edges(data['after'], PURPLE_EDGE)
+            elif 'outline' in data:
+                faces(data['after'], CONTEXT)
+                gpu.state.depth_test_set('NONE')
+                gpu.state.line_width_set(5.)
+                line.bind()
+                for points, colour in data['outline']:
+                    line.uniform_float('color', colour)
+                    batch_for_shader(line, 'LINES', {'pos': points.astype(np.float32)}).draw(line)
             else:
                 faces(data['after'], GREY, only=~data['new'])
                 faces(data['after'], PURPLE, only=data['new'])

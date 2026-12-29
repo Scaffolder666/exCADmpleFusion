@@ -488,7 +488,7 @@ class OperationActionTests(unittest.TestCase):
         small={'type':'axis_factor','axis':0,'value':1.15}     # not scaling at all must not count
         self.assertFalse(OPS['check'](small,ref,now(1.),10));self.assertTrue(OPS['check'](small,ref,now(1.2),10));self.assertTrue(OPS['check'](small,ref,now(1.27),10))   # overshoot by a slip
     def test_drags_stay_one_action(self):
-        f=[{'vertices':[(0,0,0)],'faces':[]}]
+        f=[{'vertices':[(0,0,0),(1,0,0),(1,1,0)],'faces':[[0,1,2]]}]
         for op in ('mesh.extrude_region_move','mesh.bevel','mesh.inset','mesh.loopcut_slide'):
             # One action: using the tool, explained while the hand drags (user 2026-12-10).
             subs=OPS['sub_actions']({'operator':op,'args':{},'frames':f})

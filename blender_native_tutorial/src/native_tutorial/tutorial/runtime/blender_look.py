@@ -88,6 +88,7 @@ def header_text(step,t):
     op=step.get('operator');a=step.get('args',{});t=max(0.,min(1.,t))
     if op=='mesh.extrude_region_move':
         d=float(a['distance'])*t
+        if step.get('frames') and not step['frames'][0].get('faces'):return f'D: {_len(d)}'      # one side of an outline
         if 'direction' in a:return f'D: {_len(d)} ({_len(d)}) along normal Z'      # E on a face (recorded lessons)
         return f'D: {_len(d)} ({_len(d)}) along global Z'
     if op=='mesh.intersect_boolean':

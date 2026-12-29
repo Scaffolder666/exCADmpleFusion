@@ -133,7 +133,7 @@ def guarded(fn, secs):
 
 class Tool:
     """kind, a mask function and a kernel solid that is only made when needed"""
-    def __init__(s, kind, desc, mask, make): s.kind, s.desc, s.mask, s.make, s._s = kind, desc, mask, make, None
+    def __init__(s, kind, desc, mask, make, drawn=None): s.kind, s.desc, s.mask, s.make, s.drawn, s._s = kind, desc, mask, make, drawn, None
     def solid(s):
         if s._s is None: s._s = s.make()
         return s._s
@@ -188,7 +188,7 @@ def tools_of(T, size, limit):
                     r[np.where(r)[0]] = i; return r
 
                 def make(w=w, holes=holes, z=z, d=h1 - h0): return cq.Solid.extrudeLinear(w, holes, V3(*(z * d)))
-                tools.append(Tool("extrude", nm, mask, make))
+                tools.append(Tool("extrude", nm, mask, make, (w, holes, z * (h1 - h0))))
     # boxes, what a person starts from (Add Cube): round every flat face, pushed to every other level ...
     def box(x, y, z, lo, hi):
         if (hi - lo).min() < size * 1e-4: return
@@ -446,7 +446,44 @@ def plain(solid):
     return None
 
 
+def outline(w, vec):
+    """an outline that is drawn corner by corner and then pulled up: its first corner, the way round (a line to the next
+    corner, or an arc round a centre), and how far it is pulled. None when a side is neither straight nor round"""
+    from OCP.BRepTools import BRepTools_WireExplorer
+    ex = BRepTools_WireExplorer(w.wrapped); way = []
+    while ex.More():
+        e = cq.Edge(ex.Current()); back = ex.Orientation() == TopAbs_REVERSED; ex.Next()
+        a, m, b = (arr(q) for q in e.positions([1, .5, 0] if back else [0, .5, 1]))
+        if e.geomType() == "LINE": way.append((a, b, None)); continue
+        if e.geomType() != "CIRCLE" or np.linalg.norm(a - b) < 1e-9: return None
+        c = arr(e.arcCenter()); n = np.cross(a - c, m - c); n /= np.linalg.norm(n); u = a - c
+        ang = math.atan2(np.cross(u, b - c) @ n, u @ (b - c)) % (2 * math.pi)
+        way.append((a, b, dict(center=c.tolist(), axis=n.tolist(), angle=ang)))
+    if len(way) < 2: return None
+    k = next((i for i, q in enumerate(way) if q[2] is None and way[i - 1][2] is None), 0); way = way[k:] + way[:k]      # start at a sharp corner
+    return dict(shape="outline", start=way[0][0].tolist(), path=[dict(to=b.tolist(), **(c or {})) for _, b, c in way], vec=[float(v) for v in vec])
+
+
+def drawn(k, op):
+    """the shapes a learner makes for one piece: [(op, shape, only)], only = a hole in this piece alone; None when it cannot be made"""
+    p = plain(k.solid())
+    if p: return [(op, p, False)]
+    if not k.drawn: return None
+    w, holes, vec = k.drawn; one = lambda q: plain(cq.Solid.extrudeLinear(q, [], V3(*vec))) or outline(q, vec)
+    out = [(op, one(w), False)] + [(1, one(h), True) for h in holes]
+    return None if holes and op or any(p is None for _, p, _ in out) else out
+
+
 def solid_of(p):
+    if p["shape"] == "outline":
+        a = p["start"]; es = []
+        for q in p["path"]:
+            if "angle" in q:
+                c, n, u = np.array(q["center"]), np.array(q["axis"]), np.array(a) - np.array(q["center"]); t = q["angle"] / 2
+                es.append(cq.Edge.makeThreePointArc(V3(*a), V3(*(c + u * math.cos(t) + np.cross(n, u) * math.sin(t))), V3(*q["to"])))
+            else: es.append(cq.Edge.makeLine(V3(*a), V3(*q["to"])))
+            a = q["to"]
+        return cq.Solid.extrudeLinear(cq.Wire.assembleEdges(es), [], V3(*p["vec"]))
     c = np.array(p["center"])
     if p["shape"] == "cube":
         x, y, z = (np.array(a) for a in p["axes"]); s = np.array(p["size"]); o = c - (s[0] * x + s[1] * y + s[2] * z) / 2
@@ -456,22 +493,50 @@ def solid_of(p):
     return cq.Solid.makeCone(p["radius"], p["radius2"], p["depth"], V3(*o), V3(*a))
 
 
+def shifted(p, d):
+    q = json.loads(json.dumps(p)); at = lambda v: (np.array(v) + d).tolist()
+    if "center" in q: q["center"] = at(q["center"])
+    if "start" in q:
+        q["start"] = at(q["start"])
+        for s in q["path"]:
+            s["to"] = at(s["to"])
+            if "center" in s: s["center"] = at(s["center"])
+    return q
+
+
+def grown(p, k, g, m):
+    """the shape, longer by m at one end (g = 1 or -1) along its axis k"""
+    if p["shape"] == "outline":
+        v = np.array(p["vec"]); u = v / np.linalg.norm(v); q = shifted(p, -u * m if g < 0 else 0 * u); q["vec"] = (v + u * m).tolist(); return q
+    a = np.array(p["axes"][k] if p["shape"] == "cube" else p["axis"]); q = shifted(p, g * a * m / 2)
+    if q["shape"] == "cube": q["size"][k] += m
+    else: q["depth"] += m
+    return q
+
+
 def stick_out(steps, size):
     """A person lets the shape that cuts stick out of the part: a cut that ends exactly in a face is hard to place, and
     unreliable in Blender. Every side of a cutter grows as long as that takes nothing more away. Each cut also learns
-    which earlier shapes it goes through. steps: (op, plain) in order."""
+    which earlier shapes it goes through. steps: (op, shape, only) in order; only: a hole in the shape before it."""
     S = None; own = []; out = []; more = .04 * size
-    for n, (op, p) in enumerate(steps):
+    for n, (op, p, only) in enumerate(steps):
         t = solid_of(p)
-        if op == 0: S = t if S is None else S.fuse(t); own.append((n, t)); out.append(dict(p)); continue
+        if op == 0:
+            for (o2, q, own_hole) in steps[n + 1:]:
+                if not own_hole: break
+                t = t.cut(solid_of(q))
+            S = t if S is None else S.fuse(t); own.append((n, t)); out.append(dict(p)); continue
+        if only:            # it cuts nothing but the shape before it, so it can stick out freely
+            p = dict(grown(grown(p, 2, 1, more), 2, -1, more) if p["shape"] != "cube" else p, cuts=[own[-1][0]])
+            if p["shape"] == "cube":
+                v = np.array(steps[own[-1][0]][1].get("vec") or steps[own[-1][0]][1]["axes"][2]); k = max(range(3), key=lambda i: abs(np.array(p["axes"][i]) @ v))
+                p = dict(grown(grown(p, k, 1, more), k, -1, more), cuts=p["cuts"])
+            out.append(p); continue
         p = dict(p); take = S.intersect(t).Volume(); same = lambda q: abs(S.intersect(solid_of(q)).Volume() - take) < 1e-6 * max(take, size ** 3 * 1e-9)
-        ends = [(k, g) for k in range(3) for g in (1, -1)] if p["shape"] == "cube" else [(2, 1), (2, -1)] if p["shape"] == "cylinder" else []
+        ends = [(k, g) for k in range(3) for g in (1, -1)] if p["shape"] == "cube" else [(2, 1), (2, -1)] if p["shape"] != "cone" else []
         for k, g in ends:
             for m in (more, more / 4, more / 16):              # far if there is room, a little otherwise
-                q = json.loads(json.dumps(p)); a = np.array(q["axes"][k] if q["shape"] == "cube" else q["axis"])
-                q["center"] = (np.array(q["center"]) + g * a * m / 2).tolist()
-                if q["shape"] == "cube": q["size"][k] += m
-                else: q["depth"] += m
+                q = grown(p, k, g, m)
                 if same(q): p = q; break
         p["cuts"] = [i for i, k in own if k.intersect(t).Volume() > 1e-9 * k.Volume()]
         S = S.cut(t); out.append(p)
@@ -586,12 +651,14 @@ def main():
         if res:
             iou, dv, n, sol, ops, way, tt = max(res, key=lambda r: (min(r[0], .99999), r[5] == 'unrounded'))
             info.update(iou=round(iou, 7), dv=round(dv, 6), steps=n, ops=ops, way=way)
-            pieces = []
+            pieces = []; shapes = []
             for o, k in tt:
-                v, f = k.solid().tessellate(size * 5e-4, .12); pieces.append(dict(op=o, kind=k.kind, plain=plain(k.solid()), v=[[round(float(c), 6) for c in q.toTuple()] for q in v], f=[list(q) for q in f]))
-            if all(p["plain"] for p in pieces):
-                for p, q in zip(pieces, stick_out([(p["op"], p["plain"]) for p in pieces], size)): p["plain"] = q
+                v, f = k.solid().tessellate(size * 5e-4, .12); pieces.append(dict(op=o, kind=k.kind, v=[[round(float(c), 6) for c in q.toTuple()] for q in v], f=[list(q) for q in f]))
+                d = drawn(k, o); shapes = shapes + d if d and shapes is not None else None
             json.dump(pieces, open(out.replace(".json", ".pieces"), "w"))
+            if shapes:                   # what a learner makes, in order (to_blend.py)
+                info["shapes"] = len(shapes)
+                json.dump([dict(op=o, plain=q) for (o, _, _), q in zip(shapes, stick_out(shapes, size))], open(out.replace(".json", ".shapes"), "w"))
             sol.exportStep(out.replace(".json", ".step"))
     except Exception as e:
         info["error"] = type(e).__name__ + ": " + str(e)[:120]

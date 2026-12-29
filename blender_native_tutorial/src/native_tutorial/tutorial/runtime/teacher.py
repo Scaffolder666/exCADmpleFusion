@@ -380,7 +380,7 @@ class Teacher:
             other=want=='EDIT' and step.get('part_switch') is not None and p['stage']=='TOOL'
             if self.teacher_mode!=want or other:
                 self.teacher_mode=want;self.mode_switch_key=(p['index'],'TOOL') if p['stage']=='TOOL' else None
-            wanted=blender_look.select_mode(step.get('select')) if want=='EDIT' and step.get('mode')!='EDIT_CURVE' else self.select_mode
+            wanted='VERT' if camera.is_line(step['frames'][0]) else blender_look.select_mode(step.get('select')) if want=='EDIT' and step.get('mode')!='EDIT_CURVE' else self.select_mode
             if p['stage']=='SELECT' and wanted!=self.select_mode and step['operator'] not in blender_look.HOVER_OPERATORS:
                 self.prev_select_mode=self.select_mode
                 self.select_mode=wanted;self.select_switch_key=key

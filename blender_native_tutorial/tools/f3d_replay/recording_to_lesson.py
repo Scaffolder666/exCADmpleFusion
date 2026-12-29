@@ -244,6 +244,10 @@ def _edit_step(rec, base):
         dot = sum(a * b for a, b in zip(u, n)) if n else 0.0
         if abs(dot) > 0.999:      # along the face's normal: out of the part (+) or into it (-)
             u, d = list(n), d if dot > 0 else -d
+        before = rec.get("before") or {}
+        if before.get("verts") == 1 and not before.get("edges"):        # an outline drawn from point to point
+            return {**base, "operator": "mesh.extrude_region_move", "args": {"distance": _r(d), "direction": _r(u)},
+                    "title": "Draw the next side (E)", "do": "Draw a side: pull the point to the next corner."}
         title = "Extrude %s %s (E)" % ("the face" if rec.get("before", {}).get("faces") == 1 else "the faces",
                                       "out" if d > 0 else "in")
         return {**base, "operator": "mesh.extrude_region_move",
@@ -293,6 +297,8 @@ def _edit_step(rec, base):
         else:
             a = {"value": _r(props.get("value"))}
             t = "Move it (G)" if op == "transform.translate" else "Scale it (S)"
+            if (rec.get("before") or {}).get("verts") == 1:
+                return {**base, "operator": op, "args": a, "title": "Move the point (G)", "do": "Move the point to the first corner."}
         return {**base, "operator": op, "args": a, "title": t}
     if op == "mesh.duplicate_move":
         mp = (macros[1].get("props") if len(macros) == 2 else {}) or {}
@@ -317,7 +323,11 @@ def _edit_step(rec, base):
             args[k] = v
     if op == "mesh.bevel":
         args.setdefault("segments", 1)      # Ctrl+B's own default; the player's falls back to 3
-    title = {"mesh.spin": "Spin (Mesh ▸ Spin)", "mesh.subdivide": "Subdivide", "mesh.bevel": "Bevel (Ctrl+B)"}.get(
+    do = {"mesh.edge_face_add": "Fill the outline. It becomes a flat face.",
+          "mesh.merge": "Make it one point. The outline is drawn from there." if props.get("type") == "CENTER" else None}.get(op)
+    if do:
+        base = {**base, "do": do}
+    title = {"mesh.edge_face_add": "Fill the outline (F)", "mesh.spin": "Spin (Mesh ▸ Spin)", "mesh.subdivide": "Subdivide", "mesh.bevel": "Bevel (Ctrl+B)"}.get(
         op, rec.get("label") or op)
     return {**base, "operator": op, "args": args, "title": title}
 

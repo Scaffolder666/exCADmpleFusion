@@ -62,6 +62,29 @@ def selection_normal(frame):
     return normalize(total)
 
 
+def is_line(frame):
+    """Nothing but points and lines yet: an outline that is being drawn."""
+    return bool(frame.get('vertices')) and not frame.get('faces')
+
+
+def draws_side(step):
+    """One point is pulled out, and leaves a line behind."""
+    return step.get('operator')=='mesh.extrude_region_move' and bool(step.get('frames')) and is_line(step['frames'][0])
+
+
+def outline_view(steps,index):
+    """(which way the outline drawn at this step will face, all its corners) once it is filled, or None when nothing is drawn."""
+    step=steps[index]
+    if step.get('mode')=='OBJECT' or not step.get('frames') or not (is_line(step['frames'][0]) or is_line(step['frames'][-1])):return None
+    for s in steps[index:]:
+        if s.get('object')!=step.get('object'):return None
+        last=s['frames'][-1]
+        if not is_line(last):
+            n=selection_normal({**last,'selected_faces':list(range(len(last.get('faces',[]))))})
+            return (n,last['vertices']) if n else None
+    return None
+
+
 def edges_normal(frame):
     """Which way Blender's handle stands on selected edges: the middle of the directions of their corners, or None."""
     verts,faces=frame.get('vertices',[]),frame.get('faces',[]);total=(0.,0.,0.)
@@ -279,7 +302,9 @@ def work_target(steps,index,model_radius):
     """(centre, radius, view distance) around what one step changes: the part as it is and as it will be.
     Adding, scaling and turning a part share one view, so the picture does not jump at each step;
     moving it to its place has its own. A whole part is seen with what is around it, an edit from nearer."""
-    step=steps[index]
+    step=steps[index];drawn=outline_view(steps,index)
+    if drawn:
+        centre,radius=sphere(drawn[1]);return centre,radius,max(4.2*radius,min(1.3*model_radius,DRAWN*radius))      # one view for the whole outline
     def shaping(i):
         s=steps[i] if 0<=i<len(steps) else {}
         return s.get('operator') in SHAPING and s.get('object')==step.get('object') and (s.get('args') or {}).get('transform')!='translate'

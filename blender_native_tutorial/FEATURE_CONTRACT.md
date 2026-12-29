@@ -2681,3 +2681,21 @@ Automated tests: `tests` 198 passed; `puree_ui` 325 passed, 9 skipped.
 Desktop checks (real mouse, Blender 5.3 under xvfb): all 15 drawing steps of the small V4, the mouse 4 to 9 pixels beside each point. 14 came out exactly as in the lesson, where without snapping they were 1 to 19 % off, small ones more. Undo, Redo, saving and the learner's own settings were checked too. Not checked: a Mac, a real person.
 
 Known limitation: a point that is behind another part in the view cannot be snapped to. In the small V4 that is step 29 (End disk): 2.6 % off, still called right.
+
+## Change report: Draw the outline, then pull it up; STEP upload in the Studio (2026-12-29)
+
+Request (user): the Studio should read a STEP file and make a tutorial from it, the .blend only in between; where a part cannot be made of simple shapes, "teach: first draw the outline, then pull it up".
+
+Feature IDs changed: F11, F12, F16 (camera, cards and turns of the new steps). Version 1.34.0.
+
+- New steps: Merge at Center (the plane becomes the first point), extrude of a single point ("Draw the next side"), Fill. The learner drags the point itself to the next corner; the menu path of Merge and Fill is on the cursor.
+- For the whole outline the view stands still and looks straight at it. The card shows the outline pale, the sides drawn so far dark, the new one purple.
+- Studio: "Upload STEP or .blend". The same drawing steps, lines and words as in the player.
+- Snapping (F16, F17) is unchanged: it helps with boxes and cylinders only, not with outline corners.
+- The STEP generation prompt is not used by this upload and is unchanged, so `GenerationPromptTests` needed no change.
+
+Automated tests: `tests` 204 passed; `puree_ui` 325 passed, 9 skipped; website 89 passed.
+
+Desktop checks (Blender 5.3 under xvfb, simulated learner): a small part (8 steps) and a bracket with a round end (38 steps) played from start to end. Drawing three sides with a real mouse was checked in plain Blender, outside a lesson. Not checked: a real mouse inside an outline lesson, a Mac, a real person.
+
+Known limitations: see `tools/csg_first/README.md`. Outlines with free curves, turned and bent pieces are refused. Some lessons get far too long (up to 343 steps).

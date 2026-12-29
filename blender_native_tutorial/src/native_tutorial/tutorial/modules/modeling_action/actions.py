@@ -648,6 +648,16 @@ def sub_actions(step,mm=None):
     piece=step.get('select')=='linked'
     pick_say='I pick the whole new piece with Select, Select Linked, Linked (Ctrl+L), then ' if piece else 'With everything selected, '
     pick_you='Pick the whole new piece: Select menu, Select Linked, Linked (Ctrl+L). Then open' if piece else 'With everything selected, open'
+    if op=='mesh.merge' and a.get('type')=='CENTER':
+        return [{'key':'merge','keycap':'M','label':'Mesh  ▸  Merge  ▸  At Center','anchor':'Mesh',
+                 'say':'I need one point to draw from. I open the Mesh menu, go to Merge and pick At Center: the four corners become one point.',
+                 'again':'Mesh menu, Merge, At Center.','you':'Open the Mesh menu, then Merge, then At Center.',
+                 'check':{'type':'last_op','id':'MESH_OT_merge'}}]
+    if op=='mesh.edge_face_add':
+        return [{'key':'fill','keycap':'F','label':'Vertex  ▸  New Edge/Face from Vertices','anchor':'Vertex',
+                 'say':'All corners are there. I open the Vertex menu and pick New Edge/Face from Vertices: Blender draws the last side and fills the outline.',
+                 'again':'Vertex menu, New Edge/Face from Vertices.','you':'Open the Vertex menu, then New Edge/Face from Vertices.',
+                 'check':{'type':'last_op','id':'MESH_OT_edge_face_add'}}]
     if op=='mesh.remove_doubles':
         return [{'key':'merge_near','keycap':'M','label':'Mesh  ▸  Merge  ▸  By Distance','anchor':'Mesh',
                  'say':('Some points now lie exactly on top of each other, for example where a whole turn comes back to where it started '
@@ -674,7 +684,7 @@ def sub_actions(step,mm=None):
     if op=='transform.translate' and a.get('value'):
         return _axis_moves(a['value'],mm,'selection')
     if op in TOOL_USE:
-        return _tool_use(op,a)
+        return _tool_use(op,a,step)
     if op=='transform.resize' and a.get('value'):
         v=[float(x) for x in a['value']]
         noun='base' if 'base' in str(step.get('title','')).lower() else 'shape'
@@ -785,10 +795,20 @@ def _share(f):
     return f'about {round(f*100)} % of the way'
 
 
-def _tool_use(op,a):
+def _draws_side(step):
+    frames=step.get('frames') or ()
+    return bool(frames) and bool(frames[0].get('vertices')) and not frames[0].get('faces')
+
+
+def _tool_use(op,a,step={}):
     """How to use the tool with the mouse, said while the teacher's hand does
     it, then the learner's turn (user feedback 2026-12-10: "how do I pull it
     up? the plus handle?"). The drag counts when the step's result matches."""
+    if op=='mesh.extrude_region_move' and _draws_side(step):
+        return [{'key':'use','keycap':'','label':'Drag the point to the next corner','anchor':None,
+                 'say':'Now I use it. I drag the point to the next corner. It leaves a line behind: one side of the outline.',
+                 'again':'I drag the point to the next corner.',
+                 'you':'Press inside the white circle, drag to the next corner, then let go.','check':{'type':'match'}}]
     if op=='mesh.extrude_region_move' and 'direction' in a:
         # Recorded lessons: along the face's own normal, out of the part or into it.
         way='out of the part' if float(a['distance'])>=0 else 'into the part'
