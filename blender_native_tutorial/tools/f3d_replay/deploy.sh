@@ -5,6 +5,8 @@
 set -e
 cd "$(dirname "$0")"
 ./prepare_image.sh
+# One instance only: a page that lost the connection must come back to the one that knows its job (server.py JOBS).
+# One model is worked out at a time (HEAVY); the other requests are pages that wait, and short ones.
 gcloud run deploy excadmple-replay --source . --region us-central1 --quiet \
-  --memory 8Gi --cpu 4 --timeout 3600 --concurrency 4 --max-instances 2 --session-affinity --execution-environment gen2 \
+  --memory 8Gi --cpu 4 --timeout 3600 --concurrency 20 --max-instances 1 --session-affinity --execution-environment gen2 \
   --allow-unauthenticated --update-env-vars ALLOWED_ORIGINS=https://excadmplefusion.vercel.app
