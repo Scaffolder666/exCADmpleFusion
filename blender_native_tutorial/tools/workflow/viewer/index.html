@@ -561,6 +561,7 @@ body.pane-resizing,body.pane-resizing *{cursor:col-resize!important;user-select:
 <script src="assets/emphasis.js"></script><script src="assets/voice.js"></script><script src="assets/blender_icons.js"></script>
 <script src="assets/grouping.js"></script><script src="assets/placed.js"></script>
 <script src="assets/ways.js"></script>
+<script src="assets/upload.js"></script>
 <script src="assets/teaching_suggestions.js"></script>
 <script>
 const NAMES={R_21822:'Rocker bearing',R_116762:'L-bracket with 8 holes',S_45007:'Plate with fillet and holes',S_119123:'Turned body with steps',R_37040:'Base plate (podstawa)',
@@ -1891,7 +1892,7 @@ $('studioBlend').onchange=async e=>{
   if(!REPLAY_URL){status.textContent='No Blender service is configured for this site.';return}
   const cad=/\.(step|stp)$/i.test(f.name);        // taken apart into simple shapes on the server (csg_first)
   const limit=30*1024*1024,tooBig='This file is larger than 30 MB. Save a copy with only the model.';
-  const controller=new AbortController();let tick=null,deadline=null;
+  let tick=null,lost=false,awake=null;
   input.disabled=true;
   try{
     let body=f;
@@ -1900,15 +1901,12 @@ $('studioBlend').onchange=async e=>{
       body=await new Response(f.stream().pipeThrough(new CompressionStream('gzip'))).blob();
     }
     if(body.size>limit){status.textContent=tooBig;return}
-    const waiting=()=>status.textContent=(cad&&Date.now()-start>60000?'Working out how to build the parts. A big model takes up to 20 minutes':'Reading the model')+` · ${formatElapsed(start)}`;
+    const waiting=()=>status.textContent=(lost?'The connection was lost. Getting back to it':cad&&Date.now()-start>60000?'Working out how to build the parts. A big model takes up to 20 minutes':'Reading the model')+` · ${formatElapsed(start)}`;
     waiting();tick=setInterval(waiting,1000);
-    // This stops the browser waiting. The service may still be processing the request.
-    deadline=setTimeout(()=>controller.abort(),25*60*1000);
-    const r=await fetch(REPLAY_URL.replace(/\/$/,'')+'/blend?name='+encodeURIComponent(f.name),{
-      method:'POST',headers:{'Content-Type':'application/octet-stream'},body,signal:controller.signal});
-    const out=await r.json().catch(()=>null);
+    awake=await navigator.wakeLock?.request('screen').catch(()=>null);        // the computer does not go to sleep meanwhile
+    const r=await EXCUpload.work(REPLAY_URL.replace(/\/$/,''),f.name,body,{lost:v=>{lost=v;waiting()}}),out=r?.out;
+    if(!r){status.textContent='The server cannot be reached. Try again in a minute.';return}
     if(!r.ok||out?.error)throw new Error(out?.error||('Blender service returned HTTP '+r.status+'.'));
-    if(!out)throw new Error('Blender service returned an unreadable response.');
     loadViewerPackage(out);
     const p=out.provenance||{},le=out.models?.[0]?.blender_lesson_error;
     const n=(k,w)=>`${k} ${w}${k===1?'':'s'}`;
@@ -1916,9 +1914,8 @@ $('studioBlend').onchange=async e=>{
       `${f.name}: ${n(p.objects,'part')}.`+(p.recorded_steps?'':' The modeling was not recorded, so only the modifiers can be taught.');
     if(le)status.textContent+=' It cannot be exported to Blender: '+le;
   }catch(err){
-    status.textContent=controller.signal.aborted?'This took more than 25 minutes, so it was stopped. Try again.':
-      err instanceof TypeError?'The server cannot be reached. Try again in a minute.':'This file could not be opened. '+(err.message||'');
-  }finally{clearInterval(tick);clearTimeout(deadline);input.disabled=false}
+    status.textContent='This file could not be opened. '+(err.message||'');
+  }finally{clearInterval(tick);awake?.release();input.disabled=false}
 };
 // Everything that is done with the whole lesson stands in the top bar (user decision 2026-12-28).
 $('studioBlend').closest('label').after($('outB'));$('studioStatus').after($('undoB'));
