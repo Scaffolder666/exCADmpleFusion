@@ -323,7 +323,7 @@ def _names(objects, limit=8):
     return ", ".join(names[:limit]) + (f" and {len(names) - limit} more" if len(names) > limit else "")
 
 
-def _plan(mesh_objects, users, mm, recorded=()):
+def _plan(mesh_objects, users, mm, recorded=(), shown=()):
     """What to teach: one item per object, except that copies (same mesh and
     same modifier settings) are taught once, and many plain objects (no shape
     modifier, not a tool) are shown together as one step."""
@@ -342,7 +342,7 @@ def _plan(mesh_objects, users, mm, recorded=()):
     # The copy with the plainest name (Chair before Chair.001) is the one taught.
     leaders = [(min(group, key=lambda o: o.name), sorted(group, key=lambda o: o.name)) for _, group in leaders]
     plain = [(obj, group) for obj, group in leaders
-             if not _shape_modifiers(obj) and obj.name not in users and obj.name not in recorded]
+             if not _shape_modifiers(obj) and obj.name not in users and obj.name not in recorded and obj.name not in shown]
     if len(plain) <= PLAIN_LIMIT:
         plain = []
     items = [{"obj": obj, "copies": group[1:]} for obj, group in leaders if (obj, group) not in plain]
@@ -1115,7 +1115,7 @@ def export_player(destination):
     if recording and float(recording.get("mm_per_unit") or 0) > 0:
         mm = float(recording["mm_per_unit"])
     recorded = _recorded_by_object(recording, mesh_objects)
-    items = _plan(mesh_objects, users, mm, recorded)
+    items = _plan(mesh_objects, users, mm, recorded, (recording or {}).get("shown") or ())
     planned = sum(1 if "plain" in item else len(_shape_modifiers(item["obj"])) +
                   max(1, len(recorded.get(item["obj"].name, ()))) for item in items)
     if planned > MAX_STEPS:
@@ -1260,6 +1260,13 @@ def export_player(destination):
             step_id = "blender-source-%04d" % ordinal
             stage_index = 0 if modifier is None else all_modifiers.index(modifier) + 1
             mesh = _mesh_snapshot(obj, stage_index)
+            shown = obj.name in ((recording or {}).get("shown") or ())
+            if shown:                       # finished parts without steps: all of them at once, in a colour of their own
+                for twin in twins:
+                    more, first = _mesh_snapshot(twin, stage_index), len(mesh["v"]) // 3
+                    mesh["v"].extend(more["v"])
+                    mesh["t"].extend(index + first for index in more["t"])
+                mesh.update(s=[], shown=True)
             used_vertices += len(mesh["v"]) // 3
             if used_vertices > MAX_FRAME_VERTICES:
                 raise ValueError("Modifier snapshots exceed the 350,000 vertex export limit.")
@@ -1280,6 +1287,8 @@ def export_player(destination):
                     how += (" Its " + ", ".join(m.name for m in other) +
                             (" modifier does" if len(other) == 1 else " modifiers do") +
                             " not change the saved shape (simulation or effect settings), so no step teaches it.")
+                if shown:
+                    label, how = f"{obj.name}: finished", "No steps for this part yet. It is in place already, in blue."
                 settings, changed = {}, []
                 tool = "Existing mesh · history unavailable"
                 tip = "The source file does not store prior mesh-edit history."
@@ -1383,6 +1392,8 @@ def export_player(destination):
                                               "recording show their starting shape only." if recorded else
                                               "The .blend modifier stack is available; prior manual edits and original action order are not stored.")},
              "native": False}
+    if (recording or {}).get("groups"):
+        model["groups"] = recording["groups"]
     package = {"format": PLAYER_FORMAT, "models": [model], "provenance": {"source": "Blender modifier analysis", **report}}
     output = Path(destination)
     output.parent.mkdir(parents=True, exist_ok=True)

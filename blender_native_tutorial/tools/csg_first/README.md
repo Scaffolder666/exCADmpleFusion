@@ -26,12 +26,14 @@ Exact = surface at most 0.5 % of the part's size away and volume within 1 %, the
 
 ## From STEP to a lesson
 
-`step_to_blend.py` splits the file into its solids and runs `csgfirst.py` on each. If a learner can make every piece, that is written as `.shapes`, in the order it is made. `to_blend.py` makes the pieces in Blender with the same tools and records them, and the result goes the way of any recorded .blend.
+`step_to_blend.py` splits the file into its solids. Equal ones (`same.py`: the same shape turned, moved or mirrored) are worked out once and taught once; the others are copies (Shift+D, mirror, Rotate). It runs `csgfirst.py` on each different part (30 s, then twice more for 90 s with other test points if it is less than 99 % the same). There is no limit on the number of parts.
+A part that comes less than 90 % close, or needs more than 40 shapes, is not taught: it stands there finished, in blue, in the Studio and in the player. No AI is used.
+Of a file with several parts, each taught part becomes one object: its modifiers are applied and its pieces joined, so that it can be copied. If a learner can make every piece, that is written as `.shapes`, in the order it is made. `to_blend.py` makes the pieces in Blender with the same tools and records them, and the result goes the way of any recorded .blend.
 
 - Boxes and cylinders are drawn as such. Any other outline: a plane made into one point, the point pulled from corner to corner (E), filled (F), pulled up (E). Rounded corners are drawn sharp and rounded afterwards with Bevel.
 - Something round with steps in it: half the outline is drawn beside its axis, and the Screw modifier turns it all the way round. It is drawn where the part belongs, along the world axis it is turned round; only for a slanted axis upright, and then turned. A part that is one such outline is made this way when that takes fewer actions than stacking cylinders. Checked: S_119123, S_36088, R_37619, R_43928, 5 to 46 of 6000 points wrong. R_45422 becomes a lesson, but its shape was not checked: the checking script did not finish.
 - Checked on 14 parts with outlines (6000 points each, in or out compared with the STEP): 0 to 110 points wrong, 12 of the 14 at 33 or fewer. The lessons rebuild their .blend without a difference. Lengths: 8 to 343 steps; the long ones are too long to teach as they are.
-- Not made yet: outlines with a curved side that is neither a line nor a circle, half outlines with a curved side, bent pieces, large engine parts. The Studio then says that the shape cannot be turned into steps yet.
+- Not made yet: outlines with a curved side that is neither a line nor a circle, half outlines with a curved side, bent pieces, large engine parts. If there is nothing else in the file, the Studio says that the shape cannot be turned into steps yet.
 - Rounded edges left out by the search are not put back; the Studio says so.
 
 ## Harder parts: CADMAGEDDON writes the program
@@ -47,9 +49,9 @@ CADMAGEDDON (arXiv 2611.22563, github.com/kulibinai/cadmageddon, MIT) turns a me
 
 Without the two additions the overlap was 1.00 and 0.99, but all teeth were one outline of over 100 sides, which nobody would draw. The sprocket's run stopped at its money limit ($0.30); its last version was used, which has the key slot but leaves slightly more unfilled than the one before.
 
-The free search always comes first (30 s, then twice more for 90 s with other test points if it is less than 99 % the same). Only then the AI tries, and the closer of the two is used; less than 90 % is refused. In a file with several bodies, those that do not work are left out, and the Studio says how many. Of two ways to make a part, one that can be taught wins over a slightly closer one that cannot.
+This was used by the service on 2026-12-29 and is not any more (user decision, the same day). `ai_program.py` is kept for experiments.
 
-In the service (`ai_program.py`): a STEP body goes to the AI when our own search does not come close enough, or finds only an outline with more than
+While it was in the service, a STEP body went to the AI when our own search does not come close enough, or finds only an outline with more than
 24 sides. One such body in a file, for now. The run ends as soon as the program can be taught, has the right number of holes and leaves at most 2.5 %. and has looked once more for a forgotten hole or slot. Of all versions that are about as close as the closest one, the last is taken: a key way is a tiny part of the volume. The result is compared
 with the original; under 90 % overlap it is refused, and the Studio shows the number. Nothing said is shortened on
 the way (`KEEP_REASONING`, `--keep-outputs`), so that repeated words cost a tenth.

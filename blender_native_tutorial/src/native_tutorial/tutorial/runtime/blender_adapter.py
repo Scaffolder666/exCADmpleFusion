@@ -5147,13 +5147,13 @@ def _draw_3d():
             gpu.state.color_mask_set(True,True,True,True)
             gpu.state.depth_mask_set(False)
             project=bool(S['lesson'].get('project'))
-            _draw_shaded(mesh,TEACHER_NOW if project else TEACHER_SOLID,theme['light'],_trace_alpha())  # keep the teacher's model visible
+            _draw_shaded(mesh,TEACHER_GIVEN if engine.is_given(S['lesson']['steps'][p['index']]) else TEACHER_NOW if project else TEACHER_SOLID,theme['light'],_trace_alpha())  # keep the teacher's model visible
             if project:
                 _draw_references(p,theme)
                 _draw_goal(p)
                 _draw_curve(frame,edit)
             else:
-                for given in _given_meshes(p):_draw_shaded(given,TEACHER_SOLID,theme['light'],_trace_alpha())
+                for given in _given_meshes(p):_draw_shaded(given,TEACHER_GIVEN,theme['light'],_trace_alpha())
             if S.get('overview_active') and S.get('orientation_triangles'):
                 _batch('TRIS',S['orientation_triangles'],GEOMETRY_FOCUS_FILL)
                 _batch('LINES',S.get('orientation_edges') or (),GEOMETRY_FOCUS_EDGE)
@@ -5525,7 +5525,7 @@ def _reference_mesh(lesson,i):
         normals=np.cross(tri[:,1]-tri[:,0],tri[:,2]-tri[:,0])
         normals/=np.maximum(np.linalg.norm(normals,axis=1,keepdims=True),1e-12)
         if len(_REFERENCE_CACHE)>512:_REFERENCE_CACHE.clear()
-        _REFERENCE_CACHE[key]={'tris':tris,'normals':normals,'edges':engine.feature_edges(frame),
+        _REFERENCE_CACHE[key]={'given':engine.is_given(steps[i]),'tris':tris,'normals':normals,'edges':engine.feature_edges(frame),
                                'center':vs.mean(axis=0) if len(vs) else np.zeros(3,dtype=np.float32)}
     return _REFERENCE_CACHE[key]
 
@@ -5567,12 +5567,12 @@ def _draw_references(p,theme):
     faded='fade' in _aids(p)
     for ref in _part_references(p):
         k=2 if faded else 0 if _near(ref['center'],p) else 1
-        _draw_shaded(ref,REFERENCE_FILL,theme['light'],REFERENCE_ALPHA[k],offset)
+        _draw_shaded(ref,TEACHER_GIVEN if ref['given'] else REFERENCE_FILL,theme['light'],REFERENCE_ALPHA[k]*(2 if ref['given'] else 1),offset)
         if not ref['edges']:continue
         if ref.get('line_offset')!=offset:     # built once; thousands of lines per part
             pts=engine.dashed(ref['edges'],REFERENCE_DASH*_model_span())+np.array(offset,dtype=np.float32)
             ref['lines']=batch_for_shader(shader,'LINES',{'pos':pts});ref['line_offset']=offset
-        shader.bind();shader.uniform_float('color',REFERENCE_EDGE[k]);ref['lines'].draw(shader)
+        shader.bind();shader.uniform_float('color',(*(TEACHER_GIVEN if ref['given'] else REFERENCE_EDGE[k][:3]),REFERENCE_EDGE[k][3]));ref['lines'].draw(shader)
     view=getattr(bpy.context.space_data,'region_3d',None);distance=view.view_distance if view else _model_span()
     for ref,mine in _future_references(p):      # lines only: hundreds of parts stay cheap to draw
         alpha=future_alpha(distance,_model_span(),mine)
@@ -5773,6 +5773,7 @@ def _blender_theme():
 TEACHER_HAND=(.44,.28,.80,1.)   # the teacher's cursor and its label: the lavender's deep tone, readable under white text
 TEACHER_SOLID=(.72,.56,.95)   # lavender: the teacher's model never looks like the learner's grey (user feedback 2026-12-08);
                               # yellow focus marks the relevant target; orange remains Blender's own selection
+TEACHER_GIVEN=(.25,.55,.95)   # a part without steps, only shown: blue, on the website too (user decision 2026-12-29); orange is Blender's selection
 TRACE_ALPHA=.38      # the teacher's model is always there, semi-transparent (user-approved 2026-12-05)
 DEMO_ALPHA=.85       # while the teacher models it is nearly solid; on the learner's turn it turns
                      # see-through and stays as tracing paper (user-approved 2026-12-06)

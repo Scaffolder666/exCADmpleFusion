@@ -822,6 +822,21 @@ def stage_chapters(steps, sections=None):
     return result
 
 
+def part_chapters(steps, groups):
+    """One chapter per part of a STEP file of several parts, its copies with it; first the parts that are only shown."""
+    at = {name: k for k, g in enumerate(groups) for name in g["parts"]}
+    result = []
+    for k, g in enumerate(groups):
+        ids = [st["id"] for st in steps if at.get(st["part"], len(groups) - 1) == k]
+        if not ids:
+            continue
+        text = g.get("why") or "Make the %s." % spoken_name(g["title"])
+        result.append({"id": "c%d" % (len(result) + 1), "title": g["title"][:120], "reasoning": text, "source": "rule-generated", "step_ids": ids,
+                       "script": [{"step_id": ids[0], "phase": "TOOL", "target": "overview", "title": g["title"][:120],
+                                   "caption": "", "speech": text, "confirm": False}]})
+    return result
+
+
 def shape_chapters(steps):
     """One chapter per shape of a single part, in the order they were made: a shape that is added, or a shape and the cut
     it makes."""
@@ -1110,10 +1125,12 @@ def write(blend_out, expect_out, give=(), sections=None, by_place=()):
         why = report.get(name, "not recorded")
         ident = part_id(order, name) if name in order else "g%d" % (k + 1)
         first = [r for r, rec in enumerate(data.get("steps", [])) if rec.get("object") == name]
+        if name in (data.get("shown") or ()):
+            why = "No steps for this part yet."
         steps.append({"id": "%s:given" % ident, "seq": first[0] if first else -1, "operator": "object.part_given",
                       "args": {"vertices": vs, "faces": fs, "location": [0.0, 0.0, 0.0]},
                       "select": "none", "mode": "OBJECT", "object": ident, "part": name, "group": name,
-                      "title": "Given: %s" % name, "tool": "Shown finished", "given_reason": why})
+                      "title": ("Finished: %s" if name in (data.get("shown") or ()) else "Given: %s") % name, "tool": "Shown finished", "given_reason": why})
         if name in parts:
             report[name] = "given: not a mesh"
     for name in parts:      # pieces joined into another part are gone from the scene, but still built
@@ -1139,12 +1156,15 @@ def write(blend_out, expect_out, give=(), sections=None, by_place=()):
     if mm:
         lesson["source_scale"] = {"mm_per_unit": mm}
     if steps:
-        if data.get("order") == "as made":      # one part, taken apart by csg_first: each shape is cut or added in turn
+        if data.get("groups"):                  # a STEP file of several parts: a chapter for each
+            lesson["groups"] = data["groups"]
+            lesson["decisions"] = part_chapters(steps, data["groups"])
+        elif data.get("order") == "as made":      # one part, taken apart by csg_first: each shape is cut or added in turn
             lesson["decisions"] = shape_chapters(steps)
         else:
             lesson["steps"] = steps = design_order(steps, sizes(expect), sections)
             lesson["decisions"] = stage_chapters(steps, sections)
-    json.dump(lesson, open(blend_out, "w"), indent=1)
+    json.dump(lesson, open(blend_out, "w"))
     json.dump({"expect": expect, "report": report}, open(expect_out, "w"), indent=1)
     print("[recording] wrote %d steps; %s" % (len(steps), json.dumps(report)))
 
@@ -1190,7 +1210,8 @@ def check(compiled_path, expect_path, lesson_path=None):
         span = max(h - l for l, h in zip(want["lo"], want["hi"])) or 1.0
         off = max(max(abs(a - b) for a, b in zip(got["lo"], want["lo"])),
                   max(abs(a - b) for a, b in zip(got["hi"], want["hi"])))
-        if got["count"] != want["count"] or off > TOL * max(span, 1.0) + turned.get(ob_id, 0):
+        # an applied Boolean may leave a corner more or less in a big mesh
+        if abs(got["count"] - want["count"]) > .01 * want["count"] or off > TOL * max(span, 1.0) + turned.get(ob_id, 0):
             bad[want["part"]] = "count %s/%s, off %.4f" % (got["count"], want["count"], off)
     return bad
 
@@ -1210,6 +1231,12 @@ def _compile(blender, spec, output):
 def _script(blender, *args, blend=()):
     return subprocess.run([blender, "-b", "-t", "1", "--factory-startup", *blend, "--python", os.path.abspath(__file__), "--", *args],
                           capture_output=True, text=True)
+
+
+def with_joined(steps, names):
+    """these parts and the ones joined into them, which are no longer there at the end to be checked"""
+    called = {st["object"]: st["part"] for st in steps}
+    return [*names, *(called[p] for st in steps if st["operator"] == "object.join" and st["part"] in names for p in st["args"]["parts"])]
 
 
 def run(blend, out_dir, blender, sections="", outline=None):
@@ -1235,7 +1262,7 @@ def run(blend, out_dir, blender, sections="", outline=None):
         if not bad:
             break
         give += [name for name in bad if name in by_place]
-        by_place += [name for name in bad if name not in by_place]
+        by_place += [name for name in with_joined(json.load(open(raw))["steps"], bad) if name not in by_place]
     else:
         raise SystemExit("could not prove every part")
     order = json.load(open(outline)) if outline else None
@@ -1245,7 +1272,7 @@ def run(blend, out_dir, blender, sections="", outline=None):
         print("[recording] no places measured: the parts are made as recorded")
     for attempt in range(4):
         try:
-            json.dump(author_lesson(lesson, order), open(placed, "w"), indent=1)
+            json.dump(author_lesson(lesson, order), open(placed, "w"))
             _compile(blender, placed, done)
             bad = check(done, want, placed)
         except (RuntimeError, ValueError) as exc:
@@ -1262,7 +1289,7 @@ def run(blend, out_dir, blender, sections="", outline=None):
                 del parts[ob]                   # made as recorded
         if "*" in bad or attempt == 2:
             del lesson["places"]
-        json.dump(lesson, open(raw, "w"), indent=1)
+        json.dump(lesson, open(raw, "w"))
     return stem
 
 
@@ -1288,7 +1315,7 @@ if __name__ == "__main__":
     elif argv[0] == "places":          # places LESSON COMPILED (in Blender): adds "places" to the lesson
         lesson = json.load(open(argv[1]))
         lesson["places"] = place_parts.measure(lesson, json.load(open(argv[2])))
-        json.dump(lesson, open(argv[1], "w"), indent=1)
+        json.dump(lesson, open(argv[1], "w"))
     elif argv[0] == "check":
         print(json.dumps(check(argv[1], argv[2]), indent=1))
     elif argv[0] == "run":

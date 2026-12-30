@@ -19,8 +19,7 @@ POST /blend?name=model.blend   body: a .blend file (bytes)
                A STEP file (name=part.step) is first taken apart into simple shapes
                and made in Blender with its own tools (../csg_first/step_to_blend.py,
                run by $CAD_PYTHON); then it goes the way of a recorded .blend.
-               A part that is too hard for that goes to an AI (../csg_first/ai_program.py),
-               within limits of money.
+               Equal parts are made once and copied; a part that is too hard is only shown.
 POST /view     body: {"lesson", "outline", "texts", "keys": [recorded action, ...] (at most 40)}
                reply: {"frames": {key: JPEG data URL}, "held": {key: bool}} — the real Blender
                window while the teacher shows each step (capture_view.py, the installed
@@ -60,7 +59,7 @@ MAX_BODY = int(os.environ.get("MAX_BODY_MB", "30")) * 1024 * 1024
 KEEP_ALIVE_S = 20
 CAD_PYTHON = os.environ.get("CAD_PYTHON", "python3")       # a Python with cadquery, for STEP files
 TIMEOUT = int(os.environ.get("REPLAY_TIMEOUT_S", "600"))
-STEP_TIMEOUT = 1380         # a part that needs the AI takes some minutes; the page waits 25
+STEP_TIMEOUT = 1380         # a file with many different parts takes some minutes; the page waits 25
 
 
 def blender_version():
@@ -159,7 +158,7 @@ def run_step(data, name):
             fh.write(data)
         proc = subprocess.run([CAD_PYTHON, os.path.join(HERE, "..", "csg_first", "step_to_blend.py"), src, out, BLENDER],
                               capture_output=True, text=True, timeout=STEP_TIMEOUT)
-        print(proc.stderr[-3000:], flush=True)          # what the AI cost, for the service's log
+        print(proc.stderr[-3000:], flush=True)          # for the service's log
         if proc.returncode or not os.path.exists(out):
             lines = [l for l in proc.stderr.splitlines() if l.strip()]
             e = RuntimeError(lines[-1][:300] if lines else "This STEP file could not be read.")

@@ -688,8 +688,9 @@ def _placements(objects,parts,given=()):
     Given parts are marked: the learner never builds them."""
     out=[]
     for ident,obj in objects.items():
-        me,done=_evaluated_mesh(obj);m=obj.matrix_world;pts=[m@v.co for v in me.vertices];done()
-        out.append({'id':ident,'part':parts.get(ident,''),'count':len(pts),**({'given':True} if ident in given else {}),
+        me,done=_evaluated_mesh(obj);m=obj.matrix_world;pts=[m@v.co for v in me.vertices];count=len(pts);done()
+        pts=pts or [m.translation]     # a Boolean can leave nothing: the count says so
+        out.append({'id':ident,'part':parts.get(ident,''),'count':count,**({'given':True} if ident in given else {}),
                     'lo':[round(min(p[i] for p in pts),5) for i in range(3)],
                     'hi':[round(max(p[i] for p in pts),5) for i in range(3)]})
     return out

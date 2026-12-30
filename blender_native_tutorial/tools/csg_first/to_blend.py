@@ -1,6 +1,7 @@
 """The steps of csgfirst.py, done in Blender with its own tools and written down as the exCAMple Recorder writes them.
 The .blend goes the way of every recorded model: Studio upload, or f3d_replay/recording_to_lesson.py.
-  blender -b --factory-startup --python to_blend.py -- part.shapes part.blend
+  blender -b --factory-startup --python to_blend.py -- all.kinds model.blend
+A part that stands in several places is made once and copied (Shift+D); a part without shapes is only shown.
 A cube, cylinder or cone is Add, Scale, Rotate, Move. Any other outline is drawn corner by corner from one point (E), filled (F)
 and pulled up (E). Something round with steps in it is half an outline, drawn beside its axis and turned round by Screw. A shape that cuts is a Boolean modifier on what it goes through."""
 import hashlib, json, math, sys
@@ -11,6 +12,7 @@ STEPS = []
 EYE = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
 MODIFIER_SKIP = {"rna_type", "name"}
 ROUND = 48          # sides of a full circle in a drawn outline
+SHOWN = (.25, .55, .95, 1)     # a part that is only shown
 
 
 def shape(obj):
@@ -30,7 +32,7 @@ def selected(obj):
 
 
 def note(op, label, obj, props, before=None, **more):
-    STEPS.append({"op": op, "label": label, "props": props, "macros": [], "object": obj.name, "mode": "OBJECT", "before": before,
+    STEPS.append({"op": op, "label": label, "props": props, "macros": more.pop("macros", []), "object": obj.name, "mode": "OBJECT", "before": before,
                   "select_mode": [] if before else None, "before_indices": None, "before_hash": None, "reselected": False, "after": shape(obj), **more})
 
 
@@ -264,25 +266,96 @@ def shift(p, d):
             if k in q: q[k] = move(q[k])
 
 
-def main():
-    src, out = sys.argv[sys.argv.index("--") + 1:][:2]
-    pieces = json.load(open(src))
-    for o in list(bpy.data.objects): bpy.data.objects.remove(o)
-    spot = floor(pieces[0]["plain"])            # the first shape stands on the floor in the middle: it is made where it stays
-    body = [p.get("body", 0) for p in pieces]
-    words = [word(p["plain"], p["op"], k == 0 or body[k] != body[k - 1]) for k, p in enumerate(pieces)]; seen = {}; made = []
-    for p in pieces: shift(p["plain"], spot)
-    for p, w in zip(pieces, words):
+def finish(objs, name):
+    """a part that is copied has to be one object: Apply its modifiers, Join its pieces (Ctrl+J)"""
+    view = bpy.context.view_layer
+    for obj in objs:
+        view.objects.active = obj
+        for n in [m.name for m in obj.modifiers]:
+            b = selected(obj); bpy.ops.object.modifier_apply(modifier=n)
+            note("object.modifier_apply", "Apply Modifier", obj, {"modifier": n}, b, modifier={"name": n})
+    if len(objs) > 1:
+        gone = [o.name for o in objs[1:]]; b = selected(objs[0]); bpy.ops.object.select_all(action="DESELECT")
+        for o in objs: o.select_set(True)
+        view.objects.active = objs[0]; bpy.ops.object.join(); note("object.join", "Join", objs[0], {}, b, joined=gone)
+    return objs[0]
+
+
+def way(m):
+    """how a copy gets there: (mirrored along which axis or None, [(axis, angle)]), the shortest one"""
+    ways = []
+    for k in (None,) if m.to_3x3().determinant() > 0 else range(3):
+        r = m.to_3x3() @ Matrix.Diagonal([-1 if i == k else 1 for i in range(3)])
+        ways.append((k, [("XYZ"[i], a) for i, a in enumerate(r.to_euler("XYZ")) if abs(a) > 1e-4]))
+    return min(ways, key=lambda w: len(w[1]))
+
+
+def copy(places, m):
+    """Shift+D on the copy that is nearest in the way it stands, then mirror it (S, axis, -1) and turn it (R) in its new place.
+    Only the first one is mirrored: Blender scales along the part's own axes, which a turned copy no longer has straight"""
+    ways = [(*way(m @ q.inverted()), (o, q)) for o, q in places]
+    flip, turning, (obj, mine) = min((w for k, w in enumerate(ways) if k == 0 or w[0] is None), key=lambda w: len(w[1]) + 2 * (w[0] is not None))
+    move = m @ mine.inverted(); to = move @ obj.matrix_world.translation; new = obj.copy(); new.data = obj.data.copy()
+    bpy.context.collection.objects.link(new); by = [round(c, 4) + 0.0 for c in to - obj.matrix_world.translation]
+    new.matrix_world = Matrix.Translation(by) @ obj.matrix_world
+    note("object.duplicate_move", "Duplicate Objects", new, {}, selected(obj), source=obj.name,
+         macros=[{"op": "object.duplicate", "props": {}}, {"op": "transform.translate", "props": {"value": by}}])
+    here = Matrix.Translation(new.matrix_world.translation)
+    if flip is not None:
+        size = [-1.0 if i == flip else 1.0 for i in range(3)]
+        do(new, "transform.resize", "Resize", here @ Matrix.Diagonal((*size, 1)) @ here.inverted(), {"value": size})
+    for axis, a in turning: do(new, "transform.rotate", "Rotate", here @ Matrix.Rotation(a, 4, axis) @ here.inverted(), {"value": round(a, 6), "orient_axis": axis})
+    places.append((new, m))
+
+
+def build(kind):
+    """one part, shape after shape, and its copies; the names of everything made"""
+    pieces, name = kind["pieces"], kind["name"]
+    words = [word(p["plain"], p["op"], k == 0) for k, p in enumerate(pieces)]; seen = {}; made = []
+    for k, (p, w) in enumerate(zip(pieces, words)):
         seen[w] = seen.get(w, 0) + 1
-        obj = make(p["plain"], w if words.count(w) == 1 else "%s %d" % (w, seen[w])); made.append(obj)
+        w = w if words.count(w) == 1 else "%s %d" % (w, seen[w])
+        obj = make(p["plain"], w if not name else name if k == 0 else "%s %s" % (name, w.lower())); made.append(obj)
         for i in p["plain"].get("cuts", ()) if p["op"] else (): cut(made[i], obj)
     for p, o in zip(pieces, made):
         if p["op"]: o.display_type = "WIRE"; o.hide_set(True); o.hide_render = True
+    places = [Matrix(m) for m in kind["at"]]; names = [o.name for o in made]
+    if len(places) > 1:
+        done = [(finish([o for p, o in zip(pieces, made) if not p["op"]], name), places[0])]
+        for m in places[1:]: copy(done, m)
+    return names + [o.name for o, _ in done[1:]] if len(places) > 1 else names
+
+
+def show(kind):
+    """a part nobody can be taught yet: there from the start, finished, in a colour of its own"""
+    look = bpy.data.materials.new("Shown finished"); look.diffuse_color = SHOWN; names = []
+    mesh = bpy.data.meshes.new(kind["name"]); mesh.from_pydata(kind["mesh"]["v"], [], kind["mesh"]["f"]); mesh.materials.append(look)
+    for k, m in enumerate(kind["at"]):
+        obj = bpy.data.objects.new(kind["name"] + (".%03d" % k if k else ""), mesh); obj.matrix_world = Matrix(m)
+        bpy.context.collection.objects.link(obj); names.append(obj.name)
+    return names
+
+
+def main():
+    src, out = sys.argv[sys.argv.index("--") + 1:][:2]
+    kinds = json.load(open(src))
+    for o in list(bpy.data.objects): bpy.data.objects.remove(o)
+    first = next(k for k in kinds if "pieces" in k)
+    spot = floor(first["pieces"][0]["plain"])            # the first shape stands on the floor in the middle: it is made where it stays
+    if len(kinds) > 1: spot.z = min(k["low"] for k in kinds)
+    away = Matrix.Translation(-spot)
+    for k in kinds:
+        for p in k.get("pieces", ()): shift(p["plain"], spot)
+        k["at"] = [away @ Matrix(m) @ away.inverted() for m in k["at"]]
+        if "mesh" in k: k["mesh"]["v"] = [list(Vector(v) - spot) for v in k["mesh"]["v"]]
+    shown = [n for k in kinds if "mesh" in k for n in show(k)]
+    groups = [{"title": "Finished parts", "why": "No steps for these yet. They are in place already, in blue.", "parts": shown}] if shown else []
+    groups += [{"title": k["name"], "why": "", "parts": build(k)} for k in kinds if "pieces" in k]
     u = bpy.context.scene.unit_settings; u.system = "METRIC"; u.length_unit = "METERS"
-    data = {"format": "excample.blend-recording.v1", "recording": True, "order": "as made", "start": {}, "steps": STEPS, "mm_per_unit": 1.0, "moved": list(spot)}
-    bpy.data.texts.new("excample_recording.json").from_string(json.dumps(data))
+    data = {"format": "excample.blend-recording.v1", "recording": True, "order": "as made", "start": {}, "steps": STEPS, "mm_per_unit": 1.0, "moved": list(spot), "shown": shown, "groups": groups if len(kinds) > 1 else []}
+    bpy.data.texts.new("excample_recording.json").from_string(json.dumps(data, separators=(",\n", ":")))      # one long line takes Blender minutes
     bpy.ops.wm.save_as_mainfile(filepath=out, compress=True)
-    print("BLEND", len(made), "shapes", len(STEPS), "actions", [o.name for o in made])
+    print("BLEND", len(bpy.data.objects), "objects", len(STEPS), "actions", len(shown), "shown")
 
 
 main()
