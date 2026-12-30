@@ -50,7 +50,9 @@
   // The model with the lesson's steps in the lesson's order; null when a part does not fit (the recording is shown then).
   function apply(m,lesson){
     const raw=m.blender_lesson.steps,frames={...m.frames},text={...m.content.steps},own=new Map(),at=new Map(),mods=new Map(),out=[],units=[],gone=new Set();
-    m.operations.forEach(o=>{const n=nameOf(o);if(!own.has(n))own.set(n,[]);own.get(n).push(o)});
+    // pieces that are joined later have the finished object's name here, but are parts of their own in the lesson
+    const pieces=new Map(raw.filter(s=>s.rec!=null).map(s=>[String(s.rec),s.part])),partOf=o=>pieces.get(String(o.args?.recorded?.seq))||nameOf(o);
+    m.operations.forEach(o=>{const n=partOf(o);if(!own.has(n))own.set(n,[]);own.get(n).push(o)});
     lesson.steps.forEach((s,i)=>{if(s.rec!=null&&!at.has(String(s.rec)))at.set(String(s.rec),i);
       if(s.args?.name&&/^object\.modifier/.test(s.operator))mods.set(s.part+'|'+s.args.name,i)});
     for(const [name,ops] of own){
@@ -65,7 +67,7 @@
         made=[now[0],...moves].map((s,i)=>{const id=ops[0].id+'~'+i,draw=!i,op=draw?'object.primitive_draw':'transform.'+s.args.transform;
           frames[id]={...end,v:found[i],s:[]};
           text[id]={...words(s,place,kind,name,s===lesson.steps[0]),tool:draw?'Add '+kind:s.args.transform==='rotate'?'Rotate (R)':'Move (G)'};
-          return {...ops[0],id,operator:text[id].tool,args:{object:name,recorded:{op,props:draw?{kind:kind.toLowerCase()}:s.args.transform==='rotate'?{orient_axis:s.args.orient_axis,value:s.args.value}:{},
+          return {...ops[0],id,operator:text[id].tool,args:{object:nameOf(ops[0]),recorded:{op,props:draw?{kind:kind.toLowerCase()}:s.args.transform==='rotate'?{orient_axis:s.args.orient_axis,value:s.args.value}:{},
             mode:'OBJECT',seq:s.rec,place},settings:{},changed:[]}}});
         units.push({id:'make-'+ops[0].id,title:'Make the '+name,step_ids:made.map(o=>o.id)});ops.slice(0,k).forEach(o=>gone.add(o.id));
         rest=ops.slice(k)}

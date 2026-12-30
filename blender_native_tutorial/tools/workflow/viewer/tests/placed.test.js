@@ -39,3 +39,9 @@ test('a part that stands on the floor is drawn on the floor; only a part on anot
   const how=z=>{const m=model();for(const k of ['a','b','c'])m.frames[k].v=box([0,0,z],[9,9,1]);const L=lesson();L.steps[0].args.location=[0,0,z];const r=apply(m,L);return r.content.steps[r.operations[0].id].how};
   assert.match(how(1),/on the floor, right where it goes/);assert.match(how(5),/on the coloured shape/);
 });
+test('a piece that is joined later is a part of its own in the lesson, also where the recording gives it the finished name',()=>{
+  const m=model();for(const o of m.operations.slice(3)){o.args.object='Plate';o.source_name='Plate'}
+  m.operations.push(m.operations.splice(2,1)[0]);          // the Bevel after the pin
+  const r=apply(m,lesson());assert.equal(r.operations.length,4);
+  assert.deepEqual(r.operations.map(o=>r.content.steps[o.id]?.title).slice(0,3),['Draw the Plate','Draw the Pin','Push the Pin in']);
+});
