@@ -332,7 +332,7 @@ def object_actions(step,mm=None):
     if op=='object.transform_apply':
         what=' & '.join(n for n,k in (('Location','location'),('Rotation','rotation'),('Scale','scale')) if a.get(k))
         return [{'key':'apply','keycap':'Ctrl+A','label':'Object  ▸  Apply  ▸  '+what,'anchor':'Object',
-                 'say':f'I press Ctrl+A and apply the {what.lower()}, so the shape keeps its size and its numbers read 1 again.',
+                 'say':f'I press Ctrl+A and apply the {what.lower()}, '+('so the shape keeps its size and its numbers read 1 again.' if a.get('scale') else 'so a copy can be flipped straight.'),
                  'again':f'Ctrl+A, {what}.','you':f'Press Ctrl+A and choose {what}',
                  'check':dict(at,type='obj_applied',applied=[k for k in ('location','rotation','scale') if a.get(k)])}]     # the part looks the same before and after
     if op.startswith('object.modifier_'):

@@ -839,7 +839,7 @@ def _teach(step, mm):
                    if target == "MESH" else "") + (" Keep Original is ticked, so the curve stays as well."
                                                    if props.get("keep_original") else ""), "Convert")
     if op == "mesh.spin":
-        return ("Spin", _spin_text(props, mm, select), "Spin")
+        return ("Copy it all the way round" if props.get("dupli") else "Spin", _spin_text(props, mm, select), "Spin")
     if op in ("mesh.extrude_region_move", "mesh.extrude_context_move", "view3d.edit_mesh_extrude_move_normal"):
         move = _macro(step, "transform.translate")
         if _draws(step):
@@ -980,6 +980,8 @@ def _feature_title(name, steps):
     if any(op.startswith("curve.") or "points" in (s.get("before") or {}) for op, s in zip(ops, steps)):
         return f"Draw the {name}'s path"
     spin = next((s for s in steps if s.get("op") == "mesh.spin"), None)
+    if spin and (spin.get("props") or {}).get("dupli"):
+        return "Make one and copy it all the way round"
     if spin:
         angle = round(math.degrees((spin.get("props") or {}).get("angle", 2 * math.pi)))
         shape = "a ring" if angle >= 359 else "half a shell" if angle == 180 else f"a {angle}° sweep"

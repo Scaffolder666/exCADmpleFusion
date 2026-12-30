@@ -346,11 +346,12 @@ def _edit_step(rec, base):
             args[k] = v
     if op == "mesh.bevel":
         args.setdefault("segments", 1)      # Ctrl+B's own default; the player's falls back to 3
-    do = {"mesh.edge_face_add": "Fill the outline. It becomes a flat face.",
+    copies = op == "mesh.spin" and props.get("dupli")
+    do = "Copy it all the way round in a circle." if copies else {"mesh.edge_face_add": "Fill the outline. It becomes a flat face.",
           "mesh.merge": "Make it one point. The outline is drawn from there." if props.get("type") == "CENTER" else None}.get(op)
     if do:
         base = {**base, "do": do}
-    title = {"mesh.edge_face_add": "Fill the outline (F)", "mesh.spin": "Spin (Mesh ▸ Spin)", "mesh.subdivide": "Subdivide", "mesh.bevel": "Bevel (Ctrl+B)"}.get(
+    title = {"mesh.edge_face_add": "Fill the outline (F)", "mesh.spin": "Copy it all the way round (Mesh ▸ Spin)" if copies else "Spin (Mesh ▸ Spin)", "mesh.subdivide": "Subdivide", "mesh.bevel": "Bevel (Ctrl+B)"}.get(
         op, rec.get("label") or op)
     return {**base, "operator": op, "args": args, "title": title}
 
@@ -592,7 +593,7 @@ def convert(data, give=(), start=(), by_place=()):
                                       "args": {"location": bool(p.get("location", False)),
                                                "rotation": bool(p.get("rotation", False)),
                                                "scale": bool(p.get("scale", True))},
-                                      "title": "Apply the scale (Ctrl+A)"})
+                                      "title": "Apply the %s (Ctrl+A)" % ("rotation" if p.get("scale") is False else "scale")})
                     else:
                         raise Unsupported(op)
                 elif rec.get("mode") == "EDIT":
@@ -1236,6 +1237,7 @@ def check(compiled_path, expect_path, lesson_path=None):
         f = (st.get("frames") or [None])[-1]
         if st.get("mode") != "OBJECT" and f and st.get("object"):
             last[st["object"]] = {"id": st["object"], "frame": f}
+    copied = {st.get("object") for st in compiled["steps"] if st.get("operator") == "object.duplicate"}
     bad = {}
     for ob_id, want in expect.items():
         got = last.get(ob_id)
@@ -1249,8 +1251,9 @@ def check(compiled_path, expect_path, lesson_path=None):
         span = max(h - l for l, h in zip(want["lo"], want["hi"])) or 1.0
         off = max(max(abs(a - b) for a, b in zip(got["lo"], want["lo"])),
                   max(abs(a - b) for a, b in zip(got["hi"], want["hi"])))
-        # an applied Boolean may leave a corner more or less in a big mesh
-        if abs(got["count"] - want["count"]) > .01 * want["count"] or off > TOL * max(span, 1.0) + turned.get(ob_id, 0):
+        # an applied Boolean may leave a corner more or less in a big mesh; a copy that stands turned shows it at another side
+        near = 5 * TOL if ob_id in copied else TOL
+        if abs(got["count"] - want["count"]) > .01 * want["count"] or off > near * max(span, 1.0) + turned.get(ob_id, 0):
             bad[want["part"]] = "count %s/%s, off %.4f" % (got["count"], want["count"], off)
     return bad
 

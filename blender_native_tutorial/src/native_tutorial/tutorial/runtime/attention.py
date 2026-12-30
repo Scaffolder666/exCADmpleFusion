@@ -26,7 +26,7 @@ TOOL_COPY={        # the simplest words (user decision 2026-12-28), the same as 
     'object.primitive_add':'Start from a simple shape.',
     'object.primitive_draw':'Draw the shape near its place.',
     'object.transform':'Move, turn or resize the whole part.',
-    'object.transform_apply':'Apply saves the size.',
+    'object.transform_apply':'Apply saves the size or the angle.',
     'object.modifier_add':'A modifier changes the part. You can always take it off.',
     'object.modifier_set':'Change the settings until the part fits.',
     'object.modifier_apply':'Apply makes the change stay.',

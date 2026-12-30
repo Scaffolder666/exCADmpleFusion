@@ -231,6 +231,7 @@ def modify(obj, name, kind, **settings):
 
 def word(p, op, first):
     """a plain name for a shape: what it looks like, never what it might be for"""
+    if "ring" in p and not op: return "Teeth"
     if "ring" in p: return word({k: v for k, v in p.items() if k != "ring"}, op, False) + "s"
     if p["shape"] == "turned":
         P = upright(p)[0]; r, h = max(q[0] for q in P), max(q[1] for q in P)
@@ -266,8 +267,9 @@ def shift(p, d):
             if k in q: q[k] = move(q[k])
 
 
-def finish(objs, name):
-    """a part that is copied has to be one object: Apply its modifiers, Join its pieces (Ctrl+J)"""
+def finish(objs, name, flipped):
+    """a part that is copied has to be one object: Apply its modifiers, Join its pieces (Ctrl+J). Before a copy is flipped, Apply its
+    rotation (Ctrl+A): Blender flips along the part's own axes"""
     view = bpy.context.view_layer
     for obj in objs:
         view.objects.active = obj
@@ -278,7 +280,12 @@ def finish(objs, name):
         gone = [o.name for o in objs[1:]]; b = selected(objs[0]); bpy.ops.object.select_all(action="DESELECT")
         for o in objs: o.select_set(True)
         view.objects.active = objs[0]; bpy.ops.object.join(); note("object.join", "Join", objs[0], {}, b, joined=gone)
-    return objs[0]
+    main = objs[0]
+    if flipped and max(map(abs, main.matrix_world.to_euler())) > 1e-5:
+        b = selected(main); view.objects.active = main; bpy.ops.object.select_all(action="DESELECT"); main.select_set(True)
+        bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
+        note("object.transform_apply", "Apply Object Transform", main, {"location": False, "rotation": True, "scale": False}, b)
+    return main
 
 
 def way(m):
@@ -321,7 +328,7 @@ def build(kind):
         if p["op"]: o.display_type = "WIRE"; o.hide_set(True); o.hide_render = True
     places = [Matrix(m) for m in kind["at"]]; names = [o.name for o in made]
     if len(places) > 1:
-        done = [(finish([o for p, o in zip(pieces, made) if not p["op"]], name), places[0])]
+        done = [(finish([o for p, o in zip(pieces, made) if not p["op"]], name, any(m.to_3x3().determinant() < 0 for m in places)), places[0])]
         for m in places[1:]: copy(done, m)
     return names + [o.name for o, _ in done[1:]] if len(places) > 1 else names
 

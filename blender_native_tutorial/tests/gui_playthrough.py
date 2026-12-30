@@ -439,7 +439,7 @@ def build_object_step(nt, step):
         bpy.context.view_layer.update();return
     if step['operator'] == 'object.transform_apply':     # Ctrl+A leaves the box as it is: look at the scale itself
         obj = find_part(nt, mine)
-        if obj is not None and step['args'].get('scale') and any(abs(x - 1) > 1e-6 for x in obj.scale):
+        if obj is not None and (step['args'].get('scale') and any(abs(x - 1) > 1e-6 for x in obj.scale) or step['args'].get('rotation') and any(abs(x) > 1e-6 for x in obj.rotation_euler)):
             activate(obj);do_obj(nt, step, 'apply')
         return
     if step['operator'] in CURVE_STEPS:

@@ -5,7 +5,7 @@ Every part is taken apart by csgfirst.py, anew for each file. A part it does not
 Prints "STEP {...}" at the end: what is made, how close it is, and what is only shown."""
 import json, os, re, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
-import ai_program, same
+import ai_program, same, teeth
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CLOSE = .99         # as close as this, nothing else is tried
@@ -65,6 +65,12 @@ def main():
                 if d[2] > done[k][2]: done[k] = d
         kinds, taken, made = [], set(), []
         for k, (g, (_, pieces, like)) in enumerate(zip(groups, done)):
+            if pieces:
+                few = teeth.easier(pieces)          # a ring of equal teeth: one is made and copied
+                if len(few) > len(pieces):
+                    try: close = ai_program.likeness(few, solids[k])
+                    except Exception: close = 0
+                    if close >= min(like, CLOSE) - .01: pieces, like = few, close; done[k] = (done[k][0], few, close)
             can = bool(pieces) and like >= LIKE and len(pieces) <= MOST_SHAPES
             if can: made.append(k)
             kinds.append(dict(name=called(min((bodies[i][0] for i, _ in g), key=len), taken) if len(groups) > 1 else "", at=[m.tolist() for _, m in g], low=min(bodies[i][1].BoundingBox().zmin for i, _ in g),

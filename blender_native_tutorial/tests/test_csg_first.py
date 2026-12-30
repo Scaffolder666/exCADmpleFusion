@@ -52,3 +52,19 @@ def test_nothing_to_teach_says_so(monkeypatch, tmp_path, capsys):
     import cadquery as cq
     src = step_file(tmp_path / "a.step", ("hub", cq.Workplane().box(5, 5, 5), cq.Location()))
     with pytest.raises(SystemExit): run(monkeypatch, capsys, src, lambda v: None)
+
+
+def test_a_ring_of_equal_teeth_is_one_tooth_that_is_copied_round():
+    """The servo's shaft (user decision 2026-12-30): 60 teeth were drawn side by side, 240 sides."""
+    import math, cadquery as cq, teeth, ai_program
+    def gear(n, r, R):
+        turn = lambda q, a: (q[0] * math.cos(a) - q[1] * math.sin(a), q[0] * math.sin(a) + q[1] * math.cos(a), 0)
+        w = 1.2 * r / n; P = [turn(q, 2 * math.pi * k / n) for k in range(n) for q in ((r, -w), (R, -w), (R, w), (r, w))]
+        s = cq.Workplane().polyline([p[:2] for p in P]).close().extrude(20).val()
+        return s, [dict(op=0, plain=dict(shape="outline", start=list(P[-1]), path=[dict(to=list(p)) for p in P], vec=[0, 0, 20])),
+                   dict(op=1, plain=dict(shape="cylinder", center=[0, 0, 10], axis=[0, 0, 1], radius=1, depth=24, cuts=[0]))]
+    solid, drawn = gear(60, 4., 4.2); few = teeth.easier(drawn)
+    assert [q["plain"]["shape"] for q in few] == ["cylinder", "cube", "cylinder"] and few[1]["plain"]["ring"]["n"] == 60
+    assert few[2]["plain"]["cuts"] == [0]               # the hole does not reach the teeth
+    assert ai_program.likeness(few, solid.cut(C.solid_of(drawn[1]["plain"]))) > .99
+    assert teeth.easier(gear(6, 4., 5.)[1])[0]["plain"]["shape"] == "outline"      # a few of them are drawn

@@ -28,6 +28,8 @@ Exact = surface at most 0.5 % of the part's size away and volume within 1 %, the
 
 `step_to_blend.py` splits the file into its solids. Equal ones (`same.py`: the same shape turned, moved or mirrored) are worked out once and taught once; the others are copies (Shift+D, mirror, Rotate). It runs `csgfirst.py` on each different part (30 s, then twice more for 90 s with other test points if it is less than 99 % the same). There is no limit on the number of parts.
 A part that comes less than 90 % close, or needs more than 40 shapes, is not taught: it stands there finished, in blue, in the Studio and in the player. No AI is used.
+`teeth.py`: an outline with the same tooth all the way round becomes a cylinder and one tooth that is copied round it.
+
 Of a file with several parts, each taught part becomes one object: its modifiers are applied and its pieces joined, so that it can be copied. If a learner can make every piece, that is written as `.shapes`, in the order it is made. `to_blend.py` makes the pieces in Blender with the same tools and records them, and the result goes the way of any recorded .blend.
 
 - Boxes and cylinders are drawn as such. Any other outline: a plane made into one point, the point pulled from corner to corner (E), filled (F), pulled up (E). Rounded corners are drawn sharp and rounded afterwards with Bevel.

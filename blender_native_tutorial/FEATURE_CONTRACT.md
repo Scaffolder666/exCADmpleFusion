@@ -2754,6 +2754,7 @@ Feature IDs changed: F13 (colour of parts without steps). Version 1.37.0. One ne
 - F17: Join is ticked only when the pieces are no longer separate. The joined part can be about as large as its biggest piece, and the step was skipped.
 - In a file with several parts each part ends as one object (Apply, Join). A single part keeps its modifiers.
 - Lesson check: pieces that were joined into a wrong part are looked at too, and a Boolean that leaves nothing counts as different instead of stopping the check. An applied Boolean may differ by 1 % of its corners: Blender does not always give the same count.
+- A ring of equal teeth is not drawn side by side (user decision 2026-12-30): a cylinder is added, and one tooth that Spin with Use Duplicates copies all the way round it. From 12 teeth on, and only if the part stays as close to the file. The spider's servo went from 341 steps to 67.
 - Lesson files are written without line breaks, and may be 20 MB large.
 - The STEP generation prompt is not used by this upload and is unchanged.
 
