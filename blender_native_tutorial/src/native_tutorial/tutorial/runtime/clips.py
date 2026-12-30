@@ -28,12 +28,14 @@ def _spot(value):
 
 
 def _places(lesson):
-    """{key of a recorded action: (its first step, its last step)}; a saved modifier is its last change."""
+    """{key of a recorded action: (its first step, its last step)}; a saved modifier is its last change;
+    a finished part (no steps) goes by its name."""
     out={}
     for i,step in enumerate(lesson['steps']):
         if step.get('rec') is not None:out[str(step['rec'])]=(out.get(str(step['rec']),(i,))[0],i)
         if step.get('operator')=='object.modifier_set':
             out['mod:%s:%s'%(step.get('part'),(step.get('args') or {}).get('name'))]=(i,i)
+        if step.get('operator')=='object.part_given':out['part:%s'%step.get('part')]=(i,i)
     return out
 
 

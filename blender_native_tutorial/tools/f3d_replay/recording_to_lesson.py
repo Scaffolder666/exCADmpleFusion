@@ -1076,7 +1076,7 @@ def author_lesson(lesson, outline=None, texts=None, draft=False, ways=None):
 def use_names(lesson):
     """The parts of a STEP file are called what their chapter is called in the Studio, not "MG90 ldb v2"."""
     for g in lesson.get("groups") or []:
-        title = next((a["title"] for a in lesson["assemblies"] if set(g["parts"]) & set(a["parts"])), g["title"])
+        title = next((a["title"] for a in lesson["assemblies"] if a["parts"] and set(a["parts"]) <= set(g["parts"])), g["title"])
         old, new = g["title"], title
         if old.lower() == new.lower() or any(new == st["part"] for st in lesson["steps"]):
             continue
@@ -1091,7 +1091,10 @@ def use_names(lesson):
         for a in lesson["assemblies"]:
             for held in (a, *(a.get("sections") or [])):
                 held["parts"] = [name(p) if p in g["parts"] else p for p in held["parts"]]
+                held["title"] = said(held["title"])
         for d in lesson["decisions"]:
+            for sec in d.get("sections") or []:
+                sec["title"] = said(sec["title"])
             for line in d.get("script") or []:
                 for k in ("caption", "speech"):
                     line[k] = re.sub(re.escape(spoken_name(old)), spoken_name(new), line.get(k) or "")

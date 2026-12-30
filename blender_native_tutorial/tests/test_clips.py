@@ -65,3 +65,9 @@ def test_a_modifier_has_the_icon_of_its_kind_and_a_join_has_none():
              {'operator': 'object.modifier_set', 'object': 'p1', 'tool': 'Modifier', 'args': {'name': 'Stud'}},
              {'operator': 'object.join', 'object': 'p1', 'tool': 'Join'}, {'operator': 'mesh.inset', 'object': 'p1', 'tool': 'Inset Faces'}]
     assert [clips.icon({'steps': steps}, i) for i in range(4)] == ['boolean_modifier', 'boolean_modifier', None, 'inset']
+
+
+def test_a_callout_on_a_finished_part_goes_by_the_parts_name():
+    spec = {'steps': [{'operator': 'object.part_given', 'part': 'Battery'}, {'operator': 'object.primitive_add', 'part': 'Lid', 'rec': 1}],
+            'emphasis': {'part:Battery': {'callout': {'say': 'I would start with a box.', 'sec': 4, 'at': [0, 0, 1]}}, 'part:Lid': {'callout': {'say': 'x', 'at': [0, 0, 0]}}}}
+    assert {i: c['say'] for i, c in clips.callouts(spec).items()} == {0: 'I would start with a box.'}

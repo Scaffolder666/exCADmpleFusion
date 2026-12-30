@@ -2744,13 +2744,13 @@ Known limitations: tried on two parts (gear 97 %, 3 min, 0.09 dollars; sprocket 
 
 Request (user): no limit of 12 bodies; no AI for taking parts apart, only the free way as far as it gets; equal parts are worked out and taught once and then copied; parts that cannot be made get another colour, on the website and in the tutorial.
 
-Feature IDs changed: F13 (colour of parts without steps). Version 1.36.0. No new control.
+Feature IDs changed: F13 (colour of parts without steps). Version 1.37.0. One new button in the Studio, none in the player.
 
 - STEP upload: replaces "Hard STEP parts go to an AI". All bodies are taken; a broken one (negative volume) is dropped. Equal bodies, also turned or mirrored ones, are one part and its copies (Shift+D, Scale by -1, Rotate).
 - A part that cannot be taken apart closely enough is shown finished, in blue. Not orange: that is Blender's colour for selected things. In the player it is drawn only, as given parts always were, never put in the learner's scene.
 - Chapters: one for each different part, with its copies; first the finished ones, one by one (user request 2026-12-30), then the taught ones.
 - Names: the chapters stay one for each part, but the AI names them in plain words and says what each is for (user: names and purpose are the AI's job). Without the AI the names from the file are used. In the exported lesson the parts are called the same.
-- A part that is only shown has a line in the Studio where the author can write what it is, or how they would build it, as a teacher would (user request 2026-12-30, up to 300 characters). The player shows and says it.
+- On a part that is only shown the author can add "Your idea": how they would build it, as a teacher would (user request 2026-12-30: in the way of a Callout). It is a Callout: a spot, a sentence, a time. The player shows and says it once the part has appeared (`part:NAME` in the lesson's `emphasis`). Such a card has no tool or mode to explain.
 - F17: Join is ticked only when the pieces are no longer separate. The joined part can be about as large as its biggest piece, and the step was skipped.
 - In a file with several parts each part ends as one object (Apply, Join). A single part keeps its modifiers.
 - Lesson check: pieces that were joined into a wrong part are looked at too, and a Boolean that leaves nothing counts as different instead of stopping the check. An applied Boolean may differ by 1 % of its corners: Blender does not always give the same count.

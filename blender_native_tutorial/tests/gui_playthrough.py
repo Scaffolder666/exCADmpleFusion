@@ -524,6 +524,10 @@ def step():
         if key[0] in STAGE_SHOTS and ('stage', key) not in state.setdefault('shots', set()):
             state['stage_t'] = state.get('stage_t') if state.get('stage_key') == key else time.monotonic();state['stage_key'] = key
             if time.monotonic()-state['stage_t'] > .6:shot(win, area, region, 'stage', key)    # the teacher mid-stage
+        said = S.get('clip')
+        if said and said['n'] >= 0 and said['todo'][said['n']]['kind'] == 'callout' and said['t'] > 2.:
+            if ('callout', (said['step'], 'callout')) not in state.get('shots', set()):log('callout after step', said['step'], repr(said['todo'][said['n']]['say']))
+            shot(win, area, region, 'callout', (said['step'], 'callout'))    # the author's sentence with its line
         if S.get('tip_hold'):
             if state['tip_t'] is None:state['tip_t'] = (time.monotonic(), S['elapsed']);return .3
             if time.monotonic()-state['tip_t'][0] > 2.:
