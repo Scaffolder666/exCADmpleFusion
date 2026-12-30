@@ -679,8 +679,9 @@ function persist(){
 /* ----- 3D ----- */
 let R,S,C,CT,obj,ghost,ctxObj,thumbR;const thumbs={},ctxCache={};
 const PURPLE=[.62,.46,.93];   // what the step changes, as in the Blender player
+const SHOWN=[.25,.55,.95];     // a part without steps, only shown (user decision 2026-12-29)
 function geo(mesh,base){const v=mesh.v,t=mesh.t,sel=new Set(mesh.s),n=t.length/3,pos=new Float32Array(n*9),col=new Float32Array(n*9);
-  for(let k=0;k<n;k++){const hit=sel.has(k);for(let j=0;j<3;j++){const i=t[3*k+j];pos.set([v[3*i],v[3*i+1],v[3*i+2]],9*k+3*j);col.set(hit?PURPLE:base||[.78,.80,.85],9*k+3*j)}}
+  for(let k=0;k<n;k++){const hit=sel.has(k);for(let j=0;j<3;j++){const i=t[3*k+j];pos.set([v[3*i],v[3*i+1],v[3*i+2]],9*k+3*j);col.set(hit?PURPLE:mesh.shown?SHOWN:base||[.78,.80,.85],9*k+3*j)}}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('color',new THREE.BufferAttribute(col,3));g.computeVertexNormals();return g}
 function group(mesh,isGhost,base){const g=geo(mesh,base),grp=new THREE.Group();
   if(!isGhost)grp.add(new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.7,metalness:.05,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1})));
@@ -1711,7 +1712,7 @@ async function exportBlenderLesson(){if(!M.blender_lesson&&recorded()){$('save')
         firstStep:stepKey(M.operations[s.start]),modules:visible}]:[];
     });
     L.emphasis=emphasisExport();
-    const blob=new Blob([JSON.stringify(L,null,1)],{type:'application/json'}),a=document.createElement('a');
+    const blob=new Blob([JSON.stringify(L)],{type:'application/json'}),a=document.createElement('a');
     a.href=URL.createObjectURL(blob);a.download=(L.title||M.title||'model').replace(/[^A-Za-z0-9_-]+/g,'_')+'.lesson.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
     $('save').hidden=false;$('save').textContent='Lesson exported. In Blender, press N, choose EXCAMPLE, then Open a lesson…'}
   catch(e){$('save').hidden=false;$('save').textContent=e.message}
@@ -1744,7 +1745,7 @@ function groupByRule(k,m){const a=Grouping.byRule(partsSummary(m),Emphasis.partT
 async function groupNow(k,m){
   const simple=async()=>{const p=await placeParts(m,plain);if(p!==m){const g=applyAssemblies(p,plain);g.byRule=true;showGrouped(k,plain,g)}
     aiStatus('The AI could not group the parts. Simple chapters are shown.')};
-  const cacheKey=m.id+"|dependencies-v1",keep=()=>{try{localStorage.setItem('cadpipe-asm-v1',JSON.stringify(asmCache))}catch(e){}};let a=asmCache[cacheKey]||asmCache[m.id];
+  const cacheKey=m.id+"|dependencies-v1",keep=()=>{try{localStorage.setItem('cadpipe-asm-v1',JSON.stringify(asmCache))}catch(e){}};let a=m.groups?{assemblies:m.groups}:asmCache[cacheKey]||asmCache[m.id];   // a STEP file of several parts: a chapter for each
   const plain=a?DATA.models[k]={...applyAssemblies(m,a),byRule:true}:groupByRule(k,m);   // shown until the final steps arrive; no AI wording for it
   if(!a)aiStatus('Grouping the parts into chapters…');
   if(!a)try{const r=await fetch('/api/assemble',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:m.title,parts:partsSummary(m)})});
@@ -1891,7 +1892,7 @@ $('studioBlend').onchange=async e=>{
       body=await new Response(f.stream().pipeThrough(new CompressionStream('gzip'))).blob();
     }
     if(body.size>limit){status.textContent=tooBig;return}
-    const waiting=()=>status.textContent=(cad&&Date.now()-start>60000?'A harder part: the AI needs 5 to 15 minutes':'Reading the model')+` · ${formatElapsed(start)}`;
+    const waiting=()=>status.textContent=(cad&&Date.now()-start>60000?'Working out how to build the parts. A big model takes up to 20 minutes':'Reading the model')+` · ${formatElapsed(start)}`;
     waiting();tick=setInterval(waiting,1000);
     // This stops the browser waiting. The service may still be processing the request.
     deadline=setTimeout(()=>controller.abort(),25*60*1000);
@@ -1903,7 +1904,7 @@ $('studioBlend').onchange=async e=>{
     loadViewerPackage(out);
     const p=out.provenance||{},le=out.models?.[0]?.blender_lesson_error;
     const n=(k,w)=>`${k} ${w}${k===1?'':'s'}`;
-    status.textContent=cad?`${f.name}: made from ${n(p.objects,'shape')}.`+(p.step?.rounding_left_out?' Its rounded edges are left out.':'')+(p.step?.left_out?` ${p.step.left_out} of its ${p.step.bodies} bodies could not be made and are left out.`:'')+(p.step?.ai?' The AI rebuilt this part.':'')+(p.step?.ai||p.step?.same<.995?` It is ${Math.floor(p.step.same*100)}% like the original: compare them before you export.`:''):
+    status.textContent=cad?`${f.name}: ${p.step?.kinds>1?`${n(p.step.bodies,'part')}, ${p.step.kinds} of them different`:'made from '+n(p.step?.shapes||p.objects,'shape')}.`+(p.step?.rounding_left_out?' Its rounded edges are left out.':'')+(p.step?.shown?.length?` No steps yet for ${p.step.shown.join(', ')}: shown in blue.`:'')+(p.step?.same<.995?` It is ${Math.floor(p.step.same*100)}% like the original: compare them before you export.`:''):
       `${f.name}: ${n(p.objects,'part')}.`+(p.recorded_steps?'':' The modeling was not recorded, so only the modifiers can be taught.');
     if(le)status.textContent+=' It cannot be exported to Blender: '+le;
   }catch(err){
@@ -1933,7 +1934,7 @@ $('aiPlan').onclick=()=>runAiPlans();
 // operations (tools/f3d_replay/to_lesson.py); open it in Blender with
 // EXCAMPLE > Library > add file.
 $('exportLesson').onclick=()=>{const L=currentHistoryExtract?.replay?.lesson;if(!L)return;
-  const blob=new Blob([JSON.stringify(L,null,1)],{type:'application/json'}),a=document.createElement('a');
+  const blob=new Blob([JSON.stringify(L)],{type:'application/json'}),a=document.createElement('a');
   a.href=URL.createObjectURL(blob);a.download=(L.title||'fusion').replace(/[^A-Za-z0-9_-]+/g,'_')+'.lesson.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 function lessonSummary(rp){const b=rp.lesson_report?.bodies||[],w=b.filter(x=>x.status==='written');
   return rp.lesson?`${rp.lesson.steps.length} Blender steps building ${w.length} of ${b.length} bodies`+(w.length<b.length?` (not yet: ${b.filter(x=>x.status!=='written').map(x=>x.body).join(', ')})`:''):(rp.lesson_error||'no lesson from this service')}
