@@ -116,6 +116,7 @@
     return out}
 
   const SHORT={cyl:'cylinder',ctr:'centre',cbore:'counterbore'};
-  const partTitle=n=>capital(String(n||'').replace(/([a-z])([A-Z])/g,'$1 $2').replace(/([A-Za-z])(\d)/g,'$1 $2').replace(/[._]+/g,' ').trim().toLowerCase().replace(/[a-z]+/g,w=>SHORT[w]||w))||'Part';
-  return {KINDS,known,clipText,clipSeconds,tool,mode,rows,runs,runTitle,firstRound,reason,sentence,merge,partTitle}
+  let called=n=>n;   // the name a part goes by on the page
+  const partTitle=n=>capital(String(called(n)||'').replace(/([a-z])([A-Z])/g,'$1 $2').replace(/([A-Za-z])(\d)/g,'$1 $2').replace(/[._]+/g,' ').trim().toLowerCase().replace(/[a-z]+/g,w=>SHORT[w]||w))||'Part';
+  return {callParts:f=>{called=f},KINDS,known,clipText,clipSeconds,tool,mode,rows,runs,runTitle,firstRound,reason,sentence,merge,partTitle}
 });

@@ -52,4 +52,9 @@ function dependencies(reply,parts){
       add(d.from,d.to,'inferred',d.why);
   return edges;
 }
-module.exports={normalize,normalizeSections,dependencies};
+// Chapters that are fixed (a STEP file of several parts): only their names, reasons and sections come from the reply.
+function named(reply,groups){
+  return groups.map(g=>{const a=reply.find(x=>g.parts.some(p=>x.parts.includes(p)))||{},same=a.parts&&a.parts.every(p=>g.parts.includes(p));
+    return {...g,...(same?{title:a.title,why:a.why||g.why}:{}),...(same&&a.sections&&a.parts.length===g.parts.length?{sections:a.sections,parts:a.parts}:{})}});
+}
+module.exports={normalize,named,normalizeSections,dependencies};

@@ -10,6 +10,9 @@ Chapters
 - Use 4 to 8 chapters for large models. For small models use as few chapters as the distinct jobs justify, even one. Main body first, then the systems mounted on it, small add-ons last.
   Inside a chapter, the part the others attach to comes first.
 - A part that another part uses comes before it. Every part appears exactly once.
+- If "chapters" are given, keep them exactly: the same chapters with the same parts, in the same order.
+  Only name them, say what each is for, and cut them into sections. Their names come from a CAD file: they may be
+  product codes or in another language. Say what the thing is in plain English ("MG90 ldb v2" is a servo motor).
 
 Sections
 - Cut each chapter into sections, like the chapters of a YouTube modeling video: one result a learner

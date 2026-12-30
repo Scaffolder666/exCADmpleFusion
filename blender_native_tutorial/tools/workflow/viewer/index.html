@@ -582,6 +582,12 @@ function base(m){const ids=m.operations.map(o=>o.id),c=m.content;
 function st(){return edits[M.id]||(edits[M.id]=base(M))}
 function ranges(list){const n=M.operations.length;return list.slice().sort((a,b)=>a.start-b.start).map((x,i,a)=>({...x,end:(a[i+1]?a[i+1].start:n)-1}))}
 function chapters(){return ranges(st().chapters)}
+// The parts of a STEP file are called what their chapter is called now, not "MG90 ldb v2" (same as recording_to_lesson.use_names).
+function calledPart(n){if(!M?.groups)return n;const chs=chapters(),key=chs.map(c=>c.start+c.title).join('|');
+  if(M._called?.key!==key){const to=new Map(),parts=chs.map(c=>new Set(M.operations.slice(c.start,c.end+1).map(objName)));
+    M.groups.forEach(g=>{const k=parts.findIndex(p=>g.parts.some(n=>p.has(n)));if(k>=0&&[...parts[k]].every(p=>g.parts.includes(p)))g.parts.forEach(p=>to.set(p,p.startsWith(g.title)?chs[k].title+p.slice(g.title.length):p))});
+    M._called={key,to};M._names=null}
+  return M._called.to.get(n)||n}
 function sections(){   // the learner's follow units, cut at chapter boundaries, numbered k.j
   const chs=chapters(),us=ranges(st().units),out=[];
   chs.forEach((c,k)=>{let j=0;us.forEach(u=>{const a=Math.max(u.start,c.start),b=Math.min(u.end,c.end);if(a<=b){j++;out.push({ch:k,j,start:a,end:b,title:u.start===a?u.title:u.title+' (cont.)',ustart:u.start})}})});
@@ -656,6 +662,7 @@ function applyAssemblies(m,asm){const runs=[];
   // else the rule units; a section never crosses a chapter
   const secOf={};asm.assemblies.forEach(a=>(a.sections||[]).forEach(sc=>sc.parts.forEach(p=>secOf[p]=sc)));
   const chOf={};chapters.forEach(c=>c.step_ids.forEach(id=>chOf[id]=c));
+  const called=t=>{(m.groups||[]).forEach(g=>{const a=asm.assemblies.find(a=>a.parts.includes(g.parts[0]));if(a&&!a.title.includes(g.title))t=t.split(g.title).join(a.title)});return t};   // a STEP file's own names
   const unitOf={};m.content.follow_units.forEach(u=>u.step_ids.forEach(id=>unitOf[id]=u));
   // a part that comes back after its section closed (a Boolean waiting for its cutter) stays in the section
   // just before it: Block's cut joins "Cut the cylinder bores"
@@ -664,7 +671,7 @@ function applyAssemblies(m,asm){const runs=[];
     if(sc&&last?.sc&&last.sc!==sc&&closedSec.has(sc)&&last.ch===u.ch){sc=last.sc;u=last}
     if(last?.sc&&last.sc!==sc)closedSec.add(last.sc);
     const same=u&&last&&(sc?last.sc===sc&&last.ch===u.ch:u===last);
-    if(same)units.at(-1).step_ids.push(o.id);else units.push({id:(sc?'sec':(u?.id||o.id))+'~'+units.length,title:sc?.title||u?.title||m.content.steps?.[o.id]?.title||o.operator,step_ids:[o.id]});last=u});
+    if(same)units.at(-1).step_ids.push(o.id);else units.push({id:(sc?'sec':(u?.id||o.id))+'~'+units.length,title:m.frames?.[o.id]?.shown?'In place already':called(sc?.title||u?.title||m.content.steps?.[o.id]?.title||o.operator),step_ids:[o.id]});last=u});
   return {...m,id:m.id+'~asm',title:asm.model||m.title,operations:ops,content:{...m.content,chapters,follow_units:units,assemblies:asm.assemblies,dependencySuggestions:asm.dependencies||[]}}}
 
 /* ----- persistence ----- */
@@ -1655,8 +1662,8 @@ function wireNotes(){const n=$('notes');loadNoteThumbs(n);
   n.querySelectorAll('[data-f]').forEach(e=>e.onblur=()=>{const id=e.dataset.id,f=e.dataset.f,val=e.textContent.trim(),r=(M.content.steps[id]||{})[f];const x=S0.steps[id]||(S0.steps[id]={});
     if(!val||val===r)delete x[f];else x[f]=val;if(!Object.keys(x).length)delete S0.steps[id];persist()});
   n.querySelectorAll('h3[data-u]').forEach(e=>e.onblur=()=>{const u=S0.units.find(x=>x.start===+e.dataset.u),v=e.textContent.replace(/ \(cont\.\)$/,'').trim();if(u&&v&&v!==u.title){u.title=v;persist();renderTabsOnly();renderHier()}});
-  // what the Blender lesson keeps (recording_to_lesson.normalize_*): titles 40 characters, a chapter's why 140; typing stops there
-  n.querySelectorAll('h3[data-u],[data-ch],[data-why]').forEach(e=>{const max=e.dataset.why!=null?140:40;
+  // what the Blender lesson keeps (recording_to_lesson.normalize_*): titles 40 characters, a chapter's why 300; typing stops there
+  n.querySelectorAll('h3[data-u],[data-ch],[data-why]').forEach(e=>{const max=e.dataset.why!=null?300:40;
     e.addEventListener('beforeinput',ev=>{if(!/^insert/.test(ev.inputType))return;const sel=getSelection(),cut=sel&&e.contains(sel.anchorNode)?sel.toString().length:0;
       const add=(ev.data??ev.dataTransfer?.getData('text/plain')??'').replace(/\s+/g,' ');if(e.textContent.length-cut+add.length>max)ev.preventDefault()})});
   n.querySelectorAll('[data-why]').forEach(e=>e.onblur=()=>{const c=S0.chapters.find(x=>x.start===+e.dataset.why),v=e.textContent.trim();if(c&&v!==(c.why??'')){c.why=v;persist()}});
@@ -1745,10 +1752,11 @@ function groupByRule(k,m){const a=Grouping.byRule(partsSummary(m),Emphasis.partT
 async function groupNow(k,m){
   const simple=async()=>{const p=await placeParts(m,plain);if(p!==m){const g=applyAssemblies(p,plain);g.byRule=true;showGrouped(k,plain,g)}
     aiStatus('The AI could not group the parts. Simple chapters are shown.')};
-  const cacheKey=m.id+"|dependencies-v1",keep=()=>{try{localStorage.setItem('cadpipe-asm-v1',JSON.stringify(asmCache))}catch(e){}};let a=m.groups?{assemblies:m.groups}:asmCache[cacheKey]||asmCache[m.id];   // a STEP file of several parts: a chapter for each
-  const plain=a?DATA.models[k]={...applyAssemblies(m,a),byRule:true}:groupByRule(k,m);   // shown until the final steps arrive; no AI wording for it
-  if(!a)aiStatus('Grouping the parts into chapters…');
-  if(!a)try{const r=await fetch('/api/assemble',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:m.title,parts:partsSummary(m)})});
+  const cacheKey=m.id+"|dependencies-v1"+(m.groups?'|named':''),keep=()=>{try{localStorage.setItem('cadpipe-asm-v1',JSON.stringify(asmCache))}catch(e){}};let a=asmCache[cacheKey]||asmCache[m.id];
+  const plain=a?DATA.models[k]={...applyAssemblies(m,a),byRule:true}:m.groups?DATA.models[k]={...applyAssemblies(m,{assemblies:m.groups}),assemblies:m.groups,id:m.id+'~rule',byRule:true}   // a STEP file of several parts: a chapter for each
+    :groupByRule(k,m);   // shown until the final steps arrive; no AI wording for it
+  if(!a)aiStatus(m.groups?'Naming the parts…':'Grouping the parts into chapters…');
+  if(!a)try{const r=await fetch('/api/assemble',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:m.title,parts:partsSummary(m),groups:m.groups})});
     if(!r.ok){return simple()}a=await r.json();if(!a.assemblies?.length){return simple()}asmCache[cacheKey]=a;keep()}catch(e){return simple()}
   if(!a.ways&&await planWays(m,a)){asmCache[cacheKey]=a;keep()}
   if(DATA.models[k]!==plain)return;aiStatus('');

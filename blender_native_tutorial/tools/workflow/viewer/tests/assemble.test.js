@@ -120,3 +120,12 @@ test('multi-level references retain independent shafts and both wall joins',()=>
   assert.match(handler.PROMPT,/split or join at any depth/);
   assert.match(handler.PROMPT,/Do not assume a final assembly/);
 });
+
+test('fixed chapters keep their parts; only the names and reasons are new',async()=>{
+  const groups=[{title:'Piede',why:'In blue.',parts:['Piede','Piede.001']},{title:'MG90 ldb v2',why:'',parts:['MG90 ldb v2','MG90 ldb v2 hole']}];
+  const res=await call({parts:[{name:'Piede'},{name:'MG90 ldb v2'},{name:'MG90 ldb v2 hole'}],groups},{assemblies:[
+    {title:'Foot',why:'It stands on the ground.',parts:['Piede']},{title:'Servo motor',why:'It moves the leg.',parts:['MG90 ldb v2','MG90 ldb v2 hole']}]});
+  assert.deepEqual(res.body.assemblies.map(a=>[a.title,a.why,a.parts]),[['Foot','It stands on the ground.',['Piede','Piede.001']],['Servo motor','It moves the leg.',['MG90 ldb v2','MG90 ldb v2 hole']]]);
+  const mixed=await call({parts:[{name:'Piede'},{name:'MG90 ldb v2'}],groups},{assemblies:[{title:'All',why:'x',parts:['Piede','MG90 ldb v2']}]});
+  assert.deepEqual(mixed.body.assemblies.map(a=>a.title),['Piede','MG90 ldb v2']);      // a reply that mixes them is not used
+});

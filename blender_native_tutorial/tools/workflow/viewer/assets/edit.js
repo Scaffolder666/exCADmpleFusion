@@ -16,7 +16,7 @@ function firstRound(){return M._firstRound instanceof Map?M._firstRound:(M._firs
 function aiRound(i){const a=wordOf(M.operations[i])?.emphasize;return Array.isArray(a)?Object.fromEntries(a.filter(k=>firstRound().get(i)?.[k]).map(k=>[k,true])):null}
 function whyMarked(i,kind){const r=Emphasis.reason(M.operations,i,kind,firstRound());return aiRound(i)?.[kind]?'AI: '+r+'.':r&&!wordOf(M.operations[i])?r[0].toUpperCase()+r.slice(1)+'.':'Added by you.'}
 // What the teacher says in a clip: the author's words; what a known tool does is always said the same way; else the AI's words.
-function clipSay(i,kind){const o=M.operations[i],ai=kind==='tool'&&Emphasis.known(o)?'':wordOf(o)?.say?.[kind];return emphasisOf(i)[kind]?.say??(ai?plain(ai):Emphasis.clipText(kind,o))}
+function clipSay(i,kind){const o=M.operations[i];if(shownPart(i)&&kind==='callout'&&!emphasisOf(i).callout?.say)return 'I would start with a simple shape here.';const ai=kind==='tool'&&Emphasis.known(o)?'':wordOf(o)?.say?.[kind];return emphasisOf(i)[kind]?.say??(ai?plain(ai):Emphasis.clipText(kind,o))}
 function emphasisOf(i){const o=M.operations[i];return Emphasis.merge(aiRound(i)||firstRound().get(i),st().steps[o.id])}
 function setEmphasis(i,kind,value){const id=M.operations[i].id,x=st().steps[id]||(st().steps[id]={});(x.emphasis||(x.emphasis={}))[kind]=value;persist()}
 // An emphasis is a clip of its own: first the mode, then the tool, before the step; a callout once the step is done.
@@ -26,7 +26,7 @@ function clipsOf(i){const e=emphasisOf(i);return CLIP_ORDER.filter(k=>e[k]).map(
 function setClip(i,kind,v){setEmphasis(i,kind,{...(emphasisOf(i)[kind]||{}),...v});retime(i,kind)}
 function retime(i,kind){buildTimeline();const c=kind&&T[i].clips.find(c=>c.kind===kind);playing=false;stopAt=null;setPlay();seek((c?c.start:T[i].start)+.01);renderEdit();renderHier()}
 function playClip(i,kind){const c=T[i].clips.find(c=>c.kind===kind);if(!c)return;endIntro();seek(c.start+.01,true);playing=true;stopAt=c.end-.02;setPlay()}
-function emphasisExport(){const out={};M.operations.forEach((o,i)=>{const key=stepKey(o),e=emphasisOf(i),clips=clipsOf(i);if(key&&clips.length)out[key]={...out[key],...Object.fromEntries(clips.map(c=>[c.kind,{...(e[c.kind]===true?{}:e[c.kind]),say:c.say,sec:c.sec}]))}});return out}
+function emphasisExport(){const out={};M.operations.forEach((o,i)=>{const key=shownPart(i)?'part:'+calledPart(objName(o)):stepKey(o),e=emphasisOf(i),clips=clipsOf(i);if(key&&clips.length)out[key]={...out[key],...Object.fromEntries(clips.map(c=>[c.kind,{...(e[c.kind]===true?{}:e[c.kind]),say:c.say,sec:c.sec}]))}});return out}
 // New wording can bring clips, so later steps start later. The playhead stays on the same moment of the same step.
 function retimeAll(){const r=T[cur],inAct=time>=r.act,at=time-(inAct?r.act:r.start),stop=stopAt===null?null:stopAt-r.end;buildTimeline();const n=T[cur];if(stop!==null)stopAt=n.end+stop;
   time=inAct?n.act+at:n.clips.length?n.start+Math.min(at,n.act-n.start-.01):n.act}
@@ -40,7 +40,7 @@ function playStep(i){seek(T[i].start+.01,true);if(matchMedia('(prefers-reduced-m
 
 /* Voice: a section's name as it opens, the words of a clip, the sentence of a step. False: hold the playhead, she is still speaking. */
 function narrate(dt){const c=clipNow(),o=M.operations[cur],t=text(o),end=c?c.end:T[cur].done;
-  if(!Voice.say(M.id+'|'+cur+(c?c.kind:''),c?c.say:(t.do||t.why)&&!/transform_apply/.test(o.args?.recorded?.op||'')?sayOf(cur):''))return false;
+  if(!Voice.say(M.id+'|'+cur+(c?c.kind:''),c?c.say:(t.do||t.why||shownPart(cur))&&!/transform_apply/.test(o.args?.recorded?.op||'')?sayOf(cur):''))return false;
   return !(Voice.busy()&&time+dt>=end-.03)}
 function wireVoice(){const b=$('voiceB'),show=()=>{const on=Voice.isOn();b.title=on?'Voice on':'Voice off';b.setAttribute('aria-pressed',String(on));
     b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z" fill="currentColor"/>'+(on?'<path d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/>':'<path d="M16 9.500l5 5M21 9.500l-5 5"/>')+'</svg>'};
@@ -53,24 +53,28 @@ function blenderFloor(){if(floor)S.remove(floor);floor=null;if(!recorded())retur
 
 /* Outline and cards */
 // Written text with a part's file name ("CylHole2") says it in words ("cylinder hole 2").
-function plain(s){if(!(M._words instanceof Array))M._words=[...new Set(M.operations.map(objName))].filter(n=>/^[A-Z][a-z]+$/.test(n)).map(n=>[new RegExp('(?<!Add )\\b'+n+'\\b','g'),n.toLowerCase()]);
-  if(!(M._names instanceof Map))M._names=new Map([...new Set(M.operations.map(objName))].filter(n=>n&&/[a-z][A-Z]|\d|[._]/.test(n)).sort((a,b)=>b.length-a.length).map(n=>[n,Emphasis.partTitle(n).toLowerCase()]));
+function plain(s){calledPart('');if(!(M._words instanceof Array))M._words=[...new Set(M.operations.map(objName))].filter(n=>/^[A-Z][a-z]+$/.test(n)).map(n=>[new RegExp('(?<!Add )\\b'+n+'\\b','g'),n.toLowerCase()]);
+  if(!(M._names instanceof Map))M._names=new Map([...new Set(M.operations.map(objName))].filter(n=>n&&(/[a-z][A-Z]|\d|[._]/.test(n)||calledPart(n)!==n)).sort((a,b)=>b.length-a.length).map(n=>[n,Emphasis.partTitle(n).toLowerCase()]));
   let t=String(s||'');for(const [n,w] of M._names)t=t.split(n).join(w);for(const [n,w] of M._words)t=t.replace(n,w);return t.replace(/(^|[.!?] )([a-z])/g,(_,a,c)=>a+c.toUpperCase())}
-const titleOf=i=>plain(text(M.operations[i]).title||Emphasis.tool(M.operations[i]).name);
+Emphasis.callParts(calledPart);
+// A part that is only shown has no steps. Its line is the chapter's: what it is for. How the author would build it is a callout on it (user request 2026-12-30).
+const shownPart=i=>!!M.frames[M.operations[i].id]?.shown;
+const chapterOf=i=>chapters().findIndex(c=>i>=c.start&&i<=c.end);
+const titleOf=i=>shownPart(i)?chapters()[chapterOf(i)].title:plain(text(M.operations[i]).title||Emphasis.tool(M.operations[i]).name);
 const runsIn=s=>Emphasis.runs(M.operations,s.start,s.end,objName);
-function sayOf(i){const o=M.operations[i],t=text(o);return plain(t.do||t.why||Emphasis.tool(o).say)}
+function sayOf(i){if(shownPart(i))return whyOf(chapterOf(i));const o=M.operations[i],t=text(o);return plain(t.do||t.why||Emphasis.tool(o).say)}
 const partImg=n=>{const have=thumbs[partKey(n)];return `<img alt="" data-part-pic="${esc(n)}"${have?` src="${have}"`:''}>`};
 // A card has two halves (user decision 2026-12-28). The upper one shows: what to do and what for, and the steps of the
 // part with the current one lit. The lower one is where the author adds an explanation: its words and its time.
-function cardHtml(run){const o=M.operations[cur],t=text(o),e=emphasisOf(cur),title=titleOf(cur),part=Emphasis.runTitle(M.operations,run),why=t.do&&t.why&&(t._e.why||!/\d/.test(t.why))?plain(t.why):'';
+function cardHtml(run){const o=M.operations[cur],t=text(o),e=emphasisOf(cur),title=titleOf(cur),part=Emphasis.runTitle(M.operations,run),shown=shownPart(cur),why=!shown&&t.do&&t.why&&(t._e.why||!/\d/.test(t.why))?plain(t.why):'';
   const add=(k,label)=>e[k]?'':`<button type="button" data-emph="${k}"><b>+</b>${clipIcon(k,o,22)}${label}</button>`;
   return `<div class="card" data-part="${esc(run.name)}"><div class="top">${partImg(run.name)}<div>${title.toLowerCase().includes(Emphasis.partTitle(run.name).toLowerCase())?'':`<p class="pn">${esc(part)}</p>`}
-    <p class="doit" contenteditable="true" data-f="title" data-id="${o.id}">${esc(title)}</p><p class="say" contenteditable="true" data-f="do" data-id="${o.id}">${esc(sayOf(cur))}</p>${why?`<p class="for" contenteditable="true" data-f="why" data-id="${o.id}">${esc(why)}</p>`:''}</div>${moreButton('part',run.steps[0],part)}</div>
-    <div class="made"><span>Steps</span>${Emphasis.rows(M.operations,run.steps,i=>!!emphasisOf(i).callout).map(r=>`<div class="md"><div>${r.tiles.map(x=>{if(x.callout)return `<button type="button" class="tb" data-callout="${x.steps[0]}">${calloutIcon(28)}Callout</button>`;
+    <p class="doit" contenteditable="${!shown}" data-f="title" data-id="${o.id}">${esc(title)}</p><p class="say" contenteditable="true" data-f="do" data-id="${o.id}">${esc(sayOf(cur))}</p>${why?`<p class="for" contenteditable="true" data-f="why" data-id="${o.id}">${esc(why)}</p>`:''}</div>${moreButton('part',run.steps[0],part)}</div>
+    ${shown?'':`<div class="made"><span>Steps</span>${Emphasis.rows(M.operations,run.steps,i=>!!emphasisOf(i).callout).map(r=>`<div class="md"><div>${r.tiles.map(x=>{if(x.callout)return `<button type="button" class="tb" data-callout="${x.steps[0]}">${calloutIcon(28)}Callout</button>`;
       const n=x.steps.filter(i=>Emphasis.tool(M.operations[i]).name===x.name).length,on=x.steps.includes(cur);
-      return `<button type="button" class="tb" data-steps="${x.steps}" data-seek="${x.steps.find(i=>i>cur&&on)??x.steps[0]}">${BLENDER_ICONS[iconName(x)]?toolIcon(iconName(x),28):''}${esc(x.name)}${n>1?' ×'+n:''}${x.key||x.modifier?`<em>${x.key||'Modifier'}</em>`:''}</button>`}).join('')}</div><small>${r.mode}</small></div>`).join('')}</div>
+      return `<button type="button" class="tb" data-steps="${x.steps}" data-seek="${x.steps.find(i=>i>cur&&on)??x.steps[0]}">${BLENDER_ICONS[iconName(x)]?toolIcon(iconName(x),28):''}${esc(x.name)}${n>1?' ×'+n:''}${x.key||x.modifier?`<em>${x.key||'Modifier'}</em>`:''}</button>`}).join('')}</div><small>${r.mode}</small></div>`).join('')}</div>`}
     <div class="act">${T[cur].clips.map(c=>`<div class="clip" data-clip="${c.kind}"><button type="button" class="cp" title="Play this explanation" aria-label="Play this explanation"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M7 4v16l13-8z" fill="currentColor"/></svg></button>
-      <div><p contenteditable="true">${esc(c.say)}</p><small>${esc(whyMarked(cur,c.kind))}</small></div><span class="sec" title="As long as it takes to say this. Change it to stay longer or shorter."><button type="button" data-d="-1" aria-label="Shorter">−</button>${c.sec} s<button type="button" data-d="1" aria-label="Longer">+</button></span><button type="button" class="rm" data-emph="${c.kind}" title="Take it out" aria-label="Take it out">×</button></div>`).join('')}<div class="emr">${add('tool','Explain the tool')}${add('mode','Explain the mode')}${add('callout','Callout')}</div></div></div>`}
+      <div><p contenteditable="true">${esc(c.say)}</p><small>${esc(whyMarked(cur,c.kind))}</small></div><span class="sec" title="As long as it takes to say this. Change it to stay longer or shorter."><button type="button" data-d="-1" aria-label="Shorter">−</button>${c.sec} s<button type="button" data-d="1" aria-label="Longer">+</button></span><button type="button" class="rm" data-emph="${c.kind}" title="Take it out" aria-label="Take it out">×</button></div>`).join('')}<div class="emr">${shown?'':add('tool','Explain the tool')+add('mode','Explain the mode')}${add('callout',shown?'Your idea':'Callout')}</div></div></div>`}
 function partRow(run){const {steps}=run,part=Emphasis.runTitle(M.operations,run),tools=[...new Map(steps.map(i=>Emphasis.tool(M.operations[i])).filter(t=>t.name!=='Apply').map(t=>[iconName(t),t])).values()];
   return `<div class="pc" data-part="${esc(run.name)}" data-seek="${steps[0]}">${partImg(run.name)}<div><button type="button" class="pick">${esc(part)}</button><div class="ti" title="${esc(tools.map(t=>t.name).join(', '))}">${tools.map(t=>toolIcon(iconName(t),22,t.key||t.name)).join('')}${steps.some(i=>emphasisOf(i).callout)?calloutIcon(22):''}</div></div>${moreButton('part',steps[0],part)}</div>`}
 // Nothing to choose (a section's first part): no button.
@@ -91,7 +95,8 @@ function wireEdit(box){loadNoteThumbs(box);
   box.querySelectorAll('[data-emph]').forEach(b=>b.onclick=()=>{const k=b.dataset.emph,on=!emphasisOf(cur)[k];if(k==='callout'&&on){startPick(cur);return}setEmphasis(cur,k,on);retime(cur,on?k:null);if(on)playClip(cur,k);box.querySelector(`[data-emph="${k}"]`)?.focus()});
   box.querySelectorAll('.card [data-f]').forEach(el=>{el.onfocus=()=>{playing=false;setPlay()};el.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();el.blur()}};
     el.onblur=()=>{const {id,f}=el.dataset,v=el.textContent.trim(),x=st().steps[id]||{},i=M.operations.findIndex(o=>o.id===id),shown=f==='do'?sayOf(i):f==='title'?titleOf(i):f==='why'?plain(text(M.operations[i]).why):text(M.operations[i])[f];
-      if(v===shown)return;if(v)st().steps[id]={...x,[f]:v};else{delete x[f];if(!Object.keys(x).length)delete st().steps[id]}persist();cueShown='';if(!v)renderEdit()}});
+      if(v===shown)return;if(f==='do'&&shownPart(i)){st().chapters.find(c=>c.start===chapters()[chapterOf(i)].start).why=v.slice(0,300);persist();if(!v)renderEdit();return}
+      if(v)st().steps[id]={...x,[f]:v};else{delete x[f];if(!Object.keys(x).length)delete st().steps[id]}persist();cueShown='';if(!v)renderEdit()}});
   box.querySelectorAll('.clip').forEach(el=>{const k=el.dataset.clip,c=T[cur].clips.find(c=>c.kind===k),i=cur,p=el.querySelector('p');
     el.querySelector('.cp').onclick=()=>playClip(i,k);
     el.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>setClip(i,k,{sec:Math.max(2,Math.min(20,c.sec+ +b.dataset.d))}));
