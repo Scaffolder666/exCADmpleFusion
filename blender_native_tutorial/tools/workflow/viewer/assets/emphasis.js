@@ -42,7 +42,7 @@
   const EXPLAIN={'Add Cube':'Add Cube makes a box.','Add Cylinder':'Add Cylinder makes a round part.',Scale:'Scale makes a part bigger or smaller.',
     Rotate:'Rotate turns a part.',Move:'Move slides a part.',Inset:'Inset draws a smaller outline inside a face.',Extrude:'Extrude pulls a face out.',
     Bevel:'Bevel cuts off a sharp edge.',Boolean:'Boolean cuts one shape out of another.',Array:'Array makes copies in a row.',
-    Mirror:'Mirror makes the other side for you.',Apply:'Apply saves the size.','Loop Cut':'Loop Cut adds a line around the shape.',
+    Mirror:'Mirror makes the other side for you.',Apply:'Apply saves the size or the angle.','Loop Cut':'Loop Cut adds a line around the shape.',
     Screw:'Screw turns an outline round, into something solid.',Merge:'Merge turns several points into one.',Fill:'Fill turns an outline into a face.'};
   const known=o=>!!EXPLAIN[tool(o).name];
   function clipText(kind,o){
