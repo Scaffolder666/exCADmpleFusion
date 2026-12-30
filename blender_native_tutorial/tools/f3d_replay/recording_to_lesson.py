@@ -1130,7 +1130,7 @@ def write(blend_out, expect_out, give=(), sections=None, by_place=()):
         steps.append({"id": "%s:given" % ident, "seq": first[0] if first else -1, "operator": "object.part_given",
                       "args": {"vertices": vs, "faces": fs, "location": [0.0, 0.0, 0.0]},
                       "select": "none", "mode": "OBJECT", "object": ident, "part": name, "group": name,
-                      "title": ("Finished: %s" if name in (data.get("shown") or ()) else "Given: %s") % name, "tool": "Shown finished", "given_reason": why})
+                      "title": ("Finished: %s" if name in (data.get("shown") or ()) else "Given: %s") % name, "tool": name if name in (data.get("shown") or ()) else "Shown finished", "given_reason": why})
         if name in parts:
             report[name] = "given: not a mesh"
     for name in parts:      # pieces joined into another part are gone from the scene, but still built

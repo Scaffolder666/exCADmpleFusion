@@ -4156,7 +4156,7 @@ THUMB_NEW=(.93,.45,.93)   # the part this stage adds (project lessons), the teac
 
 
 def _thumb_triangles(lesson,index):
-    """(triangles, is-new flag per triangle, framing points) for the picture
+    """(triangles, 0 / 1 new / 2 only shown per triangle, framing points) for the picture
     at the end of step `index`. A project lesson's picture is the whole
     teacher model so far (user feedback 2026-12-18: a rod or a block alone
     says nothing about the engine; the cards should build it up), framed on
@@ -4171,7 +4171,7 @@ def _thumb_triangles(lesson,index):
         return v,v[t]
     if not lesson.get('project'):
         v,tri=tris(steps[index]['frames'][-1])
-        return tri,np.zeros(len(tri),dtype=bool),v
+        return tri,np.zeros(len(tri),dtype=int),v
     def latest(upto):
         last={}
         for i in range(upto):
@@ -4185,7 +4185,7 @@ def _thumb_triangles(lesson,index):
         now={steps[index].get('object')}
     parts=[];flags=[]
     for name,i in latest(index+1).items():
-        _,tri=tris(steps[i]['frames'][-1]);parts.append(tri);flags.append(np.full(len(tri),name in now))
+        _,tri=tris(steps[i]['frames'][-1]);parts.append(tri);flags.append(np.full(len(tri),2 if engine.is_given(steps[i]) else int(name in now)))
     whole=[tris(steps[i]['frames'][-1])[0] for i in latest(len(steps)).values()]
     return np.concatenate(parts),np.concatenate(flags),np.concatenate(whole)
 
@@ -4203,7 +4203,7 @@ def _step_thumb(index):
         eye=np.array(THUMB_EYE,dtype=np.float32);eye/=np.linalg.norm(eye)
         light=eye+np.array((-.3,.2,.6),dtype=np.float32);light/=np.linalg.norm(light)
         shade=np.clip(.30+.55*np.abs(n@light)+.15*np.abs(n@eye),0,1)
-        tint=np.where(new[:,None],np.array(THUMB_NEW,dtype=np.float32),np.array((.80,.80,.80),dtype=np.float32))
+        tint=np.array([(.80,.80,.80),THUMB_NEW,TEACHER_GIVEN],dtype=np.float32)[new]
         rgb=np.repeat(shade[:,None]*tint,3,axis=0)
         colors=np.concatenate([rgb,np.ones((len(rgb),1),dtype=np.float32)],axis=1)
         pos=tri.reshape(-1,3)
@@ -5565,15 +5565,16 @@ def _draw_references(p,theme):
     shader=_shader()
     offset=_home()
     faded='fade' in _aids(p)
+    view=getattr(bpy.context.space_data,'region_3d',None);distance=view.view_distance if view else _model_span()
+    clear=2*max(.2,future_alpha(distance,_model_span(),False)/FUTURE_EDGE[3])    # parts only shown: clear from afar, faint close to the work
     for ref in _part_references(p):
         k=2 if faded else 0 if _near(ref['center'],p) else 1
-        _draw_shaded(ref,TEACHER_GIVEN if ref['given'] else REFERENCE_FILL,theme['light'],REFERENCE_ALPHA[k]*(2 if ref['given'] else 1),offset)
+        _draw_shaded(ref,TEACHER_GIVEN if ref['given'] else REFERENCE_FILL,theme['light'],REFERENCE_ALPHA[k]*(clear if ref['given'] else 1),offset)
         if not ref['edges']:continue
         if ref.get('line_offset')!=offset:     # built once; thousands of lines per part
             pts=engine.dashed(ref['edges'],REFERENCE_DASH*_model_span())+np.array(offset,dtype=np.float32)
             ref['lines']=batch_for_shader(shader,'LINES',{'pos':pts});ref['line_offset']=offset
-        shader.bind();shader.uniform_float('color',(*(TEACHER_GIVEN if ref['given'] else REFERENCE_EDGE[k][:3]),REFERENCE_EDGE[k][3]));ref['lines'].draw(shader)
-    view=getattr(bpy.context.space_data,'region_3d',None);distance=view.view_distance if view else _model_span()
+        shader.bind();shader.uniform_float('color',(*(TEACHER_GIVEN if ref['given'] else REFERENCE_EDGE[k][:3]),REFERENCE_EDGE[k][3]*(min(1.,clear/2) if ref['given'] else 1.)));ref['lines'].draw(shader)
     for ref,mine in _future_references(p):      # lines only: hundreds of parts stay cheap to draw
         alpha=future_alpha(distance,_model_span(),mine)
         if not ref['edges'] or alpha<.005:continue
