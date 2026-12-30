@@ -97,7 +97,7 @@ def along(solid, z, size):
     levels = [lo]
     for h, _ in sorted(at):
         if h - levels[-1] > thin and hi - h > thin: levels.append(h)
-    levels.append(hi); near = 2e-3 * size; x = C.basis(z)[0]; adds, cuts = [], []
+    levels.append(hi); near = 1e-3 * size; x = C.basis(z)[0]; adds, cuts = [], []
     if hi - lo < 1e-6: return None
     def slice_(m):
         o = C.arr(solid.Center()); return cq.Face.makePlane(4 * size, 4 * size, C.V3(*(o + z * (m - o @ z))), C.V3(*z)).intersect(solid).Faces()

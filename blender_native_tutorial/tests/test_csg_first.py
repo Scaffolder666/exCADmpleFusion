@@ -98,3 +98,11 @@ def test_the_way_with_less_to_draw_is_taken(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(S.subprocess, "run", lambda cmd, **k: (given.extend(json.load(open(cmd[-2]))), open(cmd[-1], "w").close()))
     monkeypatch.setattr(sys, "argv", ["x", src, src[:-5] + ".blend", "blender"]); S.main()
     assert len(given[0]["pieces"]) == 3
+
+
+def test_small_teeth_are_kept_when_the_part_stands_slanted():
+    """The live servo: its box round a slanted part was larger, and the 0.1 mm high teeth were taken for nothing."""
+    import math, cadquery as cq, layers
+    P = [(r * math.cos(a), r * math.sin(a)) for k in range(60) for r, d in ((2.4, -.5), (2.5, -.5), (2.5, .5), (2.4, .5)) for a in ((k + d * .4) * math.pi / 30,)]
+    way = layers.outline(cq.Workplane().polyline(P).close().extrude(3).faces("<Z").val().outerWire(), 1e-3 * 54)
+    assert len(way) == 240
