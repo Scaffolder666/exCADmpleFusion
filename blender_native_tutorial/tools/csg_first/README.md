@@ -42,6 +42,17 @@ Of a file with several parts, each taught part becomes one object: its modifiers
 Spider robot, run locally on 2026-12-30 (6 minutes): 6 of 7 different parts are made, before that 3. Volume shared with the original: body .975 (14 shapes), foot .987 (4), battery .985 (1), servo .997 (11), thigh .999 (17), horn .997 (10).
 The top plate (about 200 holes) stays blue. This number is about volume: a small missing hole hardly changes it.
 
+### Parts it was not made for
+
+The numbers in `step_to_blend.py` and `layers.py` were chosen while looking at the spider. So the same code was run, without a change, on 64 parts of other people's models: FreeCAD's public parts library, drawn at random, at most two files a folder, one solid a file (2026-12-30, 30 s search, no second search).
+
+| | Taught (90 % or more the same, at most 40 shapes) |
+|---|---|
+| Search only | 44 / 64 |
+| Search, then `layers.py` | 55 / 64 |
+
+No part was lost. The new ones just above 90 % (key, can, pipe fitting) can be recognized; slanted sides, threads and rounded edges are missing or become steps. Not taught: bent pipes, cut stones, a cup, a crystal, a camera case, and the like. Shapes were compared, not built in Blender.
+
 ## Harder parts: CADMAGEDDON writes the program
 
 CADMAGEDDON (arXiv 2611.22563, github.com/kulibinai/cadmageddon, MIT) turns a mesh of one part into a CadQuery program; an AI chooses, its geometry tools measure. We use it unchanged except for two additions: `teaching_rules.md` at the end of its prompt (plain body first, one gap, copy it round), and a refusal of "done" while one outline has more than 14 sides. The AI was a cheap one, not the one used in the paper.
