@@ -321,6 +321,13 @@ def do_obj(nt, step, need):
         if a['orient'] == 'LOCAL':value = src.matrix_world.to_3x3().normalized() @ value
         dup = bpy.ops.object.duplicate_move_linked if a['linked'] else bpy.ops.object.duplicate_move
         dup(TRANSFORM_OT_translate={'value': tuple(value)})
+    elif need == 'apply_all':           # the pieces, this part last (active), Object > Convert > Mesh
+        object_mode()
+        for o in tuple(bpy.context.selected_objects):o.select_set(False)
+        for p in a['parts']:find_part(nt, places[p]).select_set(True)
+        main = find_part(nt, places[step['object']])
+        main.select_set(True);bpy.context.view_layer.objects.active = main
+        bpy.ops.object.convert(target='MESH')
     elif need == 'join':                # the pieces, this part last (active), Ctrl+J
         before = {p['id']: p for p in S_steps(nt)[S_steps(nt).index(step) - 1]['placements']}
         main = join_target(nt, step);pieces = []      # also when the learner joins inside a larger turn
@@ -454,6 +461,9 @@ def build_object_step(nt, step):
         needs = {'object.curve_add': ('curve_add',), 'curve.point_move': ('curve_move',),
                  'object.curve_settings': ('curve_bevel',), 'object.convert': ('convert',)}[step['operator']]
         for need in needs:do_obj(nt, step, need)
+        bpy.context.view_layer.update();return
+    if step['operator'] == 'object.apply_all':
+        if any(find_part(nt, p).modifiers for p in step['placements'] if p['id'] in [step['object'], *step['args']['parts']]):do_obj(nt, step, 'apply_all')
         bpy.context.view_layer.update();return
     if step['operator'] == 'object.join':
         if nt._apart(S_steps(nt).index(step)):do_obj(nt, step, 'join');bpy.context.view_layer.update()

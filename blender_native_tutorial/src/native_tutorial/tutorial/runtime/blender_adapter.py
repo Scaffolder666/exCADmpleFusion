@@ -4077,6 +4077,8 @@ def _object_check(spec):
         src=[it for it in parts if _exact_place(it,place)] or [it for it in parts if _same_place(it,place)]
         # obj_linked: Alt+D, a linked copy of the part to copy
         return any(active.data==it[0].data for it in src) and (spec['type']=='obj_pick' or active.data.users>=spec['users'])
+    if spec['type']=='obj_all_applied':  # Convert to Mesh: no piece has a modifier left
+        return _same_place(item,spec['place']) and not any(it[0].modifiers for p in [spec['place'],*spec['pieces']] for it in _there(p))
     if spec['type']=='obj_joined':
         steps=S['lesson']['steps'];place=spec['place']
         index=next(i for i,st in enumerate(steps) if st.get('operator')=='object.join' and st.get('object')==place['id'] and place in st['placements'])

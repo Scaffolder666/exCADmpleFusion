@@ -163,6 +163,7 @@ OBJECT_OPS={'object.part_add':{'kind','size','location'},
             # source's own axes when orient is LOCAL); Ctrl+J joins parts into this one.
             'object.duplicate':{'source','linked','value','orient'},
             'object.join':{'parts'},
+            'object.apply_all':{'parts'},      # Object ▸ Convert ▸ Mesh on this part and these: every modifier applied at once
             # Curves (2026-12-19): Add ▸ Curve ▸ Bezier or Path; in Edit Mode
             # click control points and move them (G) or extrude them (E) by a
             # typed value; Properties ▸ Object Data ▸ Geometry ▸ Bevel Depth and
@@ -248,8 +249,8 @@ def _validate_object_step(step,ident):
         return
     if op in ('object.curve_add','curve.point_move','object.curve_settings','object.convert'):
         _validate_curve(op,args,ident);return
-    if op=='object.join':
-        if not isinstance(args['parts'],list) or not args['parts'] or not all(isinstance(x,str) and x for x in args['parts']):
+    if op in ('object.join','object.apply_all'):
+        if not isinstance(args['parts'],list) or not args['parts'] and op=='object.join' or not all(isinstance(x,str) and x for x in args['parts']):
             raise ValueError(f'Invalid join in step {ident}')
         return
     if op!='object.transform_apply' and (not _vector3(args['location']) or ('rotation' in args and not _vector3(args['rotation']))):

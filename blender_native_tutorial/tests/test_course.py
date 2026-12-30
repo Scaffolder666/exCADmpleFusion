@@ -419,6 +419,21 @@ class RecordedLessonTests(unittest.TestCase):
         self.assertTrue(schema.valid_selector({'indices': [3], 'mode': 'FACE', 'center': [1, 0, -.5]}))
         self.assertFalse(schema.valid_selector({'indices': [3], 'mode': 'FACE', 'center': [1, 0]}))
 
+    def test_every_cut_of_every_piece_is_applied_at_once(self):
+        """User decision 2026-12-30: eight times Apply became one Convert to Mesh, before the pieces are joined."""
+        add = lambda n: {'op': 'mesh.primitive_cube_add', 'mode': 'OBJECT', 'object': n, 'props': {}}
+        parts, report, _ = RL.convert({'steps': [add('Leg'), add('Plate'),
+            {'op': 'object.convert', 'mode': 'OBJECT', 'object': 'Leg', 'props': {'target': 'MESH'}, 'others': ['Plate']},
+            {'op': 'object.join', 'mode': 'OBJECT', 'object': 'Leg', 'props': {}, 'joined': ['Plate']}]})
+        self.assertEqual(report, {'Leg': 'taught', 'Plate': 'taught'})
+        st = parts['Leg'][1]
+        self.assertEqual([s['operator'] for s in parts['Leg']], ['object.primitive_add', 'object.apply_all', 'object.join'])
+        schema.validate_spec({'format': schema.FORMAT, 'base': {'kind': 'empty'}, 'steps': parts['Leg']})
+        box = lambda i, n: {'id': i, 'part': n, 'lo': [0, 0, 0], 'hi': [1, 1, 1], 'count': 8}
+        places = [box(st['object'], 'Leg'), box(st['args']['parts'][0], 'Plate')]
+        sub, = A.sub_actions(dict(st, placements=places, frames=[]))
+        self.assertEqual((sub['key'], sub['check']['pieces']), ('apply_all', places[1:]))
+
     def test_modifiers_are_taught_and_stay_live(self):
         rec = {'steps': [
             {'op': 'mesh.primitive_cube_add', 'mode': 'OBJECT', 'object': 'Block', 'props': {}},

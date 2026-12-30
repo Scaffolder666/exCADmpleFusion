@@ -35,6 +35,7 @@ MESH = {'mesh.extrude_region_move': 'Pull the marked {thing} until it reaches th
         'object.curve_settings': 'Make the line thick, like a wire.',
         'object.curve_add': 'Add a line. It will become the {name}.',
         'object.join': 'Join the selected parts into one.',
+        'object.apply_all': 'Select the pieces and make their cuts stay. Nothing moves.',
         'object.convert': 'Turn the {name} into a normal shape that can be edited.'}
 
 

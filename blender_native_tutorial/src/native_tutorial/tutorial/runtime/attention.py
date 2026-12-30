@@ -30,6 +30,7 @@ TOOL_COPY={        # the simplest words (user decision 2026-12-28), the same as 
     'object.modifier_add':'A modifier changes the part. You can always take it off.',
     'object.modifier_set':'Change the settings until the part fits.',
     'object.modifier_apply':'Apply makes the change stay.',
+    'object.apply_all':'Convert to Mesh makes all the changes stay.',
     'object.duplicate':'Make a second one of this part.',
     'object.join':'Make several parts one part.',
 }

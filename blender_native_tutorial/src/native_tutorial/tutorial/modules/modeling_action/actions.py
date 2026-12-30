@@ -363,6 +363,13 @@ def object_actions(step,mm=None):
                  'again':'Select the pieces, this part last, Ctrl+J.',
                  'you':'Select the pieces, Shift-click this part last, then press Ctrl+J',
                  'check':{'type':'obj_joined','place':mine}}]
+    if op=='object.apply_all':
+        pieces='Click the pieces, Shift-click this part last' if a['parts'] else 'Click this part'
+        return [{'key':'apply_all','keycap':'','label':pieces+'  ▸  Object  ▸  Convert  ▸  Mesh','anchor':'Object',
+                 'say':'All the cuts are made. Now I make them stay, all at once. '+pieces+'. Then Object, Convert, Mesh.',
+                 'again':'Object menu, Convert, Mesh.',
+                 'you':pieces+', then open the Object menu ▸ Convert ▸ Mesh',
+                 'check':{'type':'obj_all_applied','place':mine,'pieces':[places[p] for p in a['parts'] if p in places]}}]
     if op in CURVE_OPS:
         return _curve_actions(step,op,a,mine,mm)
     if op=='object.place':

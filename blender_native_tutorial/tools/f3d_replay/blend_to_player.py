@@ -832,6 +832,9 @@ def _teach(step, mm):
                 f"{_move_text(_macro(step, 'transform.translate'), mm)}.", "Extrude (E)")
     if op == "curve.settings":
         return ("Curve shape settings", _curve_settings_text(props, mm), "Curve properties")
+    if op == "object.convert" and "others" in step:
+        them = f"Select {', '.join(step['others'])}, then Shift+click {step['object']}" if step["others"] else f"Click {step['object']}"
+        return ("Make the cuts stay", f"{them}. Object ▸ Convert ▸ Mesh applies every modifier at once.", "Convert")
     if op == "object.convert":
         target = str(props.get("target", "MESH"))
         return (f"Convert to {target.title()}", f"Object ▸ Convert ▸ {target.title()}. "
@@ -1064,6 +1067,8 @@ def _design_sections(name, steps):
                      f"Give the {name} height" if props.get("extrude") else f"Set how the {name} is drawn")
             if "object.convert" in ops:
                 title += " and make it a mesh"
+        elif phase == "finish" and any("others" in s for s in group):
+            title = "Make the cuts stay"
         elif phase == "finish":
             title = f"Turn the {name} into a mesh" if "object.convert" in ops else "Smooth its shading"
         elif phase == "object.join":

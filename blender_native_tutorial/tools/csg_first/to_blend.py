@@ -103,17 +103,23 @@ def corners(p):
     return sorted(ways, key=lambda w: 2 * bool(w[-1][2]) + bool(w[0][2])), soft
 
 
-def draw(p, name):
-    """one point, a side at a time (E; an arc is Spin), Fill (F), pull it up (E), turn every face outward (Shift+N), round the edges (Bevel)"""
+def outward(obj):
+    """Which side F looks to is up to Blender, and changes if a learner leaves Edit Mode on the way. Inside out, a shape cuts nothing"""
+    edit(obj, "mesh.normals_make_consistent", "Recalculate Outside", {"inside": False}, "all")
+
+
+def draw(p, name, turn):
+    """one point, a side at a time (E; an arc is Spin), Fill (F), pull it up (E), turn every face outward (Shift+N)
+    unless that is done later for the whole part, round the edges (Bevel)"""
     done = len(STEPS); ways, soft = corners(p); home = ways[0][0][0]
     for way in sorted(ways, key=lambda w: (w[0][0] - home).length > 1e-6):              # stay at the first corner if possible
-        obj = trace(p, name, way, soft)
+        obj = trace(p, name, way, soft, turn)
         if obj: return obj
         del STEPS[done:]
     raise SystemExit("A drawn outline did not become a solid.")
 
 
-def trace(p, name, way, soft):
+def trace(p, name, way, soft, turn):
     obj = add("plane", name, {}); at = way[0][0]
     bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_mode(type="VERT")
     edit(obj, "mesh.merge", "Merge at Center", {"type": "CENTER"}, "all")
@@ -123,16 +129,15 @@ def trace(p, name, way, soft):
         if not c:
             if not last: pull(obj, b - a)
             continue
-        turn = {"angle": round(-c[2] * (n - last) / n, 6), "axis": [round(v, 6) + 0.0 for v in c[1]], "center": [round(v, 4) + 0.0 for v in c[0]], "steps": n - last, "dupli": False}
-        edit(obj, "mesh.spin", "Spin", turn)
+        arc = {"angle": round(-c[2] * (n - last) / n, 6), "axis": [round(v, 6) + 0.0 for v in c[1]], "center": [round(v, 4) + 0.0 for v in c[0]], "steps": n - last, "dupli": False}
+        edit(obj, "mesh.spin", "Spin", arc)
     edit(obj, "mesh.edge_face_add", "New Edge/Face from Vertices", {}, "all")
     pull(obj, p["vec"])
-    # Which side F looks to is up to Blender, and changes if a learner leaves Edit Mode on the way. Inside out, a shape cuts nothing.
-    edit(obj, "mesh.normals_make_consistent", "Recalculate Outside", {"inside": False}, "all")
+    if turn: outward(obj)
     for r in sorted({round(s[1], 4) for s in soft}, reverse=True):
         edit(obj, "mesh.bevel", "Bevel", {"offset": r, "segments": 8}, [s[0] + Vector(p["vec"]) / 2 for s in soft if round(s[1], 4) == r])
     bm = bmesh.from_edit_mesh(obj.data); size = bm.calc_volume(signed=True); bpy.ops.object.mode_set(mode="OBJECT")
-    if size > 0 and not is_open(obj): return obj
+    if (size > 0 or not turn) and not is_open(obj): return obj
     bpy.data.objects.remove(obj)
 
 
@@ -185,8 +190,8 @@ def turns(p):
     return [(k, v) for k, v in out if abs(v) > 1e-5]
 
 
-def make(p, name):
-    obj = shape_of(p, name)
+def make(p, name, turn=True):
+    obj = shape_of(p, name, turn)
     if "ring" in p:             # one is made, and copied round the axis
         g = p["ring"]; n = g["n"]; bpy.context.view_layer.objects.active = obj; bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_mode(type="VERT")
         edit(obj, "mesh.spin", "Spin", {"angle": round(2 * math.pi * (n - 1) / n, 6), "axis": [round(v, 6) + 0.0 for v in g["axis"]], "center": [round(v, 4) + 0.0 for v in g["center"]], "steps": n - 1, "dupli": True}, "all")
@@ -194,8 +199,8 @@ def make(p, name):
     return obj
 
 
-def shape_of(p, name):
-    if p["shape"] == "outline": return draw(p, name)
+def shape_of(p, name, turn):
+    if p["shape"] == "outline": return draw(p, name, turn)
     if p["shape"] == "turned": return lathe(p, name)
     params = {"cube": {}, "cylinder": {}, "cone": {}}[p["shape"]]
     if p["shape"] == "cone" and p["radius2"] > 0: params = {"radius1": 1.0, "radius2": round(p["radius2"] / p["radius"], 4)}
@@ -268,19 +273,18 @@ def shift(p, d):
 
 
 def finish(objs, name, flipped):
-    """a part that is copied has to be one object: Apply its modifiers, Join its pieces (Ctrl+J). Before a copy is flipped, Apply its
+    """a part that is copied has to be one object: Apply all its modifiers at once (Convert to Mesh), Join its pieces (Ctrl+J), turn
+    every face outward. Before a copy is flipped, Apply its
     rotation (Ctrl+A): Blender flips along the part's own axes"""
-    view = bpy.context.view_layer
-    for obj in objs:
-        view.objects.active = obj
-        for n in [m.name for m in obj.modifiers]:
-            b = selected(obj); bpy.ops.object.modifier_apply(modifier=n)
-            note("object.modifier_apply", "Apply Modifier", obj, {"modifier": n}, b, modifier={"name": n})
-    if len(objs) > 1:
-        gone = [o.name for o in objs[1:]]; b = selected(objs[0]); bpy.ops.object.select_all(action="DESELECT")
-        for o in objs: o.select_set(True)
-        view.objects.active = objs[0]; bpy.ops.object.join(); note("object.join", "Join", objs[0], {}, b, joined=gone)
-    main = objs[0]
+    view = bpy.context.view_layer; main = objs[0]; others = [o.name for o in objs[1:]]
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objs: o.select_set(True)
+    view.objects.active = main
+    if any(o.modifiers for o in objs):
+        b = selected(main); bpy.ops.object.convert(target="MESH"); note("object.convert", "Convert To", main, {"target": "MESH"}, b, others=others)
+    if others:
+        b = selected(main); bpy.ops.object.join(); note("object.join", "Join", main, {}, b, joined=others)
+        bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_mode(type="VERT"); outward(main); bpy.ops.object.mode_set(mode="OBJECT")
     if flipped and max(map(abs, main.matrix_world.to_euler())) > 1e-5:
         b = selected(main); view.objects.active = main; bpy.ops.object.select_all(action="DESELECT"); main.select_set(True)
         bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
@@ -317,12 +321,12 @@ def copy(places, m):
 
 def build(kind):
     """one part, shape after shape, and its copies; the names of everything made"""
-    pieces, name = kind["pieces"], kind["name"]
+    pieces, name = kind["pieces"], kind["name"]; one = len(kind["at"]) > 1 and sum(not p["op"] for p in pieces) > 1      # they are joined
     words = [word(p["plain"], p["op"], k == 0) for k, p in enumerate(pieces)]; seen = {}; made = []
     for k, (p, w) in enumerate(zip(pieces, words)):
         seen[w] = seen.get(w, 0) + 1
         w = w if words.count(w) == 1 else "%s %d" % (w, seen[w])
-        obj = make(p["plain"], w if not name else name if k == 0 else "%s %s" % (name, w.lower())); made.append(obj)
+        obj = make(p["plain"], w if not name else name if k == 0 else "%s %s" % (name, w.lower()), p["op"] or not one); made.append(obj)
         for i in p["plain"].get("cuts", ()) if p["op"] else (): cut(made[i], obj)
     for p, o in zip(pieces, made):
         if p["op"]: o.display_type = "WIRE"; o.hide_set(True); o.hide_render = True

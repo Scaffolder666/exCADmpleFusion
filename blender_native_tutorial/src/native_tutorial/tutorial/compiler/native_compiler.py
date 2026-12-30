@@ -745,6 +745,8 @@ def _object_step(objects,step):
         return _duplicate(objects,step)
     elif op=='object.join':
         return _join(objects,step)
+    elif op=='object.apply_all':
+        return _apply_all(objects,step)
     elif op in ('object.transform','object.transform_apply'):
         return _object_transform(objects[step['object']],step)
     elif op=='object.place':
@@ -805,6 +807,20 @@ def _join(objects,step):
     for ident in step['args']['parts']:objects.pop(ident)
     after=_capture(obj,None);after['selected_faces']=[];after['selected_edges']=[]
     return obj,_held(obj,step,[before,after,after])
+
+
+def _apply_all(objects,step):
+    """Object ▸ Convert ▸ Mesh: this part and the listed ones keep what their modifiers made.
+    The picture shows them all, so that the learner sees which to select."""
+    obj=objects[step['object']];pieces=[objects[ident] for ident in step['args']['parts']];_object_only(obj)
+    for piece in pieces:piece.select_set(True)
+    if 'FINISHED' not in bpy.ops.object.convert(target='MESH'):raise RuntimeError('Convert failed')
+    frame=_capture(obj,None);frame['selected_faces']=[];frame['selected_edges']=[]
+    for piece in pieces:
+        more=_capture(piece,None);v,f=len(frame['vertices']),len(frame['faces'])
+        frame['vertices']+=more['vertices'];frame['triangle_faces']+=[i+f for i in more['triangle_faces']]
+        for key in ('faces','triangles'):frame[key]+=[[i+v for i in side] for side in more[key]]
+    return obj,_held(obj,step,[frame,frame,frame])
 
 
 def _held(obj,step,frames=None):

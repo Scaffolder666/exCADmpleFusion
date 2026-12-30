@@ -348,6 +348,7 @@ def _edit_step(rec, base):
         args.setdefault("segments", 1)      # Ctrl+B's own default; the player's falls back to 3
     copies = op == "mesh.spin" and props.get("dupli")
     do = "Copy it all the way round in a circle." if copies else {"mesh.edge_face_add": "Fill the outline. It becomes a flat face.",
+          "mesh.normals_make_consistent": "Make every face look outward. The shape stays the same.",
           "mesh.merge": "Make it one point. The outline is drawn from there." if props.get("type") == "CENTER" else None}.get(op)
     if do:
         base = {**base, "do": do}
@@ -567,6 +568,14 @@ def convert(data, give=(), start=(), by_place=()):
                     steps += st if isinstance(st, list) else [st] if st is not None else []
                     prev_edit = False
                     continue
+                if op == "object.convert" and "others" in rec:      # of meshes: Apply every modifier at once
+                    mods.clear()
+                    for n in rec["others"]:
+                        (part_mods.get(n) or {}).clear()
+                    steps.append({**base, "operator": "object.apply_all", "select": "none", "mode": "OBJECT",
+                                  "args": {"parts": [ids[n] for n in rec["others"] if n in ids]},
+                                  "title": "Make the cuts stay (Object ▸ Convert ▸ Mesh)", "tool": "Convert to Mesh"})
+                    continue
                 if op in CURVE_ADDS or op in ("curve.settings", "object.convert") or (
                         rec.get("mode") == "EDIT" and isinstance(rec.get("before"), dict) and "splines" in rec["before"]):
                     steps.append(_curve_step(rec, base, k))
@@ -675,7 +684,7 @@ STAGES = [
 MAJOR = 0.2          # a part at least this share of the model's size is a big volume
 DETAIL_MODIFIERS = ("BEVEL", "SUBSURF", "WEIGHTED_NORMAL", "TRIANGULATE")
 MASSING_OPS = ("object.primitive_add", "object.curve_add", "object.transform", "object.transform_apply")
-REPEAT_OPS = ("object.modifier_add", "object.modifier_set", "object.modifier_apply", "object.duplicate", "object.join")
+REPEAT_OPS = ("object.modifier_add", "object.modifier_set", "object.modifier_apply", "object.apply_all", "object.duplicate", "object.join")
 
 
 def _reads(st):
@@ -684,7 +693,7 @@ def _reads(st):
     out = []
     if st["operator"] == "object.duplicate" and a.get("source"):
         out.append(a["source"])
-    if st["operator"] == "object.join":
+    if st["operator"] in ("object.join", "object.apply_all"):
         out += list(a.get("parts") or [])
     for v in (a.get("settings") or {}).values():
         if isinstance(v, dict) and v.get("part"):

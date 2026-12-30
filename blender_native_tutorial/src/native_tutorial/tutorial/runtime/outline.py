@@ -4,7 +4,7 @@ import re
 
 from . import clips
 
-WORDS={'object.transform_apply':None,'object.modifier_apply':'Apply','object.modifier_add':'Modifier','object.modifier_set':'Modifier'}
+WORDS={'object.transform_apply':None,'object.modifier_apply':'Apply','object.apply_all':'Apply','object.modifier_add':'Modifier','object.modifier_set':'Modifier'}
 
 
 SHORT={'cyl':'cylinder','ctr':'centre','cbore':'counterbore','cntr':'centre','cntrbore':'counterbore'}      # a modeler's short names
