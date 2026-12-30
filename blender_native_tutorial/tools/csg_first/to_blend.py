@@ -192,6 +192,10 @@ def turns(p):
 
 def make(p, name, turn=True):
     obj = shape_of(p, name, turn)
+    if "grid" in p:             # one is made, copied in a row, and the row is copied
+        for n, v, word_ in zip(p["grid"]["n"], p["grid"]["step"], ("Row", "Rows")):
+            by = obj.matrix_world.to_3x3().inverted() @ Vector(v)
+            modify(obj, word_, "ARRAY", count=n, use_relative_offset=False, use_constant_offset=True, constant_offset_displace=[round(c, 4) + 0.0 for c in by])
     if "ring" in p:             # one is made, and copied round the axis
         g = p["ring"]; n = g["n"]; bpy.context.view_layer.objects.active = obj; bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_mode(type="VERT")
         edit(obj, "mesh.spin", "Spin", {"angle": round(2 * math.pi * (n - 1) / n, 6), "axis": [round(v, 6) + 0.0 for v in g["axis"]], "center": [round(v, 4) + 0.0 for v in g["center"]], "steps": n - 1, "dupli": True}, "all")
@@ -228,7 +232,7 @@ def cut(obj, tool):
 def modify(obj, name, kind, **settings):
     m = obj.modifiers.new(name, kind)
     for k, v in settings.items(): setattr(m, k, v)
-    plain = lambda v: round(v, 6) if isinstance(v, float) else sorted(v) if isinstance(v, set) else v.name if hasattr(v, "bl_rna") else v
+    plain = lambda v: round(v, 6) if isinstance(v, float) else sorted(v) if isinstance(v, set) else v.name if hasattr(v, "bl_rna") else [plain(c) for c in v] if hasattr(v, "__len__") and not isinstance(v, str) else v
     keep = {k.identifier: plain(getattr(m, k.identifier)) for k in m.bl_rna.properties
             if k.identifier not in MODIFIER_SKIP and k.type != "COLLECTION" and not k.is_readonly}
     note("object.modifier_add", "Add Modifier", obj, {"type": kind}, modifier={"type": kind, "name": m.name, "settings": keep})
@@ -236,6 +240,8 @@ def modify(obj, name, kind, **settings):
 
 def word(p, op, first):
     """a plain name for a shape: what it looks like, never what it might be for"""
+    if "name" in p: return p["name"]
+    if "grid" in p: return word({k: v for k, v in p.items() if k != "grid"}, op, False) + "s"
     if "ring" in p and not op: return "Teeth"
     if "ring" in p: return word({k: v for k, v in p.items() if k != "ring"}, op, False) + "s"
     if p["shape"] == "turned":

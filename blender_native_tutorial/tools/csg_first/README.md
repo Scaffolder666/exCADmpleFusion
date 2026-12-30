@@ -28,8 +28,10 @@ Exact = surface at most 0.5 % of the part's size away and volume within 1 %, the
 
 `step_to_blend.py` splits the file into its solids. Equal ones (`same.py`: the same shape turned, moved or mirrored) are worked out once and taught once; the others are copies (Shift+D, mirror, Rotate). It runs `csgfirst.py` on each different part (30 s, then twice more for 90 s with other test points if it is less than 99 % the same). There is no limit on the number of parts.
 A part that stays under 99 % after the first 30 s, or has more than 60 sides to draw, also goes through `layers.py`: it is sliced between its flat levels, each slice is an outline that is pulled up, neighbours with the same outline are one, then pockets and holes are cut. Small rounded edges and raised letters are left out. The result is taken if it is closer, or about as close (two points) with less to draw; from 95 % on there is no further search. ABRA-CAD has the same idea as its fallback for meshes ("section stack"); this is our own version, with the holes from the side added.
-A part that comes less than 90 % close, or needs more than 40 shapes, is not taught: it stands there finished, in blue, in the Studio and in the player. No AI is used.
+A part that comes less than 90 % close is not taught: it stands there finished, in blue, in the Studio and in the player.
 `teeth.py`: an outline with the same tooth all the way round becomes a cylinder and one tooth that is copied round it.
+`repeats.py`: three or more equal shapes at equal distances become one, copied in a row and in rows (Array), or round a centre (Spin). A cut of 50 or more copies comes last, because Blender works it out again after every change to the part.
+`understand.py`: how would a person make this? All parts of the file go to the AI in one question, as a list of shapes in words and numbers. It gives back an order and a name for each shape ("Screw holes"). It takes nothing apart and changes no shape. An answer that leaves something out, cuts before the piece is there, or makes the part less like the original is not used. About $0.006 for the spider robot.
 
 Of a file with several parts, each taught part becomes one object: its modifiers are applied and its pieces joined, so that it can be copied. If a learner can make every piece, that is written as `.shapes`, in the order it is made. `to_blend.py` makes the pieces in Blender with the same tools and records them, and the result goes the way of any recorded .blend.
 
@@ -39,8 +41,8 @@ Of a file with several parts, each taught part becomes one object: its modifiers
 - Not made yet: outlines with a curved side that is neither a line nor a circle, half outlines with a curved side, bent pieces, large engine parts. If there is nothing else in the file, the Studio says that the shape cannot be turned into steps yet.
 - Rounded edges left out by the search are not put back; the Studio says so.
 
-Spider robot, run locally on 2026-12-30 (6 minutes): 6 of 7 different parts are made, before that 3. Volume shared with the original: body .975 (14 shapes), foot .987 (4), battery .985 (1), servo .997 (11), thigh .999 (17), horn .997 (10).
-The top plate (about 200 holes) stays blue. This number is about volume: a small missing hole hardly changes it.
+Spider robot, run locally on 2026-12-30 (4 minutes): all 7 different parts are made, before that 6, and at first 3. Volume shared with the original: body .975 (14 shapes), foot .987 (4), battery .985 (1), servo .997 (11), thigh .999 (17), horn .997 (10).
+The top plate has 217 holes: 218 shapes became 7, .996. This number is about volume: a small missing hole hardly changes it.
 
 ### Parts it was not made for
 
@@ -50,8 +52,9 @@ The numbers in `step_to_blend.py` and `layers.py` were chosen while looking at t
 |---|---|
 | Search only | 44 / 64 |
 | Search, then `layers.py` | 55 / 64 |
+| The same with `repeats.py`, no limit on the number of shapes | 56 / 64 |
 
-No part was lost. The new ones just above 90 % (key, can, pipe fitting) can be recognized; slanted sides, threads and rounded edges are missing or become steps. Not taught: bent pipes, cut stones, a cup, a crystal, a camera case, and the like. Shapes were compared, not built in Blender.
+No part was lost. The new ones just above 90 % (key, can, pipe fitting) can be recognized; slanted sides, threads and rounded edges are missing or become steps. Not taught: bent pipes, cut stones, a cup, a crystal, a camera case, and the like. Shapes were compared, not built in Blender. `repeats.py` found copies in 9 of the parts (a heat sink went from 96 sides to draw to 40). The AI's order was asked for 43 parts and could be used for all of them; in a run before it broke a rule for 7 of 41.
 
 ## Harder parts: CADMAGEDDON writes the program
 

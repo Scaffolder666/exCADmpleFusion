@@ -76,7 +76,7 @@ def test_a_part_with_rounded_edges_is_drawn_as_outlines_pulled_up():
     low = cq.Workplane().rect(40, 20).extrude(4).edges("|Z").fillet(3)
     part = low.faces(">Z").workplane().rect(20, 20).extrude(6).faces(">Z").workplane().rect(14, 12).cutBlind(-8).edges("<Z").fillet(.4)
     part = part.cut(cq.Workplane("YZ").center(0, 6).circle(1).extrude(30, both=True)).val()      # a hole from the side, in the middle of a layer
-    made, like = layers.drawn(part, ai_program.likeness, 40)
+    made, like = layers.drawn(part, ai_program.likeness)
     assert like > .97 and [q["op"] for q in made] [:3] == [0, 0, 1] and [q["plain"]["shape"] for q in made[:3]] == ["outline", "cube", "cube"]
 
 
@@ -92,7 +92,7 @@ def test_the_way_with_less_to_draw_is_taken(monkeypatch, tmp_path, capsys):
     """The live servo came with its 60 teeth drawn one by one (187 steps), while the layers had one tooth, copied."""
     import cadquery as cq
     src = step_file(tmp_path / "a.step", ("hub", cq.Workplane().box(5, 5, 5), cq.Location()))
-    long, short = [dict(op=0, plain=dict(shape="outline", path=[{}] * 240))], [dict(op=0, plain=dict(shape="cube"))] * 3
+    long, short = [dict(op=0, plain=dict(shape="outline", path=[{}] * 240))], [dict(op=0, plain=dict(shape="cube", center=[k, 0, k * k], size=[1, 1, 1 + k])) for k in range(3)]
     monkeypatch.setattr(S.teeth, "easier", lambda p: p); monkeypatch.setattr(S, "by_layers", lambda *a: ({"shapes_way": "layers"}, short, .985))
     monkeypatch.setattr(S, "take_apart", lambda *a: ({}, long, .997)); given = []
     monkeypatch.setattr(S.subprocess, "run", lambda cmd, **k: (given.extend(json.load(open(cmd[-2]))), open(cmd[-1], "w").close()))
@@ -106,3 +106,32 @@ def test_small_teeth_are_kept_when_the_part_stands_slanted():
     P = [(r * math.cos(a), r * math.sin(a)) for k in range(60) for r, d in ((2.4, -.5), (2.5, -.5), (2.5, .5), (2.4, .5)) for a in ((k + d * .4) * math.pi / 30,)]
     way = layers.outline(cq.Workplane().polyline(P).close().extrude(3).faces("<Z").val().outerWire(), 1e-3 * 54)
     assert len(way) == 240
+
+
+def hole(x, y, r=1., cuts=(0,)): return dict(op=1, plain=dict(shape="cylinder", center=[x, y, 0.], axis=[0, 0, 1.], radius=r, depth=5., cuts=list(cuts)))
+
+
+BASE = dict(op=0, plain=dict(shape="cube", center=[0, 0, 0], axes=[[1, 0, 0], [0, 1, 0], [0, 0, 1]], size=[90, 90, 5]))
+
+
+def test_equal_holes_at_equal_distances_are_one_that_is_copied():
+    R = importlib.import_module("repeats")
+    out = R.together([BASE] + [hole(3. * i, 4. * k) for i in range(12) for k in range(6)] + [hole(40, 40, 3.), hole(-40, 40, 3.)], 100)
+    assert [q["plain"].get("grid", {}).get("n") for q in out] == [None, None, None, [12, 6]] and all(q["plain"]["cuts"] == [0] for q in out[1:])        # very many copies come last
+    spots = {tuple(v.round(6).tolist()) for v in R.spots(out[-1]["plain"])}
+    assert len(spots) == 72 and (33., 20., 0.) in spots
+
+
+def test_equal_holes_round_a_centre_are_one_that_is_turned_and_uneven_ones_stay():
+    import math
+    R = importlib.import_module("repeats")
+    ring = R.together([BASE] + [hole(10 * math.cos(t), 10 * math.sin(t)) for t in (2 * math.pi * k / 5 for k in range(5))], 100)
+    assert len(ring) == 2 and ring[1]["plain"]["ring"]["n"] == 5
+    assert len(R.together([BASE, hole(0, 0), hole(7, 1), hole(9, 20)], 100)) == 4
+
+
+def test_the_order_of_the_ai_is_used_only_when_it_keeps_the_part():
+    U = importlib.import_module("understand"); pieces = [BASE, hole(0, 0), dict(BASE), hole(9, 0, 2., (0, 2))]
+    out = U.in_order(pieces, [(0, "base plate"), (2, "Rib"), (3, "Screw hole 4"), (1, "Rib")])
+    assert [q["plain"].get("name") for q in out] == ["Base plate", "Rib", "Screw hole", None] and out[2]["plain"]["cuts"] == [0, 1] and "name" not in BASE["plain"]
+    assert U.in_order(pieces, [(0, ""), (3, ""), (2, ""), (1, "")]) is None and U.in_order(pieces, [(1, ""), (0, ""), (2, ""), (3, "")]) is None and U.in_order(pieces, [(0, "")]) is None

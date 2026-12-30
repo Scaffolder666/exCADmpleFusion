@@ -6,11 +6,13 @@ import numpy as np
 import manifold3d
 import cadquery as cq
 import csgfirst as C
+import repeats
 
 THIN = .012         # of the part's size: a layer thinner than this is a small detail
 SAME = .985         # two outlines this alike are one
 SMALL = 1e-4        # of the outline's area: a hole smaller than this is left out
 WAYS = 4            # directions that are tried
+ENOUGH = .97        # as close as this, no other direction is tried
 
 
 def ways(solid):
@@ -123,6 +125,12 @@ class Mesh:
     def fuse(self, other): return Mesh(self.m + other.m)
     def intersect(self, other): return Mesh(self.m ^ other.m)
     def Volume(self): return self.m.volume()
+    def copied(self, p):
+        """with its copies, in a grid (repeats.py) or round an axis"""
+        if "grid" in p: every = [self.m.translate(v.tolist()) for v in repeats.spots(p)]
+        elif "ring" in p: every = [self.turned(p["ring"], i).m for i in range(p["ring"]["n"])]
+        else: return self
+        return Mesh(manifold3d.Manifold.batch_boolean(every, manifold3d.OpType.Add))
     def turned(self, ring, i):
         """one of the copies round an axis (teeth.py)"""
         a, c, t = np.array(ring["axis"]), np.array(ring["center"]), 2 * math.pi * i / ring["n"]; K = np.cross(np.eye(3), -a)
@@ -140,15 +148,21 @@ def mesh(solid, size):
     return Mesh(m)
 
 
-def drawn(solid, likeness, most):
-    """(shapes as csgfirst.py writes them, how close they are) of the closest direction; None and 0 when nothing fits"""
-    size = solid.BoundingBox().DiagonalLength; best = None, 0
+def drawn(solid, likeness):
+    """(shapes as csgfirst.py writes them, how close they are) of the closest direction; None and 0 when nothing fits. The direction with
+    the least to draw comes first, and is taken when it is close enough"""
+    size = solid.BoundingBox().DiagonalLength; best = None, 0; every = []
+    sliced = solid.copy()               # slicing leaves marks in the solid, and then it may not close as a mesh
     for z in ways(solid):
+        try: steps = along(sliced, z, size)
+        except Exception: continue
+        if steps and not steps[0][0]: every.append(steps)
+    much = lambda steps: sum(len(q["plain"].get("path", "four")) for q in repeats.together([dict(op=o, plain=p) for o, p in steps], size))
+    for steps in sorted(every, key=much):
+        if best[1] > ENOUGH: break
         try:
-            steps = along(solid, z, size)
-            if not steps or steps[0][0] or len(steps) > most: continue
             shapes = C.stick_out([(o, p, False) for o, p in steps], size, lambda p: mesh(C.solid_of(p), size))
-            made = C.without_idle([dict(op=o, plain=q) for (o, _), q in zip(steps, shapes)]); like = likeness(made, solid)
+            made = repeats.together(C.without_idle([dict(op=o, plain=q) for (o, _), q in zip(steps, shapes)]), size); like = likeness(made, solid)
         except Exception: continue
         if like > best[1] + .005 or like > best[1] - .005 and len(made) < len(best[0]): best = made, like
     return best
@@ -157,7 +171,7 @@ def drawn(solid, likeness, most):
 def main():
     import json, sys
     import ai_program
-    solid = cq.importers.importStep(sys.argv[1]).val(); shapes, like = drawn(solid, ai_program.likeness, int(sys.argv[3]))
+    solid = cq.importers.importStep(sys.argv[1]).val(); shapes, like = drawn(solid, ai_program.likeness)
     json.dump([shapes, like], open(sys.argv[2], "w"))
 
 

@@ -145,8 +145,7 @@ def likeness(shapes, solid):
     import csgfirst as C, layers
     size = solid.BoundingBox().DiagonalLength; body = {}
     for k, q in enumerate(shapes):
-        p = q["plain"]; one = all_ = layers.mesh(C.solid_of(p), size)
-        for i in range(1, p["ring"]["n"] if "ring" in p else 1): all_ = all_.fuse(one.turned(p["ring"], i))
+        p = q["plain"]; all_ = layers.mesh(C.solid_of(p), size).copied(p)
         if not q["op"]: body[k] = all_; continue
         for j in p.get("cuts") or list(body): body[j] = body[j].cut(all_)
     made, *more = body.values(); real = layers.mesh(solid, size)
