@@ -11,6 +11,7 @@ import ai_program, same, teeth
 HERE = os.path.dirname(os.path.abspath(__file__))
 CLOSE = .99         # as close as this, nothing else is tried
 DRAWN = .95         # as close as this, outlines a person would draw are good enough (rounded edges are left out)
+MANY = 60           # more to draw than this: outlines pulled up may be shorter
 AGAIN = 90          # seconds for the second try
 ENOUGH = 600        # after so many seconds no second try begins, so that a file with many parts comes to an end
 LIKE = .9           # less like the original than this is not taught
@@ -32,6 +33,20 @@ def take_apart(solid, stem, seconds, seed=1):
     if info["shapes_way"] == "simple unrounded" or info["shapes_iou"] > .99999 and info["shapes_way"] != "unrounded": return info, pieces, 1
     try: return info, pieces, ai_program.likeness(pieces, solid)
     except Exception as e: print("not compared: %s" % str(e)[:200], file=sys.stderr); return info, None, 0
+
+
+def strokes(pieces):
+    """about how much there is to draw: the sides of every outline, and four actions for a cube or a cylinder"""
+    return sum(len(p["plain"].get("path", "four")) for p in pieces or ())
+
+
+def with_teeth(done, solid):
+    """the same result with a ring of equal teeth made as one that is copied (teeth.py), if that stays as close"""
+    info, pieces, like = done; few = teeth.easier(pieces) if pieces else []
+    if len(few) <= len(pieces or ()): return done
+    try: close = ai_program.likeness(few, solid)
+    except Exception: return done
+    return (info, few, close) if close >= min(like, CLOSE) - .01 else done
 
 
 def by_layers(solid, stem):
@@ -69,23 +84,17 @@ def main():
     groups = same.kinds([s for _, s in bodies]); solids = [bodies[g[0][0]][1] for g in groups]
     with tempfile.TemporaryDirectory() as tmp:
         with ThreadPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
-            done = list(pool.map(lambda k: take_apart(solids[k], os.path.join(tmp, "s%d" % k), seconds), range(len(solids))))
-            unsure = [k for k in range(len(solids)) if done[k][2] < CLOSE]; good = set()        # these also as a person draws them
-            for k, d in zip(unsure, pool.map(lambda k: by_layers(solids[k], os.path.join(tmp, "l%d" % k)), unsure)):
-                if d[2] >= LIKE and (d[2] > done[k][2] or d[2] > done[k][2] - .01 and len(d[1]) < len(done[k][1])): done[k] = d
+            done = list(pool.map(lambda k: with_teeth(take_apart(solids[k], os.path.join(tmp, "s%d" % k), seconds), solids[k]), range(len(solids))))
+            unsure = [k for k in range(len(solids)) if done[k][2] < CLOSE or strokes(done[k][1]) > MANY]; good = set()        # these also as a person draws them
+            for k, d in zip(unsure, pool.map(lambda k: with_teeth(by_layers(solids[k], os.path.join(tmp, "l%d" % k)), solids[k]), unsure)):
+                if d[2] >= LIKE and (d[2] > done[k][2] or d[2] > done[k][2] - .02 and strokes(d[1]) < strokes(done[k][1])): done[k] = d
                 if done[k][0].get("shapes_way") == "layers" and d[2] >= DRAWN: good.add(k)
-            again = [(k, seed) for k in unsure if k not in good for seed in (2, 3)]
+            again = [(k, seed) for k in unsure if k not in good and done[k][2] < CLOSE for seed in (2, 3)]
             more = lambda q: take_apart(solids[q[0]], os.path.join(tmp, "s%d_%d" % q), AGAIN, q[1]) if time.time() - begun < ENOUGH else ({}, None, 0)
             for (k, _), d in zip(again, pool.map(more, again)):
-                if d[2] > done[k][2]: done[k] = d
+                if d[2] > done[k][2]: done[k] = with_teeth(d, solids[k])
         kinds, taken, made = [], set(), []
         for k, (g, (_, pieces, like)) in enumerate(zip(groups, done)):
-            if pieces:
-                few = teeth.easier(pieces)          # a ring of equal teeth: one is made and copied
-                if len(few) > len(pieces):
-                    try: close = ai_program.likeness(few, solids[k])
-                    except Exception: close = 0
-                    if close >= min(like, CLOSE) - .01: pieces, like = few, close; done[k] = (done[k][0], few, close)
             can = bool(pieces) and like >= LIKE and len(pieces) <= MOST_SHAPES
             if can: made.append(k)
             kinds.append(dict(name=called(min((bodies[i][0] for i, _ in g), key=len), taken) if len(groups) > 1 else "", at=[m.tolist() for _, m in g], low=min(bodies[i][1].BoundingBox().zmin for i, _ in g),

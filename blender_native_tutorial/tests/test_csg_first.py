@@ -86,3 +86,15 @@ def test_an_outline_that_cuts_sticks_out_where_it_is_flush():
     steps = [(0, dict(way((0, 0, 0), (10, 0, 0), (10, 10, 0), (0, 10, 0)), vec=[0, 0, 10]), False), (1, way((6, 2, 3), (10, 2, 3), (10, 8, 3), (6, 7, 3)), False)]
     x = [s["to"][0] for s in C.stick_out(steps, 17.3)[1]["path"]]
     assert max(x) > 10.1 and min(x) == 6
+
+
+def test_the_way_with_less_to_draw_is_taken(monkeypatch, tmp_path, capsys):
+    """The live servo came with its 60 teeth drawn one by one (187 steps), while the layers had one tooth, copied."""
+    import cadquery as cq
+    src = step_file(tmp_path / "a.step", ("hub", cq.Workplane().box(5, 5, 5), cq.Location()))
+    long, short = [dict(op=0, plain=dict(shape="outline", path=[{}] * 240))], [dict(op=0, plain=dict(shape="cube"))] * 3
+    monkeypatch.setattr(S.teeth, "easier", lambda p: p); monkeypatch.setattr(S, "by_layers", lambda *a: ({"shapes_way": "layers"}, short, .985))
+    monkeypatch.setattr(S, "take_apart", lambda *a: ({}, long, .997)); given = []
+    monkeypatch.setattr(S.subprocess, "run", lambda cmd, **k: (given.extend(json.load(open(cmd[-2]))), open(cmd[-1], "w").close()))
+    monkeypatch.setattr(sys, "argv", ["x", src, src[:-5] + ".blend", "blender"]); S.main()
+    assert len(given[0]["pieces"]) == 3
