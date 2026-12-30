@@ -52,6 +52,33 @@ class BlendLessonTests(unittest.TestCase):
                 srv.shutdown()
                 srv.server_close()
 
+    def test_a_page_that_lost_the_connection_gets_the_same_answer(self):
+        import http.client, threading, time, uuid
+        runs = []
+        def slow(data, name):
+            runs.append(name); time.sleep(.6)
+            return {"models": [], "run": len(runs)}
+        with mock.patch.object(server, "KEEP_ALIVE_S", .1), mock.patch.object(server, "run_blend", slow), \
+                mock.patch.object(server.Handler, "log_message", lambda *a: None), mock.patch.object(server.ThreadingHTTPServer, "handle_error", lambda *a: None):
+            srv = server.ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            def ask(method, path, body=None):
+                c = http.client.HTTPConnection("127.0.0.1", srv.server_port, timeout=10); c.request(method, path, body)
+                return c, c.getresponse()
+            try:
+                job = "/blend?job=%s" % uuid.uuid4()
+                self.assertEqual(ask("GET", job)[1].status, 404)
+                c, r = ask("POST", job, b"BLENDER-v"); r.close(); c.close()        # lost while it works
+                for _ in range(2):          # while it works, and once it is done
+                    self.assertEqual(json.loads(ask("GET", job)[1].read())["run"], 1)
+                self.assertEqual(json.loads(ask("POST", job, b"BLENDER-v")[1].read())["run"], 1)      # sent again: not worked out again
+                self.assertEqual(json.loads(ask("POST", "/blend", b"BLENDER-v")[1].read())["run"], 2)
+                with mock.patch.object(server, "KEEP_ANSWER_S", 0):
+                    server.start_job(lambda: None)
+                self.assertEqual(ask("GET", job)[1].status, 404)
+            finally:
+                srv.shutdown(); srv.server_close()
+
 
 if __name__ == "__main__":
     unittest.main()

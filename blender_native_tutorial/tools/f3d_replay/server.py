@@ -20,6 +20,9 @@ POST /blend?name=model.blend   body: a .blend file (bytes)
                and made in Blender with its own tools (../csg_first/step_to_blend.py,
                run by $CAD_PYTHON); then it goes the way of a recorded .blend.
                Equal parts are made once and copied; a part that is too hard is only shown.
+               With &job=ID (a new UUID) the answer waits for the page: a page that lost the
+               connection asks GET /blend?job=ID and gets the same answer, or 404 when this
+               server does not know the job.
 POST /view     body: {"lesson", "outline", "texts", "keys": [recorded action, ...] (at most 40)}
                reply: {"frames": {key: JPEG data URL}, "held": {key: bool}} — the real Blender
                window while the teacher shows each step (capture_view.py, the installed
@@ -33,7 +36,8 @@ POST /lesson   body: {"lesson": that Blender lesson, "outline": the Studio's out
 GET  /health   reply: {"ok": true, "blender": "<version line>"}
 
 Each request runs replay.py in a fresh Blender process in a temporary
-directory, which is deleted afterwards; nothing is stored. Browsers may call
+directory, which is deleted afterwards; nothing is stored. Only the answer to a
+job is kept, in memory, for half an hour (KEEP_ANSWER_S). Browsers may call
 it only from the origins in $ALLOWED_ORIGINS (comma separated).
 """
 import gzip
@@ -48,8 +52,9 @@ import time
 import hashlib
 import uuid
 import zlib
-from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
+from concurrent.futures import Future, ThreadPoolExecutor, TimeoutError as FutureTimeout
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BLENDER = os.environ.get("BLENDER", "blender")
@@ -59,7 +64,34 @@ MAX_BODY = int(os.environ.get("MAX_BODY_MB", "30")) * 1024 * 1024
 KEEP_ALIVE_S = 20
 CAD_PYTHON = os.environ.get("CAD_PYTHON", "python3")       # a Python with cadquery, for STEP files
 TIMEOUT = int(os.environ.get("REPLAY_TIMEOUT_S", "600"))
-STEP_TIMEOUT = 1380         # a file with many different parts takes some minutes; the page waits 25
+STEP_TIMEOUT = 1380         # a file with many different parts takes some minutes
+
+KEEP_ANSWER_S = 1800        # a page that lost the connection can still fetch its answer for so long
+KEEP_ANSWERS = 8
+JOBS, JOBS_LOCK = {}, threading.Lock()      # {ID: [the running or finished job, when it finished]}
+
+
+def start_job(work, ident=None):
+    """work() in the background; under an ID it can be found again by a page that lost the connection."""
+    with JOBS_LOCK:
+        now = time.monotonic()
+        done = sorted((k for k, j in JOBS.items() if j[1]), key=lambda k: JOBS[k][1])
+        for k in [k for k in done if now - JOBS[k][1] > KEEP_ANSWER_S] + done[:-KEEP_ANSWERS]:
+            JOBS.pop(k, None)
+        if ident in JOBS:
+            return JOBS[ident][0]
+        job = Future()
+        if ident:
+            JOBS[ident] = entry = [job, None]
+            job.add_done_callback(lambda _: entry.__setitem__(1, time.monotonic()))
+
+        def run():
+            try:
+                job.set_result(work())
+            except BaseException as e:
+                job.set_exception(e)
+        threading.Thread(target=run, daemon=True).start()
+        return job
 
 
 def blender_version():
@@ -329,33 +361,35 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def reply_when_done(self, work):
-        """Answer with work()'s (code, payload). A browser gives up on a server that says nothing for five
+    def reply_when_done(self, job):
+        """Answer with the job's (code, payload). A browser gives up on a server that says nothing for five
         minutes: a long job starts its answer early and sends blanks, which JSON ignores, until it is done.
         The code is 200 by then, so the page looks at "error"."""
-        with ThreadPoolExecutor(1) as pool:
-            job = pool.submit(work)
+        try:
+            return self.reply(*job.result(timeout=KEEP_ALIVE_S))
+        except FutureTimeout:
+            pass
+        gz = "gzip" in (self.headers.get("Accept-Encoding") or "")
+        pack = zlib.compressobj(6, zlib.DEFLATED, 31) if gz else None
+        self.send_response(200)
+        self.cors()
+        self.send_header("Content-Type", "application/json")
+        if gz:
+            self.send_header("Content-Encoding", "gzip")
+        self.end_headers()
+        while True:
             try:
-                return self.reply(*job.result(timeout=KEEP_ALIVE_S))
+                payload = job.result(timeout=KEEP_ALIVE_S)[1]
+                break
             except FutureTimeout:
-                pass
-            gz = "gzip" in (self.headers.get("Accept-Encoding") or "")
-            pack = zlib.compressobj(6, zlib.DEFLATED, 31) if gz else None
-            self.send_response(200)
-            self.cors()
-            self.send_header("Content-Type", "application/json")
-            if gz:
-                self.send_header("Content-Encoding", "gzip")
-            self.end_headers()
-            while True:
-                try:
-                    payload = job.result(timeout=KEEP_ALIVE_S)[1]
-                    break
-                except FutureTimeout:
-                    self.wfile.write(pack.compress(b" ") + pack.flush(zlib.Z_SYNC_FLUSH) if gz else b" ")
-                    self.wfile.flush()
-            body = json.dumps(payload).encode()
-            self.wfile.write(pack.compress(body) + pack.flush() if gz else body)
+                self.wfile.write(pack.compress(b" ") + pack.flush(zlib.Z_SYNC_FLUSH) if gz else b" ")
+                self.wfile.flush()
+        body = json.dumps(payload).encode()
+        self.wfile.write(pack.compress(body) + pack.flush() if gz else body)
+
+    def job_id(self):
+        ident = (parse_qs(urlparse(self.path).query).get("job") or [""])[0]
+        return ident if re.fullmatch(r"[0-9a-f-]{36}", ident) else None
 
     def do_OPTIONS(self):
         self.send_response(204)
@@ -365,6 +399,11 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path.split("?")[0] == "/health":
             return self.reply(200, {"ok": True, "blender": blender_version()})
+        if self.path.split("?")[0] == "/blend":
+            with JOBS_LOCK:
+                entry = JOBS.get(self.job_id())
+            if entry:
+                return self.reply_when_done(entry[0])
         self.reply(404, {"error": "not found"})
 
     def do_POST(self):
@@ -381,7 +420,6 @@ class Handler(BaseHTTPRequestHandler):
             step = data[:200].lstrip().startswith(STEP_MAGIC)
             if not step and not data.startswith(BLEND_MAGIC):
                 return self.reply(400, {"error": "This is not a STEP or Blender (.blend) file."})
-            from urllib.parse import parse_qs, urlparse
             name = (parse_qs(urlparse(self.path).query).get("name") or ["model.blend"])[0]
 
             def work():
@@ -392,7 +430,7 @@ class Handler(BaseHTTPRequestHandler):
                     return 504, {"error": "Blender took longer than %d s on this file." % TIMEOUT}
                 except Exception as e:
                     return 422, {"error": str(e), **({"detail": e.detail} if getattr(e, "detail", None) else {})}
-            return self.reply_when_done(work)
+            return self.reply_when_done(start_job(work, self.job_id()))
         if route == "/view":
             try:
                 req = json.loads(data)
