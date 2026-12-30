@@ -561,32 +561,52 @@ def grown(p, k, g, m):
     return q
 
 
-def stick_out(steps, size):
+def wider(p, i, m):
+    """an outline with its straight side i moved out by m, the sides beside it made longer; None where that is not possible"""
+    n = len(p["path"]); s = p["path"]; at = lambda k: np.array(s[k % n]["to"], float); a, b = at(i - 1), at(i); d, e = a - at(i - 2), at(i + 1) - b
+    if n < 3 or any("angle" in s[k % n] for k in (i - 1, i, i + 1)) or min(np.linalg.norm(v) for v in (b - a, d, e)) < 1e-9: return None
+    P = np.array([at(k) for k in range(n)]); up = sum(np.cross(P[k] - P[0], P[(k + 1) % n] - P[0]) for k in range(n))
+    out = np.cross(b - a, up); out /= np.linalg.norm(out); d, e = d / np.linalg.norm(d), e / np.linalg.norm(e)
+    if d @ out < .2 or e @ out > -.2: return None
+    q = json.loads(json.dumps(p)); q["path"][i - 1]["to"] = (a + d * m / (d @ out)).tolist(); q["path"][i]["to"] = (b + e * m / (e @ out)).tolist()
+    q["start"] = list(q["path"][-1]["to"]); return q
+
+
+def stick_out(steps, size, body=None):
     """A person lets the shape that cuts stick out of the part: a cut that ends exactly in a face is hard to place, and
     unreliable in Blender. Every side of a cutter grows as long as that takes nothing more away. Each cut also learns
-    which earlier shapes it goes through. steps: (op, shape, only) in order; only: a hole in the shape before it."""
-    S = None; own = []; out = []; more = .04 * size
+    which earlier shapes it goes through. steps: (op, shape, only) in order; only: a hole in the shape before it. body: what makes a
+    solid of a shape, solid_of() if not given."""
+    body = body or solid_of
+    own = []; out = []; more = .04 * size
     for n, (op, p, only) in enumerate(steps):
-        t = solid_of(p)
+        t = body(p)
         if op == 0:
             for (o2, q, own_hole) in steps[n + 1:]:
                 if not own_hole: break
-                t = t.cut(solid_of(q))
-            S = t if S is None else S.fuse(t); own.append((n, t)); out.append(dict(p)); continue
+                t = t.cut(body(q))
+            own.append([n, t]); out.append(dict(p)); continue
         if only:            # it cuts nothing but the shape before it, so it can stick out freely
             p = dict(grown(grown(p, 2, 1, more), 2, -1, more) if p["shape"] not in ("cube", "turned") else p, cuts=[own[-1][0]])
             if p["shape"] == "cube":
                 v = np.array(steps[own[-1][0]][1].get("vec") or steps[own[-1][0]][1]["axes"][2]); k = max(range(3), key=lambda i: abs(np.array(p["axes"][i]) @ v))
                 p = dict(grown(grown(p, k, 1, more), k, -1, more), cuts=p["cuts"])
             out.append(p); continue
-        p = dict(p); take = S.intersect(t).Volume(); same = lambda q: abs(S.intersect(solid_of(q)).Volume() - take) < 1e-6 * max(take, size ** 3 * 1e-9)
+        hit = [(o, v) for o in own for v in (o[1].intersect(t).Volume(),) if v > 1e-9 * o[1].Volume()]         # it cuts these and nothing beside them
+        def same(q):
+            s = body(q); return all(abs(o[1].intersect(s).Volume() - v) < 1e-6 * max(v, size ** 3 * 1e-9) for o, v in hit)
+        p = dict(p)
         ends = [(k, g) for k in range(3) for g in (1, -1)] if p["shape"] == "cube" else [(2, 1), (2, -1)] if p["shape"] != "cone" else []
         for k, g in ends:
             for m in (more, more / 4, more / 16):              # far if there is room, a little otherwise
                 q = grown(p, k, g, m)
                 if same(q): p = q; break
-        p["cuts"] = [i for i, k in own if k.intersect(t).Volume() > 1e-9 * k.Volume()]
-        S = S.cut(t); out.append(p)
+        for i in range(len(p.get("path", ())) if p["shape"] == "outline" else 0):
+            for m in (more, more / 4, more / 16):
+                q = wider(p, i, m)
+                if not q or same(q): p = q or p; break
+        for o, _ in hit: o[1] = o[1].cut(t)
+        p["cuts"] = [o[0] for o, _ in hit]; out.append(p)
     return out
 
 

@@ -68,3 +68,21 @@ def test_a_ring_of_equal_teeth_is_one_tooth_that_is_copied_round():
     assert few[2]["plain"]["cuts"] == [0]               # the hole does not reach the teeth
     assert ai_program.likeness(few, solid.cut(C.solid_of(drawn[1]["plain"]))) > .99
     assert teeth.easier(gear(6, 4., 5.)[1])[0]["plain"]["shape"] == "outline"      # a few of them are drawn
+
+
+def test_a_part_with_rounded_edges_is_drawn_as_outlines_pulled_up():
+    """The spider's body and foot (user request 2026-12-30): "is that not just a face pulled out?" Small rounds made the search give up."""
+    import cadquery as cq, layers, ai_program
+    low = cq.Workplane().rect(40, 20).extrude(4).edges("|Z").fillet(3)
+    part = low.faces(">Z").workplane().rect(20, 20).extrude(6).faces(">Z").workplane().rect(14, 12).cutBlind(-8).edges("<Z").fillet(.4)
+    part = part.cut(cq.Workplane("YZ").center(0, 6).circle(1).extrude(30, both=True)).val()      # a hole from the side, in the middle of a layer
+    made, like = layers.drawn(part, ai_program.likeness, 40)
+    assert like > .97 and [q["op"] for q in made] [:3] == [0, 0, 1] and [q["plain"]["shape"] for q in made[:3]] == ["outline", "cube", "cube"]
+
+
+def test_an_outline_that_cuts_sticks_out_where_it_is_flush():
+    """The thigh: a cut flush with the part's side left a skin without thickness."""
+    way = lambda *p: dict(shape="outline", start=list(p[-1]), path=[dict(to=list(q)) for q in p], vec=[0, 0, 4])
+    steps = [(0, dict(way((0, 0, 0), (10, 0, 0), (10, 10, 0), (0, 10, 0)), vec=[0, 0, 10]), False), (1, way((6, 2, 3), (10, 2, 3), (10, 8, 3), (6, 7, 3)), False)]
+    x = [s["to"][0] for s in C.stick_out(steps, 17.3)[1]["path"]]
+    assert max(x) > 10.1 and min(x) == 6

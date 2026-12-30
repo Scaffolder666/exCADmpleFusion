@@ -27,6 +27,7 @@ Exact = surface at most 0.5 % of the part's size away and volume within 1 %, the
 ## From STEP to a lesson
 
 `step_to_blend.py` splits the file into its solids. Equal ones (`same.py`: the same shape turned, moved or mirrored) are worked out once and taught once; the others are copies (Shift+D, mirror, Rotate). It runs `csgfirst.py` on each different part (30 s, then twice more for 90 s with other test points if it is less than 99 % the same). There is no limit on the number of parts.
+A part that stays under 99 % after the first 30 s also goes through `layers.py`: it is sliced between its flat levels, each slice is an outline that is pulled up, neighbours with the same outline are one, then pockets and holes are cut. Small rounded edges and raised letters are left out. The result is taken if it is closer, or about as close (one point) with fewer shapes; from 95 % on there is no further search. ABRA-CAD has the same idea as its fallback for meshes ("section stack"); this is our own version, with the holes from the side added.
 A part that comes less than 90 % close, or needs more than 40 shapes, is not taught: it stands there finished, in blue, in the Studio and in the player. No AI is used.
 `teeth.py`: an outline with the same tooth all the way round becomes a cylinder and one tooth that is copied round it.
 
@@ -37,6 +38,9 @@ Of a file with several parts, each taught part becomes one object: its modifiers
 - Checked on 14 parts with outlines (6000 points each, in or out compared with the STEP): 0 to 110 points wrong, 12 of the 14 at 33 or fewer. The lessons rebuild their .blend without a difference. Lengths: 8 to 343 steps; the long ones are too long to teach as they are.
 - Not made yet: outlines with a curved side that is neither a line nor a circle, half outlines with a curved side, bent pieces, large engine parts. If there is nothing else in the file, the Studio says that the shape cannot be turned into steps yet.
 - Rounded edges left out by the search are not put back; the Studio says so.
+
+Spider robot, run locally on 2026-12-30 (6 minutes): 6 of 7 different parts are made, before that 3. Volume shared with the original: body .975 (14 shapes), foot .987 (4), battery .985 (1), servo .997 (11), thigh .999 (17), horn .997 (10).
+The top plate (about 200 holes) stays blue. This number is about volume: a small missing hole hardly changes it.
 
 ## Harder parts: CADMAGEDDON writes the program
 

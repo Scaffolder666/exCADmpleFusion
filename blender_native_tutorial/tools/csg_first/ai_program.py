@@ -142,20 +142,17 @@ def write_program(solid, folder):
 
 def likeness(shapes, solid):
     """the volume both have, as a part of the volume either has"""
-    import numpy as np, trimesh, csgfirst as C
-    def mesh(s):
-        s = s.copy(); v, f = s.tessellate(solid.BoundingBox().DiagonalLength * 1e-3, .15); return trimesh.Trimesh([C.arr(q) for q in v], f, process=True)
-    body = {}
+    import csgfirst as C, layers
+    size = solid.BoundingBox().DiagonalLength; body = {}
     for k, q in enumerate(shapes):
-        p = q["plain"]; one = mesh(C.solid_of(p)); all_ = [one]; g = p.get("ring")
-        if one.volume < 0: one.invert()
-        for i in range(1, g["n"] if g else 1):
-            m = one.copy(); m.apply_transform(trimesh.transformations.rotation_matrix(2 * math.pi * i / g["n"], g["axis"], g["center"])); all_.append(m)
-        if not q["op"]: body[k] = trimesh.boolean.union(all_, engine="manifold") if len(all_) > 1 else one; continue
-        for j in p.get("cuts") or list(body): body[j] = trimesh.boolean.difference([body[j]] + all_, engine="manifold")
-    made = trimesh.boolean.union(list(body.values()), engine="manifold") if len(body) > 1 else next(iter(body.values())); real = mesh(solid)
-    both = trimesh.boolean.intersection([made, real], engine="manifold").volume
-    return float(both / (made.volume + real.volume - both))
+        p = q["plain"]; one = all_ = layers.mesh(C.solid_of(p), size)
+        for i in range(1, p["ring"]["n"] if "ring" in p else 1): all_ = all_.fuse(one.turned(p["ring"], i))
+        if not q["op"]: body[k] = all_; continue
+        for j in p.get("cuts") or list(body): body[j] = body[j].cut(all_)
+    made, *more = body.values(); real = layers.mesh(solid, size)
+    for m in more: made = made.fuse(m)
+    both = made.intersect(real).Volume()
+    return float(both / (made.Volume() + real.Volume() - both))
 
 
 def best(made, solid):

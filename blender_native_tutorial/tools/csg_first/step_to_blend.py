@@ -1,7 +1,8 @@
 """One STEP file -> a .blend with a recording, ready for the Studio (f3d_replay/server.py runs this for an uploaded STEP file).
   python step_to_blend.py model.step out.blend BLENDER [seconds]      (a Python with cadquery)
 Bodies that are the same part (same.py) are worked out once; to_blend.py makes one of them and copies it to the other places.
-Every part is taken apart by csgfirst.py, anew for each file. A part it does not get is shown finished, in a colour of its own.
+Every part is taken apart by csgfirst.py, anew for each file; where it finds no way, by layers.py. A part neither gets is shown finished,
+in a colour of its own.
 Prints "STEP {...}" at the end: what is made, how close it is, and what is only shown."""
 import json, os, re, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
@@ -9,6 +10,7 @@ import ai_program, same, teeth
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CLOSE = .99         # as close as this, nothing else is tried
+DRAWN = .95         # as close as this, outlines a person would draw are good enough (rounded edges are left out)
 AGAIN = 90          # seconds for the second try
 ENOUGH = 600        # after so many seconds no second try begins, so that a file with many parts comes to an end
 LIKE = .9           # less like the original than this is not taught
@@ -30,6 +32,15 @@ def take_apart(solid, stem, seconds, seed=1):
     if info["shapes_way"] == "simple unrounded" or info["shapes_iou"] > .99999 and info["shapes_way"] != "unrounded": return info, pieces, 1
     try: return info, pieces, ai_program.likeness(pieces, solid)
     except Exception as e: print("not compared: %s" % str(e)[:200], file=sys.stderr); return info, None, 0
+
+
+def by_layers(solid, stem):
+    """as take_apart(), outlines pulled up one on the other (layers.py)"""
+    solid.exportStep(stem + ".step")
+    try:
+        subprocess.run([sys.executable, os.path.join(HERE, "layers.py"), stem + ".step", stem + ".json", str(MOST_SHAPES)], capture_output=True, timeout=AGAIN)
+        return {"shapes_way": "layers"}, *json.load(open(stem + ".json"))
+    except (subprocess.TimeoutExpired, OSError, ValueError): return {}, None, 0
 
 
 def finished(solid):
@@ -59,7 +70,11 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         with ThreadPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
             done = list(pool.map(lambda k: take_apart(solids[k], os.path.join(tmp, "s%d" % k), seconds), range(len(solids))))
-            again = [(k, seed) for k in range(len(solids)) if done[k][2] < CLOSE for seed in (2, 3)]
+            unsure = [k for k in range(len(solids)) if done[k][2] < CLOSE]; good = set()        # these also as a person draws them
+            for k, d in zip(unsure, pool.map(lambda k: by_layers(solids[k], os.path.join(tmp, "l%d" % k)), unsure)):
+                if d[2] >= LIKE and (d[2] > done[k][2] or d[2] > done[k][2] - .01 and len(d[1]) < len(done[k][1])): done[k] = d
+                if done[k][0].get("shapes_way") == "layers" and d[2] >= DRAWN: good.add(k)
+            again = [(k, seed) for k in unsure if k not in good for seed in (2, 3)]
             more = lambda q: take_apart(solids[q[0]], os.path.join(tmp, "s%d_%d" % q), AGAIN, q[1]) if time.time() - begun < ENOUGH else ({}, None, 0)
             for (k, _), d in zip(again, pool.map(more, again)):
                 if d[2] > done[k][2]: done[k] = d
@@ -82,7 +97,7 @@ def main():
     if not os.path.exists(out): raise SystemExit("Blender could not make the shapes. " + (r.stdout + r.stderr)[-300:])
     print("STEP", json.dumps({"bodies": len(bodies), "kinds": len(kinds), "shapes": sum(len(kinds[k]["pieces"]) for k in made),
                               "shown": [q["name"] for q in kinds if "mesh" in q], "same": round(min(done[k][2] for k in made), 4),
-                              "rounding_left_out": any(done[k][0].get("shapes_way") in ("simple unrounded", "unrounded") for k in made)}))
+                              "rounding_left_out": any(done[k][0].get("shapes_way") in ("simple unrounded", "unrounded", "layers") for k in made)}))
 
 
 if __name__ == "__main__":
