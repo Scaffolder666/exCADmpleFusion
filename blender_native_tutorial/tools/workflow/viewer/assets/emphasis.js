@@ -31,7 +31,7 @@
     [/^mesh\.bridge/,'Bridge','','Close the gap between the two rings.'],
     [/^mesh\.spin/,'Spin','','Sweep the outline around in a circle.'],
     [/^object\.shade/,'Shade Smooth','','Make the surface look smooth.'],
-    [/^object\.convert/,'Convert','','Turn it into a mesh you can edit.'],
+    [/^object\.convert/,'Convert','','Turn it into a plain mesh. It keeps its shape.'],
     [/^curve\.primitive/,'Curve','Shift A','Draw a path.'],
     [/^curve\.extrude/,'Extrude','E','Make the path longer.'],
     [/^(curve|modifier)\.settings/,'Settings','','Fine-tune the shape.'],
