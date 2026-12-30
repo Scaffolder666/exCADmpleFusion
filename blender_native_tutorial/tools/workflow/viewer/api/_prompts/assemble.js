@@ -13,6 +13,7 @@ Chapters
 - If "chapters" are given, keep them exactly: the same chapters with the same parts, in the same order.
   Only name them, say what each is for, and cut them into sections. Their names come from a CAD file: they may be
   product codes or in another language. Say what the thing is in plain English ("MG90 ldb v2" is a servo motor).
+  Each is one part, copied where it is needed: name one, in the singular ("Servo motor", not "Servo motors").
 
 Sections
 - Cut each chapter into sections, like the chapters of a YouTube modeling video: one result a learner
