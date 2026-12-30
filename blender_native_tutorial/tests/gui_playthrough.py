@@ -325,8 +325,8 @@ def do_obj(nt, step, need):
         before = {p['id']: p for p in S_steps(nt)[S_steps(nt).index(step) - 1]['placements']}
         main = join_target(nt, step);pieces = []      # also when the learner joins inside a larger turn
         for i in a['parts']:           # where each piece was before the join, one object each
-            pieces.append(next(it[0] for it in nt._scene_parts()
-                               if it[0] is not main and it[0] not in pieces and nt._same_place(it, before[i])))
+            free = [it for it in nt._scene_parts() if it[0] is not main and it[0] not in pieces]
+            pieces.append(next((it for near in (nt._exact_place, nt._same_place) for it in free if near(it, before[i])))[0])
         object_mode()
         for o in tuple(bpy.context.selected_objects):o.select_set(False)
         for o in pieces:o.select_set(True)
@@ -455,6 +455,9 @@ def build_object_step(nt, step):
                  'object.curve_settings': ('curve_bevel',), 'object.convert': ('convert',)}[step['operator']]
         for need in needs:do_obj(nt, step, need)
         bpy.context.view_layer.update();return
+    if step['operator'] == 'object.join':
+        if nt._apart(S_steps(nt).index(step)):do_obj(nt, step, 'join');bpy.context.view_layer.update()
+        return
     if built(nt, step, mine):return
     if step['operator'] in ('object.part_add', 'object.primitive_add'):
         for need in ('add', 'part_place'):do_obj(nt, step, need)
@@ -469,8 +472,6 @@ def build_object_step(nt, step):
         do_obj(nt, step, 'turn_part')
     elif step['operator'] == 'object.duplicate':
         for need in ('pick', 'copy_move'):do_obj(nt, step, need)
-    elif step['operator'] == 'object.join':
-        do_obj(nt, step, 'join')
     else:
         for need in ('pick', 'linked', 'move_copy'):do_obj(nt, step, need)
     bpy.context.view_layer.update()

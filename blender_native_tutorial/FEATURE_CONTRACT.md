@@ -2748,7 +2748,8 @@ Feature IDs changed: F13 (colour of parts without steps). Version 1.36.0. No new
 
 - STEP upload: replaces "Hard STEP parts go to an AI". All bodies are taken; a broken one (negative volume) is dropped. Equal bodies, also turned or mirrored ones, are one part and its copies (Shift+D, Scale by -1, Rotate).
 - A part that cannot be taken apart closely enough is shown finished, in blue. Not orange: that is Blender's colour for selected things. In the player it is drawn only, as given parts always were, never put in the learner's scene.
-- Chapters: the finished parts first, then one for each different part, with its copies.
+- Chapters: one for each different part, with its copies; first the finished ones, one by one (user request 2026-12-30), then the taught ones.
+- F17: Join is ticked only when the pieces are no longer separate. The joined part can be about as large as its biggest piece, and the step was skipped.
 - In a file with several parts each part ends as one object (Apply, Join). A single part keeps its modifiers.
 - Lesson check: pieces that were joined into a wrong part are looked at too, and a Boolean that leaves nothing counts as different instead of stopping the check. An applied Boolean may differ by 1 % of its corners: Blender does not always give the same count.
 - Lesson files are written without line breaks, and may be 20 MB large.

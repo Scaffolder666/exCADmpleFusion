@@ -492,9 +492,10 @@ class RecordedLessonTests(unittest.TestCase):
                  {'id': 'p2:1', 'object': 'p2', 'part': 'Leg disc', 'operator': 'object.primitive_add', 'args': {}},
                  {'id': 'p1:2', 'object': 'p1', 'part': 'Leg', 'operator': 'object.join', 'args': {'parts': ['p2']}},
                  {'id': 'p3:1', 'object': 'p3', 'part': 'Leg.001', 'operator': 'object.duplicate', 'args': {'source': 'p1'}}]
-        groups = [{'title': 'Finished parts', 'why': 'In place already.', 'parts': ['Body']}, {'title': 'Leg', 'why': '', 'parts': ['Leg', 'Leg disc', 'Leg.001']}]
+        groups = [{'title': 'Body', 'why': 'In place already.', 'parts': ['Body']}, {'title': 'Leg', 'why': '', 'parts': ['Leg', 'Leg disc', 'Leg.001']}]
         found = RL.part_chapters(steps, groups)
-        self.assertEqual([(c['title'], c['step_ids']) for c in found], [('Finished parts', ['g1:given']), ('Leg', ['p1:1', 'p2:1', 'p1:2', 'p3:1'])])
+        self.assertEqual([(c['title'], c['step_ids']) for c in found], [('Body', ['g1:given']), ('Leg', ['p1:1', 'p2:1', 'p1:2', 'p3:1'])])
+        self.assertEqual(found[0]['reasoning'], 'This is the body. In place already.')
         self.assertEqual(RL.with_joined(steps, ['Leg', 'Leg.001']), ['Leg', 'Leg.001', 'Leg disc'])     # gone at the end, but it may be the wrong one
 
     def test_every_other_face_is_not_select_all(self):

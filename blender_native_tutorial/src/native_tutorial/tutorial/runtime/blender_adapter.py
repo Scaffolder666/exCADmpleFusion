@@ -4030,6 +4030,16 @@ def _by_shape(want,parts,last):
     return any(turning.in_place(p,shape,None,tol) for p in (_world_points(it[0]) for it in parts) if p is not None)
 
 
+def _apart(index):
+    """Pieces that step `index` joins and that are still parts of their own. The joined part can be about as large as
+    its biggest piece, so its box alone does not tell. Read-only."""
+    steps=S['lesson']['steps'];step=steps[index]
+    pieces=[p for p in steps[index-1].get('placements') or () if p['id'] in step['args']['parts']]
+    wanted=[p for p in step.get('placements') or () if not p.get('given')]
+    missing=_match_places(wanted+pieces,_scene_parts())
+    return [p for p in pieces if p not in missing]
+
+
 def _check_objects(first,last):
     """(state, score, feedback) for whole-part turns: every part that should
     be in the scene by now is there, with its shape and place (any object
@@ -4039,6 +4049,7 @@ def _check_objects(first,last):
     if not wanted:return ('match',None,[]) if places else ('error',None,[])
     parts=_scene_parts();missing=_match_places(wanted,parts,_starts(S['lesson']['steps'][last]))
     missing=[w for w in missing if not _by_shape(w,parts,last)]+_turned_wrong(first,last)
+    missing+=[p for i in range(first,last+1) if S['lesson']['steps'][i].get('operator')=='object.join' for p in _apart(i)]
     if not missing:return 'match',None,[f'All {len(wanted)} parts are in place.']
     return 'place',None,[f'{len(wanted)-len(missing)} of {len(wanted)} parts are in place.']
 
@@ -4066,6 +4077,10 @@ def _object_check(spec):
         src=[it for it in parts if _exact_place(it,place)] or [it for it in parts if _same_place(it,place)]
         # obj_linked: Alt+D, a linked copy of the part to copy
         return any(active.data==it[0].data for it in src) and (spec['type']=='obj_pick' or active.data.users>=spec['users'])
+    if spec['type']=='obj_joined':
+        steps=S['lesson']['steps'];place=spec['place']
+        index=next(i for i,st in enumerate(steps) if st.get('operator')=='object.join' and st.get('object')==place['id'] and place in st['placements'])
+        return _same_place(item,place) and not _apart(index)
     if spec['type']=='obj_at':           # this part where it goes (typed Location / Rotation / Size)
         # one of several moves in a row (S X, S Y, S Z): done once the part is where it, or a later one, puts it
         if any(_placed(item,p,spec) for p in spec.get('places') or [spec['place']]):return True

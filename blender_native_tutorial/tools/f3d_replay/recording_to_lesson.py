@@ -823,14 +823,17 @@ def stage_chapters(steps, sections=None):
 
 
 def part_chapters(steps, groups):
-    """One chapter per part of a STEP file of several parts, its copies with it; first the parts that are only shown."""
+    """One chapter per part of a STEP file of several parts, its copies with it; first those that are only shown, one by one."""
+    first = {st["part"]: i for i, st in reversed(list(enumerate(steps)))}
+    groups = sorted(groups, key=lambda g: min((first[name] for name in g["parts"] if name in first), default=len(steps)))
     at = {name: k for k, g in enumerate(groups) for name in g["parts"]}
     result = []
     for k, g in enumerate(groups):
         ids = [st["id"] for st in steps if at.get(st["part"], len(groups) - 1) == k]
         if not ids:
             continue
-        text = g.get("why") or "Make the %s." % spoken_name(g["title"])
+        name = spoken_name(g["title"])
+        text = "This is the %s. %s" % (name, g["why"]) if g.get("why") else "Make the %s." % name
         result.append({"id": "c%d" % (len(result) + 1), "title": g["title"][:120], "reasoning": text, "source": "rule-generated", "step_ids": ids,
                        "script": [{"step_id": ids[0], "phase": "TOOL", "target": "overview", "title": g["title"][:120],
                                    "caption": "", "speech": text, "confirm": False}]})
@@ -1095,6 +1098,8 @@ def write(blend_out, expect_out, give=(), sections=None, by_place=()):
         raise SystemExit("No exCAMple recording in this .blend")
     data = json.loads(text.as_string())
     _read_modifier_defaults()
+    if data.get("order") == "as made":          # from a STEP file: Blender does not always number the edges of a drawn outline the same
+        by_place = [st["object"] for st in data["steps"]]
     parts, report, order = convert(data, set(give), set((data.get("start") or {}).keys()), set(by_place))
     objs = {o.name: o for o in bpy.data.objects if o.type in ("MESH", "CURVE")}
     steps, expect = [], {}

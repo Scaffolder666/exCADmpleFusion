@@ -362,7 +362,7 @@ def object_actions(step,mm=None):
                         'and press Ctrl+J to join them.'),
                  'again':'Select the pieces, this part last, Ctrl+J.',
                  'you':'Select the pieces, Shift-click this part last, then press Ctrl+J',
-                 'check':at}]
+                 'check':{'type':'obj_joined','place':mine}}]
     if op in CURVE_OPS:
         return _curve_actions(step,op,a,mine,mm)
     if op=='object.place':

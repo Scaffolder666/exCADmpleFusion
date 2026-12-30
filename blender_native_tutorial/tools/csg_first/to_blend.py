@@ -348,8 +348,8 @@ def main():
         for p in k.get("pieces", ()): shift(p["plain"], spot)
         k["at"] = [away @ Matrix(m) @ away.inverted() for m in k["at"]]
         if "mesh" in k: k["mesh"]["v"] = [list(Vector(v) - spot) for v in k["mesh"]["v"]]
-    shown = [n for k in kinds if "mesh" in k for n in show(k)]
-    groups = [{"title": "Finished parts", "why": "No steps for these yet. They are in place already, in blue.", "parts": shown}] if shown else []
+    groups = [{"title": k["name"], "why": "No steps for this part yet. It is in place already, in blue.", "parts": show(k)} for k in kinds if "mesh" in k]
+    shown = [n for g in groups for n in g["parts"]]
     groups += [{"title": k["name"], "why": "", "parts": build(k)} for k in kinds if "pieces" in k]
     u = bpy.context.scene.unit_settings; u.system = "METRIC"; u.length_unit = "METERS"
     data = {"format": "excample.blend-recording.v1", "recording": True, "order": "as made", "start": {}, "steps": STEPS, "mm_per_unit": 1.0, "moved": list(spot), "shown": shown, "groups": groups if len(kinds) > 1 else []}

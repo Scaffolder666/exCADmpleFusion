@@ -111,6 +111,20 @@ class OtherPartTests(unittest.TestCase):
         state['turn'] = {'others': {'base': None}}       # their own part, also one they made again
         self.assertTrue(env['_object_check'](spec))
 
+    def test_a_join_is_not_done_while_the_pieces_are_separate(self):
+        # Spider robot, servo: joined, it is about as large as its biggest piece.
+        servo, block, bar = dict(PLATE, id='p1'), dict(box((1, 0, 0), (48, 73, 9.5)), id='p3'), dict(box((20, 9, 0), (1, 1, 28)), id='p4')
+        steps = [{'placements': [dict(START, id='p1'), block, bar]}, {'args': {'parts': ['p3', 'p4']}, 'placements': [servo]}]
+        part = lambda b: (None, 8, b['lo'], b['hi'])
+        exact = lambda it, want: (it[2], it[3]) == (want['lo'], want['hi'])
+        env = {'S': {'lesson': {'steps': steps}}, '_exact_place': exact, '_same_place': lambda it, want, start=None: fits({'lo': it[2], 'hi': it[3]}, want)}
+        for name in ('_match_places', '_apart'):
+            exec('def ' + name + SOURCE.split('def ' + name)[1].split('\ndef ')[0], env)
+        env['_scene_parts'] = lambda: [part(START), part(block), part(bar)]
+        self.assertEqual(env['_apart'](1), [block, bar])
+        env['_scene_parts'] = lambda: [part(servo)]
+        self.assertEqual(env['_apart'](1), [])
+
     def test_the_hand_points_where_blender_takes_this_part(self):
         body = SOURCE.split('def _part_spot')[1].split('\ndef ')[0]
         self.assertIn('if clear(q,far)', body)
