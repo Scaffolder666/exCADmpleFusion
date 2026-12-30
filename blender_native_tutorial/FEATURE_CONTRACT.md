@@ -2749,12 +2749,14 @@ Feature IDs changed: F13 (colour of parts without steps). Version 1.36.0. No new
 - STEP upload: replaces "Hard STEP parts go to an AI". All bodies are taken; a broken one (negative volume) is dropped. Equal bodies, also turned or mirrored ones, are one part and its copies (Shift+D, Scale by -1, Rotate).
 - A part that cannot be taken apart closely enough is shown finished, in blue. Not orange: that is Blender's colour for selected things. In the player it is drawn only, as given parts always were, never put in the learner's scene.
 - Chapters: one for each different part, with its copies; first the finished ones, one by one (user request 2026-12-30), then the taught ones.
+- Names: the chapters stay one for each part, but the AI names them in plain words and says what each is for (user: names and purpose are the AI's job). Without the AI the names from the file are used. In the exported lesson the parts are called the same.
+- A part that is only shown has a line in the Studio where the author can write what it is, or how they would build it, as a teacher would (user request 2026-12-30, up to 300 characters). The player shows and says it.
 - F17: Join is ticked only when the pieces are no longer separate. The joined part can be about as large as its biggest piece, and the step was skipped.
 - In a file with several parts each part ends as one object (Apply, Join). A single part keeps its modifiers.
 - Lesson check: pieces that were joined into a wrong part are looked at too, and a Boolean that leaves nothing counts as different instead of stopping the check. An applied Boolean may differ by 1 % of its corners: Blender does not always give the same count.
 - Lesson files are written without line breaks, and may be 20 MB large.
 - The STEP generation prompt is not used by this upload and is unchanged.
 
-Automated tests: `tests` 214 passed (and 4 in `tests/test_csg_first.py`, which needs cadquery); `puree_ui` 326 passed, 9 skipped; website 21 test files passed.
+Automated tests: `tests` 215 passed (and 4 in `tests/test_csg_first.py`, which needs cadquery); `puree_ui` 326 passed, 9 skipped; website 21 test files passed.
 
 Known limitations: on the spider robot (28 bodies, 7 different) servo, thigh and horn are taught (20 bodies); body, battery, plate and foot are only shown, because of slanted turned shapes, engraved letters, hundreds of holes and elliptical sides.

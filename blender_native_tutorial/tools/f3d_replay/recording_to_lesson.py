@@ -876,7 +876,7 @@ def normalize_assemblies(reply, names):
         seen.update(parts)
         if parts:
             out.append({"title": str(a.get("title") or "Parts").strip()[:40],
-                        "why": str(a.get("why") or "").strip()[:140], "parts": parts,
+                        "why": str(a.get("why") or "").strip()[:300], "parts": parts,
                         "sections": a.get("sections")})
     for i, p in enumerate(names):
         if p in seen:
@@ -960,9 +960,12 @@ def assembly_chapters(steps, assemblies):
         a = assemblies[g]
         parts = list(dict.fromkeys(re.sub(r"\.\d{3}$", "", st["part"]) for st in sts))
         made.append(parts)
-        speech = "%s. %s" % (a["title"], a.get("why") or "")
+        why = a.get("why") or ""
+        if all(st["operator"] == "object.part_given" for st in sts) and "blue" not in why:
+            why = ("%s It is in place already, in blue." % why).strip()
+        speech = "%s. %s" % (a["title"], why)
         result.append({"id": "c%d" % (n + 1), "title": a["title"][:120],
-                       "reasoning": (a.get("why") or a["title"] + ".")[:1800],      # what a learner reads; counts stay out
+                       "reasoning": (why or a["title"] + ".")[:1800],      # what a learner reads; counts stay out
                        "source": "ai-inferred", "step_ids": [st["id"] for st in sts],
                        "script": [{"step_id": sts[0]["id"], "phase": "TOOL", "target": "overview",
                                    "title": a["title"][:120], "caption": "", "speech": speech.strip()[:600],
@@ -972,7 +975,7 @@ def assembly_chapters(steps, assemblies):
             result[-1]["sections"] = sections
     for n, d in enumerate(result):      # a short recap as each chapter ends (user decision 2026-12-23, after NoteIt)
         recap = chapter_recap(d["title"], made[n], result[n + 1]["title"] if n + 1 < len(result) else None)
-        if len(d["step_ids"]) > 1:
+        if len(d["step_ids"]) > 1 and not all(st["operator"] == "object.part_given" for st in runs[n][1]):
             d["script"].append({"step_id": d["step_ids"][-1], "phase": "WHY", "target": "result",
                                 "title": ("Done: " + d["title"])[:100], "caption": recap[:250],
                                 "speech": recap[:600], "confirm": False})
@@ -1062,10 +1065,38 @@ def author_lesson(lesson, outline=None, texts=None, draft=False, ways=None):
             lesson["title"] = lesson.setdefault("project", {})["name"] = asm["model"]
     if draft:
         lesson["placed"] = True
+    elif asm:
+        use_names(lesson)
     for st in lesson["steps"]:
         st.pop("on", None)
         st.pop("off", None)
     return lesson
+
+
+def use_names(lesson):
+    """The parts of a STEP file are called what their chapter is called in the Studio, not "MG90 ldb v2"."""
+    for g in lesson.get("groups") or []:
+        title = next((a["title"] for a in lesson["assemblies"] if set(g["parts"]) & set(a["parts"])), g["title"])
+        old, new = g["title"], title
+        if old.lower() == new.lower() or any(new == st["part"] for st in lesson["steps"]):
+            continue
+        name = lambda text: new + text[len(old):] if text.startswith(old) else text
+        said = lambda text: text if old in new else text.replace(old, new)
+        for st in lesson["steps"]:
+            st.update({k: said(st[k]) for k in ("title", "do", "how", "why") if isinstance(st.get(k), str)})
+            if st["part"] in g["parts"]:
+                st.update({k: name(st[k]) for k in ("part", "group", "tool") if isinstance(st.get(k), str)})
+            if st["operator"].startswith("object.modifier") and "name" in st["args"]:
+                st["args"]["name"] = name(st["args"]["name"])
+        for a in lesson["assemblies"]:
+            for held in (a, *(a.get("sections") or [])):
+                held["parts"] = [name(p) if p in g["parts"] else p for p in held["parts"]]
+        for d in lesson["decisions"]:
+            for line in d.get("script") or []:
+                for k in ("caption", "speech"):
+                    line[k] = re.sub(re.escape(spoken_name(old)), spoken_name(new), line.get(k) or "")
+        g["parts"] = [name(p) for p in g["parts"]]
+        g["title"] = new
 
 
 def _step_for(steps, key):

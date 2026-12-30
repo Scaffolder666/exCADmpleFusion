@@ -498,6 +498,20 @@ class RecordedLessonTests(unittest.TestCase):
         self.assertEqual(found[0]['reasoning'], 'This is the body. In place already.')
         self.assertEqual(RL.with_joined(steps, ['Leg', 'Leg.001']), ['Leg', 'Leg.001', 'Leg disc'])     # gone at the end, but it may be the wrong one
 
+    def test_the_studio_names_the_parts_of_a_step_file(self):
+        step = lambda ident, ob, part, op, args, title: {'id': ident, 'object': ob, 'part': part, 'group': part, 'operator': op, 'args': args, 'title': title, 'mode': 'OBJECT'}
+        lesson = {'groups': [{'title': 'Piede', 'parts': ['Piede']}, {'title': 'MG90 v2', 'parts': ['MG90 v2', 'MG90 v2 hole']}], 'steps': [
+            step('g1:given', 'g1', 'Piede', 'object.part_given', {}, 'Finished: Piede'),
+            step('p1:1', 'p1', 'MG90 v2', 'object.primitive_add', {}, 'Add the MG90 v2'), step('p2:1', 'p2', 'MG90 v2 hole', 'object.primitive_add', {}, 'Add the MG90 v2 hole'),
+            step('p1:2', 'p1', 'MG90 v2', 'object.modifier_add', {'name': 'MG90 v2 hole'}, 'Cut the MG90 v2 hole')]}
+        outline = {'assemblies': [{'title': 'Foot', 'why': 'I would draw its side first.', 'parts': ['Piede']}, {'title': 'Servo', 'why': 'It moves the leg.', 'parts': ['MG90 v2', 'MG90 v2 hole']}]}
+        got = RL.author_lesson(lesson, outline)
+        self.assertEqual({s['part'] for s in got['steps']}, {'Foot', 'Servo', 'Servo hole'})
+        cut = next(s for s in got['steps'] if s['id'] == 'p1:2')
+        self.assertEqual((cut['title'], cut['args']['name']), ('Cut the Servo hole', 'Servo hole'))
+        self.assertEqual(got['decisions'][0]['reasoning'], 'I would draw its side first. It is in place already, in blue.')
+        self.assertEqual(RL.author_lesson(lesson, outline, draft=True)['steps'][1]['part'], 'MG90 v2')      # the Studio still finds its own parts
+
     def test_every_other_face_is_not_select_all(self):
         # Gear teeth (2026-12-20): every other side face touches every point of the cylinder.
         rec = {'reselected': True, 'select_mode': ['FACE'], 'before': {'all': True, 'all_faces': False, 'faces': 3},
