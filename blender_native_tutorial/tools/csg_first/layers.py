@@ -156,13 +156,13 @@ def drawn(solid, likeness):
     for z in ways(solid):
         try: steps = along(sliced, z, size)
         except Exception: continue
-        if steps and not steps[0][0]: every.append(steps)
-    much = lambda steps: sum(len(q["plain"].get("path", "four")) for q in repeats.together([dict(op=o, plain=p) for o, p in steps], size))
+        if steps and not steps[0][0]: every.append(repeats.together([dict(op=o, plain=p) for o, p in steps], size))      # first: each copy would take its time
+    much = lambda steps: sum(len(q["plain"].get("path", "four")) for q in steps)
     for steps in sorted(every, key=much):
         if best[1] > ENOUGH: break
         try:
-            shapes = C.stick_out([(o, p, False) for o, p in steps], size, lambda p: mesh(C.solid_of(p), size))
-            made = repeats.together(C.without_idle([dict(op=o, plain=q) for (o, _), q in zip(steps, shapes)]), size); like = likeness(made, solid)
+            shapes = C.stick_out([(q["op"], q["plain"], False) for q in steps], size, lambda p: mesh(C.solid_of(p), size).copied(p))
+            made = C.without_idle([dict(q, plain=p) for q, p in zip(steps, shapes)]); like = likeness(made, solid)
         except Exception: continue
         if like > best[1] + .005 or like > best[1] - .005 and len(made) < len(best[0]): best = made, like
     return best

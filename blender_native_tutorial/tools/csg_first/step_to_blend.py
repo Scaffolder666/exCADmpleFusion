@@ -63,7 +63,7 @@ def by_layers(solid, stem):
     """as take_apart(), outlines pulled up one on the other (layers.py)"""
     solid.exportStep(stem + ".step")
     try:
-        subprocess.run([sys.executable, os.path.join(HERE, "layers.py"), stem + ".step", stem + ".json"], capture_output=True, timeout=AGAIN)
+        subprocess.run([sys.executable, os.path.join(HERE, "layers.py"), stem + ".step", stem + ".json"], capture_output=True, timeout=3 * AGAIN)
         return {"shapes_way": "layers"}, *json.load(open(stem + ".json"))
     except (subprocess.TimeoutExpired, OSError, ValueError): return {}, None, 0
 
