@@ -302,4 +302,4 @@ User decision after a review by another AI; the user approved five points before
 |---|---|---|---|
 | "That finishes the battery." and "That finishes the main chassis: lower body, corner holes." | The spoken line repeated the chapter's name in front of every part | Heard in the spider robot: "the main chassis: main chassis lower body, main chassis corner holes" | A part whose name begins with the chapter's name is still known without it |
 
-- **Status.** The same rule makes the lines for Blender. Local; not live yet.
+- **Status.** The same rule makes the lines for Blender. Approved by the user to go live.
