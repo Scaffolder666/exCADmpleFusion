@@ -29,7 +29,8 @@ regression checks and known limitations.
   Blender (user decision 2026-12-28, `runtime/learner_lock.py`); their turn,
   Pause and the end give everything back at once.
   While the learner is asked to draw a shape, three invisible points that
-  cannot be selected stand at 1, 2 and 3 of the yellow box, and Snap is on
+  cannot be selected stand at 1, 2 and 3 of the yellow box (for an outline, one
+  at each corner; user approval 2026-12-31), and Snap is on
   (user approval 2026-12-28, `runtime/snapping.py`); then both are gone and the
   learner's own snap settings are back. The points are never saved in a file.
 - Preserve the STEP + optional context workflow, consistent Studio/Player HUD,

@@ -2796,3 +2796,24 @@ Feature IDs changed: none of the player's. Studio only.
 - The Blender player keeps the computer's own voice.
 
 Automated tests: website tests passed. In Chromium the sound was measured at the audio output of the page while a lesson played; it was not heard by a person.
+
+## Change report: One outline, one step (2026-12-31)
+
+Request (user): drawing a line should be one smooth line, not many steps; the points to snap to also stand at its corners. The aim is that a learner understands and can do it, not a small number of steps.
+
+Feature IDs changed: F04 (steps of a recorded lesson), F06 (its card), the turn of an outline (its actions, marks, view and hints) and the approved snap points (more than three). Version 1.40.0. No new controls.
+
+- Recorded sides of an outline (a single point pulled out, again and again) are one step, `mesh.draw_outline`, with the Merge and Move that make its first point and the Fill that closes it (`recording_to_lesson.merge_outlines`, used by the Studio and by the lesson). An arc (Spin) in between stays a step of its own. Other work on points is unchanged.
+- The learner makes one point, presses G and clicks on 1, then presses E and clicks on each next number, selects all (A) and fills (F). Ctrl+right-click is not taught: Blender does not snap there. A drag that starts exactly on the point is not taught either: it moves the point.
+- Only the next four numbers show. The side that is drawn already is the learner's own line. A corner is right when it is near its place and joined to the one before. A side to another place is said at once: Press Ctrl+Z, then E and click on the number.
+- While an outline is drawn it is seen straight from the front and large. This also works from straight above or below; until now the view stayed slanted there. No label of the player lies on it.
+- For as long as the learner is asked for the first corner or the line, a hidden point that cannot be selected stands at each corner, and Snap is on (user approval 2026-12-31). Then they are gone and the learner's own snap settings are back, as before (`runtime/snapping.py`).
+- An outline can lie inside a part or in front of older parts. While its corners are asked for, the learner's view is a parallel one that begins at the outline, as Blender's own front view with a section (`snapping.open_view`), and a clear pane just behind it keeps the mouse from the corners of older parts. Only the view changes; turning it, or the end of the action, brings the learner's own view back.
+- How far beside a corner still counts depends on the distance to the next corner, for each corner by itself.
+- The Studio draws the line on top, also when it lies inside another part.
+- Outlines made from a STEP file have no corners a hand cannot tell apart: an arc or a corner that stands out by less than 1 % of the outline is straight, two corners closer than 3 % are one (`to_blend.fewer`).
+- The STEP generation prompt is not used by this upload and is unchanged; it still writes one side for each step.
+- A short piece of a larger outline whose corners are close together is seen from nearer, so that each can be hit.
+
+Automated tests: `tests` 240 passed, 1 skipped; `puree_ui` 327 passed, 9 skipped; `test_csg_first` 12 passed; website tests passed. In a real Blender window, all 24 outlines of the spider robot were drawn with simulated keys and mouse, each click some pixels beside the number and one of them wrong and undone; the player accepted each one. The last changes were made during these runs; after the very last one four of the 24 were drawn again. Not tried by a person.
+

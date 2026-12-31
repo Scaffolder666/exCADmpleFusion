@@ -16,7 +16,7 @@ from pathlib import Path
 
 import bpy
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))      # recording_to_lesson.merge_moves
+sys.path.insert(0, str(Path(__file__).resolve().parent))      # recording_to_lesson.merge_steps
 
 
 PLAYER_FORMAT = "excample.viewer.v1"
@@ -387,9 +387,9 @@ def _recorded_by_object(data, mesh_objects):
         return owner(into[name], hops + 1) if name in into and hops < 50 else name
     out = {}
     # the recorded action's number: the Blender lesson's steps carry it too; S X, S Y, S Z on one
-    # part are one step, the same way the Blender lesson merges them (merge_moves)
-    from recording_to_lesson import merge_moves
-    for step in merge_moves([dict(step, seq=seq) for seq, step in enumerate((data or {}).get("steps", []))]):
+    # part are one step, and so is an outline, the same way the Blender lesson merges them (merge_steps)
+    from recording_to_lesson import merge_steps
+    for step in merge_steps([dict(step, seq=seq) for seq, step in enumerate((data or {}).get("steps", []))]):
         obj = names.get(owner(step.get("object")))
         if obj is None:
             continue
@@ -808,6 +808,11 @@ def _teach(step, mm):
         later = ["Then " + (h[len("Press "):] if h.startswith("Press ") else h[0].lower() + h[1:]) for h in hows[1:]]
         return parts[0][0], " ".join([hows[0]] + later), parts[0][2]
     op, label, props = step.get("op", ""), step.get("label") or step.get("op"), step.get("props") or {}
+    if op == "mesh.draw_outline":
+        n = len(props["points"])
+        how = "Make it one point (M ▸ At Center). Press G and click on 1. " if props["start"] else ""
+        how += "Then press E and click on 2" + (", and so on up to %d." % n if n > 2 else ".")
+        return ("Draw the outline", how + (" Select all (A) and press F: it becomes a face." if props["close"] else ""), "Extrude (E)")
     group, _, name = op.partition(".")
     select = _selection_text(step) if step.get("mode") == "EDIT" else ""
     if group == "mesh" and name.startswith("primitive_") and name.endswith("_add"):
@@ -955,7 +960,7 @@ def _teach(step, mm):
 def _draws(step):
     """One side of an outline: a single point is extruded."""
     before = step.get("before") or {}
-    return "extrude" in step.get("op", "") and before.get("verts") == 1 and not before.get("edges")
+    return step.get("op") == "mesh.draw_outline" or "extrude" in step.get("op", "") and before.get("verts") == 1 and not before.get("edges")
 
 
 PLACING = ("transform.translate", "transform.rotate", "transform.resize", "object.transform_apply")

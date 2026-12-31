@@ -9,7 +9,7 @@ operator, changes the learner's mode, or claims to be a recording.
 import math
 
 OPERATOR_TITLES={
-    'mesh.extrude_region_move':'Extrude Region and Move',
+    'mesh.extrude_region_move':'Extrude Region and Move','mesh.draw_outline':'Draw the Outline',
     'mesh.bevel':'Bevel',
     'mesh.inset':'Inset Faces',
     'transform.translate':'Move',

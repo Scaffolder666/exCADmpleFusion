@@ -76,7 +76,7 @@ def draws_side(step):
 def outline_view(steps,index):
     """(which way the outline drawn at this step will face, all its corners) once it is filled, or None when nothing is drawn."""
     step=steps[index]
-    if step.get('mode')=='OBJECT' or not step.get('frames') or not (is_line(step['frames'][0]) or is_line(step['frames'][-1])):return None
+    if step.get('mode')=='OBJECT' or not step.get('frames') or not (step.get('operator')=='mesh.draw_outline' or is_line(step['frames'][0]) or is_line(step['frames'][-1])):return None
     drawn=step['frames'][-1]['vertices']
     for s in steps[index:]:
         if s.get('object')!=step.get('object'):return None
@@ -321,11 +321,18 @@ def move_zoom(pixels,way,at,distance):
     return 1. if _len(_sub(centre,at))+radius<.26*distance else max(1.01,radius/(.24*distance))
 
 
-def work_target(steps,index,model_radius):
+NARROWEST=28       # the shortest side of an outline is some 40 pixels long, seen from this many times its length
+def work_target(steps,index,model_radius,asked=()):
     """(centre, radius, view distance) around what one step changes: the part as it is and as it will be.
     Adding, scaling and turning a part share one view, so the picture does not jump at each step;
     moving it to its place has its own. A whole part is seen with what is around it, an edit from nearer."""
     step=steps[index];drawn=outline_view(steps,index);turned=turned_shape(steps,index)
+    if step.get('operator')=='mesh.draw_outline':      # seen large: its corners are clicked. First the point it starts from is in the picture too
+        begins=[v for f in step['frames'][:2] for v in f['vertices']] if step['args']['start'] and not {'line','all','fill'}&set(asked) else []
+        centre,radius=sphere([*(drawn[1] if drawn else step['frames'][-1]['vertices']),*begins]);points=step['args']['points']
+        near=NARROWEST*min(_len(_sub(a,b)) for a,b in zip(points,points[1:]))
+        if begins or near>=4.2*radius:return centre,radius,4.2*radius
+        centre,own=sphere(points);return centre,own,max(4.2*own,near)       # a short piece of a larger outline, with corners close together: nearer
     if drawn:
         centre,radius=sphere(drawn[1]);return centre,radius,max(4.2*radius,min(1.3*model_radius,DRAWN*radius))      # one view for the whole outline
     def shaping(i):

@@ -15,6 +15,9 @@ ALLOWED = {
     # 'direction' (recorded lessons, 2026-12-18): extrude along the face's own
     # normal, as E does, instead of straight up.
     'mesh.extrude_region_move': {'distance', 'direction'},
+    # One outline from corner to corner (recorded lessons, 2026-12-31): 'points' in scene coordinates; 'start':
+    # the shape is made one point first; 'close': it is filled at the end.
+    'mesh.draw_outline': {'points', 'start', 'close'},
     'mesh.bevel': {'offset', 'segments'},
     'mesh.inset': {'thickness', 'depth'},
     'transform.translate': {'value'},
@@ -289,7 +292,7 @@ def _validate_object_step(step,ident):
         raise ValueError(f'Copy without its source in step {ident}')
 
 
-LEGACY_REQUIRED={'mesh.extrude_region_move':{'distance'},'mesh.bevel':{'offset'},'mesh.inset':{'thickness'},
+LEGACY_REQUIRED={'mesh.draw_outline':{'points','start','close'},'mesh.extrude_region_move':{'distance'},'mesh.bevel':{'offset'},'mesh.inset':{'thickness'},
                  'transform.translate':{'value'},'transform.rotate':{'angle'},'transform.resize':{'value'},'mesh.duplicate_move':{'value'},
                  'mesh.subdivide':set(),'mesh.intersect_boolean':{'cutter_center','cutter_size','operation'},
                  'mesh.loopcut_slide':{'factor'}}
@@ -303,6 +306,12 @@ def is_legacy_step(step):
 
 
 def _validate_legacy_args(operator,args,ident):
+    if operator=='mesh.draw_outline':
+        points=args['points']
+        if (not isinstance(points,list) or not 2<=len(points)<=2000 or any(type(args[k]) is not bool for k in ('start','close'))
+                or any(not isinstance(p,(list,tuple)) or len(p)!=3 or any(not _finite(n) or abs(n)>10000 for n in p) for p in points)):
+            raise ValueError('Invalid outline in '+ident)
+        return
     for key,v in args.items():
         if key=='edge_index':continue        # checked below
         if isinstance(v,(list,tuple)):
@@ -421,7 +430,8 @@ def validate_compiled(data):
         raise ValueError('Missing compiled operations')
     for step in steps:
         frames=step.get('frames',[])
-        if not isinstance(frames,list) or not 3<=len(frames)<=MAX_FRAMES:
+        low,high=(2,len(step['args']['points'])+3) if step.get('operator')=='mesh.draw_outline' else (3,MAX_FRAMES)      # an outline: one for each corner
+        if not isinstance(frames,list) or not low<=len(frames)<=high:
             raise ValueError('Missing native operator sampled geometry')
         for frame in frames:
             if not isinstance(frame,dict):raise ValueError('Invalid frame')

@@ -641,6 +641,28 @@ def _make_base(base=None):
     return obj
 
 
+def _draw_outline(obj,step):
+    """An outline from corner to corner, with Blender's own tools: Merge, Move, Extrude for each side, Fill. A frame after each
+    of them: the player shows the line growing between two of them (outline_drawing.frame)."""
+    a=step['args'];points=[Vector(p) for p in a['points']];_exit_edit(obj)
+    frames=[];keep=lambda at:frames.append(_capture(obj,obj.matrix_world.inverted()@at))
+    def run(select,at,call):
+        _select(obj,select)
+        if 'FINISHED' not in call():raise RuntimeError('Drawing an outline failed')
+        keep(at)
+    _select(obj,step['select']);keep(points[0])
+    if a['start']:
+        run('all_verts',points[0],lambda:bpy.ops.mesh.merge(type='CENTER'))
+        here=obj.matrix_world@obj.data.vertices[0].co
+        run('keep',points[0],lambda:bpy.ops.transform.translate(value=tuple(points[0]-here),orient_type='GLOBAL'))
+    for p,q in zip(points,points[1:]):
+        run('keep',q,lambda:bpy.ops.mesh.extrude_region_move(MESH_OT_extrude_region={},TRANSFORM_OT_translate={'value':tuple(q-p),'orient_type':'GLOBAL'}))
+    if a['close']:run('all_verts',points[-1],bpy.ops.mesh.edge_face_add)
+    out={key:value for key,value in step.items() if key!='frames'}
+    out['frames']=frames;out['provenance']='native-bpy.ops'
+    return out
+
+
 def _native_step(obj, step, frames_count=None):
     """Compile all frames by applying the specified builtin to the same
     pre-operation mesh, then apply it once at full strength to advance the
@@ -935,7 +957,7 @@ def compile_lesson(spec_path,output_path):
             compiled.append(out)
             continue
         if step.get('object'):obj=objects[step['object']]
-        compiled.append(_native_step(obj,step))
+        compiled.append((_draw_outline if step['operator']=='mesh.draw_outline' else _native_step)(obj,step))
     result={
         'format':COMPILED_FORMAT,
         'title':spec.get('title','Native Blender Modeling Tutorial'),

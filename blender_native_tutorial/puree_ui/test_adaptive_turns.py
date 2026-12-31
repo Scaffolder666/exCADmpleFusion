@@ -371,8 +371,8 @@ class SpotlightTests(unittest.TestCase):
         self.assertIn("_change_box(turn['first'],turn['last'])",self.fn['_model_hole'])
         self.assertIn("target in (None,'properties')",self.fn['_hand_lit'])     # on the model, or crossing into the Properties editor
         body=self.fn['_draw_viewport_pixels']
-        self.assertLess(body.index('_draw_spotlight()'),body.index('if _hand_lit():_draw_teacher_gesture()'))
-        self.assertIn('if not _hand_lit():_draw_teacher_gesture()',body)
+        self.assertLess(body.index('_draw_spotlight()'),body.index('if _hand_lit():_draw_outline_marks();_draw_teacher_gesture()'))
+        self.assertIn('if not _hand_lit():_draw_outline_marks();_draw_teacher_gesture()',body)
         self.assertIn('if not _dim_on():_dim_except',self.fn['_draw_teacher_gesture'])      # never darkened twice
     def test_soft_edge_adds_up_to_the_same_darkness(self):
         seen=[];env={'DIM':(0.,0.,0.,.68),'_rect':lambda x,y,w,h,c:seen.append((x,y,w,h,c[3])),

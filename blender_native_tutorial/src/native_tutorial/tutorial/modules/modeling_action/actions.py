@@ -648,6 +648,8 @@ def sub_actions(step,mm=None):
         return out
     if op=='mesh.spin':
         return _spin_actions(a,mm)
+    if op=='mesh.draw_outline':
+        return _outline_actions(a)
     # A 'linked' step works on the piece the selection touches, not the whole
     # mesh: the learner keeps the rest unselected, so a later Boolean still
     # knows its tool (2026-12-18, a recalculate on everything left a cutter's
@@ -713,6 +715,43 @@ def sub_actions(step,mm=None):
                         'check':{'type':'axis_factor','axis':i,'value':x}})
         return out
     return []
+
+
+def _outline_actions(a):
+    """An outline is one line from corner to corner (user decision 2026-12-31). The numbers stand on the picture."""
+    n=len(a['points']);check=lambda k:{'type':'outline','what':k}
+    out=[]
+    if a['start']:
+        out+=[{'key':'merge','keycap':'M','label':'Mesh  ▸  Merge  ▸  At Center','anchor':'Mesh',
+               'say':'I need one point to draw from. I open the Mesh menu, go to Merge and pick At Center: the four corners become one point.',
+               'again':'First one point: Mesh menu, Merge, At Center.','you':'Open the Mesh menu, then Merge, then At Center.','check':check('merge')},
+              {'key':'first','keycap':'G','label':'Press G  ▸  click on 1','anchor':None,
+               'say':'I take the point to the first corner: I press G and click on number 1.',
+               'again':'G, and a click on 1.','you':'Press G, then click on 1.','check':check('first')}]
+    more='' if n==2 else ' Then press E again and click on 3'+(f', and so on up to {n}.' if n>3 else '.')
+    out.append({'key':'line','keycap':'E','label':'Press E  ▸  click on the next number','anchor':None,'weight':max(1.,n/3),
+                'say':'Now I draw. I press E and click on the next number. The point leaves a line behind. I do this from corner to corner.',
+                'again':'E and a click, from number to number.','you':'Press E, then click on 2.'+more,'check':check('line')})
+    if a['close']:
+        out+=[{'key':'all','keycap':'A','label':'Select all (A)','anchor':None,
+               'say':'All corners are there. I press A to select the whole line.','again':'A selects the whole line.','you':'Press A to select the whole line.','check':check('all')},
+              {'key':'fill','keycap':'F','label':'Fill (F)','anchor':None,
+               'say':'I press F. Blender draws the last side and fills the outline.','again':'F fills it.','you':'Press F to fill the outline.','check':check('fill')}]
+    return out
+
+
+def part_of(subs,t):
+    """(which action, how far it is) at time t (0..1) of them all: a long line takes longer than one click."""
+    ends=spans(subs)
+    i=next((i for i,(_,b) in enumerate(ends) if t<b),len(ends)-1);a,b=ends[i]
+    return i,min(1.,max(0.,(t-a)/(b-a)))
+
+
+def spans(subs):
+    """When each action begins and ends, from 0 to 1."""
+    weights=[s.get('weight',1.) for s in subs];total=sum(weights);out=[];at=0.
+    for w in weights:out.append((at/total,(at+w)/total));at+=w
+    return out
 
 
 SPIN_OP='MESH_OT_spin'

@@ -38,7 +38,7 @@ from mathutils.bvhtree import BVHTree
 from .. import engine
 from ... import turn_check, op_actions, tutorial
 from types import SimpleNamespace
-from . import viewport_hud, teacher, guidance, teaching, attention, camera, blender_look, adapt, compilation, scene_units, turning, clips, properties_guide, new_shape, outline, following, hiding, learner_lock, snapping
+from . import viewport_hud, teacher, guidance, teaching, attention, camera, blender_look, adapt, compilation, scene_units, turning, clips, properties_guide, new_shape, outline, following, hiding, learner_lock, snapping, outline_drawing
 from ..visuals import blender_draw, step_picture
 TOUR=guidance.Tour()
 TEACHER=teacher.Teacher()
@@ -156,12 +156,19 @@ def _write_grid(view,want,saved):
 
 
 def _sync_snap():
-    """Points to snap to at 1, 2 and 3 of the yellow box, only while the learner is asked to draw it (snapping)."""
+    """Points to snap to at 1, 2 and 3 of the yellow box, or at the corners of an outline, only while the learner is asked to draw it (snapping)."""
     found=TEACHER.target(S['window_id'],S['area_id']) if S['window_id'] else None;turn=S.get('turn') or {};step=None
     if any(snapping.drawing(w) for w in bpy.context.window_manager.windows):return
     if found and S['hud_open'] and S['lesson'] and not S.get('studio_mode') and turn.get('phase')=='you' and not turn.get('ok_at') and turn.get('first')!=START:
         step=S['lesson']['steps'][turn['first']]
-        if step.get('operator')!='object.primitive_draw' or next((it['key'] for it in turn.get('checklist') or () if not it['done']),None)!='draw':step=None
+        asked=next((it['key'] for it in turn.get('checklist') or () if not it['done']),None)
+        if step['operator']==outline_drawing.OPERATOR and asked in ('first','line'):
+            view=found[1].spaces.active;eye=view.region_3d.view_rotation@Vector((0,0,1));points=[Vector(p)+TEACHER.offset for p in outline_drawing.corners(step)]
+            snapping.open_view(view,() if TEACHER.focus_to is not None else points)
+            clear=view.shading.type=='SOLID' and view.shading.color_type in ('MATERIAL','OBJECT')      # else the panes would be seen
+            snapping.show(found[0].scene,points[:1] if asked=='first' else points,Vector(_front_of_outline(turn['first'],eye) or eye).to_track_quat('Z','Y').to_euler(),
+                          (.04 if asked=='first' else 4)*view.region_3d.view_distance if clear else 0.);return
+        if step.get('operator')!='object.primitive_draw' or asked!='draw':step=None
     if step is None:snapping.remove();return
     win,area,region=found;ctx=SimpleNamespace(region=region,space_data=area.spaces.active,scene=win.scene,view_layer=win.view_layer)
     _,x,y=_draw_corners(ctx,step);x,y=(math.copysign(1,v) for v in (x,y));a=step['args'];half=Vector(new_shape.sizes(a['params']))/2
@@ -260,7 +267,7 @@ def _tick():
             S['beat_turn']=attention.turn_text(beat,will_wait) if beat and beat.get('speech','').strip() else ''
             # The view arrives first; narration starts while the referent is shown.
             TEACHER.world=bool(S['lesson'].get('project'))     # traced in place
-            TEACHER.update(pos,S['window_id'],S['area_id'])
+            TEACHER.update(dict(pos,asked=(S.get('turn') or {}).get('phase')=='you'),S['window_id'],S['area_id'])
             S['teacher_seek']=False
             if S['playing'] and S.get('tip_hold')==cue and beat and not S.get('turn'):
                 # The learner chose the optional tip: speak it, show it, wait for Next.
@@ -476,7 +483,7 @@ def _request_work_focus(pos):
     view=found[1].spaces.active.region_3d
     front=_front_of_outline(i,view.view_rotation@Vector((0,0,1))) or camera.turned_shape(lesson['steps'],i) and camera.DEFAULT_EYE      # turned round: seen as a solid again
     if front:
-        TEACHER.view_goal=(Vector(centre),distance,teacher.looking_from(front) or view.view_rotation.copy())
+        TEACHER.view_goal=(Vector(centre),distance,teacher.facing(front))
         TEACHER.focus_key=('work',i);TEACHER.go_to(TEACHER.view_goal,found[1]);return
     side=None if view.view_perspective=='ORTHO' else _free_side(i,tuple(view.view_rotation@Vector((0,0,1))),at[1] if there else distance)
     if side:
@@ -512,7 +519,7 @@ def _keep_work_in_picture(turn):
     found=TEACHER.target(S['window_id'],S['area_id'])
     if not found or turn['first']==START or not S['lesson'].get('project') or not TEACHER.turned_round(found[1]):return
     if not camera.may_refocus(time.monotonic(),TEACHER.learner_input_at):return
-    target=camera.work_target(S['lesson']['steps'],turn['first'],_model_sphere(S['lesson'])[1])
+    target=camera.work_target(S['lesson']['steps'],turn['first'],_model_sphere(S['lesson'])[1],_asked_keys(turn))
     if not target:return
     centre=tuple(c+o for c,o in zip(target[0],TEACHER.offset))
     view=found[1].spaces.active.region_3d
@@ -587,13 +594,13 @@ def _request_tool_view(turn):
     if along is None and ring is None and not (op=='mesh.inset' and 'use' in asked) and not hidden and not drawn and not edges and not front:return
     found=TEACHER.target(S['window_id'],S['area_id'])
     if not found or TEACHER.focus_to is not None or not camera.may_refocus(time.monotonic(),TEACHER.learner_input_at):return
-    target=camera.work_target(S['lesson']['steps'],i,_model_sphere(S['lesson'])[1])
+    target=camera.work_target(S['lesson']['steps'],i,_model_sphere(S['lesson'])[1],asked)
     if not target:return
     S['tool_view']=(i,asked);view=found[1].spaces.active.region_3d;rotation=view.view_rotation.copy()
     if front:
-        rotation=teacher.looking_from(front) or rotation;centre=Vector(target[0])+TEACHER.offset
+        rotation=teacher.facing(front);centre=Vector(target[0])+TEACHER.offset
         at=TEACHER.looking_at(found[1])
-        if (rotation@Vector((0,0,1))).dot(view.view_rotation@Vector((0,0,1)))<.9998 or not camera.fits(centre,target[1],*at,target[2]):TEACHER.go_to((centre,target[2],rotation),found[1])
+        if (rotation@Vector((0,0,1))).dot(view.view_rotation@Vector((0,0,1)))<.9998 or not camera.fits(centre,target[1],*at,target[2]) or op==outline_drawing.OPERATOR and at[1]>1.3*target[2]:TEACHER.go_to((centre,target[2],rotation),found[1])
         return
     win,_,_=_learner_window();part=win.view_layer.objects.active if win and op=='object.transform' else None
     at=part.matrix_world.translation if part else _learner_selection_world() or view.view_location      # seen from where the camera is: beside the middle, that is another angle
@@ -1367,6 +1374,76 @@ def _draw_drag(ctx,step,lt):
     return (a1.lerp(top,high),a1,'Let go, move up, click',box) if high>0 else (a0.lerp(a1,wide),a0,'Drag from corner to corner',box)
 
 
+AHEAD=4      # so many numbers at a time: dozens at once say nothing
+
+
+def _outline_asked():
+    """(step, 'first' or 'line') while an outline is being drawn, by the learner or by the teacher; else None."""
+    turn=S.get('turn') or {}
+    if not S.get('lesson') or turn.get('first')==START or turn.get('ok_at'):return None
+    if turn:step=S['lesson']['steps'][turn['first']];key=next((it['key'] for it in turn.get('checklist') or () if not it['done']),None)
+    else:p=engine.position(S['lesson'],S['elapsed']);step=p['step'];key=(_current_sub(p) or {}).get('key')
+    return (step,key) if step.get('operator')==outline_drawing.OPERATOR and key in ('first','line') else None
+
+
+def _outline_state():
+    """The learner's lines as outline_drawing reads them, or None while a tool is at work. Reads only."""
+    win,_,_=_learner_window();obj=win.view_layer.objects.active if win else None
+    if obj is None or obj.type!='MESH' or _dragging():return None
+    if obj.mode=='EDIT':
+        import bmesh
+        picked=[i for i,v in enumerate(bmesh.from_edit_mesh(obj.data).verts) if v.select]
+    else:picked=[v.index for v in obj.data.vertices if v.select]
+    verts,faces=_learner_points(obj)
+    return {'verts':[tuple(v) for v in verts],'edges':_learner_edges(obj),'faces':len(faces),'picked':picked}
+
+
+def _outline_next(step,key):
+    """The corner the learner goes to now, counted from 0. While a tool is at work it stays the one from before."""
+    points=outline_drawing.corners(step);state=_outline_state()
+    if state:S['outline_at']=(step.get('id'),len(outline_drawing.reached(points,state['verts'],state['edges'])))
+    at=S.get('outline_at') or (None,0)
+    return max(0 if key=='first' else 1,min(len(points)-1,at[1] if at[0]==step.get('id') else 0))
+
+
+def _outline_hand(project,step,key,lt):
+    """(hand, from, what to do now): from the last corner to the next one, over and over while the learner draws."""
+    points=outline_drawing.corners(step);n=len(points)
+    if (S.get('turn') or {}).get('phase')=='you':k=_outline_next(step,key);t=min(1.,(time.monotonic()%2.6)/1.9)
+    elif key=='first':k,t=0,lt
+    else:k=min(n-1,1+int(lt*(n-1)));t=min(1.,(lt*(n-1)-(k-1))*1.25)
+    S['outline_next']=k;a,b=project(points[max(0,k-1)]),project(points[k])
+    if key=='first':a=project(step['frames'][1]['vertices'][0])
+    return (a.lerp(b,min(1.,max(0.,(t-.25)/.75))),a,outline_drawing.says(key,k+1,t>.25)) if a is not None and b is not None else None
+
+
+def _draw_outline_marks():
+    """The outline to draw: a yellow line, and a number at each corner. The next one is filled. Draw-only."""
+    asked=_outline_asked();ctx=bpy.context
+    if not asked or ctx.region.type!='WINDOW':return
+    step,key=asked;a=step['args'];k=_k();fs=round(14*k);r=11*k
+    spots=[location_3d_to_region_2d(ctx.region,ctx.region_data,Vector(p)+TEACHER.offset) for p in a['points']]
+    if None in spots:return
+    mine=(S.get('turn') or {}).get('phase')=='you';coming=_outline_next(step,key) if mine else 0 if key=='first' else max(1,S.get('outline_next') or 1);reached=coming if key=='line' else 0
+    middle=sum(spots,Vector((0,0)))/len(spots);gpu.state.blend_set('ALPHA')
+    try:
+        line=[]
+        for i,(p,q) in enumerate(zip(spots,spots[1:]+(spots[:1] if a['close'] else []))):
+            if i+1<reached:continue          # drawn already: Blender's own line is there
+            n=max(1,round((q-p).length/(9*k)));line+=[tuple(p.lerp(q,t/n)) for i in range(n) for t in (i,i+.55)]
+        gpu.state.line_width_set(2*_dpi());_segments(line,FOCUS_YELLOW);gpu.state.line_width_set(1);taken=[]
+        for i in sorted(range(len(spots)),key=lambda i:(i!=coming,i<reached,i)):       # the next one always has room for its number
+            if i<reached-1:continue
+            p=spots[i];_disc(p.x,p.y,5*k,INK);_disc(p.x,p.y,3.5*k,FOCUS_YELLOW)
+            before,after=spots[i-1]-p,spots[(i+1)%len(spots)]-p;away=-(before.normalized()+after.normalized()) if min(before.length,after.length)>1 else p-middle
+            away=away.normalized() if away.length>.05 else (Vector((-after.y,after.x)).normalized() if after.length else Vector((0,1)))
+            c=p+away*(r+9*k)
+            if i<reached or i>=coming+AHEAD or any((c-o).length<2*r for o in taken):continue
+            taken.append(c);w=_measure(str(i+1),fs)
+            _card(c.x-r,c.y-r,2*r,2*r,k,fill=FOCUS_YELLOW if i==coming else (1,1,1,1),radius=11,shadow=False,line=1.5);_font(c.x-w/2,c.y-fs*.36,str(i+1),fs,INK)
+    finally:gpu.state.line_width_set(1);gpu.state.blend_set('NONE')
+
+
 DRAW_MARKS=('1  Press here','2  Let go here','3  Click up here')
 
 
@@ -1578,10 +1655,10 @@ def _draw_teacher_gesture():
         sub=_current_sub(p);use=None
         if sub and sub['key']=='use':
             # Using the tool (op_actions._tool_use): the drag below, on this action's own time.
-            subs=_subs(step);t=min(1.,max(0.,t*len(subs)-subs.index(sub)));use=sub;sub=None
+            t=op_actions.part_of(_subs(step),t)[1];use=sub;sub=None
         if sub:
             # One UI action of the operation at a time (op_actions), with the mouse.
-            subs=_subs(step);n=len(subs);lt=min(1.,max(0.,t*n-subs.index(sub)))
+            lt=op_actions.part_of(_subs(step),t)[1]
             label=sub['label'];key=None
             # The teacher's Adjust panel is drawn in Edit Mode only (2026-12-21:
             # in Object Mode the hand went to an empty corner).
@@ -1620,8 +1697,12 @@ def _draw_teacher_gesture():
             elif panel:pos=Vector((panel[0]+panel[2]*.75,panel[1]+panel[3]*.45));drag_from=pos
             elif sub['check']['type']=='tool':
                 pos,_=_toward(rest,_control_point(ctx,('tool',sub['check']['id'])),lt);drag_from=pos     # a click: no drag arrow
-            elif sub['key'] in ('add','boolean','spin') or sub['anchor']=='Object':
+            elif sub['key'] in ('add','boolean','spin') or sub['anchor']=='Object' or sub['anchor']=='Mesh' and sub['check']['type']=='outline':
                 pos,_=_toward(rest,_control_point(ctx,sub['anchor'] if sub['anchor']=='Object' else {'add':'add','spin':'Mesh'}.get(sub['key'],'Face')),lt);drag_from=pos
+            elif sub['check']['type']=='outline' and sub['key'] in ('first','line'):
+                found=_outline_hand(project,step,sub['key'],lt)
+                if not found:return
+                pos,drag_from,label=found
             elif drag:pos,drag_from,label,handle=drag
             elif (S.get('turn') or {}).get('phase')=='you' and _part_tool(step,sub) and _focus_ui()==('tool',_part_tool(step,sub)):
                 goal=_control_point(ctx,_focus_ui());pos=goal or rest;drag_from=pos     # one click at a time: first the tool
@@ -2104,7 +2185,7 @@ def _current_sub(p):
     subs=_subs(p['step'])
     if not subs:return None
     t=max(0.,min(1.,(p['fraction']-.32)/(.79-.32)))
-    return subs[min(len(subs)-1,int(t*len(subs)))]
+    return subs[op_actions.part_of(subs,t)[0]]
 
 
 def _redo_rows(p):
@@ -2208,15 +2289,15 @@ def _draw_viewport_pixels():
         return
     _draw_2d()
     if player:
-        _draw_teacher_blender_ui()
-        if not _hand_lit():_draw_teacher_gesture()
+        if not _outline_asked():_draw_teacher_blender_ui()       # nothing lies on the outline while it is drawn
+        if not _hand_lit():_draw_outline_marks();_draw_teacher_gesture()
         _draw_opening_window_spotlight()
     _draw_hud()
     if player:_draw_orientation_view_frame()
     if player:_draw_orientation_arrow()
     if player:
         _draw_spotlight()       # everything above is dimmed except where to look; the cards below stay bright
-        if _hand_lit():_draw_teacher_gesture()
+        if _hand_lit():_draw_outline_marks();_draw_teacher_gesture()
         _draw_turn_card()
         if not S.get('clip') or S['clip']['todo'][0]['kind']!='callout':_draw_step_banner()      # a callout says enough
         _draw_clip()
@@ -2347,8 +2428,8 @@ def _op_points(pos):
     if pos['stage']!='OPERATE':return []
     subs=_subs(pos['step'])
     if not subs:return []
-    t=max(0.,min(1.,(pos['fraction']-.32)/(.79-.32)));n=len(subs)
-    return [sub['key'] for i,sub in enumerate(subs) if t>=(i+.9)/n]
+    t=max(0.,min(1.,(pos['fraction']-.32)/(.79-.32)))
+    return [sub['key'] for sub,(a,b) in zip(subs,op_actions.spans(subs)) if t>=a+.9*(b-a)]
 
 
 def _stop_at_op_point(old,new):
@@ -2357,9 +2438,9 @@ def _stop_at_op_point(old,new):
     if _free() or _practice_level() not in adapt.FINE_LEVELS:return new
     subs=_subs(old['step'])
     if not subs:return new
-    held=S.get('held_points') or set();d=float(old['step'].get('duration',10));n=len(subs)
-    for i,sub in enumerate(subs):
-        at=old['step_start']+d*(.32+(.79-.32)*(i+.9)/n)+1e-6
+    held=S.get('held_points') or set();d=float(old['step'].get('duration',10))
+    for sub,(a,b) in zip(subs,op_actions.spans(subs)):
+        at=old['step_start']+d*(.32+(.79-.32)*(a+.9*(b-a)))+1e-6
         if (old['index'],sub['key']) not in held and S['elapsed']<at<new:return at
     return new
 
@@ -2496,6 +2577,7 @@ def _sub_done(index,action):
         try:return _check_turn(index,index)[0]=='match'
         except Exception:return False
     if spec['type']=='tool':return _learner_tool_id()==spec['id']
+    if spec['type']=='outline':return outline_drawing.done(spec['what'],S['lesson']['steps'][index],_outline_state())
     if spec['type'].startswith(('obj_','mod_','curve_')):   # whole-part checks: placement, modifier stack, curve points
         try:
             if action=='mod_add':return _object_check(spec) and following.modifier_added(S['lesson']['steps'],index,_modifier_count(index),(S.get('mods_before') or {}).get(index))
@@ -3247,6 +3329,9 @@ def _follow(turn):
         return following.mode('Object Mode' if step.get('mode')=='OBJECT' else 'Edit Mode')
     if step.get('operator') in ('object.primitive_add','object.primitive_draw'):return _follow_added(turn,step)
     if step.get('mode')=='OBJECT':return _follow_part(turn,step)
+    if step.get('operator')==outline_drawing.OPERATOR:
+        state=_outline_state() if 'line' in turn['needs'] else None;corner=state and outline_drawing.astray(step,state)
+        return outline_drawing.hint(corner) if corner else None
     if 'select' not in asked or not _selection_guide(index,index)[1]:return None
     changed=_learner_signature()!=(S.get('step_sigs') or {}).get(index)
     if not changed:S['picked']=(index,_selection_progress(index,index))      # what the tool will be used on

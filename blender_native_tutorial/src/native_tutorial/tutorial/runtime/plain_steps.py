@@ -25,6 +25,7 @@ MESH = {'mesh.extrude_region_move': 'Pull the marked {thing} until it reaches th
         'mesh.spin': 'Sweep the marked {thing} around in a circle.',
         'mesh.duplicate_move': 'Copy the marked {thing} and put the copy on the coloured shape.',
         'mesh.delete': 'Delete the marked {thing}.',
+        'mesh.draw_outline': 'Draw the outline from corner to corner.',
         'mesh.merge': 'Join the marked points into one.',
         'mesh.bridge_edge_loops': 'Fill the gap between the two marked outlines.',
         'transform.resize': 'Resize the marked {thing} until it matches the coloured shape.',

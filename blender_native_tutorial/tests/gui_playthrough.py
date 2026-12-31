@@ -52,7 +52,7 @@ def view3d():
 
 
 SUB_DOABLE = ('scale_tool', 'move_tool', 'add', 'size', 'turn', 'place', 'boolean', 'duplicate', 'scale', 'scale_x', 'scale_y', 'scale_z', 'move_x', 'move_y', 'move_z',
-              'spin', 'spin_where', 'spin_turn', 'spin_copies', 'recalc', 'merge_near', 'merge', 'fill')
+              'spin', 'spin_where', 'spin_turn', 'spin_copies', 'recalc', 'merge_near', 'merge', 'fill', 'first', 'line', 'all')
 SPIN_DONE = {}     # step id -> the Spin settings typed so far (the Adjust panel re-runs Spin with them)
 
 
@@ -61,6 +61,41 @@ ROUGH = float(os.environ.get('EXCAM_TEST_ROUGH', '1'))   # e.g. 1.1: drags 10 % 
 NORMAL_LAYOUT = bool(os.environ.get('EXCAM_TEST_LAYOUT'))     # keep Blender's own layout, and open the wrench tab by hand
 if NORMAL_LAYOUT:bpy.context.preferences.view.show_splash = False
 WRONG_TURN = bool(os.environ.get('EXCAM_TEST_WRONG_TURN'))     # turn each part the wrong way first
+
+
+MOUSE = bool(os.environ.get('EXCAM_TEST_MOUSE'))     # draw outlines with simulated keys and mouse (Blender needs --enable-event-simulate), one corner wrong first
+
+
+def by_hand(nt, step, need, acts):
+    """An outline as a person draws it: G or E, move, click some pixels beside the number; once at a wrong place, then Ctrl+Z."""
+    from bpy_extras.view3d_utils import location_3d_to_region_2d as at
+    win, area, region = view3d();points = step['args']['points']
+    def ev(kind, value, q, **more):win.event_simulate(type=kind, value=value, x=int(region.x+q.x), y=int(region.y+q.y), **more)
+    def press(kind, q, **more):ev(kind, 'PRESS', q, **more);ev(kind, 'RELEASE', q, **more)
+    def spot(p):return at(region, area.spaces.active.region_3d, nt.Vector(p)+nt.TEACHER.offset)
+    def draw(key, a, b):
+        ev('MOUSEMOVE', 'NOTHING', a);yield .1
+        press(key, a);yield .15
+        for f in (.4, .8, 1.):ev('MOUSEMOVE', 'NOTHING', a+(b-a)*f);yield .06
+        press('LEFTMOUSE', b);acts['did'] = time.monotonic();yield .25
+    yield 1.6                       # the view has come to the outline
+    beside = nt.Vector((5, -4))
+    if need == 'first':
+        obj = win.view_layer.objects.active
+        import bmesh
+        yield from draw('G', spot(obj.matrix_world @ next(v.co for v in bmesh.from_edit_mesh(obj.data).verts if v.select)), spot(points[0])+beside)
+        return
+    for i in range(1, len(points)):
+        a, b = spot(points[i-1]), spot(points[i])
+        if i == min(2, len(points)-1):
+            wrong = a.lerp(b, .5)+nt.Vector((b-a)).orthogonal()*.4
+            yield from draw('E', a, wrong)
+            for _ in range(12):acts['did'] = time.monotonic();yield .2
+            log('  by hand: a wrong corner. Told:', (nt.S['turn'].get('fix') or {}).get('text'));shot(win, area, region, 'wrong', (nt.S['turn']['first'], need))
+            press('Z', wrong, ctrl=True);acts['did'] = time.monotonic();yield .5
+        yield from draw('E', a, b+beside)
+        if i == len(points)//2:shot(win, area, region, 'half', (nt.S['turn']['first'], need))
+    log('  by hand: drew', len(points), 'corners')
 
 
 def pick(step):
@@ -98,6 +133,14 @@ def do_sub(nt, step, need, obj):
         bpy.ops.mesh.select_all(action='SELECT');bpy.ops.mesh.merge('EXEC_DEFAULT', True, type='CENTER')
     elif need == 'fill':
         bpy.ops.mesh.select_all(action='SELECT');bpy.ops.mesh.edge_face_add('EXEC_DEFAULT', True)
+    elif need == 'all':
+        bpy.ops.mesh.select_all(action='SELECT')
+    elif need in ('first', 'line'):       # an outline, drawn by hand: near each corner, not exactly on it
+        off = nt.Vector((.01, .01, .01))*min(nt.outline_drawing.near(a['points']))
+        here = lambda: obj.matrix_world @ next(v.co for v in bmesh.from_edit_mesh(obj.data).verts if v.select)
+        if need == 'first':bpy.ops.transform.translate('EXEC_DEFAULT', True, value=nt.Vector(a['points'][0]) + off - here())
+        for p in a['points'][1:] if need == 'line' else ():
+            bpy.ops.mesh.extrude_region_move('EXEC_DEFAULT', True, TRANSFORM_OT_translate={'value': nt.Vector(p) + off - here()})
     elif need == 'use':       # one side of an outline, pulled by hand: near the corner, not exactly on it
         a = step['args'];way = nt.Vector(a['direction'])*a['distance']*.98
         bpy.ops.mesh.extrude_region_move('EXEC_DEFAULT', True, TRANSFORM_OT_translate={'value': way})
@@ -124,7 +167,7 @@ def do_sub(nt, step, need, obj):
             if need == 'spin_where':done.update(center=tuple(a.get('center', (0, 0, 0))), axis=tuple(a.get('axis', (0, 0, 1))))
             if need == 'spin_turn':done.update(angle=float(a['angle']), steps=int(a.get('steps', 12)))
             if need == 'spin_copies':done.update(dupli=True)
-            bm = bmesh.from_edit_mesh(me);bm.clear();bm.from_mesh(SPIN_DONE[('mesh', step['id'])]);bmesh.update_edit_mesh(me)
+            bm = bmesh.from_edit_mesh(me);mode = set(bm.select_mode);bm.clear();bm.from_mesh(SPIN_DONE[('mesh', step['id'])]);bm.select_mode = mode;bmesh.update_edit_mesh(me)
         r = bpy.ops.mesh.spin('EXEC_DEFAULT', True, **done)     # undo=True: recorded and undoable like a menu click
         bm = bmesh.from_edit_mesh(me)
         ops = bpy.context.window_manager.operators
@@ -660,6 +703,8 @@ def step():
                 return .3
             if acts.get('did_need') != need and (need in SUB_DOABLE or need == 'use' and nt.camera.draws_side(step)):
                 acts['did'] = time.monotonic();acts['did_need'] = need
+                if MOUSE and need in ('first', 'line') and step['operator'] == nt.outline_drawing.OPERATOR:
+                    hand = by_hand(nt, step, need, acts);bpy.app.timers.register(lambda: next(hand, None));return .3
                 with bpy.context.temp_override(window=win, area=area, region=region):
                     obj = win.view_layer.objects.active
                     if obj.mode != 'EDIT':bpy.ops.object.mode_set(mode='EDIT')
@@ -699,7 +744,7 @@ def step():
             if need == 'select' and not str(step.get('select')).startswith('all_') or need in ('operation', 'use', 'segments'):
                 acts.setdefault('skipped', set()).add((turn['first'], need))
                 nt._hud_action(bpy.context, area, region, 'TURN_SKIP', None);return .3     # clicking given edges/faces or the panel's menu needs a real mouse: skipped
-            if acts['did'] and time.monotonic()-acts['did'] > 6.:return finish(False, 'action hold did not tick %s: %s / %s / mode %s'%(need, turn.get('checklist'), S.get('status'), win.view_layer.objects.active.mode))
+            if acts['did'] and time.monotonic()-acts['did'] > (25. if MOUSE else 6.):return finish(False, 'action hold did not tick %s: %s / %s / mode %s'%(need, turn.get('checklist'), S.get('status'), win.view_layer.objects.active.mode))
             if not acts['did']:nt._hud_action(bpy.context, area, region, 'TURN_SKIP', None)
             return .3
         if turn and state.get('ahead') is not None and turn['last'] == state['ahead'] and not turn.get('action'):

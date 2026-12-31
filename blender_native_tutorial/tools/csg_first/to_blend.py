@@ -12,6 +12,7 @@ STEPS = []
 EYE = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
 MODIFIER_SKIP = {"rna_type", "name"}
 ROUND = 48          # sides of a full circle in a drawn outline
+FLAT = .01             # how far an arc bends out, as a share of its outline, to be drawn as an arc
 SHOWN = (.25, .55, .95, 1)     # a part that is only shown
 
 
@@ -76,6 +77,29 @@ def pull(obj, by):
     edit(obj, "mesh.extrude_region_move", "Extrude Region and Move", {}, None, [{"op": "mesh.extrude_region", "props": {}}, {"op": "transform.translate", "props": {"value": by}}], TRANSFORM_OT_translate={"value": by})
 
 
+def fewer(way, size, kept):
+    """the outline without corners a hand cannot tell apart: the ones that hardly stand out of a straight line, and one for two that are
+    very close. The corners at an arc and the ones in `kept` (they are rounded afterwards) stay."""
+    fixed = lambda k: way[k - 1][2] or way[k][2] or any((way[k][0] - q).length < 1e-6 for q in kept)
+    start = next((k for k in range(len(way)) if fixed(k)), 0)
+    way = way[start:] + way[:start]; stay = [k for k in range(len(way)) if k == 0 or fixed(k)]
+    if len(stay) == 1: stay.append(max(range(len(way)), key=lambda k: (way[k][0] - way[0][0]).length))
+    def thin(P):
+        """a line of points -> the ones that count (Douglas and Peucker)"""
+        a, b = P[0], P[-1]; d = b - a
+        off = [((p - a) - d * max(0, min(1, (p - a).dot(d) / d.length_squared))).length for p in P]; k = max(range(len(P)), key=off.__getitem__)
+        return [a, b] if off[k] < FLAT * size else thin(P[:k + 1])[:-1] + thin(P[k:])
+    out = []
+    for k, n in zip(stay, stay[1:] + [len(way)]):
+        if n == k + 1: out.append(way[k]); continue
+        P = thin([s[0] for s in way[k:n]] + [way[n - 1][1]]); k = 1
+        while k < len(P) - 2:
+            if (P[k + 1] - P[k]).length < 3 * FLAT * size: P[k:k + 2] = [(P[k] + P[k + 1]) / 2]
+            else: k += 1
+        out += [(a, b, None) for a, b in zip(P, P[1:])]
+    return out if len(out) > 2 or any(s[2] for s in out) else way
+
+
 def corners(p):
     """([ways round], [(corner, how far from it the round begins)]). A way is [(corner, next corner, None or the arc between them)]. A round corner between two
     straight sides is drawn sharp and rounded afterwards, as people do. Best way first: from a sharp corner, last side straight."""
@@ -98,6 +122,9 @@ def corners(p):
                 way[k - 1] = (p0, sharp[0], None); way[(k + 1) % n] = (sharp[-1], q1, None); way[k:k + 1] = [(*sharp, None)] if half else []
                 continue
         k += 1
+    size = max((b - way[0][0]).length for _, b, _ in way)          # an arc so flat that one hardly sees it is a straight side: one line less broken by Spin
+    way = [(a, b, c if c and (a - c[0]).length * (1 - math.cos(min(c[2], math.pi) / 2)) > FLAT * size else None) for a, b, c in way]
+    way = fewer(way, size, [q for q, _ in soft])
     back = [(b, a, c and (c[0], -c[1], c[2])) for a, b, c in reversed(way)]
     ways = [w[k:] + w[:k] for w in (way, back) for k in range(len(w))]
     return sorted(ways, key=lambda w: 2 * bool(w[-1][2]) + bool(w[0][2])), soft

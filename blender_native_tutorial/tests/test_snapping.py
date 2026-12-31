@@ -30,7 +30,7 @@ class Objects(dict):
 
 class Point(dict):
     def __init__(self, name):
-        self.name, self.data = name, types.SimpleNamespace(users=0)
+        self.name, self.data = name, type('Mesh', (), {'users': 0, 'materials': ()})()
 
     def __bool__(self):
         return True
@@ -76,3 +76,24 @@ def test_lists_of_the_learners_objects_leave_the_points_out():
         if 'select_get' in line or line.rstrip().endswith(':'):
             continue        # selected parts only: a point cannot be selected; or tested in the line below
         assert 'snapping.is_point' in line, line
+
+
+def test_a_view_cut_open_for_an_outline_comes_back():
+    class V(tuple):
+        __add__ = lambda a, b: V(x + y for x, y in zip(a, b))
+        __sub__ = lambda a, b: V(x - y for x, y in zip(a, b))
+        __mul__ = lambda a, k: V(x * k for x in a)
+        __matmul__ = lambda a, b: b                      # the view looks straight down
+        dot = lambda a, b: sum(x * y for x, y in zip(a, b))
+        length = property(lambda a: sum(x * x for x in a) ** .5)
+        copy = lambda a: a
+    s = load(Objects(), {})
+    s.open_view.__globals__['Vector'] = V
+    view = types.SimpleNamespace(view_perspective='PERSP', view_rotation=V((0, 0, 0, 1)), view_location=V((5, 5, 0)), view_distance=100.)
+    space = types.SimpleNamespace(region_3d=view, clip_end=1000., as_pointer=lambda: 1)
+    s.open_view(space, [(0, 0, 20), (10, 0, 20), (10, 10, 20)])
+    front = view.view_location[2] + space.clip_end / 2           # where a parallel view begins
+    assert view.view_perspective == 'ORTHO' and 20 < front < 20.1 and view.view_distance == 80
+    assert all(abs(a - b) < 1e-6 for a, b in zip(s.centre(space), (5, 5, 20)))
+    s.open_view(space)
+    assert (view.view_perspective, space.clip_end) == ('PERSP', 1000.) and abs(view.view_location[2] + view.view_distance - 100) < 1e-6

@@ -246,6 +246,9 @@ def _edges_by_place(sel, mesh, center):
 def _edit_step(rec, base):
     op, props = rec["op"], rec.get("props") or {}
     macros = rec.get("macros") or []
+    if op == OUTLINE:
+        return {**base, "operator": op, "args": dict(props, points=[_r(p) for p in props["points"]]), "title": "Draw the outline", "duration": min(30, 9 + len(props["points"])),
+                "do": "Draw the outline from corner to corner."}
     if op == "mesh.extrude_region_move":
         if len(macros) != 2 or macros[0].get("props"):
             raise Unsupported("extrude settings")
@@ -413,6 +416,56 @@ def merge_moves(steps):
     return out
 
 
+OUTLINE = "mesh.draw_outline"
+
+
+def merge_steps(steps):
+    """The recorded actions as the steps a learner sees; the Studio and the Blender lesson both read them so."""
+    return merge_outlines(merge_moves(steps))
+
+
+def _side(rec, last):
+    """Where a single point went when it was pulled out into a line, or None for any other action. last: the action before it."""
+    after, before = rec.get("after") or {}, rec.get("before") or {}
+    if rec.get("op") != "mesh.extrude_region_move" or rec.get("mode") != "EDIT" or before.get("verts") != 1 or after.get("t") or not last:
+        return None
+    if any(((rec.get("macros") or [{}])[-1].get("props") or {}).get(k) for k in NO_PROPORTIONAL):
+        return None
+    points = lambda shape: [shape["v"][i:i + 3] for i in range(0, len(shape.get("v") or []), 3)]
+    old = points(last.get("after") or {})
+    new = [p for p in points(after) if all(math.dist(p, q) > 1e-4 for q in old)]
+    return new[0] if len(new) == 1 else None
+
+
+def merge_outlines(steps):
+    """An outline drawn corner by corner is one step (user decision 2026-12-31): one line from the first corner to the last.
+    With it go the point it starts from (Merge, Move) and the Fill (F) that closes it, when they stand right beside it.
+    props: "points", the corners in order; "start": the shape is first made one point; "close": it is filled at the end."""
+    out = []
+    for st in steps:
+        last = out[-1] if out else {}
+        mine = last.get("op") == OUTLINE and last.get("object") == st.get("object") and st.get("mode") == "EDIT" and not last["props"]["close"]
+        to = _side(st, last if last.get("object") == st.get("object") else None)
+        if to and mine and math.dist(last["props"]["points"][-1], st["before"]["center"]) < TOL:
+            props = dict(last["props"], points=last["props"]["points"] + [to])
+        elif to:
+            alone = lambda s: s.get("object") == st.get("object") and s.get("mode") == "EDIT" and len((s.get("after") or {}).get("v") or []) == 3
+            n = 1 if out and alone(out[-1]) and out[-1]["op"] == "transform.translate" else 0
+            begins = len(out) > n and alone(out[-1 - n]) and out[-1 - n]["op"] == "mesh.merge"
+            before = out[-1 - n:] if begins else []           # they become part of this step
+            del out[len(out) - len(before):]
+            last = {**(before + [st])[0], "op": OUTLINE, "label": "Draw the outline", "macros": [], "seqs": [s.get("seq") for s in before]}
+            out.append(last)
+            props = {"points": [st["before"]["center"], to], "start": begins, "close": False}
+        elif mine and st.get("op") == "mesh.edge_face_add" and (st.get("before") or {}).get("all"):
+            props = dict(last["props"], close=True)
+        else:
+            out.append(st)
+            continue
+        out[-1] = dict(last, props=props, after=st["after"], seqs=last["seqs"] + [st.get("seq")])
+    return out
+
+
 def _object_transform(rec, base):
     op, props = rec["op"], rec.get("props") or {}
     local = props.get("orient_type") == "LOCAL"      # G Z Z: along the part's own axis
@@ -536,7 +589,7 @@ def convert(data, give=(), start=(), by_place=()):
     built them; parts with a tool the player cannot replay are listed in report.
     by_place: parts whose edges are picked by where they lie, not by number."""
     by_part = {}
-    for rec in merge_moves([dict(rec, seq=seq) for seq, rec in enumerate(data.get("steps", []))]):
+    for rec in merge_steps([dict(rec, seq=seq) for seq, rec in enumerate(data.get("steps", []))]):
         by_part.setdefault(rec.get("object"), []).append(rec)
     out, report, part_mods = {}, {}, {}
     # every recorded object's id, taught or given, so a modifier can name another part

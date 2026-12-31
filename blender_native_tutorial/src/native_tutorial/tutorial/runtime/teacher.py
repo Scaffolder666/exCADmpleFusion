@@ -9,7 +9,7 @@ from mathutils import Vector, Matrix, Quaternion
 import time
 from .. import engine
 from ... import op_actions
-from . import camera, blender_look, hiding
+from . import camera, blender_look, hiding, outline_drawing, snapping
 
 TOOL_IDS={
     'mesh.extrude_region_move':'builtin.extrude_region',
@@ -127,6 +127,12 @@ def looking_from(eye):
     z=Vector(eye).normalized();x=Vector((0,0,1)).cross(z)
     if x.length<1e-6:return None
     x.normalize();return Matrix((x,z.cross(x),z)).transposed().to_quaternion()
+
+
+def facing(front):
+    """The same, also straight from above or below: then with X to the right."""
+    z=Vector(front).normalized();x=Vector((1,0,0))
+    return looking_from(front) or Matrix((x,z.cross(x),z)).transposed().to_quaternion()
 
 
 def looking_at_part(eye,part,goal,area):
@@ -260,6 +266,7 @@ class Teacher:
         self.go_to(self.view_goal,area)
 
     def go_to(self,goal,area):
+        snapping.open_view(area.spaces.active)          # a view that was cut open for an outline: whole again
         view=area.spaces.active.region_3d
         self.focus_from=(view.view_location.copy(),float(view.view_distance),view.view_rotation.copy())
         self.focus_to=(_shifted_centre(goal,area,view),goal[1],goal[2].copy())
@@ -283,7 +290,7 @@ class Teacher:
 
     def looking_at(self,area):
         """(centre, distance) of the learner's view, as if no panel took a part of it. Only reads the view."""
-        view=area.spaces.active.region_3d;at=view.view_location
+        view=area.spaces.active.region_3d;at=snapping.centre(area.spaces.active)
         moved=_shifted_centre((at,float(view.view_distance),view.view_rotation),area,view)-at
         return tuple(at-moved),float(view.view_distance)
 
@@ -298,7 +305,7 @@ class Teacher:
         if self.view_goal is None or self.focus_to is not None:return False
         view=area.spaces.active.region_3d;centre,distance,rot=self.view_goal
         return camera.looks_elsewhere(rot.rotation_difference(view.view_rotation).angle,
-            (view.view_location-_shifted_centre(self.view_goal,area,view)).length,float(view.view_distance),distance)
+            (snapping.centre(area.spaces.active)-_shifted_centre(self.view_goal,area,view)).length,float(view.view_distance),distance)
 
     def step_focus(self):
         if self.focus_to is None:return
@@ -392,7 +399,9 @@ class Teacher:
             t=max(0.,min(1.,(p['fraction']-.32)/(.79-.32)))
             if step.get('hide') or step.get('show'):        # the part moves once the one in its way is hidden
                 t=hiding.own_time(step,t,len(op_actions.sub_actions(step)));frame=step['frames'][round(t*(len(step['frames'])-1))]
-            frame=op_actions.axis_frame(step,t,blender_look) or frame
+            if step['operator']==outline_drawing.OPERATOR:
+                subs=op_actions.sub_actions(step);i,own=op_actions.part_of(subs,t);frame=outline_drawing.frame(step,subs[i]['key'],0. if p.get('asked') else own)      # asked: the learner draws it, on empty ground
+            else:frame=op_actions.axis_frame(step,t,blender_look) or frame
         if not hasattr(self,'lesson_bounds'):
             vs=[v for f in step['frames'] for v in f['vertices']]
             self.lesson_bounds=([min(v[i] for v in vs) for i in range(3)],
