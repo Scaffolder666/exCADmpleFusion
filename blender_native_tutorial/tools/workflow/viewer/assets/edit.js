@@ -39,8 +39,12 @@ let stopAt=null;
 function playStep(i){seek(T[i].start+.01,true);if(matchMedia('(prefers-reduced-motion: reduce)').matches){playing=false;stopAt=null;seek(T[i].end-.02,true)}else{playing=true;stopAt=T[i].end-.02}setPlay()}
 
 /* Voice: a section's name as it opens, the words of a clip, the sentence of a step. False: hold the playhead, she is still speaking. */
-function narrate(dt){const c=clipNow(),o=M.operations[cur],t=text(o),end=c?c.end:T[cur].done;
-  if(!Voice.say(M.id+'|'+cur+(c?c.kind:''),c?c.say:(t.do||t.why||shownPart(cur))&&!/transform_apply/.test(o.args?.recorded?.op||'')?sayOf(cur):''))return false;
+// What the card says is what she says, also before the AI has put it in better words.
+const lineOf=i=>/transform_apply/.test(M.operations[i].args?.recorded?.op||'')?'':sayOf(i);
+let soon='';
+function narrate(dt){const c=clipNow(),end=c?c.end:T[cur].done;
+  if(soon!==M.id+cur){soon=M.id+cur;for(let i=cur;i<Math.min(cur+3,T.length);i++)Voice.ready([...T[i].clips.map(c=>c.say),lineOf(i)])}
+  if(!Voice.say(M.id+'|'+cur+(c?c.kind:''),c?c.say:lineOf(cur)))return false;
   return !(Voice.busy()&&time+dt>=end-.03)}
 function wireVoice(){const b=$('voiceB'),show=()=>{const on=Voice.isOn();b.title=on?'Voice on':'Voice off';b.setAttribute('aria-pressed',String(on));
     b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z" fill="currentColor"/>'+(on?'<path d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/>':'<path d="M16 9.500l5 5M21 9.500l-5 5"/>')+'</svg>'};

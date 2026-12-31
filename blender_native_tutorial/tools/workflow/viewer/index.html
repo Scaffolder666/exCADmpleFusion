@@ -2055,7 +2055,7 @@ function meshForState(ids, library){
 // service executes the Fusion timeline and returns every step's bodies.
 // Until it is deployed the URL is empty and the page works as before; a test
 // service can be given with ?replay=<url>.
-const REPLAY_URL=new URLSearchParams(location.search).get('replay')||window.EXCAMPLE_REPLAY_URL||'';
+const REPLAY_URL=new URLSearchParams(location.search).get('replay')||window.EXCAMPLE_REPLAY_URL||'';Voice.from(REPLAY_URL.replace(/\/$/,''));
 let replayRunning=null;
 function replayStates(rp){return (rp?.states?.steps||[]).map(s=>Object.fromEntries((s.state||[]).map(x=>[x.body,x.mesh])))}
 // One step's Blender result; triangles of bodies changed since step `from` are marked.
