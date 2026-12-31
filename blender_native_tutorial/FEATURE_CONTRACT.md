@@ -2784,3 +2784,15 @@ Feature IDs changed: F04 (order and sections of a lesson made from a STEP file),
 Automated tests: `tests` 224 passed, 1 skipped; `tests/test_csg_first.py` 12 passed; `puree_ui` 327 passed, 9 skipped; website tests passed. The spider robot made in the new order is the same as the original (`check`).
 
 Desktop checks: the cuts of the chassis and the top plate played in Blender 5.3 on Linux with the scripted learner (steps 108 to 153 and 170 to 203); the card shows a row for each module. Not checked by a person.
+
+## Change report: The Studio's voice (2026-12-31)
+
+Request (user): the Studio plays without sound.
+
+Feature IDs changed: none of the player's. Studio only.
+
+- The Studio no longer uses the browser's own speech, which was silent on the user's computer without an error. Each sentence is an MP3 from our service (`GET /say`, `tools/f3d_replay/voice.py`): Piper with the LJ Speech voice (public domain). It costs nothing for each sentence.
+- The Studio says what the card shows, also before the AI has written better words. Until now such steps were silent.
+- The Blender player keeps the computer's own voice.
+
+Automated tests: website tests passed. In Chromium the sound was measured at the audio output of the page while a lesson played; it was not heard by a person.

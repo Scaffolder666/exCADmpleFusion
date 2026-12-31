@@ -12,6 +12,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && curl -fsSL "$BLENDER_URL" | tar -xJ -C /opt/blender --strip-components=1
 # STEP files are read with a CAD kernel, in a Python of its own
 RUN python3 -m venv /opt/cad && /opt/cad/bin/pip install --no-cache-dir cadquery==2.8.0 && /opt/cad/bin/python -c "import cadquery"
+# The teacher's voice in the Studio (voice.py): Piper, and a voice made from public domain recordings
+RUN python3 -m venv /opt/voice && /opt/voice/bin/pip install --no-cache-dir piper-tts==1.9.3 lameenc==1.9.0 \
+    && cd /opt/voice && for f in onnx onnx.json; do curl -fsSL -o ljspeech.$f \
+         "https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/ljspeech/medium/en_US-ljspeech-medium.$f"; done \
+    && echo "6f52a751e2349abe7a76735eb09dc1875298c77ea2342ffd2fef79ff81b87f22  ljspeech.onnx" | sha256sum -c
+ENV VOICE_PYTHON=/opt/voice/bin/python VOICE_MODEL=/opt/voice/ljspeech.onnx
 # A part that is too hard for our own search: CADMAGEDDON (arXiv 2611.22563, MIT), one fixed version, with our small patch
 ARG CADMAGEDDON_VERSION=368fb87d5ff4c773c0c9ba79a4743c1ade50e813
 RUN /opt/cad/bin/pip install --no-cache-dir trimesh==5.2.6 rtree==1.4.1 networkx==3.7 shapely==2.2.0 scipy matplotlib==3.11.2 \
@@ -27,7 +33,7 @@ ENV CADMAGEDDON=/opt/cadmageddon
 ENV CAD_PYTHON=/opt/cad/bin/python BLENDER=/opt/blender/blender PORT=8080 PYTHONUNBUFFERED=1 PLAYER_PROFILE=/app/profile
 COPY bundle_src /app
 WORKDIR /app/tools/f3d_replay
-COPY replay.py plan_exec.py to_lesson.py blend_to_player.py recording_to_lesson.py modules.py place_parts.py capture_view.py server.py ./
+COPY replay.py plan_exec.py to_lesson.py blend_to_player.py recording_to_lesson.py modules.py place_parts.py capture_view.py voice.py server.py ./
 RUN useradd -m replay \
     && BLENDER_USER_RESOURCES=/app/profile python3 /app/puree_ui/build_native.py --install --blender /opt/blender/blender \
     && chown -R replay /app/profile

@@ -33,6 +33,7 @@ POST /lesson   body: {"lesson": that Blender lesson, "outline": the Studio's out
                       "ways": {part: number of a place or "beside"}, the AI's choice (place_parts.place)}
                reply: the lesson as the author left it (recording_to_lesson.author_lesson;
                no Blender, no AI). The Studio's Export lesson; Blender only plays it.
+GET  /say?text=…  reply: the sentence as an MP3 (voice.py; at most 400 characters).
 GET  /health   reply: {"ok": true, "blender": "<version line>"}
 
 Each request runs replay.py in a fresh Blender process in a temporary
@@ -45,6 +46,7 @@ import json
 import os
 import re
 import shutil
+import struct
 import subprocess
 import tempfile
 import threading
@@ -337,6 +339,26 @@ class Viewer:
 VIEWER = Viewer()
 
 
+class Speaker:
+    """voice.py, started with the first sentence and kept: loading the voice takes longer than speaking."""
+
+    def __init__(self):
+        self.lock, self.proc = threading.Lock(), None
+
+    def say(self, text):
+        with self.lock:
+            if self.proc is None or self.proc.poll() is not None:
+                self.proc = subprocess.Popen([os.environ["VOICE_PYTHON"], os.path.join(HERE, "voice.py"), os.environ["VOICE_MODEL"]],
+                                             stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+            self.proc.stdin.write(" ".join(text.split()).encode() + b"\n")
+            self.proc.stdin.flush()
+            head = self.proc.stdout.read(4)
+            return self.proc.stdout.read(struct.unpack(">I", head)[0]) if len(head) == 4 else b""
+
+
+SPEAKER = Speaker()
+
+
 class Handler(BaseHTTPRequestHandler):
     def cors(self):
         origin = self.headers.get("Origin")
@@ -404,7 +426,26 @@ class Handler(BaseHTTPRequestHandler):
                 entry = JOBS.get(self.job_id())
             if entry:
                 return self.reply_when_done(entry[0])
+        if self.path.split("?")[0] == "/say":
+            return self.say((parse_qs(urlparse(self.path).query).get("text") or [""])[0].strip())
         self.reply(404, {"error": "not found"})
+
+    def say(self, text):
+        if not text or len(text) > 400:
+            return self.reply(400, {"error": "Send ?text= with 1 to 400 characters."})
+        try:
+            body = SPEAKER.say(text)
+        except (KeyError, OSError):
+            body = b""
+        if not body:
+            return self.reply(503, {"error": "No voice here."})
+        self.send_response(200)
+        self.cors()
+        self.send_header("Content-Type", "audio/mpeg")
+        self.send_header("Cache-Control", "public, max-age=604800")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
 
     def do_POST(self):
         route = self.path.split("?")[0]
