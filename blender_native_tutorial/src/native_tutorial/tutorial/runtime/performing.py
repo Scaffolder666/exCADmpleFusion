@@ -14,6 +14,8 @@ DRAG = 1.5            # one pull
 SCROLL = 1.6          # the arrow of a list to scroll
 LINK = .9             # a line from one thing to another
 UNDERLINE = .6        # a line under one number
+LIGHT_FADES = .35      # the light around the hand comes and goes in this time
+ON_THE_MODEL = ('handle', 'drag', 'pick', 'part', 'piece', 'rim')      # gestures at the work itself
 STAYS, FADES = .9, .7 # seconds a drawn mark is kept once it is done, and seconds until it is gone
 OPERATIONS = ('INTERSECT', 'UNION', 'DIFFERENCE')       # Blender's three buttons, left to right: middle, half width
 OPERATION_AT = {name: (.29 + .26 * i, .13) for i, name in enumerate(OPERATIONS)}
@@ -26,6 +28,24 @@ GENERATE = ('Array', 'Array (Legacy)', 'Bevel', 'Boolean', 'Build', 'Curve to Tu
 def seconds(way, size=40.):
     """How long a hand takes: near and large things quickly, far and small ones slowly (Fitts's law)."""
     return min(1.15, .2 + .17 * math.log2(way / max(size, 8.) + 1)) if way > 1. else 0.
+
+
+def fades(since):
+    """1 at once, 0 after LIGHT_FADES."""
+    return max(0., min(1., 1. - since / LIGHT_FADES))
+
+
+def around(points, pad):
+    """(x, y, w, h) of a box around points."""
+    lo, hi = ([f(p[i] for p in points) for i in (0, 1)] for f in (min, max))
+    return lo[0] - pad, lo[1] - pad, hi[0] - lo[0] + 2 * pad, hi[1] - lo[1] + 2 * pad
+
+
+def moved(box, wanted, passed):
+    """The light on its way: it follows quickly, without a jump."""
+    if box is None:return wanted
+    k = 1. - math.exp(-passed / .12)
+    return tuple(a + (b - a) * k for a, b in zip(box, wanted))
 
 
 def along(start, goal, t):

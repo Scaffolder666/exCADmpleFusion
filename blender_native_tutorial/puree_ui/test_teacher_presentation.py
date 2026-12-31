@@ -909,7 +909,7 @@ class VoicePaceTests(unittest.TestCase):
         self.assertIn("_dim_except(ctx.region.width,ctx.region.height,hole,OPENING_DIM)",src)
         self.assertIn('_draw_opening_window_spotlight()',src)
         self.assertIn("if focus not in ('leaning_back','base')",src)
-        self.assertIn('_dim_except(region.width,region.height,None)',src)
+        self.assertIn('_draw_light()',src)
         self.assertIn("'move_camera_to_focus'",src)
         self.assertIn("'orientation_point'",src)
         self.assertIn("_draw_orientation_arrow()",src)

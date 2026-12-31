@@ -1791,7 +1791,7 @@ def _draw_teacher_gesture():
         if pick_hole:
             # The part being clicked stands out: the rest of the view dims a
             # little and a ring frames it (user request 2026-12-21). Draw-only.
-            if not _dim_on():_dim_except(region.width,region.height,pick_hole,PICK_DIM)     # the learner's turn dims already
+            if turn.get('phase')!='you':_dim_except(region.width,region.height,pick_hole,PICK_DIM)     # on the learner's turn all stays bright
             _ring(*pick_hole,_dpi())
             gpu.state.blend_set('ALPHA')
         if (stage=='OPERATE' or looking) and (pos-drag_from).length>2:
@@ -2596,8 +2596,9 @@ def _properties_turn():
 def _draw_properties():
     """In the learner's Properties editor: light the button to click, and the teacher's hand on it. Draw-only."""
     ctx=bpy.context;region=ctx.region;hand=S.get('properties_hand')
+    if ctx.window and ctx.window.as_pointer()==S['window_id'] and ctx.area==_properties_area():_draw_light()
     if _performing():
-        if S['turn'].get('acts') and ctx.window and ctx.window.as_pointer()==S['window_id'] and ctx.area==_properties_area():_draw_act()
+        if ctx.window and ctx.window.as_pointer()==S['window_id'] and ctx.area==_properties_area():_draw_act()
         return
     if not hand or time.monotonic()-hand[2]>.5 or _hands_off() or not S.get('studio_player') or S.get('studio_mode'):return
     if ctx.window is None or ctx.window.as_pointer()!=S['window_id']:return
@@ -2607,7 +2608,6 @@ def _draw_properties():
     if region.type=='WINDOW' and sub['key']=='mod_set' and ctx.object:
         _see_offsets_open(region,ctx.object.modifiers);place=_properties_place(sub)
     box=place[2] if place[1]==region and len(place)==3 else None       # to scroll: nothing here is to be clicked
-    if _dim_on() and not (len(place)>3 and place[1]==region):_dim_except(region.width,region.height,box)
     if box:_ring(*box,_dpi(),FOCUS_YELLOW)
     k=_k();x,y=hand[0]-region.x,hand[1]-region.y;left=ctx.area.x-region.x
     if not _hand_helps(S.get('turn') or {},time.monotonic()):return
@@ -4989,7 +4989,7 @@ def _draw_turn_card():
     S['turn_card_rect']=(x,y,w,h)      # the teacher's caption keeps clear of it (next frame)
     gpu.state.blend_set('ALPHA')
     try:
-        point=_focus_point_in_view(ctx) if not ok and _dim_on() else None
+        point=_focus_point_in_view(ctx) if not ok and _pointing() else None
         if point:     # one big arrow from the card to the real control (2026-12-08)
             a=.75+.25*math.sin(time.monotonic()*5)
             _arrow(x+24*k,y+h,point[0]+6*k,point[1]-(4*k if point[1]>y+h else 0),k*1.4,(1.,.78,.05,a))
@@ -5108,7 +5108,7 @@ def _draw_task_card(turn,status,ok,replay_hint,window,k):
     S['turn_card_rect']=(x,y,w,h)
     gpu.state.blend_set('ALPHA')
     try:
-        point=_focus_point_in_view(bpy.context) if not ok and _dim_on() and (fix or not S['lesson'].get('project')) else None      # in a lesson made of parts the hand points
+        point=_focus_point_in_view(bpy.context) if not ok and _pointing() and (fix or not S['lesson'].get('project')) else None      # in a lesson made of parts the hand points
         if point:
             a=.75+.25*math.sin(time.monotonic()*5)
             _arrow(x+24*k,y+h,point[0]+6*k,point[1]-(4*k if point[1]>y+h else 0),k*1.4,(1.,.78,.05,a))
@@ -5255,14 +5255,14 @@ def _ring(x,y,w,h,k,color=(1.,.78,.05,1.)):
 
 
 # --- Spotlight (user feedback 2026-12-08: "I can't tell where to look") -------
-# While the teacher waits for the learner, everything is darkened except the one
-# place to look: the real toolbar button or header control, or the part of the
-# model to click or build. The "Now you" card stays bright. Draw-only.
-# The darkening lifts as soon as the learner starts operating in this turn
-# (user feedback 2026-12-08: "while I operate, light it up"). Since 2026-12-26 the yellow
-# frame, the arrow and the hand go too: one place to look when something is asked, none
-# while the learner works. They come back for the next thing, a mistake, or a long pause.
+# Darkening is the teacher's way to say "look here": while the teacher works, all but what the
+# hand is at is a little darker. On the learner's turn nothing is darkened, they are free
+# (user decision 2026-12-31; before, it was the other way round). A yellow frame, an arrow and the
+# hand show what is asked, and go while the learner works; they come back for the next thing,
+# a mistake, or a long pause.
 DIM=(0.,0.,0.,.68)
+TEACHER_DIM=(0.,0.,0.,.42)
+LIGHT=110          # half the side of the light around the teacher's hand
 OPENING_DIM=(0.,0.,0.,.18)
 PANEL_REST=(0.,0.,0.,.38)
 
@@ -5297,9 +5297,39 @@ def _asked(turn):
     return key,_focus_ui(),place and _properties_text(sub,place),ask and ask['text']
 
 
-def _dim_on():
-    """Darken around the place to look: only until the learner starts operating."""
+def _pointing():
+    """The learner is asked for something and has not started yet: a frame or an arrow shows where."""
     return _spotlight_on() and not _learner_operating()
+
+
+def _teacher_light():
+    """(box in window pixels, how dark it is around it) while the teacher works, or None. The light goes along with the hand,
+    from one thing to the next; on the learner's turn the whole picture is bright (user decision 2026-12-31). Draw-only."""
+    turn=S.get('turn') or {};now=time.monotonic()
+    if S.get('overview_active') or not S.get('studio_player') or S.get('studio_mode'):return None
+    if not _performing():
+        lit=S.get('light');left=performing.fades(now-lit['seen']) if lit and turn.get('phase')=='you' else 0.
+        return (lit['box'],left) if left>0. else None
+    lit=S.get('light')
+    if not lit or now-lit['seen']>performing.LIGHT_FADES:lit=S['light']={'since':now,'at':now,'box':None}
+    if lit['at']<now or lit['box'] is None:
+        x,y=(turn.get('shown') or {}).get('round') or _hand().at(now);wanted=performing.around([(x,y)],LIGHT*_k())
+        near=S.get('work_box') if turn['acts'][min(turn['act'],len(turn['acts'])-1)]['at'] in performing.ON_THE_MODEL else None
+        rows=(turn.get('shown') or {}).get('rows') or ()
+        if near and near[0]<=x<=near[0]+near[2] and near[1]<=y<=near[1]+near[3]:wanted=performing.around([(near[0],near[1]),(near[0]+near[2],near[1]+near[3]),(x,y)],20*_k())
+        elif rows:wanted=performing.around([(x,y)]+[(a[0],a[1]) for a in rows]+[(a[0]+a[2],a[1]+a[3]) for a in rows],20*_k())
+        lit.update(box=performing.moved(lit['box'],wanted,now-lit['at']),at=now)
+    lit['seen']=now
+    return lit['box'],1.-performing.fades(now-lit['since'])
+
+
+def _draw_light():
+    """Darken this region a little around the teacher's light. Draw-only."""
+    found=_teacher_light()
+    if not found:return
+    region=bpy.context.region;(x,y,w,h),strength=found
+    _dim_except(region.width,region.height,(x-region.x,y-region.y,w,h),(*TEACHER_DIM[:3],TEACHER_DIM[3]*strength),soft=70*_k())
+    S['real_ui_redraw']=True
 
 
 def _dim_except(w,h,hole,color=DIM,soft=0.):
@@ -5383,8 +5413,9 @@ def _change_box(first,last):
 
 
 def _hand_lit():
-    """The place to look is on the model: the teacher's hand and its label stay bright too."""
-    if not _dim_on():return False
+    """The hand and its label are drawn above the darkening: always while the teacher works; for the learner when it is on the model."""
+    if _performing():return True
+    if not _pointing():return False
     target=_focus_ui()
     return target in (None,'properties') or target in ('add','Object',op_actions.REDO_ANCHOR) or isinstance(target,tuple)     # or on the tool to click first
 
@@ -5398,17 +5429,12 @@ def _rest_panel():
 
 
 def _draw_spotlight():
-    """In the viewport: dim all but the part of the model to look at (all of it
-    when the place to look is a toolbar or header control)."""
-    # Opening has its own workspace spotlight and draws the EXCAMPLE HUD after
-    # it. The learner-turn spotlight here would darken the HUD again and cover
-    # the opening arrow/frame, making the panel appear black.
-    if S.get('overview_active') or not _spotlight_on() or bpy.context.region.type!='WINDOW':return
-    region=bpy.context.region
-    hole=None if _focus_ui() or _in_the_list() else _model_hole(region)
-    if hole:hole=(hole[0],hole[1],max(1,min(hole[2],_free_right(bpy.context)-70*_k()-hole[0])),hole[3])      # its light does not spill onto the panel
-    if _dim_on():_dim_except(region.width,region.height,hole,soft=70*_k())
-    elif _hands_off():_rest_panel()
+    """In the viewport: the teacher's light."""
+    # The opening has its own workspace spotlight and draws the EXCAMPLE HUD after it.
+    if S.get('overview_active') or bpy.context.region.type!='WINDOW':return
+    if _performing():
+        region=bpy.context.region;box=_model_hole(region);S['work_box']=box and (box[0]+region.x,box[1]+region.y,box[2],box[3])
+    _draw_light()
 
 
 def _ui_place(ctx,region,target,area=None,edit=None):
@@ -5472,7 +5498,7 @@ def _draw_real_ui():
     appear only in Edit Mode), or the Add menu in the start turn. Read-only."""
     ctx=bpy.context
     if not _hud_target(ctx) or S.get('studio_mode') or not S.get('studio_player'):return
-    region=ctx.region;spot=_dim_on()
+    region=ctx.region
     if S.get('overview_active'):
         focus=S.get('orientation_focus')
         expected=_opening_ui_region()
@@ -5492,11 +5518,9 @@ def _draw_real_ui():
             k=_dpi();_draw_focus_frame((2*k,2*k,region.width-4*k,region.height-4*k),FOCUS_YELLOW)
             S['real_ui_redraw']=True
         return
-    if target is None:
-        if spot:_dim_except(region.width,region.height,None)    # look at the model, not here
-        return
+    _draw_light()
+    if target is None:return
     k=_dpi();box=_ui_box(ctx,region,target)
-    if spot:_dim_except(region.width,region.height,box)
     if box and not _hands_off():_ring(*box,k,FOCUS_YELLOW)
     if box and not _hands_off() and region.type=='HUD' and _panel_ask(ctx):_cursor(box[0]+box[2]*.72,box[1]+box[3]*.4,2.2*_k(),(1,1,1,1),TEACHER_HAND)
     S['real_ui_redraw']=True

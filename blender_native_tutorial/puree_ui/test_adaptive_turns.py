@@ -313,18 +313,26 @@ class SpotlightTests(unittest.TestCase):
         body=self.fn['_draw_viewport_pixels']
         self.assertLess(body.index('_draw_hud()'),body.index('_draw_spotlight()'))
         self.assertLess(body.index('_draw_spotlight()'),body.index('_draw_turn_card()'))
-        self.assertIn('_dim_except(region.width,region.height,box)',self.fn['_draw_real_ui'])
+        self.assertIn('_draw_light()',self.fn['_draw_real_ui'])
         self.assertIn('_model_hole(region)',self.fn['_draw_spotlight'])
-    def test_darkening_lifts_once_the_learner_operates(self):
-        # User feedback 2026-12-08: dim to show where to look, bright while operating.
-        self.assertIn('not _learner_operating()',self.fn['_dim_on'])
+    def test_dark_while_the_teacher_works_and_bright_on_the_learners_turn(self):
+        # User decision 2026-12-31: darkening is the teacher's way to say "look here"; the learner is free.
+        import sys;sys.path.insert(0,str(ROOT/'tutorial'/'runtime'))
+        import performing
+        now=[100.];turn={'phase':'show','act':0,'acts':[{'at':('control','mode')}],'shown':{}}
+        env={'S':{'turn':turn,'studio_player':True},'time':types.SimpleNamespace(monotonic=lambda:now[0]),'performing':performing,'LIGHT':100,'_k':lambda:1.,
+             '_performing':lambda:turn['phase']=='show','_hand':lambda:types.SimpleNamespace(at=lambda t:(500.,400.))}
+        exec(self.fn['_teacher_light'],env);light=env['_teacher_light']
+        light();now[0]+=.2;self.assertTrue(0<light()[1]<1);now[0]+=.2;box,dark=light()
+        self.assertEqual((dark,box),(1.,(400.,300.,200.,200.)))
+        turn['phase']='you';now[0]+=.1;self.assertTrue(0<light()[1]<1);now[0]+=.4;self.assertIsNone(light())
+        env['S']['turn']={};self.assertIsNone(light())
+        self.assertIn('not _learner_operating()',self.fn['_pointing'])
         self.assertIn("turn.get('you_since') or turn.get('since')",self.fn['_learner_operating'])
         self.assertIn('TEACHER.learner_input_at',self.fn['_learner_operating'])
         # User request 2026-12-26: while they work nothing points at anything
         for name in ('_draw_teacher_gesture','_draw_properties','_draw_real_ui','_draw_list','_draw_drag_hint'):self.assertIn('_hands_off()',self.fn[name])
         self.assertNotIn('elif hole',self.fn['_draw_spotlight'])
-        self.assertIn('if _dim_on():_dim_except',self.fn['_draw_spotlight'])
-        self.assertIn('spot=_dim_on()',self.fn['_draw_real_ui'])
     def test_of_two_holes_side_by_side_only_the_one_that_is_meant_counts(self):
         import numpy as np
         hole=lambda name,x:(name,8,np.array((x,0.,0.)),np.array((x+3.,3.,20.)))
@@ -364,17 +372,16 @@ class SpotlightTests(unittest.TestCase):
         self.assertEqual(keys({'needs':['use'],'checklist':[]}),('use',))
         for name in ('_part_move','_request_tool_view'):self.assertIn('_asked_keys(turn)',self.fn[name])
     def test_spotlight_is_draw_only(self):
-        for name in ('_start_ending','_ending_tick','_draw_ending','_rest_panel','_draw_spotlight','_model_hole','_dim_except','_focus_ui','_draw_real_ui','_learner_operating','_dim_on'):
+        for name in ('_start_ending','_ending_tick','_draw_ending','_rest_panel','_draw_spotlight','_model_hole','_dim_except','_focus_ui','_draw_real_ui','_learner_operating','_pointing','_teacher_light','_draw_light'):
             for bad in ('bpy.ops','select_set(','mode_set','.active=','undo_push'):
                 self.assertNotIn(bad,self.fn[name],(name,bad))
     def test_part_being_changed_and_the_hand_stay_lit(self):
-        # User decision 2026-12-24: only the surroundings darken on the learner's turn.
         self.assertIn("_change_box(turn['first'],turn['last'])",self.fn['_model_hole'])
         self.assertIn("target in (None,'properties')",self.fn['_hand_lit'])     # on the model, or crossing into the Properties editor
         body=self.fn['_draw_viewport_pixels']
         self.assertLess(body.index('_draw_spotlight()'),body.index('if _hand_lit():_draw_outline_marks();_draw_teacher_gesture()'))
         self.assertIn('if not _hand_lit():_draw_outline_marks();_draw_teacher_gesture()',body)
-        self.assertIn('if not _dim_on():_dim_except',self.fn['_draw_teacher_gesture'])      # never darkened twice
+        self.assertIn("if turn.get('phase')!='you':_dim_except",self.fn['_draw_teacher_gesture'])
     def test_soft_edge_adds_up_to_the_same_darkness(self):
         seen=[];env={'DIM':(0.,0.,0.,.68),'_rect':lambda x,y,w,h,c:seen.append((x,y,w,h,c[3])),
                      'gpu':type('G',(),{'state':type('T',(),{'blend_set':staticmethod(lambda *_:None)})})}
@@ -594,7 +601,7 @@ class MouseTeachingTests(unittest.TestCase):
         While the learner's turn is open only its yellow arrow points there."""
         self.assertIn("not turn.get('ok_at')",self.fn['_turn_points_at_ui'])
         card=self.fn['_draw_turn_card']
-        self.assertIn('point=_focus_point_in_view(ctx) if not ok and _dim_on() else None',card)
+        self.assertIn('point=_focus_point_in_view(ctx) if not ok and _pointing() else None',card)
         self.assertIn('_arrow(x+24*k,y+h,point[0]+6*k',card)
     def test_select_then_tool(self):
         src=(ROOT/'tutorial'/'runtime'/'teacher.py').read_text(encoding='utf8')
