@@ -440,7 +440,7 @@ def lost(nt, win, area, region, turn, step, need, key):
         other = next((o for o in win.view_layer.objects if o.type == 'MESH' and o != obj), None)
         if other is None:return None
         if 'part' not in now['done']:return go('part', 'part', lambda: activate(other), lambda: activate(obj))
-        if 'moved' not in now['done']:
+        if 'moved' not in now['done'] and need != 'pick':
             def shift(by):other.location.x += by;bpy.context.view_layer.update()
             return go('moved', 'undo', lambda: shift(3.), lambda: shift(-3.))
         if 'mode' not in now['done']:return go('mode', 'mode', lambda: bpy.ops.object.mode_set(mode='EDIT'), lambda: bpy.ops.object.mode_set(mode='OBJECT'))
@@ -676,7 +676,7 @@ def step():
                 if nt._properties_place(nt._sub(step, need))[1].type != 'WINDOW':return finish(False, 'the button in the wrench tab is not lit')
                 shot(win, area, region, 'button', key)
             tool = nt._part_tool(step, nt._sub(step, need))
-            if tool and win.view_layer.objects.active and win.view_layer.objects.active.mode == 'OBJECT':
+            if tool and not turn.get('fix') and win.view_layer.objects.active and win.view_layer.objects.active.mode == 'OBJECT':
                 # Moving, turning or sizing a part by hand: the tool is lit until this learner clicks it, then the hand shows the pull.
                 with bpy.context.temp_override(window=win, area=area, region=region):
                     lit = nt._focus_ui()
@@ -852,7 +852,7 @@ def step():
             if not state.get('started'):return finish(False, 'no start turn')
             if state.get('ahead') is None and ENTRY == 'demo-phone-stand':return finish(False, 'the learner-ahead case never ran')
             acts = state.get('actions', {});got = acts.get('done', set())|({acts['did_need']} if acts.get('did_need') else set())
-            want = {'mode', 'tool', 'selectmode'} if ENTRY == 'demo-phone-stand' else {'mode'} if any(x.get('mode') == 'EDIT_MESH' for x in S['lesson']['steps']) else set()
+            want = {'mode', 'tool', 'selectmode'} if ENTRY == 'demo-phone-stand' else {'mode'} if any(x.get('mode') == 'EDIT_MESH' for x in S['lesson']['steps'][FROM:TO or None]) else set()
             want |= set(filter(None, os.environ.get('EXCAM_TEST_SUBS', '').split(',')))     # operation actions that must have been held
             if not want <= got:return finish(False, 'action holds ticked only %s'%sorted(got))
             if not state.get('you'):return finish(False, 'no "Your turn" after the teacher showed an action')

@@ -3808,6 +3808,7 @@ def _follow_part(turn,step):
         win,_,_=_learner_window();there={it[0].name for it in _there(spec['place'])}
         wrong=key=='hide_part' and any(it[0].hide_get(view_layer=win.view_layer) and it[0].name not in there for it in _scene_parts())
         return hiding.other(outline.plain(spec['place']['part']).lower()) if wrong else None
+    if key=='pick' and boxes:return _other_part_to_copy(turn,step,boxes[0])
     if step.get('operator') not in FOLLOWED or not boxes or key in ('pick','copy_move'):return None
     parts=_scene_parts()
     if 'mine' not in turn:       # as the learner's turn begins: which of their parts it is, and where the others are
@@ -3833,6 +3834,19 @@ def _follow_part(turn,step):
         return following.other_modifier(active.modifiers[-1].name,op_actions.MODIFIER_INFO[step['args']['type']][0])       # not the one asked for, or it would be done
     if key=='mod_set':return _other_setting(turn,_sub(step,key),active.modifiers)
     return _other_handle(turn,step,key,now[next(iter(turn['mine']))]) if len(turn['mine'])==1 else None
+
+
+def _other_part_to_copy(turn,step,place):
+    """Before a copy the learner clicked another part than the one to copy. Read-only."""
+    win,_,_=_learner_window();active=win.view_layer.objects.active;clicked=active.name if active else ''
+    if clicked==turn.setdefault('held_first',clicked):return None       # just asked for: no mistake until another part is clicked
+    there=[it for it in _scene_parts() if _same_place(it,place)]
+    if not there or any(it[0]==active for it in there):return None
+    spot=_part_spot(place);listed=spot[0] if spot and spot[1] is None else ''
+    if listed:S['list_at']=time.monotonic()
+    name=place.get('part') or next((p.get('part') for p in step.get('placements') or () if _exact_place(there[0],p)),None)
+    found=following.part(outline.plain(name).lower() or 'part to copy',listed=listed)
+    return found if listed else dict(found,place=place)
 
 
 def _other_setting(turn,sub,modifiers):
