@@ -25,6 +25,7 @@ AUDIO_TAIL=.4
 # centre to the centre of the part the EXCAMPLE panel leaves free. The teacher's
 # framing puts its referent there, so the floating panel does not hide it.
 VIEW_SHIFT=None
+SENSOR=72.     # mm: how wide Blender's 3D view sees with its lens, along its longer side
 
 
 def tool_after_select(step):
@@ -93,17 +94,12 @@ def mac_voice():
     return _VOICE[0]
 
 
-def shifted_location(centre,right,shift_px,pixels_per_unit,current_distance,goal_distance):
-    """View location that shows `centre` `shift_px` pixels right of the view's
-    centre (negative: left). Pixels per world unit scale with 1/view_distance in
-    both perspective and orthographic views, so the scale measured at the
-    current distance carries over to the goal distance."""
-    if not shift_px or pixels_per_unit<=1e-9 or current_distance<=1e-9:return centre
-    world_per_px=goal_distance/(current_distance*pixels_per_unit)
-    return centre-right*(shift_px*world_per_px)
+def shifted_location(centre,right,shift_px,pixels_per_unit):
+    """View location that shows `centre` `shift_px` pixels right of the view's centre (negative: left)."""
+    return centre-right*(shift_px/pixels_per_unit) if shift_px else centre
 
 
-def _shifted_centre(goal,area,view):
+def _shifted_centre(goal,area):
     """The goal's view location, moved so its referent lands in the free part
     of the 3D view. View only: no object, mode, selection, tool or Undo."""
     centre=goal[0].copy()
@@ -112,12 +108,10 @@ def _shifted_centre(goal,area,view):
         shift=float(VIEW_SHIFT(area) or 0.)
         region=next((r for r in area.regions if r.type=='WINDOW'),None)
         if abs(shift)<.5 or region is None:return centre
-        from bpy_extras.view3d_utils import location_3d_to_region_2d
-        a=location_3d_to_region_2d(region,view,view.view_location)
-        b=location_3d_to_region_2d(region,view,view.view_location+view.view_rotation@Vector((1,0,0)))
-        if a is None or b is None:return centre
+        # From the lens, not from the drawn picture: right after a move that is still the one from before.
+        lens=area.spaces.active.lens*max(region.width,region.height)/SENSOR
         right=goal[2]@Vector((1,0,0))
-        return shifted_location(centre,right,shift,(b-a).length,float(view.view_distance),float(goal[1]))
+        return shifted_location(centre,right,shift,lens/float(goal[1]))
     except Exception:
         return centre
 
@@ -138,10 +132,10 @@ def facing(front):
 def looking_at_part(eye,part,goal,area):
     """The view's rotation from which `part` itself is seen from `eye`: it lies aside of the middle of the work, and
     the whole picture makes room for the panel, by how much depends on the rotation. None straight from above."""
-    view=area.spaces.active.region_3d;middle,distance=goal;rotation=looking_from(eye)
+    middle,distance=goal;rotation=looking_from(eye)
     for _ in range(8):
         if rotation is None:return None
-        rotation=looking_from(camera.aside(eye,tuple(_shifted_centre((middle,distance,rotation),area,view)-part),distance))
+        rotation=looking_from(camera.aside(eye,tuple(_shifted_centre((middle,distance,rotation),area)-part),distance))
     return rotation
 
 
@@ -270,7 +264,7 @@ class Teacher:
         snapping.open_view(area.spaces.active)          # a view that was cut open for an outline: whole again
         view=area.spaces.active.region_3d
         self.focus_from=(view.view_location.copy(),float(view.view_distance),view.view_rotation.copy())
-        self.focus_to=(_shifted_centre(goal,area,view),goal[1],goal[2].copy())
+        self.focus_to=(_shifted_centre(goal,area),goal[1],goal[2].copy())
         self.focus_time=time.monotonic();self.focus_area=area.as_pointer();self.focus_last=None
 
     def go_round(self,goal,area):
@@ -285,14 +279,14 @@ class Teacher:
         if last and ((view.view_location-last[0]).length>1e-4 or last[1].rotation_difference(view.view_rotation).angle>1e-3):
             self.round=None;return                 # the learner turned it: theirs
         turned=Quaternion((0,0,1),camera.round_angle(now))@goal[2]
-        view.view_location=_shifted_centre((goal[0],goal[1],turned),found[1],view);view.view_rotation=turned
+        view.view_location=_shifted_centre((goal[0],goal[1],turned),found[1]);view.view_rotation=turned
         self.round=None if now>=camera.ROUND_SECONDS else (goal,area,since,(view.view_location.copy(),view.view_rotation.copy()))
         found[1].tag_redraw()
 
     def looking_at(self,area):
         """(centre, distance) of the learner's view, as if no panel took a part of it. Only reads the view."""
         view=area.spaces.active.region_3d;at=snapping.centre(area.spaces.active)
-        moved=_shifted_centre((at,float(view.view_distance),view.view_rotation),area,view)-at
+        moved=_shifted_centre((at,float(view.view_distance),view.view_rotation),area)-at
         return tuple(at-moved),float(view.view_distance)
 
     def turned_round(self,area):
@@ -306,7 +300,7 @@ class Teacher:
         if self.view_goal is None or self.focus_to is not None:return False
         view=area.spaces.active.region_3d;centre,distance,rot=self.view_goal
         return camera.looks_elsewhere(rot.rotation_difference(view.view_rotation).angle,
-            (snapping.centre(area.spaces.active)-_shifted_centre(self.view_goal,area,view)).length,float(view.view_distance),distance)
+            (snapping.centre(area.spaces.active)-_shifted_centre(self.view_goal,area)).length,float(view.view_distance),distance)
 
     def step_focus(self):
         if self.focus_to is None:return

@@ -165,12 +165,13 @@ class OpeningGeometryTests(unittest.TestCase):
             def __new__(c,*a):return tuple.__new__(c,a)
             def __sub__(a,b):return V(*(x-y for x,y in zip(a,b)))
             def __mul__(a,s):return V(*(x*s for x in a))
-        moved=ns['shifted_location'](V(0.,0.,0.),V(1.,0.,0.),-200.,100.,10.,10.)
+        moved=ns['shifted_location'](V(0.,0.,0.),V(1.,0.,0.),-200.,100.)
         self.assertAlmostEqual(moved[0],2.)          # 200 px left at 100 px/unit: view centre 2 units right
-        farther=ns['shifted_location'](V(0.,0.,0.),V(1.,0.,0.),-200.,100.,10.,20.)
+        farther=ns['shifted_location'](V(0.,0.,0.),V(1.,0.,0.),-200.,50.)
         self.assertAlmostEqual(farther[0],4.)        # twice as far: half the pixels per unit
-        self.assertEqual(ns['shifted_location'](V(1.,2.,3.),V(1.,0.,0.),0.,100.,10.,10.),(1.,2.,3.))
-        self.assertIn('_shifted_centre(goal,area,view)',src)
+        self.assertEqual(ns['shifted_location'](V(1.,2.,3.),V(1.,0.,0.),0.,100.),(1.,2.,3.))
+        self.assertIn('_shifted_centre(goal,area)',src)
+        self.assertNotIn('location_3d_to_region_2d',src[src.index('def _shifted_centre'):src.index('def looking_from')])      # the drawn picture is still the old one right after a move
         adapter=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
         self.assertIn('teacher.VIEW_SHIFT=_free_view_shift',adapter)
         node=next(n for n in ast.parse(adapter).body if isinstance(n,ast.FunctionDef) and n.name=='_free_view_shift')
