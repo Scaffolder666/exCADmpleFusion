@@ -118,6 +118,15 @@
 98. [The Remixing Dilemma: The Trade-Off Between Generativity and Originality](https://doi.org/10.1177/0002764212469359). Hill & Monroy-Hernández, American Behavioral Scientist, 2012.<br>容易被改编的作品，改出来的往往不够新。要小心：跟着做会不会太像。
 99. [Barriers to Using, Customizing, and Printing 3D Designs on Thingiverse](https://doi.org/10.1145/2957276.2957301). Alcock et al., GROUP, 2016.<br>下载来的 3D 模型很难用、很难改，需要作者给更多说明。这是把模型变成教程的理由。
 100. [Greater than the Sum of its PARTs: Expressing and Reusing Design Intent in 3D Models](https://doi.org/10.1145/3173574.3173875). Hofmann et al., CHI, 2018.<br>把设计意图放进 3D 模型，别人更容易改。
+## 补充：老师的手势和鼠标（2026-12-31 加）
+101. [Better together: Simultaneous presentation of speech and gesture in math instruction supports generalization and retention](https://doi.org/10.1016/j.learninstruc.2017.03.005). Congdon et al., Learning and Instruction, 2017.<br>话和手势同时出现，比一前一后记得更牢。这是“说到哪、手指到哪”的理由。
+102. [Role of Gesturing Onscreen Instructors in Video Lectures: A Set of Three-level Meta-analyses on the Embodiment Effect](https://doi.org/10.1007/s10648-024-09910-0). Li et al., Educational Psychology Review, 2024.<br>很多研究合起来看：视频里老师有手势，学得更好。
+103. [Effects of observing the instructor draw diagrams on learning from multimedia messages](https://doi.org/10.1037/edu0000065). Fiorella & Mayer, Journal of Educational Psychology, 2016.<br>看着老师画，比看画好的图学得好；看不见手，好处就没了。
+104. [Watching videos of a drawing hand improves students’ understanding of the normal probability distribution](https://doi.org/10.3758/s13421-024-01526-7). Zhang et al., Memory & Cognition, 2024.<br>光标在图上动，和真手在画，效果差不多。和我们最像的一篇。
+105. [TraceNote: Instructor Cursor Dynamics as Spatiotemporal Signals for Importance-Aware Lecture Note Generation](https://doi.org/10.1145/3776574.3831188). Tong & Wang, ICMI, 2026.<br>从光标怎么动、停在哪，能推测老师在强调什么。
+106. [What is my teacher talking about? Effects of displaying the teacher’s gaze and mouse cursor cues in video lectures on students’ learning](https://doi.org/10.1080/20445911.2022.2080831). Emhardt et al., Journal of Cognitive Psychology, 2022.<br>反面的结果：有没有鼠标光标，学习效果没有明显差别。
+107. [Exploring Gesture and Gaze Proxies to Communicate Instructor’s Nonverbal Cues in Lecture Videos](https://doi.org/10.1145/3544549.3585842). Wagner et al., CHI Extended Abstracts, 2023.<br>反面的结果：用替代物显示老师的手势和视线，没有让人学得更好。
+
 ## 要诚实写的三点
 1. **我们主要教步骤，概念只教了一点**（每步一句原因、工具解释）。不要说我们证明了概念学习。
 2. **社区只做了一半。** 模型能变成教程，文件能分享；但是没有分享网站，也没有评论。可以写成动机和以后的工作，不能写成已有的功能。

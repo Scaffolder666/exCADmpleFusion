@@ -55,6 +55,27 @@ def segments(points, color):
     line(pairs, color)
 
 
+def stroke(points, width, color):
+    """A thick line through the points, round at its corners and ends."""
+    corners, faces = [], []
+    for (ax, ay), (bx, by) in zip(points, points[1:]):
+        long = math.hypot(bx - ax, by - ay)
+        if long < .01:
+            continue
+        nx, ny = (ay - by) / long * width / 2, (bx - ax) / long * width / 2
+        n = len(corners)
+        corners += [(ax + nx, ay + ny), (ax - nx, ay - ny), (bx - nx, by - ny), (bx + nx, by + ny)]
+        faces += [(n, n + 1, n + 2), (n, n + 2, n + 3)]
+    for x, y in points:
+        n = len(corners)
+        corners += [(x + width / 2 * math.cos(i * math.tau / 10), y + width / 2 * math.sin(i * math.tau / 10)) for i in range(10)]
+        faces += [(n, n + i, n + i + 1) for i in range(1, 9)]
+    s = shader()
+    s.bind()
+    s.uniform_float('color', color)
+    batch_for_shader(s, 'TRIS', {'pos': corners}, indices=faces).draw(s)
+
+
 def disc(x, y, radius, color):
     segments([(x + radius*j/4*math.cos(i*math.tau/24),
                y + radius*j/4*math.sin(i*math.tau/24))

@@ -2117,7 +2117,33 @@ def _acts(index,needs,first):
         return performing.add(why,None if piece is None else 'box' if (drawn.get('args') or {}).get('kind')=='cube' else 'piece',group,name,place[1].type=='WINDOW',first)+[performing.NOW_YOU]
     taught=sub['check']['settings'];extra=set(taught)-{'object'};name=_own_name(sub,'object') if isinstance(taught.get('object'),dict) else None
     if not name or extra-{'operation'} or place[1].type!='WINDOW' or _missing_modifier(sub):return None
-    return performing.choose(name,taught.get('operation'))+[performing.NOW_YOU]
+    return performing.choose(name,taught.get('operation'),bool(_cut_rims(index)))+[performing.NOW_YOU]
+
+
+def _cut_rims(index):
+    """The lines this step's cut leaves on the part, as points of the lesson; () where there are none."""
+    key=('rims',id(S['lesson']),index)
+    if key not in _PICTURES:
+        _PICTURES[key]=()
+        if cutting.piece(S['lesson']['steps'],index):
+            try:
+                made=step_picture.cut(S['lesson']['steps'],index);points,_,triangles=made['after'];size=max(float((points.max(0)-points.min(0)).max()),1e-9)
+                near=[tuple(int(round(float(c)/size*1e4)) for c in p) for p in points]
+                _PICTURES[key]=tuple([points[i] for i in line] for line in performing.rims(triangles.tolist(),made['new'].tolist(),near.__getitem__))
+            except Exception as exc:print('[EXCAMPLE] line of the cut:',exc)
+    return _PICTURES[key]
+
+
+def _act_line():
+    """The line of the cut nearest to the eye, in window pixels, or None if it is not in the picture."""
+    turn=S['turn'];_,area,region=_learner_window();view=area.spaces.active.region_3d;lines=_cut_rims(turn['first'])
+    if not lines:return None
+    if 'rim' not in turn:
+        back=view.view_rotation@Vector((0,0,1));length=lambda i:sum((Vector(b)-Vector(a)).length for a,b in zip(lines[i],lines[i][1:]));most=max(map(length,range(len(lines))))
+        turn['rim']=max((i for i in range(len(lines)) if length(i)>.4*most),key=lambda i:sum(Vector(p).dot(back) for p in lines[i])/len(lines[i]))
+    spots=[location_3d_to_region_2d(region,view,Vector(p)+TEACHER.offset) for p in lines[turn['rim']]]
+    if any(q is None or not (0<q[0]<region.width and 0<q[1]<region.height) for q in spots):return None
+    return [(region.x+q[0],region.y+q[1]) for q in spots]
 
 
 def _act_rows(item):
@@ -2155,6 +2181,7 @@ def _act_goal(item):
     """(point, size) in window pixels of what a gesture goes to, or None."""
     steps=S['lesson']['steps'];index=S['turn']['first'];name=item['at']
     if name=='rest':return _hand_rest(),60*_k()
+    if name=='rim':line=_act_line();return line and (line[0],20*_k())
     if name in ('part','piece'):
         part=steps[index]['object'] if name=='part' else S.get('act_piece');_,area,region=_learner_window()
         frame=next((s['frames'][-1] for s in reversed(steps[:index]) if s.get('object')==part and s.get('frames')),None)
@@ -2181,7 +2208,7 @@ def _perform_tick(turn,now):
         TEACHER.narrate({'index':('act',turn['first'],turn['needs'][0],turn['act'],turn['since']),'stage':'YOU'},float(bpy.context.window_manager.excadmple_speed),S['lesson'],text_override=item['say'],brief=True)
         turn.update(act_since=now,clicked=None)
     goal=_act_goal(item)
-    if goal:
+    if goal and not (item['act']=='trace' and turn['clicked'] is not None):
         at,size=goal
         if item['act']=='circle':at=(at[0]+size,at[1])      # where its round begins and ends
         hand.aim(at,now,size)
@@ -2191,8 +2218,9 @@ def _perform_tick(turn,now):
     if item['act']=='click' and now-turn['clicked']>=.5*performing.PRESS and item['opens'] is not None:
         if item['opens']=='tab':turn['tab_drawn']=True
         turn['opened']=item['opens']
-    acted=now-turn['clicked']>=(performing.CIRCLE if item['act']=='circle' else performing.PRESS)
+    acted=now-turn['clicked']>=performing.takes(item['act'])
     if not acted or TEACHER.voice_pending() or not TEACHER.speech and now-turn['act_since']<performing.lasts(item):return False
+    if item['act']=='trace' and _act_line():hand.put(_act_line()[-1])      # it goes on from where the line ends
     turn['act']+=1;turn.pop('act_since')
     if turn['act']<len(turn['acts']):return False
     turn['act']=len(turn['acts'])-1;return True
@@ -2207,9 +2235,12 @@ def _draw_act():
     if goal and clicked:
         a=math.tau*min(1.,(now-clicked)/performing.CIRCLE);a=a-.5*math.sin(2*a)*.3
         x,y=goal[0][0]+goal[1]*math.cos(a),goal[0][1]+goal[1]*.7*math.sin(a)
+    line=_act_line() if item['act']=='trace' and clicked else None
+    if line:line=performing.way(line,(now-clicked)/performing.TRACE);x,y=line[-1]
     x-=ox;y-=oy
     gpu.state.blend_set('ALPHA')
     try:
+        if line:blender_draw.stroke([(a-ox,b-oy) for a,b in line],5*k,FOCUS_YELLOW)
         words=round(11.5*d)
         if panel and region.type=='WINDOW':
             if turn.get('tab_drawn') and _act_box('add'):
@@ -3391,7 +3422,7 @@ def _maybe_action_hold(pos,now,late=False):
         _practice()['stats']={'last':key,'replays':0,'seconds':0.,'wrong_seconds':0.}
         S['turn']['help']=adapt.help_shown(level,0.,'waiting',0.)
         acts=_acts(pos['index'],needs,first)
-        if acts:S['turn'].update(acts=acts,act=0);return True       # shown sentence by sentence (performing)
+        if acts:S['turn'].update(acts=acts,act=0);TEACHER.gesture_frozen=S['turn']['frozen'];return True       # shown sentence by sentence (performing)
         more=_tool_card_more(pos['step'],pos['index']) if 'tool' in needs else ''
         if more:S['turn']['more']=more     # the tool card, now at the tool (see _stage_beat)
         TEACHER.gesture_frozen=S['turn']['frozen']    # the teacher's hand waits

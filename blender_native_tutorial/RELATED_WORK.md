@@ -58,7 +58,13 @@ Two systems are especially close to ours. Sketch-Sketch Revolution generates a t
 
 **Knowing what to do next.** Feedback about the current mode reduces mode errors, and feedback one can feel works better than feedback one only sees [[70]](#r70). Guides shown at the place of action, while the user moves, helped people learn gestures better than video [[72]](#r72) or help menus [[73]](#r73). YouMove teaches body movements by slowly taking the guidance away, and doubled learning and short-term retention compared with video [[74]](#r74).
 
-**What we take from this.** During a drawing step, exCAMple marks the points to click and turns on snapping. The view moves smoothly to a side from which the place can be seen, parts in the way become transparent, and mode changes are pointed out. Most of these papers studied other tasks, so they make our choices reasonable but do not test them.
+**The teacher's hand.** In a classroom, a teacher points, circles and draws while speaking, and these movements carry information of their own. Third graders remembered and generalized a mathematics lesson better when speech and gesture came at the same time than when one followed the other [[101]](#r101). In video lectures, a set of meta-analyses finds that instructors who gesture help learning, more so with some kinds of gesture, pointing among them [[102]](#r102). Watching diagrams being drawn by a visible hand led to better transfer than seeing them already drawn; when the hand was not shown, the advantage was gone [[103]](#r103). Closest to our case, a cursor moving over otherwise static slides helped as much as a drawing hand, and both helped more than a control [[104]](#r104). A cursor also reveals what a lecturer finds important: its path and pauses were used to pick out the main content of recorded lectures [[105]](#r105).
+
+A cursor on its own is not enough. Showing the teacher's mouse cursor in a lecture had no significant effect on what 124 novices learned [[106]](#r106), and stand-ins for a lecturer's pointing and gaze did not improve learning either [[107]](#r107). One possible reading, which these studies did not test, is that a cursor helps when its movement means something and fits the words.
+
+**What we take from this.** The teacher's hand in exCAMple is meant to use a small set of movements, each with one meaning: circling a part (this one), following an edge (it cuts here), pausing and clicking (press this), and stepping aside (your turn). Each comes with one short sentence. So far this is a prototype for one operation, the Boolean cut, and no learner has tried it.
+
+During a drawing step, exCAMple marks the points to click and turns on snapping. The view moves smoothly to a side from which the place can be seen, parts in the way become transparent, and mode changes are pointed out. Most of these papers studied other tasks, so they make our choices reasonable but do not test them.
 
 ## 7. Generating and editing tutorials
 
@@ -305,10 +311,26 @@ Five limits follow from the literature.
 
 <a id="r100"></a>[100] Hofmann et al., CHI (2018). [Greater than the Sum of its PARTs: Expressing and Reusing Design Intent in 3D Models](https://doi.org/10.1145/3173574.3173875).
 
+<a id="r101"></a>[101] Congdon et al., Learning and Instruction (2017). [Better together: Simultaneous presentation of speech and gesture in math instruction supports generalization and retention](https://doi.org/10.1016/j.learninstruc.2017.03.005).
+
+<a id="r102"></a>[102] Li et al., Educational Psychology Review (2024). [Role of Gesturing Onscreen Instructors in Video Lectures: A Set of Three-level Meta-analyses on the Embodiment Effect](https://doi.org/10.1007/s10648-024-09910-0).
+
+<a id="r103"></a>[103] Fiorella & Mayer, Journal of Educational Psychology (2016). [Effects of observing the instructor draw diagrams on learning from multimedia messages](https://doi.org/10.1037/edu0000065).
+
+<a id="r104"></a>[104] Zhang et al., Memory & Cognition (2024). [Watching videos of a drawing hand improves students' understanding of the normal probability distribution](https://doi.org/10.3758/s13421-024-01526-7).
+
+<a id="r105"></a>[105] Tong & Wang, ICMI (2026). [TraceNote: Instructor Cursor Dynamics as Spatiotemporal Signals for Importance-Aware Lecture Note Generation](https://doi.org/10.1145/3776574.3831188).
+
+<a id="r106"></a>[106] Emhardt et al., Journal of Cognitive Psychology (2022). [What is my teacher talking about? Effects of displaying the teacher's gaze and mouse cursor cues in video lectures on students' learning](https://doi.org/10.1080/20445911.2022.2080831).
+
+<a id="r107"></a>[107] Wagner et al., CHI Extended Abstracts (2023). [Exploring Gesture and Gaze Proxies to Communicate Instructor's Nonverbal Cues in Lecture Videos](https://doi.org/10.1145/3544549.3585842).
+
 ## Notes for us (take out before submission)
 
 - **Read before citing.** Titles, authors, years and links were checked on 2026-12-28. Most papers were read as abstracts only. For [10], [12], [14], [15], [25], [27], [40], [71] not even the abstract was found, so the sentences about them are kept general.
+- **[101]–[107] were added on 2026-12-31** and read as abstracts only. For [101] and [102] the abstract was seen only through a search summary, so check both before citing. In the first experiment of [103] the advantage was found only for learners with little prior knowledge.
+- **A possible gap:** a first search found no study of what a cursor's movements mean, or of their timing with speech, when software is taught. Search properly before claiming it.
 - **Read these ten first:** TaskLens [60], MeshFlow [78], Grabler et al. [75], Sketch-Sketch Revolution [52], Stencils [49], Pause-and-Play [51], TutorialPlan [76], Eiriksdottir & Catrambone [16], Learning Versus Performance [19], Product versus Process [95].
-- **100 references is a lot for one chapter.** Most venues will want it shorter. Sections 5, 7 and 9 are the ones to keep.
+- **107 references is a lot for one chapter.** Most venues will want it shorter. Sections 5, 7 and 9 are the ones to keep.
 - **Before claiming to be first,** search once more for 2020–2026 work on tutorials made by language models and on 3D/CAD tutorials.
 - The Chinese list with one reason per paper: [RELATED_WORK_100.md](RELATED_WORK_100.md). Feature by feature: [LITERATURE_SUPPORT.md](LITERATURE_SUPPORT.md).

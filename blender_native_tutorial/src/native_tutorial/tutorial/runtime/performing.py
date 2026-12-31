@@ -7,6 +7,7 @@ import re
 SETTLE = .16          # a person looks once more before clicking
 PRESS = .16           # how long the click is seen
 CIRCLE = 1.15         # once round a thing
+TRACE = 1.6           # once along an edge
 CALL = 4.             # seconds the learner is left alone before the hand comes to help
 WORD = .30            # seconds to read a word where there is no voice
 OPERATIONS = ('INTERSECT', 'UNION', 'DIFFERENCE')       # Blender's three buttons, left to right: middle, half width
@@ -58,7 +59,7 @@ class Hand:
 
 
 def beat(say, at, act='click', opens=None):
-    """say: the sentence; at: what the hand goes to; act: 'click', 'circle' or 'rest'; opens: what the click opens."""
+    """say: the sentence; at: what the hand goes to; act: 'click', 'circle', 'trace' or 'rest'; opens: what the click opens."""
     return {'say': say, 'at': at, 'act': act, 'opens': opens}
 
 
@@ -72,18 +73,24 @@ def add(why, piece, group, name, tab_open, first):
     return out + [beat('Click Add Modifier.', 'add', opens='groups'), beat(f'{group}.', 'group', opens='items'), beat(f'Then {name}.', 'item', opens='')]
 
 
-def choose(name, operation=None):
-    """Choosing the part a modifier uses; operation: one that Blender does not start with."""
-    out = [beat(f'Click {operation.title()}.', 'operation')] if operation else []
+def choose(name, operation=None, cuts=False):
+    """Choosing the part a modifier uses; operation: one that Blender does not start with; cuts: there is an edge to show."""
+    out = [beat('It cuts along this line.', 'rim', 'trace')] if cuts else []
+    out += [beat(f'Click {operation.title()}.', 'operation')] if operation else []
     return out + [beat('Click the Object box.', 'row', opens='names'), beat(f'And choose {name}.', 'name', opens='')]
 
 
 NOW_YOU = beat('Now you.', 'rest', 'rest')
 
 
+def takes(act):
+    """Seconds a gesture lasts once the hand is there."""
+    return {'circle': CIRCLE, 'trace': TRACE}.get(act, PRESS)
+
+
 def lasts(item):
     """Seconds a beat is given where no voice says how long it takes."""
-    return .35 + WORD * len(re.findall(r'\w+', item['say'])) + (CIRCLE if item['act'] == 'circle' else 0.) * .3
+    return .35 + WORD * len(re.findall(r'\w+', item['say'])) + takes(item['act']) * .3
 
 
 def window(names, wanted, most=8):
@@ -92,3 +99,53 @@ def window(names, wanted, most=8):
     at = names.index(wanted) if wanted in names else 0
     first = max(0, min(at - most // 2, len(names) - most))
     return names[first:first + most]
+
+
+def rims(triangles, new, key):
+    """The lines a cut leaves on a part, where new surface meets old: lists of corners, the longest first.
+    new: which triangles the cut made; key: corner -> what tells it from others, as two may lie in one place."""
+    sides = {}
+    for triangle, made in zip(triangles, new):
+        for a, b in zip(triangle, (*triangle[1:], triangle[0])):
+            sides.setdefault(frozenset((key(a), key(b))), []).append((bool(made), a, b))
+    after = {}
+    for side, found in sides.items():
+        if len(side) == 2 and len({made for made, _, _ in found}) == 2:
+            a, b = found[0][1:]
+            after.setdefault(key(a), []).append(b)
+            after.setdefault(key(b), []).append(a)
+    out = []
+    while after:
+        at = next((k for k, v in after.items() if len(v) == 1), next(iter(after)))      # an open line from its end
+        line = []
+        while after.get(at):
+            corner = after[at].pop()
+            back = after[key(corner)]
+            start = next(c for c in back if key(c) == at)
+            back.remove(start)
+            line = line or [start]
+            line.append(corner)
+            if not after[at]:
+                del after[at]
+            at = key(corner)
+        if not after.get(at, True):
+            del after[at]
+        if line:
+            out.append(line)
+    return sorted(out, key=len, reverse=True)
+
+
+def way(points, t):
+    """The part of a line on the screen drawn by now, at an even pace that starts and ends gently."""
+    t = min(1., max(0., t))
+    left = (t * t * (3 - 2 * t)) * sum(math.dist(a, b) for a, b in zip(points, points[1:]))
+    out = [tuple(points[0])]
+    for a, b in zip(points, points[1:]):
+        long = math.dist(a, b)
+        if long >= left:
+            if long:
+                out.append((a[0] + (b[0] - a[0]) * left / long, a[1] + (b[1] - a[1]) * left / long))
+            break
+        out.append(tuple(b))
+        left -= long
+    return out
