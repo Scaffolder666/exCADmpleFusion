@@ -2832,3 +2832,20 @@ Feature IDs changed: F06 (the card of a cut and its check), F13 (the hand's word
 - **View.** A part that gets a modifier fills about a third of the picture.
 - All of it follows from the lesson's own data (`runtime/cutting.py`); no part, step or model is named in the code. The STEP generation prompt writes no modifier steps and is unchanged.
 Automated tests: `tests` 249 passed, 1 skipped; `puree_ui` 327 passed, 9 skipped; `test_csg_first` 12 passed; website tests passed. In a real Blender 5.3 window a scripted learner played the slot of the spider robot (normal and maximized layout; right, Union first, another part first), the hollow of its body, where one piece cuts twice, and a bracket with one join. Exported from the live page with the changed script put in its place: 14 of 14 clips arrive, those of the first Boolean and Array among them. The scripted learner sets modifier values directly; opening Blender's lists by hand, and the sound, were not tried by a person.
+
+## Change report: The teacher's hand moves and speaks as a person does (2026-12-31)
+
+Request (user): the teacher should work the software as a real person would, and its gestures should say the same as its words and the text on the screen. Shown to the user on films, first for a Boolean, then for the other kinds of step; approved to go live.
+
+Feature IDs changed: F13 (the hand and what it shows), F15 (the spoken line of each action while it is shown). Version 1.42.0. No new controls, no AI, no cost while playing.
+
+- An action is shown as short sentences, each with one gesture (`runtime/performing.py`): a circle means "this", a pause and a click "press here", a line along an edge "this gets cut", a pull "this way". Then "Now you." and the hand steps aside. It comes back after a pause to help, as before.
+- The hand has one place on the screen. It moves in slightly bent ways, faster over long distances, and waits a moment before it clicks.
+- This covers modes, tools, selecting, menus, drawn shapes, outlines, moving, turning, sizing, Extrude, Bevel, the small panel at the bottom left, Boolean and Array, copying, joining and Convert. Menus are drawn, not opened. A menu, place or setting that is not known, or is out of view, is explained as a whole, as before.
+- What is spoken of is seen: the numbers of an outline, the coloured ring or arrow of a tool the learner does not hold yet. The teacher's shape follows the hand, and changes only with the click that changes it.
+- No silence before a gesture and no circling after the last action of a step.
+- A wrong choice is answered at once, also in the middle of a sentence.
+- The small panel is no longer under the learner's card.
+- Only drawing and playback changed: nothing in the learner's scene, selection, mode, tool or Undo is touched. The STEP generation prompt writes none of these sentences and is unchanged.
+
+Automated tests: `tests` 264 passed, 1 skipped; `puree_ui` 327 passed, 9 skipped. In a real Blender 5.3 window a scripted learner played about fifteen parts of the spider robot's lesson and the start of a bracket. Not done: the whole lesson of 373 steps in one go, a Mac, a trial by a person. Still explained as a whole: edges for which the view must be turned first, and some parts sized or moved with the keyboard.
