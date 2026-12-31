@@ -2863,3 +2863,21 @@ Feature IDs changed: F13 (what the hand draws), F15 (two spoken lines: "This box
 - Drawn only; nothing in the learner's scene is touched. The STEP generation prompt writes none of these sentences and is unchanged.
 
 Automated tests: `tests` 269 passed, 1 skipped; `puree_ui` 327 passed, 9 skipped. In a real Blender 5.3 window a scripted learner played several parts of the spider robot's lesson and the start of a bracket. Not done: the whole lesson in one go, a Mac, a trial by a person.
+
+## Change report: Usability round (2026-12-31)
+
+Request (user): test the usability widely and improve it. Kept local until the user approved going live.
+
+Feature IDs changed: F13 (known actions, the scroll gesture, copies, wrong part before a copy), F14 (where the picture goes), F15 (titles and short tool names). Version 1.44.0. No new controls.
+
+- A copy is made in place (Shift+D, right-click) and then pulled by the coloured arrows, one after the other. No coordinates are typed. Copies along a part's own axes are still typed.
+- Another part clicked before a copy is told at once. If the right part is hidden, the learner is sent to its name in the list at the top right.
+- An action the learner has done several times is only pointed at, not explained again.
+- When a list has to be scrolled, a moving arrow shows which way.
+- After a jump to a step the work is in the picture. The shift that keeps it clear of the panel no longer uses Blender's picture from before the move.
+- In a lesson of parts the view goes to a hidden edge or face by itself. Lessons of one part still teach turning the view.
+- Titles say the task, without angles or keys. The panel says "Fill" and "Outside" where Blender's long names pushed out the part's name. The small panel has Blender's own title.
+- A finished chapter's spoken line says the chapter's name once.
+- Playback still changes nothing in the learner's scene, selection, mode, tool or Undo. The STEP generation prompt is unchanged.
+
+Automated tests: `tests` 279 passed, 1 skipped; `puree_ui` 327 passed, 9 skipped. In a real Blender 5.3 window a scripted learner played the spider robot's 373 steps in sections, while the code was still being changed, and two brackets of 20 steps from start to end. It also chose a wrong part, operation and mode, and pulled ten percent too far. Not done: all sections again with the final code, the whole robot in one go, a Mac, a trial by a person. Spin still needs typed numbers.
