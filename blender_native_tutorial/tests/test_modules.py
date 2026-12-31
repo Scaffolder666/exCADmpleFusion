@@ -1,0 +1,57 @@
+"""The template: which steps belong together, in which order, and that none is without words."""
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+for p in (ROOT / 'tools' / 'f3d_replay', ROOT / 'src'):
+    sys.path.insert(0, str(p))
+import modules  # noqa: E402
+import recording_to_lesson as rtl  # noqa: E402
+
+
+def st(id, ob, op, rec, **args):
+    return {'id': id, 'object': ob, 'part': {'p1': 'Case lower', 'p2': 'Case upper', 'p3': 'Case pin'}[ob], 'operator': op, 'rec': rec, 'args': args, 'title': op}
+
+
+def boolean(ob, rec):
+    return [st(ob + 'a', ob, 'object.modifier_add', rec, type='BOOLEAN', name='pin', settings={}),
+            st(ob + 's', ob, 'object.modifier_set', rec, name='pin', settings={'object': {'part': 'p3'}})]
+
+
+STEPS = [st('1', 'p1', 'object.primitive_add', 0), *boolean('p1', 5)[:1], st('2', 'p2', 'object.primitive_add', 1), *boolean('p2', 6)[:1],
+         st('3', 'p3', 'object.primitive_add', 2), *boolean('p1', 5)[1:], *boolean('p2', 6)[1:]]
+GROUP = [{'title': 'Case', 'why': '', 'parts': ['Case lower', 'Case upper', 'Case pin']}]
+
+
+def lesson(outline=None):
+    return rtl.author_lesson({'steps': STEPS, 'title': 'x', 'modular': True, 'groups': GROUP, 'decisions': []}, {'assemblies': GROUP, **(outline or {})})
+
+
+def test_a_cut_stands_together_right_after_what_cuts():
+    out = lesson()
+    assert [s['id'] for s in out['steps']] == ['1', '2', '3', 'p1a', 'p1s', 'p2a', 'p2s']
+    assert [(m['kind'], m['title'], len(m['step_ids'])) for m in out['modules']] == [
+        ('make', 'Make the lower', 1), ('make', 'Make the upper', 1), ('make', 'Make the pin', 1), ('cut', 'Cut the pin', 4)]
+    assert out['modules'][3]['needs'] == ['m1', 'm2', 'm3']
+    assert [s['title'] for s in out['decisions'][0]['sections']] == [m['title'] for m in out['modules']]
+
+
+def test_every_step_has_a_sentence():
+    assert all(s.get('do') for s in lesson()['steps'])
+
+
+def test_the_author_cuts_and_names_them():
+    out = lesson({'modules': [{'first': '0', 'title': 'Both halves', 'why': 'They hold it.'}, {'first': '2', 'title': 'The hole'}]})
+    assert [(m['title'], m['why'], len(m['step_ids'])) for m in out['modules']] == [('Both halves', 'They hold it.', 2), ('The hole', '', 5)]
+
+
+def test_the_player_shows_a_row_for_each_module():
+    from native_tutorial.tutorial.runtime import outline
+    out = lesson()
+    rows = outline.build(out, [{'title': 'Case', 'start': 0, 'end': 6, 'sections': []}], lambda i: i, 7)['chapters'][0]['sections'][0]['parts']
+    assert [r['name'] for r in rows] == ['Make the lower', 'Make the upper', 'Make the pin', 'Cut the pin']
+
+
+def test_a_step_that_was_made_on_the_part_is_not_a_circle():
+    steps = [st('1', 'p1', 'object.primitive_add', 0), *boolean('p1', 5)[:1], st('3', 'p3', 'object.duplicate', 2, source='p1'), *boolean('p1', 5)[1:]]
+    assert len(rtl._topo(steps, rtl._before(steps), lambda i: i)) == 4

@@ -30,7 +30,8 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import place_parts      # noqa: E402  (Blender does not look beside the script)
+import modules          # noqa: E402  (Blender does not look beside the script)
+import place_parts      # noqa: E402
 
 FORMAT = "excadmple.native-ops.v1"
 RECORDING_TEXT = "excample_recording.json"
@@ -773,7 +774,28 @@ def _before(steps):
             before[i].append(index[st["on"]])
         if st.get("off") in index:
             before[index[st["off"]]].append(i)
+    adding = {}
+    for i, st in enumerate(steps):      # a modifier is added when what it works with is there: its two steps stay together
+        key = (st.get("object"), (st.get("args") or {}).get("name"))
+        if st["operator"] == "object.modifier_add":
+            adding[key] = i
+        elif st["operator"] == "object.modifier_set" and key in adding:
+            j = adding.pop(key)
+            before[j] += [k for k in set(before[i]) if steps[k].get("object") != st["object"] and not _waits(before, k, j)]
     return before
+
+
+def _waits(before, i, j):
+    """does step i have to come after step j?"""
+    seen, look = set(), [i]
+    while look:
+        k = look.pop()
+        if k == j:
+            return True
+        if k not in seen:
+            seen.add(k)
+            look += before[k]
+    return False
 
 
 def _topo(steps, before, key):
@@ -941,6 +963,14 @@ def assembly_order(steps, assemblies, order=None):
             rank[p], group[p] = len(rank), g
     last = len(assemblies) - 1
     before = _before(steps)
+    tools, names = {}, {st["object"]: st["part"] for st in steps}
+    for st in steps:                    # what cuts one part is made in the order it cuts
+        if st["operator"] == "object.modifier_set":
+            tools.setdefault(st["object"], []).extend(names[p] for p in _reads(st) if names.get(p) in rank)
+    for ob, cut in tools.items():
+        for g in {group[p] for p in cut}:
+            mine = [p for p in dict.fromkeys(cut) if group[p] == g]
+            rank.update(zip(mine, sorted(rank[p] for p in mine)))
     keys = [(rank.get(st["part"], len(rank)), i) for i, st in enumerate(steps)]
     soon = list(keys)
     for i, st in enumerate(steps):      # what a part is drawn on is made when that part's turn comes
@@ -956,9 +986,9 @@ def assembly_order(steps, assemblies, order=None):
     return out
 
 
-def assembly_chapters(steps, assemblies):
+def assembly_chapters(steps, assemblies, made_of=None):
     """One chapter per subassembly: its title, and one short spoken line (shown
-    as the card's caption, spoken = shown). Pops the "group_index" marks."""
+    as the card's caption, spoken = shown). Pops the "group_index" marks. made_of: the lesson's modules (modules.table)."""
     runs = []
     for st in steps:
         g = st.pop("group_index")
@@ -980,7 +1010,8 @@ def assembly_chapters(steps, assemblies):
                        "script": [{"step_id": sts[0]["id"], "phase": "TOOL", "target": "overview",
                                    "title": a["title"][:120], "caption": "", "speech": speech.strip()[:600],
                                    "confirm": False}]})
-        sections = chapter_sections(sts, a, assemblies)
+        mine = {st["id"] for st in sts}
+        sections = [{"title": m["title"], "step_ids": m["step_ids"]} for m in made_of if m["step_ids"][0] in mine] if made_of else chapter_sections(sts, a, assemblies)
         if sections:
             result[-1]["sections"] = sections
     for n, d in enumerate(result):      # a short recap as each chapter ends (user decision 2026-12-23, after NoteIt)
@@ -1069,10 +1100,14 @@ def author_lesson(lesson, outline=None, texts=None, draft=False, ways=None):
         lesson["decisions"] = [d for d in lesson.get("decisions") or [] if d["step_ids"]]
     if asm:
         lesson["steps"] = steps = order(lesson["steps"], asm["assemblies"])
-        lesson["decisions"] = assembly_chapters(steps, asm["assemblies"])
         lesson["assemblies"] = asm["assemblies"]
         if asm.get("model"):
             lesson["title"] = lesson.setdefault("project", {})["name"] = asm["model"]
+    if lesson.get("modular"):           # a STEP file: one table of modules, which the Studio and the player both show
+        modules.say_all(lesson["steps"], lesson.get("groups"))
+        lesson["modules"] = modules.table(lesson["steps"], lesson.get("groups"), (outline or {}).get("modules"))
+    if asm:
+        lesson["decisions"] = assembly_chapters(lesson["steps"], asm["assemblies"], lesson.get("modules"))
     if draft:
         lesson["placed"] = True
     elif asm:
@@ -1091,7 +1126,7 @@ def use_names(lesson):
         if old.lower() == new.lower() or any(new == st["part"] for st in lesson["steps"]):
             continue
         name = lambda text: new + text[len(old):] if text.startswith(old) else text
-        said = lambda text: text if old in new else text.replace(old, new)
+        said = lambda text: text if old in new else text.replace(old, new).replace(modules.short(old), modules.short(new))
         for st in lesson["steps"]:
             st.update({k: said(st[k]) for k in ("title", "do", "how", "why") if isinstance(st.get(k), str)})
             if st["part"] in g["parts"]:
@@ -1102,6 +1137,8 @@ def use_names(lesson):
             for held in (a, *(a.get("sections") or [])):
                 held["parts"] = [name(p) if p in g["parts"] else p for p in held["parts"]]
                 held["title"] = said(held["title"])
+        for m in lesson.get("modules") or []:
+            m["title"] = said(m["title"])
         for d in lesson["decisions"]:
             for sec in d.get("sections") or []:
                 sec["title"] = said(sec["title"])
@@ -1205,6 +1242,8 @@ def write(blend_out, expect_out, give=(), sections=None, by_place=()):
     if mm:
         lesson["source_scale"] = {"mm_per_unit": mm}
     if steps:
+        if data.get("order") == "as made":
+            lesson["modular"] = True
         if data.get("groups"):                  # a STEP file of several parts: a chapter for each
             lesson["groups"] = data["groups"]
             lesson["decisions"] = part_chapters(steps, data["groups"])

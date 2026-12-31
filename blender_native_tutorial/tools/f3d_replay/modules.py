@@ -1,0 +1,101 @@
+"""One table of modules for a lesson (user decision 2026-12-31): each module does one thing, and all it needs stands together.
+The program makes the table from this template; the AI only names the modules (/api/wording) and groups the parts into chapters
+(/api/assemble); the author may cut them differently in the Studio. The Studio's sections and the player's card both read it.
+  {"id", "kind", "title", "why", "parts": [object ids], "needs": [module ids], "step_ids"}"""
+import re
+
+# what a learner does in each kind of module, and its title until the AI or the author names it
+KINDS = {
+    "make": "Make the %s",
+    "round": "Round the %s",
+    "cut": "Cut the %s",
+    "repeat": "Repeat the %s",
+    "join": "Join the %s",
+    "copy": "Copy the %s",
+    "given": "%s, in place already",
+}
+BY_MODIFIER = {"BOOLEAN": "cut", "ARRAY": "repeat", "MIRROR": "repeat", "BEVEL": "round", "SUBSURF": "round", "WEIGHTED_NORMAL": "round"}
+BY_OPERATOR = {"mesh.bevel": "round", "object.join": "join", "object.apply_all": "join", "object.duplicate": "copy",
+               "object.duplicate_linked": "copy", "object.part_given": "given"}
+FOLLOWS = ("object.transform", "object.transform_apply", "mesh.normals_make_consistent")      # belongs to what was done just before
+SAY = {"BOOLEAN": "Add a Boolean to the %s. It cuts.", "ARRAY": "Add an Array to the %s. It makes copies in a row.", "MIRROR": "Add a Mirror to the %s."}
+
+
+def _kinds(steps):
+    """the kind of each step, and the part its module is about (what cuts, not what is cut)"""
+    types = {(st["object"], st["args"]["name"]): st["args"]["type"] for st in steps if st["operator"] == "object.modifier_add"}
+    tool = {(st["object"], st["args"]["name"]): v["part"] for st in steps if st["operator"] == "object.modifier_set"
+            for v in st["args"]["settings"].values() if isinstance(v, dict) and v.get("part")}
+    out = []
+    for st in steps:
+        op, a, ob = st["operator"], st.get("args") or {}, st.get("object")
+        kind, about = BY_OPERATOR.get(op, "make"), ob
+        if op.startswith("object.modifier"):
+            kind = BY_MODIFIER.get(types.get((ob, a.get("name"))), "make")
+            if kind == "cut":
+                about = tool.get((ob, a["name"]), ob)
+        elif op == "mesh.spin" and a.get("dupli"):
+            kind = "repeat"
+        elif kind == "copy":
+            about = a.get("source", ob)
+        elif op in FOLLOWS and out and out[-1][2] == ob:
+            kind, about = out[-1][:2]
+        out.append((kind, about, ob))
+    first = {}              # a copy of a copy is still the same part
+    for st in steps:
+        if BY_OPERATOR.get(st["operator"]) == "copy":
+            first[st["object"]] = first.get(st["args"].get("source"), st["args"].get("source"))
+    return [(k, first.get(about, about) if k == "copy" else about) for k, about, _ in out]
+
+
+def short(name, group=""):
+    """'Body chassis lower body' of the group 'Body chassis' -> 'lower body'"""
+    name = re.sub(r"\.\d{3}$", "", str(name))
+    rest = (name[len(group):].strip() if group and name.lower().startswith(group.lower()) else "") or name
+    return rest[:1].lower() + rest[1:] if rest[1:2].islower() else rest
+
+
+def table(steps, groups=(), cuts=None):
+    """The modules of the ordered steps. cuts: [{"first": a recorded action, "title", "why"}], where the author's sections begin."""
+    kinds, called = _kinds(steps), {st["object"]: st["part"] for st in steps}
+    group = {p: g["title"] for g in groups or () for p in g["parts"]}
+    begins = {}
+    for c in cuts or ():
+        i = next((i for i, st in enumerate(steps) if str(st.get("rec")) == str(c.get("first"))), None)
+        if i is not None:
+            begins.setdefault(i, c)
+    runs = []
+    for i, st in enumerate(steps):
+        new = i in begins if begins else kinds[i] != kinds[i - 1]
+        if not runs or new or st.get("group_index") != steps[i - 1].get("group_index"):      # never across two chapters
+            runs.append([])
+        runs[-1].append(i)
+    out, made = [], {}
+    for n, run in enumerate(runs):
+        kind, about = kinds[run[0]]
+        mine = begins.get(run[0]) or {}
+        parts = list(dict.fromkeys([about, *(steps[i]["object"] for i in run)]))
+        name = short(called.get(about, about), group.get(called.get(about), ""))
+        out.append({"id": "m%d" % (n + 1), "kind": kind, "title": str(mine.get("title") or KINDS[kind] % name)[:80], "why": str(mine.get("why") or "")[:300],
+                    "parts": parts, "needs": sorted({made[p] for p in parts if p in made}, key=lambda m: int(m[1:])),
+                    "step_ids": [steps[i]["id"] for i in run]})
+        out[-1]["title"] = out[-1]["title"][:1].upper() + out[-1]["title"][1:]
+        for p in parts:
+            made[p] = out[-1]["id"]
+    return out
+
+
+def say_all(steps, groups=()):
+    """every step has a sentence: the one of the same action just before, or a plain one"""
+    group = {p: g["title"] for g in groups or () for p in g["parts"]}
+    before = None
+    for st in steps:
+        if not st.get("do"):
+            name = short(st["part"], group.get(st["part"], ""))
+            if before and before.get("title") == st.get("title") and before["object"] == st["object"]:
+                st["do"] = before["do"]
+            elif st["operator"] == "object.modifier_add":
+                st["do"] = SAY.get(st["args"]["type"], "Add this modifier to the %s.") % name
+            elif st["operator"] != "object.part_given":
+                st["do"] = re.sub(r"\s*\([^)]*\)", "", str(st.get("title") or "")).strip().rstrip(".") + "."
+        before = st if st.get("do") else before

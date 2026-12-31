@@ -52,13 +52,25 @@ def _parts(lesson,first,last):
     return rows
 
 
+def _modules(lesson,first,last,index):
+    """A lesson that comes with modules: one row for each, by its own name (user decision 2026-12-31)."""
+    rows=[]
+    for m in lesson['modules']:
+        a,b=index.get(m['step_ids'][0]),index.get(m['step_ids'][-1])
+        if a is None or b is None or a<first or b>last:continue
+        rows.append({'name':m['title'],'object':m['parts'][0],'first':a,'last':b,'tools':[t for p in _parts(lesson,a,b) for t in p['tools']]})
+    return rows
+
+
 def build(lesson,chapters,start,total):
     """The outline of a whole lesson. chapters: engine.design_decisions; start(i): when step i begins."""
     marked={**clips.by_step(lesson),**clips.callouts(lesson)};index={s.get('id'):i for i,s in enumerate(lesson['steps'])};out=[]
     for c in chapters:
         spans=[(str(x.get('title') or 'Section'),index[x['step_ids'][0]],index[x['step_ids'][-1]]) for x in c.get('sections') or ()
                if x.get('step_ids') and x['step_ids'][0] in index and x['step_ids'][-1] in index]
-        sections=[{'title':t,'first':a,'last':b,'parts':_parts(lesson,a,b)} for t,a,b in spans or [('',c['start'],c['end'])]]
+        rows=_modules(lesson,c['start'],c['end'],index) if lesson.get('modules') else []
+        if rows:sections=[{'title':'','first':c['start'],'last':c['end'],'parts':rows}]
+        else:sections=[{'title':t,'first':a,'last':b,'parts':_parts(lesson,a,b)} for t,a,b in spans or [('',c['start'],c['end'])]]
         out.append({'title':sentence(c.get('title') or 'Chapter'),'first':c['start'],'last':c['end'],'sections':sections,
                     'from':start(c['start'])/total,'to':(start(c['end']+1) if c['end']+1<len(lesson['steps']) else total)/total})
     return {'chapters':out,'marks':sorted(start(i)/total for i in marked)}

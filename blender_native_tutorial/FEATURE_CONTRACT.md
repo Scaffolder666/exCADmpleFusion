@@ -2766,3 +2766,21 @@ Feature IDs changed: F13 (colour of parts without steps). Version 1.37.0. One ne
 Automated tests: `tests` 215 passed (and 4 in `tests/test_csg_first.py`, which needs cadquery); `puree_ui` 326 passed, 9 skipped; website 21 test files passed.
 
 Known limitations: on the spider robot (28 bodies, 7 different) all seven are taught (27 of 27 usable bodies). Rounded edges and raised letters are left out.
+
+## Change report: Modules (2026-12-31)
+
+Request (user): every step belongs to a module, by one template, so that a tool is never added long before it is used, and so that it is clear what the program fills in and what the AI fills in.
+
+Feature IDs changed: F04 (order and sections of a lesson made from a STEP file), F06 (rows of the card). Version 1.39.0. No new controls.
+
+- The program cuts such a lesson into modules (`tools/f3d_replay/modules.py`): make, round, cut, repeat, join, copy. A module does one thing. What it needs comes before it, and its steps stay together: Add Modifier and choosing the cutting shape are no longer apart.
+- Every step has a sentence; a step the AI has no words for gets the template's.
+- The AI orders the parts and names the chapters as before. For a module it writes only its name and what it is for (`/api/wording`). A name that is too long, has a number or stands twice is dropped, and the template's stays. It does not change shapes, sizes or steps.
+- On the website the modules are the sections; the author renames, splits and joins them, and the export keeps that. In the player the card has a row for each module.
+- Only a chapter opens with the view of the whole model, not each module.
+- Recorded .blend files are not changed.
+- The STEP generation prompt is not used by this upload and is unchanged.
+
+Automated tests: `tests` 223 passed, 1 skipped; `tests/test_csg_first.py` 12 passed; `puree_ui` 327 passed, 9 skipped; website tests passed. The spider robot made in the new order is the same as the original (`check`).
+
+Known limitations: the desktop check of the new rows on the card is still to be done.
