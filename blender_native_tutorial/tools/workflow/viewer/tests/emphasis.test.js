@@ -87,3 +87,7 @@ test('a part that was there already is no tool to explain',()=>{
   assert.equal(E.tool(o).name,'Start shape');
   assert.equal(E.firstRound([o,rec('transform.translate','OBJECT')]).has(0),false);
 });
+test('a whole outline is one step, made with Extrude',()=>{
+  const o={args:{recorded:{op:'mesh.draw_outline',mode:'EDIT',props:{points:[[0,0,0],[1,0,0]],start:true,close:true},before:{all:true}}}},t=E.tool(o);
+  assert.equal(t.name,'Extrude');assert.equal(t.say,'Draw the outline from corner to corner.');
+  assert.equal(E.clipText('tool',o),'Extrude pulls a point out. It leaves a line behind.')});

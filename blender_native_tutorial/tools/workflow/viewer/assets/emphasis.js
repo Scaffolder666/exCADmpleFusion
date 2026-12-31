@@ -10,7 +10,7 @@
   const KINDS=['tool','mode','callout'];
   const opOf=o=>o?.args?.recorded?.op||'';
   const given=o=>opOf(o)==='start'||!o?.args?.modifier&&/history unavailable/.test(o?.operator||'');   // a shape that was there already: no tool made it
-  const drawsSide=o=>{const b=o?.args?.recorded?.before;return /^mesh\.extrude/.test(opOf(o))&&b?.verts===1&&!b.edges};   // one side of an outline
+  const drawsSide=o=>{const b=o?.args?.recorded?.before;return opOf(o)==='mesh.draw_outline'||/^mesh\.extrude/.test(opOf(o))&&b?.verts===1&&!b.edges};   // an outline, or one side of it
   // [operator, tool name, key, plain sentence when the lesson has none]
   const TOOLS=[
     [/^transform\.resize/,'Scale','S','Make it the right size.'],
@@ -19,11 +19,12 @@
     [/^transform\.shrink_fatten/,'Fatten','Alt S','Make it thicker or thinner.'],
     [/^object\.transform_apply/,'Apply','Ctrl A','Save this size, so later changes stay even.'],
     [/^mesh\.inset/,'Inset','I','Draw a smaller outline inside the face.'],
-    [/^mesh\.extrude/,'Extrude','E','Pull the face out.'],
+    [/^mesh\.(extrude|draw_outline)/,'Extrude','E','Pull the face out.'],
     [/^mesh\.bevel/,'Bevel','Ctrl B','Trim the sharp edges.'],
     [/^mesh\.loopcut/,'Loop Cut','Ctrl R','Add a line around the shape.'],
     [/^mesh\.(merge|remove_doubles)/,'Merge','M','Bring the chosen points together.'],
     [/^mesh\.edge_face_add/,'Fill','F','Fill the outline, so it becomes a face.'],
+    [/^mesh\.normals_make_consistent/,'Recalculate Outside','Shift N','Turn every face outward, so the shape is solid.'],
     [/^mesh\.delete/,'Delete','X','Remove what you do not need.'],
     [/^(mesh|object)\.duplicate/,'Duplicate','Shift D','Make a copy.'],
     [/^object\.join/,'Join','Ctrl J','Join the pieces into one.'],
@@ -62,7 +63,7 @@
     if(op==='object.primitive_draw')return {name:o.operator,key:'',say:{push:'Draw it on this face. You push it in next.',beside:'Draw it on the floor beside the model. You move it in next.'}[o.args.recorded.place]||'Draw it right where it goes.'};
     if(add)return {name:capital(add[1]),key:'Shift A',say:'Add a '+add[1]+' to start from.'};
     const t=TOOLS.find(([re])=>re.test(op));
-    if(t)return {name:t[1],key:t[2],say:drawsSide(o)?'Pull the point to the next corner.':t[3]};
+    if(t)return {name:t[1],key:t[2],say:op==='mesh.draw_outline'?'Draw the outline from corner to corner.':drawsSide(o)?'Pull the point to the next corner.':t[3]};
     return {name:capital((op.split('.')[1]||String(o?.operator||'Step')).replace(/_/g,' ')),key:'',say:''}}
   const mode=o=>!o?.args?.modifier&&o?.args?.recorded?.mode==='EDIT'?'Edit Mode':'Object Mode';
   const quiet=o=>/^object\.transform_apply/.test(opOf(o));   // housekeeping: no tile of its own
