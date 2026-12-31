@@ -956,6 +956,7 @@ def compile_lesson(spec_path,output_path):
     if isinstance(groups,list) and all(isinstance(g,dict) and isinstance(g.get('parts'),list) for g in groups):
         # A recorded model taught group by group (2026-12-19): the cards name each group's parts.
         result['assemblies']=[{'title':str(g.get('title',''))[:40],'parts':[str(p) for p in g['parts']]} for g in groups]
+    if isinstance(spec.get('modules'),list):result['modules']=[m for m in spec['modules'] if isinstance(m,dict) and m.get('step_ids') and m.get('parts')]      # the rows of the card
     if any(st.get('mode')=='OBJECT' for st in spec['steps']):
         result['project']={'objects':len(objects)}      # parts placed in one scene
     scale=spec.get('source_scale')

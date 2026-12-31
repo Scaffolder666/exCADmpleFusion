@@ -2783,4 +2783,4 @@ Feature IDs changed: F04 (order and sections of a lesson made from a STEP file),
 
 Automated tests: `tests` 224 passed, 1 skipped; `tests/test_csg_first.py` 12 passed; `puree_ui` 327 passed, 9 skipped; website tests passed. The spider robot made in the new order is the same as the original (`check`).
 
-Known limitations: the desktop check of the new rows on the card is still to be done.
+Desktop checks: the cuts of the chassis and the top plate played in Blender 5.3 on Linux with the scripted learner (steps 108 to 153 and 170 to 203); the card shows a row for each module. Not checked by a person.
