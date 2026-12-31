@@ -75,8 +75,12 @@
       for(const o of [...made,...rest]){
         const key=o.args?.recorded?.seq,i=key!=null?at.get(String(key)):mods.get(name+'|'+o.args?.modifier);
         last=Math.max(last,i??last);out.push({o,i:last,k:out.length})}}
-    for(const u of m.content.follow_units||[]){const left=u.step_ids.filter(id=>!gone.has(id));if(left.length)units.push({...u,step_ids:left})}
+    if(!lesson.modules)for(const u of m.content.follow_units||[]){const left=u.step_ids.filter(id=>!gone.has(id));if(left.length)units.push({...u,step_ids:left})}
     out.sort((a,b)=>a.i-b.i||a.k-b.k);
+    // a lesson that comes with modules (service, modules.py): these are its sections
+    if(lesson.modules){const id=new Map(lesson.steps.map((s,i)=>[s.id,i])),of=[];units.length=0;
+      lesson.modules.forEach((x,n)=>x.step_ids.forEach(s=>of[id.get(s)]=n));
+      for(const {o,i} of out){const n=of[Math.max(0,i)],x=lesson.modules[n];if(units.at(-1)?.module!==n)units.push({id:'mod-'+x.id,module:n,kind:x.kind,title:x.title,step_ids:[]});units.at(-1).step_ids.push(o.id)}}
     return {...m,id:m.id+'~placed',operations:out.map(x=>x.o),frames,content:{...m.content,steps:text,follow_units:units},blender_lesson:lesson,placed:true,_marked:false}}
 
   return {apply,shapes}

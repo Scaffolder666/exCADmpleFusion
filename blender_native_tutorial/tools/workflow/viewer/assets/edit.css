@@ -106,3 +106,4 @@
 @keyframes prep{to{transform:rotate(1turn)}}
 .prep #prep{display:flex}.prep #aiStatus,.prep #say,.prep #cue,.prep #modePill,.prep #secTitle,.prep #stage .bar{display:none!important}
 .prep #notes,.prep #line,.prep #outB{opacity:.35}
+.kids .goal{margin:2px 0 8px;font-size:13px;color:var(--muted,#6b7280)}

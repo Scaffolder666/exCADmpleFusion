@@ -579,8 +579,11 @@ let DATA,M,T=[],TOTAL=1,time=0,playing=false,cur=0,secSel=0,img=true,inter=true,
 /* ----- content = rule content + edits (same document format apply_edits.py reads) ----- */
 function base(m){const ids=m.operations.map(o=>o.id),c=m.content;
   return {chapters:c.chapters.map(ch=>({start:ids.indexOf(ch.step_ids[0]),title:ch.title,rid:ch.id})),
-          units:c.follow_units.map(u=>({start:ids.indexOf(u.step_ids[0]),title:u.title})),steps:{}}}
+          units:c.follow_units.map(u=>({start:ids.indexOf(u.step_ids[0]),title:u.title,...(u.kind?{kind:u.kind,rule:u.title}:{})})),steps:{}}}
 function st(){return edits[M.id]||(edits[M.id]=base(M))}
+// A module's name and what it is for: the author's, else the AI's (/api/wording), else the rule's.
+const moduleWords=(m,u)=>words[m.id+':module:'+stepKey(m.operations[u.start])];
+function named(m,u){const w=u.kind&&moduleWords(m,u);return w&&w.d===u.rule?{...u,title:u.title===u.rule?w.name:u.title,why:w.goal}:u}
 function ranges(list){const n=M.operations.length;return list.slice().sort((a,b)=>a.start-b.start).map((x,i,a)=>({...x,end:(a[i+1]?a[i+1].start:n)-1}))}
 function chapters(){return ranges(st().chapters)}
 // The parts of a STEP file are called what their chapter is called now, not "MG90 ldb v2" (same as recording_to_lesson.use_names).
@@ -590,8 +593,8 @@ function calledPart(n){if(!M?.groups)return n;const chs=chapters(),key=chs.map(c
     M._called={key,to};M._names=null}
   return M._called.to.get(n)||n}
 function sections(){   // the learner's follow units, cut at chapter boundaries, numbered k.j
-  const chs=chapters(),us=ranges(st().units),out=[];
-  chs.forEach((c,k)=>{let j=0;us.forEach(u=>{const a=Math.max(u.start,c.start),b=Math.min(u.end,c.end);if(a<=b){j++;out.push({ch:k,j,start:a,end:b,title:u.start===a?u.title:u.title+' (cont.)',ustart:u.start})}})});
+  const chs=chapters(),us=ranges(st().units).map(u=>named(M,u)),out=[];
+  chs.forEach((c,k)=>{let j=0;us.forEach(u=>{const a=Math.max(u.start,c.start),b=Math.min(u.end,c.end);if(a<=b){j++;out.push({ch:k,j,start:a,end:b,title:u.start===a?u.title:u.title+' (cont.)',ustart:u.start,kind:u.kind,why:u.why})}})});
   return out}
 function wordOf(o){const w=words[M.id+':'+stepKey(o)],r=M.content.steps[o.id]||{};return w&&w.d===(r.how||'')?w:null}   // only for the same draft
 function text(o){const r=M.content.steps[o.id]||{},w=wordOf(o)||{},e=st().steps[o.id]||{};return {...r,...w,...e,_e:e}}
@@ -618,11 +621,16 @@ async function wordNext(){if(wordOff){wordQueue=[]}
   if(!wordBusy&&!wordQueue.length){wordDone.splice(0).forEach(r=>r());return}
   while(wordBusy<WORD_AT_ONCE&&wordQueue.length&&!wordOff)wordOne(wordQueue.shift())}
 async function wordOne(q){wordBusy++;const m=q.m;
-  try{const body={model:m.title,chapter:q.chapter,
-      steps:q.ops.map(({o,sec})=>{const r=m.content.steps[o.id]||{};return {key:stepKey(o),section:sec,part:objName(o),mode:o.args?.recorded?.mode||'',title:r.title||'',how:r.how||'',...stepNews(m,o)}})};
+  // the same action again in a module (the next side of an outline) is worded once
+  const like=({o,g})=>g+'|'+objName(o)+'|'+(m.content.steps[o.id]?.title||o.id),lead=new Map();if(m.blender_lesson?.modules)q.ops.forEach(x=>{if(!lead.has(like(x)))lead.set(like(x),x)});
+  const ask=lead.size?[...lead.values()]:q.ops,us=lead.size?(edits[m.id]||base(m)).units.map(u=>({...u,at:q.ops.find(x=>x.o===m.operations[u.start])})).filter(u=>u.kind&&u.at):[];
+  try{const body={model:m.title,chapter:q.chapter,...(us.length?{modules:us.map(u=>({key:stepKey(m.operations[u.start]),kind:u.kind,name:u.rule,steps:ask.filter(x=>x.g===u.at.g).map(x=>stepKey(x.o))}))}:{}),
+      steps:ask.map(({o,sec})=>{const r=m.content.steps[o.id]||{};return {key:stepKey(o),section:sec,part:objName(o),mode:o.args?.recorded?.mode||'',title:r.title||'',how:r.how||'',...stepNews(m,o)}})};
     const r=await fetch('/api/wording',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     if(!r.ok){wordOff=true;aiStatus('AI wording is unavailable. Recorded instructions are kept. Reload to retry.');return}
     const out=await r.json(),draft=Object.fromEntries(body.steps.map(x=>[x.key,x.how]));for(const x of out.steps||[])words[m.id+':'+x.key]={...(x.kept?{kept:true}:{title:x.title,how:x.how,_ai:true}),...(x.why?{why:x.why}:{}),...(x.do?{do:x.do}:{}),...(x.emphasize?{emphasize:x.emphasize}:{}),...(x.say?{say:x.say}:{}),d:draft[x.key]};for(const [n,g] of Object.entries(out.parts||{}))words[m.id+':part:'+n]={goal:g};
+    if(lead.size)for(const x of q.ops){const w=words[m.id+':'+stepKey(lead.get(like(x)).o)];if(lead.get(like(x))!==x&&w)words[m.id+':'+stepKey(x.o)]={kept:true,...(w.do?{do:w.do}:{}),...(w.why?{why:w.why}:{}),d:m.content.steps[x.o.id]?.how||''}}
+    for(const u of us){const w=out.modules?.[stepKey(m.operations[u.start])];if(w)words[m.id+':module:'+stepKey(m.operations[u.start])]={...w,d:u.rule}}
     try{localStorage.setItem('cadpipe-words-v3',JSON.stringify(words))}catch(e){}
     if(M===m&&!editing){if(recorded())retimeAll();if(recorded()||q.ops.some(x=>x.g===secSel))renderNotes()}}
   catch(e){wordOff=true;aiStatus('AI wording is unavailable. Recorded instructions are kept. Reload to retry.')}
@@ -661,7 +669,7 @@ function applyAssemblies(m,asm){const runs=[];
     chapters.at(-1).step_ids.push(...r.ops.map(o=>o.id))});
   // sections: the AI's (one visible result each, named like video chapters: user decision 2026-12-23),
   // else the rule units; a section never crosses a chapter
-  const secOf={};asm.assemblies.forEach(a=>(a.sections||[]).forEach(sc=>sc.parts.forEach(p=>secOf[p]=sc)));
+  const secOf={};if(!m.blender_lesson?.modules)asm.assemblies.forEach(a=>(a.sections||[]).forEach(sc=>sc.parts.forEach(p=>secOf[p]=sc)));
   const chOf={};chapters.forEach(c=>c.step_ids.forEach(id=>chOf[id]=c));
   const called=t=>{(m.groups||[]).forEach(g=>{const a=asm.assemblies.find(a=>a.parts.includes(g.parts[0]));if(a&&!a.title.includes(g.title))t=t.split(g.title).join(a.title)});return t};   // a STEP file's own names
   const unitOf={};m.content.follow_units.forEach(u=>u.step_ids.forEach(id=>unitOf[id]=u));
@@ -672,7 +680,7 @@ function applyAssemblies(m,asm){const runs=[];
     if(sc&&last?.sc&&last.sc!==sc&&closedSec.has(sc)&&last.ch===u.ch){sc=last.sc;u=last}
     if(last?.sc&&last.sc!==sc)closedSec.add(last.sc);
     const same=u&&last&&(sc?last.sc===sc&&last.ch===u.ch:u===last);
-    if(same)units.at(-1).step_ids.push(o.id);else units.push({id:(sc?'sec':(u?.id||o.id))+'~'+units.length,title:m.frames?.[o.id]?.shown?'In place already':called(sc?.title||u?.title||m.content.steps?.[o.id]?.title||o.operator),step_ids:[o.id]});last=u});
+    if(same)units.at(-1).step_ids.push(o.id);else units.push({id:(sc?'sec':(u?.id||o.id))+'~'+units.length,kind:u?.kind,title:m.frames?.[o.id]?.shown?'In place already':called(sc?.title||u?.title||m.content.steps?.[o.id]?.title||o.operator),step_ids:[o.id]});last=u});
   return {...m,id:m.id+'~asm',title:asm.model||m.title,operations:ops,content:{...m.content,chapters,follow_units:units,assemblies:asm.assemblies,dependencySuggestions:asm.dependencies||[]}}}
 
 /* ----- persistence ----- */
@@ -697,7 +705,7 @@ function group(mesh,isGhost,base){const g=geo(mesh,base),grp=new THREE.Group();
   if(!isGhost&&(mesh.e?.length||!mesh.t.length))grp.add(edgeTubes(mesh));return grp}
 // Selected edges (a recorded Loop Cut's new loops) as thin orange tubes: flat loops are not drawn as outline edges.
 function edgeTubes(mesh){const v=mesh.v,e=mesh.e,out=new THREE.Group(),P=i=>new THREE.Vector3(v[3*i],v[3*i+1],v[3*i+2]);
-  const box=new THREE.Box3();for(let i=0;i<v.length/3;i++)box.expandByPoint(P(i));const drawn=!mesh.t.length,r=drawn&&M?bounds(M).r*.008:box.getSize(new THREE.Vector3()).length()*.006||.01;
+  const box=new THREE.Box3();for(let i=0;i<v.length/3;i++)box.expandByPoint(P(i));const drawn=!mesh.t.length,r=drawn&&M?Math.min(bounds(M).r*.004,Math.max(box.getSize(new THREE.Vector3()).length()*.008,bounds(M).r*.001)):box.getSize(new THREE.Vector3()).length()*.006||.01;
   const mat=new THREE.MeshBasicMaterial({color:drawn?0x9e75ed:0xe8501e}),up=new THREE.Vector3(0,1,0);
   for(let k=0;k<Math.min(e?.length||0,4000);k+=2){const a=P(e[k]),b=P(e[k+1]),d=b.clone().sub(a),len=d.length();if(!len)continue;
     const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,6,1,true),mat);m.position.copy(a).add(b).multiplyScalar(.5);m.quaternion.setFromUnitVectors(up,d.normalize());out.add(m)}
@@ -745,7 +753,7 @@ function ctxMesh(i,mesh){if(M.provenance?.history_limit)return blendBuilt(i);con
     p.children.forEach((ch,n)=>{ch.material=ch.material.clone();ch.material.opacity=n?(near?.7:.22):(near?.14:.05)});out.add(p)}
   return out}
 function lights(sc){sc.add(new THREE.HemisphereLight(0xffffff,0x555a66,.8));const d=new THREE.DirectionalLight(0xffffff,.6);d.position.set(3,-4,6);sc.add(d)}
-function bounds(m){return boundsOf(m.reference)}
+const boxes=new WeakMap();function bounds(m){let b=boxes.get(m.reference);if(!b)boxes.set(m.reference,b=boundsOf(m.reference));return b}
 function boundsOf(mesh){const v=mesh.v,b=new THREE.Box3();for(let i=0;i<v.length;i+=3)b.expandByPoint(new THREE.Vector3(v[i],v[i+1],v[i+2]));return {c:b.getCenter(new THREE.Vector3()),r:b.getSize(new THREE.Vector3()).length()*.5||1}}
 function init3d(){if(!window.THREE)return;const el=$('stage');
   R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.setClearColor(0x3f3f3f);el.prepend(R.domElement);
@@ -879,7 +887,7 @@ const BEHIND=new THREE.MeshBasicMaterial({color:0x9f76ed,transparent:true,opacit
 function showBehind(g){const m=g.children[0],see=new THREE.Mesh(m.geometry,BEHIND);see.renderOrder=5;
   Object.assign(m.material,{stencilWrite:true,stencilRef:1,stencilZPass:THREE.ReplaceStencilOp});m.renderOrder=4;g.add(see)}
 function showFrame(i,p){if(!S||M.native&&!M.provenance.geometry_available)return;setAid(i);const f=M.native&&!(M.replay&&partSel<0)?{mesh:M.reference,key:'final'}:frameAt(i,p),key=M.id+f.key+(!M.native&&$('ghost').checked?'g':'');if(shown===key)return;shown=key;
-  if(obj)S.remove(obj);obj=group(f.mesh,false,M.ctx&&!M.native?NOW:null);if(recorded())showBehind(obj);S.add(obj);
+  if(obj){S.remove(obj);obj.traverse(o=>o.geometry?.dispose())}obj=group(f.mesh,false,M.ctx&&!M.native?NOW:null);if(recorded())showBehind(obj);S.add(obj);
   // A selected group of identical parts: the rest turns see-through so parts
   // inside a casing stay visible, and the selection is drawn solid on top.
   if(M.native&&f.mesh.s?.length){obj.children.forEach(c=>{c.material.transparent=true;c.material.opacity=.12;c.material.depthWrite=false});
@@ -1106,7 +1114,7 @@ function syncStep(fromUser=false){
     if(fromUser)renderHier();
     if(!editing||fromUser)revealNoteStep(cur,false)
   }}
-let last=0;function loop(now){requestAnimationFrame(loop);const dt=Math.min(.1,(now-last)/1000);last=now;
+let last=0;function loop(now){requestAnimationFrame(loop);const dt=Math.min(1,(now-last)/1000);last=now;
   if(intro)stepIntro(dt);
   else if(playing&&(!recorded()||narrate(dt))){if(stopAt!==null&&time+dt>=stopAt){playing=false;seek(stopAt);stopAt=null;setPlay()}else if(time>=TOTAL){playing=false;setPlay()}else seek(time+dt)}else if(!playing&&recorded())Voice.stop();if(CT){if(!intro)followPart();glide(dt);if(recorded())moveCue();CT.update();R.render(S,C)}}
 function setPlay(){$('play').innerHTML=playing?'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>':'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg>';$('play').setAttribute('aria-label',playing?'Pause':'Play')}
@@ -1708,7 +1716,7 @@ async function exportBlenderLesson(){if(!M.blender_lesson&&recorded()){$('save')
   if(!M.blender_lesson)return exportOutline();
   const b=$('outB'),was=b.textContent;b.disabled=true;b.textContent='Exporting…';
   try{if(M.content.assemblies){wordSections(secSel,true);b.textContent='Writing steps…';await wordingDone();b.textContent='Exporting…'}const r=await fetch(REPLAY_URL.replace(/\/$/,'')+'/lesson',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({lesson:M.blender_lesson,outline:M.content.assemblies?outlineAssemblies():null,texts:authorTexts()})});
+      body:JSON.stringify({lesson:M.blender_lesson,outline:M.content.assemblies?{...outlineAssemblies(),...(M.blender_lesson.modules?{modules:sections().map(s=>({first:stepKey(M.operations[s.start]),title:s.title,why:s.why||''}))}:{})}:null,texts:authorTexts()})});
     const L=await r.json().catch(()=>null);if(!r.ok||!L?.steps)throw new Error(L?.error||'The Blender service could not export this lesson ('+r.status+').');
     // Keep structured authoring metadata alongside the player-compatible text.
     TeachingSuggestions.syncModules(authorSide());
@@ -1735,7 +1743,7 @@ async function groupParts(k){const m=DATA.models[k];if(!m.provenance?.history_li
   const p=await placeParts(m,null);if(p!==m)showGrouped(k,m,p)}
 // Once the parts are grouped, the service turns the recording into the steps a learner gets (Placed), so what the
 // author edits here is what Blender shows (user decision 2026-12-26). The recording stays if it fails.
-async function placeParts(m,a){if(!m.blender_lesson?.places||!REPLAY_URL)return m;
+async function placeParts(m,a){if(!(m.blender_lesson?.places||m.blender_lesson?.modular)||!REPLAY_URL)return m;
   aiStatus('Putting every part near its place…');
   try{const r=await fetch(REPLAY_URL.replace(/\/$/,'')+'/lesson',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({lesson:m.blender_lesson,outline:a&&{model:a.model,assemblies:a.assemblies},ways:a?.ways,draft:true})}),L=r.ok?await r.json():null,p=L?.placed?Placed.apply(m,L):null;

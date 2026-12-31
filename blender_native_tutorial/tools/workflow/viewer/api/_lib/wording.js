@@ -45,4 +45,12 @@ function checkGoals(reply,steps){
   }
   return out;
 }
-module.exports={checkWording,checkGoals,keepsFacts,commandTokens};
+// The AI only names a module. A name that is too long, has a number or stands twice is not used: the rule's stays.
+function checkModules(reply,modules){
+  const got=new Map((Array.isArray(reply?.modules)?reply.modules:[]).map(x=>[String(x?.key),x])),taken=new Set(),out={};
+  for(const m of modules){const x=got.get(m.key),name=flat(x?.name),goal=flat(x?.goal);
+    if(!name||name.split(' ').length>7||/\d/.test(name)||taken.has(name.toLowerCase()))continue;
+    taken.add(name.toLowerCase());out[m.key]={name,goal:goal.split(' ').length<=14&&!/\d/.test(goal)?goal:''}}
+  return out;
+}
+module.exports={checkModules,checkWording,checkGoals,keepsFacts,commandTokens};

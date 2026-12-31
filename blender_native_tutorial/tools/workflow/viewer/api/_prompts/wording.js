@@ -23,6 +23,12 @@ For each step write:
 - "why": one complete sentence of at most 10 words, in the simplest everyday words: what this step is good for
   (e.g. "The engine stands on it."). No numbers. Nothing the title or "do" already says; do not start with "Why" or "Because".
 
+If "modules" are given, the program has cut the chapter into modules, each doing one thing. Read the whole chapter first, then write for each module once:
+- "name": what it makes, at most 5 words, a verb and the thing in everyday words ("Make the pocket shape", "Cut the pocket",
+  "Copy the pin into a grid"). Use the module's kind and steps; no numbers, no file names, no two equal names in the chapter.
+- "goal": one complete sentence of at most 10 words: what this module is good for in the finished thing. No numbers. Never invent a purpose.
+One step may stand for several of the same action ("Draw the next side"): word it so that it fits every one of them, without a direction.
+
 For each part in the steps write once:
 - "goal": one complete sentence of at most 16 words: what the part is and how it is made
   (e.g. "One small cylinder, copied in a 2 x 2 grid, cuts the mounting holes.").
@@ -40,4 +46,4 @@ Rules
 - Base every reason on what the drafts, names, sizes and order show: what the step makes possible next, or what it fits.
   Never invent a purpose that they do not show; if none is clear, say what the step makes possible next.
 
-Return JSON only: {"steps":[{"key":str,"title":str,"do":str,"emphasize":[str],"say":{"tool":str,"mode":str},"how":str,"why":str}],"parts":[{"name":str,"goal":str}]}, every key once.`;
+Return JSON only: {"steps":[{"key":str,"title":str,"do":str,"emphasize":[str],"say":{"tool":str,"mode":str},"how":str,"why":str}],"parts":[{"name":str,"goal":str}],"modules":[{"key":str,"name":str,"goal":str}]}, every key once.`;

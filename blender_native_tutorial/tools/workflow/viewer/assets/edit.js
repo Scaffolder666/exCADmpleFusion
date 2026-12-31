@@ -85,7 +85,7 @@ function renderEdit(){const box=$('notes'),scroll=box.scrollTop,secs=sections(),
   const open=secs[secSel];
   const row=(cls,on,num,title,seek,kind,start)=>`<div class="r ${cls}${on?' on':''}"><button type="button" class="go" data-open="${seek}" aria-expanded="${on}"><span>${on?'▾':'▸'}</span><b>${num}</b><span class="name" data-name="${kind}:${start}">${esc(title)}</span></button>${moreButton(kind,start,title)}</div>`;
   box.innerHTML='<div class="ol">'+chs.map((c,k)=>row('c',k===open.ch,k+1,c.title,secs.findIndex(s=>s.ch===k),'chapter',c.start)+(k!==open.ch?'':secs.map((s,g)=>s.ch!==k?'':
-    row('s',g===secSel,secLabel(s).replace('Section ',''),s.title,g,'section',s.start)+(g!==secSel?'':`<div class="kids">${runsIn(s).map(r=>r.steps.includes(cur)?cardHtml(r):partRow(r)).join('')}</div>`)).join(''))).join('')+'</div>';
+    row('s',g===secSel,secLabel(s).replace('Section ',''),s.title,g,'section',s.start)+(g!==secSel?'':`<div class="kids">${s.why?`<p class="goal">${esc(s.why)}</p>`:''}${runsIn(s).map(r=>r.steps.includes(cur)?cardHtml(r):partRow(r)).join('')}</div>`)).join(''))).join('')+'</div>';
   box.scrollTop=scroll;wireEdit(box);
   renderLine();cueShown='';showCue(stepPhase(cur))}   // new words and marks show everywhere at once
 function wireEdit(box){loadNoteThumbs(box);
@@ -107,7 +107,7 @@ function syncEdit(fromUser){const g=secOf(cur),moved=g!==secSel;secSel=g;
   if(moved)renderHier();
   // typing in the card is never thrown away by playback; typing pauses it
   renderNotes();revealCard();
-  if(moved&&playing&&!fromUser)startIntro(g)}
+  if(moved&&playing&&!fromUser&&(!M.blender_lesson?.modules||sections()[g].start===chapters()[sections()[g].ch].start))startIntro(g)}      // with modules, only a chapter opens like this
 function revealCard(){const box=$('notes'),card=box.querySelector('.card');if(!card)return;const a=card.getBoundingClientRect(),b=box.getBoundingClientRect();
   if(a.top<b.top||a.bottom>b.bottom)box.scrollTop+=a.top-b.top-Math.max(8,Math.min(96,b.height-a.height-8))}
 
