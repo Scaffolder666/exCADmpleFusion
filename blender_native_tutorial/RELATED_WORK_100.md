@@ -126,6 +126,7 @@
 105. [TraceNote: Instructor Cursor Dynamics as Spatiotemporal Signals for Importance-Aware Lecture Note Generation](https://doi.org/10.1145/3776574.3831188). Tong & Wang, ICMI, 2026.<br>从光标怎么动、停在哪，能推测老师在强调什么。
 106. [What is my teacher talking about? Effects of displaying the teacher’s gaze and mouse cursor cues in video lectures on students’ learning](https://doi.org/10.1080/20445911.2022.2080831). Emhardt et al., Journal of Cognitive Psychology, 2022.<br>反面的结果：有没有鼠标光标，学习效果没有明显差别。
 107. [Exploring Gesture and Gaze Proxies to Communicate Instructor’s Nonverbal Cues in Lecture Videos](https://doi.org/10.1145/3544549.3585842). Wagner et al., CHI Extended Abstracts, 2023.<br>反面的结果：用替代物显示老师的手势和视线，没有让人学得更好。
+108. [A Study of Digital Ink in Lecture Presentation](https://doi.org/10.1145/985692.985764). Anderson et al., CHI, 2004.<br>老师在幻灯片上动笔，大约四分之三是提醒“看这里”：圈、箭头、下划线、连线。这是我们让手画圈、连线、画下划线的来源。
 
 ## 要诚实写的三点
 1. **我们主要教步骤，概念只教了一点**（每步一句原因、工具解释）。不要说我们证明了概念学习。

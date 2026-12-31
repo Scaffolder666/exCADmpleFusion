@@ -110,3 +110,40 @@ def test_the_reason_is_not_what_the_hand_says_itself():
 def test_several_parts_end_with_the_one_that_stays():
     assert performing.gather(4)[-1] == performing.beat('Shift-click this part last.', ('piece', 4))
     assert [a['say'] for a in performing.gather(0)] == ['Click this part.']
+
+
+def test_numbers_to_type_are_underlined_and_a_tick_is_clicked():
+    acts = performing.fields([('Center X', '17 mm'), ('Y', '0'), ('Z', '2'), ('Angle', '360'), ('Use Duplicates', 'on')])
+    assert [(a['act'], a['at'][2]) for a in acts] == [('underline', 3), ('underline', 1), ('click', 1)]
+
+
+def test_what_cuts_is_joined_to_what_is_cut_by_a_line():
+    acts = performing.add('', 'box', 'Generate', 'Boolean', True, False)
+    assert (acts[0]['say'], acts[0]['act']) == ('This box cuts this part.', 'link')
+    assert performing.join(2)['act'] == 'link'
+
+
+def test_lines_are_drawn_one_after_the_other_and_not_joined():
+    lines = [[(0, 0), (10, 0)], [(0, -20), (10, -20)]]
+    assert performing.strokes(lines, 0.)[1] == (0, 0)
+    drawn, hand = performing.strokes(lines, .5)         # on the way from the first to the second
+    assert len(drawn) == 1 and drawn[0][-1] == (10, 0) and -20 < hand[1] < 0
+    drawn, hand = performing.strokes(lines, 1.)
+    assert [d[-1] for d in drawn] == [(10, 0), (10, -20)] and hand == (10, -20)
+
+
+def test_a_mark_stays_and_then_fades():
+    assert performing.left(0) == performing.left(performing.STAYS) == 1
+    assert 0 < performing.left(performing.STAYS + performing.FADES / 2) < 1
+    assert performing.left(9) == 0
+
+
+def test_a_line_to_a_part_ends_where_the_piece_does_not_cover_it():
+    part = [(0, 0), (100, 0), (100, 40), (0, 40)]
+    assert performing.beside([(200, 0), (220, 0), (220, 40), (200, 40)], part) == (50, 20)
+    x, y = performing.beside([(20, -10), (70, -10), (70, 50), (20, 50)], part)        # over the middle
+    assert 0 < x < 20 or 70 < x < 100
+    assert performing.beside([(-10, -10), (110, -10), (110, 50), (-10, 50)], part) is None
+    slanted = [(0, 0), (90, 80), (100, 80), (10, 0)]              # its box covers everything, it does not
+    x, y = performing.beside(slanted, [(0, 0), (100, 0), (100, 80), (0, 80)])
+    assert (x < 20 and y > 60) or (x > 80 and y < 20)

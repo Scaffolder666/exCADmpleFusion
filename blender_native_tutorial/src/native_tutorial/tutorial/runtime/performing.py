@@ -11,6 +11,9 @@ TRACE = 1.6           # once along an edge
 CALL = 4.             # seconds the learner is left alone before the hand comes to help
 WORD = .30            # seconds to read a word where there is no voice
 DRAG = 1.5            # one pull
+LINK = .9             # a line from one thing to another
+UNDERLINE = .6        # a line under one number
+STAYS, FADES = .9, .7 # seconds a drawn mark is kept once it is done, and seconds until it is gone
 OPERATIONS = ('INTERSECT', 'UNION', 'DIFFERENCE')       # Blender's three buttons, left to right: middle, half width
 OPERATION_AT = {name: (.29 + .26 * i, .13) for i, name in enumerate(OPERATIONS)}
 GROUPS = ('Edit', 'Generate', 'Deform', 'Normals', 'Physics')
@@ -84,7 +87,8 @@ PULLS = {'mesh.extrude_region_move': 'Drag the yellow plus.', 'mesh.bevel': 'Dra
 
 
 def beat(say, at, act='click', opens=None, sweep=None, seconds=None):
-    """say: the sentence; at: what the hand goes to; act: 'click', 'circle', 'trace', 'drag' or 'rest'; opens: what the click opens;
+    """say: the sentence; at: what the hand goes to; act: 'click' (press here), 'circle' (this one), 'trace' (along here),
+    'link' (these belong together), 'underline' (this number), 'drag' (this way) or 'rest'; opens: what the click opens;
     sweep: which part of the action (0 to 1) this pull shows; seconds: how long the gesture takes, if not as usual."""
     return {'say': say, 'at': at, 'act': act, 'opens': opens, 'sweep': sweep, 'seconds': seconds}
 
@@ -93,7 +97,7 @@ def add(why, piece, group, name, tab_open, first):
     """Adding a modifier. why: what it is for, said the first time; piece: 'box' or 'piece' it will use, or None."""
     out = [beat(why, 'part', 'circle')] if why and first else []
     if piece:
-        out.append(beat(f'We cut with this {piece}.', 'piece', 'circle'))
+        out.append(beat(f'This {piece} cuts this part.', 'piece', 'link', seconds=LINK))
     if not tab_open:
         out.append(beat('Open the wrench.', 'tab', opens='tab'))
     return out + [beat('Click Add Modifier.', 'add', opens='groups'), beat(f'{group}.', 'group', opens='items'), beat(f'Then {name}.', 'item', opens='')]
@@ -165,10 +169,11 @@ def fields(pairs):
     while i < len(pairs):
         name, value = pairs[i]
         if name.endswith(' X') and [n for n, _ in pairs[i + 1:i + 3]] == ['Y', 'Z']:
-            out.append(beat(f"{'Then' if out else 'Type'} the three {name[:-2]} numbers.", ('field', i), 'circle'))
+            out.append(beat(f"{'Then' if out else 'Type'} the three {name[:-2]} numbers.", ('field', i, 3), 'underline', seconds=3 * UNDERLINE))
             i += 3
         else:
-            out.append(beat(f'Turn {name} {value}.' if value in ('on', 'off') else f'Set {name} to {value}.', ('field', i)))
+            out.append(beat(f'Turn {name} {value}.', ('field', i, 1)) if value in ('on', 'off') else
+                       beat(f'Set {name} to {value}.', ('field', i, 1), 'underline', seconds=UNDERLINE))
             i += 1
     return out
 
@@ -198,6 +203,11 @@ def gather(pieces):
 def copy():
     """A copy that is moved to its place."""
     return [beat('Shift+D makes a copy.', 'drag', 'circle', sweep=(0., 0.)), beat('It goes here.', 'drag', 'drag', sweep=(0., 1.))]
+
+
+def join(pieces):
+    """Making one part of several (pieces: how many besides the one that stays)."""
+    return beat('Press Ctrl+J: now it is one part.', ('piece', pieces), 'link', seconds=LINK * max(1, min(pieces, 3)))
 
 
 def takes(item):
@@ -266,3 +276,60 @@ def way(points, t):
         out.append(tuple(b))
         left -= long
     return out
+
+
+def strokes(lines, t):
+    """Several lines drawn one after the other with one hand: (the lines as far as they are drawn, where the hand is).
+    Between two lines the hand is lifted and moves on."""
+    lift = .5       # of the time for a line
+    now = min(1., max(0., t)) * (len(lines) + lift * (len(lines) - 1))
+    out, at = [], tuple(lines[0][0])
+    for i, line in enumerate(lines):
+        if now < 0:
+            at = along(lines[i - 1][-1], line[0], 1 + now / lift)
+            break
+        out.append(way(line, now))
+        at = out[-1][-1]
+        now -= 1 + lift
+        if now < -lift:
+            break
+    return out, at
+
+
+def left(since):
+    """How strong a mark still is this long after it was done, 1 to 0."""
+    return min(1., max(0., 1 - (since - STAYS) / FADES))
+
+
+def middle(spots):
+    """The middle of what lies at these places on the screen."""
+    return tuple((min(q[i] for q in spots) + max(q[i] for q in spots)) / 2 for i in (0, 1))
+
+
+def outline(spots):
+    """The outer corners of what lies at these places, counterclockwise."""
+    spots = sorted({(q[0], q[1]) for q in spots})
+    sides = []
+    for row in (spots, spots[::-1]):
+        side = []
+        for q in row:
+            while len(side) > 1 and _turn(side[-2], side[-1], q) <= 0:
+                side.pop()
+            side.append(q)
+        sides += side[:-1]
+    return sides
+
+
+def _turn(a, b, c):
+    return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+
+
+def beside(piece, part):
+    """Where on a part a line from the piece in it ends: the middle of the part or, if the piece covers that, the nearest place a
+    little inside one of its corners that the piece leaves free; None if it covers all. Both are given by their corners on the screen."""
+    around, start, centre = outline(piece), middle(piece), middle(part)
+    covered = lambda q: all(_turn(a, b, q) >= 0 for a, b in zip(around, around[1:] + around[:1]))
+    if not covered(centre):
+        return centre
+    free = [(v[0] + .1 * (centre[0] - v[0]), v[1] + .1 * (centre[1] - v[1])) for v in part]
+    return min((q for q in free if not covered(q)), key=lambda q: math.dist(q, start), default=None)

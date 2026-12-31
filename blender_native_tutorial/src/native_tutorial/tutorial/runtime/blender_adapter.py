@@ -2168,7 +2168,7 @@ def _need_acts(index,need,first):
             out=[performing.beat('Press A: that selects the whole line.' if need=='all' else 'Press F: that fills it.','part','circle')]
         elif sub.get('anchor')==op_actions.REDO_ANCHOR and _redo_rect(ctx,_act_position(index,need,.9)):out=performing.fields(sub['fields'])
         elif need in ('apply_all','join'):
-            pieces=_pieces(index,sub);menu=performing.menu([x.strip() for x in sub['label'].split('▸')][-3:],'Object') if need=='apply_all' else [performing.beat('Press Ctrl+J: now it is one part.',('piece',len(pieces)-1),'circle')]
+            pieces=_pieces(index,sub);menu=performing.menu([x.strip() for x in sub['label'].split('▸')][-3:],'Object') if need=='apply_all' else [performing.join(len(pieces)-1)]
             if menu and all(_in_view(region,_part_middle(q)) for q in pieces):out=performing.gather(len(pieces)-1)+menu
         elif need=='copy_move':
             if _act_pull(sub,0.) and all(_in_view(region,_act_pull(sub,v)[0]) for v in (0.,1.)):out=performing.copy()
@@ -2375,6 +2375,32 @@ def _act_box(name,sub):
     return (region.x+x,region.y+y,w,h)
 
 
+def _corners_seen(index,name):
+    """The corners of the step's part, or of the piece that cuts it, in the 3D view's pixels."""
+    steps=S['lesson']['steps'];part=steps[index]['object'] if name=='part' else S.get('act_piece');_,area,region=_learner_window()
+    frame=next((s['frames'][-1] for s in reversed(steps[:index]) if s.get('object')==part and s.get('frames')),None) or name=='part' and (_shown_position(engine.position(S['lesson'],S['elapsed']))['frame'] or None)
+    spots=[location_3d_to_region_2d(region,area.spaces.active.region_3d,Vector(v)+TEACHER.offset) for v in frame['vertices']] if frame else []
+    return [q for q in spots if q is not None]
+
+
+def _act_lines(item):
+    """The lines a gesture draws, in window pixels: from a piece to the part it belongs to, or under numbers of the small panel."""
+    index=S['turn']['first'];step=S['lesson']['steps'][index];sub=_sub(step,item['need']);_,_,region=_learner_window()
+    if item['act']=='underline':
+        p=_act_position(index,item['need'],.9);x,y,w,h=_redo_rect(bpy.context,p);k=_k();rows=_redo_rows(p);_,first,count=item['at'];out=[]
+        for i in range(first,min(first+count,len(rows))):
+            half=max(18*k,.5*_measure(rows[i][1],round(17*k))+5*k);middle=region.x+x+w*.69;low=region.y+y+h-(40+(i+1)*34-6)*k
+            out.append([(middle-half,low),(middle+half,low)])
+        return out
+    if item['need']=='join':
+        spots=[_part_middle(q) for q in _pieces(index,sub)];spots=[(region.x+q[0],region.y+q[1]) for q in spots]
+        return [[q,spots[-1]] for q in spots[:-1][:3]]
+    ends=[_corners_seen(index,name) for name in ('piece','part')]
+    if not all(ends):return []
+    end=performing.beside(*ends);inside=[q for q in ends[0] if _in_view(region,q)]
+    return [[(region.x+q[0],region.y+q[1]) for q in (performing.middle(ends[0]),end)]] if inside and end and _in_view(region,end) else []
+
+
 def _act_goal(item):
     """(point, size) in window pixels of what a gesture goes to, or None."""
     steps=S['lesson']['steps'];index=S['turn']['first'];name=item['at'];step=steps[index];sub=_sub(step,item['need']);ctx=bpy.context;view=ctx.region
@@ -2393,11 +2419,7 @@ def _act_goal(item):
     if name=='drag':found=_act_pull(sub,item['sweep'][0]);return found and here(found[0],24*_k())
     if name=='pick':return here(location_3d_to_region_2d(view,ctx.space_data.region_3d,Vector(_place_centre(sub['check']['place']))+TEACHER.offset),40*_k())
     if name in ('part','piece'):
-        part=steps[index]['object'] if name=='part' else S.get('act_piece');_,area,region=_learner_window()
-        frame=next((s['frames'][-1] for s in reversed(steps[:index]) if s.get('object')==part and s.get('frames')),None) or name=='part' and (_shown_position(engine.position(S['lesson'],S['elapsed']))['frame'] or None)
-        if frame is None:return None
-        spots=[location_3d_to_region_2d(region,area.spaces.active.region_3d,Vector(v)+TEACHER.offset) for v in frame['vertices']]
-        spots=[q for q in spots if q is not None]
+        _,_,region=_learner_window();spots=_corners_seen(index,name)
         if not spots:return None
         lo=[min(q[i] for q in spots) for i in (0,1)];hi=[max(q[i] for q in spots) for i in (0,1)]
         middle=[(a+b)/2 for a,b in zip(lo,hi)]
@@ -2421,18 +2443,22 @@ def _perform(turn,now):
     item=turn['acts'][turn['act']];hand=_hand();act=item['act']
     if 'act_since' not in turn:
         if TEACHER.voice_pending() or TEACHER.focus_pending():return False
+        if act=='link' and not any(math.dist(*line)>70*_k() for line in _act_lines(item)):      # one lies on the other: no line to see
+            item=turn['acts'][turn['act']]=dict(item,act='circle',seconds=None);act='circle'
         TEACHER.narrate({'index':('act',turn['first'],turn['needs'][0],turn['act'],turn['since']),'stage':'YOU'},float(bpy.context.window_manager.excadmple_speed),S['lesson'],text_override=item['say'],brief=True)
         turn.update(act_since=now,clicked=None,own=(item['sweep'] or (0.,))[0])
     clicked=turn['clicked'];shown=turn['shown']={'line':None,'from':None,'handle':None,'tool':None,'colour':None,'rows':[],'in_view':False,'tab':None,'box':None};goal=_act_goal(item)
-    if goal and not (act in ('trace','drag') and clicked is not None):
+    if goal and not (act in ('trace','drag','link','underline') and clicked is not None):
         at,size=goal
         if act=='circle':at=(at[0]+size,at[1])      # where its round begins and ends
+        elif act in ('link','underline'):at=_act_lines(item)[0][0]
         hand.aim(at,now,size)
     if hand.there(now) and clicked is None and now-hand.since>=hand.takes+performing.SETTLE:clicked=turn['clicked']=now
     done=0. if clicked is None else min(1.,(now-clicked)/performing.takes(item))
     own=_sub(S['lesson']['steps'][turn['first']],item['need'])
     if act=='drag' and item['need'].split(':')[0] in PART_TOOLS:shown['tool']=_handle_line(own,S['lesson']['steps'][turn['first']]);shown['colour']=(_act_pull(own,turn['own']) or (0,0,None))[2]
     if act=='drag' and clicked is not None:
+        turn.pop('mark',None)       # what it was drawn around moves
         a,b=item['sweep'];turn['own']=a+(b-a)*(done if item['need']=='line' else done*done*(3-2*done));found=_act_pull(own,turn['own'])
         if found:
             shown['handle']=found[2];place=(bpy.context.region.x+found[0][0],bpy.context.region.y+found[0][1])
@@ -2440,7 +2466,10 @@ def _perform(turn,now):
     elif act=='trace' and clicked is not None and _act_line():
         shown['line']=performing.way(_act_line(),done);hand.put(shown['line'][-1])
     elif act=='circle' and clicked is not None and goal:
-        a=math.tau*done;a=a-.5*math.sin(2*a)*.3;shown['round']=(goal[0][0]+goal[1]*math.cos(a),goal[0][1]+goal[1]*.7*math.sin(a))
+        a=math.tau*done;a=a-.5*math.sin(2*a)*.3;ring=[(goal[0][0]+goal[1]*math.cos(a*i/48),goal[0][1]+goal[1]*.7*math.sin(a*i/48)) for i in range(49)]
+        shown['round']=ring[-1];turn['mark']={'lines':[ring],'dots':False,'done':now}
+    elif act in ('link','underline') and clicked is not None:
+        lines,at=performing.strokes(_act_lines(item),done);hand.put(at);turn['mark']={'lines':lines,'dots':act=='link','done':now}
     elif act=='click' and clicked is not None and now-clicked>=.5*performing.PRESS and item['opens'] is not None:
         if item['opens']=='tab':turn['tab_drawn']=True
         turn['opened']=item['opens']
@@ -2463,6 +2492,12 @@ def _draw_act():
     x,y=shown.get('round') or _hand().at(now);x-=ox;y-=oy
     gpu.state.blend_set('ALPHA')
     try:
+        mark=turn.get('mark');strength=performing.left(now-mark['done']) if mark else 0.
+        if strength>0.:
+            for line in mark['lines']:
+                line=[(a-ox,b-oy) for a,b in line];blender_draw.stroke(line,4*k,(*FOCUS_YELLOW[:3],strength))
+                if mark['dots']:
+                    for q in (line[0],line[-1]):_disc(*q,6*k,(*FOCUS_YELLOW[:3],strength))
         if shown['line']:blender_draw.stroke([(a-ox,b-oy) for a,b in shown['line']],5*k,FOCUS_YELLOW)
         if shown['tool'] and shown['colour']:
             if len(shown['tool'])==2:_arrow(*shown['tool'][0],*shown['tool'][1],k,shown['colour'])
@@ -2496,7 +2531,9 @@ def _draw_act():
         small=round(16*k);room=min(320*k,region.width-16*k);lines=_wrap_px(item['say'],room-24*k,small,3)
         w=max(_measure(t,small) for t in lines)+24*k;h=(12+22*len(lines))*k;lx=max(8*k,min(region.width-w-8*k,x+22*k));ly=y-h-48*k
         if not panel:lx=min(lx,_free_right(bpy.context)-w-8*k)
-        if ly<8*k:ly=y+22*k
+        if item['at'][0]=='field':panel_at=_redo_rect(bpy.context,_act_position(turn['first'],item['need'],.9));lx=panel_at[0]+panel_at[2]+10*k       # beside the numbers, not on them
+        below=S.get('turn_card_rect')
+        if ly<8*k or below and lx<below[0]+below[2] and below[0]<lx+w and ly<below[1]+below[3]:ly=y+22*k       # not under the learner's card
         _card(lx,ly,w,h,k,fill=TEACHER_HAND,border=(1,1,1,1),radius=12,line=2)
         for i,line in enumerate(lines):_font(lx+12*k,ly+h-(24+22*i)*k,line,small,(1.,1.,1.,1.))
     finally:gpu.state.blend_set('NONE')
