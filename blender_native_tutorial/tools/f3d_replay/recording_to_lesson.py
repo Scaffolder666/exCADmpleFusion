@@ -1085,7 +1085,9 @@ def spoken_name(name):
 def chapter_recap(title, parts, following):
     """One spoken line as a chapter ends: what was built and what comes next.
     The same words as the Studio's Notes (recapText in index.html)."""
-    parts = [spoken_name(p) for p in parts]
+    whole = spoken_name(title)          # "main chassis upper body" is the upper body of the main chassis, and not said again
+    parts = [p[len(whole):].strip() if (p + " ").startswith(whole + " ") else p for p in map(spoken_name, parts)]
+    parts = [p for p in parts if p]
     made = (", ".join(parts[:4]) + (" and %d more" % (len(parts) - 4) if len(parts) > 4 else "")) if parts else ""
     name = title[:1].lower() + title[1:] if title[1:2].islower() else title     # "ECU wiring" stays
     text = "That finishes the %s%s." % (name, (": " + made) if made else "")
@@ -1198,11 +1200,15 @@ def use_names(lesson):
         for d in lesson["decisions"]:
             for sec in d.get("sections") or []:
                 sec["title"] = said(sec["title"])
-            for line in d.get("script") or []:
-                for k in ("caption", "speech"):
-                    line[k] = re.sub(re.escape(spoken_name(old)), spoken_name(new), line.get(k) or "")
         g["parts"] = [name(p) for p in g["parts"]]
         g["title"] = new
+    part = {st["id"]: st["part"] for st in lesson["steps"]}
+    titles = [d["title"] for d in lesson["decisions"]] + [None]
+    for d, following in zip(lesson["decisions"], titles[1:]):      # the recaps, with the new names
+        for line in d["script"]:
+            if line["title"].startswith("Done: "):
+                recap = chapter_recap(d["title"], list(dict.fromkeys(re.sub(r"\.\d{3}$", "", part[i]) for i in d["step_ids"])), following)
+                line.update(caption=recap[:250], speech=recap[:600])
 
 
 def _step_for(steps, key):

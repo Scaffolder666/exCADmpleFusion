@@ -1,6 +1,7 @@
 """An outline that is drawn corner by corner, filled and pulled up (user request 2026-12-29)."""
 import importlib.util
 import sys
+import math
 import unittest
 from pathlib import Path
 
@@ -38,6 +39,14 @@ class DrawnOutlineTests(unittest.TestCase):
             self.assertAlmostEqual(abs(normal[1]), 1.)
             self.assertEqual(len(corners), 6)
         self.assertEqual(len({camera.work_target(steps, i, 5.) for i in range(6)}), 1)
+
+    def test_a_point_is_seen_before_it_is_taken_to_the_outline(self):
+        steps = lesson()
+        far = {'vertices': [[60., 0., 0.]], 'faces': [], 'selected_faces': [], 'wire_edges': []}
+        steps.insert(0, {'object': 'p1', 'mode': 'EDIT_MESH', 'operator': 'transform.translate', 'args': {'value': [-60., 0., 0.]}, 'frames': [far, frame(1)]})
+        centre, radius, distance = camera.work_target(steps, 0, 5.)
+        self.assertLessEqual(math.dist(centre, (60., 0., 0.)), radius + 1e-6)
+        self.assertTrue(camera.fits(centre, radius, centre, distance))
 
     def test_a_face_that_is_pulled_is_not_a_drawing(self):
         steps = lesson()

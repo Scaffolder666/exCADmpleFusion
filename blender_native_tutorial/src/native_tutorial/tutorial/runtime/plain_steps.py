@@ -40,6 +40,20 @@ MESH = {'mesh.extrude_region_move': 'Pull the marked {thing} until it reaches th
         'object.convert': 'Turn the {name} into a normal shape that can be edited.'}
 
 
+KEYS = r' ?\((?:[A-Z]|(?:Ctrl|Shift|Alt)\+[^)]*|[^()]*▸[^()]*)\)'      # the key or menu a recorded title ends with
+TITLES = ((r'^Rotate the (.+) [-−]?[\d.]+° around [XYZ]$', r'Turn the \1'), (r'^Scale the (.+)$', r'Resize the \1'),
+          (r'^Bevel$', 'Round the edges'), (r'^Spin$', 'Sweep the edge round'),
+          (r'^Recalculate Outside$', 'Turn all faces outward'))
+
+
+def task(title):
+    """A recorder's title as a task: no angle, no axis, no key (user rule 2026-12-24); the card's tool line says those."""
+    text = re.sub(KEYS, '', title).strip()
+    for found, said in TITLES:
+        text = re.sub(found, said, text)
+    return text or title
+
+
 def modifier_kind(steps, index):
     """The type of the modifier a step sets, from the step that added it."""
     step = steps[index]
@@ -126,7 +140,7 @@ def fill(lesson):
                 step['do'] = text
                 if said:       # the title named the modifier; the picked part says what the step is about
                     step['title'] = text.partition(',')[0].rstrip('.')
-        title = str(step.get('title') or '')
+        title = task(str(step.get('title') or ''))
         for name in names:
             title = re.sub(r'(?<!\w)' + re.escape(name) + r'(?!\w)', plain(name).lower(), title)
         if title:

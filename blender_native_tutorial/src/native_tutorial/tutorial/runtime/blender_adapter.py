@@ -1964,7 +1964,7 @@ def _missing_modifier(sub):
 def _properties_text(sub,place):
     """The one click to make now in the Properties editor."""
     if place[1].type=='NAVIGATION_BAR':return 'Open the wrench tab'
-    if len(place)>3:return f'Scroll {place[3]} with the mouse wheel'
+    if len(place)>3:return f'Scroll {place[3]} in this list'
     if sub['key']=='mod_add':return 'Click '+sub['label'].split('  ▸  ')[2]
     if _missing_modifier(sub):return _missing_modifier(sub)
     ask=_setting_ask(sub) if sub['key']=='mod_set' else None
@@ -2035,7 +2035,8 @@ def _pick_line(turn):
     if _put_down(turn):return PUT_DOWN+' first'
     sub=_properties_turn();win,_,_=_learner_window();obj=win.view_layer.objects.active if win else None
     place=sub and _properties_place(sub)
-    if sub and (place is None or len(place)>3 or place[1].type!='WINDOW'):return ''      # the hand is still on the way there
+    if place and len(place)>3:return f'Scroll {place[3]} in the list on the right'
+    if sub and (place is None or place[1].type!='WINDOW'):return ''      # the hand is still on the way there
     if sub and sub['key']=='mod_add':return 'Then choose  '+'  ▸  '.join(sub['label'].split('  ▸  ')[3:])
     key=next((it['key'] for it in turn.get('checklist') or () if not it['done']),None) if turn.get('phase')=='you' else None
     menu=_sub(S['lesson']['steps'][turn['first']],key) if key and not sub else None
@@ -2051,7 +2052,7 @@ def _click_line(turn):
     then, as on the card. '' for any other action."""
     sub=_properties_turn();place=sub and _properties_place(sub)
     if not place or turn.get('fix') or sub['key']!='mod_add' and not any(isinstance(v,dict) for v in sub['check'].get('settings',{}).values()):return ''
-    words=lambda text:re.sub(r'\s+▸\s+',', then ',re.sub(r' +',' ',text))+'.';then=_pick_line(turn)
+    words=lambda text:re.sub(r'\s+▸\s+',', then ',re.sub(r' +',' ',text))+'.';then=_pick_line(turn) if len(place)<4 else ''
     return words(_properties_text(sub,place))+(' '+words(then) if then else '')
 
 
@@ -2128,6 +2129,20 @@ def _acts(index,needs,first):
     return out+[dict(performing.NOW_YOU,need=needs[-1])]
 
 
+def _habit(step,need):
+    """What an action is called when the learner has done it before: the same menu, mode or modifier; '' for one that is new each time."""
+    sub=_sub(step,need);args=step.get('args') or {}
+    if need=='mode':return 'mode '+('Object' if _object_step(step) else 'Edit')
+    if need=='mod_add':return 'add '+str(args.get('type'))
+    if need=='mod_set' and 'object' in sub['check']['settings']:return 'choose the part'
+    if sub and sub.get('anchor') in ('add','Mesh','Object','Vertex') or need=='apply_all':return 'menu '+sub['label']
+    return ''
+
+
+def _known(index,need):
+    return S.get('replay_full')!=index and _practice()['known'].get(_habit(S['lesson']['steps'][index],need),0)>=adapt.KNOWN_AFTER
+
+
 def _need_acts(index,need,first):
     """The gestures for one action, or None."""
     steps=S['lesson']['steps'];step=steps[index];sub=_sub(step,need);op=step.get('operator')
@@ -2138,7 +2153,7 @@ def _need_acts(index,need,first):
         ctx=bpy.context;control=lambda *a:_control_point(ctx,*a) is not None
         if need=='mode':
             if _curve_edit(step) or step.get('part_switch') or not control('mode'):return None
-            out=performing.mode('Object Mode' if _object_step(step) else 'Edit Mode')
+            out=performing.mode('Object Mode' if _object_step(step) else 'Edit Mode',_known(index,need))
         elif need=='tool' and control(('tool',teacher.TOOL_IDS.get(op))):out=[performing.beat(f"Take {step.get('tool') or 'this tool'}.",('control',('tool',teacher.TOOL_IDS[op])))]
         elif need=='selectmode':
             m=blender_look.select_mode(step.get('select'))
@@ -2159,6 +2174,7 @@ def _need_acts(index,need,first):
             if tool and control(('tool',tool)) and _act_pull(sub,0.):out=performing.pull(sub['hand'],tool,before.split(':')[0]==need.split(':')[0] or getattr(win.workspace.tools.from_space_view3d_mode('OBJECT',create=False),'idname','')==tool)
         elif need=='use' and op in performing.PULLS and not _draws_corner(step):
             if _act_pull(sub,0.):out=[performing.beat(performing.PULLS[op],'drag','drag',sweep=(0.,1.))]
+            elif op=='mesh.bevel' and _handle_middle(step):out=[performing.beat(performing.AROUND[0],'handle','circle'),performing.beat(performing.AROUND[1],'handle','rest')]
         elif sub['check'].get('type') in ('axis_move','axis_factor') and step.get('do') is None or need in ('move_x','move_y','move_z'):
             if _act_pull(sub,0.):out=[performing.beat(sub['label']+'.','drag','drag',sweep=(0.,1.))]
         elif sub['check'].get('type')=='outline' and need in ('first','line'):
@@ -2168,11 +2184,11 @@ def _need_acts(index,need,first):
             out=[performing.beat('Press A: that selects the whole line.' if need=='all' else 'Press F: that fills it.','part','circle')]
         elif sub.get('anchor')==op_actions.REDO_ANCHOR and _redo_rect(ctx,_act_position(index,need,.9)):out=performing.fields(sub['fields'])
         elif need in ('apply_all','join'):
-            pieces=_pieces(index,sub);menu=performing.menu([x.strip() for x in sub['label'].split('▸')][-3:],'Object') if need=='apply_all' else [performing.join(len(pieces)-1)]
+            pieces=_pieces(index,sub);menu=performing.menu([x.strip() for x in sub['label'].split('▸')][-3:],'Object',_known(index,need)) if need=='apply_all' else [performing.join(len(pieces)-1)]
             if menu and all(_in_view(region,_part_middle(q)) for q in pieces):out=performing.gather(len(pieces)-1)+menu
         elif need=='copy_move':
             if _act_pull(sub,0.) and all(_in_view(region,_act_pull(sub,v)[0]) for v in (0.,1.)):out=performing.copy()
-        elif sub.get('anchor') in ('add','Mesh','Object','Vertex') and control(sub['anchor']):out=performing.menu([x.strip() for x in sub['label'].split('▸')],sub['anchor'])
+        elif sub.get('anchor') in ('add','Mesh','Object','Vertex') and control(sub['anchor']):out=performing.menu([x.strip() for x in sub['label'].split('▸')],sub['anchor'],_known(index,need))
     if out and why and need=='copy_move':out[0]['say']=why         # it says the same
     elif out and why:
         at='part' if out[0]['at']=='drag' else ('piece',len(pieces)-1) if need in ('apply_all','join') else out[0]['at']
@@ -2273,21 +2289,25 @@ def _modifier_acts(index,sub,first):
     steps=S['lesson']['steps'];step=steps[index];area=_properties_area()
     if area is None or sub['key']=='mod_apply':return None
     place=_properties_place(sub)
-    if place is None or len(place)>3:return None
+    if place is None:return None
+    way=place[3] if len(place)>3 else None
     if sub['key']=='mod_add':
         kind=step['args'].get('type');name,group,why=op_actions.MODIFIER_INFO.get(kind,('','',''))
         if group!='Generate' or name not in performing.GENERATE:return None
         later=next((i for i in range(index+1,min(index+3,len(steps))) if (steps[i].get('args') or {}).get('name')==step['args'].get('name') and cutting.piece(steps,i)),None)
         piece=cutting.piece(steps,later)[0] if later is not None else None;S['act_piece']=piece
         drawn=next((s for s in steps if s.get('object')==piece),{})
-        return performing.add(why,None if piece is None else 'box' if (drawn.get('args') or {}).get('kind')=='cube' else 'piece',group,name,place[1].type=='WINDOW',first)
+        acts=performing.add(why,None if piece is None else 'box' if (drawn.get('args') or {}).get('kind')=='cube' else 'piece',group,name,place[1].type=='WINDOW',first,_known(index,'mod_add'))
+        return performing.scrolled(acts,way,f'Then add {performing.article(name)}.') if way else acts
     taught=sub['check']['settings'];extra=set(taught)-{'object'};name=_own_name(sub,'object') if isinstance(taught.get('object'),dict) else None
     if place[1].type!='WINDOW' or _missing_modifier(sub):return None
     if 'object' not in taught:
+        if way:return performing.scrolled([],way,'Then set the numbers there.')
         rows=[(shown,value,'use_constant_offset' if key=='constant_offset_displace' else key,key=='constant_offset_displace') for key,(shown,value) in zip(taught,sub['fields'])]
         return performing.settings(rows) if all(_setting_box(sub,row,'arrow' if folded else None) for _,_,row,folded in rows) else None
     if not name or extra-{'operation'}:return None
-    return performing.choose(name,taught.get('operation'),bool(_cut_rims(index)))
+    acts=performing.choose(name,taught.get('operation'),bool(_cut_rims(index)),_known(index,'mod_set'))
+    return performing.scrolled(acts,way,f'Then choose {name} in the last Object box.') if way else acts
 
 
 def _cut_rims(index):
@@ -2401,16 +2421,24 @@ def _act_lines(item):
     return [[(region.x+q[0],region.y+q[1]) for q in (performing.middle(ends[0]),end)]] if inside and end and _in_view(region,end) else []
 
 
+def _handle_middle(step):
+    """The middle of what the step marks, which a tool's handle stands beside, in the 3D view's pixels; None out of the picture."""
+    _,area,region=_learner_window();q=location_3d_to_region_2d(region,area.spaces.active.region_3d,Vector(engine.selected_centroid(step['frames'][0]))+TEACHER.offset)
+    return q if q is not None and _in_view(region,q) else None
+
+
 def _act_goal(item):
     """(point, size) in window pixels of what a gesture goes to, or None."""
     steps=S['lesson']['steps'];index=S['turn']['first'];name=item['at'];step=steps[index];sub=_sub(step,item['need']);ctx=bpy.context;view=ctx.region
     if name=='rest':return _hand_rest(),60*_k()
     if name=='rim':line=_act_line();return line and (line[0],20*_k())
     here=lambda q,size:q is not None and ((view.x+q[0],view.y+q[1]),size) or None
+    if name=='handle':return here(_handle_middle(step),_handle_px()*BEVEL_DOT)
     if isinstance(name,tuple):
         kind,which=name[:2]
         if kind=='control':return here(_control_point(ctx,which),30*_k())
         if kind=='selectmode':return here(_control_point(ctx,'selectmode',which),24*_k())
+        if kind=='list':r=next(r for r in _properties_area().regions if r.type=='WINDOW');return (r.x+r.width*.45,r.y+r.height*.45),60*_k()
         if kind=='target':return here(_act_targets(step)[which],24*_k())
         if kind=='piece':return here(_part_middle(_pieces(index,sub)[which]),30*_k())
         if kind=='setting':box=_setting_box(sub,which,name[2]);return box and ((box[0]+box[2]/2,box[1]+box[3]*.45),box[3])
@@ -2518,6 +2546,7 @@ def _draw_act():
                 over=rx<=x+ox<=rx+rw and ry<=y+oy<ry+rh or wanted and at!=left[-1]
                 if over:_rrect(rx-ox,ry-oy,rw,rh,3*d,(.28,.45,.72,1.))
                 _font(rx-ox+8*d,ry-oy+(rh-words)/2+2*d,_fit_text(text,words,rw-10*d),words,(1.,1.,1.,1.) if over else (.82,.82,.82,1.))
+        if item['act']=='scroll' and clicked and panel:_scroll_arrow(x,y,item['at'][1],k,now)
         if shown['box'] and panel:_ring(shown['box'][0]-ox,shown['box'][1]-oy,*shown['box'][2:],d,FOCUS_YELLOW)
         held=item['act']=='drag' and clicked and now-clicked<performing.takes(item)
         press=1. if held else max(0.,1.-abs(now-clicked-.5*performing.PRESS)/(.5*performing.PRESS)) if clicked and item['act']=='click' else 0.
@@ -2537,6 +2566,12 @@ def _draw_act():
         _card(lx,ly,w,h,k,fill=TEACHER_HAND,border=(1,1,1,1),radius=12,line=2)
         for i,line in enumerate(lines):_font(lx+12*k,ly+h-(24+22*i)*k,line,small,(1.,1.,1.,1.))
     finally:gpu.state.blend_set('NONE')
+
+
+def _scroll_arrow(x,y,way,k,now):
+    """Beside the hand: this list goes up or down. It moves a little that way, again and again. Draw-only."""
+    way=-1 if way=='down' else 1;x-=34*k;y+=way*14*k*(now*1.3%1.)
+    _arrow(x,y-way*22*k,x,y+way*34*k,2.2*k,FOCUS_YELLOW)
 
 
 def _hand_in_properties():
@@ -2568,7 +2603,7 @@ def _draw_properties():
     if region.type=='WINDOW' and sub['key']=='mod_set' and ctx.object:
         _see_offsets_open(region,ctx.object.modifiers);place=_properties_place(sub)
     box=place[2] if place[1]==region and len(place)==3 else None       # to scroll: nothing here is to be clicked
-    if _dim_on():_dim_except(region.width,region.height,box)
+    if _dim_on() and not (len(place)>3 and place[1]==region):_dim_except(region.width,region.height,box)
     if box:_ring(*box,_dpi(),FOCUS_YELLOW)
     k=_k();x,y=hand[0]-region.x,hand[1]-region.y;left=ctx.area.x-region.x
     if not _hand_helps(S.get('turn') or {},time.monotonic()):return
@@ -2577,9 +2612,7 @@ def _draw_properties():
     try:
         _cursor(x,y,2.2*k,(1,1,1,1),TEACHER_HAND)
         if hand[0]<ctx.area.x:return                       # still on its way
-        if len(place)>3:
-            way=-1 if place[3]=='down' else 1;ax=x+58*k
-            _arrow(ax,y-way*22*k,ax,y+way*34*k,2.2*k,FOCUS_YELLOW)
+        if len(place)>3:_scroll_arrow(x,y,place[3],k,time.monotonic())
         # The caption under the hand, inside this editor: the task, and the one click to make now.
         room=ctx.area.width-16*k;big=round(17*k);small=round(14*k);head=_fit_text(head,big,room-24*k)
         lines=_wrap_px(text,room-24*k,small,3);lw=min(room,max([_measure(head,big)]+[_measure(t,small) for t in lines])+24*k);lh=(38+20*len(lines))*k
@@ -3783,11 +3816,12 @@ def _follow_part(turn,step):
     now={it[0].name:it for it in parts};tol=1e-3*_model_span()
     moved=[label for name,(lo,hi,label) in turn['others'].items() if name not in now or max(abs(now[name][2]-lo).max(),abs(now[name][3]-hi).max())>tol]
     win,_,_=_learner_window();layer=win.view_layer;active=layer.objects.active
-    ready=active is not None and active.name in turn['mine']
+    ready=active is not None and active.name in turn['mine'];clicked=active.name if active else ''
     if step['operator']=='object.transform':ready=ready and {o.name for o in layer.objects if o.select_get(view_layer=layer)}<=turn['mine'] and active.select_get(view_layer=layer)
     spot=None if ready else _part_spot(boxes[0]);listed=spot[0] if spot and spot[1] is None else ''
     found=following.part(outline.plain(step.get('part')).lower() or 'part',moved,ready,listed)
     if listed and found['key']=='part':S['list_at']=time.monotonic()
+    if found and found['key']=='part' and key=='pick_part' and not listed and clicked==turn.setdefault('clicked',clicked):return None       # just asked for: no mistake until another part is clicked
     if found:return dict(found,place=boxes[0]) if found['key']=='part' and not listed else found
     if step['operator']=='object.modifier_add' and key=='mod_add' and len(active.modifiers)>turn['modifiers'][active.name]:
         return following.other_modifier(active.modifiers[-1].name,op_actions.MODIFIER_INFO[step['args']['type']][0])       # not the one asked for, or it would be done
@@ -3948,6 +3982,7 @@ def _follow_tick(turn,now):
     text=found and found['text'];same=text==turn.get('fix_seen');turn.update(fix_seen=text,fix_key=found and found['key'])
     if not same or text==(turn.get('fix') or {}).get('text'):return
     before=turn.get('fix');turn['fix']=found
+    if found and not following.unfinished(found):turn['slipped']=True
     if not following.unfinished(found or before):turn['you_since']=now          # a mistake, or one put right: the light comes on again
     if found and (before or {}).get('key')!=found['key']:
         if turn.get('acts'):TEACHER.stop_voice()       # said at once: what it was saying no longer fits
@@ -4008,7 +4043,7 @@ def _action_tick(turn,now):
 
 def _practice():
     if not S.get('practice'):
-        S['practice']={'done':None,'stats':None}
+        S['practice']={'done':None,'stats':None,'known':{}}
     return S['practice']
 
 
@@ -4036,6 +4071,8 @@ def _end_turn(result,now):
     if turn.get('action'):
         # A skipped action counts against the step's operation turn.
         if result=='skip':pr['action_skips']=pr.get('action_skips',0)+1
+        steps=S['lesson']['steps'];trouble=bool(turn.get('slipped')) or S.get('replay_full')==turn['first']
+        pr['known']=adapt.practised(pr['known'],[_habit(steps[turn['first']],a) for a in turn.get('needs') or ()],result,(turn.get('ok_at') or now)-(turn.get('you_since') or now),trouble)
         pr['stats']=None
         _log_turn({'result':result,'first':turn['first'],'last':turn['last'],'level':turn.get('level'),
                    'action':'+'.join(turn.get('needs') or ())})

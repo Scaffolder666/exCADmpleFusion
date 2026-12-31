@@ -4,7 +4,7 @@ import unittest
 
 from test_step_picture import load
 
-performing = load('runtime.performing')
+performing, adapt, plain_steps = load('runtime.performing'), load('runtime.adapt'), load('runtime.plain_steps')
 
 
 class HandTests(unittest.TestCase):
@@ -147,3 +147,36 @@ def test_a_line_to_a_part_ends_where_the_piece_does_not_cover_it():
     slanted = [(0, 0), (90, 80), (100, 80), (10, 0)]              # its box covers everything, it does not
     x, y = performing.beside(slanted, [(0, 0), (100, 0), (100, 80), (0, 80)])
     assert (x < 20 and y > 60) or (x > 80 and y < 20)
+
+
+def test_what_the_learner_did_before_is_named_and_not_clicked_through():
+    assert [a['say'] for a in performing.mode('Edit Mode', True)] == ['Go to Edit Mode.']
+    assert [a['say'] for a in performing.menu(['Mesh', 'Normals', 'Recalculate Outside'], 'Mesh', True)] == ['Mesh, then Normals, then Recalculate Outside.']
+    acts = performing.add('', 'box', 'Generate', 'Array', False, False, True)
+    assert [a['say'] for a in acts] == ['This box cuts this part.', 'Open the wrench, and add an Array.']      # what is cut is new each time
+    assert [a['act'] for a in performing.choose('Cube.001', None, True, True)] == ['trace', 'circle']
+
+
+def test_a_mistake_brings_the_demonstration_back():
+    known = {}
+    for _ in range(adapt.KNOWN_AFTER):
+        known = adapt.practised(known, ['add BOOLEAN', ''], 'pass', 5., False)
+    assert known == {'add BOOLEAN': adapt.KNOWN_AFTER}
+    assert adapt.practised(known, ['add BOOLEAN'], 'skip', 1., False) == known
+    for trouble in (('pass', 5., True), ('pass', 99., False)):
+        assert adapt.practised(known, ['add BOOLEAN'], *trouble) == {'add BOOLEAN': 0}
+
+
+def test_a_title_says_the_task():
+    task = plain_steps.task
+    assert task('Rotate the Servo motors output shaft -43.17° around Z (R)') == 'Turn the Servo motors output shaft'
+    assert task('Add a Plane (Shift+A) for the horn arm') == 'Add a Plane for the horn arm'
+    assert task('Copy it all the way round (Mesh ▸ Spin)') == 'Copy it all the way round'
+    assert task('Bevel (Ctrl+B)') == 'Round the edges'
+    assert task('Hollow the lower body') == 'Hollow the lower body'
+    assert task('Set the Row modifier') == 'Set the Row modifier'
+
+
+def test_what_is_scrolled_away_is_scrolled_to():
+    acts = performing.scrolled(performing.choose('Cylinder.003', None, True), 'down', 'Then choose Cylinder.003 in the last Object box.')
+    assert [a['act'] for a in acts] == ['trace', 'scroll', 'rest'] and acts[1]['at'] == ('list', 'down')

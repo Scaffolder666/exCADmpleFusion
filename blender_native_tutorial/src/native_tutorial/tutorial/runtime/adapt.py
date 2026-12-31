@@ -41,6 +41,22 @@ def holds_at(level,point,groups=(),late_tool=False):
     return ()
 
 
+# --- A demonstration that fades and comes back (2026-12-31) --------------------
+# The same menu is not shown click by click for the twentieth time: once the learner did an action right this often by
+# themselves, the teacher only points to where it begins and names it. Doing it wrong, slowly or asking to see it again
+# brings the full demonstration back. What is new in every step (what is cut, where it goes) is always shown.
+
+KNOWN_AFTER=2
+SLOW_ACTION=30.          # seconds of the learner's own turn
+
+
+def practised(known,habits,result,seconds,trouble):
+    """How often the learner did each action right in a row (known: {action: times}), after one more turn."""
+    if result=='skip' and not trouble:return known       # left out: it says nothing
+    again=result=='skip' or trouble or seconds>SLOW_ACTION
+    return {**known,**{h:0 if again else known.get(h,0)+1 for h in habits if h}}
+
+
 # --- Help that fades and comes back (user-approved 2026-12-06) ----------------
 # At one action per turn every guide shows at once; the one help
 # that fits where the learner is stuck comes back on its own:

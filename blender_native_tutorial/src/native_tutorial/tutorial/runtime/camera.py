@@ -104,17 +104,19 @@ def turned_shape(steps,index):
 
 
 def edges_normal(frame):
-    """Which way Blender's handle stands on selected edges: the middle of the directions of their corners, or None."""
+    """Which way Blender's handle stands on selected edges: the middle of the directions of their corners; None
+    where these cancel out (the four upright edges of a box): then it stands on any side."""
     verts,faces=frame.get('vertices',[]),frame.get('faces',[]);total=(0.,0.,0.)
     normals=[selection_normal({**frame,'selected_faces':[i]}) for i in range(len(faces))]
-    for i in sorted({v for e in frame.get('selected_edges',[]) for v in e}):
+    corners=sorted({v for e in frame.get('selected_edges',[]) for v in e})
+    for i in corners:
         corner=(0.,0.,0.)
         for f,n in zip(faces,normals):
             if n is None or i not in f:continue
             at=f.index(i);a,b=(normalize(_sub(verts[f[k%len(f)]],verts[i])) for k in (at-1,at+1))
             if a and b:corner=_add(corner,_mul(n,math.acos(max(-1.,min(1.,_dot(a,b))))))
         total=_add(total,normalize(corner) or (0.,0.,0.))
-    return normalize(total)
+    return normalize(total) if _len(total)>.05*len(corners) else None
 
 
 def turning_drag(normal,eye):
@@ -335,7 +337,8 @@ def work_target(steps,index,model_radius,asked=()):
         if begins or near>=4.2*radius:return centre,radius,4.2*radius
         centre,own=sphere(points);return centre,own,max(4.2*own,near)       # a short piece of a larger outline, with corners close together: nearer
     if drawn:
-        centre,radius=sphere(drawn[1]);return centre,radius,max(4.2*radius,min(1.3*model_radius,DRAWN*radius))      # one view for the whole outline
+        begins=[v for f in step['frames'][:1]+step['frames'][-1:] for v in f['vertices']] if step.get('operator') in ('mesh.merge','transform.translate') else []      # and the point that is taken there
+        centre,radius=sphere([*drawn[1],*begins]);return centre,radius,max(4.2*radius,min(1.3*model_radius,DRAWN*radius))      # one view for the whole outline
     def shaping(i):
         s=steps[i] if 0<=i<len(steps) else {}
         return s.get('operator') in SHAPING and s.get('object')==step.get('object') and (s.get('args') or {}).get('transform')!='translate'

@@ -631,6 +631,9 @@ class RecordedLessonTests(unittest.TestCase):
         self.assertEqual(recap['speech'], 'That finishes the body: B, A. The model is complete.')
         self.assertEqual(RL.chapter_recap('Valves', ['ValvePlate', 'CenterDisk2', 'ECU'], None),
                          'That finishes the valves: valve plate, center disk 2, ECU. The model is complete.')
+        self.assertEqual(RL.chapter_recap('Main chassis', ['Main chassis', 'Main chassis lower body', 'Main chassis corner holes'], 'Feet'),
+                         'That finishes the main chassis: lower body, corner holes. Next: Feet.')
+        self.assertEqual(RL.chapter_recap('Battery', ['Battery'], None), 'That finishes the battery. The model is complete.')
         from native_tutorial.tutorial.runtime import teaching
         teaching.validate_script(d)
         self.assertTrue(d['reasoning'].startswith('The shell.') and 'The shell.' in d['script'][0]['speech'])

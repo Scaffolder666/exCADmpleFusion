@@ -60,6 +60,8 @@ class CameraTests(unittest.TestCase):
         self.assertIsNone(cam['edges_eye'](dict(box,selected_edges=[]),(.5,-.7,.5)))
         for a,b in zip(cam['edges_normal'](low),(0,0,-1)):self.assertAlmostEqual(a,b)      # Blender's handle: straight down, between the two
         self.assertIsNone(cam['edges_normal'](dict(box,selected_edges=[])))
+        upright=[[i,j] for i,a in enumerate(box['vertices']) for j,b in enumerate(box['vertices']) if i<j and a[2]!=b[2] and a[:2]==b[:2]]
+        self.assertEqual(len(upright),4);self.assertIsNone(cam['edges_normal'](dict(box,selected_edges=upright)))      # all around: on any side
     def test_a_part_is_moved_with_the_whole_way_in_the_picture(self):
         zoom=cam['move_zoom']
         self.assertEqual(zoom(200,((0,0,0),2),(0,0,0),20),1.)

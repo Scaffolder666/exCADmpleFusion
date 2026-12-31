@@ -11,6 +11,7 @@ TRACE = 1.6           # once along an edge
 CALL = 4.             # seconds the learner is left alone before the hand comes to help
 WORD = .30            # seconds to read a word where there is no voice
 DRAG = 1.5            # one pull
+SCROLL = 1.6          # the arrow of a list to scroll
 LINK = .9             # a line from one thing to another
 UNDERLINE = .6        # a line under one number
 STAYS, FADES = .9, .7 # seconds a drawn mark is kept once it is done, and seconds until it is gone
@@ -86,27 +87,43 @@ MENUS = {
 PULLS = {'mesh.extrude_region_move': 'Drag the yellow plus.', 'mesh.bevel': 'Drag the yellow handle.', 'mesh.inset': 'Drag the yellow circle inward.'}
 
 
+AROUND = ('The yellow handle is in here.', 'Drag it outward.')        # it stands on any side of the marked edges
+
+
 def beat(say, at, act='click', opens=None, sweep=None, seconds=None):
     """say: the sentence; at: what the hand goes to; act: 'click' (press here), 'circle' (this one), 'trace' (along here),
-    'link' (these belong together), 'underline' (this number), 'drag' (this way) or 'rest'; opens: what the click opens;
+    'link' (these belong together), 'underline' (this number), 'drag' (this way), 'scroll' (this list, up or down) or 'rest'; opens: what the click opens;
     sweep: which part of the action (0 to 1) this pull shows; seconds: how long the gesture takes, if not as usual."""
     return {'say': say, 'at': at, 'act': act, 'opens': opens, 'sweep': sweep, 'seconds': seconds}
 
 
-def add(why, piece, group, name, tab_open, first):
-    """Adding a modifier. why: what it is for, said the first time; piece: 'box' or 'piece' it will use, or None."""
+def add(why, piece, group, name, tab_open, first, known=False):
+    """Adding a modifier. why: what it is for, said the first time; piece: 'box' or 'piece' it will use, or None; known: they did it before."""
     out = [beat(why, 'part', 'circle')] if why and first else []
     if piece:
         out.append(beat(f'This {piece} cuts this part.', 'piece', 'link', seconds=LINK))
+    if known:
+        return out + [beat(f'Add {article(name)} here.' if tab_open else f'Open the wrench, and add {article(name)}.', 'add' if tab_open else 'tab', 'circle')]
     if not tab_open:
         out.append(beat('Open the wrench.', 'tab', opens='tab'))
     return out + [beat('Click Add Modifier.', 'add', opens='groups'), beat(f'{group}.', 'group', opens='items'), beat(f'Then {name}.', 'item', opens='')]
 
 
-def choose(name, operation=None, cuts=False):
+def scrolled(acts, way, then):
+    """What is to be clicked is further up or down the learner's list: only what is shown on the model, then where to scroll."""
+    return [a for a in acts if a['at'] in ('part', 'piece', 'rim')] + [beat(f'Scroll {way} in this list.', ('list', way), 'scroll'), beat(then, ('list', way), 'rest')]
+
+
+def article(name):
+    return ('an ' if name[0] in 'AEIOU' else 'a ') + name
+
+
+def choose(name, operation=None, cuts=False, known=False):
     """Choosing the part a modifier uses; operation: one that Blender does not start with; cuts: there is an edge to show."""
     out = [beat('It cuts along this line.', 'rim', 'trace')] if cuts else []
     out += [beat(f'Click {operation.title()}.', 'operation')] if operation else []
+    if known:
+        return out + [beat(f'Choose {name} here.', 'row', 'circle')]
     return out + [beat('Click the Object box.', 'row', opens='names'), beat(f'And choose {name}.', 'name', opens='')]
 
 
@@ -121,18 +138,22 @@ def reason(explained):
     return '' if does or len(first.split()) > 15 else first
 
 
-def menu(path, anchor):
-    """Through a menu: [beats], or None for one that is not known here."""
+def menu(path, anchor, known=False):
+    """Through a menu: [beats], or None for one that is not in MENUS; known: the learner went there before."""
     for i in range(1, len(path)):
         if path[i] not in MENUS.get(tuple(path[:i]), ()):
             return None
+    if known:
+        return [beat(f"{', then '.join(path)}.", ('control', anchor), 'circle')]
     out = [beat(f'Open the {path[0]} menu.', ('control', anchor), opens=1)]
     return out + [beat(f'{name}.' if i < len(path) - 1 else f'Then {name}.' if i > 1 else f'Choose {name}.', ('entry', i), opens=i + 1 if i < len(path) - 1 else '')
                   for i, name in enumerate(path) if i]
 
 
-def mode(name):
+def mode(name, known=False):
     """Switching to a mode."""
+    if known:
+        return [beat(f'Go to {name}.', ('control', 'mode'), 'circle')]
     return [beat('Open this list.', ('control', 'mode'), opens=1), beat(f'Choose {name}.', ('entry', 1), opens='')]
 
 
@@ -212,7 +233,7 @@ def join(pieces):
 
 def takes(item):
     """Seconds a gesture lasts once the hand is there."""
-    return item['seconds'] or {'circle': CIRCLE, 'trace': TRACE, 'drag': DRAG}.get(item['act'], PRESS)
+    return item['seconds'] or {'circle': CIRCLE, 'trace': TRACE, 'drag': DRAG, 'scroll': SCROLL}.get(item['act'], PRESS)
 
 
 def lasts(item):
