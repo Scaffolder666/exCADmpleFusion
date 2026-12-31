@@ -55,13 +55,18 @@ def short(name, group=""):
     return rest[:1].lower() + rest[1:] if rest[1:2].islower() else rest
 
 
+def _modifier(st):
+    """the Studio's name for a step that adds a saved modifier"""
+    return "mod:%s:%s" % (st["part"], st["args"]["name"]) if st["operator"] == "object.modifier_add" else None
+
+
 def table(steps, groups=(), cuts=None):
     """The modules of the ordered steps. cuts: [{"first": a recorded action, "title", "why"}], where the author's sections begin."""
     kinds, called = _kinds(steps), {st["object"]: st["part"] for st in steps}
     group = {p: g["title"] for g in groups or () for p in g["parts"]}
     begins = {}
     for c in cuts or ():
-        i = next((i for i, st in enumerate(steps) if str(st.get("rec")) == str(c.get("first"))), None)
+        i = next((i for i, st in enumerate(steps) if str(c.get("first")) in (str(st.get("rec")), _modifier(st))), None)
         if i is not None:
             begins.setdefault(i, c)
     runs = []

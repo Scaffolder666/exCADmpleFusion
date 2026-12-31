@@ -1126,9 +1126,12 @@ def use_names(lesson):
         if old.lower() == new.lower() or any(new == st["part"] for st in lesson["steps"]):
             continue
         name = lambda text: new + text[len(old):] if text.startswith(old) else text
-        said = lambda text: text if old in new else text.replace(old, new).replace(modules.short(old), modules.short(new))
+        said = lambda text: text if old in new else text.replace(old, new)
+        # "Make the batteria": a plain name in the template's words; the AI's and the author's words stay as they are
+        plain = lambda text: said(text) if new.lower() in text.lower() else said(text).replace("the " + modules.short(old), "the " + modules.short(new))
+        own = {st["id"] for st in lesson["steps"] if st["part"] in g["parts"]}
         for st in lesson["steps"]:
-            st.update({k: said(st[k]) for k in ("title", "do", "how", "why") if isinstance(st.get(k), str)})
+            st.update({k: (plain if st["id"] in own else said)(st[k]) for k in ("title", "do", "how", "why") if isinstance(st.get(k), str)})
             if st["part"] in g["parts"]:
                 st.update({k: name(st[k]) for k in ("part", "group", "tool") if isinstance(st.get(k), str)})
             if st["operator"].startswith("object.modifier") and "name" in st["args"]:
@@ -1138,7 +1141,7 @@ def use_names(lesson):
                 held["parts"] = [name(p) if p in g["parts"] else p for p in held["parts"]]
                 held["title"] = said(held["title"])
         for m in lesson.get("modules") or []:
-            m["title"] = said(m["title"])
+            m["title"] = (plain if m["step_ids"][0] in own else said)(m["title"])
         for d in lesson["decisions"]:
             for sec in d.get("sections") or []:
                 sec["title"] = said(sec["title"])

@@ -2781,6 +2781,6 @@ Feature IDs changed: F04 (order and sections of a lesson made from a STEP file),
 - Recorded .blend files are not changed.
 - The STEP generation prompt is not used by this upload and is unchanged.
 
-Automated tests: `tests` 223 passed, 1 skipped; `tests/test_csg_first.py` 12 passed; `puree_ui` 327 passed, 9 skipped; website tests passed. The spider robot made in the new order is the same as the original (`check`).
+Automated tests: `tests` 224 passed, 1 skipped; `tests/test_csg_first.py` 12 passed; `puree_ui` 327 passed, 9 skipped; website tests passed. The spider robot made in the new order is the same as the original (`check`).
 
 Known limitations: the desktop check of the new rows on the card is still to be done.

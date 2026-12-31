@@ -45,6 +45,11 @@ def test_the_author_cuts_and_names_them():
     assert [(m['title'], m['why'], len(m['step_ids'])) for m in out['modules']] == [('Both halves', 'They hold it.', 2), ('The hole', '', 5)]
 
 
+def test_the_studio_names_a_saved_modifier_by_its_part():
+    out = lesson({'modules': [{'first': '0', 'title': 'Parts'}, {'first': 'mod:Case lower:pin', 'title': 'The hole'}]})
+    assert [(m['title'], len(m['step_ids'])) for m in out['modules']] == [('Parts', 3), ('The hole', 4)]
+
+
 def test_the_player_shows_a_row_for_each_module():
     from native_tutorial.tutorial.runtime import outline
     out = lesson()
