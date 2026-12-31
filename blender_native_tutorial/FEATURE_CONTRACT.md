@@ -2849,3 +2849,17 @@ Feature IDs changed: F13 (the hand and what it shows), F15 (the spoken line of e
 - Only drawing and playback changed: nothing in the learner's scene, selection, mode, tool or Undo is touched. The STEP generation prompt writes none of these sentences and is unchanged.
 
 Automated tests: `tests` 264 passed, 1 skipped; `puree_ui` 327 passed, 9 skipped. In a real Blender 5.3 window a scripted learner played about fifteen parts of the spider robot's lesson and the start of a bracket. Not done: the whole lesson of 373 steps in one go, a Mac, a trial by a person. Still explained as a whole: edges for which the view must be turned first, and some parts sized or moved with the keyboard.
+
+## Change report: The teacher's hand draws (2026-12-31)
+
+Request (user): learn the remaining movements of teachers from the studies in `RELATED_WORK.md`. Three were proposed and approved, then seen on film and approved to go live.
+
+Feature IDs changed: F13 (what the hand draws), F15 (two spoken lines: "This box cuts this part.", and the numbers of the small panel). Version 1.43.0. No new controls.
+
+- A circle stays for about a second and then fades. It is gone at once when the part it was drawn around is pulled.
+- A line joins what belongs together: from the piece that cuts to the part it cuts, and from the pieces to the part they are joined with. It ends where the part can be seen. If the piece covers the part, the hand draws a circle as before.
+- Numbers to type in the small panel are underlined, X, Y and Z one after the other. A tick is still clicked. Values in the learner's own modifier are not underlined: they are not right yet.
+- The sentence at the hand no longer lies on these numbers or under the learner's card.
+- Drawn only; nothing in the learner's scene is touched. The STEP generation prompt writes none of these sentences and is unchanged.
+
+Automated tests: `tests` 269 passed, 1 skipped; `puree_ui` 327 passed, 9 skipped. In a real Blender 5.3 window a scripted learner played several parts of the spider robot's lesson and the start of a bracket. Not done: the whole lesson in one go, a Mac, a trial by a person.
