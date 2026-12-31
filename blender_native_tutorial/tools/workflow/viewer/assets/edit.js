@@ -26,7 +26,7 @@ function clipsOf(i){const e=emphasisOf(i);return CLIP_ORDER.filter(k=>e[k]).map(
 function setClip(i,kind,v){setEmphasis(i,kind,{...(emphasisOf(i)[kind]||{}),...v});retime(i,kind)}
 function retime(i,kind){buildTimeline();const c=kind&&T[i].clips.find(c=>c.kind===kind);playing=false;stopAt=null;setPlay();seek((c?c.start:T[i].start)+.01);renderEdit();renderHier()}
 function playClip(i,kind){const c=T[i].clips.find(c=>c.kind===kind);if(!c)return;endIntro();seek(c.start+.01,true);playing=true;stopAt=c.end-.02;setPlay()}
-function emphasisExport(){const out={};M.operations.forEach((o,i)=>{const key=shownPart(i)?'part:'+calledPart(objName(o)):stepKey(o),e=emphasisOf(i),clips=clipsOf(i);if(key&&clips.length)out[key]={...out[key],...Object.fromEntries(clips.map(c=>[c.kind,{...(e[c.kind]===true?{}:e[c.kind]),say:c.say,sec:c.sec}]))}});return out}
+function emphasisExport(){const out={};M.operations.forEach((o,i)=>{const key=shownPart(i)?'part:'+calledPart(objName(o)):Emphasis.exportKey(stepKey(o),M.blender_lesson?.steps),e=emphasisOf(i),clips=clipsOf(i);if(key&&clips.length)out[key]={...out[key],...Object.fromEntries(clips.map(c=>[c.kind,{...(e[c.kind]===true?{}:e[c.kind]),say:c.say,sec:c.sec}]))}});return out}
 // New wording can bring clips, so later steps start later. The playhead stays on the same moment of the same step.
 function retimeAll(){const r=T[cur],inAct=time>=r.act,at=time-(inAct?r.act:r.start),stop=stopAt===null?null:stopAt-r.end;buildTimeline();const n=T[cur];if(stop!==null)stopAt=n.end+stop;
   time=inAct?n.act+at:n.clips.length?n.start+Math.min(at,n.act-n.start-.01):n.act}

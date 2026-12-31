@@ -91,3 +91,11 @@ test('a whole outline is one step, made with Extrude',()=>{
   const o={args:{recorded:{op:'mesh.draw_outline',mode:'EDIT',props:{points:[[0,0,0],[1,0,0]],start:true,close:true},before:{all:true}}}},t=E.tool(o);
   assert.equal(t.name,'Extrude');assert.equal(t.say,'Draw the outline from corner to corner.');
   assert.equal(E.clipText('tool',o),'Extrude pulls a point out. It leaves a line behind.')});
+
+test('clips of a saved modifier go by its recorded number, so renaming its part loses nothing',()=>{
+  const set=(object,part,name,rec)=>({operator:'object.modifier_set',object,part,args:{name},rec}),steps=[set('p1','Body','Cut',7),set('p1','Body','Cut',9),set('p2','Lid','Cut',11)];
+  assert.equal(E.exportKey('mod:Body:Cut',steps),'9');assert.equal(E.exportKey('mod:Lid:Cut',steps),'11');
+  assert.equal(E.exportKey('12',steps),'12');assert.equal(E.exportKey(null,steps),null);
+  assert.equal(E.exportKey('mod:Leg:Pin',[...steps,set('p4','Leg arm','Pin',15)]),'15');   // a piece of the leg, joined later
+  assert.equal(E.exportKey('mod:Base:Cut',steps),'mod:Base:Cut');assert.equal(E.exportKey('mod:Body:Cut',[...steps,set('p3','Body','Cut',13)]),'mod:Body:Cut');   // not certain: not guessed
+  assert.equal(E.exportKey('mod:Body:Cut',undefined),'mod:Body:Cut')});

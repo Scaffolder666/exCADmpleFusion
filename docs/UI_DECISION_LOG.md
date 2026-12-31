@@ -280,3 +280,18 @@ User decision: the player should have the background of Blender's own 3D view, t
 - **Export.** Blender's file window and drag and drop now take a lesson, and it opens at once. Exports that contained reasons were refused by the player; fixed in the service. Clips are played in Blender.
 - **Old drafts.** A draft saved without a Blender lesson inside used to export only an outline; it now says to upload the .blend file again.
 - **Status.** Checked in a browser on Radial Engine, V8 and H-Quad with a stand-in voice; the real voice has not been heard. Not tried with authors.
+
+## 2026-12-31 — A cut is told, checked and shown
+
+User decision after a review by another AI; the user approved five points before any code was changed.
+
+| Change | Need | Reason and evidence | Assumption |
+|---|---|---|---|
+| Clips of a saved modifier are exported by its recorded number | The first Boolean and Array explanations did not arrive in Blender | The export gives parts new names, and the clips were kept by the old ones: 2 of 16 were lost in the spider robot | Without exactly one matching modifier the key stays as it was |
+| The card says "Then choose …" only once the hand is at that place | The card was a click ahead of the hand | It spoke of a list that was not open | An open list cannot be seen by the player, so the card says "then" |
+| After a cut: the part alone, new faces purple, and what becomes of the piece | The result was not visible | The piece that cuts covers it | A picture on the card is enough; the piece is not hidden |
+| The view stays near the part that gets a modifier | It went back to the whole robot | The part was about a tenth of the picture | A third of the picture shows enough around it |
+| Union, or another part, is not accepted | A wrong result counted as right | Reproduced in Blender 5.3 | The operation the teacher left alone is meant |
+
+- **Not done, on purpose.** No Hide button, no step that removes the pieces, no new control.
+- **Status.** Exported from the page with this change: all clips arrive. Played in Blender 5.3 by a scripted learner. Not tried with a person.

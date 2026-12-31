@@ -116,8 +116,15 @@
     for(const k of KINDS){const v=mine[k]??(k==='tool'?edit?.star:undefined)??first?.[k];if(v)out[k]=v===true?true:v}
     return out}
 
+  // A saved modifier has no recorded number of its own on the page, only names, and parts get new names in the export. So its
+  // clips go by the number of the action that set it in the lesson. Without exactly one such modifier the key stays as it is.
+  function exportKey(key,steps){if(!String(key).startsWith('mod:'))return key;
+    const all=(steps||[]).filter(s=>s.operator==='object.modifier_set'&&key.endsWith(':'+s.args?.name)),own=all.filter(s=>'mod:'+s.part+':'+s.args.name===key);
+    const sets=own.length?own:all;   // a piece that is joined later goes by the finished part's name on the page
+    return sets.length&&sets.at(-1).rec!=null&&new Set(sets.map(s=>s.object)).size===1?String(sets.at(-1).rec):key}
+
   const SHORT={cyl:'cylinder',ctr:'centre',cbore:'counterbore'};
   let called=n=>n;   // the name a part goes by on the page
   const partTitle=n=>capital(String(called(n)||'').replace(/([a-z])([A-Z])/g,'$1 $2').replace(/([A-Za-z])(\d)/g,'$1 $2').replace(/[._]+/g,' ').trim().toLowerCase().replace(/[a-z]+/g,w=>SHORT[w]||w))||'Part';
-  return {callParts:f=>{called=f},KINDS,known,clipText,clipSeconds,tool,mode,rows,runs,runTitle,firstRound,reason,sentence,merge,partTitle}
+  return {callParts:f=>{called=f},KINDS,exportKey,known,clipText,clipSeconds,tool,mode,rows,runs,runTitle,firstRound,reason,sentence,merge,partTitle}
 });
