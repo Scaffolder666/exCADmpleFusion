@@ -2,6 +2,7 @@
 // A reason ("why") or a part's goal may use only numbers that the part's drafts already contain.
 const NUM=/-?\d+(?:\.\d+)?/g;
 const flat=s=>String(s||'').replace(/\s+/g,' ').trim();
+const once=s=>s.replace(/\b([a-z]{3,}) \1\b/gi,'$1');       // "the mounting plate plate"
 // Preserve the ordered command tokens, including signs, units and axis keys.
 // Menu paths must also remain verbatim. The draft remains the fallback.
 function commandTokens(s){
@@ -24,7 +25,7 @@ function checkWording(reply,steps){
   const got=new Map((Array.isArray(reply?.steps)?reply.steps:[]).map(x=>[String(x?.key),x]));
   const byPart={};for(const s of steps)(byPart[s.part]=byPart[s.part]||[]).push(s.how);
   return steps.map(s=>{
-    const x=got.get(String(s.key)),title=flat(x?.title),how=flat(x?.how),why=flat(x?.why);
+    const x=got.get(String(s.key)),title=once(flat(x?.title)),how=flat(x?.how),why=flat(x?.why);
     const ok=title&&how&&title.split(' ').length<=8&&how.length<=400&&keepsFacts(s.how,how,s.part&&!(title.includes(s.part))?s.part:'');
     const w=why&&why.split(' ').length<=16&&onlyKnownNumbers(why,numbersOf(byPart[s.part]))?{why}:{};
     // one plain sentence, without numbers or keys; what to point out, only where it applies

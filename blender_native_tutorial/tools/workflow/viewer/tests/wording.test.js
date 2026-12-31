@@ -55,3 +55,18 @@ test('preserves menu paths',()=>{
   const step={key:'1',part:'Base',how:'Choose Mesh ▸ Cube.'};
   assert.equal(checkWording({steps:[{key:'1',title:'Add Base',how:'Choose Mesh ▸ Sphere.'}]},[step])[0].kept,true);
 });
+
+test('a name is not said twice in a row, and the prompt has no reason to copy',()=>{
+  const out=checkWording({steps:[{key:'1',title:'Extrude the Top mounting plate plate',how:'Press E, then Z, type 5, Enter.'}]},
+    [{key:'1',part:'Top mounting plate',how:'Press E, then Z, type 5, Enter.'}]);
+  assert.equal(out[0].title,'Extrude the Top mounting plate');
+  assert.ok(!handler.PROMPT.includes('nothing hides it'));
+});
+
+test('the same reason is given once in a lesson; what the author wrote stays',()=>{
+  const html=require('node:fs').readFileSync(__dirname+'/../index.html','utf8');
+  const src=html.slice(html.indexOf('function text(o)'),html.indexOf('// Plain wording from the AI'));
+  const M={operations:['a','b','c'].map(id=>({id})),content:{steps:{}}},edits={c:{why:'Same.'}};
+  const text=new Function('M','words','wordCount','wordOf','st',src+';return text')(M,{},0,()=>({why:'Same.'}),()=>({steps:edits}));
+  assert.deepEqual(M.operations.map(o=>text(o).why),['Same.','','Same.']);
+});
