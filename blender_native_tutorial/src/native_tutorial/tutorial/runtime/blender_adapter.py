@@ -592,7 +592,9 @@ def _request_tool_view(turn):
     hidden=_part_hidden(turn,step)
     drawn=op=='object.primitive_draw' and 'draw' in asked and tuple(Euler(step['args']['rotation'],'XYZ').to_matrix()@Vector((0,0,1)))
     front=_front_of_outline(i,TEACHER.target(S['window_id'],S['area_id'])[1].spaces.active.region_3d.view_rotation@Vector((0,0,1))) if TEACHER.target(S['window_id'],S['area_id']) else None
-    edges='select' in asked and len(step['frames'][0].get('selected_edges') or ())>1 and not step['frames'][0].get('selected_faces')
+    picked='select' in asked and step['frames'][0]
+    edges=picked and bool(picked.get('selected_edges')) and not picked.get('selected_faces')
+    if picked and picked.get('selected_faces') and not _target_in_sight(i):drawn=camera.selection_normal(picked)       # on the side that is not seen: the view goes there
     if along is None and ring is None and not (op=='mesh.inset' and 'use' in asked) and not hidden and not drawn and not edges and not front:return
     found=TEACHER.target(S['window_id'],S['area_id'])
     if not found or TEACHER.focus_to is not None or not camera.may_refocus(time.monotonic(),TEACHER.learner_input_at):return
@@ -3715,8 +3717,8 @@ def _maybe_action_hold(pos,now,late=False):
         needs=[a for a in adapt.holds_at(level,point,groups,teacher.tool_after_select(pos['step'])) if _action_applies(pos['step'],a)]
         if needs and 'mode' not in needs and _action_applies(pos['step'],'mode') and not _action_done(pos['index'],'mode'):
             needs.insert(0,'mode')    # the learner left Edit Mode: Tab first, said on the card too
-        if 'select' in needs and pos['step'].get('select') not in ('all_faces','all_edges','all_verts') and not _action_done(pos['index'],'look'):
-            needs.insert(needs.index('select'),'look')     # it faces away: turn the view first (user request 2026-12-24)
+        if 'select' in needs and pos['step'].get('select') not in ('all_faces','all_edges','all_verts') and not S['lesson'].get('project') and not _action_done(pos['index'],'look'):
+            needs.insert(needs.index('select'),'look')     # it faces away: turn the view first (user request 2026-12-24); in a lesson of parts the view goes there by itself (_request_tool_view)
         if 'select' in needs and pos['step'].get('select')=='keep' and not _action_done(pos['index'],'select') and not _action_done(pos['index'],'selectmode'):
             guide=_selection_guide(pos['index'],pos['index'])[1]
             if guide and guide['kind']=='faces':needs.insert(0,'selectmode')     # the selection was lost, and a click would pick a point now
@@ -3825,7 +3827,7 @@ def _follow_part(turn,step):
     spot=None if ready else _part_spot(boxes[0]);listed=spot[0] if spot and spot[1] is None else ''
     found=following.part(outline.plain(step.get('part')).lower() or 'part',moved,ready,listed)
     if listed and found['key']=='part':S['list_at']=time.monotonic()
-    if found and found['key']=='part' and key=='pick_part' and not listed and clicked==turn.setdefault('clicked',clicked):return None       # just asked for: no mistake until another part is clicked
+    if found and found['key']=='part' and key=='pick_part' and not listed and clicked==turn.setdefault('held_first',clicked):return None       # just asked for: no mistake until another part is clicked
     if found:return dict(found,place=boxes[0]) if found['key']=='part' and not listed else found
     if step['operator']=='object.modifier_add' and key=='mod_add' and len(active.modifiers)>turn['modifiers'][active.name]:
         return following.other_modifier(active.modifiers[-1].name,op_actions.MODIFIER_INFO[step['args']['type']][0])       # not the one asked for, or it would be done
