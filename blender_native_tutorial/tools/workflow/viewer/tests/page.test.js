@@ -14,7 +14,7 @@ test('rerendering while wording is in flight does not duplicate chapter requests
   const html=fs.readFileSync(__dirname+'/../index.html','utf8');
   const src=html.slice(html.indexOf('let words='),html.indexOf('function ruleChapter'));
   const make=new Function('deps',`
-    const {M,sections,chapters,stepKey,objName,localStorage,fetch}=deps;
+    const {M,sections,chapters,stepKey,objName,localStorage,EXCUpload}=deps;
     let editing=false,secSel=0;
     function wordOf(o){return words[M.id+':'+stepKey(o)]}
     function renderNotes(){wordSections(0)}
@@ -29,7 +29,7 @@ test('rerendering while wording is in flight does not duplicate chapter requests
   const calls=[];
   const app=make({M,sections,chapters:sections,stepKey:o=>o.id,objName:o=>o.id,
     localStorage:{getItem:()=>null,setItem:()=>{}},
-    fetch:(_,opts)=>new Promise(resolve=>calls.push({body:JSON.parse(opts.body),resolve}))});
+    EXCUpload:{ask:(_,body)=>new Promise(resolve=>calls.push({body,resolve}))}});
   app.open();app.open();
   assert.equal(calls.length,1);          // reading a chapter asks for that chapter only
   app.start();                           // the export asks for the rest
@@ -37,7 +37,7 @@ test('rerendering while wording is in flight does not duplicate chapter requests
   for(let i=0;i<6;i++){
     assert.ok(calls[i], 'expected request '+i);
     const q=calls[i];
-    q.resolve({ok:true,json:async()=>({steps:q.body.steps.map(s=>({key:s.key,title:'Title',how:'How'})),parts:{}})});
+    q.resolve({ok:true,out:{steps:q.body.steps.map(s=>({key:s.key,title:'Title',how:'How'})),parts:{}}});
     await new Promise(r=>setImmediate(r));
   }
   await done;
