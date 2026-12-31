@@ -402,7 +402,7 @@ class Teacher:
                 t=hiding.own_time(step,t,len(op_actions.sub_actions(step)));frame=step['frames'][round(t*(len(step['frames'])-1))]
             if step['operator']==outline_drawing.OPERATOR:
                 subs=op_actions.sub_actions(step);i,own=op_actions.part_of(subs,t);frame=outline_drawing.frame(step,subs[i]['key'],0. if p.get('asked') else own)      # asked: the learner draws it, on empty ground
-            else:frame=op_actions.axis_frame(step,t,blender_look) or frame
+            else:frame=op_actions.copy_frame(step,t) or op_actions.axis_frame(step,t,blender_look) or frame
         if not hasattr(self,'lesson_bounds'):
             vs=[v for f in step['frames'] for v in f['vertices']]
             self.lesson_bounds=([min(v[i] for v in vs) for i in range(3)],

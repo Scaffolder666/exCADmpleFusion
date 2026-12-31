@@ -535,7 +535,7 @@ def _part_at(obj):
 def _part_hidden(turn,step):
     """The handle to drag, or the place where the part goes, is out of the picture or under a panel: come back to it.
     Once for each direction, and each place the learner puts the part. Reads only."""
-    if step.get('operator')!='object.transform' or _dragging():return False
+    if step.get('operator') not in op_actions.MOVING or _dragging():return False
     win,area,region=_learner_window();obj=win.view_layer.objects.active if win else None
     if obj is None or region is None or obj.name not in turn.get('mine',()) or S.get('part_seen')==(_part_at(obj),_asked_keys(turn)):return False
     view=area.spaces.active.region_3d;move=_part_move(turn,step);axis=_part_axis(turn,step)
@@ -566,7 +566,7 @@ def _part_axis(turn,step):
     asked=_asked_keys(turn)
     size=next((x for x in _subs(step) if x['key'] in asked and x['key'].startswith('obj_resize') and x.get('hand') and not x.get('pull')),None)
     if not size:return None
-    a=step['args'];i='XYZ'.find(op_actions.hand_axis(a if not a.get('moves') else _move_of(a,size)))
+    i=_axis_of(size)
     return tuple(float(j==i) for j in range(3)) if i>=0 else None
 
 
@@ -585,7 +585,7 @@ def _request_tool_view(turn):
     ring=None
     if op=='object.transform' and 'obj_rotate' in asked:
         found=turning.motion(step['frames'][0]['vertices'],step['frames'][-1]['vertices']);ring=found and tuple(float(x) for x in found[0])
-    move=_part_move(turn,step) if op=='object.transform' and ring is None else None
+    move=_part_move(turn,step) if op in op_actions.MOVING and ring is None else None
     if move:along=move[0]
     if op=='object.transform':       # a handle that points at the eye has no way to go on the screen
         along=_part_axis(turn,step) or along
@@ -604,17 +604,17 @@ def _request_tool_view(turn):
         at=TEACHER.looking_at(found[1])
         if (rotation@Vector((0,0,1))).dot(view.view_rotation@Vector((0,0,1)))<.9998 or not camera.fits(centre,target[1],*at,target[2]) or op==outline_drawing.OPERATOR and at[1]>1.3*target[2]:TEACHER.go_to((centre,target[2],rotation),found[1])
         return
-    win,_,_=_learner_window();part=win.view_layer.objects.active if win and op=='object.transform' else None
+    win,_,_=_learner_window();part=win.view_layer.objects.active if win and op in op_actions.MOVING else None
     at=part.matrix_world.translation if part else _learner_selection_world() or view.view_location      # seen from where the camera is: beside the middle, that is another angle
     flat=view.view_perspective=='ORTHO';seen=rotation@Vector((0,0,1)) if flat else view.view_location+rotation@Vector((0,0,view.view_distance))-at
     if drawn or edges:at=Vector(target[0])+TEACHER.offset;seen=rotation@Vector((0,0,1)) if view.view_perspective=='ORTHO' else view.view_location+rotation@Vector((0,0,view.view_distance))-at
-    eye=camera.edges_eye(step['frames'][0],seen) if edges else camera.drawing_eye(drawn,seen,step['args'].get('eye')) if drawn else (camera.handle_eye if op in ('object.transform','transform.resize') else camera.pulling_eye)(along,seen) if along else camera.turning_eye(ring,seen) if ring else None
+    eye=camera.edges_eye(step['frames'][0],seen) if edges else camera.drawing_eye(drawn,seen,step['args'].get('eye')) if drawn else (camera.handle_eye if op in (*op_actions.MOVING,'transform.resize') else camera.pulling_eye)(along,seen) if along else camera.turning_eye(ring,seen) if ring else None
     if eye:rotation=teacher.looking_from(eye) or rotation
     if op=='mesh.extrude_region_move' and _pull_px(step,rotation)<camera.PULL_PX:target=camera.pulled_part(step) or target      # a few pixels long: come close to the face itself
     if move:
         zoom=camera.move_zoom(_pull_px(step,rotation,move),move[2],*TEACHER.looking_at(found[1]))
         target=move[2]      # where the part is now, not half-way of the whole step
-    zoom=zoom if move else target[2]/view.view_distance if drawn else 1. if edges or op in ('transform.resize','object.transform') else camera.pull_zoom(_pull_px(step,rotation),_handle_px() if op=='mesh.inset' else None,target[1],view.view_distance)
+    zoom=zoom if move else target[2]/view.view_distance if drawn else 1. if edges or op in (*op_actions.MOVING,'transform.resize') else camera.pull_zoom(_pull_px(step,rotation),_handle_px() if op=='mesh.inset' else None,target[1],view.view_distance)
     if part:S['part_seen']=(_part_at(part),asked)
     middle=at.copy() if hidden and not move else Vector(target[0])+TEACHER.offset
     if eye and not flat:rotation=teacher.looking_at_part(eye,at,(middle,view.view_distance*zoom),found[1]) or rotation
@@ -1231,7 +1231,7 @@ PART_TOOLS={'obj_translate':'builtin.move','obj_rotate':'builtin.rotate','obj_re
 def _part_tool(step,sub):
     """The toolbar tool that does this whole-part action with the mouse, or None (typed, or S pulled by hand)."""
     if sub and sub['key']=='draw':return f"builtin.primitive_{step['args']['kind']}_add"
-    if not sub or step.get('operator')!='object.transform' or not step.get('do') or not sub.get('hand') or sub.get('pull'):return None
+    if not sub or step.get('operator') not in op_actions.MOVING or not step.get('do') or not sub.get('hand') or sub.get('pull'):return None
     return PART_TOOLS.get(sub['key'].split(':')[0])
 
 
@@ -1243,7 +1243,7 @@ def _put_down(turn):
     Select tool has to be picked first. Reads only."""
     if turn.get('phase')!='you' or bpy.context.mode!='OBJECT' or not (_learner_tool() or '').startswith('builtin.primitive_'):return False
     if turn.get('fix'):return turn['fix']['key']=='part'
-    return next((it['key'] for it in turn.get('checklist') or () if not it['done']),None) in ('pick','pick_part','copy_move','hide_part')
+    return next((it['key'] for it in turn.get('checklist') or () if not it['done']),None) in ('pick','pick_part','copy_move','copy_here','hide_part')
 
 
 def _learner_tool():
@@ -1291,7 +1291,7 @@ def _part_drag(ctx,project,step,sub,lt,still=False):
     """Moving, sizing or turning a whole part by its coloured handle (user decision 2026-12-25): (pos,
     handle_pos, colour). While the teacher shows it, the hand holds the part it moves; on the learner's
     turn it shows the pull over and over (still: just at lt), from where their own part is."""
-    a=step.get('args') or {};check=sub.get('check') or {};start,place=check.get('start'),check.get('place')
+    check=sub.get('check') or {};start,place=check.get('start'),check.get('place')
     if sub['key'].split(':')[0] not in PART_TOOLS or not step.get('do') or not sub.get('hand') or not start or not place:return None
     k=_k();handle=_handle_px();mine=(S.get('turn') or {}).get('phase')=='you';obj=ctx.active_object if mine else None
     if mine and not still:lt=min(1.,(time.monotonic()%2.8)/2.);lt=lt*lt*(3-2*lt)
@@ -1321,7 +1321,7 @@ def _part_drag(ctx,project,step,sub,lt,still=False):
             want=(first-c).normalized();want.rotate(Matrix.Rotation(way*q,2));return max(ring,key=lambda p:(p-c).normalized().dot(want))
         i=max(range(3),key=lambda j:abs(axis[j]));grab,pos=at(from_),at(from_+angle*lt)
         return (pos,grab,AXIS_RGBA[i]) if grab is not None and pos is not None else None
-    i='XYZ'.find(op_actions.hand_axis(a if not a.get('moves') else _move_of(a,sub)))
+    i=_axis_of(sub)
     if i<0:return None
     e=Vector((0,0,0));e[i]=1.
     tip=screen(c3+e*handle/unit);d=(tip-c) if tip is not None else Vector((0,0))
@@ -1490,10 +1490,9 @@ def _draw_drawing_marks():
     finally:gpu.state.line_width_set(1);gpu.state.blend_set('NONE')
 
 
-def _move_of(a,sub):
-    """The one move of a step made of several (X, then Y, then Z) that this action does."""
-    number=int(sub['key'].split(':')[1]) if ':' in sub['key'] else 1
-    return dict(a,**a['moves'][number-1])
+def _axis_of(sub):
+    """Which way the coloured handle of this action goes (0, 1, 2), or -1."""
+    return 'XYZ'.index(sub['axis']) if sub.get('axis') else -1
 
 
 def _face_scale_drag(ctx,step,sub):
@@ -1814,7 +1813,7 @@ def _draw_teacher_gesture():
         task=aside['title'] if aside.get('key') in hiding.KEYS and not fix else _task_name(p['index']) if stage=='OPERATE' or label.startswith('Click the ') else ''
         if task:S['hand_says']=(task,time.monotonic())
         head=_fit_text(task,size,free-20-28*k);small=round(15*k) if task else size
-        if task and step['operator']=='object.transform' and _step_do(p['index']) and op_actions.is_typing(label):
+        if task and step['operator'] in op_actions.MOVING and _step_do(p['index']) and op_actions.is_typing(label):
             # Sized or placed by eye: how to do it with the mouse. Sizes and keys show once the card's bottom line is open;
             # settings that must be typed (a modifier's numbers) always show.
             label=(_current_sub(p) or {}).get('hand') or _step_label(p['index'])
@@ -2186,10 +2185,13 @@ def _need_acts(index,need,first):
         elif need in ('apply_all','join'):
             pieces=_pieces(index,sub);menu=performing.menu([x.strip() for x in sub['label'].split('▸')][-3:],'Object',_known(index,need)) if need=='apply_all' else [performing.join(len(pieces)-1)]
             if menu and all(_in_view(region,_part_middle(q)) for q in pieces):out=performing.gather(len(pieces)-1)+menu
+        elif need=='copy_here':
+            q=_part_middle(sub['check']['place'])
+            if _in_view(region,q):out=performing.copy_here(sub['keycap'])
         elif need=='copy_move':
             if _act_pull(sub,0.) and all(_in_view(region,_act_pull(sub,v)[0]) for v in (0.,1.)):out=performing.copy()
         elif sub.get('anchor') in ('add','Mesh','Object','Vertex') and control(sub['anchor']):out=performing.menu([x.strip() for x in sub['label'].split('▸')],sub['anchor'],_known(index,need))
-    if out and why and need=='copy_move':out[0]['say']=why         # it says the same
+    if out and why and need in ('copy_move','copy_here'):out[0]['say']=why         # it says the same
     elif out and why:
         at='part' if out[0]['at']=='drag' else ('piece',len(pieces)-1) if need in ('apply_all','join') else out[0]['at']
         out=[performing.beat(why,at,'circle')]+out
@@ -2278,7 +2280,7 @@ def _handle_line(sub,step):
         axis=Vector(turn[0]).normalized();out=axis.orthogonal().normalized()*RING*size
         line=[screen(middle+Matrix.Rotation(i*math.tau/64,3,axis)@out) for i in range(65)]
     else:
-        a=step['args'];i='XYZ'.find(op_actions.hand_axis(a if not a.get('moves') else _move_of(a,sub)))
+        i=_axis_of(sub)
         if i<0:return None
         tip=Vector((0,0,0));tip[i]=size;line=[c,screen(middle+tip)]
     return None if None in line else [tuple(q) for q in line]
@@ -3250,7 +3252,7 @@ def _action_done(index,action,turn=None):
             return (active is not None and active.type=='CURVE' and active.mode=='EDIT'
                     and (not step.get('part_switch') or _is_part(active,step['part_switch'])))
         if action=='mode':return active is None or active.mode=='OBJECT'
-        if action=='pick' and step['operator']=='object.duplicate' and _sub_done(index,'copy_move'):return True      # copied: now the copy is selected
+        if action=='pick' and step['operator']=='object.duplicate' and any(_sub_done(index,k) for k in ('copy_move','copy_here')):return True      # copied: now the copy is selected
         return _sub_done(index,action)
     win,obj=_learner_edit_mesh()
     if action=='mode' and obj is not None and step.get('part_switch'):   # Edit Mode on the right part
@@ -3754,7 +3756,7 @@ def _maybe_action_hold(pos,now,late=False):
 SHOW_SECONDS=2.0      # the teacher's part of a hold lasts at least this long (and until its sentence ends)
 
 
-FOLLOWED={'object.transform','object.modifier_add','object.modifier_set','object.modifier_apply'}      # steps about one part that is there already
+FOLLOWED={*op_actions.MOVING,'object.modifier_add','object.modifier_set','object.modifier_apply'}      # steps about one part that is there already
 
 
 PICK_PX=8      # Blender's own reach around a click
@@ -3804,10 +3806,12 @@ def _follow_part(turn,step):
         win,_,_=_learner_window();there={it[0].name for it in _there(spec['place'])}
         wrong=key=='hide_part' and any(it[0].hide_get(view_layer=win.view_layer) and it[0].name not in there for it in _scene_parts())
         return hiding.other(outline.plain(spec['place']['part']).lower()) if wrong else None
-    if step.get('operator') not in FOLLOWED or not boxes:return None
+    if step.get('operator') not in FOLLOWED or not boxes or key in ('pick','copy_move'):return None
     parts=_scene_parts()
     if 'mine' not in turn:       # as the learner's turn begins: which of their parts it is, and where the others are
         mine=[it for it in parts if any(_exact_place(it,b) for b in boxes)] or [it for it in parts if any(_same_place(it,b) for b in boxes)]
+        win,_,_=_learner_window();held=[it for it in mine if it[0]==win.view_layer.objects.active]
+        if step['operator']=='object.duplicate' and held:mine=held      # the copy, which is still where the first one is
         turn['mine']={it[0].name for it in mine};turn['modifiers']={it[0].name:len(it[0].modifiers) for it in mine};turn['pieces']={m.name:m.object for it in mine for m in it[0].modifiers if m.type=='BOOLEAN'}
         called=lambda it:next((outline.plain(p.get('part')).lower() for p in step.get('placements') or () if _exact_place(it,p)),'other part')
         turn['others']={it[0].name:(it[2],it[3],called(it)) for it in parts if it[0].name not in turn['mine']}
@@ -3817,7 +3821,7 @@ def _follow_part(turn,step):
     moved=[label for name,(lo,hi,label) in turn['others'].items() if name not in now or max(abs(now[name][2]-lo).max(),abs(now[name][3]-hi).max())>tol]
     win,_,_=_learner_window();layer=win.view_layer;active=layer.objects.active
     ready=active is not None and active.name in turn['mine'];clicked=active.name if active else ''
-    if step['operator']=='object.transform':ready=ready and {o.name for o in layer.objects if o.select_get(view_layer=layer)}<=turn['mine'] and active.select_get(view_layer=layer)
+    if step['operator'] in op_actions.MOVING:ready=ready and {o.name for o in layer.objects if o.select_get(view_layer=layer)}<=turn['mine'] and active.select_get(view_layer=layer)
     spot=None if ready else _part_spot(boxes[0]);listed=spot[0] if spot and spot[1] is None else ''
     found=following.part(outline.plain(step.get('part')).lower() or 'part',moved,ready,listed)
     if listed and found['key']=='part':S['list_at']=time.monotonic()
@@ -3842,7 +3846,7 @@ def _other_setting(turn,sub,modifiers):
 def _other_handle(turn,step,key,item):
     """The right part, pulled or turned by another coloured handle than the one asked for. Read-only."""
     sub=_sub(step,key) if key else None;what=str(key).split(':')[0]
-    if step['operator']!='object.transform' or what not in PART_TOOLS or not (sub or {}).get('hand'):return None
+    if step['operator'] not in op_actions.MOVING or what not in PART_TOOLS or not (sub or {}).get('hand'):return None
     turned=item[0].matrix_world.to_quaternion()
     if (turn.get('at') or (None,))[0]!=key:turn['at']=(key,item[2],item[3],turned)       # as this pull began
     _,lo,hi,then=turn['at']
@@ -3851,7 +3855,7 @@ def _other_handle(turn,step,key,item):
         goal=turning.motion(step['frames'][0]['vertices'],step['frames'][-1]['vertices']);by=turned@then.inverted()
         angle=min(by.angle,2*math.pi-by.angle)
         return following.handle('turned',sub['hand']) if goal and angle>math.radians(12) and abs(by.axis.dot(Vector(goal[0]).normalized()))<.9 else _not_there(what,sub,left)
-    a=step['args'];axis='XYZ'.find(op_actions.hand_axis(a if not a.get('moves') else _move_of(a,sub)));goal=(_subs(step)[-1].get('check') or {}).get('place')
+    axis=_axis_of(sub);goal=(_subs(step)[-1].get('check') or {}).get('place')
     if axis<0 or not goal:return None
     size=lambda l,h:[y-x for x,y in zip(l,h)];mid=lambda l,h:[(x+y)/2 for x,y in zip(l,h)]
     if what=='obj_resize':
@@ -3863,7 +3867,7 @@ def _other_handle(turn,step,key,item):
 def _part_left(turn,step,sub,item):
     """(done, left) of one move, turn or resize of a whole part along its own handle, since this pull began: scene units,
     radians, or shares of the size. Read-only."""
-    a=step['args'];check=sub.get('check') or {};key,lo,hi,then=turn['at'] if turn.get('at') else (None,item[2],item[3],None)
+    check=sub.get('check') or {};key,lo,hi,then=turn['at'] if turn.get('at') else (None,item[2],item[3],None)
     if key!=sub['key']:lo,hi,then=item[2],item[3],None
     if sub['key'].startswith('obj_rotate'):
         goal=turning.motion(step['frames'][0]['vertices'],step['frames'][-1]['vertices'])
@@ -3871,7 +3875,7 @@ def _part_left(turn,step,sub,item):
         by=item[0].matrix_world.to_quaternion()@then.inverted() if then else None
         done=math.remainder(by.angle*(1 if by.axis.dot(Vector(goal[0]))>=0 else -1),math.tau) if by else 0.
         return done,math.remainder(goal[1]-done,math.tau)
-    i='XYZ'.find(op_actions.hand_axis(a if not a.get('moves') else _move_of(a,sub)));place=check.get('place')
+    i=_axis_of(sub);place=check.get('place')
     if i<0 or not place:return None
     if sub['key'].startswith('obj_resize'):
         was,now,want=(max(1e-9,h[i]-l[i]) for l,h in ((lo,hi),(item[2],item[3]),(place['lo'],place['hi'])))
@@ -3920,7 +3924,7 @@ def _part_move(turn,step):
     win,_,_=_learner_window();obj=win.view_layer.objects.active if win else None
     if not sub or not (sub.get('check') or {}).get('place') or obj is None or obj.type!='MESH' or obj.name not in turn.get('mine',()):return None
     points=_world_points(obj);left=_part_left(turn,step,sub,(obj,0,points.min(0),points.max(0)))
-    a=step['args'];i='XYZ'.find(op_actions.hand_axis(a if not a.get('moves') else _move_of(a,sub)))
+    i=_axis_of(sub)
     if not left or i<0:return None
     axis=tuple(float(j==i) for j in range(3));there=points.copy();there[:,i]+=left[1]
     return axis,abs(left[1]),camera.sphere([tuple(p-TEACHER.offset) for q in (points,there) for p in (Vector(q.min(0)),Vector(q.max(0)))])
@@ -3971,7 +3975,7 @@ def _pulled_share(step):
 
 def _dragging():
     """A tool is in the middle of its drag: what is there now is not yet what the learner made."""
-    return any(m.bl_idname.startswith(('MESH_OT','TRANSFORM_OT','VIEW3D_OT_interactive')) for w in bpy.context.window_manager.windows for m in w.modal_operators)
+    return any(m.bl_idname.startswith(('MESH_OT','TRANSFORM_OT','OBJECT_OT_duplicate','VIEW3D_OT_interactive')) for w in bpy.context.window_manager.windows for m in w.modal_operators)
 
 
 def _follow_tick(turn,now):
@@ -4743,6 +4747,8 @@ def _object_check(spec):
         src=[it for it in parts if _exact_place(it,place)] or [it for it in parts if _same_place(it,place)]
         # obj_linked: Alt+D, a linked copy of the part to copy
         return any(active.data==it[0].data for it in src) and (spec['type']=='obj_pick' or active.data.users>=spec['users'])
+    if spec['type']=='obj_copied':       # the copy is there, on top of the first one or already on its way
+        return not _dragging() and len(_scene_parts())>=spec['objects'] and any(_same_place(item,p) for p in [spec['place'],*spec['places']])
     if spec['type']=='obj_all_applied':  # Convert to Mesh: no piece has a modifier left
         return _same_place(item,spec['place']) and not any(it[0].modifiers for p in [spec['place'],*spec['pieces']] for it in _there(p))
     if spec['type']=='obj_joined':

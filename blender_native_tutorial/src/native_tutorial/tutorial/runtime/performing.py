@@ -226,6 +226,11 @@ def copy():
     return [beat('Shift+D makes a copy.', 'drag', 'circle', sweep=(0., 0.)), beat('It goes here.', 'drag', 'drag', sweep=(0., 1.))]
 
 
+def copy_here(keys):
+    """A copy that stays on top of the first one."""
+    return [beat(f'{keys} makes a copy.', 'pick', 'circle'), beat('Right-click: it stays right here.', 'pick')]
+
+
 def join(pieces):
     """Making one part of several (pieces: how many besides the one that stays)."""
     return beat('Press Ctrl+J: now it is one part.', ('piece', pieces), 'link', seconds=LINK * max(1, min(pieces, 3)))

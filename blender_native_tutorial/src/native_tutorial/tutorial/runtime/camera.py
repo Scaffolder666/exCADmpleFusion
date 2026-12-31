@@ -269,7 +269,7 @@ def suits(step):
     op=step.get('operator')
     if op=='mesh.extrude_region_move':
         n=selection_normal(step['frames'][0]);return lambda v:n is None or pulling_eye(n,v) is None
-    if op=='object.transform' and (step.get('args') or {}).get('transform')=='translate':
+    if op=='object.duplicate' or op=='object.transform' and (step.get('args') or {}).get('transform')=='translate':
         way=[abs(x) for x in step['args'].get('value') or (0,0,0)];axis=tuple(float(i==way.index(max(way))) for i in range(3))
         return lambda v:handle_eye(axis,v) is None
     return lambda v:True

@@ -193,6 +193,9 @@ def start_box(step):
 HAND={'translate':('Move tool','drag the {} arrow'),'rotate':('Rotate tool','turn the {} ring, holding Ctrl'),'resize':('Scale tool','drag the {} handle')}
 
 
+MOVING=('object.transform','object.duplicate')       # a whole part is moved; a copy is pulled to its place by hand too
+
+
 def hand_axis(a):
     """'X', 'Y' or 'Z' when the change follows one handle, else ''."""
     axis=a['orient_axis'] if a['transform']=='rotate' else _typed_transform(a,None)[:1]
@@ -225,7 +228,7 @@ def hand_lines(step,sub):
         pick=[f"click the {n} box and pick the {re.sub(r'(?<=[a-z0-9])(?=[A-Z])',' ',v).lower()} from the list" for want,(n,v) in rows if isinstance(want,dict)]
         how=(f"set {', '.join(first)}, then " if first else '')+' and '.join(pick)
         return f"In the modifier panel I {how}.",f"In the modifier panel, {how}"
-    if sub['key'].startswith('obj_') and step.get('operator')=='object.transform':
+    if sub['key'].startswith('obj_') and step.get('operator') in MOVING:
         if not sub.get('hand'):return step['do'],step['do']
         if sub.get('pull'):      # read from the action, not the step: one step can hold several pulls
             axis=sub['pull']
@@ -324,7 +327,7 @@ def object_actions(step,mm=None):
         local=''
         if a.get('orient')=='LOCAL' and typed[:1] in 'XYZ':     # the axis twice: the part's own axis
             typed=typed[0]+' '+typed;local=f' Pressing {typed[0]} twice uses the part’s own {typed[0]} axis, not the world’s.'
-        return [{'key':'obj_'+a['transform'],'keycap':key,'label':f'{name} ({key})  ▸  type {typed}  ▸  Enter','anchor':None,'hand':_by_hand(a),
+        return [{'key':'obj_'+a['transform'],'keycap':key,'label':f'{name} ({key})  ▸  type {typed}  ▸  Enter','anchor':None,'hand':_by_hand(a),'axis':hand_axis(a),
                  'pull':typed[:1] if _by_hand(a) and _grows_a_lot(a) else '',
                  'say':f'With the part selected in Object Mode I press {key} to {verb} it, type {typed} and press Enter.{local}',
                  'again':f'{key}, {typed}, Enter.','you':f'Press {key}, type {typed}, then Enter',
@@ -340,6 +343,7 @@ def object_actions(step,mm=None):
     if op=='object.duplicate':
         src=places.get(a['source'])
         if src is None:return []
+        if a['orient']=='GLOBAL' and any(a['value']) and step.get('do'):return _copy_by_hand(step,a,src,mine,mm)
         at['start']=src                 # a fresh copy still sits on its source: not moved yet
         key,name=('Alt+D','Duplicate Linked') if a['linked'] else ('Shift+D','Duplicate')
         typed=_typed_transform({'transform':'translate','value':a['value']},mm)
@@ -988,6 +992,40 @@ def check(spec,ref,now,teacher_span):
         moved=((now['sel_lo'][i]+now['sel_hi'][i])-(ref['sel_lo'][i]+ref['sel_hi'][i]))/2*k
         return _near(moved,spec['value'],TOL_DRAG_SPAN*teacher_span,0.)
     return False
+
+
+def _copy_by_hand(step,a,src,mine,mm):
+    """A copy in two plain moves: it is made where the first one is, then pulled to its place by the arrows, up first."""
+    linked=a['linked'];key,name=('Alt+D','Duplicate Linked') if linked else ('Shift+D','Duplicate')
+    ways=[i for i in (2,0,1) if abs(a['value'][i])>1e-6];stages=[];lo,hi=list(src['lo']),list(src['hi'])
+    for i in ways:
+        lo[i]+=a['value'][i];hi[i]+=a['value'][i];stages.append({**mine,'lo':list(lo),'hi':list(hi)})
+    moves=[{'transform':'translate','value':[a['value'][j] if j==i else 0. for j in range(3)],'orient_axis':'Z'} for i in ways]
+    pulls=[]
+    for k,m in enumerate(moves):
+        way=object_actions({**step,'operator':'object.transform','frames':None,'args':m},mm)[0]
+        pulls.append({**way,'key':'obj_translate'+(f':{k+1}' if k else ''),
+                      'check':{'type':'obj_at','place':stages[k],'places':stages[k:],'start':stages[k-1] if k else src,**({'axis':ways[k]} if k<len(ways)-1 else {})}})
+    why='Alt+D makes a linked copy: a later change to one changes them all.' if linked else 'Shift+D makes a separate copy we can change on its own.'
+    return [{'key':'pick','keycap':'','label':'Click the part to copy','anchor':None,
+             'say':'I click the part to copy.','again':'Click the part to copy.','you':'Click the part to copy',
+             'check':{'type':'obj_pick','place':src}},
+            {'key':'copy_here','keycap':key,'label':f'{name} ({key})  ▸  right-click','anchor':None,
+             'say':f'{why} A right-click leaves it right on top of the first one.','again':f'{key}, then right-click.',
+             'you':f'Press {key}, then right-click. The copy is now right on top of the first one',
+             'check':{'type':'obj_copied','place':src,'places':stages,'objects':sum(1 for p in step['placements'] if not p.get('given'))}}]+pulls
+
+
+def copy_frame(step,t):
+    """The teacher's frame for a copy that is pulled to its place, one arrow after the other; None for any other step."""
+    if step.get('operator')!='object.duplicate' or not step.get('frames'):return None
+    subs=sub_actions(step);n=next((i for i,s in enumerate(subs) if s['key']=='obj_translate'),None)
+    if n is None:return None
+    i,own=part_of(subs,t);first=step['frames'][0];by=[0.,0.,0.]
+    for k,s in enumerate(subs[n:i+1],n):
+        if s.get('axis'):
+            j='XYZ'.index(s['axis']);by[j]=(s['check']['place']['lo'][j]-s['check']['start']['lo'][j])*(own if k==i else 1.)
+    return dict(first,vertices=[[v[j]+by[j] for j in range(3)] for v in first['vertices']])
 
 
 def axis_frame(step,t,look):

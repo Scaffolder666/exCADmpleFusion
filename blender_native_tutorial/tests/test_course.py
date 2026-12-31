@@ -957,6 +957,7 @@ class HierarchyAndAidTests(unittest.TestCase):
 
     def test_tool_to_click_before_a_part_is_dragged(self):
         f = _adapter_functions('_part_tool')
+        f['op_actions'] = types.SimpleNamespace(MOVING=('object.transform', 'object.duplicate'))
         f['PART_TOOLS'] = {'obj_translate': 'builtin.move', 'obj_rotate': 'builtin.rotate', 'obj_resize': 'builtin.scale'}
         step = {'operator': 'object.transform', 'do': 'Move the pin.'}
         hand = {'hand': 'Move tool  ▸  drag the red arrow'}

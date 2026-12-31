@@ -220,7 +220,7 @@ def learner_mesh_from_frame(obj, frame, project):
 
 
 OBJ_DOABLE = ('draw', 'mode', 'pick_part', 'add', 'part_place', 'turn_part', 'pick', 'linked', 'move_copy',
-              'obj_translate', 'obj_rotate', 'obj_resize', 'apply', 'mod_add', 'mod_set', 'mod_apply', 'copy_move', 'join',
+              'obj_translate', 'obj_rotate', 'obj_resize', 'apply', 'mod_add', 'mod_set', 'mod_apply', 'copy_move', 'copy_here', 'join',
               'curve_add', 'curve_pick', 'curve_move', 'curve_bevel', 'convert')
 WHOLE_PART = ('OBJECT', 'EDIT_CURVE')       # taught by their own actions (curves: 2026-12-19)
 
@@ -324,6 +324,9 @@ def do_obj(nt, step, need):
     elif need.startswith('obj_'):       # G / R / S, typed value, Enter
         kind, _, nth = need[4:].partition(':')      # obj_resize:2: the second of S X, S Y, S Z in one step
         if a.get('moves'):a = {**a, **a['moves'][int(nth or 1) - 1]}
+        if op == 'object.duplicate':        # the copy is pulled along one arrow after the other
+            way = 'XYZ'.index(next(x['axis'] for x in nt._subs(step) if x['key'] == need))
+            a = {'value': [v if i == way else 0. for i, v in enumerate(a['value'])]}
         if ROUGH != 1.:                   # by eye: one move too far, the next one short
             # A size is off by that share. A place is aimed at the goal on screen, however far the part
             # travels: off by an eighth of that share of the model's size (8 % -> 1 %).
@@ -358,6 +361,8 @@ def do_obj(nt, step, need):
                 if isinstance(value, dict):value = find_part(nt, places[value['part']])
                 elif isinstance(value, list):value = tuple(value)
                 setattr(mod, key, value)
+    elif need == 'copy_here':           # Shift+D / Alt+D, right-click: it stays where it is
+        (bpy.ops.object.duplicate_move_linked if a['linked'] else bpy.ops.object.duplicate_move)()
     elif need == 'copy_move':           # Shift+D / Alt+D, typed value (Z Z = the part's own axis), Enter
         src = bpy.context.active_object
         value = Vector(a['value'])
@@ -524,7 +529,7 @@ def build_object_step(nt, step):
     elif step['operator'] == 'object.place':
         do_obj(nt, step, 'turn_part')
     elif step['operator'] == 'object.duplicate':
-        for need in ('pick', 'copy_move'):do_obj(nt, step, need)
+        for need in [x['key'] for x in nt._subs(step) if x['key'] not in ('pick_part', 'hide_part', 'show_parts')]:do_obj(nt, step, need)
     else:
         for need in ('pick', 'linked', 'move_copy'):do_obj(nt, step, need)
     bpy.context.view_layer.update()
