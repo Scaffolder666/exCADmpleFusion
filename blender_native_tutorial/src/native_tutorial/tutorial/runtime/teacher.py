@@ -157,7 +157,7 @@ class Teacher:
         self.teacher_mode='OBJECT';self.select_mode='VERT';self.prev_select_mode='VERT'
         self.mode_switch_key=None;self.select_switch_key=None
         self.learner_input_at=None;self.focus_area=None;self.focus_last=None
-        self.view_goal=None;self.settled=None;self.cut_short=False
+        self.view_goal=None;self.settled=None;self.cut_short=False;self.placed=None
     def note_learner_input(self,click=False):
         self.learner_input_at=time.monotonic();self.round=None
         if self.focus_to is not None:
@@ -264,7 +264,7 @@ class Teacher:
         snapping.open_view(area.spaces.active)          # a view that was cut open for an outline: whole again
         view=area.spaces.active.region_3d
         self.focus_from=(view.view_location.copy(),float(view.view_distance),view.view_rotation.copy())
-        self.focus_to=(_shifted_centre(goal,area),goal[1],goal[2].copy())
+        self.focus_to=(_shifted_centre(goal,area),goal[1],goal[2].copy());self.placed=float(goal[1])
         self.focus_time=time.monotonic();self.focus_area=area.as_pointer();self.focus_last=None
 
     def go_round(self,goal,area):
@@ -288,6 +288,11 @@ class Teacher:
         view=area.spaces.active.region_3d;at=snapping.centre(area.spaces.active)
         moved=_shifted_centre((at,float(view.view_distance),view.view_rotation),area)-at
         return tuple(at-moved),float(view.view_distance)
+
+    def left_far(self,area,distance):
+        """The teacher went back to show a long way, and the learner has not zoomed since: too far for work seen from `distance`."""
+        now=float(area.spaces.active.region_3d.view_distance)
+        return self.placed is not None and abs(now/self.placed-1.)<.01 and now>camera.TOO_FAR*distance
 
     def turned_round(self,area):
         """The learner only turned the view since the teacher last placed it: no pan, no jump. Only reads the view."""

@@ -481,7 +481,7 @@ def _request_work_focus(pos):
     target=camera.work_target(lesson['steps'],i,_model_sphere(lesson)[1])
     if not target:return
     centre,radius,distance=target;centre=tuple(c+o for c,o in zip(centre,TEACHER.offset))
-    at=TEACHER.looking_at(found[1]);there=camera.fits(centre,radius,*at,distance,camera.smallest(lesson['steps'][i]))
+    at=TEACHER.looking_at(found[1]);there=camera.fits(centre,radius,*at,distance,camera.smallest(lesson['steps'][i])) and not TEACHER.left_far(found[1],distance)
     view=found[1].spaces.active.region_3d
     front=_front_of_outline(i,view.view_rotation@Vector((0,0,1))) or camera.turned_shape(lesson['steps'],i) and camera.DEFAULT_EYE      # turned round: seen as a solid again
     if front:
@@ -5032,9 +5032,11 @@ def _step_do(index):
 
 def _step_reason(index):
     """What the step is good for, if the lesson says it in one short sentence without sizes. A piece that is made to cut
-    with says what it will cut, unless the author wrote a reason."""
-    if S['lesson']['steps'][index].get('why_source')!='author-written' and cutting.purpose(S['lesson']['steps'],index):return cutting.purpose(S['lesson']['steps'],index)
-    text=str(S['lesson']['steps'][index].get('why') or '').strip()
+    with says what it will cut, unless the author wrote a reason. The same reason is given once, at its first step."""
+    steps=S['lesson']['steps'];own=steps[index].get('why_source')=='author-written'
+    if not own and cutting.purpose(steps,index):return cutting.purpose(steps,index)
+    text=str(steps[index].get('why') or '').strip()
+    if not own and any(str(s.get('why') or '').strip()==text for s in steps[:index]):return ''
     return text if _step_do(index) and len(text.split())<=16 and not re.search(r'\d',text) else ''
 
 

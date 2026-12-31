@@ -315,6 +315,25 @@ class SpotlightTests(unittest.TestCase):
         self.assertLess(body.index('_draw_spotlight()'),body.index('_draw_turn_card()'))
         self.assertIn('_draw_light()',self.fn['_draw_real_ui'])
         self.assertIn('_model_hole(region)',self.fn['_draw_spotlight'])
+    def test_a_view_that_went_far_comes_back(self):
+        # A copy pulled a long way needs a far view; the next small work does not. A learner's own zoom stays.
+        import ast,types
+        src=(ROOT/'tutorial'/'runtime'/'teacher.py').read_text();tree=ast.parse(src)
+        fn=next(n for n in ast.walk(tree) if isinstance(n,ast.FunctionDef) and n.name=='left_far')
+        env={'camera':types.SimpleNamespace(TOO_FAR=1.4)};exec(ast.unparse(fn),env)
+        area=lambda d:types.SimpleNamespace(spaces=types.SimpleNamespace(active=types.SimpleNamespace(region_3d=types.SimpleNamespace(view_distance=d))))
+        far=lambda placed,now,wanted:env['left_far'](types.SimpleNamespace(placed=placed),area(now),wanted)
+        self.assertTrue(far(240.,240.,144.));self.assertFalse(far(240.,300.,144.));self.assertFalse(far(180.,180.,144.));self.assertFalse(far(None,240.,144.))
+        self.assertIn('not TEACHER.left_far(found[1],distance)',self.src if hasattr(self,'src') else (ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text())
+
+    def test_the_same_reason_is_given_once(self):
+        import ast,re,types
+        tree=ast.parse((ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text())
+        fn=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='_step_reason')
+        steps=[{'why':'Same.'},{'why':'Same.'},{'why':'Same.','why_source':'author-written'},{'why':'Other.'}]
+        env={'S':{'lesson':{'steps':steps}},'cutting':types.SimpleNamespace(purpose=lambda *a:''),'_step_do':lambda i:'x','re':re};exec(ast.unparse(fn),env)
+        self.assertEqual([env['_step_reason'](i) for i in range(4)],['Same.','','Same.','Other.'])
+
     def test_dark_while_the_teacher_works_and_bright_on_the_learners_turn(self):
         # User decision 2026-12-31: darkening is the teacher's way to say "look here"; the learner is free.
         import sys;sys.path.insert(0,str(ROOT/'tutorial'/'runtime'))
