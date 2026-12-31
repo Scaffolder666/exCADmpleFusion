@@ -39,6 +39,9 @@ def _write(tools, values):
 OPENED = {}             # a 3D view that was cut open: its pointer -> (its clip end, how far its centre was moved)
 
 
+PANE_UP, POINT_UP, CUT_UP = .0005, .001, .003       # over the plane of an outline, in parts of its size: the clear pane, the points, the cut
+
+
 def open_view(space, places=()):
     """Cut away what stands in front of the outline that is drawn, as in a section: it can lie inside a part, where one would
     neither see one's own line nor snap. The view becomes a parallel one, as Blender's own front view, of the same size: in
@@ -58,7 +61,7 @@ def open_view(space, places=()):
                     # a parallel view shows as much before its centre as behind it: the centre goes down so that it begins at the outline
                     here = view.view_location + front * (max(high) - view.view_location.dot(front))
                     view.view_distance = eye - max(high)
-                    moved = front * (deep - .003 * size)
+                    moved = front * (deep - CUT_UP * size)
                     OPENED[key] = space.clip_end, moved
                     view.view_location = here - moved
                     space.clip_end = 2 * deep
@@ -90,7 +93,7 @@ def show(scene, places, turn, glass=0.):
     glass: half the size of a clear pane just behind the first point. Blender does not snap to what lies behind a face: without
     it, seen from the front, the mouse may go to the corner of an older part below. Its own corners count as points too: it is
     either large, with corners out of the picture, or there is only one point to go to. The points then stand a hair before
-    their places: a face of an older part in the same plane would hide them."""
+    their places and the pane between the two: older parts often end in the same plane, and their corners would count too."""
     size = max((Vector(p) - Vector(places[0])).length for p in places) or glass
     here = points()
     if len(here) != len(places) or any(o.name not in scene.objects for o in here):
@@ -100,7 +103,7 @@ def show(scene, places, turn, glass=0.):
         mesh.from_pydata([(0, 0, 1)], [], [])       # a lone point faces away from the origin of its object: along Z
         here = [bpy.data.objects.new(NAME + str(i), mesh) for i in range(1, len(places) + 1)]
         if glass:
-            behind = 1 - .003 * size
+            behind = 1 - (POINT_UP - PANE_UP) * size
             here[0].data = pane = bpy.data.meshes.new(NAME + 'pane')
             pane.from_pydata([(0, 0, 1), *((x * glass, y * glass, behind) for x, y in PANE)], [], [(1, 2, 3, 4)])
             clear = bpy.data.materials.new(NAME + 'glass')
@@ -115,7 +118,7 @@ def show(scene, places, turn, glass=0.):
         _write(tools, OURS)
     m = turn.to_matrix().to_4x4()
     for o, p in zip(here, places):
-        want = Matrix.Translation(Vector(p) - m.col[2].xyz * (1 - (.0005 * size if glass else 0))) @ m
+        want = Matrix.Translation(Vector(p) - m.col[2].xyz * (1 - (POINT_UP * size if glass else 0))) @ m
         if any(abs(a - b) > 1e-6 for r, s in zip(want, o.matrix_world) for a, b in zip(r, s)):
             o.matrix_world = want
 

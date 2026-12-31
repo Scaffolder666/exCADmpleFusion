@@ -97,3 +97,8 @@ def test_a_view_cut_open_for_an_outline_comes_back():
     assert all(abs(a - b) < 1e-6 for a, b in zip(s.centre(space), (5, 5, 20)))
     s.open_view(space)
     assert (view.view_perspective, space.clip_end) == ('PERSP', 1000.) and abs(view.view_location[2] + view.view_distance - 100) < 1e-6
+
+
+def test_the_pane_covers_older_corners_in_the_same_plane_and_not_the_points():
+    s, *_ = scene_with_points((True, 'DEFAULT', ['VERTEX']))
+    assert 0 < s.PANE_UP < s.POINT_UP < s.CUT_UP
