@@ -295,3 +295,11 @@ User decision after a review by another AI; the user approved five points before
 
 - **Not done, on purpose.** No Hide button, no step that removes the pieces, no new control.
 - **Status.** Exported from the page with this change: all clips arrive. Played in Blender 5.3 by a scripted learner. Not tried with a person.
+
+## 2026-12-31 — A finished chapter is said once
+
+| Change | Need | Reason and evidence | Assumption |
+|---|---|---|---|
+| "That finishes the battery." and "That finishes the main chassis: lower body, corner holes." | The spoken line repeated the chapter's name in front of every part | Heard in the spider robot: "the main chassis: main chassis lower body, main chassis corner holes" | A part whose name begins with the chapter's name is still known without it |
+
+- **Status.** The same rule makes the lines for Blender. Local; not live yet.
