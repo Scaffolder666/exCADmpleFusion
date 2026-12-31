@@ -77,11 +77,11 @@ def voice_rate(speed):
     return int(VOICE_WPM*max(.85,min(1.25,float(speed)**.5)))
 
 
-def spoken_script(text):
+def spoken_script(text,rest=600):
     """`say` input with a short breath after each sentence and a pause at the
     end (macOS drops the last few hundred ms of a file)."""
     t=re.sub(r'([.!?])\s+',r'\1 [[slnc 350]] ',text.strip())
-    return t+' [[slnc 600]]'
+    return t+f' [[slnc {rest}]]'
 
 
 _VOICE=[]
@@ -194,7 +194,8 @@ class Teacher:
         if self.audio_dir:
             self.audio_dir.cleanup();self.audio_dir=None
         self.audio_file=None
-    def narrate(self,p,speed=1,lesson=None,text_override=None):
+    def narrate(self,p,speed=1,lesson=None,text_override=None,brief=False):
+        """brief: one of several short sentences of a gesture, with only a breath before the next."""
         if sys.platform!='darwin':return
         key=(p['index'],p['stage'])
         if key==self.spoken or key in getattr(self,'said',()):return   # each sentence once until the learner seeks or replays
@@ -204,14 +205,14 @@ class Teacher:
         if self.voice_pending():return False
         self.stop_voice();self.spoken=key;self.audio_error=None;self.audio_done_at=None
         if not hasattr(self,'said'):self.said=set()
-        self.said.add(key)
+        self.said.add(key);self.tail=.05 if brief else AUDIO_TAIL
         text=text_override if text_override is not None else (engine.decision_narration(lesson,p) if lesson else '')
         if not text.strip():return
         try:
             self.audio_dir=tempfile.TemporaryDirectory(prefix='excam-voice-')
             script=Path(self.audio_dir.name)/'sentence.txt'
             # Trailing silence (spoken_script) keeps the last words from being cut.
-            script.write_text(spoken_script(text),encoding='utf8')
+            script.write_text(spoken_script(text,200 if brief else 600),encoding='utf8')
             self.voice_cmd=['-r',str(voice_rate(speed)),'-f',str(script)]
             self.voice_used=mac_voice()
             self.speech=subprocess.Popen(['/usr/bin/say']+(['-v',self.voice_used] if self.voice_used else [])+self.voice_cmd,
@@ -243,7 +244,7 @@ class Teacher:
         # Let the audio device finish the tail before anything moves on.
         now=time.monotonic()
         if getattr(self,'audio_done_at',None) is None:self.audio_done_at=now
-        return now-self.audio_done_at<AUDIO_TAIL
+        return now-self.audio_done_at<getattr(self,'tail',AUDIO_TAIL)
     def focus_pending(self):
         return self.focus_to is not None
 

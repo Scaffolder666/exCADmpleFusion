@@ -115,8 +115,8 @@ def not_there(kind, hand, over, keys=''):
 def other_setting(setting, wanted):
     """A Boolean's piece or operation is not the one of the lesson. The hand stays at it."""
     if setting == 'operation':
-        return {'key': 'more', 'title': f'Choose {wanted}', 'text': f'In the modifier panel, click {wanted}. The other buttons do not make this shape.'}
-    return {'key': 'more', 'title': 'That is another part', 'text': f'Click the Object box again and choose {wanted}.'}
+        return {'key': 'more', 'title': f'Choose {wanted}', 'say': f'Not that one. This one: {wanted}.', 'text': f'In the modifier panel, click {wanted}. The other buttons do not make this shape.'}
+    return {'key': 'more', 'title': 'That is another part', 'say': f'That is another part. Click here again, and choose {wanted}.', 'text': f'Click the Object box again and choose {wanted}.'}
 
 
 def other_modifier(got, wanted):
