@@ -1383,7 +1383,8 @@ def _outline_asked():
     """(step, 'first' or 'line') while an outline is being drawn, by the learner or by the teacher; else None."""
     turn=S.get('turn') or {}
     if not S.get('lesson') or turn.get('first')==START or turn.get('ok_at'):return None
-    if turn:step=S['lesson']['steps'][turn['first']];key=next((it['key'] for it in turn.get('checklist') or () if not it['done']),None)
+    if _performing():step=S['lesson']['steps'][turn['first']];key=turn['acts'][turn['act']]['need']
+    elif turn:step=S['lesson']['steps'][turn['first']];key=next((it['key'] for it in turn.get('checklist') or () if not it['done']),None)
     else:p=engine.position(S['lesson'],S['elapsed']);step=p['step'];key=(_current_sub(p) or {}).get('key')
     return (step,key) if step.get('operator')==outline_drawing.OPERATOR and key in ('first','line') else None
 
@@ -1589,6 +1590,7 @@ def _draw_teacher_gesture():
     except Exception:pass
     ctx=bpy.context;region=ctx.region
     p=engine.position(S['lesson'],S['elapsed']);step=p['step'];stage=p['stage']
+    if not S.get('turn') and stage in ('OPERATE','PARAMETER') and _subs(step) and all((p['index'],s['key']) in (S.get('held_points') or ()) for s in _subs(step)):return       # done: nothing more to point at
     fix=(S.get('turn') or {}).get('fix')
     if stage not in ('TOOL','SELECT','OPERATE','PARAMETER') or fix and not fix.get('place') and fix['key']!='more':return      # the card says what to put right first
     def project(point):
@@ -2101,9 +2103,13 @@ def _performing():
 def _straight_on(pos,now,scripted):
     """Nothing else is to be shown before the hand's own gestures: playback goes straight to them, with no silence between."""
     i,step=pos['index'],pos['step'];held=S.get('held_points') or ()
-    if _free() or _practice_level() not in adapt.FINE_LEVELS or scripted or S.get('turn') or pos['stage'] in ('PARAMETER','WHY') or not _object_step(step) and pos['stage']!='OPERATE':return False
-    if pos['stage']!='OPERATE' and (i,'mode') not in held and _action_applies(step,'mode') and not _action_done(i,'mode'):return False
+    if _free() or _practice_level() not in adapt.FINE_LEVELS or scripted or S.get('turn') or pos['stage'] in ('PARAMETER','WHY'):return False
+    if pos['stage']!='OPERATE' and any((i,a) not in held and _action_applies(step,a) and not _action_done(i,a) for a in ('mode','selectmode','select','tool')):return False
     subs=_subs(step) or [];todo=next((n for n,s in enumerate(subs) if (i,s['key']) not in held),None)
+    if subs and todo is None:        # all of it is shown and done: on to what the step ends with
+        end=pos['step_start']+float(step.get('duration',10))*.79+1e-6
+        if pos['stage']=='OPERATE' and not TEACHER.voice_pending():S['elapsed']=max(S['elapsed'],end)
+        return False
     if todo is None or _action_done(i,subs[todo]['key']) or not _acts(i,[subs[todo]['key']],False):return False
     a,b=op_actions.spans(subs)[todo];at=pos['step_start']+float(step.get('duration',10))*(.32+(.79-.32)*(a+.9*(b-a)))+1e-6
     if S['elapsed']>=at:return False
@@ -2150,7 +2156,7 @@ def _need_acts(index,need,first):
             if control(('tool',tool)) and _act_pull(sub,0.):out=performing.draw(kind,tool,kind!='cube')
         elif need.split(':')[0] in PART_TOOLS:
             tool=_part_tool(step,sub);keys=[x['key'] for x in _subs(step)];before=keys[keys.index(need)-1] if keys.index(need) else ''
-            if tool and control(('tool',tool)) and _act_pull(sub,0.):out=performing.pull(sub['hand'],tool,before.split(':')[0]==need.split(':')[0])
+            if tool and control(('tool',tool)) and _act_pull(sub,0.):out=performing.pull(sub['hand'],tool,before.split(':')[0]==need.split(':')[0] or getattr(win.workspace.tools.from_space_view3d_mode('OBJECT',create=False),'idname','')==tool)
         elif need=='use' and op in performing.PULLS and not _draws_corner(step):
             if _act_pull(sub,0.):out=[performing.beat(performing.PULLS[op],'drag','drag',sweep=(0.,1.))]
         elif sub['check'].get('type') in ('axis_move','axis_factor') and step.get('do') is None or need in ('move_x','move_y','move_z'):
@@ -2240,6 +2246,26 @@ def _act_pull(sub,own):
     if not found:return None
     handle=found[2] if sub['key'].split(':')[0] in PART_TOOLS else found[3] if len(found)==4 and sub['key']!='draw' else None
     return found[0],found[1],handle
+
+
+def _handle_line(sub,step):
+    """The coloured ring or arrow of a whole part, as Blender's own tool shows it: [points] in the 3D view's pixels, or None. The learner
+    has it only once they hold the tool, and the teacher speaks of it before."""
+    ctx=bpy.context;view=ctx.space_data.region_3d;vs=(getattr(TEACHER,'frame',None) or {}).get('vertices') or step['frames'][0]['vertices']
+    middle=Vector([(min(v[i] for v in vs)+max(v[i] for v in vs))/2 for i in range(3)])+TEACHER.offset;screen=lambda q:location_3d_to_region_2d(ctx.region,view,q)
+    c,aside=screen(middle),screen(middle+view.view_rotation@Vector((1,0,0)))
+    if c is None or aside is None:return None
+    size=_handle_px()/((aside-c).length or 1.)
+    if sub['key'].startswith('obj_rotate'):
+        turn=turning.motion(step['frames'][0]['vertices'],step['frames'][-1]['vertices'])
+        if not turn:return None
+        axis=Vector(turn[0]).normalized();out=axis.orthogonal().normalized()*RING*size
+        line=[screen(middle+Matrix.Rotation(i*math.tau/64,3,axis)@out) for i in range(65)]
+    else:
+        a=step['args'];i='XYZ'.find(op_actions.hand_axis(a if not a.get('moves') else _move_of(a,sub)))
+        if i<0:return None
+        tip=Vector((0,0,0));tip[i]=size;line=[c,screen(middle+tip)]
+    return None if None in line else [tuple(q) for q in line]
 
 
 def _modifier_acts(index,sub,first):
@@ -2397,18 +2423,20 @@ def _perform(turn,now):
         if TEACHER.voice_pending() or TEACHER.focus_pending():return False
         TEACHER.narrate({'index':('act',turn['first'],turn['needs'][0],turn['act'],turn['since']),'stage':'YOU'},float(bpy.context.window_manager.excadmple_speed),S['lesson'],text_override=item['say'],brief=True)
         turn.update(act_since=now,clicked=None,own=(item['sweep'] or (0.,))[0])
-    clicked=turn['clicked'];shown=turn['shown']={'line':None,'from':None,'handle':None,'rows':[],'in_view':False,'tab':None,'box':None};goal=_act_goal(item)
+    clicked=turn['clicked'];shown=turn['shown']={'line':None,'from':None,'handle':None,'tool':None,'colour':None,'rows':[],'in_view':False,'tab':None,'box':None};goal=_act_goal(item)
     if goal and not (act in ('trace','drag') and clicked is not None):
         at,size=goal
         if act=='circle':at=(at[0]+size,at[1])      # where its round begins and ends
         hand.aim(at,now,size)
     if hand.there(now) and clicked is None and now-hand.since>=hand.takes+performing.SETTLE:clicked=turn['clicked']=now
     done=0. if clicked is None else min(1.,(now-clicked)/performing.takes(item))
+    own=_sub(S['lesson']['steps'][turn['first']],item['need'])
+    if act=='drag' and item['need'].split(':')[0] in PART_TOOLS:shown['tool']=_handle_line(own,S['lesson']['steps'][turn['first']]);shown['colour']=(_act_pull(own,turn['own']) or (0,0,None))[2]
     if act=='drag' and clicked is not None:
-        a,b=item['sweep'];turn['own']=a+(b-a)*(done if item['need']=='line' else done*done*(3-2*done));found=_act_pull(_sub(S['lesson']['steps'][turn['first']],item['need']),turn['own'])
+        a,b=item['sweep'];turn['own']=a+(b-a)*(done if item['need']=='line' else done*done*(3-2*done));found=_act_pull(own,turn['own'])
         if found:
             shown['handle']=found[2];place=(bpy.context.region.x+found[0][0],bpy.context.region.y+found[0][1])
-            turn.setdefault('took',place);shown['from']=turn['took'];hand.put(place)
+            turn.setdefault('took',place);shown['from']=None if item['need']=='line' else turn['took'];hand.put(place)      # the line itself is drawn
     elif act=='trace' and clicked is not None and _act_line():
         shown['line']=performing.way(_act_line(),done);hand.put(shown['line'][-1])
     elif act=='circle' and clicked is not None and goal:
@@ -2416,8 +2444,8 @@ def _perform(turn,now):
     elif act=='click' and clicked is not None and now-clicked>=.5*performing.PRESS and item['opens'] is not None:
         if item['opens']=='tab':turn['tab_drawn']=True
         turn['opened']=item['opens']
-    sub=_sub(S['lesson']['steps'][turn['first']],item['need']);shown['rows']=_act_rows(item);shown['in_view']=isinstance(turn.get('opened'),int)
-    shown['tab']=_act_box('add',sub) if turn.get('tab_drawn') else None;shown['box']=_act_box(item['at'],sub) if item['at'] in ('tab','add','row','operation') else None
+    shown['rows']=_act_rows(item);shown['in_view']=isinstance(turn.get('opened'),int)
+    shown['tab']=_act_box('add',own) if turn.get('tab_drawn') else None;shown['box']=_act_box(item['at'],own) if item['at'] in ('tab','add','row','operation') else None
     if clicked is None or done<1. or TEACHER.voice_pending() or not TEACHER.speech and now-turn['act_since']<performing.lasts(item):return False
     turn['act']+=1
     for name in ('act_since','took'):turn.pop(name,None)
@@ -2436,6 +2464,9 @@ def _draw_act():
     gpu.state.blend_set('ALPHA')
     try:
         if shown['line']:blender_draw.stroke([(a-ox,b-oy) for a,b in shown['line']],5*k,FOCUS_YELLOW)
+        if shown['tool'] and shown['colour']:
+            if len(shown['tool'])==2:_arrow(*shown['tool'][0],*shown['tool'][1],k,shown['colour'])
+            else:blender_draw.stroke(shown['tool'],4*k,shown['colour'])
         if shown['from']:
             fx,fy=shown['from'][0]-ox,shown['from'][1]-oy
             if math.hypot(x-fx,y-fy)>6*k:_arrow(fx,fy,x,y,k*.6,(*TEACHER_HAND[:3],.75))
