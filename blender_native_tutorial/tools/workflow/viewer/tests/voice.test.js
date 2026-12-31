@@ -29,3 +29,10 @@ test('switching the voice on again says the step that is playing',()=>{
   V.toggle();V.say('s','One.');V.toggle();V.say('s','One.');assert.deepEqual(spoken,['One.']);V.stop();
   delete globalThis.speechSynthesis;delete globalThis.SpeechSynthesisUtterance;
 });
+test('a voice that makes no sound does not hold the video, and the next sentence gets another voice',async()=>{
+  const used=[];let mute=true;globalThis.SpeechSynthesisUtterance=function(t){this.text=t};
+  globalThis.speechSynthesis={getVoices:()=>[v('Ava'),v('Samantha')],speak:u=>{used.push(u.voice.name);if(!mute)u.onstart()},cancel(){},resume(){}};
+  V.stop();V.say('h1','One.');assert.equal(V.busy(),true);await new Promise(r=>setTimeout(r,1700));assert.equal(V.busy(),false);
+  mute=false;V.say('h2','Two.');assert.deepEqual(used,['Ava','Samantha']);await new Promise(r=>setTimeout(r,1700));assert.equal(V.busy(),true);V.stop();
+  delete globalThis.speechSynthesis;delete globalThis.SpeechSynthesisUtterance;
+});

@@ -1,5 +1,5 @@
 // A lost connection never loses the model: the page gets the answer of the same job.
-const assert=require('assert'),http=require('http'),{work}=require('../assets/upload.js');
+const assert=require('assert'),http=require('http'),{work,ask}=require('../assets/upload.js');
 (async()=>{
   const log=[];let plan=[];
   const srv=http.createServer((q,s)=>{q.resume();q.on('end',()=>{
@@ -18,5 +18,8 @@ const assert=require('assert'),http=require('http'),{work}=require('../assets/up
   t=await run('cut','unknown','unknown');assert.equal(t.how,'POST GET GET GET');           // the other server answered twice
   t=await run('cut',...Array(6).fill('unknown'));assert.equal(t.how,'POST GET GET GET GET GET GET POST');
   t=await run('bad');assert.deepEqual([t.how,t.r.ok,t.r.out.error],['POST',false,'not readable']);
+  const asked=async(...p)=>{log.length=0;plan=p;const r=await ask(url,{a:1},3,5);return[log.length,r&&r.out]};
+  assert.deepEqual(await asked('busy','ok'),[2,{models:[]}]);                                // the server was just starting
+  assert.deepEqual(await asked('bad'),[1,{error:'not readable'}]);assert.deepEqual(await asked('busy','busy','busy'),[3,null]);
   srv.close();srv.closeAllConnections?.();console.log('ok');
 })().catch(e=>{console.error(e);process.exit(1)});

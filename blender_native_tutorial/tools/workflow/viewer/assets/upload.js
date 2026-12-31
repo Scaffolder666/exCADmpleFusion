@@ -35,6 +35,11 @@ async function work(url,name,body,{lost=()=>{},pause=5000}={}){
   }
   lost(false);return r;
 }
-root.EXCUpload={work};
+// A short question, asked again when the server was just starting; null when it cannot be reached.
+async function ask(url,body,tries=5,pause=4000){
+  for(let n=0;n<tries;n++){if(n)await nap(pause);const r=await answer(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(r!==LOST)return r}
+  return null;
+}
+root.EXCUpload={work,ask};
 })(typeof window==='undefined'?globalThis:window);
 if(typeof module!=='undefined')module.exports=globalThis.EXCUpload;
