@@ -267,7 +267,7 @@ def _tick():
             S['beat_turn']=attention.turn_text(beat,will_wait) if beat and beat.get('speech','').strip() else ''
             # The view arrives first; narration starts while the referent is shown.
             TEACHER.world=bool(S['lesson'].get('project'))     # traced in place
-            TEACHER.update(dict(pos,asked=(S.get('turn') or {}).get('phase')=='you'),S['window_id'],S['area_id'])
+            TEACHER.update(dict(_shown_position(pos),asked=(S.get('turn') or {}).get('phase')=='you'),S['window_id'],S['area_id'])
             S['teacher_seek']=False
             if S['playing'] and S.get('tip_hold')==cue and beat and not S.get('turn'):
                 # The learner chose the optional tip: speak it, show it, wait for Next.
@@ -288,7 +288,7 @@ def _tick():
                     _redraw();return .035
                 if _play_clips(pos,time.monotonic()):
                     _redraw();return .035
-                if _straight_on(pos):
+                if _straight_on(pos,time.monotonic(),scripted):
                     _redraw();return .035
                 if (not _free() and _practice_level() in adapt.FINE_LEVELS and pos['stage']!='WHY'
                         and _learner_ahead(pos['index'],time.monotonic())):
@@ -1205,7 +1205,7 @@ def _control_point(ctx,target,mode=None):
     kind='TOOLS' if isinstance(target,tuple) else 'HEADER'
     region=next((r for r in ctx.area.regions if r.type==kind and r.width>1 and r.height>1),None)
     if region is None:return None
-    try:box,exact=_ui_place(ctx,region,target,edit=True if target in ('selectmode','Face','Mesh') else None)
+    try:box,exact=_ui_place(ctx,region,target,edit=True if target in ('selectmode','Face','Mesh','Vertex') else None)
     except Exception:return None
     if not box or not exact:return None
     x,y,w,h=box
@@ -1769,6 +1769,13 @@ def _draw_teacher_gesture():
     if phase=='MODE' and turn.get('phase')=='you' and not looking:label='Choose '+label
     if need=='selectmode' and not looking:label='Click '+label
     if looking:label,key,click='Turn the view  ▸  hold the mouse wheel and drag',None,False
+    if turn.get('phase')=='you' and turn.get('acts') and not in_properties:
+        now=time.monotonic();hand=_hand()
+        if not _hand_helps(turn,now):
+            hand.aim(_hand_rest(),now);pos=Vector(hand.at(now))-Vector((region.x,region.y));drag_from=pos;label='';click=False;turn.pop('came',None)
+        else:       # its goal may move, so it goes along with it
+            since,from_=turn.setdefault('came',(now,hand.at(now)));there=(pos.x+region.x,pos.y+region.y);takes=max(.01,performing.seconds(math.dist(from_,there)))
+            if now-since<takes:pos=Vector(performing.along(from_,there,(now-since)/takes))-Vector((region.x,region.y));drag_from=pos;label='';click=False
     if in_properties and (aside or not _hand().there(time.monotonic())):label='';click=False      # it speaks once it is there
     x,y=pos
     if in_properties:
@@ -1793,7 +1800,7 @@ def _draw_teacher_gesture():
                 _segments([(x+(rr+j*k)*math.cos(i*math.tau/40),y+(rr+j*k)*math.sin(i*math.tau/40)) for i in range(41)],col)
         # The hand and what it says share the teacher's colour, apart from Blender's own white and grey.
         _cursor(x,y,2.2*k,(1,1,1,1),TEACHER_HAND)
-        if not in_properties:_hand().put((x+region.x,y+region.y))
+        if not in_properties and not (turn.get('acts') and turn.get('phase')=='you' and not _hand_helps(turn,time.monotonic())):_hand().put((x+region.x,y+region.y))
         if not label:return
         size=round(20*k);kw=_keycap_width(key,k) if key else 0
         # Clear of the EXCAMPLE panel (H-Quad 2026-12-21: "Modifier panel ▸ …"
@@ -2091,33 +2098,170 @@ def _performing():
     return bool(turn.get('acts')) and turn.get('phase')=='show'
 
 
-def _straight_on(pos):
+def _straight_on(pos,now,scripted):
     """Nothing else is to be shown before the hand's own gestures: playback goes straight to them, with no silence between."""
     i,step=pos['index'],pos['step'];held=S.get('held_points') or ()
-    if _free() or _practice_level() not in adapt.FINE_LEVELS or not _object_step(step):return False
-    subs=_subs(step);todo=next((n for n,s in enumerate(subs) if (i,s['key']) not in held),None)
-    if todo is None or subs[todo]['key'] not in MODIFIER_KEYS or not _acts(i,[subs[todo]['key']],False):return False
+    if _free() or _practice_level() not in adapt.FINE_LEVELS or scripted or S.get('turn') or pos['stage'] in ('PARAMETER','WHY') or not _object_step(step) and pos['stage']!='OPERATE':return False
+    if pos['stage']!='OPERATE' and (i,'mode') not in held and _action_applies(step,'mode') and not _action_done(i,'mode'):return False
+    subs=_subs(step) or [];todo=next((n for n,s in enumerate(subs) if (i,s['key']) not in held),None)
+    if todo is None or _action_done(i,subs[todo]['key']) or not _acts(i,[subs[todo]['key']],False):return False
     a,b=op_actions.spans(subs)[todo];at=pos['step_start']+float(step.get('duration',10))*(.32+(.79-.32)*(a+.9*(b-a)))+1e-6
     if S['elapsed']>=at:return False
-    S['elapsed']=at;return True
+    if TEACHER.voice_pending():S['last_tick']=now;return True
+    S['elapsed']=at;_maybe_action_hold(engine.position(S['lesson'],at),now);return True
 
 
 def _acts(index,needs,first):
-    """The gestures and sentences that show this action (performing), or None: then it is explained as a whole."""
-    steps=S['lesson']['steps'];step=steps[index];sub=_sub(step,needs[0]);area=_properties_area()
-    if len(needs)!=1 or needs[0] not in ('mod_add','mod_set') or area is None:return None
+    """The gestures and sentences that show these actions (performing), or None: then they are explained as a whole."""
+    out=[]
+    for i,need in enumerate(needs):
+        try:beats=_need_acts(index,need,first)
+        except Exception as exc:print('[EXCAMPLE] gestures:',exc);beats=None
+        if not beats:return None
+        out+=[dict(b,need=need) for b in beats]
+    return out+[dict(performing.NOW_YOU,need=needs[-1])]
+
+
+def _need_acts(index,need,first):
+    """The gestures for one action, or None."""
+    steps=S['lesson']['steps'];step=steps[index];sub=_sub(step,need);op=step.get('operator')
+    if need in MODIFIER_KEYS:return _modifier_acts(index,sub,first)
+    why=performing.reason(_action_explain(step,need,True)) if first else '';win,area,region=_learner_window();out=None
+    if region is None:return None
+    with bpy.context.temp_override(window=win,area=area,region=region):
+        ctx=bpy.context;control=lambda *a:_control_point(ctx,*a) is not None
+        if need=='mode':
+            if _curve_edit(step) or step.get('part_switch') or not control('mode'):return None
+            out=performing.mode('Object Mode' if _object_step(step) else 'Edit Mode')
+        elif need=='tool' and control(('tool',teacher.TOOL_IDS.get(op))):out=[performing.beat(f"Take {step.get('tool') or 'this tool'}.",('control',('tool',teacher.TOOL_IDS[op])))]
+        elif need=='selectmode':
+            m=blender_look.select_mode(step.get('select'))
+            if control('selectmode',m):out=[performing.beat(f"We pick {({'VERT':'points','EDGE':'edges','FACE':'faces'})[m]}: click {blender_look.SELECT_LABELS[m]}.",('selectmode',m))]
+        elif need=='select':
+            found=_act_targets(step);kind='face' if step['frames'][0].get('selected_faces') else 'edge' if step['frames'][0].get('selected_edges') else 'point'
+            everything=step.get('select') in ('all_faces','all_edges','all_verts')
+            if everything or found and all(_in_view(region,q) for q in found):out=performing.select(len(found),kind,everything)
+        elif sub is None:return None
+        elif sub['check'].get('type')=='obj_pick':
+            q=location_3d_to_region_2d(region,area.spaces.active.region_3d,Vector(_place_centre(sub['check']['place']))+TEACHER.offset)
+            if _in_view(region,q):out=[performing.beat(sub['label'].rstrip('.')+'.','pick')]
+        elif need=='draw':
+            tool=_part_tool(step,sub);kind=step['args']['kind']
+            if control(('tool',tool)) and _act_pull(sub,0.):out=performing.draw(kind,tool,kind!='cube')
+        elif need.split(':')[0] in PART_TOOLS:
+            tool=_part_tool(step,sub);keys=[x['key'] for x in _subs(step)];before=keys[keys.index(need)-1] if keys.index(need) else ''
+            if tool and control(('tool',tool)) and _act_pull(sub,0.):out=performing.pull(sub['hand'],tool,before.split(':')[0]==need.split(':')[0])
+        elif need=='use' and op in performing.PULLS and not _draws_corner(step):
+            if _act_pull(sub,0.):out=[performing.beat(performing.PULLS[op],'drag','drag',sweep=(0.,1.))]
+        elif sub['check'].get('type') in ('axis_move','axis_factor') and step.get('do') is None or need in ('move_x','move_y','move_z'):
+            if _act_pull(sub,0.):out=[performing.beat(sub['label']+'.','drag','drag',sweep=(0.,1.))]
+        elif sub['check'].get('type')=='outline' and need in ('first','line'):
+            say='Press G, and click on 1.' if need=='first' else 'Press E, and click on the next number.'
+            if _act_pull(sub,0.):out=[performing.beat(say,'drag','drag',sweep=(0.,1.),seconds=None if need=='first' else max(1.5,min(4.5,.7*(len(outline_drawing.corners(step))-1))))]
+        elif sub['check'].get('type')=='outline' and need in ('all','fill'):
+            out=[performing.beat('Press A: that selects the whole line.' if need=='all' else 'Press F: that fills it.','part','circle')]
+        elif sub.get('anchor')==op_actions.REDO_ANCHOR and _redo_rect(ctx,_act_position(index,need,.9)):out=performing.fields(sub['fields'])
+        elif need in ('apply_all','join'):
+            pieces=_pieces(index,sub);menu=performing.menu([x.strip() for x in sub['label'].split('▸')][-3:],'Object') if need=='apply_all' else [performing.beat('Press Ctrl+J: now it is one part.',('piece',len(pieces)-1),'circle')]
+            if menu and all(_in_view(region,_part_middle(q)) for q in pieces):out=performing.gather(len(pieces)-1)+menu
+        elif need=='copy_move':
+            if _act_pull(sub,0.) and all(_in_view(region,_act_pull(sub,v)[0]) for v in (0.,1.)):out=performing.copy()
+        elif sub.get('anchor') in ('add','Mesh','Object','Vertex') and control(sub['anchor']):out=performing.menu([x.strip() for x in sub['label'].split('▸')],sub['anchor'])
+    if out and why and need=='copy_move':out[0]['say']=why         # it says the same
+    elif out and why:
+        at='part' if out[0]['at']=='drag' else ('piece',len(pieces)-1) if need in ('apply_all','join') else out[0]['at']
+        out=[performing.beat(why,at,'circle')]+out
+    return out
+
+
+def _part_middle(place):
+    """The middle of a part in the 3D view's pixels."""
+    _,area,region=_learner_window()
+    return location_3d_to_region_2d(region,area.spaces.active.region_3d,Vector(_place_centre(place))+TEACHER.offset)
+
+
+def _pieces(index,sub):
+    """The parts to click for an action on several, the one that stays last. A step that joins them only names them: where they are is known from the step before."""
+    steps=S['lesson']['steps'];found=sub['check'].get('pieces')
+    if found is None:
+        names=steps[index]['args'].get('parts') or ();known={}
+        for s in steps[max(0,index-3):index]:known.update({q['id']:q for x in _subs(s) or () for q in x['check'].get('pieces') or ()})
+        found=[known[n] for n in names if n in known]
+    return list(found)+[sub['check']['place']]
+
+
+def _in_view(region,q):
+    return q is not None and 0<q[0]<region.width and 0<q[1]<region.height
+
+
+def _draws_corner(step):
+    return step['operator']=='mesh.extrude_region_move' and camera.draws_side(step)
+
+
+def _act_targets(step):
+    """Where on the screen the learner clicks to select what the step changes: middles of faces or edges, or points."""
+    first=step['frames'][0];_,area,region=_learner_window();vs=first['vertices']
+    found=[first['faces'][i] for i in first.get('selected_faces') or ()] or list(first.get('selected_edges') or ()) or [[i] for i in first.get('selected_vertices') or ()]
+    middle=lambda ids:[sum(vs[i][k] for i in ids)/len(ids) for k in range(3)]
+    return [location_3d_to_region_2d(region,area.spaces.active.region_3d,Vector(middle(ids))+TEACHER.offset) for ids in found[:4]]
+
+
+def _act_position(index,need,own):
+    """The lesson's position when this much (0 to 1) of an action has been shown."""
+    step=S['lesson']['steps'][index];subs=_subs(step);a,b=op_actions.spans(subs)[next(i for i,s in enumerate(subs) if s['key']==need)]
+    return engine.position(S['lesson'],engine.step_start(S['lesson'],index)+float(step.get('duration',10))*(.32+(.79-.32)*(a+own*(b-a)))+1e-6)
+
+
+def _shown_position(pos):
+    """While the hand pulls, the teacher's shape follows it; before that it is as the action finds it."""
+    if not _performing():return pos
+    turn=S['turn'];acts=turn['acts'];at=turn['act'];pulls=[i for i,b in enumerate(acts) if b['sweep']]
+    if pos['stage']!='OPERATE':return pos
+    if not pulls:       # a menu or a number: the shape changes with the last click
+        last=len(acts)-2;done=at>last or at==last and turn.get('clicked') and time.monotonic()-turn['clicked']>performing.PRESS
+        return _act_position(pos['index'],acts[0]['need'],.98 if done else 0.)
+    past=[i for i in pulls if i<at];own=acts[past[-1]]['sweep'][1] if past else 0.
+    if at in pulls:own=turn.get('own',acts[at]['sweep'][0])
+    return _act_position(pos['index'],acts[pulls[0]]['need'],.98*own)
+
+
+def _act_pull(sub,own):
+    """(where the hand is, where it took hold, the handle's colour) in the 3D view's pixels when this much of a pull is done, or None."""
+    step=engine.position(S['lesson'],S['elapsed'])['step'] if not S.get('turn') else S['lesson']['steps'][S['turn']['first']];ctx=bpy.context
+    project=lambda p:location_3d_to_region_2d(ctx.region,ctx.space_data.region_3d,Vector(_reference_point(p)))
+    if sub['key']=='copy_move':
+        a,b=(_part_middle(sub['check'][k]) for k in ('start','place'))
+        return a and b and (a.lerp(b,own),a,None)
+    if sub['key']=='draw':found=_draw_drag(ctx,step,own)
+    elif sub['key'] in ('first','line'):found=_outline_hand(project,step,sub['key'],own)
+    elif sub['key']=='use':found=_tool_drag(ctx,project,step,own)
+    elif sub['key'].split(':')[0] in PART_TOOLS:found=_part_drag(ctx,project,step,sub,own)
+    else:found=_handle_drag(ctx,project,step,sub,.25+.6*own)
+    if not found:return None
+    handle=found[2] if sub['key'].split(':')[0] in PART_TOOLS else found[3] if len(found)==4 and sub['key']!='draw' else None
+    return found[0],found[1],handle
+
+
+def _modifier_acts(index,sub,first):
+    """A modifier in the Properties editor."""
+    steps=S['lesson']['steps'];step=steps[index];area=_properties_area()
+    if area is None or sub['key']=='mod_apply':return None
     place=_properties_place(sub)
     if place is None or len(place)>3:return None
-    if needs[0]=='mod_add':
+    if sub['key']=='mod_add':
         kind=step['args'].get('type');name,group,why=op_actions.MODIFIER_INFO.get(kind,('','',''))
         if group!='Generate' or name not in performing.GENERATE:return None
         later=next((i for i in range(index+1,min(index+3,len(steps))) if (steps[i].get('args') or {}).get('name')==step['args'].get('name') and cutting.piece(steps,i)),None)
         piece=cutting.piece(steps,later)[0] if later is not None else None;S['act_piece']=piece
         drawn=next((s for s in steps if s.get('object')==piece),{})
-        return performing.add(why,None if piece is None else 'box' if (drawn.get('args') or {}).get('kind')=='cube' else 'piece',group,name,place[1].type=='WINDOW',first)+[performing.NOW_YOU]
+        return performing.add(why,None if piece is None else 'box' if (drawn.get('args') or {}).get('kind')=='cube' else 'piece',group,name,place[1].type=='WINDOW',first)
     taught=sub['check']['settings'];extra=set(taught)-{'object'};name=_own_name(sub,'object') if isinstance(taught.get('object'),dict) else None
-    if not name or extra-{'operation'} or place[1].type!='WINDOW' or _missing_modifier(sub):return None
-    return performing.choose(name,taught.get('operation'),bool(_cut_rims(index)))+[performing.NOW_YOU]
+    if place[1].type!='WINDOW' or _missing_modifier(sub):return None
+    if 'object' not in taught:
+        rows=[(shown,value,'use_constant_offset' if key=='constant_offset_displace' else key,key=='constant_offset_displace') for key,(shown,value) in zip(taught,sub['fields'])]
+        return performing.settings(rows) if all(_setting_box(sub,row,'arrow' if folded else None) for _,_,row,folded in rows) else None
+    if not name or extra-{'operation'}:return None
+    return performing.choose(name,taught.get('operation'),bool(_cut_rims(index)))
 
 
 def _cut_rims(index):
@@ -2148,11 +2292,12 @@ def _act_line():
 
 def _act_rows(item):
     """What is drawn open while this gesture runs: [(x, y, w, h, words, wanted)], in window pixels."""
-    turn=S['turn'];sub=_sub(S['lesson']['steps'][turn['first']],turn['needs'][0]);opened=turn.get('opened')
+    turn=S['turn'];sub=_sub(S['lesson']['steps'][turn['first']],item['need']);opened=turn.get('opened')
+    if isinstance(opened,int):return _menu_rows(item,opened)
     if opened not in ('groups','items','names'):return []
     region=next(r for r in _properties_area().regions if r.type=='WINDOW');ui=bpy.context.preferences.system
     unit=properties_guide.unit(ui.ui_scale,ui.pixel_size);high=1.15*unit;x0=region.x+4*_dpi();wide=region.width-8*_dpi()
-    box=_act_box('row' if opened=='names' else 'add');top=box[1]-2*_dpi();column=lambda x,w,names,wanted:[(x,top-(i+1)*high,w,high,n,n==wanted) for i,n in enumerate(names)]
+    box=_act_box('row' if opened=='names' else 'add',sub);top=box[1]-2*_dpi();column=lambda x,w,names,wanted:[(x,top-(i+1)*high,w,high,n,n==wanted) for i,n in enumerate(names)]
     if opened=='names':
         names=performing.window(sorted(o.name for o in bpy.context.view_layer.objects if o.type=='MESH' and not snapping.is_point(o)),_own_name(sub,'object'))
         return column(x0+.36*wide,.64*wide,names,_own_name(sub,'object'))
@@ -2160,9 +2305,36 @@ def _act_rows(item):
     return rows+(column(x0+.37*wide,.63*wide,performing.GENERATE,name) if opened=='items' else [])
 
 
-def _act_box(name):
+def _setting_box(sub,row,at):
+    """(x, y, w, h) in window pixels of a row of the learner's modifier, or of the small arrow in it; None where it is not known or scrolled away."""
+    area=_properties_area();win,_,_=_learner_window();obj=win.view_layer.objects.active;asked=_next_setting(obj.modifiers,sub['check']) if obj else None
+    if area is None or asked is None:return None
+    region=next(r for r in area.regions if r.type=='WINDOW');ui=bpy.context.preferences.system;unit=properties_guide.unit(ui.ui_scale,ui.pixel_size)
+    found=properties_guide.setting([(m.type,m.show_expanded) for m in obj.modifiers],asked[0],row,S.get('offsets_open',()),(ui.ui_scale,ui.pixel_size))
+    if found is None or not obj.modifiers[asked[0]].show_expanded:return None
+    y=region.view2d.view_to_region(0,-(found[0]+found[1])*unit,clip=False)[1]
+    if y<0 or y+found[1]*unit>region.height:return None
+    middle,half=(v*unit for v in properties_guide.ARROW) if at=='arrow' else (.6*region.width,.36*region.width)
+    return region.x+middle-half,region.y+y,2*half,found[1]*unit
+
+
+def _menu_rows(item,depth):
+    """The open lists of a menu of the 3D view, in window pixels: the entries of performing.MENUS below the real button."""
+    turn=S['turn'];step=S['lesson']['steps'][turn['first']];sub=_sub(step,item['need']);ctx=bpy.context;ui=ctx.preferences.system;_,_,region=_learner_window()
+    path=[x.strip() for x in sub['label'].split('▸')][-3 if sub['key']=='apply_all' else 0:] if sub else [w for w in ('Object Mode' if _object_step(step) else 'Edit Mode',)*2]
+    at=_control_point(ctx,sub['anchor'] if sub else 'mode')
+    if at is None:return []
+    unit=properties_guide.unit(ui.ui_scale,ui.pixel_size);high=1.05*unit;words=round(11.5*_dpi());x=region.x+at.x-20*_dpi();top=region.y+min(at.y-.6*unit,_visible_top(ctx)-2*_dpi());out=[]
+    for level in range(1,min(depth,len(path)-1)+1):
+        names=performing.MENUS[tuple(path[:level])];wide=max(_measure(n,words) for n in names)+26*_dpi()
+        rows=[(x,top-(i+1)*high,wide,high,n,n==path[level]) for i,n in enumerate(names)];out+=rows
+        x+=wide+5*_dpi();top=next(r[1]+r[3] for r in rows if r[5])
+    return out
+
+
+def _act_box(name,sub):
     """(x, y, w, h) in window pixels of what a gesture goes to in the Properties editor, or None."""
-    turn=S['turn'];sub=_sub(S['lesson']['steps'][turn['first']],turn['needs'][0]);area=_properties_area()
+    turn=S['turn'];area=_properties_area()
     if area is None:return None
     if name=='add' and turn.get('tab_drawn'):       # the learner's editor still has another tab: its place on the tab that is drawn
         region=next(r for r in area.regions if r.type=='WINDOW');ui=bpy.context.preferences.system;unit=properties_guide.unit(ui.ui_scale,ui.pixel_size)
@@ -2179,12 +2351,24 @@ def _act_box(name):
 
 def _act_goal(item):
     """(point, size) in window pixels of what a gesture goes to, or None."""
-    steps=S['lesson']['steps'];index=S['turn']['first'];name=item['at']
+    steps=S['lesson']['steps'];index=S['turn']['first'];name=item['at'];step=steps[index];sub=_sub(step,item['need']);ctx=bpy.context;view=ctx.region
     if name=='rest':return _hand_rest(),60*_k()
     if name=='rim':line=_act_line();return line and (line[0],20*_k())
+    here=lambda q,size:q is not None and ((view.x+q[0],view.y+q[1]),size) or None
+    if isinstance(name,tuple):
+        kind,which=name[:2]
+        if kind=='control':return here(_control_point(ctx,which),30*_k())
+        if kind=='selectmode':return here(_control_point(ctx,'selectmode',which),24*_k())
+        if kind=='target':return here(_act_targets(step)[which],24*_k())
+        if kind=='piece':return here(_part_middle(_pieces(index,sub)[which]),30*_k())
+        if kind=='setting':box=_setting_box(sub,which,name[2]);return box and ((box[0]+box[2]/2,box[1]+box[3]*.45),box[3])
+        if kind=='field':x,y,w,h=_redo_rect(ctx,_act_position(index,item['need'],.9));return here((x+w*.7,y+h-(46+34*(which+.5))*_k()),34*_k())
+        rows=[r for r in _act_rows(item) if r[5]];return ((rows[which-1][0]+rows[which-1][2]*.6,rows[which-1][1]+rows[which-1][3]*.4),rows[which-1][3]) if len(rows)>=which else None
+    if name=='drag':found=_act_pull(sub,item['sweep'][0]);return found and here(found[0],24*_k())
+    if name=='pick':return here(location_3d_to_region_2d(view,ctx.space_data.region_3d,Vector(_place_centre(sub['check']['place']))+TEACHER.offset),40*_k())
     if name in ('part','piece'):
         part=steps[index]['object'] if name=='part' else S.get('act_piece');_,area,region=_learner_window()
-        frame=next((s['frames'][-1] for s in reversed(steps[:index]) if s.get('object')==part and s.get('frames')),None)
+        frame=next((s['frames'][-1] for s in reversed(steps[:index]) if s.get('object')==part and s.get('frames')),None) or name=='part' and (_shown_position(engine.position(S['lesson'],S['elapsed']))['frame'] or None)
         if frame is None:return None
         spots=[location_3d_to_region_2d(region,area.spaces.active.region_3d,Vector(v)+TEACHER.offset) for v in frame['vertices']]
         spots=[q for q in spots if q is not None]
@@ -2196,74 +2380,88 @@ def _act_goal(item):
     if name in ('group','item','name'):
         wanted=[r for r in _act_rows(item) if r[5]];row=wanted[-1 if name!='group' else 0] if wanted else None
         return row and ((row[0]+row[2]*.55,row[1]+row[3]*.4),row[3])
-    box=_act_box(name)
+    box=_act_box(name,sub)
     return box and ((box[0]+box[2]*(.5 if name=='tab' or name=='operation' else .62),box[1]+box[3]*.45),box[3])
 
 
 def _perform_tick(turn,now):
-    """One gesture after the other, each with its sentence; True once all are shown. Playback state only."""
-    item=turn['acts'][turn['act']];hand=_hand()
+    """One gesture after the other, each with its sentence; True once all are shown. Playback state only: what is to be drawn is kept in the turn."""
+    win,area,region=_learner_window()
+    if region is None:return False
+    with bpy.context.temp_override(window=win,area=area,region=region):return _perform(turn,now)
+
+
+def _perform(turn,now):
+    item=turn['acts'][turn['act']];hand=_hand();act=item['act']
     if 'act_since' not in turn:
         if TEACHER.voice_pending() or TEACHER.focus_pending():return False
         TEACHER.narrate({'index':('act',turn['first'],turn['needs'][0],turn['act'],turn['since']),'stage':'YOU'},float(bpy.context.window_manager.excadmple_speed),S['lesson'],text_override=item['say'],brief=True)
-        turn.update(act_since=now,clicked=None)
-    goal=_act_goal(item)
-    if goal and not (item['act']=='trace' and turn['clicked'] is not None):
+        turn.update(act_since=now,clicked=None,own=(item['sweep'] or (0.,))[0])
+    clicked=turn['clicked'];shown=turn['shown']={'line':None,'from':None,'handle':None,'rows':[],'in_view':False,'tab':None,'box':None};goal=_act_goal(item)
+    if goal and not (act in ('trace','drag') and clicked is not None):
         at,size=goal
-        if item['act']=='circle':at=(at[0]+size,at[1])      # where its round begins and ends
+        if act=='circle':at=(at[0]+size,at[1])      # where its round begins and ends
         hand.aim(at,now,size)
-    if hand.there(now) and turn['clicked'] is None and now-hand.since>=hand.takes+performing.SETTLE:
-        turn['clicked']=now
-    if turn['clicked'] is None:return False
-    if item['act']=='click' and now-turn['clicked']>=.5*performing.PRESS and item['opens'] is not None:
+    if hand.there(now) and clicked is None and now-hand.since>=hand.takes+performing.SETTLE:clicked=turn['clicked']=now
+    done=0. if clicked is None else min(1.,(now-clicked)/performing.takes(item))
+    if act=='drag' and clicked is not None:
+        a,b=item['sweep'];turn['own']=a+(b-a)*(done if item['need']=='line' else done*done*(3-2*done));found=_act_pull(_sub(S['lesson']['steps'][turn['first']],item['need']),turn['own'])
+        if found:
+            shown['handle']=found[2];place=(bpy.context.region.x+found[0][0],bpy.context.region.y+found[0][1])
+            turn.setdefault('took',place);shown['from']=turn['took'];hand.put(place)
+    elif act=='trace' and clicked is not None and _act_line():
+        shown['line']=performing.way(_act_line(),done);hand.put(shown['line'][-1])
+    elif act=='circle' and clicked is not None and goal:
+        a=math.tau*done;a=a-.5*math.sin(2*a)*.3;shown['round']=(goal[0][0]+goal[1]*math.cos(a),goal[0][1]+goal[1]*.7*math.sin(a))
+    elif act=='click' and clicked is not None and now-clicked>=.5*performing.PRESS and item['opens'] is not None:
         if item['opens']=='tab':turn['tab_drawn']=True
         turn['opened']=item['opens']
-    acted=now-turn['clicked']>=performing.takes(item['act'])
-    if not acted or TEACHER.voice_pending() or not TEACHER.speech and now-turn['act_since']<performing.lasts(item):return False
-    if item['act']=='trace' and _act_line():hand.put(_act_line()[-1])      # it goes on from where the line ends
-    turn['act']+=1;turn.pop('act_since')
+    sub=_sub(S['lesson']['steps'][turn['first']],item['need']);shown['rows']=_act_rows(item);shown['in_view']=isinstance(turn.get('opened'),int)
+    shown['tab']=_act_box('add',sub) if turn.get('tab_drawn') else None;shown['box']=_act_box(item['at'],sub) if item['at'] in ('tab','add','row','operation') else None
+    if clicked is None or done<1. or TEACHER.voice_pending() or not TEACHER.speech and now-turn['act_since']<performing.lasts(item):return False
+    turn['act']+=1
+    for name in ('act_since','took'):turn.pop(name,None)
     if turn['act']<len(turn['acts']):return False
     turn['act']=len(turn['acts'])-1;return True
 
 
 def _draw_act():
     """The hand at its gesture, what its clicks open (drawn; Blender is not touched) and its sentence. Draw-only, in this region."""
-    region=bpy.context.region;turn=S['turn'];item=turn['acts'][min(turn['act'],len(turn['acts'])-1)];k=_k();d=_dpi();now=time.monotonic()
+    region=bpy.context.region;turn=S['turn'];shown=turn.get('shown')
+    if not shown:return
+    item=turn['acts'][min(turn['act'],len(turn['acts'])-1)];k=_k();d=_dpi();now=time.monotonic()
     S['properties_hand']=(0,0,now)        # its editor is drawn again too
-    ox,oy=region.x,region.y;panel=bpy.context.area.type=='PROPERTIES';ui=bpy.context.preferences.system;unit=properties_guide.unit(ui.ui_scale,ui.pixel_size)
-    x,y=_hand().at(now);clicked=turn.get('clicked');goal=_act_goal(item) if item['act']=='circle' else None
-    if goal and clicked:
-        a=math.tau*min(1.,(now-clicked)/performing.CIRCLE);a=a-.5*math.sin(2*a)*.3
-        x,y=goal[0][0]+goal[1]*math.cos(a),goal[0][1]+goal[1]*.7*math.sin(a)
-    line=_act_line() if item['act']=='trace' and clicked else None
-    if line:line=performing.way(line,(now-clicked)/performing.TRACE);x,y=line[-1]
-    x-=ox;y-=oy
+    ox,oy=region.x,region.y;panel=bpy.context.area.type=='PROPERTIES';clicked=turn.get('clicked')
+    x,y=shown.get('round') or _hand().at(now);x-=ox;y-=oy
     gpu.state.blend_set('ALPHA')
     try:
-        if line:blender_draw.stroke([(a-ox,b-oy) for a,b in line],5*k,FOCUS_YELLOW)
+        if shown['line']:blender_draw.stroke([(a-ox,b-oy) for a,b in shown['line']],5*k,FOCUS_YELLOW)
+        if shown['from']:
+            fx,fy=shown['from'][0]-ox,shown['from'][1]-oy
+            if math.hypot(x-fx,y-fy)>6*k:_arrow(fx,fy,x,y,k*.6,(*TEACHER_HAND[:3],.75))
+            if shown['handle']:_disc(x,y,7*k,shown['handle'])
         words=round(11.5*d)
-        if panel and region.type=='WINDOW':
-            if turn.get('tab_drawn') and _act_box('add'):
-                bx,by,bw,bh=_act_box('add');_rect(0,0,region.width,region.height,(.19,.19,.19,1.))
-                _rrect(bx-ox,by-oy,bw,bh,4*d,(.33,.33,.33,1.));text='+   Add Modifier';_font(bx-ox+(bw-_measure(text,words))/2,by-oy+(bh-words)/2+2*d,text,words,(.9,.9,.9,1.))
-            rows=_act_rows(item);left=sorted({r[0] for r in rows})
-            for at in left:
-                column=[r for r in rows if r[0]==at];high=column[0][3];low=column[-1][1]
-                _rrect(at-ox-2*d,low-oy-4*d,column[0][2]+4*d,column[0][1]+high-low+8*d,5*d,(.09,.09,.09,1.))
-                for rx,ry,rw,rh,text,wanted in column:
-                    over=rx<=x+ox<=rx+rw and ry<=y+oy<ry+rh or wanted and turn.get('opened')=='items' and at==left[0]
-                    if over:_rrect(rx-ox,ry-oy,rw,rh,3*d,(.28,.45,.72,1.))
-                    _font(rx-ox+8*d,ry-oy+(rh-words)/2+2*d,_fit_text(text,words,rw-10*d),words,(1.,1.,1.,1.) if over else (.82,.82,.82,1.))
-        box=_act_box(item['at']) if item['at'] in ('tab','add','row','operation') else None
-        if box and panel:_ring(box[0]-ox,box[1]-oy,box[2],box[3],d,FOCUS_YELLOW)
-        press=max(0.,1.-abs(now-clicked-.5*performing.PRESS)/(.5*performing.PRESS)) if clicked and item['act']=='click' else 0.
+        if panel and region.type=='WINDOW' and shown['tab']:
+            bx,by,bw,bh=shown['tab'];_rect(0,0,region.width,region.height,(.19,.19,.19,1.))
+            _rrect(bx-ox,by-oy,bw,bh,4*d,(.33,.33,.33,1.));text='+   Add Modifier';_font(bx-ox+(bw-_measure(text,words))/2,by-oy+(bh-words)/2+2*d,text,words,(.9,.9,.9,1.))
+        rows=shown['rows'] if region.type=='WINDOW' and shown['in_view']!=panel else [];left=sorted({r[0] for r in rows})
+        for at in left:
+            column=[r for r in rows if r[0]==at];high=column[0][3];low=column[-1][1]
+            _rrect(at-ox-2*d,low-oy-4*d,column[0][2]+4*d,column[0][1]+high-low+8*d,5*d,(.09,.09,.09,1.))
+            for rx,ry,rw,rh,text,wanted in column:
+                over=rx<=x+ox<=rx+rw and ry<=y+oy<ry+rh or wanted and at!=left[-1]
+                if over:_rrect(rx-ox,ry-oy,rw,rh,3*d,(.28,.45,.72,1.))
+                _font(rx-ox+8*d,ry-oy+(rh-words)/2+2*d,_fit_text(text,words,rw-10*d),words,(1.,1.,1.,1.) if over else (.82,.82,.82,1.))
+        if shown['box'] and panel:_ring(shown['box'][0]-ox,shown['box'][1]-oy,*shown['box'][2:],d,FOCUS_YELLOW)
+        held=item['act']=='drag' and clicked and now-clicked<performing.takes(item)
+        press=1. if held else max(0.,1.-abs(now-clicked-.5*performing.PRESS)/(.5*performing.PRESS)) if clicked and item['act']=='click' else 0.
         if clicked and item['act']=='click' and now-clicked<.45:
             t=(now-clicked)/.45;r=(6+26*t)*k
             _segments([(x+r*math.cos(i*math.tau/40),y+r*math.sin(i*math.tau/40)) for i in range(41)],(*TEACHER_HAND[:3],1.-t))
         _cursor(x,y,(2.2-.35*press)*k,(1,1,1,1),TEACHER_HAND)
         # What is said now, at the hand, in the editor the hand is in; a menu's own words say it in the menu.
         area=bpy.context.area;hx=x+ox
-        if region.type!='WINDOW' or item['at'] in ('group','item','name') or turn.get('opened') in ('groups','items','names') or not area.x<=hx<area.x+area.width:return
+        if region.type!='WINDOW' or not item['say'] or shown['rows'] or not area.x<=hx<area.x+area.width:return
         small=round(16*k);room=min(320*k,region.width-16*k);lines=_wrap_px(item['say'],room-24*k,small,3)
         w=max(_measure(t,small) for t in lines)+24*k;h=(12+22*len(lines))*k;lx=max(8*k,min(region.width-w-8*k,x+22*k));ly=y-h-48*k
         if not panel:lx=min(lx,_free_right(bpy.context)-w-8*k)
@@ -2435,7 +2633,8 @@ def _redo_rows(p):
 def _redo_rect(ctx,p):
     rows=_redo_rows(p)
     if not rows:return None
-    left,bottom,_,_=_usable_window(ctx);k=_k()
+    left,bottom,_,_=_usable_window(ctx);k=_k();card=S.get('turn_card_rect')
+    if card and card[0]<left+330*k:bottom=max(bottom,card[1]+card[3]+10*k)       # the learner's card is not laid over it
     return (left,bottom,330*k,(46+len(rows)*34)*k)  # plus a 32k Teacher tag above
 
 
@@ -3375,6 +3574,24 @@ def _late_points(step):
     return ('tool',) if teacher.tool_after_select(step) else LATE_POINTS
 
 
+def _soon(pos,held):
+    """The next action of this stage if its gestures are shown sentence by sentence: it is not shown once more in silence before."""
+    step,stage=pos['step'],pos['stage'];key=(pos['index'],stage)
+    if stage not in ('TOOL','SELECT') or TEACHER.gesture_key!=key:return []
+    late=teacher.tool_after_select(step)
+    order=(['mode'] if key==TEACHER.mode_switch_key else [])+([] if late else ['tool']) if stage=='TOOL' else (['selectmode'] if key==TEACHER.select_switch_key else [])+['select']+(['tool'] if late else [])
+    for a in order:
+        if (pos['index'],a) in held or not _action_applies(step,a) or _action_done(pos['index'],a):continue
+        return [a] if _acts(pos['index'],[a],False) else []
+    return []
+
+
+def _shown_until(point):
+    """How far (seconds) the silent gesture of a stage is once this action is done, so that it does not begin again after the turn."""
+    key=TEACHER.gesture_key;switch=.7 if key==TEACHER.select_switch_key else 0.
+    return {'mode':.9,'selectmode':.7,'select':switch+.85}.get(point,TEACHER.gesture_duration())
+
+
 def _maybe_action_hold(pos,now,late=False):
     """Stop the demonstration after a UI action the learner has not done yet.
     Tab and the select mode are held mid-gesture; the tool and the selection
@@ -3384,8 +3601,9 @@ def _maybe_action_hold(pos,now,late=False):
     if level not in adapt.FINE_LEVELS:return False
     held=S.setdefault('held_points',set())
     groups=op_actions.pair_groups(_subs(pos['step']))
-    for point in _action_points(pos)+_op_points(pos):
-        if (point in _late_points(pos['step']))!=late:continue
+    soon=_soon(pos,held)
+    for point in _action_points(pos)+[a for a in soon if a not in _action_points(pos)]+_op_points(pos):
+        if (point in _late_points(pos['step']) and point not in soon)!=late:continue
         key=(pos['index'],point)
         if key in held:continue
         held.add(key)
@@ -3422,7 +3640,7 @@ def _maybe_action_hold(pos,now,late=False):
         _practice()['stats']={'last':key,'replays':0,'seconds':0.,'wrong_seconds':0.}
         S['turn']['help']=adapt.help_shown(level,0.,'waiting',0.)
         acts=_acts(pos['index'],needs,first)
-        if acts:S['turn'].update(acts=acts,act=0);TEACHER.gesture_frozen=S['turn']['frozen'];return True       # shown sentence by sentence (performing)
+        if acts:S['turn'].update(acts=acts,act=0,frozen=_shown_until(point));TEACHER.gesture_frozen=S['turn']['frozen'];return True       # shown sentence by sentence (performing)
         more=_tool_card_more(pos['step'],pos['index']) if 'tool' in needs else ''
         if more:S['turn']['more']=more     # the tool card, now at the tool (see _stage_beat)
         TEACHER.gesture_frozen=S['turn']['frozen']    # the teacher's hand waits
@@ -3709,9 +3927,9 @@ def _action_tick(turn,now):
         known='asked' in turn;turn['asked']=asked;turn['you_since']=now
         if known and not turn.get('acts') and not (asked[2] or '').startswith('Choose ') and _click_line(turn):       # a wrong operation: said as a mistake
             TEACHER.narrate({'index':('click',turn['first'],now),'stage':'YOU'},float(bpy.context.window_manager.excadmple_speed),S['lesson'],text_override=_click_line(turn))
-    if _hand_helps(turn,now) and not turn.get('fix') and turn.get('helped')!=turn.get('asked') and not _hands_off() and _click_line(turn):
+    if _hand_helps(turn,now) and not turn.get('fix') and turn.get('helped',0)!=turn.get('asked') and not _hands_off():
         turn['helped']=turn.get('asked')        # left alone first; now the hand comes and says it
-        TEACHER.narrate({'index':('click',turn['first'],now),'stage':'YOU'},float(bpy.context.window_manager.excadmple_speed),S['lesson'],text_override=_click_line(turn))
+        TEACHER.narrate({'index':('click',turn['first'],now),'stage':'YOU'},float(bpy.context.window_manager.excadmple_speed),S['lesson'],text_override=_click_line(turn) or turn['you'])
     _update_help(turn,now)
     if turn['checklist'] and all(it['done'] for it in turn['checklist']) and turn.get('fix_key') not in ('undo','more'):      # never a tick for the wrong shape
         turn['ok_at']=now;turn['state']='match';turn['fix']=None
@@ -5087,7 +5305,7 @@ def _ui_place(ctx,region,target,area=None,edit=None):
     if target==op_actions.REDO_ANCHOR:           # Blender's Adjust Last Operation panel (its own region)
         if region.type!='HUD' or region.width<=1 or region.height<=1:return None,False
         ask=_panel_ask(ctx);return (ask['box'] if ask else whole),True
-    if region.type!='HEADER' or target not in ('mode','selectmode','add','Object','Face','Mesh'):return None,False
+    if region.type!='HEADER' or target not in ('mode','selectmode','add','Object','Face','Mesh','Vertex'):return None,False
     boxes,doubt=_header_doubt(ctx,area or ctx.area,region,edit)
     if doubt or target not in boxes:return whole,False
     x,w=boxes[target]

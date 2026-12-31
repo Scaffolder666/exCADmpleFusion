@@ -10,6 +10,7 @@ CIRCLE = 1.15         # once round a thing
 TRACE = 1.6           # once along an edge
 CALL = 4.             # seconds the learner is left alone before the hand comes to help
 WORD = .30            # seconds to read a word where there is no voice
+DRAG = 1.5            # one pull
 OPERATIONS = ('INTERSECT', 'UNION', 'DIFFERENCE')       # Blender's three buttons, left to right: middle, half width
 OPERATION_AT = {name: (.29 + .26 * i, .13) for i, name in enumerate(OPERATIONS)}
 GROUPS = ('Edit', 'Generate', 'Deform', 'Normals', 'Physics')
@@ -58,9 +59,34 @@ class Hand:
         return now - self.since >= self.takes
 
 
-def beat(say, at, act='click', opens=None):
-    """say: the sentence; at: what the hand goes to; act: 'click', 'circle', 'trace' or 'rest'; opens: what the click opens."""
-    return {'say': say, 'at': at, 'act': act, 'opens': opens}
+# The menus the lessons use, as Blender 5.3 lists them; a menu that is not here is explained in words.
+MENUS = {
+    ('Object Mode',): ('Object Mode', 'Edit Mode', 'Sculpt Mode', 'Vertex Paint', 'Weight Paint', 'Texture Paint'),
+    ('Edit Mode',): ('Object Mode', 'Edit Mode', 'Sculpt Mode', 'Vertex Paint', 'Weight Paint', 'Texture Paint'),
+    ('Add',): ('Search...', 'Mesh', 'Curve', 'Surface', 'Metaball', 'Text', 'Point Cloud', 'Volume', 'Grease Pencil', 'Armature', 'Lattice', 'Empty',
+               'Image', 'Light', 'Light Probe', 'Camera', 'Speaker', 'Force Field', 'Collection Instance'),
+    ('Add', 'Mesh'): ('Plane', 'Cube', 'Circle', 'Quad Sphere', 'UV Sphere', 'Ico Sphere', 'Cylinder', 'Cone', 'Torus', 'Grid', 'Monkey'),
+    ('Mesh',): ('Transform', 'Mirror', 'Snap', 'Duplicate', 'Extrude', 'Merge', 'Split', 'Separate', 'Bisect', 'Knife Project', 'Knife Topology Tool',
+                'Convex Hull', 'Symmetrize', 'Snap to Symmetry', 'Normals', 'Shading', 'Weights', 'Set Attribute', 'Sort Elements', 'Show/Hide', 'Clean Up', 'Delete'),
+    ('Mesh', 'Extrude'): ('Extrude Faces', 'Extrude Faces Along Normals', 'Extrude Individual Faces', 'Extrude Manifold', 'Extrude Edges', 'Extrude Vertices',
+                          'Extrude Repeat', 'Spin'),
+    ('Mesh', 'Merge'): ('At Center', 'At Cursor', 'Collapse', 'By Distance'),
+    ('Mesh', 'Normals'): ('Flip', 'Recalculate Outside', 'Recalculate Inside', 'Set from Faces', 'Rotate...', 'Point to Target...', 'Merge', 'Split', 'Average'),
+    ('Vertex',): ('Extrude Vertices', 'Extrude to Cursor or Add', 'Bevel Vertices', 'New Edge/Face from Vertices', 'Connect Vertex Path', 'Connect Vertex Pairs',
+                  'Rip Vertices', 'Rip Vertices and Fill', 'Rip Vertices and Extend', 'Slide Vertices', 'Smooth Vertices'),
+    ('Object',): ('Transform', 'Set Origin', 'Mirror', 'Clear', 'Apply', 'Snap', 'Duplicate Objects', 'Duplicate Linked', 'Join', 'Copy Objects', 'Paste Objects',
+                  'Asset', 'Collection', 'Library Override', 'Relations', 'Parent', 'Modifiers', 'Constraints', 'Track', 'Link/Transfer Data', 'Shade Smooth',
+                  'Shade Auto Smooth', 'Shade Flat', 'Animation', 'Rigid Body', 'Quick Effects', 'Convert', 'Show/Hide', 'Clean Up', 'Delete'),
+    ('Object', 'Convert'): ('Curve', 'Mesh', 'Point Cloud', 'Curves', 'Grease Pencil', 'Convert to Mesh Plane', 'Trace Image to Grease Pencil'),
+    ('Object', 'Apply'): ('Location', 'Rotation', 'Scale', 'All Transforms', 'Rotation & Scale'),
+}
+PULLS = {'mesh.extrude_region_move': 'Drag the yellow plus.', 'mesh.bevel': 'Drag the yellow handle.', 'mesh.inset': 'Drag the yellow circle inward.'}
+
+
+def beat(say, at, act='click', opens=None, sweep=None, seconds=None):
+    """say: the sentence; at: what the hand goes to; act: 'click', 'circle', 'trace', 'drag' or 'rest'; opens: what the click opens;
+    sweep: which part of the action (0 to 1) this pull shows; seconds: how long the gesture takes, if not as usual."""
+    return {'say': say, 'at': at, 'act': act, 'opens': opens, 'sweep': sweep, 'seconds': seconds}
 
 
 def add(why, piece, group, name, tab_open, first):
@@ -83,14 +109,105 @@ def choose(name, operation=None, cuts=False):
 NOW_YOU = beat('Now you.', 'rest', 'rest')
 
 
-def takes(act):
+def reason(explained):
+    """What is said the first time before the hand begins: the first sentence of the explanation, if it is short and is not
+    already what the hand does ("I drag ...")."""
+    first = re.split(r'(?<=[.!?])\s+', explained.strip())[0]
+    does = re.match(r"(Now |Then |Here )?(I|we) (?!need\b)|In (the|Object Mode)\b|With\b|This time\b|Up here\b", first, re.I)
+    return '' if does or len(first.split()) > 15 else first
+
+
+def menu(path, anchor):
+    """Through a menu: [beats], or None for one that is not known here."""
+    for i in range(1, len(path)):
+        if path[i] not in MENUS.get(tuple(path[:i]), ()):
+            return None
+    out = [beat(f'Open the {path[0]} menu.', ('control', anchor), opens=1)]
+    return out + [beat(f'{name}.' if i < len(path) - 1 else f'Then {name}.' if i > 1 else f'Choose {name}.', ('entry', i), opens=i + 1 if i < len(path) - 1 else '')
+                  for i, name in enumerate(path) if i]
+
+
+def mode(name):
+    """Switching to a mode."""
+    return [beat('Open this list.', ('control', 'mode'), opens=1), beat(f'Choose {name}.', ('entry', 1), opens='')]
+
+
+def select(targets, kind, everything=False, say=''):
+    """Selecting what an action changes."""
+    if everything:
+        return [beat('Press A: that selects all of it.', 'part', 'circle')]
+    out = [beat(say or f'Click this {kind}.', ('target', 0))]
+    if targets > 1:
+        out.append(beat('Hold Shift, and click the others.' if targets > 2 else 'Hold Shift, and click this one too.', ('target', 1)))
+    return out + [beat('', ('target', i)) for i in range(2, min(targets, 4))]
+
+
+def pull(hand, tool, held):
+    """A whole part by its handle. hand: 'Move tool \u25b8 drag the blue arrow'; held: the tool is in the hand already."""
+    name, move = (x.strip() for x in hand.split('\u25b8'))
+    if ', holding Ctrl' in move:
+        move = 'hold Ctrl, and ' + move.replace(', holding Ctrl', '')
+    out = [] if held else [beat(f'Take the {name}.', ('control', ('tool', tool)))]
+    return out + [beat(('Now ' + move if held else move[:1].upper() + move[1:]) + '.', 'drag', 'drag', sweep=(0., 1.))]
+
+
+def draw(kind, tool, hidden):
+    """A shape drawn on a face; hidden: its tool is in the list behind the button."""
+    name = f'Add {kind.title()}'
+    return [beat(f'Hold this button, and take {name}.' if hidden else f'Take {name}.', ('control', ('tool', tool))),
+            beat('Drag from corner to corner.', 'drag', 'drag', sweep=(0., .6)),
+            beat('Let go, move up, and click.', 'drag', 'drag', sweep=(.6, 1.), seconds=1.)]
+
+
+def fields(pairs):
+    """Numbers in the small panel: one at a time, or X, Y and Z of the same thing together (they are read there, not heard)."""
+    out, i = [], 0
+    while i < len(pairs):
+        name, value = pairs[i]
+        if name.endswith(' X') and [n for n, _ in pairs[i + 1:i + 3]] == ['Y', 'Z']:
+            out.append(beat(f"{'Then' if out else 'Type'} the three {name[:-2]} numbers.", ('field', i), 'circle'))
+            i += 3
+        else:
+            out.append(beat(f'Turn {name} {value}.' if value in ('on', 'off') else f'Set {name} to {value}.', ('field', i)))
+            i += 1
+    return out
+
+
+def settings(rows):
+    """A modifier's settings, in its panel. rows: [(name, value as shown, row in the panel, folded)]; folded: behind its small arrow."""
+    out = []
+    for name, value, row, folded in rows:
+        if folded:
+            out += [beat('Open this small arrow.', ('setting', row, 'arrow')), beat(f'There, type {value}.', ('setting', row, None), 'rest', seconds=.2)]
+        else:
+            out.append(beat({'on': f'Tick {name}.', 'off': f'Untick {name}.'}.get(value, f'Set {name} to {value}.'), ('setting', row, None)))
+    return out
+
+
+def gather(pieces):
+    """Selecting several parts, the one that stays last."""
+    if not pieces:
+        return [beat('Click this part.', ('piece', 0))]
+    out = [beat('Click this piece.', ('piece', 0))]
+    if pieces > 1:
+        out.append(beat('Hold Shift, and click the others.', ('piece', 1)))
+        out += [beat('', ('piece', i)) for i in range(2, min(pieces, 4))]
+    return out + [beat('Shift-click this part last.', ('piece', pieces))]
+
+
+def copy():
+    """A copy that is moved to its place."""
+    return [beat('Shift+D makes a copy.', 'drag', 'circle', sweep=(0., 0.)), beat('It goes here.', 'drag', 'drag', sweep=(0., 1.))]
+
+
+def takes(item):
     """Seconds a gesture lasts once the hand is there."""
-    return {'circle': CIRCLE, 'trace': TRACE}.get(act, PRESS)
+    return item['seconds'] or {'circle': CIRCLE, 'trace': TRACE, 'drag': DRAG}.get(item['act'], PRESS)
 
 
 def lasts(item):
     """Seconds a beat is given where no voice says how long it takes."""
-    return .35 + WORD * len(re.findall(r'\w+', item['say'])) + takes(item['act']) * .3
+    return .35 + WORD * len(re.findall(r'\w+', item['say'])) + takes(item) * .3
 
 
 def window(names, wanted, most=8):

@@ -78,5 +78,35 @@ class CutLineTests(unittest.TestCase):
         self.assertAlmostEqual(math.dist(performing.way(line, 1.)[-1], (10, 10)), 0.)
 
 
-if __name__ == '__main__':
-    unittest.main()
+def test_a_menu_is_opened_one_list_after_the_other():
+    acts = performing.menu(['Mesh', 'Merge', 'At Center'], 'Mesh')
+    assert [a['say'] for a in acts] == ['Open the Mesh menu.', 'Merge.', 'Then At Center.']
+    assert [a['opens'] for a in acts] == [1, 2, '']
+    assert performing.menu(['Mesh', 'No such entry'], 'Mesh') is None      # explained in words, not pointed at a wrong place
+
+
+def test_a_part_is_pulled_with_its_tool_and_the_tool_is_taken_once():
+    hand = 'Rotate tool  ▸  turn the green ring, holding Ctrl'
+    assert [a['say'] for a in performing.pull(hand, 'builtin.rotate', False)] == ['Take the Rotate tool.', 'Hold Ctrl, and turn the green ring.']
+    assert [a['act'] for a in performing.pull(hand, 'builtin.rotate', True)] == ['drag']
+
+
+def test_the_three_numbers_of_one_thing_are_one_sentence():
+    acts = performing.fields([('Center X', '17 mm'), ('Y', '0'), ('Z', '2'), ('Axis X', '0'), ('Y', '0'), ('Z', '1'), ('Use Duplicates', 'on')])
+    assert [a['say'] for a in acts] == ['Type the three Center numbers.', 'Then the three Axis numbers.', 'Turn Use Duplicates on.']
+    assert [a['at'][1] for a in acts] == [0, 3, 6]
+
+
+def test_a_drawn_shape_is_one_pull_in_two_parts():
+    acts = [a for a in performing.draw('cylinder', 'tool', True) if a['sweep']]
+    assert acts[0]['sweep'][0] == 0 and acts[0]['sweep'][1] == acts[1]['sweep'][0] and acts[1]['sweep'][1] == 1
+
+
+def test_the_reason_is_not_what_the_hand_says_itself():
+    assert performing.reason('Every face has an outside. I open the Mesh menu.') == 'Every face has an outside.'
+    assert performing.reason('I drag the blue arrow. It moves.') == ''
+
+
+def test_several_parts_end_with_the_one_that_stays():
+    assert performing.gather(4)[-1] == performing.beat('Shift-click this part last.', ('piece', 4))
+    assert [a['say'] for a in performing.gather(0)] == ['Click this part.']
