@@ -40,6 +40,10 @@ class OutlineTests(unittest.TestCase):
         self.assertEqual([outline.plain(n) for n in ('MountHoles.001', 'HeadSpigot2', 'back_plate', 'Base', 'VTECCover', 'CylHead2', 'Part 12', 'M3')],
                          ['Mount holes', 'Second head spigot', 'Back plate', 'Base', 'VTEC cover', 'Second cylinder head', 'Part 12', 'M3'])
 
+    def test_long_blender_names_leave_room_for_the_part(self):
+        word = lambda op, tool: outline.tool_of({'steps': [{'operator': op, 'tool': tool}]}, 0)[1]
+        self.assertEqual((word('mesh.edge_face_add', 'New Edge/Face from Vertices'), word('mesh.normals_make_consistent', 'Recalculate Outside')), ('Fill', 'Outside'))
+
     def test_chapter_section_part_tools(self):
         b = built()
         first, second = b['chapters']

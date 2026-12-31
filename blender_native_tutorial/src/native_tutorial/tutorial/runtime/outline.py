@@ -4,7 +4,8 @@ import re
 
 from . import clips
 
-WORDS={'object.transform_apply':None,'object.modifier_apply':'Apply','object.apply_all':'Apply','object.modifier_add':'Modifier','object.modifier_set':'Modifier'}
+WORDS={'object.transform_apply':None,'object.modifier_apply':'Apply','object.apply_all':'Apply','object.modifier_add':'Modifier','object.modifier_set':'Modifier',
+       'mesh.edge_face_add':'Fill','mesh.normals_make_consistent':'Outside'}      # Blender's own names are long, and pushed the part's name out
 
 
 SHORT={'cyl':'cylinder','ctr':'centre','cbore':'counterbore','cntr':'centre','cntrbore':'counterbore'}      # a modeler's short names
@@ -30,6 +31,7 @@ def tool_of(lesson,index):
     step=lesson['steps'][index];icon=clips.icon(lesson,index);operator=str(step.get('operator'))
     if operator in WORDS and WORDS[operator] is None:return None
     if icon and icon.endswith('_modifier'):return icon,('Modifier' if icon=='modifier_modifier' else icon[:-9].title())
+    if operator.startswith('mesh.') and operator in WORDS:return icon,WORDS[operator]
     word=str(step.get('tool') or operator.split('.')[-1].replace('_',' ').title()).split(' (')[0]
     return icon,(word[4:] if word.startswith('Add ') else word).split(' ')[0] if icon else word
 

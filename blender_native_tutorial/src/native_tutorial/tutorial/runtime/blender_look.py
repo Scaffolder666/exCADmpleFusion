@@ -11,6 +11,10 @@ import math
 OPERATOR_TITLES={
     'mesh.extrude_region_move':'Extrude Region and Move','mesh.draw_outline':'Draw the Outline',
     'mesh.bevel':'Bevel',
+    'mesh.spin':'Spin',
+    'mesh.merge':'Merge',
+    'mesh.edge_face_add':'Make Edge/Face',
+    'mesh.normals_make_consistent':'Recalculate Normals',
     'mesh.inset':'Inset Faces',
     'transform.translate':'Move',
     'transform.rotate':'Rotate',
