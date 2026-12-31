@@ -2815,5 +2815,5 @@ Feature IDs changed: F04 (steps of a recorded lesson), F06 (its card), the turn 
 - The STEP generation prompt is not used by this upload and is unchanged; it still writes one side for each step.
 - A short piece of a larger outline whose corners are close together is seen from nearer, so that each can be hit.
 
-Automated tests: `tests` 240 passed, 1 skipped; `puree_ui` 327 passed, 9 skipped; `test_csg_first` 12 passed; website tests passed. In a real Blender window, all 24 outlines of the spider robot were drawn with simulated keys and mouse, each click some pixels beside the number and one of them wrong and undone; the player accepted each one. The last changes were made during these runs; after the very last one four of the 24 were drawn again. Not tried by a person.
+Automated tests: `tests` 241 passed, 1 skipped; `puree_ui` 327 passed, 9 skipped; `test_csg_first` 12 passed; website tests passed. In a real Blender window, all 24 outlines of the spider robot were drawn with simulated keys and mouse, each click some pixels beside the number and one of them wrong and undone; the player accepted each one. The last changes were made during these runs; after the very last one four of the 24 were drawn again. Not tried by a person.
 

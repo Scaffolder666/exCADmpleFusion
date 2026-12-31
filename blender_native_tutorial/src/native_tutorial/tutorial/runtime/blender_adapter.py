@@ -1401,8 +1401,8 @@ def _outline_state():
 def _outline_next(step,key):
     """The corner the learner goes to now, counted from 0. While a tool is at work it stays the one from before."""
     points=outline_drawing.corners(step);state=_outline_state()
-    if state:S['outline_at']=(step.get('id'),len(outline_drawing.reached(points,state['verts'],state['edges'])))
-    at=S.get('outline_at') or (None,0)
+    if state:S['corners_at']=(step.get('id'),len(outline_drawing.reached(points,state['verts'],state['edges'])))
+    at=S.get('corners_at') or (None,0)
     return max(0 if key=='first' else 1,min(len(points)-1,at[1] if at[0]==step.get('id') else 0))
 
 

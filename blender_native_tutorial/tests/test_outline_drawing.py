@@ -98,3 +98,9 @@ def test_a_short_piece_of_a_large_outline_is_seen_from_near():
     piece['frames'] = [{'vertices': whole[:1], 'faces': [], 'wire_edges': []}, {'vertices': whole[:4], 'faces': [], 'wire_edges': [[0, 1], [1, 2], [2, 3]]}]
     centre, radius, distance = camera.work_target([piece, done], 0, 150, ('line',))
     assert radius < 1 and 10 < distance < 12 and centre[0] < 1
+
+
+def test_the_corner_reached_is_not_kept_under_the_name_of_the_chapter_list():
+    text = (Path(__file__).resolve().parents[1] / 'src/native_tutorial/tutorial/runtime/blender_adapter.py').read_text()
+    own = text[text.index('def _outline_next('):text.index('DRAW_MARKS=')]
+    assert "'corners_at'" in own and "'outline_at'" not in own
