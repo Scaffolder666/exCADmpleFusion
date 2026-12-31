@@ -78,6 +78,15 @@ def scene(steps, first, last, allowed=None):
     return out
 
 
+def cut(steps, index):
+    """The part alone once step `index` has cut it, what the cut made in purple: the piece itself hides it in the view."""
+    before, after = (_mesh(steps[index]['frames'][k]) for k in (0, -1))
+    unit = max(float(np.ptp(after[0], axis=0).max()), 1e-9)
+    old = set(_plane_keys(before[0], before[2], unit))
+    new = np.array([k not in old for k in _plane_keys(after[0], after[2], unit)], dtype=bool)
+    return {'context': [], 'before': None, 'after': after, 'new': new, 'moved': False, 'arrows': [], 'eye': _eye(after, new)}
+
+
 def _scene(steps, first, last, allowed):
     """What to draw for steps first..last: {'context', 'before', 'after', 'moved', 'arrows'}.
 
@@ -225,12 +234,13 @@ def shades(tri, colour, alpha=1., eye=EYE):
     return np.repeat(rgba, 3, axis=0).astype(np.float32)
 
 
-def render(steps, first, last, width, height, allowed=None):
-    """(GPUOffScreen, arrows as points in 0..1 picture coordinates). Needs a draw context."""
+def render(steps, first, last, width, height, allowed=None, cut_by=None):
+    """(GPUOffScreen, arrows as points in 0..1 picture coordinates). Needs a draw context.
+    cut_by: a step that cuts; then the picture is the part it leaves."""
     import gpu
     from gpu_extras.batch import batch_for_shader
     from mathutils import Matrix
-    data = scene(steps, first, last, allowed)
+    data = scene(steps, first, last, allowed) if cut_by is None else cut(steps, cut_by)
     eye = data.get('eye', EYE)
     shown = [data['after']] + ([data['before']] if data['moved'] else []) + data['context']
     rows, project = view(np.concatenate([m[0] for m in shown] + [np.asarray(a) for a in data['arrows'] if len(a) > 2]), width / height, eye)

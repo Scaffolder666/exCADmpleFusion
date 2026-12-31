@@ -970,7 +970,7 @@ class AuthorWordsOnCardTests(unittest.TestCase):
     def test_task_card_leads_with_the_task_and_has_no_exact_sizes(self):
         src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')
         body=src.split('def _draw_task_card')[1].split('\ndef ')[0]
-        self.assertIn("else _step_do(first)\n",body)
+        self.assertIn("else done or _step_do(first)\n",body)
         self.assertNotIn('TURN_MORE',body)             # no exact sizes and shortcuts (user decision 2026-12-28)
         self.assertIn("_step_reason(first)",body)
         self.assertIn('CONTROLS',body)                 # what one presses is on its own ground

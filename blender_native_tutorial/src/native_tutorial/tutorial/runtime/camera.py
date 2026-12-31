@@ -308,6 +308,7 @@ def focus_target(model_points,selected_points,kind,offset=(0,0,0)):
 
 
 SMALLEST_EDIT=.035   # a part of which one face has to be clicked
+SMALLEST_CHANGE=.11  # a part that gets a modifier: seen about a third of the picture tall, to click it and to look at what comes of it
 SMALLEST=.017        # work smaller than this share of the view distance cannot be made out
 DRAWN=12.            # a shape drawn on a face is seen from this many times its size: its height is judged by eye
 SHAPING=('object.primitive_add','object.primitive_draw','object.transform','object.transform_apply')
@@ -351,7 +352,8 @@ def work_target(steps,index,model_radius,asked=()):
 
 
 def smallest(step):
-    return SMALLEST if str(step.get('operator')).startswith('object.') else SMALLEST_EDIT
+    operator=str(step.get('operator'))
+    return SMALLEST_CHANGE if operator.startswith('object.modifier') else SMALLEST if operator.startswith('object.') else SMALLEST_EDIT
 
 
 def fits(centre,radius,at,distance,wanted=0,least=SMALLEST):

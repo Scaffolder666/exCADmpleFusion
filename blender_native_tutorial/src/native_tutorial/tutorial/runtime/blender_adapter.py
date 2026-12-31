@@ -38,7 +38,7 @@ from mathutils.bvhtree import BVHTree
 from .. import engine
 from ... import turn_check, op_actions, tutorial
 from types import SimpleNamespace
-from . import viewport_hud, teacher, guidance, teaching, attention, camera, blender_look, adapt, compilation, scene_units, turning, clips, properties_guide, new_shape, outline, following, hiding, learner_lock, snapping, outline_drawing
+from . import viewport_hud, teacher, guidance, teaching, attention, camera, blender_look, adapt, compilation, scene_units, turning, clips, properties_guide, new_shape, outline, following, hiding, cutting, learner_lock, snapping, outline_drawing
 from ..visuals import blender_draw, step_picture
 TOUR=guidance.Tour()
 TEACHER=teacher.Teacher()
@@ -1685,7 +1685,7 @@ def _draw_teacher_gesture():
                 # The real button in the Properties editor; the hand crosses into it (_draw_properties).
                 goal=_properties_goal(sub);pos=rest;in_properties=goal is not None
                 if goal:pos,_=_toward(rest,goal-Vector((region.x,region.y)),lt)
-                elif ctx.screen.show_fullscreen:label='Ctrl+Space  ▸  shows the Properties editor again'
+                elif ctx.screen.show_fullscreen:label='Press Ctrl+Space to bring the side panels back'
                 drag_from=pos
             elif sub['key']=='part_place' and ((S.get('turn') or {}).get('phase')=='you' or op=='object.primitive_draw') and _shape_spec(p['index']) and not _panel_ask(ctx):return      # its small panel opens in a moment: nothing to point at yet
             elif sub['key']=='part_place' and _panel_ask(ctx):
@@ -1892,8 +1892,9 @@ def _next_setting(modifiers,spec):
     want=spec.get('settings') or {}
     fits=[i for i,m in enumerate(modifiers) if (not spec.get('modifier') or m.type==spec['modifier']) and all(hasattr(m,k) for k in want)]
     if not fits or not want:return None
-    missing=[k for k in want if not _modifier_matches(modifiers[fits[-1]],dict(spec,settings={k:want[k]}))]
-    return fits[-1],(missing or list(want))[0]
+    want=cutting.settings(modifiers[fits[-1]].type,want)
+    missing=[k for k in want if not _setting_matches(modifiers[fits[-1]],spec,k,want[k])]
+    return fits[-1],(missing or list(spec['settings']))[0]
 
 
 def _properties_place(sub):
@@ -1947,7 +1948,7 @@ def _properties_text(sub,place):
     """The one click to make now in the Properties editor."""
     if place[1].type=='NAVIGATION_BAR':return 'Open the wrench tab'
     if len(place)>3:return f'Scroll {place[3]} with the mouse wheel'
-    if sub['key']=='mod_add':return '  ▸  '.join(sub['label'].split('  ▸  ')[2:])
+    if sub['key']=='mod_add':return 'Click '+sub['label'].split('  ▸  ')[2]
     if _missing_modifier(sub):return _missing_modifier(sub)
     ask=_setting_ask(sub) if sub['key']=='mod_set' else None
     return ask['text'] if ask else sub['label'].split('  ▸  ',1)[-1]
@@ -1958,8 +1959,11 @@ def _setting_ask(sub):
     shares of the editor's width, 'arrow', 'head', or None for the whole row), 'text'}, or None."""
     win,_,_=_learner_window();obj=win.view_layer.objects.active;row=_next_setting(obj.modifiers,sub['check']) if obj else None
     if row is None:return None
-    index,key=row;want=sub['check']['settings'][key];name,value=sub['fields'][list(sub['check']['settings']).index(key)]
-    ask={'index':index,'row':key,'at':None,'text':f'{name}  ▸  {_own_name(sub,key) or value}'}
+    index,key=row;taught=sub['check']['settings'];mod=obj.modifiers[index]
+    if key not in taught:       # what the teacher left as Blender has it, and the learner changed
+        return {'index':index,'row':key,'at':None if mod.show_expanded else 'head','text':'Choose '+cutting.settings(mod.type,taught)[key].title() if mod.show_expanded else 'Open the small arrow'}
+    want=taught[key];name,value=sub['fields'][list(taught).index(key)]
+    ask={'index':index,'row':key,'at':None,'text':f'Click the {name} box' if isinstance(want,dict) else f'{name}  ▸  {value}'}
     if not obj.modifiers[index].show_expanded:return dict(ask,at='head',text='Open the small arrow')
     if isinstance(want,bool):return dict(ask,text=('Tick ' if want else 'Untick ')+name)
     if key not in ('use_axis','constant_offset_displace'):return ask
@@ -2013,13 +2017,25 @@ def _pick_line(turn):
     """The card's line for what to choose from Blender's menu or list: once open, it hides the hand's caption."""
     if _put_down(turn):return PUT_DOWN+' first'
     sub=_properties_turn();win,_,_=_learner_window();obj=win.view_layer.objects.active if win else None
-    if sub and sub['key']=='mod_add':return 'Choose  '+'  ▸  '.join(sub['label'].split('  ▸  ')[3:])
+    place=sub and _properties_place(sub)
+    if sub and (place is None or len(place)>3 or place[1].type!='WINDOW'):return ''      # the hand is still on the way there
+    if sub and sub['key']=='mod_add':return 'Then choose  '+'  ▸  '.join(sub['label'].split('  ▸  ')[3:])
     key=next((it['key'] for it in turn.get('checklist') or () if not it['done']),None) if turn.get('phase')=='you' else None
     menu=_sub(S['lesson']['steps'][turn['first']],key) if key and not sub else None
     if menu and menu['label'].split('  ▸  ')[0] in ('Add','Object') and '  ▸  ' in menu['label']:return 'Choose  '+'  ▸  '.join(menu['label'].split('  ▸  ')[1:])
     row=_next_setting(obj.modifiers,sub['check']) if obj and sub and sub['key']=='mod_set' else None
     name=row and _own_name(sub,row[1])
-    return f'In the list it is called  {name}' if name else ''
+    ask=name and _setting_ask(sub)
+    return f"Then choose  {name}{cutting.which(S['lesson']['steps'],turn['first'])}" if ask and ask['at'] is None else ''
+
+
+def _click_line(turn):
+    """What the voice says while a modifier is added or its piece is chosen: the click the hand is at and what to choose
+    then, as on the card. '' for any other action."""
+    sub=_properties_turn();place=sub and _properties_place(sub)
+    if not place or turn.get('fix') or sub['key']!='mod_add' and not any(isinstance(v,dict) for v in sub['check'].get('settings',{}).values()):return ''
+    words=lambda text:re.sub(r'\s+▸\s+',', then ',re.sub(r' +',' ',text))+'.';then=_pick_line(turn)
+    return words(_properties_text(sub,place))+(' '+words(then) if then else '')
 
 
 def _properties_goal(sub):
@@ -2403,6 +2419,7 @@ def _maybe_start_turn(index,now):
 # the same in their own Blender (read only); the operation itself is the turn at
 # the end of the step. Larger turn sizes merge these holds (adapt.holds_at).
 ACTION_OK_SECONDS=1.3
+RESULT_SECONDS=4.      # a result that has to be looked at on the card
 ACTION_CHECK_INTERVAL=.35
 
 
@@ -3253,7 +3270,7 @@ def _follow_part(turn,step):
     parts=_scene_parts()
     if 'mine' not in turn:       # as the learner's turn begins: which of their parts it is, and where the others are
         mine=[it for it in parts if any(_exact_place(it,b) for b in boxes)] or [it for it in parts if any(_same_place(it,b) for b in boxes)]
-        turn['mine']={it[0].name for it in mine};turn['modifiers']={it[0].name:len(it[0].modifiers) for it in mine}
+        turn['mine']={it[0].name for it in mine};turn['modifiers']={it[0].name:len(it[0].modifiers) for it in mine};turn['pieces']={m.name:m.object for it in mine for m in it[0].modifiers if m.type=='BOOLEAN'}
         called=lambda it:next((outline.plain(p.get('part')).lower() for p in step.get('placements') or () if _exact_place(it,p)),'other part')
         turn['others']={it[0].name:(it[2],it[3],called(it)) for it in parts if it[0].name not in turn['mine']}
     if len(parts)*2<sum(not p.get('given') for p in step.get('placements') or ()):return following.missing()      # they jumped ahead
@@ -3269,7 +3286,18 @@ def _follow_part(turn,step):
     if found:return dict(found,place=boxes[0]) if found['key']=='part' and not listed else found
     if step['operator']=='object.modifier_add' and key=='mod_add' and len(active.modifiers)>turn['modifiers'][active.name]:
         return following.other_modifier(active.modifiers[-1].name,op_actions.MODIFIER_INFO[step['args']['type']][0])       # not the one asked for, or it would be done
+    if key=='mod_set':return _other_setting(turn,_sub(step,key),active.modifiers)
     return _other_handle(turn,step,key,now[next(iter(turn['mine']))]) if len(turn['mine'])==1 else None
+
+
+def _other_setting(turn,sub,modifiers):
+    """In this turn the learner chose another piece or another operation for the Boolean than the lesson's. Read-only."""
+    spec=sub['check'];row=_next_setting(modifiers,spec);mod=row and modifiers[row[0]]
+    if not mod or mod.type!='BOOLEAN':return None
+    wants=cutting.settings(mod.type,spec['settings']);piece='object' in wants and _setting_matches(mod,spec,'object',wants['object'])
+    if row[1]=='operation':return following.other_setting('operation',wants['operation'].title()) if mod.operation!=cutting.DEFAULT[mod.type]['operation'] and (piece or mod.object is None) else None       # left as Blender has it: not chosen yet
+    if row[1]!='object' or piece or mod.object in (None,turn['pieces'].get(mod.name)):return None
+    return following.other_setting('object',_own_name(sub,'object') or 'the marked part')
 
 
 def _other_handle(turn,step,key,item):
@@ -3430,7 +3458,7 @@ def _action_tick(turn,now):
             except Exception:already=False
             if not already:
                 TEACHER.narrate({'index':('you',turn['first'],turn['action']),'stage':'YOU'},
-                                float(bpy.context.window_manager.excadmple_speed),S['lesson'],text_override=turn['you'])
+                                float(bpy.context.window_manager.excadmple_speed),S['lesson'],text_override=_click_line(turn) or turn['you'])
         else:
             if now>=turn['next_check']:
                 turn['next_check']=now+ACTION_CHECK_INTERVAL
@@ -3438,7 +3466,10 @@ def _action_tick(turn,now):
                 except Exception:turn['checklist']=[]
             return
     if turn['ok_at']:
-        if now-turn['ok_at']>=ACTION_OK_SECONDS and not TEACHER.voice_pending():   # the explanation is read to the end
+        done=cutting.result(S['lesson']['steps'],turn['first'])
+        if done and not turn.get('told') and not TEACHER.voice_pending():       # the piece hides the cut, so the card shows and says it
+            turn['told']=True;TEACHER.narrate({'index':('cut',turn['first']),'stage':'YOU'},float(bpy.context.window_manager.excadmple_speed),S['lesson'],text_override=done)
+        if now-turn['ok_at']>=(RESULT_SECONDS if done else ACTION_OK_SECONDS) and not TEACHER.voice_pending():   # the explanation is read to the end
             _end_turn('pass',now);S['last_tick']=now
             if turn.get('ahead'):S['ahead_check']=0.;_learner_ahead(turn['first'],now)
         return
@@ -3453,7 +3484,10 @@ def _action_tick(turn,now):
     _follow_tick(turn,now)
     try:asked=_asked(turn)
     except Exception:asked=turn.get('asked')
-    if asked!=turn.get('asked'):turn['asked']=asked;turn['you_since']=now
+    if asked!=turn.get('asked'):
+        known='asked' in turn;turn['asked']=asked;turn['you_since']=now
+        if known and not (asked[2] or '').startswith('Choose ') and _click_line(turn):       # a wrong operation: said as a mistake
+            TEACHER.narrate({'index':('click',turn['first'],now),'stage':'YOU'},float(bpy.context.window_manager.excadmple_speed),S['lesson'],text_override=_click_line(turn))
     _update_help(turn,now)
     if turn['checklist'] and all(it['done'] for it in turn['checklist']) and turn.get('fix_key') not in ('undo','more'):      # never a tick for the wrong shape
         turn['ok_at']=now;turn['state']='match';turn['fix']=None
@@ -4186,27 +4220,22 @@ def _object_check(spec):
 
 
 def _modifier_matches(mod,spec):
-    """Read-only: the learner's modifier has the type and every taught setting
-    (numbers within a small tolerance; another part by where it is)."""
+    """Read-only: the learner's modifier has the type and every taught setting."""
     if spec.get('modifier') and mod.type!=spec['modifier']:return False
-    for key,want in (spec.get('settings') or {}).items():
-        have=getattr(mod,key,None)
-        if isinstance(want,dict):
-            place=(spec.get('parts') or {}).get(want['part'])
-            if have is None or (place is not None and all(it[0]!=have for it in _there(place))):return False
-            continue
-        if isinstance(want,(bool,str)):
-            if have!=want:return False
-            continue
-        try:
-            got=list(have) if isinstance(want,list) else [have];want=want if isinstance(want,list) else [want]
-            if len(got)!=len(want):return False
-            for g,w in zip(got,want):
-                if isinstance(w,bool):
-                    if bool(g)!=w:return False
-                elif abs(float(g)-float(w))>1e-3*max(1.,abs(float(w))):return False
-        except (TypeError,ValueError):return False
-    return True
+    return all(_setting_matches(mod,spec,key,want) for key,want in cutting.settings(mod.type,spec.get('settings') or {}).items())
+
+
+def _setting_matches(mod,spec,key,want):
+    """One setting: numbers within a small tolerance, another part by where it is."""
+    have=getattr(mod,key,None)
+    if isinstance(want,dict):
+        place=(spec.get('parts') or {}).get(want['part'])
+        return have is not None and (place is None or any(it[0]==have for it in _there(place)))
+    if isinstance(want,(bool,str)):return have==want
+    try:
+        got=list(have) if isinstance(want,list) else [have];want=want if isinstance(want,list) else [want]
+        return len(got)==len(want) and all(bool(g)==w if isinstance(w,bool) else abs(float(g)-float(w))<=1e-3*max(1.,abs(float(w))) for g,w in zip(got,want))
+    except (TypeError,ValueError):return False
 
 
 def _step_label(index):
@@ -4433,7 +4462,9 @@ def _step_do(index):
 
 
 def _step_reason(index):
-    """What the step is good for, if the lesson says it in one short sentence without sizes."""
+    """What the step is good for, if the lesson says it in one short sentence without sizes. A piece that is made to cut
+    with says what it will cut, unless the author wrote a reason."""
+    if S['lesson']['steps'][index].get('why_source')!='author-written' and cutting.purpose(S['lesson']['steps'],index):return cutting.purpose(S['lesson']['steps'],index)
     text=str(S['lesson']['steps'][index].get('why') or '').strip()
     return text if _step_do(index) and len(text.split())<=16 and not re.search(r'\d',text) else ''
 
@@ -4441,16 +4472,17 @@ def _step_reason(index):
 _PICTURES={}
 
 
-def _step_picture(first,last,w,h):
-    """The step card's before/after picture (offscreen, arrows), drawn once per step and size."""
-    key=(id(S['lesson']),first,last,w,h)
+def _step_picture(first,last,w,h,cut_by=None):
+    """The step card's before/after picture (offscreen, arrows), drawn once per step and size.
+    cut_by: a step that cuts; then the part as it leaves it."""
+    key=(id(S['lesson']),first,last,w,h,cut_by)
     if key not in _PICTURES:
         if len(_PICTURES)>24:_PICTURES.clear()
         lesson=S['lesson']
         try:
             d=engine.design_decisions(lesson)[engine.decision_index(lesson,first)]
             chapter={st.get('id') for st in lesson['steps'][d['start']:d['end']+1]}
-            _PICTURES[key]=step_picture.render(lesson['steps'],first,last,w,h,chapter)
+            _PICTURES[key]=step_picture.render(lesson['steps'],first,last,w,h,chapter,cut_by)
         except Exception as exc:
             print('[EXCAMPLE] step picture:',exc);_PICTURES[key]=None
     return _PICTURES[key]
@@ -4483,13 +4515,14 @@ def _draw_task_card(turn,status,ok,replay_hint,window,k):
     left,bottom,right,_=window;first,last=turn['first'],turn['last'];step=S['lesson']['steps'][first]
     ts=round(18*k);fs=round(17*k);ss=round(14*k);pad=11*k;bh=30*k;gap=6*k
     pw,ph=round(138*k),round(92*k)
-    picture=None if turn.get('fix') and not ok else _step_picture(first,last,pw,ph)
+    steps=S['lesson']['steps'];done=cutting.result(steps,first) if ok else ''
+    picture=None if turn.get('fix') and not ok else _step_picture(first,last,pw,ph,first if done else cutting.begins(steps,first))
     tx=pad+(pw+14*k if picture else 0)
     fix=turn.get('fix') if not ok else None;looking=not ok and not fix and _looking()
     if fix or ok:status=''        # behind: what to put right first, instead of the step
     skip='Next  ›' if ok else 'Skip  ›';side=_measure(skip,ss+k)+22*k     # the buttons, one above the other
     named=fix['title'] if fix else 'Look at the other side' if looking else ''
-    words=_you_do(step,'look',False)[0].upper()+_you_do(step,'look',False)[1:]+'.' if looking else fix['text'] if fix else _step_do(first)
+    words=_you_do(step,'look',False)[0].upper()+_you_do(step,'look',False)[1:]+'.' if looking else fix['text'] if fix else done or _step_do(first)
     aside=None if fix or looking else _aside(turn)
     if aside:words=aside['you']+'.'
     if looking:status=''
@@ -4680,8 +4713,9 @@ def _learner_operating():
 
 
 def _hands_off():
-    """The learner is at work: no hand, frame or arrow."""
-    return (S.get('turn') or {}).get('phase')=='you' and _learner_operating()
+    """The learner is at work, or a cut is made and its result is looked at: no hand, frame or arrow."""
+    turn=S.get('turn') or {}
+    return turn.get('phase')=='you' and _learner_operating() or bool(turn.get('ok_at') and turn['first']!=START and cutting.result(S['lesson']['steps'],turn['first']))
 
 
 def _asked(turn):

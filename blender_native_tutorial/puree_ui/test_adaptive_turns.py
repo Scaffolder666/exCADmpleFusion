@@ -330,7 +330,8 @@ class SpotlightTests(unittest.TestCase):
         hole=lambda name,x:(name,8,np.array((x,0.,0.)),np.array((x+3.,3.,20.)))
         parts=[hole('first',0.),hole('second',1.5),hole('far',40.)]
         env={'_scene_parts':lambda:parts,'_model_span':lambda:100.,'_same_place':lambda it,p:abs(it[2][0]-p['lo'][0])<3}
-        exec(self.fn['_there'],env);exec(self.fn['_modifier_matches'],env)
+        env['cutting']=types.SimpleNamespace(settings=lambda kind,taught:taught)
+        for name in ('_there','_setting_matches','_modifier_matches'):exec(self.fn[name],env)
         spec={'modifier':'BOOLEAN','settings':{'object':{'part':'p2'}},'parts':{'p2':{'lo':[1.6,0,0],'hi':[4.6,3,20]}}}      # placed by hand, a little off
         matches=lambda have:env['_modifier_matches'](types.SimpleNamespace(type='BOOLEAN',object=have),spec)
         self.assertEqual([matches(n) for n in ('first','second','far',None)],[False,True,False,False])
@@ -533,7 +534,7 @@ class TeacherFirstSourceTests(unittest.TestCase):
         self.assertIn("'phase': 'show'",self.fn['_maybe_action_hold'])
         self.assertIn("_you_line(pos['step'], needs)",self.fn['_maybe_action_hold'])
         self.assertIn("turn['phase'] = 'you'",self.fn['_action_tick'])
-        self.assertIn("text_override=turn['you']",self.fn['_action_tick'])
+        self.assertIn("text_override=_click_line(turn) or turn['you']",self.fn['_action_tick'])
     def test_card_and_spotlight_follow_the_phase(self):
         self.assertNotIn("'Watch' if turn.get('phase') == 'show' else ''",self.fn['_draw_turn_card'])
         self.assertIn("turn.get('phase') != 'show'",self.fn['_draw_turn_card'])

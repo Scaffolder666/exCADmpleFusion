@@ -40,7 +40,7 @@ MESH = {'mesh.extrude_region_move': 'Pull the marked {thing} until it reaches th
         'object.convert': 'Turn the {name} into a normal shape that can be edited.'}
 
 
-def _kind(steps, index):
+def modifier_kind(steps, index):
     """The type of the modifier a step sets, from the step that added it."""
     step = steps[index]
     name = (step.get('args') or {}).get('name')
@@ -78,7 +78,7 @@ def sentence(steps, index):
     if operator == 'object.modifier_add':
         return ADDED.get(args.get('type'), 'Add this modifier to the {name}.').format(name=name)
     if operator == 'object.modifier_set':
-        kind = _kind(steps, index)
+        kind = modifier_kind(steps, index)
         if kind == 'BOOLEAN':
             settings = args.get('settings') or {}
             pointed = settings.get('object')
@@ -119,10 +119,13 @@ def fill(lesson):
         return lesson
     names = sorted({str(s['part']) for s in steps if s.get('part')}, key=len, reverse=True)
     for index, step in enumerate(steps):
-        if not str(step.get('do') or '').strip():
+        said = str(step.get('do') or '').strip()
+        if not said or step.get('operator') == 'object.modifier_set' and said.rstrip('.') == str(step.get('title') or '').strip().rstrip('.'):     # a title is no sentence
             text = sentence(steps, index)
             if text:
                 step['do'] = text
+                if said:       # the title named the modifier; the picked part says what the step is about
+                    step['title'] = text.partition(',')[0].rstrip('.')
         title = str(step.get('title') or '')
         for name in names:
             title = re.sub(r'(?<!\w)' + re.escape(name) + r'(?!\w)', plain(name).lower(), title)
