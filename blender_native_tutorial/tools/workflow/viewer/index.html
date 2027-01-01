@@ -741,13 +741,17 @@ function refPart(id){const k=M.id+'|'+id;if(!ctxCache[k]){const g=geo({...M.pool
   return ctxCache[k]}
 // An uploaded .blend (user report 2026-12-19: finished parts were invisible): every
 // other object made before this step stays on screen as a solid grey part, in its
-// latest shape so far. Objects hidden in the saved file (cutters) are left out.
-function blendBuilt(i){if(!M.provenance?.history_limit)return null;
+// latest shape so far. Objects hidden in the saved file (cutters) are left out of the small pictures, which show what a
+// cut left. In the large picture (tools) the piece that cuts stays, as it does for the learner in Blender (user decision 2027-01-01).
+function cutters(){if(M._cutters)return M._cutters;const steps=M.blender_lesson?.steps||[],named=new Map(steps.map(s=>[s.object,s.part]));
+  return M._cutters=new Set([...M.operations.flatMap(o=>(o.args?.changed||[]).filter(([k,v])=>k==='Object'&&typeof v==='string').map(x=>x[1])),
+    ...steps.filter(s=>s.operator==='object.modifier_set').map(s=>named.get(s.args?.settings?.object?.part)).filter(Boolean)])}
+function blendBuilt(i,tools){if(!M.provenance?.history_limit)return null;
   const ops=M.operations,objOf=o=>o.args?.object||o.source_name;
   if(!(M._hidden instanceof Set)){M._hidden=new Set(ops.filter(o=>o.args?.object_state?.hidden_in_viewport).map(objOf))}
   const now=objOf(ops[i]),last=new Map(),section=sections()[secOf(i)];
   for(let j=0;j<i;j++){
-    const n=objOf(ops[j]);if(n&&n!==now&&!M._hidden.has(n)&&M.frames[ops[j].id]?.t?.length)
+    const n=objOf(ops[j]);if(n&&n!==now&&(!M._hidden.has(n)||tools&&cutters().has(n))&&M.frames[ops[j].id]?.t?.length)
       last.set(n,{id:ops[j].id,inSection:!!section&&j>=section.start});
   }
   if(!last.size)return null;const out=new THREE.Group();
@@ -765,7 +769,7 @@ function blendBuilt(i){if(!M.provenance?.history_limit)return null;
     out.add(solidCache[k].clone());
   }
   return out}
-function ctxMesh(i,mesh){if(M.provenance?.history_limit)return blendBuilt(i);const ids=ctxIds(i);if(!ids.length)return null;const out=new THREE.Group(),span=bounds(M).r*2,c=mesh&&boundsOf(mesh).c;
+function ctxMesh(i,mesh,tools){if(M.provenance?.history_limit)return blendBuilt(i,tools);const ids=ctxIds(i);if(!ids.length)return null;const out=new THREE.Group(),span=bounds(M).r*2,c=mesh&&boundsOf(mesh).c;
   for(const id of ids){const r=refPart(id),p=r.clone(),near=!c||r.userData.c.distanceTo(c)<.3*span;   // a clone: thumbnails use their own scene
     p.children.forEach((ch,n)=>{ch.material=ch.material.clone();ch.material.opacity=n?(near?.7:.22):(near?.14:.05)});out.add(p)}
   return out}
@@ -807,8 +811,13 @@ function freeDir(i,box,d,dist){const solid=[],built=blendBuilt(i);if(!built)retu
     if(n<least){best=at(a*s);least=n}}
   return best}
 let camStep=-1;
+// A new part that is still tiny, like the small square an outline starts from (user decision 2027-01-01): seen from outside the
+// model, in front of everything, with the yellow circle that the teacher draws round it in Blender.
+function tinyStart(i){const o=M.operations[i];return recorded()&&/primitive\w*_add$/.test(o?.args?.recorded?.op||'')&&!!M.frames[o.id]?.t?.length&&boundsOf(M.frames[o.id]).r<bounds(M).r*.03}
+function circleRound(mesh){const {c,r}=boundsOf(mesh),R0=Math.max(r*1.8,bounds(M).r*.045),ring=new THREE.Mesh(new THREE.RingGeometry(R0*.9,R0,64),new THREE.MeshBasicMaterial({color:0xffc70d,depthTest:false,transparent:true,side:THREE.DoubleSide}));
+  ring.position.copy(c);ring.renderOrder=7;ring.onBeforeRender=(_r,_s,cam)=>{ring.quaternion.copy(cam.quaternion);ring.updateMatrixWorld()};return ring}
 function followPart(){if(!M?.provenance?.history_limit||!CT||cur===camStep)return;camStep=cur;const o=M.operations[cur],box=stepBox(cur);if(!box)return;camPart=objName(o);
-  const m=bounds(M),r=Math.min(m.r,Math.max(box.r*1.15,m.r*(/(_add|_draw)$/.test(o.args?.recorded?.op||'')?.32:.12))),d0=C.position.clone().sub(CT.target).normalize();
+  const m=bounds(M),r=Math.min(m.r,Math.max(box.r*1.15,m.r*(/(_add|_draw)$/.test(o.args?.recorded?.op||'')?tinyStart(cur)?.55:.32:.12))),d0=C.position.clone().sub(CT.target).normalize();
   const half=THREE.MathUtils.degToRad(C.fov/2),fit=Math.min(half,Math.atan(Math.tan(half)*C.aspect)),dist=r/Math.sin(fit)*1.1,d=freeDir(cur,box,stepDir(o,d0),dist);
   const now=C.position.distanceTo(CT.target);
   if(d.dot(d0)>.995&&box.c.distanceTo(CT.target)<r*.15&&dist/now>.8&&dist/now<1.25)return;     // already shows it: keep still
@@ -912,14 +921,15 @@ function showBehind(g){const m=g.children[0],see=new THREE.Mesh(m.geometry,BEHIN
   Object.assign(m.material,{stencilWrite:true,stencilRef:1,stencilZPass:THREE.ReplaceStencilOp});m.renderOrder=4;g.add(see)}
 function showFrame(i,p){if(!S||M.native&&!M.provenance.geometry_available)return;setAid(i);const f=M.native&&!(M.replay&&partSel<0)?{mesh:M.reference,key:'final'}:frameAt(i,p),key=M.id+f.key+(!M.native&&$('ghost').checked?'g':'');if(shown===key)return;shown=key;
   if(obj){S.remove(obj);obj.traverse(o=>o.geometry?.dispose())}obj=group(f.mesh,false,M.ctx&&!M.native?NOW:null);if(recorded())showBehind(obj);S.add(obj);
-  // only a line so far (an outline that is drawn): it can lie inside another part, so it always shows
-  if(recorded()&&!f.mesh.t?.length)obj.traverse(o=>{if(o.material){o.material=o.material.clone();Object.assign(o.material,{depthTest:false,transparent:true});o.renderOrder=6}});
+  // only a line so far (an outline that is drawn), or a tiny square to start from: it can lie inside another part, so it always shows
+  if(recorded()&&!f.mesh.t?.length||tinyStart(i))obj.traverse(o=>{if(o.material){o.material=o.material.clone();Object.assign(o.material,{depthTest:false,transparent:true});o.renderOrder=6}});
+  if(tinyStart(i))obj.add(circleRound(f.mesh));
   // A selected group of identical parts: the rest turns see-through so parts
   // inside a casing stay visible, and the selection is drawn solid on top.
   if(M.native&&f.mesh.s?.length){obj.children.forEach(c=>{c.material.transparent=true;c.material.opacity=.12;c.material.depthWrite=false});
     const sel=f.mesh.s,t=[];for(const k of sel)t.push(f.mesh.t[3*k],f.mesh.t[3*k+1],f.mesh.t[3*k+2]);
     obj.add(group({v:f.mesh.v,t,s:sel.map((_,n)=>n)},false))}if(ghost){S.remove(ghost);ghost=null}
-  if(ctxObj)S.remove(ctxObj);ctxObj=ctxMesh(i,f.mesh);if(ctxObj)S.add(ctxObj)
+  if(ctxObj)S.remove(ctxObj);ctxObj=ctxMesh(i,f.mesh,true);if(ctxObj)S.add(ctxObj)
   if(!M.native&&!M.ctx&&$('ghost').checked){ghost=group(M.reference,true);S.add(ghost)}}   // a project hides the parts still to come
 // Project pictures (as the Blender player's stage cards, 2026-12-18): the whole
 // model built so far in solid grey, the part of this step in a soft magenta,

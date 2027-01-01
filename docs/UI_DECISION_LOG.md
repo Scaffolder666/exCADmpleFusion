@@ -327,3 +327,11 @@ User decision after a second review by another AI; the user approved five points
 | Icons for Recalculate Outside, Convert and Join | They had letters or nothing | Blender's own icons; Join has none there, so the one for merging is used | |
 
 - **Status.** Covered by tests. Tried with the real AI on a few steps and on one part. Not live.
+
+## 2027-01-01 — The large picture shows what Blender shows
+
+- **Before.** A tiny square that an outline starts from lay hidden inside the model, and the view went into the walls. Pieces that cut were left out if the file hid them, though they stay in the way in Blender.
+- **Now.** The square is seen from outside the model, in front of everything, with the same yellow circle the teacher draws in Blender. Pieces that cut stay in the large picture. The small pictures in the Notes still show what the cut left.
+- **Rule.** It goes by size (under 3 % of the model) and by what a modifier uses, not by names or step numbers.
+- **Undo.** Remove `tinyStart`, `circleRound` and `cutters` in `index.html`.
+- **Status.** Looked at on the spider robot in a browser with this code. Not live.
