@@ -136,8 +136,43 @@
 113. [Exploring the Assistance Dilemma in Experiments with Cognitive Tutors](https://doi.org/10.1007/s10648-007-9049-0) °. Koedinger & Aleven, Educational Psychology Review, 2007.<br>帮多少、什么时候不帮，是还没解决的问题。
 114. [Workflow Graphs: A Computational Model of Collective Task Strategies for 3D Design Software](https://doi.org/10.20380/gi2020.13). Chang et al., Graphics Interface, 2020.<br>把很多人做同一个 3D 任务的不同做法画成一张图。它比较做法，我们教一种做法。
 
+## 补充：我们到底教什么（2027-01-01 加）
+### 作者的想法（按口述整理）
+- 这个项目的主线是把 CAD 模型转化成教程。重点是**怎样转化，以及转化成什么**。转化成有交互的教程之后，要证明这些交互有教学价值，才能说明转化的方法是对的。
+- **教程不是把步骤展示出来就行。** History in Motion 展示了步骤，但步骤本身不一定能教会人。
+- 要从两个方面加强生成：一是真实的教学里，老师什么时候停顿、什么时候强调、用什么节奏和方法；二是怎样用语言和非语言的信息（比如鼠标手势）把意思传得更清楚。
+- **要说清楚我们到底教什么。** 是一步步的步骤，还是建模？学建筑时学 SketchUp，就是看一两个教程，知道推拉、画线怎么用，剩下的自己摸索。所以值得教的可能是复杂的东西。
+- 工程师要学 V8 发动机这样复杂的东西，比起看书和图纸，最好的办法可能是拿到它，拆开看，再反推它是怎么做的。但实物成本很高。网上有现成的 3D 模型，CAD 又给了重新构建的条件。它像一个 worked example，**过程中学到的不只是建模知识**。
+- 我们不说用了这个工具就能完全学会 V8，或者完全学会建模软件。
+
+### 由此提出的定位（建议，还没有最后定）
+**教的是怎么看懂一个复杂的东西，并把它拆成自己做得出来的小块。** 重新建一遍是学的方法，Blender 是工具。分三层：
+1. **按钮**：怎么挤出、怎么切。看一两个教程就会，不是重点。
+2. **怎么拆（主角）**：先做哪块，为什么从这里开始，哪些零件其实是同一个，哪块要等另一块做完。
+3. **零件有什么用（配角）**：很有价值，但从形状里读不准，要靠作者补。
+
+目标是：下次遇到没见过的复杂模型，知道从哪里下手。这是**目标，还没有证明**；现在的软件主要还是教步骤。
+
+**论点：** 历史记录只有“做了什么”。转化要补上为什么这样做、哪里重要、什么时候停、看哪里，以及什么时候轮到学生。
+
+### 下一步的想法（还没有做）
+- **每一步在后台分三种：** 做决定的步骤，老师停一下、用手势指出来、说一句原因；第一次用的动作，慢慢示范；重复的动作，快速带过。
+- **实验分三组：** 只看历史动画；照着普通步骤做；用 exCAMple。最后给一个没见过的模型，问“你会怎么拆，先做哪块？”。
+- **可能的空白：** 初步搜索没有找到专门观察 CAD 或 Blender 老师何时停顿、何时强调的研究。可以自己看 5 到 10 个好的 Blender 教程，总结规律。说“没有人做过”之前要再认真查。
+
+### 新加的论文
+[115] 读了原文的相关段落；[121] 只看了搜索摘要；其余只看了摘要或项目页。**引用前要读全文。**
+115. [History in Motion: Interactive 3D Animated Visualizations for Understanding and Exploring the Modeling History of 3D CAD Designs](https://doi.org/10.1145/3623263.3623358). Veuskens et al., SCF, 2023.<br>选一处形状，就用动画放出它是怎么做出来的。论文说它能让模型变成“可能很强的学习工具”，是学习的“第一步”，但是没有做用户实验。**最该拿来对比的一篇。**
+116. [Treellis: Exposing Editable Assembly Structures for Progressive Human-AI Co-Creation of 3D Models](https://doi.org/10.1145/3830398.3830694). Chen et al., UIST, 2026.<br>UIST 2026 最佳论文。人和 AI 一起做 3D 模型，把零件结构露出来让人改。看到的摘要和项目页都没有说它能教人，所以不要写成“它以为展示步骤就能教”。
+117. [Beyond command knowledge: identifying and teaching strategic knowledge for using complex computer applications](https://doi.org/10.1145/365024.365107). Bhavnani et al., CHI, 2001.<br>[6] 的后续，有对照实验：做事的策略可以专门教，也不影响学命令。有些策略学命令时自己就会了，有些要更多练习。
+118. [From Learning to CAD to CADing to Learn: Teaching the Command, Strategic, and Epistemic Dimensions of CAD Software](https://doi.org/10.18260/1-2--30543). Nieusma et al., ASEE Annual Conference, 2018.<br>CAD 课不只教命令，还要教策略，再用 CAD 去学别的东西。和“重建时学到的不只是建模”最接近。
+119. [Comparing expert and novice understanding of a complex system from the perspective of structures, behaviors, and functions](https://doi.org/10.1207/s15516709cog2801_7). Hmelo-Silver & Pfeffer, Cognitive Science, 2004.<br>新手多半只说得出看得见的部分，专家会把结构、作用和原理连起来。研究的是水族箱，不是机器。
+120. [The impact of virtual product dissection environments on student design learning and self-efficacy](https://doi.org/10.1080/09544828.2015.1018149). Toh et al., Journal of Engineering Design, 2015.<br>虚拟拆产品和真拆，学到的没有差别；但真拆更能增加信心。这支持用 3D 模型代替昂贵的实物。
+121. [Effects of segmentation and pacing on procedural learning by video](https://doi.org/10.1016/j.chb.2017.12.002). Biard et al., Computers in Human Behavior, 2018.<br>68 名学生。每一步自动停一下的视频，操作学得更好；记住的内容没有明显差别。所以光停顿不够。
+122. [Make or Shake: An Empirical Study of the Value of Making in Learning about Computing Technology](https://doi.org/10.1145/2930674.2930691). Johnson et al., IDC, 2016.<br>先自己动手做，再学它的原理：只对年纪小的孩子有帮助，大一点的孩子没有差别。所以“动手做更好”要自己验证。
+
 ## 要诚实写的三点
-1. **我们主要教步骤，概念只教了一点**（每步一句原因、工具解释）。不要说我们证明了概念学习。
+1. **我们主要教步骤，概念只教了一点**（每步一句原因、工具解释）。“教怎么拆”是目标，要用新模型测过才能说做到了。不要说我们证明了概念学习。
 2. **社区只做了一半。** 模型能变成教程，文件能分享；但是没有分享网站，也没有评论。可以写成动机和以后的工作，不能写成已有的功能。
 3. **这些论文只能说明想法合理，** 不能证明我们的软件有用，还是要做新手实验。
 ## 只有时间读 10 篇，先读这些

@@ -8,7 +8,7 @@ exCAMple turns a 3D model, together with the record of how it was built, into a 
 
 Learnability has many definitions and measures [[1]](#r1). For 3D software the difficulty is well documented. First-time users of Fusion 360 differed in how they looked for help, and many had trouble recognizing which help was relevant [[2]](#r2). Casual makers at 3D printing centers depended on the staff at almost every stage [[3]](#r3). More generally, people avoid manuals because they are hard to search and explain too little, and just as often ask a colleague or try things on their own [[5]](#r5). They mostly explore when they have a task, and they still often need support [[4]](#r4). Exploration also has a cost: older adults in one study took longer and repeated the same failed selections [[7]](#r7).
 
-Knowing the commands is not enough either. Even experienced users often miss efficient strategies, because neither the task nor the tool suggests them [[6]](#r6), and CAD teaching has made a similar case for teaching expertise and not only commands [[10]](#r10).
+Knowing the commands is not enough either. Even experienced users often miss efficient strategies, because neither the task nor the tool suggests them [[6]](#r6), and CAD teaching has made a similar case for teaching expertise and not only commands [[10]](#r10). Such strategies can be taught. In a controlled study, freshmen learned efficient, general strategies in limited time without losing command knowledge; some strategies came from learning the commands alone, and others needed more practice than the course gave [[117]](#r117). A later CAD course went one step further, from learning CAD to using CAD in order to learn [[118]](#r118).
 
 Help comes in several forms. Web tutorials serve people with an immediate goal, people who want to grow their skills, and novices who want to watch how an expert works [[8]](#r8). Other tools make trial and error safer [[9]](#r9). Assistants based on large language models can give step-by-step answers, but many users followed the answers word for word even when they were wrong [[11]](#r11).
 
@@ -16,7 +16,9 @@ Help comes in several forms. Web tutorials serve people with an immediate goal, 
 
 ## 2. Procedural and conceptual knowledge
 
-Learning a skill is often described as moving from knowing facts about it to being able to do it through practice [[12]](#r12). Knowing how and knowing why support each other: in mathematics, each one helps the other grow [[13]](#r13), [[14]](#r14). For devices, the role of a mental model of how the device works has been studied directly [[15]](#r15). Novices also tend to sort problems by how they look on the surface, while experts sort them by principle [[18]](#r18). Different kinds of knowledge need different kinds of instruction [[17]](#r17).
+Learning a skill is often described as moving from knowing facts about it to being able to do it through practice [[12]](#r12). Knowing how and knowing why support each other: in mathematics, each one helps the other grow [[13]](#r13), [[14]](#r14). For devices, the role of a mental model of how the device works has been studied directly [[15]](#r15). Novices also tend to sort problems by how they look on the surface, while experts sort them by principle [[18]](#r18). A study of aquariums found something similar for complex systems: novices described mostly the parts they could see, while experts connected structure, behavior and function [[119]](#r119). Different kinds of knowledge need different kinds of instruction [[17]](#r17).
+
+One way to understand a complex product is to take it apart. Product dissection is used for this in engineering courses, but real products are costly. In one study, virtual and physical dissection did not differ in what students learned, although physical dissection raised their confidence with electromechanical work more [[120]](#r120). Making something is not always better than being given it: building a device before studying it helped younger children on a later test, but not older ones [[122]](#r122).
 
 This creates a real tension for step-by-step tutorials. A review of procedural instructions found a trade-off: specific steps help people perform well at first, while more general instructions, which ask for some problem solving, help learning and transfer [[16]](#r16). In the same way, good performance during practice is not a reliable sign of long-term learning [[19]](#r19).
 
@@ -26,7 +28,7 @@ This creates a real tension for step-by-step tutorials. A review of procedural i
 
 Solving problems without guidance can use up the mental capacity that learning needs [[23]](#r23). Studying worked examples can take less time and lead to faster solutions on similar problems [[24]](#r24), and there are established principles for designing such examples [[25]](#r25). Labels that group steps by their purpose help learners form subgoals and solve new problems [[20]](#r20). They also helped novices who were learning to build mobile apps [[21]](#r21). Learners themselves can write such labels for how-to videos, at a quality close to the author's [[22]](#r22).
 
-Support should also change over time. The idea of scaffolding comes from studies of tutoring [[28]](#r28). Cognitive apprenticeship places skills in real tasks and moves from modeling and coaching to independent work [[29]](#r29). Steps can be handed over to the learner one at a time [[26]](#r26), and support that helps novices may become a burden for people who know more [[27]](#r27). Taking worked-out steps away little by little helped with similar problems, but not reliably with quite different ones; adding questions about the principle behind each step helped with both [[112]](#r112). How much help to give, and when to hold it back, is an open problem that has been called the assistance dilemma [[113]](#r113). Practice is not a guarantee, however. A study of videos for software training did not find a clear benefit from adding practice [[30]](#r30).
+Support should also change over time. The idea of scaffolding comes from studies of tutoring [[28]](#r28). Cognitive apprenticeship places skills in real tasks and moves from modeling and coaching to independent work [[29]](#r29). Steps can be handed over to the learner one at a time [[26]](#r26), and support that helps novices may become a burden for people who know more [[27]](#r27). Taking worked-out steps away little by little helped with similar problems, but not reliably with quite different ones; adding questions about the principle behind each step helped with both [[112]](#r112). How much help to give, and when to hold it back, is an open problem that has been called the assistance dilemma [[113]](#r113). Practice is not a guarantee, however. A study of videos for software training did not find a clear benefit from adding practice [[30]](#r30). Pauses have a similar limit: a video that stopped by itself after each step improved how well students carried out a procedure, but not how much they recalled [[121]](#r121).
 
 **What we take from this.** In each step of exCAMple the teacher demonstrates first and the learner then does the same step. Steps are grouped into chapters by purpose. We only cover the first part of this theory: the amount of support does not yet decrease as the learner improves.
 
@@ -70,7 +72,7 @@ During a drawing step, exCAMple marks the points to click and turns on snapping.
 
 ## 7. Generating and editing tutorials
 
-**From recordings.** Grabler et al. generated photo editing tutorials from a demonstration. Users were 20–44% faster and made 60–95% fewer errors than with hand-designed tutorials or screen recordings [[75]](#r75). Chronicle keeps the whole history of a document so that others can see how each part was made [[77]](#r77). MeshFlow groups the construction of a 3D mesh into levels, and was found more helpful than video or documents for understanding it [[78]](#r78). It is the closest work to ours on 3D histories, but its history is for viewing, not for doing. Workflow graphs combine how several people carried out the same 3D design task in Tinkercad, and show where their ways meet and part [[114]](#r114).
+**From recordings.** Grabler et al. generated photo editing tutorials from a demonstration. Users were 20–44% faster and made 60–95% fewer errors than with hand-designed tutorials or screen recordings [[75]](#r75). Chronicle keeps the whole history of a document so that others can see how each part was made [[77]](#r77). MeshFlow groups the construction of a 3D mesh into levels, and was found more helpful than video or documents for understanding it [[78]](#r78). It is the closest work to ours on 3D histories, but its history is for viewing, not for doing. History in Motion lets a designer pick a part of a CAD model and animates the features that made it [[115]](#r115). Its authors describe it as a first step to learning from existing models, and leave user studies to future work. Treellis shows the part structure of a 3D model made with AI, so that people can edit it [[116]](#r116). It supports making models together with AI, not teaching. Workflow graphs combine how several people carried out the same 3D design task in Tinkercad, and show where their ways meet and part [[114]](#r114).
 
 **From the final result.** TutorialPlan starts from a finished 2D CAD drawing and plans the steps to reproduce it as text and images [[76]](#r76). Assembly instructions have been planned from the geometry of the parts, deciding the order and the pictures together [[79]](#r79). Instructions based on how people think about assembly cut assembly time by 35% and errors by 50% [[80]](#r80). Cutaway [[81]](#r81) and exploded views [[82]](#r82) can be generated to reveal hidden parts.
 
@@ -97,9 +99,12 @@ Existing systems either generate tutorials that people read or watch, or guide p
 | Grabler et al. [[75]](#r75), MixT [[31]](#r31) | Recorded demonstration | Tutorial to read or watch | The learner does each step and it is checked |
 | TutorialPlan [[76]](#r76) | Finished 2D drawing | Text and images | 3D, from the recorded construction, done in the software |
 | MeshFlow [[78]](#r78) | 3D mesh history | Levels of the history to look at | The history becomes a lesson to carry out |
+| History in Motion [[115]](#r115) | CAD feature history | Animation of how a chosen part was made | Adds reasons, emphasis, pauses and the learner's own turn |
 | Sketch-Sketch Revolution [[52]](#r52) | Artist's 2D history | Guided drawing | 3D models with many parts |
 | Stencils [[49]](#r49), Pause-and-Play [[51]](#r51), GamiCAD [[53]](#r53) | Tutorials or videos made beforehand | Guidance or pacing for a task | The lesson is generated from a model, then edited |
 | TaskLens [[60]](#r60) | Task description | Simplified Blender interface | A whole model, step by step, in the normal interface |
+
+A history says what was done. A lesson also has to say why, what matters, when to stop, where to look and when it is the learner's turn. Our aim is that learners come to see how a complex object can be broken down into pieces they can make, with Blender as the means. Whether they can do this on a model they have not seen is a question for our study.
 
 ## 10. What this work does not show
 
@@ -341,14 +346,31 @@ Five limits follow from the literature.
 
 <a id="r114"></a>[114] Chang et al., Graphics Interface (2020). [Workflow Graphs: A Computational Model of Collective Task Strategies for 3D Design Software](https://doi.org/10.20380/gi2020.13).
 
+<a id="r115"></a>[115] Veuskens et al., SCF (2023). [History in Motion: Interactive 3D Animated Visualizations for Understanding and Exploring the Modeling History of 3D CAD Designs](https://doi.org/10.1145/3623263.3623358).
+
+<a id="r116"></a>[116] Chen et al., UIST (2026). [Treellis: Exposing Editable Assembly Structures for Progressive Human-AI Co-Creation of 3D Models](https://doi.org/10.1145/3830398.3830694).
+
+<a id="r117"></a>[117] Bhavnani et al., CHI (2001). [Beyond command knowledge: identifying and teaching strategic knowledge for using complex computer applications](https://doi.org/10.1145/365024.365107).
+
+<a id="r118"></a>[118] Nieusma et al., ASEE Annual Conference (2018). [From Learning to CAD to CADing to Learn: Teaching the Command, Strategic, and Epistemic Dimensions of CAD Software](https://doi.org/10.18260/1-2--30543).
+
+<a id="r119"></a>[119] Hmelo-Silver & Pfeffer, Cognitive Science (2004). [Comparing expert and novice understanding of a complex system from the perspective of structures, behaviors, and functions](https://doi.org/10.1207/s15516709cog2801_7).
+
+<a id="r120"></a>[120] Toh et al., Journal of Engineering Design (2015). [The impact of virtual product dissection environments on student design learning and self-efficacy](https://doi.org/10.1080/09544828.2015.1018149).
+
+<a id="r121"></a>[121] Biard et al., Computers in Human Behavior (2018). [Effects of segmentation and pacing on procedural learning by video](https://doi.org/10.1016/j.chb.2017.12.002).
+
+<a id="r122"></a>[122] Johnson et al., IDC (2016). [Make or Shake: An Empirical Study of the Value of Making in Learning about Computing Technology](https://doi.org/10.1145/2930674.2930691).
+
 ## Notes for us (take out before submission)
 
 - **Read before citing.** Titles, authors, years and links were checked on 2026-12-28. Most papers were read as abstracts only. For [10], [12], [14], [15], [25], [27], [40], [71] not even the abstract was found, so the sentences about them are kept general.
 - **[101]–[107] were added on 2026-12-31** and read as abstracts only. For [101] and [102] the abstract was seen only through a search summary, so check both before citing. Parts of the full text of [104], [107] and [108] were read later. In the first experiment of [103] the advantage was found only for learners with little prior knowledge.
 - **[109]–[114] were added on 2027-01-01** after a review by another AI. [110], [111], [112] and [114] were read as abstracts only. For [109] and [113] no abstract was found: read them before citing. [111] studied children, not adults.
+- **[115]–[122] were added on 2027-01-01** for the question of what we teach. Only the relevant passages of [115] were read. [121] was seen only through a search summary; the others as abstracts or project pages. [119] is about aquariums and [122] about children. The position in section 9 is proposed, not final; the reasoning behind it is in the Chinese list.
 - **An idea to test, not a claim:** a repeated operation (the spider robot has 24 outlines, 28 bevels and 35 cuts) could be shown in full the first time and handed over later. The place to draw stays visible; the keys are what the learner takes over. The player does not do this. Fading by learner level was removed on 2026-12-26.
 - **A possible gap:** a first search found no study of what a cursor's movements mean, or of their timing with speech, when software is taught. Search properly before claiming it.
 - **Read these ten first:** TaskLens [60], MeshFlow [78], Grabler et al. [75], Sketch-Sketch Revolution [52], Stencils [49], Pause-and-Play [51], TutorialPlan [76], Eiriksdottir & Catrambone [16], Learning Versus Performance [19], Product versus Process [95].
-- **114 references is a lot for one chapter.** Most venues will want it shorter. Sections 5, 7 and 9 are the ones to keep.
+- **122 references is a lot for one chapter.** Most venues will want it shorter. Sections 5, 7 and 9 are the ones to keep.
 - **Before claiming to be first,** search once more for 2020–2026 work on tutorials made by language models and on 3D/CAD tutorials.
 - The Chinese list with one reason per paper: [RELATED_WORK_100.md](RELATED_WORK_100.md). Feature by feature: [LITERATURE_SUPPORT.md](LITERATURE_SUPPORT.md).
