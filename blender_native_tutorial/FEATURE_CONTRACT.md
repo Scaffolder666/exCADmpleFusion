@@ -2881,3 +2881,19 @@ Feature IDs changed: F13 (known actions, the scroll gesture, copies, wrong part 
 - Playback still changes nothing in the learner's scene, selection, mode, tool or Undo. The STEP generation prompt is unchanged.
 
 Automated tests: `tests` 279 passed, 1 skipped; `puree_ui` 327 passed, 9 skipped. In a real Blender 5.3 window a scripted learner played the spider robot's 373 steps in sections, while the code was still being changed, and two brackets of 20 steps from start to end. It also chose a wrong part, operation and mode, and pulled ten percent too far. Not done: all sections again with the final code, the whole robot in one go, a Mac, a trial by a person. Spin still needs typed numbers.
+
+## Change report: The learner's turn is free, fewer numbers to type (2027-01-01)
+
+Request (user): darkening is for focus, so it belongs to the teacher's work, and the learner should feel free. Draw bends with clicks instead of typed numbers. Improve the usability further. Every upload is still generated anew. Kept local until the user approved going live.
+
+Feature IDs changed: F12 (darkening), F13 (marks of an outline, the tool's own bar), F14 (the view comes back), F15 (a reason is given once), F04 (outlines of STEP parts). Version 1.45.0. No new controls.
+
+- Darkening follows the teacher's hand while it works. On the learner's turn the whole picture is bright. This replaces the darkening of the learner's turn (2026-12-08 and 2026-12-24). A yellow frame, an arrow and the hand still show what is asked.
+- After the learner has pulled something far, the view comes back to the work.
+- A reason that is not the author's is said at its first step only.
+- STEP parts: a bend in an outline is a few points, clicked like the corners, instead of a Spin with six numbers. It stays within 1.5 % of the outline's size. Copies round a centre are still a Spin with typed numbers, and so is a Spin a person recorded.
+- Drawing an outline: the key stands beside the next number. While the point is taken to the first corner, only number 1 is shown.
+- Bevel: Segments is set in the tool's own bar before the drag. Blender keeps it there, so it is asked for only when it differs. The panel at the bottom left forgets it (checked with a simulated mouse in Blender 5.3). The player only reads the learner's value.
+- The STEP generation prompt names the new place of Segments. Playback still changes nothing in the learner's scene, selection, mode, tool or Undo.
+
+Automated tests: the play-through of the whole lesson in Blender is still running.
