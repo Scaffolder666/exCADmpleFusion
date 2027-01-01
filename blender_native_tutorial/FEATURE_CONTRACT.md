@@ -2927,3 +2927,12 @@ Feature IDs changed: F12, F13 and F15 (the result of a step), F04 (the skill of 
 - Studio: the piece that cuts stays in the large picture, as in Blender; the small pictures still show the cut. The tiny square an outline starts from is drawn in front, and the view goes near it.
 
 Still true: one step, one card. The learner's help does not fade with skill (user decision 2026-12-26).
+
+## Change report: Faults found by running other models from end to end (2027-01-01)
+
+User request: run the whole way, with other models too. Feature IDs changed: F04 (generated steps). The player and its version are unchanged.
+
+- A hole was sometimes drawn on a wall that was only an outline yet. The wall then stayed flat while other parts were made, and was pulled up eight steps later (a chain link, a recorded thigh). Now a part can be drawn only on a face of a part that is a solid (`place_parts.measure`).
+- "Open CASCADE STEP translator 7.8 1 4" is what the CAD kernel writes when nobody gave a name. It is no longer used as one; the part is "Part 4" until the AI or the author names it.
+- When "Part" gets its name, "Part 5" is not changed with it.
+- Studio: a cut that leaves as many points as before no longer pulls the part out of shape in the animation; a cut that is made fast later says what it cuts with, with the icon of Boolean; a Boolean is never called Bevel.

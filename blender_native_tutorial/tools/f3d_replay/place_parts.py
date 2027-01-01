@@ -112,6 +112,15 @@ def _fixed(sts, step, ob):
     return False
 
 
+def _closed(faces):
+    """Is it a solid by now? Nothing is drawn on a part that is only an outline yet: it is pulled up first."""
+    sides = {}
+    for f in faces:
+        for a, b in zip(f, [*f[1:], f[0]]):
+            sides[min(a, b), max(a, b)] = sides.get((min(a, b), max(a, b)), 0) + 1
+    return all(n > 1 for n in sides.values())
+
+
 def measure(lesson, compiled):
     """lesson["places"]: object id -> its shape, and the spots where it can be drawn. A spot names the part and the step
     that make its face, the step that takes the face away, and for each side one can look from, the parts in the way."""
@@ -131,7 +140,12 @@ def measure(lesson, compiled):
             if not f or not f.get("faces"):
                 continue
             vs = [Vector(v) for v in f["vertices"]]
-            states.setdefault(ob, []).append((st["id"], BVHTree.FromPolygons(vs, f["faces"])))
+            states.setdefault(ob, []).append((st["id"], BVHTree.FromPolygons(vs, f["faces"]), _closed(f["faces"])))
+        if any(s[2] for s in states.get(ob, ())):
+            states[ob] = [s for s in states[ob] if s[2]]
+        states[ob] = [s[:2] for s in states.get(ob, ())]
+        if not states[ob]:
+            del states[ob]
         f = frames.get(sts[-1]["id"])
         for v in (f or {}).get("vertices") or []:
             box = [[min(p, q) for p, q in zip(box[0], v)], [max(p, q) for p, q in zip(box[1], v)]] if box else [list(v), list(v)]

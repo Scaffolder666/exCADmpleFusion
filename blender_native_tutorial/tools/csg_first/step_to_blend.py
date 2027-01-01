@@ -79,7 +79,8 @@ def finished(solid):
 
 def called(name, taken):
     """the part's name in the file, as words; a plain one where the file has none"""
-    name = re.sub(r"[\s_]+", " ", name).strip() or "Part"; name = name[0].upper() + name[1:40]; k = 2; full = name
+    name = re.sub(r"(?i)^open cascade step translator[\d. ]*$", "", re.sub(r"[\s_]+", " ", name).strip()) or "Part"       # what the CAD kernel writes when nobody gave a name
+    name = name[0].upper() + name[1:40]; k = 2; full = name
     while full in taken: full = "%s %d" % (name, k); k += 1
     taken.add(full); return full
 

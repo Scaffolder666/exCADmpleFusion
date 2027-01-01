@@ -158,3 +158,19 @@ def test_the_ai_chooses_and_the_program_checks():
     assert way(1, through=['wall']) == 'face'               # it would stick through the wall
     assert way(1, seen=(('wall',),)) == 'face'              # nobody sees it there
     assert way(7) == way('nonsense') == way(-1) == 'face'
+
+
+def test_nothing_is_drawn_on_a_part_that_is_only_an_outline():
+    """Else the part is left as a flat shape while another one is made (a chain link, 2027-01-01)."""
+    sheet = [[0, 1, 2, 3]]
+    box = [[0, 1, 2, 3], [7, 6, 5, 4], [0, 4, 5, 1], [1, 5, 6, 2], [2, 6, 7, 3], [3, 7, 4, 0]]
+    assert not P._closed(sheet) and not P._closed(box[:5]) and P._closed(box)
+
+
+def test_a_part_is_not_renamed_inside_another_parts_name():
+    L = lesson(['part', 'part 5'])
+    L['groups'] = [{'title': 'PART', 'parts': ['PART']}, {'title': 'PART 5', 'parts': ['PART 5']}]
+    for st in L['steps']:
+        st['do'] = 'Move the %s in.' % st['part']
+    out = R.author_lesson(L, {'assemblies': [{'title': 'Motor housing', 'parts': ['PART']}, {'title': 'Collar', 'parts': ['PART 5']}]})
+    assert {st['do'] for st in out['steps']} == {'Move the Motor housing in.', 'Move the Collar in.'}

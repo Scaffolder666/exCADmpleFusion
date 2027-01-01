@@ -1182,7 +1182,8 @@ def use_names(lesson):
         if old.lower() == new.lower() or any(new == st["part"] for st in lesson["steps"]):
             continue
         name = lambda text: new + text[len(old):] if text.startswith(old) else text
-        said = lambda text: text if old in new else text.replace(old, new)
+        whole = re.compile(re.escape(old) + r"(?!\w| \d)")          # "Part", but not the "Part" of "Part 5", which is another one
+        said = lambda text: text if old in new else whole.sub(lambda _: new, text)
         # "Make the batteria": a plain name in the template's words; the AI's and the author's words stay as they are
         plain = lambda text: said(text) if new.lower() in text.lower() else said(text).replace("the " + modules.short(old), "the " + modules.short(new))
         own = {st["id"] for st in lesson["steps"] if st["part"] in g["parts"]}

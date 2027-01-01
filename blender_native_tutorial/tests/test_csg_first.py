@@ -135,3 +135,8 @@ def test_the_order_of_the_ai_is_used_only_when_it_keeps_the_part():
     out = U.in_order(pieces, [(0, "base plate"), (2, "Rib"), (3, "Screw hole 4"), (1, "Rib")])
     assert [q["plain"].get("name") for q in out] == ["Base plate", "Rib", "Screw hole", None] and out[2]["plain"]["cuts"] == [0, 1] and "name" not in BASE["plain"]
     assert U.in_order(pieces, [(0, ""), (3, ""), (2, ""), (1, "")]) is None and U.in_order(pieces, [(1, ""), (0, ""), (2, ""), (3, "")]) is None and U.in_order(pieces, [(0, "")]) is None
+
+
+def test_a_name_that_the_cad_kernel_made_up_is_no_name():
+    taken = set()
+    assert [S.called(n, taken) for n in ("Open CASCADE STEP translator 7.8 1", "Open CASCADE STEP translator 7.8 1 4", "motor_cap")] == ["Part", "Part 2", "Motor cap"]
