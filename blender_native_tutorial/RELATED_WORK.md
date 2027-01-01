@@ -566,3 +566,57 @@ Reading note. We consulted the studio account [123] and selected passages in [12
 现在我理解，你真正感兴趣的是，如何让一个人通过亲手重新构建别人的设计，逐渐获得理解复杂设计的能力，并积累属于自己的设计经验。
 
 这可能才是 exCAMple 最核心的教育价值。
+
+---
+
+## 2027-01-01 · 要小心的地方、作者的回答，以及更硬的证据
+
+看完上面的讨论之后，有几处要小心。下面是每一处的问题和作者的回答（按口述整理）。
+
+| 要小心的地方 | 作者的回答 |
+| --- | --- |
+| **教谁？** 上面的问题问的是“设计师学到什么”，而软件一直是做给 Blender 新手的。 | 就是 novice：新手设计师、新手工程师，也就是需要学这些东西的人。 |
+| **不是每个模型都值得学。** 建筑课抄的是老师挑过的作品，网上的模型有好有坏。 | 超出这个项目的范围。我们只管怎样把模型转化成教程。什么是好模型很主观，可能是另外一个项目。 |
+| **证据比看起来弱。** Redrawing [[123]](#r123) 是老师的个人看法，没有数据。BIM 课 [[124]](#r124) 只有 19 名学生，没有看到对照组，主要的进步来自学生自评。 | 再找更硬的证据，见下面。 |
+| **停顿的研究互相矛盾。** 每步自动停一下，一项研究说操作学得更好 [[121]](#r121)，教 Excel 的一项说没有用 [[132]](#r132)。 | 这没有办法，两篇都如实写出来。 |
+
+### 更硬的证据
+
+**支持我们的**
+
+- **拆开、分析、再装回去，比照着步骤做更能用到新问题上。** 290 名大一工科生两种课都上过。之后做改进设计时，把拆装课上学到的东西用出来的学生明显更多 [[137]](#r137)。
+- **参与做模型，比只拿到模型考得好。** 110 名医学生随机分组，两组用同样的 3D 打印骨骼模型，参与制作的一组总分是 86.2，另一组是 80.8 [[138]](#r138)。但制作组多花了时间，不能说全是“做”的功劳。
+- **只看，会高估自己。** 人们以为自己懂一个东西怎么运作，其实没那么懂；看得见机关的时候，这种错觉最稳固 [[142]](#r142)。反复看别人做，会更相信自己也会，实际水平没有提高 [[143]](#r143)。
+
+**打平的**
+
+- **自己建和拆开看，差不多。** 学人体解剖，用黏土做模型的学生和解剖猫的学生，大部分题目得分相近，只有一类基础题是黏土组更好 [[139]](#r139)。
+- **用黏土做模型和做书面练习，也差不多。** 39 名学生，两种都比什么都不加好，彼此没有差别 [[140]](#r140)。
+
+**反面的**
+
+- **自己画不一定比看现成的图好。** 两个实验（132 人和 141 人）里，看现成的图至少一样有效；要给足够的帮助，自己画才可能更好 [[141]](#r141)。
+
+### 这些证据合起来说明什么
+
+1. **不能写“重建一定比观察好”。** 现有结果有好有平。可以写：重建有可能帮助理解，但要看学生在重建时想了什么，也要看有没有合适的帮助。
+2. **[137] 既支持我们，也提醒我们。** 输的那一组做的正是“照着步骤一步步做”。如果 exCAMple 只让人跟着点，它就更像输的那一组。所以转化时要加上分析：为什么这样分，谁跟着谁，接下来会是什么样。
+3. **还没有找到 CAD 里的直接比较。** 上面的实验来自工程拆装课、解剖课和科学课。没有找到把“重建 CAD 模型”和“仔细看同一个模型”放在一起比的实验。这是我们可以做的研究；说“没有人做过”之前还要再认真查。
+
+### Additional references · 137–143
+
+Reading note. All seven were read as abstracts only, on 2027-01-01. Read them in full before citing. [141] is a conference paper; look for a later journal version.
+
+<a id="r137"></a>[137] Dalrymple et al., Journal of Engineering Education (2011). [The Motivational and Transfer Potential of Disassemble/Analyze/Assemble Activities](https://doi.org/10.1002/j.2168-9830.2011.tb00034.x).
+
+<a id="r138"></a>[138] Zhai et al., Anatomical Sciences Education (2026). [From learners to makers: A randomized controlled trial of student participation in a three-dimensional printing workshop in osteology education](https://doi.org/10.1002/ase.70403).
+
+<a id="r139"></a>[139] DeHoff et al., Advances in Physiology Education (2011). [Learning outcomes and student-perceived value of clay modeling and cat dissection in undergraduate human anatomy and physiology](https://doi.org/10.1152/advan.00094.2010).
+
+<a id="r140"></a>[140] Bareither et al., Anatomical Sciences Education (2013). [Clay modeling versus written modules as effective interventions in understanding human anatomy](https://doi.org/10.1002/ase.1321).
+
+<a id="r141"></a>[141] Zhang, AERA Annual Meeting (2019). [Should Students Generate Drawings or Study Provided Illustrations?](https://doi.org/10.3102/1435670).
+
+<a id="r142"></a>[142] Rozenblit & Keil, Cognitive Science (2002). [The misunderstood limits of folk science: an illusion of explanatory depth](https://doi.org/10.1207/s15516709cog2605_1).
+
+<a id="r143"></a>[143] Kardas & O'Brien, Psychological Science (2018). [Easier Seen Than Done: Merely Watching Others Perform Can Foster an Illusion of Skill Acquisition](https://doi.org/10.1177/0956797617740646).
