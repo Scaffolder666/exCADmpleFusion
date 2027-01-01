@@ -394,7 +394,7 @@ class SpotlightTests(unittest.TestCase):
         env={'S':{'lesson':{'steps':steps,'project':True}},'_object_step':lambda s:False,'_subs':lambda s:pulls,'_sub_done':lambda i,k:k in done,
              '_learner_window':lambda:(types.SimpleNamespace(view_layer=types.SimpleNamespace(objects=types.SimpleNamespace(active=types.SimpleNamespace(type='MESH')))),None,None),
              'FACE_DIRECTION_ONLY':(),'_turn_target':lambda a,b:{},'_learner_points':lambda o:([(0,0,0)],[(0,)]),'_pulled_share':lambda s:.8,
-             '_pulled_enough':lambda s,x:False}
+             '_pulled_enough':lambda s,x:False,'_untouched':lambda i:False}
         exec(self.fn['_check_turn'],env)
         self.assertEqual(env['_check_turn'](0,0)[0],'smaller')
         done.add('scale_y');self.assertEqual(env['_check_turn'](0,0)[0],'match')
