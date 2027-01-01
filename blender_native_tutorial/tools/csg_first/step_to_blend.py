@@ -6,7 +6,7 @@ in a colour of its own.
 Prints "STEP {...}" at the end: what is made, how close it is, and what is only shown."""
 import json, os, re, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
-import ai_program, repeats, same, teeth, understand
+import ai_program, repeats, same, small, teeth, understand
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CLOSE = .99         # as close as this, nothing else is tried
@@ -59,6 +59,15 @@ def in_new_order(done, pieces, solid):
     return (info, pieces, close) if close >= min(like, CLOSE) - .005 else done
 
 
+def with_lumps(done, solid):
+    """the same result with the small parts it forgot, such as pins (small.py)"""
+    info, pieces, like = done
+    if not pieces or not LIKE <= like < 1: return done
+    try: more = small.with_lumps(pieces, solid); close = ai_program.likeness(more, solid) if more is not pieces else 0
+    except Exception as e: print("small parts not looked for: %s" % str(e)[:200], file=sys.stderr); return done
+    return (info, more, close) if close >= like else done
+
+
 def by_layers(solid, stem):
     """as take_apart(), outlines pulled up one on the other (layers.py)"""
     solid.exportStep(stem + ".step")
@@ -104,6 +113,7 @@ def main():
             more = lambda q: take_apart(solids[q[0]], os.path.join(tmp, "s%d_%d" % q), AGAIN, q[1]) if time.time() - begun < ENOUGH else ({}, None, 0)
             for (k, _), d in zip(again, pool.map(more, again)):
                 if d[2] > done[k][2]: done[k] = by_copies(d, solids[k])
+            done = list(pool.map(with_lumps, done, solids))
         good = [k for k in range(len(solids)) if done[k][1] and done[k][2] >= LIKE]        # taken apart; now as a person sees it
         for k, ps in zip(good, understand.understood([(bodies[groups[k][0][0]][0], len(groups[k]), done[k][1]) for k in good])): done[k] = in_new_order(done[k], ps, solids[k])
         kinds, taken, made = [], set(), []

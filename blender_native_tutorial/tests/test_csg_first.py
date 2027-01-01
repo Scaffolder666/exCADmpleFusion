@@ -150,3 +150,22 @@ def test_a_large_part_is_added_at_its_size_not_as_a_dot():
     assert space["begin"]({"shape": "cube", "size": [800, 500, 6]}) == ({"size": 800}, [1, .625, .0075])
     assert space["begin"]({"shape": "cone", "radius": 50, "radius2": 25, "depth": 20}) == ({"radius1": 50, "depth": 100, "radius2": 25}, [1, 1, .2])
     assert space["begin"]({"shape": "cone", "radius": 4, "radius2": 2, "depth": 1}) == ({"radius1": 1, "radius2": .5}, [4, 4, .5])       # small: as before
+
+
+def test_thin_pins_that_hardly_change_the_volume_are_not_forgotten():
+    import cadquery as cq
+    block = cq.Workplane("XY").box(30, 12, 15, centered=False); part = block
+    for x, y in ((3, 3), (3, 9), (27, 9)): part = part.union(cq.Workplane("XY").box(1, .6, 4).translate((x, y, -2)))
+    part = part.union(cq.Workplane("XY").cylinder(4, .5).translate((20, 3, -2))); solid = part.val()
+    only = [dict(op=0, plain=C.plain(block.val()))]
+    assert S.ai_program.likeness(only, solid) > .99                                                 # so the likeness alone is happy
+    info, made, like = S.with_lumps(({}, only, S.ai_program.likeness(only, solid)), solid)
+    assert sorted(q["plain"]["shape"] for q in made) == ["cube"] * 4 + ["cylinder"] and like > .999
+
+
+def test_what_a_rounded_edge_leaves_is_not_a_forgotten_part():
+    import cadquery as cq
+    M = importlib.import_module("small"); part = cq.Workplane("XY").box(30, 12, 15).faces(">Z").workplane().rect(10, 6).extrude(5)
+    only = [dict(op=0, plain=C.plain(cq.Workplane("XY").box(30, 12, 15).val())), dict(op=0, plain=C.plain(cq.Workplane("XY").box(10, 6, 5).translate((0, 0, 10)).val()))]
+    solid = part.edges("|Z").fillet(1).val()
+    assert M.with_lumps(only, solid) is only
