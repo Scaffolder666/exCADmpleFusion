@@ -12,6 +12,7 @@ For each step write:
   (title "Draw the Foot": "Make a flat box on the floor."; title "Turn the Plug": "Tip it until it faces the front.").
   No numbers, keys, tool names or file names like "CylHole2" or "Servo horns.005".
   A step with "op" "transform.rotate" turns something: write "turn" or "tip", never "spin", which is another tool in Blender.
+  A step whose "how" sets a Boolean cuts with a shape: write "cut", never "bevel", which is another tool too.
   A step with "edges" changes only that many edges: write "Round these four edges.", with the number as a word, never "all" or "every".
 - "emphasize": a list of what the learner should notice in this step: "tool", "mode", both, or [] for nothing.
   Every mark needs a reason the learner can check. Mark "tool" only on a step with "newTool", if the tool is needed again

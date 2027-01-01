@@ -64,7 +64,7 @@ function blenderFloor(){if(floor)S.remove(floor);floor=null;if(!recorded())retur
 // Written text with a part's file name ("CylHole2") says it in words ("cylinder hole 2").
 function plain(s){calledPart('');if(!(M._words instanceof Array))M._words=[...new Set(M.operations.map(objName))].filter(n=>/^[A-Z][a-z]+$/.test(n)).map(n=>[new RegExp('(?<!Add )\\b'+n+'\\b','g'),n.toLowerCase()]);
   if(!(M._names instanceof Map))M._names=new Map([...new Set(M.operations.map(objName))].filter(n=>n&&(/[a-z][A-Z]|\d|[._]/.test(n)||calledPart(n)!==n)).sort((a,b)=>b.length-a.length).map(n=>[n,Emphasis.partTitle(n).toLowerCase()]));
-  let t=String(s||'');for(const [n,w] of M._names)t=t.split(n).join(w);for(const [n,w] of M._words)t=t.replace(n,w);return t.replace(/(^|[.!?] )([a-z])/g,(_,a,c)=>a+c.toUpperCase())}
+  let t=String(s||'');for(const [n,w] of M._names)t=t.split(n).join(w);for(const [n,w] of M._words)t=t.replace(n,w);t=t.replace(/\b([a-z]+) \1\b/gi,'$1');return t.replace(/(^|[.!?] )([a-z])/g,(_,a,c)=>a+c.toUpperCase())}
 Emphasis.callParts(calledPart);
 // A part that is only shown has no steps. Its line is the chapter's: what it is for. How the author would build it is a callout on it (user request 2026-12-30).
 const shownPart=i=>!!M.frames[M.operations[i].id]?.shown;

@@ -78,6 +78,11 @@ test('a step that turns something is never called Spin, the real Spin keeps its 
   assert.equal(one('mesh.spin',{do:'Spin the outline all the way round.'}).do,'Spin the outline all the way round.');
   assert.equal(one('object.duplicate',{do:'Copy the Servo horns.001.'}).do,'Copy the Servo horns.');
 });
+test('a Boolean is not called Bevel, which is another tool',()=>{
+  const how='Add Modifier ▸ Generate ▸ Boolean. Set Object Cone.',one=(x,h)=>checkWording({steps:[{key:'1',title:'Cut it',how:h,...x}]},[{key:'1',part:'',how:h}])[0];
+  assert.equal(one({title:'Bevel the hole rim'},how).title,'Cut the hole rim');
+  assert.equal(one({title:'Bevel the hole rim'},'Press B.').title,'Bevel the hole rim');
+});
 test('a Bevel of a few edges speaks of exactly those',()=>{
   const say=(edges,text)=>checkWording({steps:[{key:'1',title:'Round it',how:'Press B.',do:text}]},[{key:'1',part:'',how:'Press B.',op:'mesh.bevel',edges}])[0].do;
   assert.equal(say(4,'Smooth off all sharp borders.'),'Round these four edges.');

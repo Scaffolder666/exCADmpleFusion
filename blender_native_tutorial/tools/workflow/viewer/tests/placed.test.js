@@ -45,3 +45,10 @@ test('a piece that is joined later is a part of its own in the lesson, also wher
   const r=apply(m,lesson());assert.equal(r.operations.length,4);
   assert.deepEqual(r.operations.map(o=>r.content.steps[o.id]?.title).slice(0,3),['Draw the Plate','Draw the Pin','Push the Pin in']);
 });
+test('a cut that was made fast later still says what it cuts with',()=>{
+  const m=model();m.operations[2]=op('c','Plate','object.modifier_add',2);m.content.steps.c={title:'Add Modifier'};const L=lesson();
+  L.steps[3].args={name:'Hole',type:'BOOLEAN',settings:{}};L.steps.push(step('p1:3s','Plate','object.modifier_set',2,{name:'Hole',settings:{object:{part:'p2'}}}));L.steps.filter(s=>s.part==='Pin').forEach(s=>{s.object='p2'});
+  const r=apply(m,L),o=r.operations.at(-1);
+  assert.equal(r.content.steps.c.title,'Cut with a Boolean · Pin');
+  assert.deepEqual([o.operator,o.args.modifier,o.args.changed,o.args.recorded.seq],['Blender Boolean','Hole',[['Object','Pin']],2]);
+});

@@ -835,7 +835,8 @@ function tweenPlan(i){const o=M.operations[i],key=M.id+'|'+i;if(key in tweenPlan
   const A=M.frames[o.id],B=beforeMesh(i),r=o.args?.recorded||{},na=A.v.length/3,nb=B.v.length/3;let plan=null;
   if(r.op==='mesh.draw_outline')return tweenPlans[key]={kind:'draw',points:r.props.points,from:r.props.start||B.t.length?{v:[],e:[]}:B};      // one line, from the first corner to the last
   if(!nb){const c=[0,0,0];for(let k=0;k<na;k++)for(let j=0;j<3;j++)c[j]+=A.v[3*k+j]/na;plan={kind:'grow',c}}
-  else if(na===nb){plan={kind:'slide',from:B.v};
+  // a cut can leave as many vertices as before, by chance: without the same faces they are other vertices, and nothing slides
+  else if(na===nb&&(!/modifier|convert|join/.test(r.op||'modifier')||A.t.length===B.t.length&&A.t.every((v,k)=>v===B.t[k]))){plan={kind:'slide',from:B.v};
     if(/rotate/.test(r.op||'')&&typeof r.props?.value==='number'){const ax='XYZ'.indexOf(r.props.orient_axis||'Z'),u=(ax+1)%3,w=(ax+2)%3,moved=[],tol=1e-3*Math.max(1,bounds(M).r);
       for(let k=0;k<na;k++)if(Math.hypot(A.v[3*k]-B.v[3*k],A.v[3*k+1]-B.v[3*k+1],A.v[3*k+2]-B.v[3*k+2])>1e-6)moved.push(k);
       // the pivot: the point in the plane across the axis that the moved vertices turn about (least squares)

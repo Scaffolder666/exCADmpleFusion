@@ -335,3 +335,10 @@ User decision after a second review by another AI; the user approved five points
 - **Rule.** It goes by size (under 3 % of the model) and by what a modifier uses, not by names or step numbers.
 - **Undo.** Remove `tinyStart`, `circleRound` and `cutters` in `index.html`.
 - **Status.** Looked at on the spider robot in a browser with this code. Not live.
+
+## 2027-01-01 — Every cut is shown and named the same way
+
+- **Before.** Cuts of a part whose cuts are made fast later were called "Add Modifier", without an icon or what cuts. Half-way through some cuts the part was pulled into a strange shape, when by chance it had as many points after as before. The AI could call such a cut "Bevel". A new part name could stand twice ("table top top").
+- **Now.** Such a step reads "Cut with a Boolean · upper pocket", with Blender's icon. A part slides only if it still has the same faces. "Cut", not "Bevel". A word is not said twice.
+- **Undo.** `saved` in `placed.js`, the faces check in `tweenPlan`, `turning` in `api/_lib/wording.js`, the last line of `plain` in `edit.js`.
+- **Status.** Seen in a browser with this code on the spider robot. Found with seven other files. Not live.

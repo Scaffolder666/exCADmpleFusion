@@ -47,6 +47,18 @@
     return place==='push'?{title:'Push the '+name+' in',how:'Push the '+name+' straight in, onto the coloured shape.'}
       :{title:'Move the '+name+' in',how:'Move the '+name+' onto the coloured shape.'}}
 
+  const LABEL={BOOLEAN:'Boolean',ARRAY:'Array',MIRROR:'Mirror',BEVEL:'Bevel',SOLIDIFY:'Solidify',SCREW:'Screw',SUBSURF:'Subsurf'};
+  const CUT={DIFFERENCE:'Cut',UNION:'Join',INTERSECT:'Intersect'};
+  // A modifier that was made fast later ("Make the cuts stay") is not in the file any more, only "Add Modifier" was recorded.
+  // The lesson knows what it was: the card says the same as for a modifier that is still there.
+  function saved(o,lesson,text){
+    const seq=o.args?.recorded?.seq,mine=lesson.steps.filter(s=>s.rec===seq&&/^object\.modifier_(add|set)$/.test(s.operator)),type=LABEL[mine[0]?.args.type];
+    if(opOf(o)!=='object.modifier_add'||o.args.modifier||!type)return o;
+    const set=Object.assign({},...mine.map(s=>s.args.settings)),cutter=lesson.steps.find(s=>s.object===set.object?.part)?.part,how=CUT[set.operation||'DIFFERENCE'];
+    text[o.id]={...text[o.id],tool:'Blender '+type,title:type==='Boolean'&&cutter?how+' with a Boolean · '+cutter:type,
+      ...(cutter?{how:'Select '+nameOf(o)+'. In Properties ▸ Modifiers (wrench), Add Modifier ▸ Generate ▸ '+type+'. Set Object '+cutter+'.'}:{})};
+    return {...o,operator:'Blender '+type,args:{...o.args,modifier:mine[0].args.name,changed:cutter?[['Object',cutter]]:[]}}}
+
   // The model with the lesson's steps in the lesson's order; null when a part does not fit (the recording is shown then).
   function apply(m,lesson){
     const raw=m.blender_lesson.steps,frames={...m.frames},text={...m.content.steps},own=new Map(),at=new Map(),mods=new Map(),out=[],units=[],gone=new Set();
@@ -74,7 +86,7 @@
       let last=-1;
       for(const o of [...made,...rest]){
         const key=o.args?.recorded?.seq,i=key!=null?at.get(String(key)):mods.get(name+'|'+o.args?.modifier);
-        last=Math.max(last,i??last);out.push({o,i:last,k:out.length})}}
+        last=Math.max(last,i??last);out.push({o:saved(o,lesson,text),i:last,k:out.length})}}
     if(!lesson.modules)for(const u of m.content.follow_units||[]){const left=u.step_ids.filter(id=>!gone.has(id));if(left.length)units.push({...u,step_ids:left})}
     out.sort((a,b)=>a.i-b.i||a.k-b.k);
     // a lesson that comes with modules (service, modules.py): these are its sections

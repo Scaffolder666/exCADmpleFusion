@@ -23,7 +23,9 @@ function numbersOf(drafts){return new Set(drafts.flatMap(d=>(String(d||'').match
 
 const COUNT=['no','one','two','three','four','five','six','seven','eight','nine','ten'];
 // What Blender calls Spin makes a shape out of an outline; a step that only turns something is never called that.
-const turning=(s,text)=>s.op==='transform.rotate'?text.replace(/\b(s)pin(s|ning)?\b/gi,(_,a,end)=>(a==='S'?'T':'t')+'urn'+(end==='ning'?'ing':end||'')):text;
+// Nor is a Boolean called Bevel: that is another tool, also where the cut looks like one.
+const turning=(s,text)=>s.op==='transform.rotate'?text.replace(/\b(s)pin(s|ning)?\b/gi,(_,a,end)=>(a==='S'?'T':'t')+'urn'+(end==='ning'?'ing':end||'')):
+  /▸ Boolean\b/.test(s.how)?text.replace(/\b(b)evel(s|ing)?\b/gi,(_,b,end)=>(b==='B'?'C':'c')+'ut'+(end==='ing'?'ting':end||'')):text;
 const fileless=text=>text.replace(/(?<=\w)\.\d{3}\b/g,'');      // "Servo horns.005" is a name for the computer
 // A Bevel of a few edges: the sentence speaks of exactly those, not of all of them, one of them or another number.
 function rounding(s,text){
