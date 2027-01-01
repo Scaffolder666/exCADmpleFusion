@@ -264,7 +264,7 @@ def _tick():
             S['teaching_beat']=beat
             sigs=S.setdefault('step_sigs',{})
             if pos['index'] not in sigs:
-                sigs[pos['index']]=_learner_signature()   # the learner's model as the step begins
+                sigs[pos['index']]=_signatures(pos['index'])   # the learner's model as the step begins
                 kept=(S.get('replay_ref') or {}).pop(pos['index'],None)
                 S.setdefault('parts_before',{})[pos['index']]={it[0].name for it in _scene_parts()}
                 S.setdefault('mods_before',{})[pos['index']]=_modifier_count(pos['index'])
@@ -3511,11 +3511,23 @@ def _action_items(turn):
 AHEAD_CHECK_INTERVAL=.7
 
 
-def _learner_signature():
-    """Cheap read-only fingerprint of the learner's active mesh."""
+def _signatures(index):
+    """Fingerprints of what the step is about to change: the active mesh, or the part the learner is first sent to
+    (found in the thigh, 2027-01-01: another part than before counted as a changed one, and its rounding was never asked for)."""
+    place=S['lesson']['steps'][index].get('part_switch')
+    return [_learner_signature(it[0]) for it in _scene_parts() if _same_place(it,place)] if place else [_learner_signature()]
+
+
+def _untouched(index):
+    """Nothing was changed since the teacher began this step."""
+    return _learner_signature() in (S.get('step_sigs') or {}).get(index,())
+
+
+def _learner_signature(obj=None):
+    """Cheap read-only fingerprint of the learner's active mesh, or of `obj`."""
     try:
         win,_,_=_learner_window()
-        obj=win.view_layer.objects.active if win else None
+        obj=obj or (win.view_layer.objects.active if win else None)
         if obj is None or obj.type!='MESH':return None
         verts,faces=_learner_points(obj)
         # Face winding too: Recalculate Outside / Flip change nothing else.
@@ -3997,7 +4009,7 @@ def _follow(turn):
         state=_outline_state() if 'line' in turn['needs'] else None;corner=state and outline_drawing.astray(step,state)
         return outline_drawing.hint(corner) if corner else None
     if 'select' not in asked or not _selection_guide(index,index)[1]:return None
-    changed=_learner_signature()!=(S.get('step_sigs') or {}).get(index)
+    changed=not _untouched(index)
     if not changed:S['picked']=(index,_selection_progress(index,index))      # what the tool will be used on
     at,picked=S.get('picked') or (None,None)
     if at!=index or not picked or 'select' in turn['needs'] and not changed:return None       # being asked for the selection right now
@@ -4593,8 +4605,7 @@ def _check_turn(first,last):
         want={'mesh.normals_make_consistent':'MESH_OT_normals_make_consistent','mesh.flip_normals':'MESH_OT_flip_normals',
               'mesh.remove_doubles':'MESH_OT_remove_doubles'}
         return ('match',None,[]) if op.get('id')==want[steps[-1]['operator']] else ('missing',None,[])
-    base=(S.get('step_sigs') or {}).get(first)
-    if base is not None and _learner_signature()==base:
+    if _untouched(first):
         return 'missing',None,[]      # untouched since the teacher began: small changes must not pass by themselves
     t=_turn_target(first,last)
     if t.get('wire'):return _check_wire_turn(obj,first,last,t)

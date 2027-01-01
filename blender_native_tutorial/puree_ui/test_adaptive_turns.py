@@ -238,10 +238,19 @@ class TargetFirstTests(unittest.TestCase):
         body=self.fn['_learner_ahead']
         self.assertIn("_check_turn(index,index)",body);self.assertIn("S['turn_passed']=index",body)
         self.assertIn('TEACHER.voice_pending()',body)
-        self.assertIn("_learner_signature()==base",self.fn['_check_turn'])     # untouched model never passes
-        self.assertIn("sigs[pos['index']]=_learner_signature()",self.fn['_tick'])
+        self.assertIn("if _untouched(first):",self.fn['_check_turn'])     # untouched model never passes
+        self.assertIn("sigs[pos['index']]=_signatures(pos['index'])",self.fn['_tick'])
         for bad in ('bpy.ops','select_set(','mode_set','undo_push'):self.assertNotIn(bad,body)
         self.assertIn('_learner_ahead(pos',self.fn['_tick']);self.assertIn('_learner_ahead(turn',self.fn['_action_tick'])
+    def test_going_to_another_part_is_not_a_change_of_it(self):
+        # the thigh, 2027-01-01: three parts were never rounded, because the part before was remembered
+        active=['pin'];S={'lesson':{'steps':[{'part_switch':'there'},{}]},'step_sigs':{}}
+        space={'S':S,'_scene_parts':lambda:[('pin',),('body',)],'_same_place':lambda it,place:it[0]=='body'}
+        exec(self.fn['_signatures']+'\n'+self.fn['_untouched'],space)
+        space['_learner_signature']=lambda obj=None:obj or active[0]
+        for i in (0,1):S['step_sigs'][i]=space['_signatures'](i)
+        active[0]='body';self.assertTrue(space['_untouched'](0));self.assertFalse(space['_untouched'](1))
+        active[0]='body, rounded';self.assertFalse(space['_untouched'](0))
     def test_one_item_at_a_time(self):
         m=self.tc['selection_matches']([(0,0,0),(1,0,0),(2,0,0)],[(1,0,0)],.1)
         self.assertEqual(m,[False,True,False]);self.assertEqual(self.tc['next_pick'](m),0)
