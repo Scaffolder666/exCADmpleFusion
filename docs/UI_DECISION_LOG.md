@@ -374,7 +374,7 @@ Found with five assemblies never used before: a chair (36 parts), a motor driver
 - **Before.** "Rotate the Encosto 31.06° around Z (R)", "Copy Backrest slats to Backrest slats.001", "Draw the Backrest slats" for one slat. Nothing said that the AI was still writing. A sentence was silent when the service was busy. A small part was seen from so near that nobody could tell where on the board it is, and the video ended there.
 - **Now.** No degrees, axes or file numbers in a title. One of several equal parts has a name for one, and a copy is "Backrest slat 2". "Writing the words…" stands over the notes until they are all there. The voice asks again after 1 and 3 seconds. A whole part is seen with what is around it, as in Blender, and the video ends with the finished model.
 - **Undo.** `oneOf` and `numbered` in `emphasis.js`, `calledPart` and `WRITING` in `index.html`, `AGAIN` in `voice.js`, the `.32` in `followPart`, `showWhole`.
-- **Status.** Seen in a browser with this code and the real AI. Not live.
+- **Status.** Seen in a browser with this code and the real AI. Live since 2027-01-01, checked there with the chair.
 
 ## The piece that cut is gone after its last cut (2027-01-01)
 
@@ -382,4 +382,4 @@ Request (user): yes, to a step where the learner hides the cutting disc with H. 
 
 - **Now.** In the large picture a piece that is only a tool is shown until its last cut, then no more, as in Blender, where the learner hides it. The video ends without it. "How" of that step says to click it and press H. No button, no setting: the rule is the lesson's own (`tools`, `put_away`).
 - **Undo.** `uses` in `blendBuilt`, the last line of `showWhole`, `put_away` in `placed.js`.
-- **Status.** Seen in a browser with this code (chair). Not live.
+- **Status.** Seen in a browser with this code (chair). Live since 2027-01-01, checked there with the chair.
