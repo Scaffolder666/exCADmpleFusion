@@ -27,6 +27,7 @@ const COUNT=['no','one','two','three','four','five','six','seven','eight','nine'
 const turning=(s,text)=>s.op==='transform.rotate'?text.replace(/\b(s)pin(s|ning)?\b/gi,(_,a,end)=>(a==='S'?'T':'t')+'urn'+(end==='ning'?'ing':end||'')):
   /▸ Boolean\b/.test(s.how)?text.replace(/\b(b)evel(s|ing)?\b/gi,(_,b,end)=>(b==='B'?'C':'c')+'ut'+(end==='ing'?'ting':end||'')):text;
 const fileless=text=>text.replace(/(?<=\w)\.\d{3}\b/g,'');      // "Servo horns.005" is a name for the computer
+const itself=s=>s.replace(/\b(\w.{2,}?) (?:into|as|for|to(?: make)?)(?: the)? \1$/i,'$1');      // "Copy Slat into Slat": only the number told them apart
 // A Bevel of a few edges: the sentence speaks of exactly those, not of all of them, one of them or another number.
 function rounding(s,text){
   const n=s.edges;if(s.op!=='mesh.bevel'||!n)return text;
@@ -40,8 +41,8 @@ function checkWording(reply,steps){
   const got=new Map((Array.isArray(reply?.steps)?reply.steps:[]).map(x=>[String(x?.key),x]));
   const byPart={};for(const s of steps)(byPart[s.part]=byPart[s.part]||[]).push(s.how);
   return steps.map(s=>{
-    const x=got.get(String(s.key)),title=turning(s,once(flat(x?.title))),how=flat(x?.how),why=turning(s,fileless(flat(x?.why)));
-    const ok=title&&how&&title.split(' ').length<=8&&how.length<=400&&keepsFacts(s.how,how,s.part&&!(title.includes(s.part))?s.part:'');
+    const x=got.get(String(s.key)),title=turning(s,itself(once(fileless(flat(x?.title))))),how=flat(x?.how),why=turning(s,fileless(flat(x?.why)));
+    const ok=title&&how&&title.split(' ').length<=8&&how.length<=400&&keepsFacts(s.how,how,s.part&&!title.includes(fileless(s.part))?s.part:'');
     const w=why&&why.split(' ').length<=16&&onlyKnownNumbers(why,numbersOf(byPart[s.part]))?{why}:{};
     // one plain sentence, without numbers or keys; what to point out, only where it applies
     const say=rounding(s,turning(s,fileless(flat(x?.do))));if(say&&say.split(' ').length<=14&&!/\d/.test(say))w.do=say;

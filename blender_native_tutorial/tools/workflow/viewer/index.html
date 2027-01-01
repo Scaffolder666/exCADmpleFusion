@@ -528,7 +528,7 @@ function chapters(){return ranges(st().chapters)}
 // The parts of a STEP file are called what their chapter is called now, not "MG90 ldb v2" (same as recording_to_lesson.use_names).
 function calledPart(n){if(!M?.groups)return n;const chs=chapters(),key=chs.map(c=>c.start+c.title).join('|');
   if(M._called?.key!==key){const to=new Map(),parts=chs.map(c=>new Set(M.operations.slice(c.start,c.end+1).map(objName)));
-    M.groups.forEach(g=>{const k=parts.findIndex(p=>g.parts.some(n=>p.has(n)));if(k>=0&&[...parts[k]].every(p=>g.parts.includes(p)))g.parts.forEach(p=>to.set(p,p.startsWith(g.title)?chs[k].title+p.slice(g.title.length):p))});
+    M.groups.forEach(g=>{const k=parts.findIndex(p=>g.parts.some(n=>p.has(n)));if(k>=0&&[...parts[k]].every(p=>g.parts.includes(p))){const many=g.parts.some(p=>p.startsWith(g.title)&&/^\.\d{3}$/.test(p.slice(g.title.length))),name=many?Emphasis.oneOf(chs[k].title):chs[k].title;g.parts.forEach(p=>to.set(p,p.startsWith(g.title)?name+p.slice(g.title.length):p))}});
     M._called={key,to};M._names=null}
   return M._called.to.get(n)||n}
 function sections(){   // the learner's follow units, cut at chapter boundaries, numbered k.j
@@ -542,7 +542,7 @@ function firstSaid(o,why){if(M._said?.words!==words||M._said.n!==wordCount){cons
   return M._said.by.get(why)===o.id}
 // Plain wording from the AI (/api/wording), one chapter per call (at most WORD_BATCH steps), kept per model in the browser. The draft from
 // the recording stays underneath; a step the AI could not word faithfully keeps it. Author edits come on top.
-let words={},wordCount=0,wordQueue=[],wordBusy=0,wordOff=false,wordDone=[],wordPending=new Map();const WORD_AT_ONCE=4,WORD_BATCH=150;try{words=JSON.parse(localStorage.getItem('cadpipe-words-v4')||'{}')||{}}catch(e){}
+let words={},wordCount=0,wordQueue=[],wordBusy=0,wordOff=false,wordDone=[],wordPending=new Map();const WRITING='Writing the words…',WORD_AT_ONCE=4,WORD_BATCH=150;try{words=JSON.parse(localStorage.getItem('cadpipe-words-v4')||'{}')||{}}catch(e){}
 function aiStatus(message){const el=$('aiStatus');if(el){el.hidden=!message;el.textContent=message;if(message)$('prepNow').textContent=message}}
 // Until the chapters are final there is nothing to play or edit yet: work on the draft would be lost.
 function preparing(on){document.body.classList.toggle('prep',on);for(const e of [$('stage').querySelector('.bar'),$('line'),$('notes')])e.inert=on;$('outB').disabled=on}
@@ -560,6 +560,7 @@ function wordSections(from,all){if(wordOff||!M?.provenance?.history_limit)return
 // Up to four calls at once; wordingDone() resolves when nothing is queued or running (export waits for it).
 function wordingDone(){return wordBusy||wordQueue.length?new Promise(r=>wordDone.push(r)):Promise.resolve()}
 async function wordNext(){if(wordOff){wordQueue=[]}
+  const status=$('aiStatus');if(!wordOff&&status&&(wordBusy||wordQueue.length||status.textContent===WRITING))aiStatus(wordBusy||wordQueue.length?WRITING:'');
   if(!wordBusy&&!wordQueue.length){wordDone.splice(0).forEach(r=>r());return}
   while(wordBusy<WORD_AT_ONCE&&wordQueue.length&&!wordOff)wordOne(wordQueue.shift())}
 async function wordOne(q){wordBusy++;const m=q.m;
@@ -613,7 +614,7 @@ function applyAssemblies(m,asm){const runs=[];
   // else the rule units; a section never crosses a chapter
   const secOf={};if(!m.blender_lesson?.modules)asm.assemblies.forEach(a=>(a.sections||[]).forEach(sc=>sc.parts.forEach(p=>secOf[p]=sc)));
   const chOf={};chapters.forEach(c=>c.step_ids.forEach(id=>chOf[id]=c));
-  const called=t=>{(m.groups||[]).forEach(g=>{const a=asm.assemblies.find(a=>a.parts.includes(g.parts[0]));if(a&&!a.title.includes(g.title))t=t.split(g.title).join(a.title)});return t};   // a STEP file's own names
+  const lower=n=>/^.[a-z]/.test(n)?n[0].toLowerCase()+n.slice(1):n,called=t=>{(m.groups||[]).forEach(g=>{const a=asm.assemblies.find(a=>a.parts.includes(g.parts[0]));if(a&&!a.title.includes(g.title)){const now=g.parts.some(p=>p===g.title+'.001')?Emphasis.oneOf(a.title):a.title;t=t.split(g.title).join(now).split('the '+lower(g.title)).join('the '+lower(now))}});return t};   // a STEP file's own names
   const unitOf={};m.content.follow_units.forEach(u=>u.step_ids.forEach(id=>unitOf[id]=u));
   // a part that comes back after its section closed (a Boolean waiting for its cutter) stays in the section
   // just before it: Block's cut joins "Cut the cylinder bores"
@@ -755,8 +756,9 @@ let camStep=-1;
 function tinyStart(i){const o=M.operations[i];return recorded()&&/primitive\w*_add$/.test(o?.args?.recorded?.op||'')&&!!M.frames[o.id]?.t?.length&&boundsOf(M.frames[o.id]).r<bounds(M).r*.03}
 function circleRound(mesh){const {c,r}=boundsOf(mesh),R0=Math.max(r*1.8,bounds(M).r*.045),ring=new THREE.Mesh(new THREE.RingGeometry(R0*.9,R0,64),new THREE.MeshBasicMaterial({color:0xffc70d,depthTest:false,transparent:true,side:THREE.DoubleSide}));
   ring.position.copy(c);ring.renderOrder=7;ring.onBeforeRender=(_r,_s,cam)=>{ring.quaternion.copy(cam.quaternion);ring.updateMatrixWorld()};return ring}
+// A whole part is seen with what is around it, an edit from nearer (as in Blender: camera.work_target).
 function followPart(){if(!M?.provenance?.history_limit||!CT||cur===camStep)return;camStep=cur;const o=M.operations[cur],box=stepBox(cur);if(!box)return;camPart=objName(o);
-  const m=bounds(M),r=Math.min(m.r,Math.max(box.r*1.15,m.r*(/(_add|_draw)$/.test(o.args?.recorded?.op||'')?tinyStart(cur)?.55:.32:.12))),d0=C.position.clone().sub(CT.target).normalize();
+  const m=bounds(M),r=Math.min(m.r,Math.max(box.r*1.15,m.r*(tinyStart(cur)?.55:o.args?.recorded?.mode==='EDIT'?.12:.32))),d0=C.position.clone().sub(CT.target).normalize();
   const half=THREE.MathUtils.degToRad(C.fov/2),fit=Math.min(half,Math.atan(Math.tan(half)*C.aspect)),dist=r/Math.sin(fit)*1.1,d=freeDir(cur,box,stepDir(o,d0),dist);
   const now=C.position.distanceTo(CT.target);
   if(d.dot(d0)>.995&&box.c.distanceTo(CT.target)<r*.15&&dist/now>.8&&dist/now<1.25)return;     // already shows it: keep still
@@ -764,7 +766,9 @@ function followPart(){if(!M?.provenance?.history_limit||!CT||cur===camStep)retur
   if(matchMedia('(prefers-reduced-motion: reduce)').matches){CT.target.copy(camGoal.t);C.position.copy(camGoal.pos);camGoal=null}}
 function glide(dt){if(!camGoal)return;camGoal.k+=dt;
   const a=1-Math.exp(-dt*5);CT.target.lerp(camGoal.t,a);C.position.lerp(camGoal.pos,a);if(camGoal.k>1.6){CT.target.copy(camGoal.t);C.position.copy(camGoal.pos);camGoal=null}}
-function fit(){if(!CT)return;blenderFloor();camPart=null;camGoal=null;camStep=-1;const {c,r}=bounds(M);CT.target.copy(c);C.position.set(c.x+r*1.9,c.y-r*2.6,c.z+r*1.7);C.near=r/50;C.far=r*40;C.updateProjectionMatrix()}
+const wholeEye=({c,r})=>new THREE.Vector3(c.x+r*1.9,c.y-r*2.6,c.z+r*1.7);
+function showWhole(){if(!CT||!recorded())return;const b=bounds(M);camGoal={t:b.c.clone(),pos:wholeEye(b),k:0}}      // the video ends with the finished model
+function fit(){if(!CT)return;blenderFloor();camPart=null;camGoal=null;camStep=-1;const {c,r}=bounds(M);CT.target.copy(c);C.position.copy(wholeEye({c,r}));C.near=r/50;C.far=r*40;C.updateProjectionMatrix()}
 // A recorded .blend step in motion (user request 2026-12-23): between the shape before and after the step,
 // with the after's faces. Same vertices: they slide (a rotation turns about its axis); new vertices that all
 // moved the same way (an extrude) are pulled out of where they started; a new part grows from its centre.
@@ -1092,7 +1096,7 @@ function syncStep(fromUser=false){
   }}
 let last=0;function loop(now){requestAnimationFrame(loop);const dt=Math.min(1,(now-last)/1000);last=now;
   if(intro)stepIntro(dt);
-  else if(playing&&(!recorded()||narrate(dt))){if(stopAt!==null&&time+dt>=stopAt){playing=false;seek(stopAt);stopAt=null;setPlay()}else if(time>=TOTAL){playing=false;setPlay()}else seek(time+dt)}else if(!playing&&recorded())Voice.stop();if(CT){if(!intro)followPart();glide(dt);if(recorded())moveCue();CT.update();R.render(S,C)}}
+  else if(playing&&(!recorded()||narrate(dt))){if(stopAt!==null&&time+dt>=stopAt){playing=false;seek(stopAt);stopAt=null;setPlay()}else if(time>=TOTAL){playing=false;setPlay();showWhole()}else seek(time+dt)}else if(!playing&&recorded())Voice.stop();if(CT){if(!intro)followPart();glide(dt);if(recorded())moveCue();CT.update();R.render(S,C)}}
 function setPlay(){$('play').innerHTML=playing?'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>':'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg>';$('play').setAttribute('aria-label',playing?'Pause':'Play')}
 
 /* ----- (b) video title + transcript ----- */

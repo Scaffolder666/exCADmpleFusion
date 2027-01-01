@@ -366,3 +366,12 @@ User decision after a second review by another AI; the user approved five points
 - **Not taken over.** Questions to the learner, and layers that open only after an answer.
 - **Undo.** `prompt()` in `api/_prompts/wording.js`.
 - **Status.** Live. Seen on the site with two models.
+
+## 2027-01-01 · Usability on complex models (user: "先试试复杂模型，然后确保 usability")
+
+Found with five assemblies never used before: a chair (36 parts), a motor driver board (76), a sliding door, a circuit breaker, a display.
+
+- **Before.** "Rotate the Encosto 31.06° around Z (R)", "Copy Backrest slats to Backrest slats.001", "Draw the Backrest slats" for one slat. Nothing said that the AI was still writing. A sentence was silent when the service was busy. A small part was seen from so near that nobody could tell where on the board it is, and the video ended there.
+- **Now.** No degrees, axes or file numbers in a title. One of several equal parts has a name for one, and a copy is "Backrest slat 2". "Writing the words…" stands over the notes until they are all there. The voice asks again after 1 and 3 seconds. A whole part is seen with what is around it, as in Blender, and the video ends with the finished model.
+- **Undo.** `oneOf` and `numbered` in `emphasis.js`, `calledPart` and `WRITING` in `index.html`, `AGAIN` in `voice.js`, the `.32` in `followPart`, `showWhole`.
+- **Status.** Seen in a browser with this code and the real AI. Not live.

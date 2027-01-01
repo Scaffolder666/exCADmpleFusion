@@ -126,6 +126,11 @@
 
   const SHORT={cyl:'cylinder',ctr:'centre',cbore:'counterbore'};
   let called=n=>n;   // the name a part goes by on the page
-  const partTitle=n=>capital(String(called(n)||'').replace(/([a-z])([A-Z])/g,'$1 $2').replace(/([A-Za-z])(\d)/g,'$1 $2').replace(/[._]+/g,' ').trim().toLowerCase().replace(/[a-z]+/g,w=>SHORT[w]||w))||'Part';
-  return {callParts:f=>{called=f},KINDS,exportKey,known,clipText,clipSeconds,tool,mode,rows,runs,runTitle,firstRound,reason,sentence,merge,partTitle}
+  // "Backrest slats" -> "Backrest slat": what one of several equal parts is called (same as modules.one_of)
+  const MANY={lens:'lens',gas:'gas',series:'series',shelves:'shelf',halves:'half',leaves:'leaf',knives:'knife',axes:'axis'};
+  const oneOf=name=>String(name).replace(/[A-Za-z]+$/,last=>{const w=last.toLowerCase();if(!MANY[w]&&(w.length<4||!/[^suiao]s$/.test(w)))return last;
+    return last[0]+(MANY[w]||(w.endsWith('ies')?w.slice(0,-3)+'y':/(x|ch|sh|ss)es$/.test(w)?w.slice(0,-2):w.slice(0,-1))).slice(1)});
+  const numbered=n=>String(n||'').replace(/\.(\d{3})$/,(_,k)=>' '+(+k+1));      // the first copy, "Slat.001", is the second slat
+  const partTitle=n=>capital(numbered(called(n)).replace(/([a-z])([A-Z])/g,'$1 $2').replace(/([A-Za-z])(\d)/g,'$1 $2').replace(/[._]+/g,' ').trim().toLowerCase().replace(/[a-z]+/g,w=>SHORT[w]||w))||'Part';
+  return {callParts:f=>{called=f},KINDS,exportKey,known,clipText,clipSeconds,tool,mode,rows,runs,runTitle,firstRound,reason,sentence,merge,partTitle,oneOf}
 });

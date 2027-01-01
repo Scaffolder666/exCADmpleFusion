@@ -17,8 +17,12 @@ test('a sentence is said once, and the next one waits for it',async()=>{
 test('a sentence fetched early is not asked for twice',async()=>{
   browser();V.ready(['Three.','']);await nap(5);V.say('c','Three.');await nap(5);assert.deepEqual(asked,['Three.']);assert.deepEqual(played,['Three.']);V.stop();
 });
+test('a busy service is asked again, and the sentence is still said',async()=>{
+  browser();V.again.splice(0,2,1,1);answer={ok:false,status:503};V.say('r','Nine.');await nap(0);answer={ok:true};await nap(15);
+  assert.equal(asked.length,2);assert.deepEqual(played,['Nine.']);V.stop();
+});
 test('without the service the video goes on, and the next try asks again',async()=>{
-  browser();answer={ok:false,status:503};V.say('d','Four.');await nap(5);assert.equal(V.busy(),false);assert.deepEqual(played,[]);
+  browser();answer={ok:false,status:503};V.say('d','Four.');await nap(30);assert.equal(asked.length,3);assert.equal(V.busy(),false);assert.deepEqual(played,[]);
   answer={ok:true};V.stop();V.say('d','Four.');await nap(5);assert.deepEqual(played,['Four.']);V.stop();
 });
 test('a sentence that the browser blocked is said after the first click',async()=>{

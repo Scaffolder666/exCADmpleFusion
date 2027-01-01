@@ -10,8 +10,11 @@
   const files=new Map();                         // sentence -> address of its sound
   let on=true,base='',player=null,now=null,said=null,limit=0;
   try{on=root.localStorage?.getItem('cadpipe-voice')!=='off'}catch(e){}
+  const AGAIN=[1000,3000];                       // the service is busy with a model: ask again after so long
+  const load=(text,waits)=>root.fetch(base+'/say?text='+encodeURIComponent(text)).then(r=>{if(!r.ok)throw new Error(r.status);return r.blob()})
+    .catch(e=>{if(!waits.length)throw e;return new Promise(r=>setTimeout(r,waits[0])).then(()=>load(text,waits.slice(1)))});
   function file(text){
-    if(!files.has(text)){const f=root.fetch(base+'/say?text='+encodeURIComponent(text)).then(r=>{if(!r.ok)throw new Error(r.status);return r.blob()}).then(b=>root.URL.createObjectURL(b));
+    if(!files.has(text)){const f=load(text,AGAIN).then(b=>root.URL.createObjectURL(b));
       files.set(text,f);f.catch(()=>files.delete(text))}
     return files.get(text)}
   const busy=()=>!!now&&Date.now()<limit;
@@ -32,5 +35,5 @@
   // Gets the next sentences early, so that they begin at once.
   function ready(texts){if(on&&base)for(const t of texts)if(t)file(t).catch(()=>{})}
   function toggle(){on=!on;said=null;if(!on)stop();try{root.localStorage?.setItem('cadpipe-voice',on?'on':'off')}catch(e){}return on}
-  return {from:url=>{base=url},say,ready,stop,busy,toggle,isOn:()=>on}
+  return {again:AGAIN,from:url=>{base=url},say,ready,stop,busy,toggle,isOn:()=>on}
 });

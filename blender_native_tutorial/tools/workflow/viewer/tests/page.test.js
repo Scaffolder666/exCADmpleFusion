@@ -14,8 +14,8 @@ test('rerendering while wording is in flight does not duplicate chapter requests
   const html=fs.readFileSync(__dirname+'/../index.html','utf8');
   const src=html.slice(html.indexOf('let words='),html.indexOf('function ruleChapter'));
   const make=new Function('deps',`
-    const {M,sections,chapters,stepKey,objName,localStorage,EXCUpload}=deps;
-    let editing=false,secSel=0;
+    const {status,M,sections,chapters,stepKey,objName,localStorage,EXCUpload}=deps;
+    let editing=false,secSel=0;const $=id=>id==='aiStatus'?status:{};
     function wordOf(o){return words[M.id+':'+stepKey(o)]}
     function renderNotes(){wordSections(0)}
     function stepNews(){return {}}
@@ -27,11 +27,13 @@ test('rerendering while wording is in flight does not duplicate chapter requests
   const M={id:'test',title:'test',provenance:{history_limit:true},content:{steps:{}},
     operations:Array.from({length:6},(_,i)=>({id:String(i)}))};
   const calls=[];
-  const app=make({M,sections,chapters:sections,stepKey:o=>o.id,objName:o=>o.id,
+  const status={textContent:'',hidden:true};
+  const app=make({status,M,sections,chapters:sections,stepKey:o=>o.id,objName:o=>o.id,
     localStorage:{getItem:()=>null,setItem:()=>{}},
     EXCUpload:{ask:(_,body)=>new Promise(resolve=>calls.push({body,resolve}))}});
   app.open();app.open();
   assert.equal(calls.length,1);          // reading a chapter asks for that chapter only
+  assert.equal(status.textContent,'Writing the words…');
   app.start();                           // the export asks for the rest
   const done=app.done();
   for(let i=0;i<6;i++){
@@ -40,6 +42,7 @@ test('rerendering while wording is in flight does not duplicate chapter requests
     q.resolve({ok:true,out:{steps:q.body.steps.map(s=>({key:s.key,title:'Title',how:'How'})),parts:{}}});
     await new Promise(r=>setImmediate(r));
   }
+  assert.equal(status.hidden,true);      // the words are all there
   await done;
   assert.equal(calls.length,6);
 });

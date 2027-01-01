@@ -8,6 +8,7 @@ The drafts are correct but stiff.
 
 For each step write:
 - "title": what the step does to the part, at most 6 words, with the part's name (e.g. "Make the Crankshaft long").
+  Leave out the number of a copy: "Servo horns.005" is "the Servo horns".
 - "do": one complete sentence of at most 10 words, in the simplest everyday words. It is read right under the title and also
   spoken alone, so it must not say the title again: say what shape to make, or where it goes
   (title "Draw the Foot": "Make a flat box on the floor.").

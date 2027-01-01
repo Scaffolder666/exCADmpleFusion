@@ -53,7 +53,13 @@ test('chapter titles read like the other headings',()=>{
 });
 test('part names read as words',()=>{
   assert.equal(E.partTitle('BackScrew2'),'Back screw 2');
-  assert.equal(E.partTitle('Cylinder.002'),'Cylinder 002');
+  assert.equal(E.partTitle('Cylinder.002'),'Cylinder 3');        // the second copy is the third cylinder
+});
+test('one of several equal parts has a name for one',()=>{
+  assert.deepEqual(['Backrest slats','Boxes','Chassis','Bodies','Glass','Shelves','Valves','Arm'].map(E.oneOf),['Backrest slat','Box','Chassis','Body','Glass','Shelf','Valve','Arm']);
+  const {checkWording}=require('../api/_lib/wording.js');
+  assert.equal(checkWording({steps:[{key:'1',title:'Copy the Slats.001',how:'Press Shift+D.'}]},[{key:'1',part:'Slats.001',how:'Press Shift+D.'}])[0].title,'Copy the Slats');
+  assert.equal(checkWording({steps:[{key:'1',title:'Copy Slats into Slats.001',how:'Press Shift+D.'}]},[{key:'1',part:'Slats.001',how:'Press Shift+D.'}])[0].title,'Copy Slats');
 });
 test('the AI answer keeps a plain sentence, and marks only what applies',()=>{
   const {checkWording}=require('../api/_lib/wording.js');
