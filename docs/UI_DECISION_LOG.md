@@ -303,3 +303,13 @@ User decision after a review by another AI; the user approved five points before
 | "That finishes the battery." and "That finishes the main chassis: lower body, corner holes." | The spoken line repeated the chapter's name in front of every part | Heard in the spider robot: "the main chassis: main chassis lower body, main chassis corner holes" | A part whose name begins with the chapter's name is still known without it |
 
 - **Status.** The same rule makes the lines for Blender. Approved by the user to go live.
+
+## 2027-01-01 — A reason is said once
+
+| Change | Need | Reason and evidence | Assumption |
+|---|---|---|---|
+| The same reason stands only at the first step that has it | Many steps in a row gave the same sentence | Seen in the spider robot; what is repeated is no longer read | The first step is enough to remember it by |
+| The AI is asked for a reason of the step's own, and has no example to copy | It copied the example in the prompt | The example's words came back in the lesson | A step without a reason is better than a borrowed one |
+| A doubled word in a title is removed | "the mounting plate plate" | The part's name ended with the word that the rule adds | The same word twice in a row is never meant |
+
+- **Status.** Covered by tests. The new prompt is tried with the real AI after going live.
