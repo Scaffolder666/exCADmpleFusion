@@ -12,6 +12,7 @@ STEPS = []
 EYE = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
 MODIFIER_SKIP = {"rna_type", "name"}
 ROUND = 48          # sides of something Screw turned round
+LARGE = 10          # a part this many times the size of Blender's own new shape is added at its size: nobody sees a dot of 2 mm and pulls it out to a table
 FLAT = .01             # how far an arc bends out, as a share of its outline, to be drawn as an arc
 BEND = .015          # a drawn bend stays this close to the round one, as a share of its outline: a few clicks are enough
 SHOWN = (.25, .55, .95, 1)     # a part that is only shown
@@ -236,14 +237,20 @@ def make(p, name, turn=True):
     return obj
 
 
+def begin(p):
+    """(what Add ▸ Mesh is told, how it is scaled then)"""
+    size = [s / 2 for s in p["size"]] if p["shape"] == "cube" else [p["radius"], p["radius"], p["depth"] / 2]
+    big = round(max(size), 4) if max(size) > LARGE else 1.0
+    params = {"cube": {"size": 2 * big}, "cylinder": {"radius": big, "depth": 2 * big}, "cone": {"radius1": big, "depth": 2 * big}}[p["shape"]] if big > 1 else {}
+    if p["shape"] == "cone" and p["radius2"] > 0: params = {"radius1": 1.0, **params, "radius2": round(p["radius2"] / p["radius"] * big, 4)}
+    return params, [round(s / big, 4 if big == 1 else 6) for s in size]
+
+
 def shape_of(p, name, turn):
     if p["shape"] == "outline": return draw(p, name, turn)
     if p["shape"] == "turned": return lathe(p, name)
-    params = {"cube": {}, "cylinder": {}, "cone": {}}[p["shape"]]
-    if p["shape"] == "cone" and p["radius2"] > 0: params = {"radius1": 1.0, "radius2": round(p["radius2"] / p["radius"], 4)}
+    params, size = begin(p)
     obj = add(p["shape"], name, params)
-    size = [s / 2 for s in p["size"]] if p["shape"] == "cube" else [p["radius"], p["radius"], p["depth"] / 2]
-    size = [round(s, 4) for s in size]
     do(obj, "transform.resize", "Resize", Matrix.Diagonal((*size, 1)), {"value": size})
     b = selected(obj)
     m = obj.matrix_world.copy(); obj.data.transform(m); obj.matrix_world = Matrix.Identity(4)

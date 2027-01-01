@@ -140,3 +140,13 @@ def test_the_order_of_the_ai_is_used_only_when_it_keeps_the_part():
 def test_a_name_that_the_cad_kernel_made_up_is_no_name():
     taken = set()
     assert [S.called(n, taken) for n in ("Open CASCADE STEP translator 7.8 1", "Open CASCADE STEP translator 7.8 1 4", "motor_cap")] == ["Part", "Part 2", "Motor cap"]
+
+
+def test_a_large_part_is_added_at_its_size_not_as_a_dot():
+    """A table top began as a cube of 2 mm that was to be pulled out 400 times."""
+    import ast
+    src = (pathlib.Path(C.__file__).parent / "to_blend.py").read_text()
+    space = {"LARGE": 10}; exec(next(ast.get_source_segment(src, n) for n in ast.parse(src).body if getattr(n, "name", "") == "begin"), space)
+    assert space["begin"]({"shape": "cube", "size": [800, 500, 6]}) == ({"size": 800}, [1, .625, .0075])
+    assert space["begin"]({"shape": "cone", "radius": 50, "radius2": 25, "depth": 20}) == ({"radius1": 50, "depth": 100, "radius2": 25}, [1, 1, .2])
+    assert space["begin"]({"shape": "cone", "radius": 4, "radius2": 2, "depth": 1}) == ({"radius1": 1, "radius2": .5}, [4, 4, .5])       # small: as before
