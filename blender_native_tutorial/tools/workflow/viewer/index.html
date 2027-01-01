@@ -682,16 +682,19 @@ function refPart(id){const k=M.id+'|'+id;if(!ctxCache[k]){const g=geo({...M.pool
 // An uploaded .blend (user report 2026-12-19: finished parts were invisible): every
 // other object made before this step stays on screen as a solid grey part, in its
 // latest shape so far. Objects hidden in the saved file (cutters) are left out of the small pictures, which show what a
-// cut left. In the large picture (tools) the piece that cuts stays, as it does for the learner in Blender (user decision 2027-01-01).
+// cut left. In the large picture (tools) the piece that cuts stays until its last cut; then the learner
+// hides it with H, and it is gone here too (user decision 2027-01-01).
 function cutters(){if(M._cutters)return M._cutters;const steps=M.blender_lesson?.steps||[],named=new Map(steps.map(s=>[s.object,s.part]));
   return M._cutters=new Set([...M.operations.flatMap(o=>(o.args?.changed||[]).filter(([k,v])=>k==='Object'&&typeof v==='string').map(x=>x[1])),
     ...steps.filter(s=>s.operator==='object.modifier_set').map(s=>named.get(s.args?.settings?.object?.part)).filter(Boolean)])}
 function blendBuilt(i,tools){if(!M.provenance?.history_limit)return null;
   const ops=M.operations,objOf=o=>o.args?.object||o.source_name;
-  if(!(M._hidden instanceof Set)){M._hidden=new Set(ops.filter(o=>o.args?.object_state?.hidden_in_viewport).map(objOf))}
+  if(!(M._hidden instanceof Set)){M._hidden=new Set(ops.filter(o=>o.args?.object_state?.hidden_in_viewport).map(objOf));
+    for(const s of M.blender_lesson?.steps||[])if(M.blender_lesson.tools?.includes(s.object))M._hidden.add(s.part)}
   const now=objOf(ops[i]),last=new Map(),section=sections()[secOf(i)];
+  const uses=new Map();if(tools)ops.forEach((o,j)=>{for(const n of [objOf(o),...(o.args?.changed||[]).filter(([k])=>k==='Object').map(x=>x[1])])if(cutters().has(n))uses.set(n,j)});
   for(let j=0;j<i;j++){
-    const n=objOf(ops[j]);if(n&&n!==now&&(!M._hidden.has(n)||tools&&cutters().has(n))&&M.frames[ops[j].id]?.t?.length)
+    const n=objOf(ops[j]);if(n&&n!==now&&(!M._hidden.has(n)||uses.get(n)>=i)&&M.frames[ops[j].id]?.t?.length)
       last.set(n,{id:ops[j].id,inSection:!!section&&j>=section.start});
   }
   if(!last.size)return null;const out=new THREE.Group();
@@ -767,7 +770,8 @@ function followPart(){if(!M?.provenance?.history_limit||!CT||cur===camStep)retur
 function glide(dt){if(!camGoal)return;camGoal.k+=dt;
   const a=1-Math.exp(-dt*5);CT.target.lerp(camGoal.t,a);C.position.lerp(camGoal.pos,a);if(camGoal.k>1.6){CT.target.copy(camGoal.t);C.position.copy(camGoal.pos);camGoal=null}}
 const wholeEye=({c,r})=>new THREE.Vector3(c.x+r*1.9,c.y-r*2.6,c.z+r*1.7);
-function showWhole(){if(!CT||!recorded())return;const b=bounds(M);camGoal={t:b.c.clone(),pos:wholeEye(b),k:0}}      // the video ends with the finished model
+function showWhole(){if(!CT||!recorded())return;const b=bounds(M);camGoal={t:b.c.clone(),pos:wholeEye(b),k:0};
+  if(ctxObj)S.remove(ctxObj);ctxObj=ctxMesh(M.operations.length-1,null);if(ctxObj)S.add(ctxObj)}      // the video ends with the finished model, without the pieces that cut
 function fit(){if(!CT)return;blenderFloor();camPart=null;camGoal=null;camStep=-1;const {c,r}=bounds(M);CT.target.copy(c);C.position.copy(wholeEye({c,r}));C.near=r/50;C.far=r*40;C.updateProjectionMatrix()}
 // A recorded .blend step in motion (user request 2026-12-23): between the shape before and after the step,
 // with the after's faces. Same vertices: they slide (a rotation turns about its axis); new vertices that all

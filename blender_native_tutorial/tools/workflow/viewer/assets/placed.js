@@ -56,7 +56,7 @@
     if(opOf(o)!=='object.modifier_add'||o.args.modifier||!type)return o;
     const set=Object.assign({},...mine.map(s=>s.args.settings)),cutter=lesson.steps.find(s=>s.object===set.object?.part)?.part,how=CUT[set.operation||'DIFFERENCE'];
     text[o.id]={...text[o.id],tool:'Blender '+type,title:type==='Boolean'&&cutter?how+' with a Boolean · '+cutter:type,
-      ...(cutter?{how:'Select '+nameOf(o)+'. In Properties ▸ Modifiers (wrench), Add Modifier ▸ Generate ▸ '+type+'. Set Object '+cutter+'.'}:{})};
+      ...(cutter?{how:'Select '+nameOf(o)+'. In Properties ▸ Modifiers (wrench), Add Modifier ▸ Generate ▸ '+type+'. Set Object '+cutter+'.'+(mine.some(s=>s.put_away)?' Then click '+cutter+' and press H to hide it.':'')}:{})};
     return {...o,operator:'Blender '+type,args:{...o.args,modifier:mine[0].args.name,changed:cutter?[['Object',cutter]]:[]}}}
 
   // The model with the lesson's steps in the lesson's order; null when a part does not fit (the recording is shown then).
