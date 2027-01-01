@@ -60,3 +60,18 @@ def test_the_player_shows_a_row_for_each_module():
 def test_a_step_that_was_made_on_the_part_is_not_a_circle():
     steps = [st('1', 'p1', 'object.primitive_add', 0), *boolean('p1', 5)[:1], st('3', 'p3', 'object.duplicate', 2, source='p1'), *boolean('p1', 5)[1:]]
     assert len(rtl._topo(steps, rtl._before(steps), lambda i: i)) == 4
+
+
+def test_each_step_says_which_skill_it_is_whatever_part_it_is_done_on():
+    out = lesson()
+    assert [s['skill'] for s in out['steps']] == ['start'] * 3 + ['cut'] * 4
+    assert [m['skills'] for m in out['modules']] == [['start']] * 3 + [['cut']]
+    lines = [st('1', 'p1', 'mesh.draw_outline', 0, points=[]), st('2', 'p2', 'mesh.draw_outline', 1, points=[]),
+             st('3', 'p2', 'object.transform', 2, transform='rotate'), st('4', 'p2', 'mesh.bevel', 3), st('5', 'p2', 'mesh.new_tool', 4)]
+    assert modules.skills(lines) == ['outline', 'outline', 'rotate', 'round', 'other']
+
+
+def test_a_boolean_that_adds_is_no_cut():
+    steps = [*boolean('p1', 5)]
+    steps[1] = {**steps[1], 'args': {**steps[1]['args'], 'settings': {'object': {'part': 'p3'}, 'operation': 'UNION'}}}
+    assert modules.skills(steps) == ['join', 'join']

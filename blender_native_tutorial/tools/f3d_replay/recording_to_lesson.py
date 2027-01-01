@@ -1170,6 +1170,7 @@ def author_lesson(lesson, outline=None, texts=None, draft=False, ways=None):
     for st in lesson["steps"]:
         st.pop("on", None)
         st.pop("off", None)
+    modules.mark(lesson)
     return lesson
 
 

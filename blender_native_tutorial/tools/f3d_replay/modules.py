@@ -1,7 +1,9 @@
 """One table of modules for a lesson (user decision 2026-12-31): each module does one thing, and all it needs stands together.
 The program makes the table from this template; the AI only names the modules (/api/wording) and groups the parts into chapters
 (/api/assemble); the author may cut them differently in the Studio. The Studio's sections and the player's card both read it.
-  {"id", "kind", "title", "why", "parts": [object ids], "needs": [module ids], "step_ids"}"""
+  {"id", "kind", "title", "why", "parts": [object ids], "needs": [module ids], "step_ids", "skills": [...]}
+Each step also carries its "skill" (user decision 2027-01-01): what is learned by it, whatever part it is done on. Drawing one
+outline or another is the same skill. Nothing shows it yet; it is for teaching that counts how often a skill was used."""
 import re
 
 # what a learner does in each kind of module, and its title until the AI or the author names it
@@ -17,6 +19,25 @@ KINDS = {
 BY_MODIFIER = {"BOOLEAN": "cut", "ARRAY": "repeat", "MIRROR": "repeat", "BEVEL": "round", "SUBSURF": "round", "WEIGHTED_NORMAL": "round"}
 BY_OPERATOR = {"mesh.bevel": "round", "object.join": "join", "object.apply_all": "join", "object.duplicate": "copy",
                "object.duplicate_linked": "copy", "object.part_given": "given"}
+SKILLS = {          # the Blender operator -> the skill
+    "start": ("object.primitive_add", "object.primitive_draw", "object.part_add", "object.curve_add"),
+    "outline": ("mesh.draw_outline", "curve.extrude_move", "curve.point_move"),
+    "pull": ("mesh.extrude_region_move", "mesh.extrude_region", "mesh.extrude_region_shrink_fatten"),
+    "inset": ("mesh.inset",),
+    "turn round": ("mesh.spin",),
+    "round": ("mesh.bevel", "object.shade_smooth", "object.shade_smooth_by_angle", "object.shade_auto_smooth", "object.subdivision_set"),
+    "divide": ("mesh.loopcut_slide", "mesh.subdivide"),
+    "close": ("mesh.edge_face_add", "mesh.merge"),
+    "sides": ("mesh.normals_make_consistent",),
+    "cut": ("mesh.intersect_boolean",),
+    "copy": ("object.duplicate", "object.duplicate_linked", "mesh.duplicate_move"),
+    "apply": ("object.apply_all", "object.transform_apply"),
+    "join": ("object.join",),
+    "given": ("object.part_given",),
+}
+SKILL_OF = {op: skill for skill, ops in SKILLS.items() for op in ops}
+MOVES = {"translate": "move", "rotate": "rotate", "resize": "scale"}
+BY_SETTING = {("BOOLEAN", "UNION"): "join", ("BOOLEAN", "INTERSECT"): "intersect", ("SCREW", None): "turn round", ("SOLIDIFY", None): "thicken"}
 FOLLOWS = ("object.transform", "object.transform_apply", "mesh.normals_make_consistent")      # belongs to what was done just before
 SAY = {"BOOLEAN": "Add a Boolean to the %s. It cuts.", "ARRAY": "Add an Array to the %s. It makes copies in a row.", "MIRROR": "Add a Mirror to the %s."}
 
@@ -46,6 +67,34 @@ def _kinds(steps):
         if BY_OPERATOR.get(st["operator"]) == "copy":
             first[st["object"]] = first.get(st["args"].get("source"), st["args"].get("source"))
     return [(k, first.get(about, about) if k == "copy" else about) for k, about, _ in out]
+
+
+def skills(steps):
+    """The skill of each step, in order."""
+    added = {(st["object"], st["args"]["name"]): st["args"].get("type") for st in steps if st["operator"] == "object.modifier_add"}
+    how = {(st["object"], st["args"]["name"]): st["args"]["settings"]["operation"] for st in steps
+           if st["operator"] in ("object.modifier_add", "object.modifier_set") and (st["args"].get("settings") or {}).get("operation")}
+    out = []
+    for st in steps:
+        op, a = st["operator"], st.get("args") or {}
+        if op.startswith("object.modifier"):
+            key = (st.get("object"), a.get("name"))
+            kind = added.get(key)
+            out.append(BY_SETTING.get((kind, how.get(key))) or BY_MODIFIER.get(kind, "other"))
+        elif op == "mesh.spin" and a.get("dupli"):
+            out.append("repeat")
+        else:
+            out.append(SKILL_OF.get(op) or MOVES.get(a.get("transform") or op.rpartition(".")[2], "other"))
+    return out
+
+
+def mark(lesson):
+    """Writes the skill on every step, and on every module the skills it uses."""
+    for st, skill in zip(lesson["steps"], skills(lesson["steps"])):
+        st["skill"] = skill
+    of = {st["id"]: st["skill"] for st in lesson["steps"]}
+    for m in lesson.get("modules") or ():
+        m["skills"] = list(dict.fromkeys(of[i] for i in m["step_ids"]))
 
 
 def short(name, group=""):

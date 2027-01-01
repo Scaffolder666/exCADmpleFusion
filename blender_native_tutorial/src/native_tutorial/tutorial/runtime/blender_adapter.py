@@ -38,7 +38,7 @@ from mathutils.bvhtree import BVHTree
 from .. import engine
 from ... import turn_check, op_actions, tutorial
 from types import SimpleNamespace
-from . import viewport_hud, teacher, guidance, teaching, attention, camera, blender_look, adapt, compilation, scene_units, turning, clips, properties_guide, new_shape, outline, following, hiding, cutting, performing, learner_lock, snapping, outline_drawing
+from . import viewport_hud, teacher, guidance, teaching, attention, camera, blender_look, adapt, compilation, scene_units, turning, clips, properties_guide, new_shape, outline, following, hiding, cutting,outcome, performing, learner_lock, snapping, outline_drawing
 from ..visuals import blender_draw, step_picture
 TOUR=guidance.Tour()
 TEACHER=teacher.Teacher()
@@ -2099,6 +2099,7 @@ def _in_the_list(seconds=1.):
 def _draw_list():
     """A yellow frame around the learner's list of parts while a name there is to be clicked. Draw-only."""
     ctx=bpy.context
+    if _performing() and S['turn']['phase']=='result' and ctx.area==_list_area():_draw_act()
     if not _in_the_list() or _hands_off() or not S.get('studio_player') or ctx.window is None or ctx.window.as_pointer()!=S['window_id']:return
     k=_dpi();gpu.state.blend_set('ALPHA')
     try:_draw_focus_frame((2*k,2*k,ctx.region.width-4*k,ctx.region.height-4*k),FOCUS_YELLOW)
@@ -2124,8 +2125,35 @@ def _hand_helps(turn,now):
 
 
 def _performing():
+    """The hand shows something: an action ('show'), or what came of it ('result'). Only the first keeps the learner waiting."""
     turn=S.get('turn') or {}
-    return bool(turn.get('acts')) and turn.get('phase')=='show'
+    return bool(turn.get('acts')) and turn.get('phase') in ('show','result')
+
+
+def _show_outcome(turn,now):
+    """The action worked. Where that is hard to see, the hand goes back to the model and shows it (outcome): click by click the
+    first times, then only on the card. The learner may go on at any time."""
+    index=turn['first'];steps=S['lesson']['steps'];need=turn['needs'][-1];subs=_subs(steps[index]) or [];ahead=bool(turn.get('ahead'))
+    found=outcome.kind(steps,index,need,ahead or not subs or need==subs[-1]['key'],ahead)
+    if not found:return
+    win,area,region=_learner_window();seen=_practice().setdefault('outcomes',{});known=seen.get(found,0)>=adapt.KNOWN_AFTER and S.get('replay_full')!=index
+    if region is None or known and found!='cut':return
+    if found=='cut':S['act_piece']=cutting.piece(steps,index)[0]
+    turn.update(acts=None,act=0,own=0.,opened=None,tab_drawn=False,shown=None)
+    for name in ('act_since','took','mark','rim'):turn.pop(name,None)
+    with bpy.context.temp_override(window=win,area=area,region=region):
+        beats=outcome.beats(steps,index,found,bool(_act_line()),_list_area() is not None)
+        turn['outcome']=outcome.words(beats)
+        if known:return
+        turn['acts']=beats=[dict(b,need=need) for b in beats]
+        if any(_act_goal(b) is None for b in beats):turn['acts']=None;return         # out of the picture: the card says it
+    seen[found]=seen.get(found,0)+1;turn['phase']='result'
+
+
+def _list_area():
+    """Blender's list of all parts (the Outliner) in the learner's window, or None. Read-only."""
+    win,_,_=_learner_window()
+    return next((a for a in win.screen.areas if a.type=='OUTLINER' and a.width>1 and a.height>1),None) if win else None
 
 
 def _straight_on(pos,now,scripted):
@@ -2269,7 +2297,7 @@ def _act_position(index,need,own):
 
 def _shown_position(pos):
     """While the hand pulls, the teacher's shape follows it; before that it is as the action finds it."""
-    if not _performing():return pos
+    if not _performing() or S['turn']['phase']=='result':return pos
     turn=S['turn'];acts=turn['acts'];at=turn['act'];pulls=[i for i,b in enumerate(acts) if b['sweep']]
     if pos['stage']!='OPERATE':return pos
     if not pulls:       # a menu or a number: the shape changes with the last click
@@ -2464,6 +2492,7 @@ def _act_goal(item):
     """(point, size) in window pixels of what a gesture goes to, or None."""
     steps=S['lesson']['steps'];index=S['turn']['first'];name=item['at'];step=steps[index];sub=_sub(step,item['need']);ctx=bpy.context;view=ctx.region
     if name=='rest':return _hand_rest(),60*_k()
+    if name=='outliner':area=_list_area();return area and ((area.x+area.width*.6,area.y+area.height*.5),60*_k())
     if name=='rim':line=_act_line();return line and (line[0],20*_k())
     here=lambda q,size:q is not None and ((view.x+q[0],view.y+q[1]),size) or None
     if name=='handle':return here(_handle_middle(step),_handle_px()*BEVEL_DOT)
@@ -2508,6 +2537,7 @@ def _perform(turn,now):
             item=turn['acts'][turn['act']]=dict(item,act='circle',seconds=None);act='circle'
         TEACHER.narrate({'index':('act',turn['first'],turn['needs'][0],turn['act'],turn['since']),'stage':'YOU'},float(bpy.context.window_manager.excadmple_speed),S['lesson'],text_override=item['say'],brief=True)
         turn.update(act_since=now,clicked=None,own=(item['sweep'] or (0.,))[0])
+    if item['at']=='outliner':S['list_at']=now
     clicked=turn['clicked'];shown=turn['shown']={'line':None,'from':None,'handle':None,'tool':None,'colour':None,'rows':[],'in_view':False,'tab':None,'box':None};goal=_act_goal(item)
     if goal and not (act in ('trace','drag','link','underline') and clicked is not None):
         at,size=goal
@@ -2549,7 +2579,7 @@ def _draw_act():
     if not shown:return
     item=turn['acts'][min(turn['act'],len(turn['acts'])-1)];k=_k();d=_dpi();now=time.monotonic()
     S['properties_hand']=(0,0,now)        # its editor is drawn again too
-    ox,oy=region.x,region.y;panel=bpy.context.area.type=='PROPERTIES';clicked=turn.get('clicked')
+    ox,oy=region.x,region.y;panel=bpy.context.area.type in ('PROPERTIES','OUTLINER');clicked=turn.get('clicked')
     x,y=shown.get('round') or _hand().at(now);x-=ox;y-=oy
     gpu.state.blend_set('ALPHA')
     try:
@@ -4053,7 +4083,7 @@ def _action_tick(turn,now):
         # The teacher has shown the action and explains it; then the learner's
         # turn (user request 2026-12-08). Checked meanwhile: what is right already counts.
         if turn.get('acts') or now-turn['since']>=SHOW_SECONDS and not TEACHER.voice_pending():
-            turn['phase']='you';turn['you_since']=now
+            turn['phase']='you';turn['you_since']=now;turn['sel_start']=_selected_now()
             try:already=all(_action_done(turn['first'],a,turn) for a in turn['needs'])
             except Exception:already=False
             if not already and not turn.get('acts'):
@@ -4066,10 +4096,13 @@ def _action_tick(turn,now):
                 except Exception:turn['checklist']=[]
             return
     if turn['ok_at']:
-        done=cutting.result(S['lesson']['steps'],turn['first'])
-        if done and not turn.get('told') and not TEACHER.voice_pending():       # the piece hides the cut, so the card shows and says it
+        if 'outcome' not in turn:turn['outcome']='';_show_outcome(turn,now)
+        if turn.get('phase')=='result' and not _dragging():        # they have begun the next thing: the hand leaves it to them
+            if not _perform_tick(turn,now):return
+        done=turn['outcome']
+        if done and turn.get('phase')!='result' and not turn.get('told') and not TEACHER.voice_pending():       # seen before, or out of the picture: the card shows and says it
             turn['told']=True;TEACHER.narrate({'index':('cut',turn['first']),'stage':'YOU'},float(bpy.context.window_manager.excadmple_speed),S['lesson'],text_override=done)
-        if now-turn['ok_at']>=(RESULT_SECONDS if done else ACTION_OK_SECONDS) and not TEACHER.voice_pending():   # the explanation is read to the end
+        if now-turn['ok_at']>=(RESULT_SECONDS if done and turn.get('phase')!='result' else ACTION_OK_SECONDS) and not TEACHER.voice_pending():   # the explanation is read to the end
             _end_turn('pass',now);S['last_tick']=now
             if turn.get('ahead'):S['ahead_check']=0.;_learner_ahead(turn['first'],now)
         return
@@ -4077,7 +4110,7 @@ def _action_tick(turn,now):
     turn['next_check']=now+ACTION_CHECK_INTERVAL
     if _dragging() or _learner_ahead(turn['first'],now):return      # judged once the mouse is let go
     try:
-        if 'select' in turn['needs']:turn['sel']=_selection_progress(turn['first'],turn['first'])
+        if 'select' in turn['needs']:turn['sel']=_selection_progress(turn['first'],turn['first']);turn['sel_left']=_selected_now()==turn.get('sel_start')
         turn['checklist']=_action_items(turn)
     except Exception as exc:
         turn['checklist']=[];S['status']='Action check: '+str(exc)
@@ -4322,6 +4355,16 @@ def _selection_progress(first,last):
     logic=_selection_logic();mapped=logic.snap(t['every'],turn_check.fit(own,lo,hi,*t['bounds'])[0],mapped,.12*tspan)
     m,n,extra=logic.selection_progress(t['mids'],mapped,.02*tspan)
     return m,n,extra,t['kind'],st.get('shortcut') or '',logic.selection_matches(t['mids'],mapped,.02*tspan)
+
+
+def _selected_now():
+    """The very points, edges and faces selected on the learner's part in Edit Mode, to tell a change from what was left
+    selected before. Reads only."""
+    win,_,_=_learner_window();obj=win.view_layer.objects.active if win else None
+    if obj is None or obj.type!='MESH' or obj.mode!='EDIT':return None
+    import bmesh
+    bm=bmesh.from_edit_mesh(obj.data)
+    return tuple(tuple(i for i,x in enumerate(every) if x.select) for every in (bm.verts,bm.edges,bm.faces))
 
 
 def _turn_action(action):
@@ -4986,7 +5029,7 @@ def _draw_turn_card():
     if sel and not ok and (_helped(turn,'select') or (sel[0]==sel[1] and not sel[2])):
         status=turn_check.selection_text(sel[:3],sel[3],sel[4])   # live selection guide (or its ✓ once done)
         if turn.get('action') and len(sel)>5:status=turn_check.pick_text(sel[5],sel[3],sel[2])   # one at a time
-        if turn.get('phase')=='you' and sel[2] and turn.setdefault('sel_before',sel[:3])==sel[:3]:status=''       # left from the step before: not their mistake
+        if turn.get('phase')=='you' and sel[2] and turn.get('sel_left'):status=''       # left from the step before: not their mistake
         if status==what:status=''
     replay_hint=not ok and _helped(turn,'replay')
     if replay_hint:status=TURN_STATUS['missing']+'  ·  ↺ watch it again'
@@ -5139,8 +5182,8 @@ def _draw_task_card(turn,status,ok,replay_hint,window,k):
     left,bottom,right,_=window;first,last=turn['first'],turn['last'];step=S['lesson']['steps'][first]
     ts=round(18*k);fs=round(17*k);ss=round(14*k);pad=11*k;bh=30*k;gap=6*k
     pw,ph=round(138*k),round(92*k)
-    steps=S['lesson']['steps'];done=cutting.result(steps,first) if ok else ''
-    picture=None if turn.get('fix') and not ok else _step_picture(first,last,pw,ph,first if done else cutting.begins(steps,first))
+    steps=S['lesson']['steps'];done=turn.get('outcome') or '' if ok else ''
+    picture=None if turn.get('fix') and not ok else _step_picture(first,last,pw,ph,first if done and cutting.result(steps,first) else cutting.begins(steps,first))
     tx=pad+(pw+14*k if picture else 0)
     fix=turn.get('fix') if not ok else None;looking=not ok and not fix and _looking()
     if fix or ok:status=''        # behind: what to put right first, instead of the step
@@ -5340,7 +5383,8 @@ def _learner_operating():
 def _hands_off():
     """The learner is at work, or a cut is made and its result is looked at: no hand, frame or arrow."""
     turn=S.get('turn') or {}
-    return turn.get('phase')=='you' and _learner_operating() or bool(turn.get('ok_at') and turn['first']!=START and cutting.result(S['lesson']['steps'],turn['first']))
+    if turn.get('phase')=='result':return _dragging()
+    return turn.get('phase')=='you' and _learner_operating() or bool(turn.get('ok_at') and turn.get('outcome'))
 
 
 def _asked(turn):
@@ -5363,8 +5407,8 @@ def _teacher_light():
     from one thing to the next; on the learner's turn the whole picture is bright (user decision 2026-12-31). Draw-only."""
     turn=S.get('turn') or {};now=time.monotonic()
     if S.get('overview_active') or not S.get('studio_player') or S.get('studio_mode'):return None
-    if not _performing():
-        lit=S.get('light');left=performing.fades(now-lit['seen']) if lit and turn.get('phase')=='you' else 0.
+    if not _performing() or turn['phase']=='result':        # the result is looked at in the bright picture
+        lit=S.get('light');left=performing.fades(now-lit['seen']) if lit and turn.get('phase') in ('you','result') else 0.
         return (lit['box'],left) if left>0. else None
     lit=S.get('light')
     if not lit or now-lit['seen']>performing.LIGHT_FADES:lit=S['light']={'since':now,'at':now,'box':None}
@@ -5410,6 +5454,7 @@ def _focus_ui():
     """The real control to look at now, as drawn: ('tool', id), 'mode', 'selectmode', 'add', 'Object' or None."""
     target=_real_ui_target()
     turn=S.get('turn')
+    if turn and turn.get('phase')=='result':return None       # done: now the model is looked at
     if isinstance(target,tuple) and turn and turn['first']!=START and _object_step(S['lesson']['steps'][turn['first']]):return target     # a whole part: Object Mode's own toolbar
     if isinstance(target,tuple) and bpy.context.mode!='EDIT_MESH':target='mode'
     return target

@@ -2913,3 +2913,17 @@ Feature IDs changed: F02 and F07 (the slim panel), F04 (wording of generated ste
 - The STEP generation prompt has the same rule for words. Playback still changes nothing in the learner's scene, selection, mode, tool or Undo.
 
 Automated tests: `tests` 285 passed, 1 skipped; `puree_ui` 329 passed, 9 skipped; `test_csg_first` 12 passed; website 105 passed. A model of two parts went from the page, with the real AI, into Blender. In a real Blender 5.3 window a scripted learner played steps 1 to 12, 33, 128 to 129, 166 to 170 and 298 to 300 of the spider robot. Not done: the whole robot in one go, a Mac, a trial by a person.
+
+## Change report: The teacher shows what came of it; each step has a skill (2027-01-01)
+
+User request: some operations work, but one does not see that they did. The hand should go back to the model and point at what changed. Steps should also be marked by what is learned in them, in the background only.
+
+Feature IDs changed: F12, F13 and F15 (the result of a step), F04 (the skill of a step), F15 (the status line while edges are selected). Version 1.47.0. No new controls, no changed pass rules.
+
+- After "Right", the hand goes back where the result is easily missed (`runtime/outcome.py`): along the edge of a cut and then round the piece that still covers it; round a copy that lies on the first one and then to Blender's list of parts; round a part whose sides were turned outward; round the tiny square an outline starts from. Each has one short sentence, also on the card. The first two times of each kind it is shown; later only the card tells of a cut. If the place is out of the picture, the card says it.
+- The picture stays bright and the learner is not held back meanwhile; if they begin to drag, the hand leaves. Nothing in the learner's scene, selection, mode, tool or Undo is changed.
+- "Too many edges selected" is left out only as long as the selection is exactly what it was when the learner's turn began. Before, a first mistake could go without a word.
+- Every exported step has a `skill` (outline, pull, round, cut, copy, move, rotate ...), the same whatever part it is done on, and every module lists its `skills` (`tools/f3d_replay/modules.py`). Nothing shows or uses it yet.
+- Studio: the piece that cuts stays in the large picture, as in Blender; the small pictures still show the cut. The tiny square an outline starts from is drawn in front, and the view goes near it.
+
+Still true: one step, one card. The learner's help does not fade with skill (user decision 2026-12-26).

@@ -118,7 +118,7 @@ def test_an_array_still_goes_the_same_way():
 def test_a_lesson_without_places_stays_as_it_was():
     L = lesson(['body', 'nut'])
     del L['places']
-    assert R.author_lesson(copy.deepcopy(L))['steps'] == L['steps']
+    assert [{k: v for k, v in s.items() if k != 'skill'} for s in R.author_lesson(copy.deepcopy(L))['steps']] == L['steps']
 
 
 def test_euler_angles_give_the_axes_back():
