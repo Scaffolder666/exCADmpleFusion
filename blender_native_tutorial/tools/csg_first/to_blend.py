@@ -2,7 +2,7 @@
 The .blend goes the way of every recorded model: Studio upload, or f3d_replay/recording_to_lesson.py.
   blender -b --factory-startup --python to_blend.py -- all.kinds model.blend
 A part that stands in several places is made once and copied (Shift+D); a part without shapes is only shown.
-A cube, cylinder or cone is Add, Scale, Rotate, Move. Any other outline is drawn corner by corner from one point (E), filled (F)
+A cube, cylinder or cone is Add, Scale, Rotate, Move. Any other outline is drawn corner by corner from one point (E), bends too, filled (F)
 and pulled up (E). Something round with steps in it is half an outline, drawn beside its axis and turned round by Screw. A shape that cuts is a Boolean modifier on what it goes through."""
 import hashlib, json, math, sys
 import bmesh, bpy
@@ -11,8 +11,9 @@ from mathutils import Matrix, Vector
 STEPS = []
 EYE = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
 MODIFIER_SKIP = {"rna_type", "name"}
-ROUND = 48          # sides of a full circle in a drawn outline
+ROUND = 48          # sides of something Screw turned round
 FLAT = .01             # how far an arc bends out, as a share of its outline, to be drawn as an arc
+BEND = .015          # a drawn bend stays this close to the round one, as a share of its outline: a few clicks are enough
 SHOWN = (.25, .55, .95, 1)     # a part that is only shown
 
 
@@ -122,12 +123,22 @@ def corners(p):
                 way[k - 1] = (p0, sharp[0], None); way[(k + 1) % n] = (sharp[-1], q1, None); way[k:k + 1] = [(*sharp, None)] if half else []
                 continue
         k += 1
-    size = max((b - way[0][0]).length for _, b, _ in way)          # an arc so flat that one hardly sees it is a straight side: one line less broken by Spin
+    size = max((b - way[0][0]).length for _, b, _ in way)          # an arc so flat that one hardly sees it is a straight side
     way = [(a, b, c if c and (a - c[0]).length * (1 - math.cos(min(c[2], math.pi) / 2)) > FLAT * size else None) for a, b, c in way]
     way = fewer(way, size, [q for q, _ in soft])
     back = [(b, a, c and (c[0], -c[1], c[2])) for a, b, c in reversed(way)]
     ways = [w[k:] + w[:k] for w in (way, back) for k in range(len(w))]
     return sorted(ways, key=lambda w: 2 * bool(w[-1][2]) + bool(w[0][2])), soft
+
+
+def along(side, way):
+    """the points a side is drawn to, one after the other. A bend is drawn like the rest, from point to point: no numbers to type (user
+    decision 2027-01-01). As many as it takes to look round: a small bend two, a large half circle six or seven"""
+    a, b, arc = side
+    if not arc: return [b]
+    middle, axis, angle = arc; size = max((q - way[0][0]).length for _, q, _ in way); radius = (a - middle).length
+    n = max(2, math.ceil(angle / (2 * math.acos(max(0, 1 - BEND * size / radius)))))
+    return [middle + Matrix.Rotation(angle * k / n, 3, axis) @ (a - middle) for k in range(1, n)] + [b]
 
 
 def outward(obj):
@@ -136,7 +147,7 @@ def outward(obj):
 
 
 def draw(p, name, turn):
-    """one point, a side at a time (E; an arc is Spin), Fill (F), pull it up (E), turn every face outward (Shift+N)
+    """one point, a side at a time (E), Fill (F), pull it up (E), turn every face outward (Shift+N)
     unless that is done later for the whole part, round the edges (Bevel)"""
     done = len(STEPS); ways, soft = corners(p); home = ways[0][0][0]
     for way in sorted(ways, key=lambda w: (w[0][0] - home).length > 1e-6):              # stay at the first corner if possible
@@ -151,13 +162,8 @@ def trace(p, name, way, soft, turn):
     bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_mode(type="VERT")
     edit(obj, "mesh.merge", "Merge at Center", {"type": "CENTER"}, "all")
     if at.length > 1e-4: v = [round(c, 4) + 0.0 for c in at]; edit(obj, "transform.translate", "Move", {"value": v})
-    for a, b, c in way:                                     # F draws the last side by itself, of an arc its last piece
-        last = b is way[-1][1]; n = c and max(4, math.ceil(c[2] / (2 * math.pi) * ROUND))
-        if not c:
-            if not last: pull(obj, b - a)
-            continue
-        arc = {"angle": round(-c[2] * (n - last) / n, 6), "axis": [round(v, 6) + 0.0 for v in c[1]], "center": [round(v, 4) + 0.0 for v in c[0]], "steps": n - last, "dupli": False}
-        edit(obj, "mesh.spin", "Spin", arc)
+    points = [at] + [q for side in way for q in along(side, way)][:-1]          # F draws the last side by itself
+    for a, b in zip(points, points[1:]): pull(obj, b - a)
     edit(obj, "mesh.edge_face_add", "New Edge/Face from Vertices", {}, "all")
     pull(obj, p["vec"])
     if turn: outward(obj)

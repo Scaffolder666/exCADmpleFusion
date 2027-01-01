@@ -68,3 +68,28 @@ def test_the_lesson_step_says_it_in_one_sentence_and_is_valid():
     assert one["operator"] == R.OUTLINE and one["select"] == "all_verts" and one["do"] == "Draw the outline from corner to corner."
     assert schema.is_legacy_step(one)
     schema._validate_legacy_args(one["operator"], one["args"], "x")
+
+
+def test_a_bend_is_drawn_from_point_to_point_with_few_clicks():
+    """No Spin with typed numbers in a drawn outline (user decision 2027-01-01)."""
+    import ast, cmath, math, types
+    src = (ROOT / "tools" / "csg_first" / "to_blend.py").read_text()
+    tree = ast.parse(src)
+    parts = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "along"
+             or isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "BEND"]
+
+    class P(complex):                # a point of the plane, as far as along() needs it
+        length = property(abs)
+        __add__ = lambda a, b: P(complex(a) + complex(b))
+        __sub__ = lambda a, b: P(complex(a) - complex(b))
+        __matmul__ = lambda a, b: P(complex(a) * complex(b))
+    env = {"math": math, "Matrix": types.SimpleNamespace(Rotation=lambda angle, _, axis: P(cmath.exp(1j * angle * axis)))}
+    exec(compile(ast.Module(parts, []), "to_blend", "exec"), env)
+    half = (P(1), P(-1), (P(0), 1, math.pi))
+    points = env["along"](half, [half, (P(-1), P(1), None)])
+    assert 5 <= len(points) <= 8 and points[-1] == P(-1)
+    assert all(abs(abs(q) - 1) < 1e-9 and q.imag > -1e-9 for q in points)
+    small = (P(1), P(0, 1), (P(0), 1, math.pi / 2))
+    assert len(env["along"](small, [small, (P(0, 1), P(-30), None)])) == 2
+    assert env["along"]((P(0), P(1), None), [half]) == [P(1)]
+    assert '"dupli": False' not in src
