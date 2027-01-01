@@ -73,7 +73,7 @@ def _modifier_keys():
 
 
 MODIFIER_SETTINGS, MODIFIER_OBJECTS = _modifier_keys()
-from native_tutorial.tutorial.runtime import plain_steps  # noqa: E402  (found where the schema is)
+from native_tutorial.tutorial.runtime import cutting, plain_steps  # noqa: E402  (found where the schema is)
 
 
 def _modifier_settings(kind, props, ids):
@@ -1190,6 +1190,7 @@ def author_lesson(lesson, outline=None, texts=None, draft=False, ways=None):
         st.pop("off", None)
         st["title"] = re.sub(r"(?<=\w)\.\d{3}\b", "", str(st.get("title") or ""))       # "Slat.003" is a name for the computer
     modules.mark(lesson)
+    cutting.put_away(lesson["steps"], lesson.get("tools") or ())
     return lesson
 
 
@@ -1341,6 +1342,8 @@ def write(blend_out, expect_out, give=(), sections=None, by_place=()):
               "overview": how_many(real_parts(steps, names, data.get("groups"))),
               "project": {"name": title, "parts": sum(1 for v in report.values() if v == "taught"),
                           "generator": "blend-recording"}}
+    # a part the file itself keeps hidden, and that cuts another one, is only a tool: the learner hides it too, once it has cut
+    lesson["tools"] = [part_id(order, n) for n in parts if n in objs and n in order and (objs[n].hide_get() or objs[n].hide_render)]
     if mm:
         lesson["source_scale"] = {"mm_per_unit": mm}
     if steps:

@@ -33,3 +33,9 @@ def test_the_part_moves_only_after_the_other_is_hidden():
 def test_the_player_never_hides_anything_itself():
     text = (SRC / 'native_tutorial/tutorial/runtime/blender_adapter.py').read_text(encoding='utf8')
     assert '.hide_set(' not in text and 'object.hide_view' not in text
+
+
+def test_the_piece_that_cut_is_hidden_last():
+    before, after = hiding.actions({'put_away': ['p4'], 'placements': [PLATE]}, outline.plain)
+    assert before == [] and [a['key'] for a in after] == ['put_away']
+    assert after[0]['you'] == 'Click the end plate, then press H' and after[0]['check'] == {'type': 'obj_put_away', 'place': PLATE}

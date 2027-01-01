@@ -56,9 +56,29 @@ def result(steps, index):
     if not found:
         return ''
     later = next((i for i in _cuts(steps, found[0]) if i > index), None)
+    if steps[index].get('put_away'):
+        return 'It is cut. The piece is only hidden, and it still cuts.'
     if later is None:
         return 'It is cut. The piece you cut with still covers it.'
     return f'It is cut. Keep the piece: we use it again on the {_name(steps, piece(steps, later)[1])}.'
+
+
+def put_away(steps, tools):
+    """Marks the last cut of each piece that is only a tool: the learner hides it there (H), because it covers what it
+    cut (user decision 2027-01-01). tools: the ids of those pieces. A piece that is still needed is not marked."""
+    for step in steps:
+        step.pop('put_away', None)
+    for tool in tools:
+        last = max((i for i, s in enumerate(steps) if s.get('object') == tool or tool in _used(s.get('args'))), default=None)
+        if last is not None and (piece(steps, last) or (None,))[0] == tool:
+            steps[last]['put_away'] = [tool]
+
+
+def _used(value):
+    """Every text in a step's arguments: a part is named by its id, however deep."""
+    if isinstance(value, dict):
+        value = list(value.values())
+    return [t for v in value for t in _used(v)] if isinstance(value, (list, tuple)) else [value] if isinstance(value, str) else []
 
 
 def which(steps, index):

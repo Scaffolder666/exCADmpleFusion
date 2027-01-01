@@ -81,3 +81,18 @@ class CuttingTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+def test_a_piece_is_put_away_after_its_last_cut():
+    """A large disc stayed in front of a chair for the rest of the lesson (user decision 2027-01-01)."""
+    cut = lambda ob, tool, **more: {'object': ob, 'part': ob, 'operator': 'object.modifier_set', 'args': {'name': 'Cut ' + tool, 'settings': {'object': {'part': tool}, **more}}}
+    add = lambda ob, tool: {'object': ob, 'part': ob, 'operator': 'object.modifier_add', 'args': {'name': 'Cut ' + tool, 'type': 'BOOLEAN'}}
+    make = lambda ob: {'object': ob, 'part': ob, 'operator': 'object.primitive_add', 'args': {'kind': 'cube'}}
+    steps = [make('rail'), make('disc'), add('rail', 'disc'), cut('rail', 'disc'), make('back'), add('back', 'disc'), cut('back', 'disc'),
+             make('pin'), add('back', 'pin'), cut('back', 'pin'), {'object': 'pin.001', 'part': 'pin.001', 'operator': 'object.duplicate', 'args': {'source': 'pin'}}]
+    cutting.put_away(steps, ['disc', 'pin'])
+    assert [i for i, s in enumerate(steps) if s.get('put_away')] == [6] and steps[6]['put_away'] == ['disc']      # the pin is copied later
+    assert cutting.result(steps, 6) == 'It is cut. The piece is only hidden, and it still cuts.'
+    assert cutting.result(steps, 3) == 'It is cut. Keep the piece: we use it again on the back.'
+    cutting.put_away(steps, [])                 # a part of the model that also cuts stays in sight
+    assert not any('put_away' in s for s in steps)

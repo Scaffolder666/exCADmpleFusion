@@ -397,7 +397,7 @@ class Teacher:
         frame=step['frames'][sample]
         if p['stage']=='OPERATE':      # Scale/Move: one axis after another, as the learner does it
             t=max(0.,min(1.,(p['fraction']-.32)/(.79-.32)))
-            if step.get('hide') or step.get('show'):        # the part moves once the one in its way is hidden
+            if any(step.get(k) for k in ('hide','show','put_away')):        # the step's own work is a part of the time
                 t=hiding.own_time(step,t,len(op_actions.sub_actions(step)));frame=step['frames'][round(t*(len(step['frames'])-1))]
             if step['operator']==outline_drawing.OPERATOR:
                 subs=op_actions.sub_actions(step);i,own=op_actions.part_of(subs,t);frame=outline_drawing.frame(step,subs[i]['key'],0. if p.get('asked') else own)      # asked: the learner draws it, on empty ground

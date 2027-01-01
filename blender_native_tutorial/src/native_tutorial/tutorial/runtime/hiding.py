@@ -1,10 +1,11 @@
 """Hiding a part that is in the way, and bringing it back (user decision 2026-12-28). A lesson step may say
     'hide': [part id]   before its own work: the learner clicks that part and presses H
     'show': [part id]   after its work: Alt H brings it back
-The learner does both; the player never hides anything. Pure wording and places; no Blender API."""
+    'put_away': [part id]   after its work: the piece that cut is clicked and hidden for good (2027-01-01)
+The learner does all of it; the player never hides anything. Pure wording and places; no Blender API."""
 import sys
 
-KEYS = ('hide_part', 'show_parts')
+KEYS = ('hide_part', 'show_parts', 'put_away')
 BACK = 'Option H' if sys.platform == 'darwin' else 'Alt H'
 
 
@@ -28,6 +29,12 @@ def actions(step, plain):
                       'hand': f'Press {BACK}', 'why': '',
                       'say': f'Now I bring the {name} back with {BACK}.', 'again': f'I bring the {name} back.',
                       'you': f'Press {BACK} to bring back the {name}', 'check': {'type': 'obj_shown', 'place': place}})
+    for place in _places(step, 'put_away')[:1]:
+        name = plain(place['part']).lower()
+        after.append({'key': 'put_away', 'keycap': 'H', 'anchor': None, 'title': f'Hide the {name}', 'label': 'Click it  ▸  press H',
+                      'hand': 'Click it, then press H', 'why': '',
+                      'say': f'The {name} did its cut and only covers it now. I click it and press H to hide it.', 'again': f'I hide the {name}.',
+                      'you': f'Click the {name}, then press H', 'check': {'type': 'obj_put_away', 'place': place}})
     return before[:1], after
 
 

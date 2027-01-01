@@ -75,8 +75,23 @@ def faces_right(now, want, start=None):
     span = float(np.ptp(want, axis=0).max()) or 1.
     here, goal = reach(now), reach(want)
     others = [reach(other) for other in _others(start, want)]
+    turn = motion(start, want) if start is not None else None
+    if turn and not _seen_from_the_end(now, want, start, turn):
+        return False
     size = goal.max() / max(here.max(), 1e-9)
     return _alike(here, goal, others, span) or (1 / (1 + TOL_BIGGER) <= size <= 1 + TOL_BIGGER and _alike(here * size, goal, others, span))
+
+
+def _seen_from_the_end(now, want, start, turn):
+    """A long part turned around its own length hardly changes its reach: it is also judged as seen along the axis,
+    by its width (the slats of a seat, 2027-01-01). A round part looks the same either way and is right."""
+    axis, angle, pivot = turn
+    flat = lambda points: np.asarray(points, dtype=float) - np.outer(np.asarray(points, dtype=float) @ axis, axis)
+    goal = flat(want)
+    wide = float(2 * reach(goal).max()) or 1.
+    here = reach(flat(now))
+    here = here * np.clip(reach(goal).max() / max(here.max(), 1e-9), 1 / (1 + TOL_BIGGER), 1 + TOL_BIGGER)      # its size had its own step
+    return _alike(here, reach(goal), [reach(flat(start)), reach(flat(rotated(start, axis, -angle, pivot)))], wide)
 
 
 def _alike(here, goal, others, span):

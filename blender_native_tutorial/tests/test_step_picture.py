@@ -168,6 +168,18 @@ class TurnTests(unittest.TestCase):
         self.assertFalse(turning.in_place(self.turned(rod * [.92, .92, 1.08], 135), goal, rod))
         self.assertFalse(turning.in_place(self.turned(rod * [.92, .92, 1.08], -120), goal, rod))
 
+    def test_a_long_part_turned_about_its_own_length(self):
+        # the slats of a seat counted as turned while they still lay flat (2027-01-01)
+        slat = np.array([[x, y, z] for x in (-267, 267) for y in (-16, 16) for z in (-10, 10)], dtype=float)
+        for angle in (17, 90, -5):
+            goal = self.turned(slat, angle)
+            self.assertFalse(turning.faces_right(slat, goal, slat), angle)
+            self.assertFalse(turning.faces_right(self.turned(slat, -angle), goal, slat) and abs(angle) != 90, angle)
+            self.assertTrue(turning.faces_right(self.turned(slat, angle * 1.15), goal, slat), angle)        # by eye
+            self.assertTrue(turning.faces_right(self.turned(slat * [1.1, .9, .9], angle), goal, slat), angle)
+        bar = np.array([[x, 10 * math.cos(k), 10 * math.sin(k)] for x in (-267, 267) for k in np.linspace(0, math.tau, 24, endpoint=False)])
+        self.assertTrue(turning.faces_right(bar, self.turned(bar, 40), bar))         # round: the same either way
+
     def test_an_even_part_is_right_either_way(self):
         rod = [[x, 3 * math.cos(k), 3 * math.sin(k)] for x in (-1, 1) for k in np.linspace(0, math.tau, 24, endpoint=False)]
         goal = turning.rotated(rod, np.array([0., 0., 1.]), math.pi / 2, np.zeros(3))

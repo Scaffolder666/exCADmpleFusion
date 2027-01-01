@@ -26,7 +26,7 @@ def beats(steps, index, found, line=False, names=True):
     """The sentences and gestures. line: there is an edge of the cut to draw along; names: the list of all parts is open."""
     if found == 'cut':
         done, piece = cutting.result(steps, index).split('. ', 1)
-        return [beat(done + '.', 'rim', 'trace') if line else beat(done + '.', 'part', 'circle'), beat(piece, 'piece', 'circle')]
+        return [beat(done + '.', 'rim', 'trace') if line else beat(done + '.', 'part', 'circle'), beat(piece, 'part' if steps[index].get('put_away') else 'piece', 'circle')]
     if found == 'copy':
         return [beat('The copy is in the same place.', 'pick', 'circle')] + ([beat('The list of parts has both.', 'outliner', 'rest')] if names else [])
     if found == 'sides':

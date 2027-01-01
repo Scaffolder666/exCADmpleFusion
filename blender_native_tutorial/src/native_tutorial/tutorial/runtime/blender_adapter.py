@@ -512,9 +512,9 @@ def _front_of_outline(i,eye):
 
 def _free_side(i,eye,distance):
     """From where the work of step i is not behind the parts made before it, or None when it is seen already."""
-    steps=S['lesson']['steps'];step=steps[i];made={}
+    steps=S['lesson']['steps'];step=steps[i];made={};away={p for s in steps[:i] for p in s.get('put_away') or ()}|set(step.get('hide') or ())
     for s in steps[:i]:
-        if s.get('object')!=step.get('object') and s.get('frames') and s.get('object') not in (step.get('hide') or ()):made[s.get('object')]=s['frames'][-1]
+        if s.get('object')!=step.get('object') and s.get('frames') and s.get('object') not in away:made[s.get('object')]=s['frames'][-1]
     points=camera.work_points(step)
     if not made or not points:return None
     trees=[BVHTree.FromPolygons([Vector(v) for v in f['vertices']],[q for q in f['faces'] if len(q)>2]) for f in made.values()]
@@ -1259,7 +1259,7 @@ def _put_down(turn):
     Select tool has to be picked first. Reads only."""
     if turn.get('phase')!='you' or bpy.context.mode!='OBJECT' or not (_learner_tool() or '').startswith('builtin.primitive_'):return False
     if turn.get('fix'):return turn['fix']['key']=='part'
-    return next((it['key'] for it in turn.get('checklist') or () if not it['done']),None) in ('pick','pick_part','copy_move','copy_here','hide_part')
+    return next((it['key'] for it in turn.get('checklist') or () if not it['done']),None) in ('pick','pick_part','copy_move','copy_here','hide_part','put_away')
 
 
 def _learner_tool():
@@ -1932,7 +1932,7 @@ def _pick_place(step,key):
     """The place of the part a pick action clicks, or None."""
     sub=_sub(step,key) if key else None
     spec=(sub or {}).get('check') or {}
-    return spec.get('place') if spec.get('type') in ('obj_pick','obj_hidden','obj_shown') else None
+    return spec.get('place') if spec.get('type') in ('obj_pick','obj_hidden','obj_shown','obj_put_away') else None
 
 
 def _properties_area():
@@ -3895,7 +3895,9 @@ def _follow_part(turn,step):
     boxes=[b for b in (spec.get('start'),spec.get('place')) if b]
     if key in hiding.KEYS:
         win,_,_=_learner_window();there={it[0].name for it in _there(spec['place'])}
-        wrong=key=='hide_part' and any(it[0].hide_get(view_layer=win.view_layer) and it[0].name not in there for it in _scene_parts())
+        gone={p for s in S['lesson']['steps'][:turn['first']] for p in s.get('put_away') or ()}        # hidden earlier, as asked
+        there|={it[0].name for p in step.get('placements') or () if p['id'] in gone for it in _there(p)}
+        wrong=key!='show_parts' and any(it[0].hide_get(view_layer=win.view_layer) and it[0].name not in there for it in _scene_parts())
         return hiding.other(outline.plain(spec['place']['part']).lower()) if wrong else None
     if key=='pick' and boxes:return _other_part_to_copy(turn,step,boxes[0])
     if step.get('operator') not in FOLLOWED or not boxes or key in ('pick','copy_move'):return None
@@ -4781,7 +4783,7 @@ def _turned_wrong(first,last):
         want=next((p for p in steps[last].get('placements') or [] if p.get('id')==part and not p.get('given')),None)
         item=next((it for it in _scene_parts() if want and _same_place(it,want)),None)
         points=_world_points(item[0]) if item else None
-        if points is not None and not turning.faces_right(points,done['frames'][-1]['vertices']):wrong.append(want)
+        if points is not None and not turning.faces_right(points,done['frames'][-1]['vertices'],done['frames'][0]['vertices'] if done['operator']=='object.transform' else None):wrong.append(want)
     return wrong
 
 
@@ -4845,9 +4847,9 @@ def _object_check(spec):
     """Read-only checks of one Object Mode action (actions.py 'obj_*')."""
     win,_,_=_learner_window()
     active=win.view_layer.objects.active if win else None
-    if spec['type'] in ('obj_hidden','obj_shown'):
+    if spec['type'] in ('obj_hidden','obj_shown','obj_put_away'):
         away=any(it[0].hide_get(view_layer=win.view_layer) for it in _there(spec['place'])) if win else False
-        if spec['type']=='obj_shown':return not away
+        if spec['type']!='obj_hidden':return away==(spec['type']=='obj_put_away')
         turn=S.get('turn') or {};i=turn.get('first')
         return away or i not in (None,START) and _check_turn(i,i)[0]=='match'      # done without hiding it: fine too
     if active is not None and (spec['type'].startswith('curve_') or spec['type']=='obj_mesh'):return _curve_check(spec,active)

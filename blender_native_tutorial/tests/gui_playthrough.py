@@ -219,7 +219,7 @@ def learner_mesh_from_frame(obj, frame, project):
     obj.data = mesh;bpy.ops.object.mode_set(mode='EDIT')
 
 
-OBJ_DOABLE = ('draw', 'mode', 'pick_part', 'add', 'part_place', 'turn_part', 'pick', 'linked', 'move_copy',
+OBJ_DOABLE = ('draw', 'mode', 'pick_part', 'put_away', 'add', 'part_place', 'turn_part', 'pick', 'linked', 'move_copy',
               'obj_translate', 'obj_rotate', 'obj_resize', 'apply', 'mod_add', 'mod_set', 'mod_apply', 'copy_move', 'copy_here', 'join',
               'curve_add', 'curve_pick', 'curve_move', 'curve_bevel', 'convert')
 WHOLE_PART = ('OBJECT', 'EDIT_CURVE')       # taught by their own actions (curves: 2026-12-19)
@@ -339,6 +339,10 @@ def do_obj(nt, step, need):
         if kind == 'rotate':    # typed in the viewport, R Y 60 turns +60: the view's operator stores -value
             bpy.ops.transform.rotate(value=-a['value'], orient_axis=a['orient_axis'], orient_type=o)
         else:getattr(bpy.ops.transform, kind)(value=a['value'], orient_type=o)
+    elif need == 'put_away':            # click the piece that cut, H
+        obj = find_part(nt, next(p for p in step['placements'] if p['id'] == step['put_away'][0]))
+        for o in bpy.context.selected_objects:o.select_set(False)
+        activate(obj);bpy.ops.object.hide_view_set()
     elif need == 'pick_part':           # click the part this step works on
         activate(find_part(nt, step['part_switch']))
     elif need.startswith('mod_'):        # Properties > Modifiers: Add Modifier, its panel's fields, Apply
@@ -529,7 +533,7 @@ def build_object_step(nt, step):
     elif step['operator'] == 'object.place':
         do_obj(nt, step, 'turn_part')
     elif step['operator'] == 'object.duplicate':
-        for need in [x['key'] for x in nt._subs(step) if x['key'] not in ('pick_part', 'hide_part', 'show_parts')]:do_obj(nt, step, need)
+        for need in [x['key'] for x in nt._subs(step) if x['key'] not in ('pick_part', 'hide_part', 'show_parts', 'put_away')]:do_obj(nt, step, need)
     else:
         for need in ('pick', 'linked', 'move_copy'):do_obj(nt, step, need)
     bpy.context.view_layer.update()
