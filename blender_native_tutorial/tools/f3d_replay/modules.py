@@ -16,6 +16,7 @@ KINDS = {
     "copy": "Copy the %s",
     "given": "%s, in place already",
 }
+AGAIN = "Go on with the %s"       # a person shapes a part, rounds it, and shapes it further
 BY_MODIFIER = {"BOOLEAN": "cut", "ARRAY": "repeat", "MIRROR": "repeat", "BEVEL": "round", "SUBSURF": "round", "WEIGHTED_NORMAL": "round"}
 BY_OPERATOR = {"mesh.bevel": "round", "object.join": "join", "object.apply_all": "join", "object.duplicate": "copy",
                "object.duplicate_linked": "copy", "object.part_given": "given"}
@@ -109,8 +110,9 @@ def _modifier(st):
     return "mod:%s:%s" % (st["part"], st["args"]["name"]) if st["operator"] == "object.modifier_add" else None
 
 
-def table(steps, groups=(), cuts=None):
-    """The modules of the ordered steps. cuts: [{"first": a recorded action, "title", "why"}], where the author's sections begin."""
+def table(steps, groups=(), cuts=None, chapters=()):
+    """The modules of the ordered steps. cuts: [{"first": a recorded action, "title", "why"}], where the author's sections begin.
+    chapters: the ids of the steps that begin one."""
     kinds, called = _kinds(steps), {st["object"]: st["part"] for st in steps}
     group = {p: g["title"] for g in groups or () for p in g["parts"]}
     begins = {}
@@ -121,7 +123,7 @@ def table(steps, groups=(), cuts=None):
     runs = []
     for i, st in enumerate(steps):
         new = i in begins if begins else kinds[i] != kinds[i - 1]
-        if not runs or new or st.get("group_index") != steps[i - 1].get("group_index"):      # never across two chapters
+        if not runs or new or st["id"] in chapters or st.get("group_index") != steps[i - 1].get("group_index"):      # never across two chapters
             runs.append([])
         runs[-1].append(i)
     out, made = [], {}
@@ -130,7 +132,7 @@ def table(steps, groups=(), cuts=None):
         mine = begins.get(run[0]) or {}
         parts = list(dict.fromkeys([about, *(steps[i]["object"] for i in run)]))
         name = short(called.get(about, about), group.get(called.get(about), ""))
-        out.append({"id": "m%d" % (n + 1), "kind": kind, "title": str(mine.get("title") or KINDS[kind] % name)[:80], "why": str(mine.get("why") or "")[:300],
+        out.append({"id": "m%d" % (n + 1), "kind": kind, "title": str(mine.get("title") or (AGAIN if kind == "make" and about in made else KINDS[kind]) % name)[:80], "why": str(mine.get("why") or "")[:300],
                     "parts": parts, "needs": sorted({made[p] for p in parts if p in made}, key=lambda m: int(m[1:])),
                     "step_ids": [steps[i]["id"] for i in run]})
         out[-1]["title"] = out[-1]["title"][:1].upper() + out[-1]["title"][1:]

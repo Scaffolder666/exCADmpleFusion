@@ -860,8 +860,8 @@ _OUTLINE={}
 
 
 def _outline(spec,now,seconds,overview):
-    """The panel of a lesson made of parts; None for a lesson of one part, which keeps its list."""
-    if not spec.get('assemblies') or not spec.get('steps'):return None
+    """The panel of a lesson made of parts or modules; None for any other, which keeps its list."""
+    if not (spec.get('assemblies') or spec.get('modules')) or not spec.get('steps'):return None
     if _OUTLINE.get('of') is not spec:
         starts=list(itertools.accumulate((float(s.get('duration',10)) for s in spec['steps']),initial=0.))
         _OUTLINE.clear();_OUTLINE.update(of=spec,shown=outline.build(spec,engine.design_decisions(spec),starts.__getitem__,seconds))

@@ -1171,9 +1171,11 @@ def author_lesson(lesson, outline=None, texts=None, draft=False, ways=None):
         lesson["assemblies"] = asm["assemblies"]
         if asm.get("model"):
             lesson["title"] = lesson.setdefault("project", {})["name"] = asm["model"]
-    if lesson.get("modular"):           # a STEP file: one table of modules, which the Studio and the player both show
-        modules.say_all(lesson["steps"], lesson.get("groups"))
-        lesson["modules"] = modules.table(lesson["steps"], lesson.get("groups"), (outline or {}).get("modules"))
+    if lesson.get("modular"):           # one table of modules, which the Studio and the player both show
+        if lesson["modular"] != "recorded":     # a person's own steps get their sentences in the player (plain_steps.py)
+            modules.say_all(lesson["steps"], lesson.get("groups"))
+        lesson["modules"] = modules.table(lesson["steps"], lesson.get("groups"), (outline or {}).get("modules"),
+                                          () if asm else [d["step_ids"][0] for d in lesson.get("decisions") or ()])
     if asm:
         lesson["decisions"] = assembly_chapters(lesson["steps"], asm["assemblies"], lesson.get("modules"))
     if draft:
@@ -1334,8 +1336,7 @@ def write(blend_out, expect_out, give=(), sections=None, by_place=()):
     if mm:
         lesson["source_scale"] = {"mm_per_unit": mm}
     if steps:
-        if data.get("order") == "as made":
-            lesson["modular"] = True
+        lesson["modular"] = data.get("order") or "recorded"
         if data.get("groups"):                  # a STEP file of several parts: a chapter for each
             lesson["groups"] = data["groups"]
             lesson["decisions"] = part_chapters(steps, data["groups"])

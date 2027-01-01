@@ -75,3 +75,17 @@ def test_a_boolean_that_adds_is_no_cut():
     steps = [*boolean('p1', 5)]
     steps[1] = {**steps[1], 'args': {**steps[1]['args'], 'settings': {'object': {'part': 'p3'}, 'operation': 'UNION'}}}
     assert modules.skills(steps) == ['join', 'join']
+
+
+def test_a_lesson_recorded_by_hand_has_modules_too():
+    steps = [{**st(str(k), 'p1', op, k), 'title': op} for k, op in enumerate(('mesh.inset', 'mesh.bevel', 'mesh.loopcut_slide', 'mesh.bevel'))]
+    out = rtl.author_lesson({'steps': steps, 'title': 'x', 'modular': 'recorded', 'decisions': []})
+    assert [m['title'] for m in out['modules']] == ['Make the case lower', 'Round the case lower', 'Go on with the case lower', 'Round the case lower']
+    assert not any(s.get('do') for s in out['steps'])       # the player says them in full
+
+
+def test_a_module_never_stands_in_two_chapters():
+    steps = [st(str(k), 'p1', 'mesh.inset', k) for k in range(3)]
+    chapters = [{'id': 'c1', 'title': 'Main forms', 'step_ids': ['0']}, {'id': 'c2', 'title': 'Details', 'step_ids': ['1', '2']}]
+    out = rtl.author_lesson({'steps': steps, 'title': 'x', 'modular': 'recorded', 'decisions': chapters})
+    assert [m['step_ids'] for m in out['modules']] == [['0'], ['1', '2']]
