@@ -81,7 +81,7 @@ def test_a_lesson_recorded_by_hand_has_modules_too():
     steps = [{**st(str(k), 'p1', op, k), 'title': op} for k, op in enumerate(('mesh.inset', 'mesh.bevel', 'mesh.loopcut_slide', 'mesh.bevel'))]
     out = rtl.author_lesson({'steps': steps, 'title': 'x', 'modular': 'recorded', 'decisions': []})
     assert [m['title'] for m in out['modules']] == ['Make the case lower', 'Round the case lower', 'Go on with the case lower', 'Round the case lower']
-    assert not any(s.get('do') for s in out['steps'])       # the player says them in full
+    assert out['steps'][2]['do'] == 'Cut a new line around the shape.'       # the player's own sentences
 
 
 def test_a_module_never_stands_in_two_chapters():

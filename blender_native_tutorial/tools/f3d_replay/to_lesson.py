@@ -859,15 +859,6 @@ def boxes_meet(a, b, gap=1e-4):
     return all(a[0][i] - gap <= b[1][i] and b[0][i] - gap <= a[1][i] for i in range(3))
 
 
-def shape_points(entries):
-    out = []
-    for e in entries:
-        sh = e["shape"]
-        out.append((e["op"], sh["kind"], tuple(len(ps) for l in sh["loops"] for _, ps in l["curves"]),
-                    len(sh.get("edges") or ())))
-    return out
-
-
 def same_shape(a, b, tol=1e-3):
     """The translation that moves body a onto body b (their meshes), or None."""
     va = sorted(tuple(round(c, 3) for c in v.co) for v in a.data.vertices)

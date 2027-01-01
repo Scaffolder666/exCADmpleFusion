@@ -73,6 +73,7 @@ def _modifier_keys():
 
 
 MODIFIER_SETTINGS, MODIFIER_OBJECTS = _modifier_keys()
+from native_tutorial.tutorial.runtime import plain_steps  # noqa: E402  (found where the schema is)
 
 
 def _modifier_settings(kind, props, ids):
@@ -1172,7 +1173,9 @@ def author_lesson(lesson, outline=None, texts=None, draft=False, ways=None):
         if asm.get("model"):
             lesson["title"] = lesson.setdefault("project", {})["name"] = asm["model"]
     if lesson.get("modular"):           # one table of modules, which the Studio and the player both show
-        if lesson["modular"] != "recorded":     # a person's own steps get their sentences in the player (plain_steps.py)
+        if lesson["modular"] == "recorded":     # the player's own sentences, so that the Studio shows the same ones
+            plain_steps.fill(lesson)
+        else:
             modules.say_all(lesson["steps"], lesson.get("groups"))
         lesson["modules"] = modules.table(lesson["steps"], lesson.get("groups"), (outline or {}).get("modules"),
                                           () if asm else [d["step_ids"][0] for d in lesson.get("decisions") or ()])

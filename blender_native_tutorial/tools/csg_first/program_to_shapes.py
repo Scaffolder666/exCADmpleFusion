@@ -37,7 +37,6 @@ def wrap(name, how):
     setattr(W, name, new)
 
 
-DEEP = [0]
 def feature(kind):
     def how(self, wires, w, a, k):
         solids = w.vals()[0].Solids() if len(w.vals()) == 1 else [s for v in w.vals() for s in v.Solids()]
