@@ -4986,6 +4986,7 @@ def _draw_turn_card():
     if sel and not ok and (_helped(turn,'select') or (sel[0]==sel[1] and not sel[2])):
         status=turn_check.selection_text(sel[:3],sel[3],sel[4])   # live selection guide (or its ✓ once done)
         if turn.get('action') and len(sel)>5:status=turn_check.pick_text(sel[5],sel[3],sel[2])   # one at a time
+        if turn.get('phase')=='you' and sel[2] and turn.setdefault('sel_before',sel[:3])==sel[:3]:status=''       # left from the step before: not their mistake
         if status==what:status=''
     replay_hint=not ok and _helped(turn,'replay')
     if replay_hint:status=TURN_STATUS['missing']+'  ·  ↺ watch it again'
@@ -5068,6 +5069,20 @@ def _step_do(index):
     return str(S['lesson']['steps'][index].get('do') or '').strip()
 
 
+def _now_line(turn):
+    """The one thing to do now, in the words of the card's large line (user decision 2027-01-01): the next click in a list, the
+    tool before the pull, or the next action of the step. '' where nothing is open."""
+    key=next((it['key'] for it in turn.get('checklist') or () if not it['done']),None);step=S['lesson']['steps'][turn['first']]
+    full=lambda text:re.sub(r' {2,}',' ',text[:1].upper()+text[1:]).rstrip('.')+'.'
+    if _put_down(turn):return full(_pick_line(turn))
+    sub=_properties_turn();place=sub and _properties_place(sub)
+    if place:return full(_click_line(turn) or _properties_text(sub,place))      # as it is said
+    if key is None:return ''
+    line=_you_do(step,key,False);take,found,rest=line.partition(' from the toolbar on the left');tool=_part_tool(step,_sub(step,key))
+    if found and tool:line=take+found if _learner_tool()!=tool else rest.lstrip('., ').removeprefix('and ')
+    return full(line)
+
+
 def _step_reason(index):
     """What the step is good for, if the lesson says it in one short sentence without sizes. A piece that is made to cut
     with says what it will cut, unless the author wrote a reason. The same reason is given once, at its first step."""
@@ -5135,8 +5150,10 @@ def _draw_task_card(turn,status,ok,replay_hint,window,k):
     aside=None if fix or looking else _aside(turn)
     if aside:words=aside['you']+'.'
     if looking:status=''
-    if not status and not ok and not fix:status=_pick_line(turn)
     reason='' if fix or looking or ok else aside['why'] if aside else _step_reason(first)
+    if turn.get('phase')=='you' and not (ok or fix or looking or aside):        # their turn: the action is large, what it is for is grey; the reason was the teacher's
+        now=_now_line(turn)
+        if now:words,reason=now,'' if now==words else words
     kind=following.verdict(turn.get('phase'),ok,fix);th=24*k;tag=_verdict_wide(kind,th)+10*k;beside=named or status       # what is wrong, or what to choose, stands beside the word
     for w in (470*k,570*k,690*k):        # as narrow as the words allow
         w=min(right-left-20*k,w);room=w-tx-side-2*pad-14*k

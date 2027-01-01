@@ -5,7 +5,7 @@ import re
 from . import clips
 
 WORDS={'object.transform_apply':None,'object.modifier_apply':'Apply','object.apply_all':'Apply','object.modifier_add':'Modifier','object.modifier_set':'Modifier',
-       'mesh.edge_face_add':'Fill','mesh.normals_make_consistent':'Outside'}      # Blender's own names are long, and pushed the part's name out
+       'mesh.edge_face_add':'Fill','mesh.normals_make_consistent':'Outside','mesh.draw_outline':'Outline','object.apply_all':'Convert'}      # Blender's own names are long, and pushed the part's name out
 
 
 SHORT={'cyl':'cylinder','ctr':'centre','cbore':'counterbore','cntr':'centre','cntrbore':'counterbore'}      # a modeler's short names
@@ -31,7 +31,7 @@ def tool_of(lesson,index):
     step=lesson['steps'][index];icon=clips.icon(lesson,index);operator=str(step.get('operator'))
     if operator in WORDS and WORDS[operator] is None:return None
     if icon and icon.endswith('_modifier'):return icon,('Modifier' if icon=='modifier_modifier' else icon[:-9].title())
-    if operator.startswith('mesh.') and operator in WORDS:return icon,WORDS[operator]
+    if operator in WORDS and not operator.startswith('object.modifier'):return icon,WORDS[operator]
     word=str(step.get('tool') or operator.split('.')[-1].replace('_',' ').title()).split(' (')[0]
     return icon,(word[4:] if word.startswith('Add ') else word).split(' ')[0] if icon else word
 
@@ -54,6 +54,19 @@ def _parts(lesson,first,last):
     return rows
 
 
+def copy_now(part,now):
+    """(which copy, of how many, its tools) while a part is copied again and again; the tools before the first copy go without a
+    number. None for a part with fewer than two copies (user decision 2027-01-01: the panel shows one at a time)."""
+    starts=part.get('copies') or ()
+    if len(starts)<2:return None
+    n=sum(s<=now for s in starts);first=starts[n-1] if n else part['first'];last=starts[n]-1 if n<len(starts) else part['last']
+    return n,len(starts),[dict(t,first=max(first,t['first'])) for t in part['tools'] if t['first']<=last and t['last']>=first]
+
+
+def _copies(lesson,first,last):
+    return [i for i in range(first,last+1) if lesson['steps'][i].get('operator')=='object.duplicate']
+
+
 def _modules(lesson,first,last,index):
     """A lesson that comes with modules: one row for each, by its own name (user decision 2026-12-31)."""
     rows=[]
@@ -73,6 +86,7 @@ def build(lesson,chapters,start,total):
         rows=_modules(lesson,c['start'],c['end'],index) if lesson.get('modules') else []
         if rows:sections=[{'title':'','first':c['start'],'last':c['end'],'parts':rows}]
         else:sections=[{'title':t,'first':a,'last':b,'parts':_parts(lesson,a,b)} for t,a,b in spans or [('',c['start'],c['end'])]]
+        for p in (p for s in sections for p in s['parts']):p['copies']=_copies(lesson,p['first'],p['last'])
         out.append({'title':sentence(c.get('title') or 'Chapter'),'first':c['start'],'last':c['end'],'sections':sections,
                     'from':start(c['start'])/total,'to':(start(c['end']+1) if c['end']+1<len(lesson['steps']) else total)/total})
     return {'chapters':out,'marks':sorted(start(i)/total for i in marked)}
@@ -92,6 +106,7 @@ def progress(outline,now,done,seconds):
             for p in s['parts']:
                 p['state']=state(p)
                 for t in p['tools']:t['state']=state(t)
+                p['copy']=copy_now(p,now) if p['state']=='now' else None
         if 0<made<len(steps):         # the first part that is not finished
             c['resume']=next(p['first'] for s in c['sections'] for p in s['parts'] if any(i not in done for i in range(p['first'],p['last']+1)))
     return outline

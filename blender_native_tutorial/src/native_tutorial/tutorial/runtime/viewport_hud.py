@@ -112,7 +112,8 @@ class PlayerHUD:
         elif not self.begun or self.unfolded:return
         parts=section['parts'];at=next((k for k,p in enumerate(parts) if p.get('state')=='now'),0)
         self.slim_parts=(chapter,parts[max(0,at-2):at],parts[at],parts[at+1:at+2])
-        lines=-(-len(parts[at]['tools'])//4)
+        self.slim_tools=parts[at].get('copy') or (0,0,parts[at]['tools'])
+        lines=-(-len(self.slim_tools[2])//4)+(.6 if self.slim_tools[0] else 0)
         self.slim=42+(len(self.slim_parts[1])+1)*23+34+max(66,lines*36)+8+38+(22 if state.get('error') else 0)
         if self.foot is not None:        # it grows upwards: names of parts before are left out under Blender's bars
             while self.slim_parts[1] and self.foot+self.slim>self._highest(height):self.slim_parts[1].pop(0);self.slim-=23
@@ -315,11 +316,12 @@ class PlayerHUD:
         def name(p,wide=w-22):
             add(p['name'],(x+11,slot-23,wide,22),'GOTO',p['first'],role='slim_part',state=p.get('state'))
         for p in before:name(p);slot-=23
-        lines=-(-len(part['tools'])//4);tall=34+max(66,lines*36)
+        copy,copies,tools=self.slim_tools;down=22 if copy else 0
+        lines=-(-len(tools)//4)+(.6 if copy else 0);tall=34+max(66,lines*36)
         add(part['name'],(x+9,slot-tall,w-18,tall-2),role='slim_now',entry={'picture':('part',part['first'],part['last'])},
-            tool=next((t['word'] for t in part['tools'] if _plays(t,state)),''))
-        for k,t in enumerate(part['tools']):
-            add(t['word'],(x+96+k%4*39,slot-64-k//4*36,32,32),'GOTO',t['first'],_plays(t,state),
+            tool=next((t['word'] for t in tools if _plays(t,state)),''),note=f'Copy {copy} of {copies}' if copy else '')
+        for k,t in enumerate(tools):
+            add(t['word'],(x+96+k%4*39,slot-64-down-k//4*36,32,32),'GOTO',t['first'],_plays(t,state),
                 role='slim_tool',state=t.get('state'),icon=t['icon'])
         slot-=tall+4;away=state.get('view_away')
         for p in after:name(p,w-22-(114 if away else 0))
@@ -568,6 +570,7 @@ class PlayerHUD:
             card(a,b,c,d,8,tint(NOW,.10),tint(NOW,.45),1);side=measure(item['tool'],13)
             font(a+9,b+d-21,fit(label,14,c-24-side),14,INK);font(a+c-9-side,b+d-21,item['tool'],13,NOW)
             picture(a+7,b+d-91,70,56,tint(NOW,.10))
+            if item.get('note'):font(a+87,b+d-44,item['note'],13,INK)
         elif role=='slim_tool':
             if selected or hot:round_rect(a-3,b-3,c+6,d+6,8,NOW)
             to['icon'](a,b,c,item['icon'] or label)

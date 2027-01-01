@@ -2897,3 +2897,19 @@ Feature IDs changed: F12 (darkening), F13 (marks of an outline, the tool's own b
 - The STEP generation prompt names the new place of Segments. Playback still changes nothing in the learner's scene, selection, mode, tool or Undo.
 
 Automated tests: `tests` 280 passed, 1 skipped; `puree_ui` 329 passed, 9 skipped; `test_csg_first` 12 passed; website 102 passed. In a real Blender 5.3 window a scripted learner played all 406 steps of the spider robot, in sections, with the final code. Edges and faces to click and the drag of a handle are skipped by this learner. Not done: the whole robot in one go, a Mac, a trial by a person. One outline of the robot has 37 corners.
+
+## Change report: The card says what to do now (2027-01-01)
+
+Request (user): five points from a second review by another AI, approved one by one before any code was changed.
+
+Feature IDs changed: F02 and F07 (the slim panel), F04 (wording of generated steps, the spoken count), F15 (the card on the learner's turn). Version 1.46.0. No new controls, gestures or pass rules.
+
+- On the learner's turn the card's large line is the next action ("Take the Move tool from the toolbar on the left.", then "Drag the red arrow until it matches the coloured shape."), in the words that are spoken. The goal stands under it in grey. The reason is shown while the teacher works.
+- Edges that are still selected from the step before are not called a mistake.
+- Where a part is copied several times, the slim panel shows one copy: "Copy 7 of 7" and its tools. The whole panel still has every tool.
+- Outline, Recalculate Outside, Convert and Join have Blender's own icons instead of letters. Blender has none for Join; the one for merging stands in.
+- Generated words: a step that only turns a part never says "spin"; a real Spin keeps its name. A Bevel of a few edges names how many. Names such as "Servo horns.005" are spelled as words. What an author wrote is not touched by the website's check.
+- The opening counts finished parts with their copies, not the pieces that cut or are joined: 27 for the spider robot, not 56.
+- The STEP generation prompt has the same rule for words. Playback still changes nothing in the learner's scene, selection, mode, tool or Undo.
+
+Automated tests: `tests` 285 passed, 1 skipped; `puree_ui` 329 passed, 9 skipped; `test_csg_first` 12 passed; website 105 passed. A model of two parts went from the page, with the real AI, into Blender. In a real Blender 5.3 window a scripted learner played steps 1 to 12, 33, 128 to 129, 166 to 170 and 298 to 300 of the spider robot. Not done: the whole robot in one go, a Mac, a trial by a person.

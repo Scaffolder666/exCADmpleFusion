@@ -451,6 +451,7 @@ class GenerationPromptTests(unittest.TestCase):
                      'shows WHERE each control is','cannot be sure of the learner','never describe screen positions',
                      'the teacher first shows it','Adjust Last Operation panel','one axis at a time','selecting FIRST and then clicking the toolbar tool','naming the select mode before every selection','drag the yellow plus handle','dragging the Scale/Move handles','looping arrow','no upper limit: as many as the design needs','WHOLE FIRST, THEN DETAIL','HUMAN MODELING LOGIC','a noun phrase naming what the feature is',"never a nameless 'Add a cube'",'spoken = shown','the view that shows the change best',"'Layout · Engine block'",'stays after the operations of the part it reads'):
             self.assertIn(rule,src,rule)
+        self.assertIn('never "spin" (Spin is another tool)',src);self.assertIn('rounding a few edges names how many',src)
         self.assertIn('write so a 14-year-old understands',src)
         self.assertIn('use the simplest words and say nothing twice',src)
         self.assertIn('do not preview or name a tool introduced later',src)
@@ -976,5 +977,7 @@ class AuthorWordsOnCardTests(unittest.TestCase):
         self.assertIn("else done or _step_do(first)\n",body)
         self.assertNotIn('TURN_MORE',body)             # no exact sizes and shortcuts (user decision 2026-12-28)
         self.assertIn("_step_reason(first)",body)
+        self.assertIn("now=_now_line(turn)\n        if now:words,reason=now,'' if now==words else words",body)     # their turn: the action is large, the goal grey (2027-01-01)
+        self.assertIn("if turn.get('phase')=='you' and not (ok or fix or looking or aside)",body)                 # the reason was the teacher's
         self.assertIn('CONTROLS',body)                 # what one presses is on its own ground
         self.assertIn("turn.get('action') and turn['first']!=START and _step_do(turn['first'])",src)   # other lessons keep their card

@@ -1229,6 +1229,21 @@ def assemble(lesson_path, outline_path, out_path):
     return lesson
 
 
+def real_parts(steps, names, groups=()):
+    """How many parts the finished thing has: its copies count, the pieces that cut and the pieces that are joined do not."""
+    plain = lambda n: re.sub(r"\.\d{3}$", "", n)
+    title = {p: g["title"] for g in groups or () for p in g["parts"]}        # a STEP file says which pieces make one part
+    called = {st["object"]: st["part"] for st in steps}
+    used = {called.get(p) for st in steps if st["operator"] == "object.join" for p in st["args"]["parts"]}
+    used |= {called.get(v["part"]) for st in steps if st["operator"] == "object.modifier_set"
+             for k, v in st["args"]["settings"].items() if k == "object" and isinstance(v, dict)}
+    return sum(plain(n) == plain(title[n]) if n in title else n not in used for n in names)
+
+
+def how_many(n):
+    return "We make it part by part. There are %d parts." % n if n > 1 else "We make one part."
+
+
 def _listing(names):
     names = list(names)
     return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
@@ -1298,7 +1313,7 @@ def write(blend_out, expect_out, give=(), sections=None, by_place=()):
     mm = float(data.get("mm_per_unit") or 0) or None
     lesson = {"format": FORMAT, "title": title, "base": {"kind": "cube" if cube else "empty"}, "unit": "Blender units",
               "steps": steps, "method": "blend-recording",
-              "overview": "We make it part by part. There are %d parts." % len(names),
+              "overview": how_many(real_parts(steps, names, data.get("groups"))),
               "project": {"name": title, "parts": sum(1 for v in report.values() if v == "taught"),
                           "generator": "blend-recording"}}
     if mm:

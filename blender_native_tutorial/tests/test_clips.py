@@ -60,11 +60,11 @@ def test_every_tool_icon_is_blenders_own_picture():
         assert (folder / (name + '.icon')).read_bytes()[:6] == b'EXIMG1', name
 
 
-def test_a_modifier_has_the_icon_of_its_kind_and_a_join_has_none():
+def test_a_modifier_has_the_icon_of_its_kind_and_a_join_has_blenders_merge_icon():
     steps = [{'operator': 'object.modifier_add', 'object': 'p1', 'tool': 'Add Modifier', 'args': {'type': 'BOOLEAN', 'name': 'Stud'}},
              {'operator': 'object.modifier_set', 'object': 'p1', 'tool': 'Modifier', 'args': {'name': 'Stud'}},
              {'operator': 'object.join', 'object': 'p1', 'tool': 'Join'}, {'operator': 'mesh.inset', 'object': 'p1', 'tool': 'Inset Faces'}]
-    assert [clips.icon({'steps': steps}, i) for i in range(4)] == ['boolean_modifier', 'boolean_modifier', None, 'inset']
+    assert [clips.icon({'steps': steps}, i) for i in range(4)] == ['boolean_modifier', 'boolean_modifier', 'merge', 'inset']
 
 
 def test_a_callout_on_a_finished_part_goes_by_the_parts_name():

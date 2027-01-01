@@ -140,6 +140,10 @@ def fill(lesson):
                 step['do'] = text
                 if said:       # the title named the modifier; the picked part says what the step is about
                     step['title'] = text.partition(',')[0].rstrip('.')
+        if step.get('do'):          # "Servo horns.005" is a name for the computer
+            for name in names:
+                if re.search(r'\.\d{3}$', name):
+                    step['do'] = step['do'].replace(name, plain(name).lower())
         title = task(str(step.get('title') or ''))
         for name in names:
             title = re.sub(r'(?<!\w)' + re.escape(name) + r'(?!\w)', plain(name).lower(), title)

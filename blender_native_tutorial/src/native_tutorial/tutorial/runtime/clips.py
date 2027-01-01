@@ -67,6 +67,7 @@ def by_step(lesson):
 
 # Blender's own icon for a step's tool, as in the Studio: (start of the tool's name, file in visuals/icons)
 ICONS=(('Scale','scale'),('Rotate','rotate'),('Move','move'),('Shrink/Fatten','fatten'),('Inset','inset'),('Extrude','extrude'),
+       ('Draw the outline','outline'),('Recalculate Outside','recalculate_outside'),('Convert to Mesh','convert'),('Join','merge'),('Merge','merge'),('Make Edge/Face','fill'),
        ('Bevel Depth','curve'),('Bevel','bevel'),('Loop Cut','loop_cut'),('Spin','spin'),('Duplicate','duplicate'),('Delete','delete'),
        ('Add Cube','cube'),('Add Cylinder','cylinder'),('Add Cone','cone'),('Add Circle','circle'),('Add UV Sphere','sphere'),
        ('Add Ico Sphere','sphere'),('Add Torus','torus'),('Add Plane','plane'),('Add Grid','grid'),('Add Path','curve'),('Add Bézier','curve'))

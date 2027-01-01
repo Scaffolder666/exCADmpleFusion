@@ -1,0 +1,72 @@
+"""One copy at a time in the panel, every tool with a picture, names a person reads, and how many parts there are (2027-01-01)."""
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / 'src/native_tutorial'), str(ROOT / 'tools/f3d_replay')]
+from tutorial.runtime import clips, outline, plain_steps  # noqa: E402
+import modules  # noqa: E402
+import recording_to_lesson as r2l  # noqa: E402
+
+
+def step(n, operator, part, object, tool='', **args):
+    return {'id': 's%d' % n, 'rec': n, 'operator': operator, 'part': part, 'object': object, 'tool': tool, 'title': tool, 'args': args, 'select': 'none'}
+
+
+def copies():
+    steps = [step(0, 'object.join', 'Horn', 'p1', 'Join', parts=[])]
+    for k in range(1, 4):
+        name = 'Horn.%03d' % k
+        steps.append(step(len(steps), 'object.duplicate', name, 'p%d' % (k + 1), 'Duplicate', source='p1'))
+        steps.append(step(len(steps), 'object.transform', name, 'p%d' % (k + 1), 'Rotate', transform='rotate', value=90, orient_axis='Z'))
+    return {'steps': steps, 'modules': [{'title': 'Copy the horn', 'parts': ['p1'], 'step_ids': [s['id'] for s in steps]}]}
+
+
+def part(now):
+    lesson = copies()
+    o = outline.build(lesson, [{'start': 0, 'end': 6, 'title': 'Horns'}], lambda i: i, 7)
+    return outline.progress(o, now, set(range(now)), 60.)['chapters'][0]['sections'][0]['parts'][0]
+
+
+def test_the_panel_has_the_tools_of_the_copy_being_made():
+    assert part(0)['copy'][:2] == (0, 3) and [t['word'] for t in part(0)['copy'][2]] == ['Join']
+    made = part(6)
+    assert made['copy'][:2] == (3, 3)
+    assert [(t['word'], t['first']) for t in made['copy'][2]] == [('Duplicate', 5), ('Rotate', 6)]
+    assert len(made['tools']) == 7                                  # the whole panel still has every one
+
+
+def test_one_copy_is_shown_like_any_other_work():
+    lesson = copies()
+    del lesson['steps'][3:]
+    lesson['modules'][0]['step_ids'] = lesson['modules'][0]['step_ids'][:3]
+    o = outline.build(lesson, [{'start': 0, 'end': 2, 'title': 'Horns'}], lambda i: i, 3)
+    assert outline.progress(o, 1, set(), 60.)['chapters'][0]['sections'][0]['parts'][0]['copy'] is None
+
+
+def test_every_tool_has_blenders_picture():
+    for operator, tool in (('mesh.draw_outline', 'Draw the outline'), ('mesh.normals_make_consistent', 'Recalculate Outside'),
+                           ('object.apply_all', 'Convert to Mesh'), ('object.join', 'Join')):
+        icon = clips.icon({'steps': [step(0, operator, 'Foot', 'p1', tool)]}, 0)
+        assert icon and (ROOT / 'src/native_tutorial/tutorial/visuals/icons' / (icon + '.icon')).exists(), tool
+
+
+def test_no_file_names_in_the_sentences():
+    lesson = copies()
+    lesson['steps'][3]['do'] = 'Copy the Horn.001.'
+    assert plain_steps.fill(lesson)['steps'][3]['do'] == 'Copy the horn.'
+    steps = copies()['steps']
+    steps[2]['title'] = 'Rotate the Horn.001 -149.3° around Z (R)'
+    steps[3]['title'] = 'Copy the Horn.001 (Shift+D)'
+    modules.say_all(steps)
+    assert (steps[2]['do'], steps[3]['do']) == ('Turn the horn.', 'Copy the horn.')
+
+
+def test_the_opening_counts_finished_parts():
+    cut = step(1, 'object.modifier_set', 'Body', 'p1', settings={'object': {'part': 'p2'}, 'operation': 'DIFFERENCE'})
+    steps = [step(0, 'object.primitive_add', 'Body', 'p1'), step(2, 'object.primitive_add', 'Hole', 'p2'), cut,
+             step(3, 'object.primitive_add', 'Rim', 'p3'), step(4, 'object.duplicate', 'Body.001', 'p4')]
+    names = ['Body', 'Hole', 'Rim', 'Body.001']
+    assert r2l.real_parts(steps, names) == 3                        # a recording: only what cuts is left out
+    assert r2l.real_parts(steps, names, [{'title': 'Body', 'parts': names}]) == 2      # a STEP file: the rim belongs to the body
+    assert 'There are 3 parts.' in r2l.how_many(3) and r2l.how_many(1) == 'We make one part.'

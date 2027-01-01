@@ -102,5 +102,9 @@ def say_all(steps, groups=()):
             elif st["operator"] == "object.modifier_add":
                 st["do"] = SAY.get(st["args"]["type"], "Add this modifier to the %s.") % name
             elif st["operator"] != "object.part_given":
-                st["do"] = re.sub(r"\s*\([^)]*\)", "", str(st.get("title") or "")).strip().rstrip(".") + "."
+                said = re.sub(r"\s*\([^)]*\)", "", str(st.get("title") or "")).strip().rstrip(".")
+                said = re.sub(r"^Rotate the (.+) [-−]?[\d.]+° around [XYZ]$", r"Turn the \1", said)     # no numbers, no names with .001
+                for p in sorted({s["part"] for s in steps}, key=len, reverse=True):
+                    said = said.replace(p, short(p)) if re.search(r"\.\d{3}$", p) else said
+                st["do"] = said + "."
         before = st if st.get("do") else before

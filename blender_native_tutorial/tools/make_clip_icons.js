@@ -7,7 +7,7 @@ const icons=new Function(fs.readFileSync(process.argv[2],'utf8')+';return BLENDE
 (async()=>{
   const browser=await chromium.launch(),page=await browser.newPage();fs.mkdirSync(OUT,{recursive:true});
   for(const [name,icon] of Object.entries(icons)){
-    if(/Mode$|^view$/.test(name))continue;
+    if(/Mode$|^view$|^Add |^Screw/.test(name))continue;     // not on the cards
     const rgba=await page.evaluate(async([icon,size])=>{
       const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${icon.box}" width="${size}" height="${size}">${icon.svg}</svg>`;
       const image=new Image();image.src='data:image/svg+xml,'+encodeURIComponent(svg);await image.decode();
