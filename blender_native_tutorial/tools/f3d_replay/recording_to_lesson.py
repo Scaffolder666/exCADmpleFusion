@@ -293,11 +293,9 @@ def _edit_step(rec, base):
         n = int(cut.get("number_cuts", 1))
         a = {"edge_index": int(cut["edge_index"]), "number_cuts": n, "factor": _r(slide.get("value", 0.0))}
         mesh = rec.get("_mesh") or {}
-        v, e, k = mesh.get("v") or [], mesh.get("e") or [], a["edge_index"]
-        if 2 * k + 1 < len(e):      # where the edge is, in case the player's mesh numbers its edges another way
-            i, j = e[2 * k], e[2 * k + 1]
-            if 3 * max(i, j) + 2 < len(v):
-                a["edge_center"] = [_r((v[3 * i + c] + v[3 * j + c]) / 2) for c in range(3)]
+        middle = _cut_edge(mesh, rec.get("after") or {}, a["edge_index"])      # where the edge is: the player's mesh may number its edges another way
+        if middle:
+            a["edge_center"] = _r(middle)
         return {**base, "select": "keep", "operator": "mesh.loopcut_slide", "args": a,
                 "title": "Loop cut (Ctrl+R)" if n == 1 else "Loop cut, %d cuts (Ctrl+R)" % n}
     if op == "mesh.extrude_region_shrink_fatten":
@@ -572,11 +570,26 @@ def _copy_follows(recs, k):
     return False
 
 
-def _default_cube(rec):
-    """The author starts by editing Blender's default cube (2 m, at the origin)."""
+def _cut_edge(mesh, after, k):
+    """The middle of an edge a loop cut went through, or None: one that the cut's new points lie on. Blender's number of
+    the edge (k) is only tried first, since the recording keeps the picked edges, not all of them."""
+    at = lambda m: [tuple(m["v"][i:i + 3]) for i in range(0, len(m.get("v") or []), 3)]
+    V, t, e = at(mesh), mesh.get("t") or [], mesh.get("e") or []
+    pairs = list(zip(e[::2], e[1::2])); known = pairs[k:k + 1]
+    pairs = [(V[i], V[j]) for i, j in known + pairs + [(t[n], t[n + 1 if n % 3 < 2 else n - 2]) for n in range(len(t))] if max(i, j) < len(V)]
+    old = {tuple(round(c, 4) for c in p) for p in V}
+    new = [p for p in at(after) if tuple(round(c, 4) for c in p) not in old]
+    cut = lambda a, b: any(math.dist(a, p) + math.dist(p, b) - math.dist(a, b) < 1e-5 * math.dist(a, b) for p in new)
+    found = next((p for p in pairs if cut(*p)), pairs[0] if known and pairs else None)
+    return found and [(x + y) / 2 for x, y in zip(*found)]
+
+
+def _default_cube(rec, start=None):
+    """The author starts by editing Blender's default cube (2 m, at the origin). In Edit Mode "before" counts only what is
+    picked, often one face, so the corners are counted in the part as it was when the recording began."""
     b = rec.get("before") or {}
-    return (rec.get("mode") == "EDIT" and b.get("verts") == 8 and b.get("faces") == 6
-            and b.get("bounds") == [[-1.0, -1.0, -1.0], [1.0, 1.0, 1.0]])
+    corners = len(start["v"]) // 3 if start and start.get("v") else b.get("verts")
+    return rec.get("mode") == "EDIT" and corners == 8 and b.get("bounds") == [[-1.0, -1.0, -1.0], [1.0, 1.0, 1.0]]
 
 
 def part_id(order, name):
@@ -595,7 +608,7 @@ def convert(data, give=(), start=(), by_place=()):
     # every recorded object's id, taught or given, so a modifier can name another part
     ids = {name: part_id(list(by_part), name) for name in by_part}
     first = next(iter(by_part), None)
-    base_cube = first if first and _default_cube(by_part[first][0]) else None
+    base_cube = first if first and _default_cube(by_part[first][0], (data.get("start") or {}).get(first)) else None
     for name, recs in by_part.items():
         if name in give or name in start and name != base_cube:
             report[name] = "given" if name in give else "in the start scene"

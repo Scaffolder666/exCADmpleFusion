@@ -561,6 +561,18 @@ class RecordedLessonTests(unittest.TestCase):
         self.assertEqual(parts['Block'][0]['select'], 'all_verts')
         self.assertTrue(parts['Block'][0]['from_default_cube'])
 
+    def test_the_default_cube_is_known_when_only_one_face_is_picked(self):
+        # Extrude on one face is how most people begin (2027-01-01): every step of the part was left out.
+        rec = {'mode': 'EDIT', 'before': {'verts': 4, 'faces': 1, 'bounds': [[-1.0, -1.0, -1.0], [1.0, 1.0, 1.0]]}}
+        self.assertTrue(RL._default_cube(rec, {'v': [1.0] * 24}))
+        self.assertFalse(RL._default_cube(rec, {'v': [1.0] * 36}))
+
+    def test_a_loop_cut_is_found_by_its_new_points(self):
+        # The recording keeps the picked edges only, so Blender's edge number meant another one.
+        before = {'v': [0, 0, 0, 2, 0, 0, 2, 4, 0, 0, 4, 0], 't': [0, 1, 2, 0, 2, 3], 'e': [0, 1]}
+        after = {'v': before['v'] + [2, 1, 0, 0, 1, 0]}
+        self.assertEqual(RL._cut_edge(before, after, 0), [2, 2, 0])
+
     def test_design_stages_whole_model_first(self):
         def st(i, ob, op='object.transform', mode='OBJECT', **kw):
             return dict({'id': i, 'object': ob, 'part': ob.upper(), 'operator': op, 'mode': mode, 'tool': 'T', 'args': {}}, **kw)
