@@ -374,3 +374,81 @@ Five limits follow from the literature.
 - **122 references is a lot for one chapter.** Most venues will want it shorter. Sections 5, 7 and 9 are the ones to keep.
 - **Before claiming to be first,** search once more for 2020–2026 work on tutorials made by language models and on 3D/CAD tutorials.
 - The Chinese list with one reason per paper: [RELATED_WORK_100.md](RELATED_WORK_100.md). Feature by feature: [LITERATURE_SUPPORT.md](LITERATURE_SUPPORT.md).
+
+---
+
+## 2027-01-01 · What can a learner find out by rebuilding a precedent?
+
+An architecture student can spend days redrawing a house after learning how to draw every line in it. What could the student learn on the last day that was still missing on the first?
+
+### Studying the work through reconstruction
+
+Consider a split-level house. In plan, a stair appears to connect two rooms. To draw a section through it, the student has to decide where the landing meets the upper floor, how far the opening extends and whether there is room to pass underneath. A landing that looks plausible in one drawing may put the stair through a slab in another. The discrepancy gives the student a reason to return to the plans. One discovery might be that the landing also serves as the entrance to a third room. The same small space organizes circulation across the house.
+
+This is an illustrative example. In Atelier Angonese, students redraw houses in plan, section and elevation, and make physical models of selected houses. Fantini describes how the choice of what to draw in detail brings out the spatial organization, proportions and character of each work. Common drawing conventions make different projects easier to compare [[123]](#r123). In a BIM studio, students encoded axes, proportions and modules from precedents in parametric diagrams [[124]](#r124). Both accounts give architectural content to the idea of using CAD to learn [[118]](#r118).
+
+A precedent can thus become a reference the student can think with. Later, when two rooms need separate access at different heights, the designer may remember the house where a landing did the work of a corridor. The student could have forgotten which commands produced the stair and still have learned something specific from that house.
+
+### What does drawing add to looking?
+
+Reconstruction can make an incomplete interpretation visible. Lawson asked people to fill in missing parts of a bicycle. Some drew the chain around both wheels [[125]](#r125). The task exposed a gap in understanding. Whether drawing helps someone close that gap is a separate question.
+
+Bobek and Tversky compared visual and verbal explanations of a bicycle pump. Creating a visual explanation was particularly helpful for learners with lower spatial ability [[126]](#r126). In a review of drawing-to-learn studies, support that helped learners integrate information across representations was associated with greater comprehension gains [[127]](#r127). Careful looking deserves a fair comparison. In a study of unfamiliar art, both copying and sustained observation benefited subsequent creative drawing [[128]](#r128). These studies concern different outcomes. None establishes an advantage for rebuilding a CAD model over inspecting it closely.
+
+For exCAMple, the question is **which relationships the learner has to work out while rebuilding**. A tutorial can specify every point, direction and target so precisely that a learner completes the model without ever deciding how two pieces fit. We can preserve help with unfamiliar controls while leaving a relationship for the learner to predict and check.
+
+### Separating three outcomes
+
+Bhavnani and John observed an architect who confidently mirrored a shape and then patterned both copies separately. Patterning the first shape before mirroring would have avoided repeated work [[129]](#r129). Their subsequent CAD course distinguished recognizing an opportunity to use a strategy from carrying it out [[130]](#r130). Subgoal labels offer a way to organize the operations that implement a strategy [[20]](#r20), [[21]](#r21). The object itself supplies another question.
+
+| What might be learned? | Example from the spider robot | Evidence we would seek |
+| --- | --- | --- |
+| A software procedure | Set up a Boolean difference in Blender | Complete the operation without prompts |
+| A modeling strategy | Use one cutting volume across several bodies | Choose and adapt this approach on a different assembly without being told which tool to use |
+| The organization of this particular design | The recess extends across two bodies in the thigh | Given a new view with one body unfinished, mark where the recess should continue and check the fit |
+
+Several construction histories can yield the same recess. The shared cutter is one way to model it. The extent of the recess across the two bodies is a property a learner can examine even if they use a different method. Neither observation establishes what the original designer intended or how the mechanism functions.
+
+### What the teacher can leave for the learner to discover
+
+Asking learners to predict motion from static diagrams helped them understand a mechanical system [[131]](#r131). Automatically inserting pauses in an Excel tutorial yielded no detectable transfer advantage [[132]](#r132). An instructor's precise pointing improved learning in a video study [[133]](#r133). In vocational construction classes, teachers used demonstrations to direct attention to how to interpret the result of a tool action [[134]](#r134). AutoCue made hidden mouse and keyboard inputs visible in Maya tutorials and reduced breakdowns during practice [[135]](#r135). A review after a software demonstration also improved learning in one school study [[136]](#r136).
+
+These findings suggest different uses for a pause or a gesture. In the spider lesson, the first cut is complete at step 181. Before revealing the second cut at step 183, the teacher could show the two bodies together, trace the rim on the first body and ask, *Where would this opening continue?* Let the learner indicate the location before revealing the result. Showing the next button answers a different question. These proposals remain to be tested.
+
+### Study notes for us
+
+- Observe a designer working alone and teaching the same construction. Align the recordings at comparable model states. Mark when the teacher names a relation, changes the view, gestures, waits, or asks the learner to inspect a result.
+- Compare careful inspection, guided reproduction and reconstruction with prediction and checking. Match access to views, time and geometric information. First test a new view or a missing piece of the **same** design without software prompts. Then test reuse on another design. Score understanding of the original separately from strategy transfer and command fluency.
+- Check the conversion independently. On held-out models, ask instructors which relationships the geometry supports, which the generated lesson exposes, and where it supplies an answer the learner could have worked out. Keep recorded operations, inferred construction paths and proposed teaching choices distinct.
+
+### Additional references · 123–136
+
+Reading note. We consulted the studio account [123] and selected passages in [124], [125], [129], [130] and [135]. For the other additions we relied on the published abstracts. The split-level house and the proposed tests are our examples.
+
+<a id="r123"></a>[123] Fantini, Atelier Walter Angonese (2025). [Redrawing](https://architekturtage.at/2021/aut/magazin/aut-feuilleton/tommaso-fantini-redrawing). Studio account.
+
+<a id="r124"></a>[124] Alassaf, Buildings (2025). [Computational Precedent-Based Instruction (CPBI): Integrating Precedents and BIM-Based Parametric Modeling in Architectural Design Studio](https://doi.org/10.3390/buildings15081287).
+
+<a id="r125"></a>[125] R. Lawson, Memory & Cognition (2006). [The science of cycology: Failures to understand how everyday objects work](https://doi.org/10.3758/BF03195929).
+
+<a id="r126"></a>[126] Bobek & Tversky, Cognitive Research: Principles and Implications (2016). [Creating visual explanations improves learning](https://doi.org/10.1186/s41235-016-0031-6).
+
+<a id="r127"></a>[127] Leutner & Biele, Educational Psychology Review (2025). [Without Integration, Everything Is Nothing: A Meta-Analysis of the Effectiveness of Instructional Support for Drawing-to-Learn](https://doi.org/10.1007/s10648-025-10067-7).
+
+<a id="r128"></a>[128] Okada & Ishibashi, Cognitive Science (2017). [Imitation, Inspiration, and Creation: Cognitive Process of Creative Drawing by Copying Others' Artworks](https://doi.org/10.1111/cogs.12442).
+
+<a id="r129"></a>[129] Bhavnani & John, CHI (1996). [Exploring the Unrealized Potential of Computer-Aided Drafting](https://skbhavnani.com/DIVA/papers/Bhavnani_and_John-CHI-1996.pdf).
+
+<a id="r130"></a>[130] Bhavnani, John & Flemming, CHI (1999). [The Strategic Use of CAD: An Empirically Inspired, Theory-Based Course](https://doi.org/10.1145/302979.303036).
+
+<a id="r131"></a>[131] Hegarty, Kriz & Cate, Cognition and Instruction (2003). [The Roles of Mental Animations and External Animations in Understanding Mechanical Systems](https://doi.org/10.1207/S1532690XCI2104_1).
+
+<a id="r132"></a>[132] Garrett, British Journal of Educational Technology (2021). [Segmentation’s failure to improve software video tutorials](https://doi.org/10.1111/bjet.13000).
+
+<a id="r133"></a>[133] Wang et al., Computers & Education (2026). [Instructor's pointing gestures promote learning more than guiding gaze](https://doi.org/10.1016/j.compedu.2026.105692).
+
+<a id="r134"></a>[134] Härmävaara & Schümchen-Schram, Language & Communication (2025). [How to teach know-how? Corrective manual demonstrations in teaching construction work](https://doi.org/10.1016/j.langcom.2024.12.008).
+
+<a id="r135"></a>[135] Luo et al., arXiv (2026). [AutoCue: Multimodal LLM-Assisted Externalization of Implicit Inputs as Instructional Visual Cues in Screencast Tutorials](https://arxiv.org/abs/2608.04910).
+
+<a id="r136"></a>[136] H. van der Meij & J. van der Meij, Instructional Science (2016). [Demonstration-based training (DBT) in the design of a video tutorial for software training](https://doi.org/10.1007/s11251-016-9394-9).
