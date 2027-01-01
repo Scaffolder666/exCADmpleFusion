@@ -69,7 +69,7 @@ test('every clip has words and enough time to hear them',()=>{
 });
 test('the tools on the screen carry Blender\'s own icons',()=>{
   const code=require('node:fs').readFileSync(require('node:path').join(__dirname,'../assets/blender_icons.js'),'utf8'),icons=new Function(code+';return BLENDER_ICONS')();
-  for(const k of ['Scale','Rotate','Move','Inset','Extrude','Bevel','Loop Cut','Fill','Merge','Cube','Cylinder','Boolean*','Bevel*','Mirror*','Array*','Screw*','Edit Mode','Object Mode'])assert.match(icons[k]?.svg||'',/<path/,k);
+  for(const k of ['Scale','Rotate','Move','Inset','Extrude','Bevel','Loop Cut','Fill','Merge','Outline','Recalculate Outside','Convert','Cube','Cylinder','Boolean*','Bevel*','Mirror*','Array*','Screw*','Edit Mode','Object Mode'])assert.match(icons[k]?.svg||'',/<path/,k);
 });
 test('a callout is only ever the author\'s, and has words before any are written',()=>{
   assert.ok([...E.firstRound(plug).values()].every(e=>!e.callout));
@@ -87,10 +87,13 @@ test('a part that was there already is no tool to explain',()=>{
   assert.equal(E.tool(o).name,'Start shape');
   assert.equal(E.firstRound([o,rec('transform.translate','OBJECT')]).has(0),false);
 });
-test('a whole outline is one step, made with Extrude',()=>{
+test('a whole outline is one step, and a tile of its own',()=>{
   const o={args:{recorded:{op:'mesh.draw_outline',mode:'EDIT',props:{points:[[0,0,0],[1,0,0]],start:true,close:true},before:{all:true}}}},t=E.tool(o);
-  assert.equal(t.name,'Extrude');assert.equal(t.say,'Draw the outline from corner to corner.');
-  assert.equal(E.clipText('tool',o),'Extrude pulls a point out. It leaves a line behind.')});
+  assert.equal(t.name,'Outline');assert.equal(t.say,'Draw the outline from corner to corner.');
+  assert.equal(E.clipText('tool',o),'Extrude pulls a point out. It leaves a line behind.');
+  const pull={args:{recorded:{op:'mesh.extrude_region_move',mode:'EDIT'}}};
+  assert.deepEqual(E.rows([o,pull,pull],[0,1,2])[0].tiles.map(x=>[x.name,x.steps.length]),[['Outline',1],['Extrude',2]]);
+  assert.ok(E.known(o)&&E.known(pull))});
 
 test('clips of a saved modifier go by its recorded number, so renaming its part loses nothing',()=>{
   const set=(object,part,name,rec)=>({operator:'object.modifier_set',object,part,args:{name},rec}),steps=[set('p1','Body','Cut',7),set('p1','Body','Cut',9),set('p2','Lid','Cut',11)];

@@ -19,7 +19,8 @@
     [/^transform\.shrink_fatten/,'Fatten','Alt S','Make it thicker or thinner.'],
     [/^object\.transform_apply/,'Apply','Ctrl A','Save this size, so later changes stay even.'],
     [/^mesh\.inset/,'Inset','I','Draw a smaller outline inside the face.'],
-    [/^mesh\.(extrude|draw_outline)/,'Extrude','E','Pull the face out.'],
+    [/^mesh\.draw_outline/,'Outline','E','Draw the outline from corner to corner.'],
+    [/^mesh\.extrude/,'Extrude','E','Pull the face out.'],
     [/^mesh\.bevel/,'Bevel','Ctrl B','Trim the sharp edges.'],
     [/^mesh\.loopcut/,'Loop Cut','Ctrl R','Add a line around the shape.'],
     [/^mesh\.(merge|remove_doubles)/,'Merge','M','Bring the chosen points together.'],
@@ -41,7 +42,7 @@
     Bevel:'Trim the sharp edges.',Solidify:'Give it some thickness.',Subsurf:'Make it rounder.',Screw:'Turn the outline all the way round its middle line.'};
   // What a tool is for, said once in its own clip.
   const EXPLAIN={'Add Cube':'Add Cube makes a box.','Add Cylinder':'Add Cylinder makes a round part.',Scale:'Scale makes a part bigger or smaller.',
-    Rotate:'Rotate turns a part.',Move:'Move slides a part.',Inset:'Inset draws a smaller outline inside a face.',Extrude:'Extrude pulls a face out.',
+    Rotate:'Rotate turns a part.',Move:'Move slides a part.',Inset:'Inset draws a smaller outline inside a face.',Extrude:'Extrude pulls a face out.',Outline:'Extrude pulls a point out. It leaves a line behind.',
     Bevel:'Bevel cuts off a sharp edge.',Boolean:'Boolean cuts one shape out of another.',Array:'Array makes copies in a row.',
     Mirror:'Mirror makes the other side for you.',Apply:'Apply saves the size or the angle.','Loop Cut':'Loop Cut adds a line around the shape.',
     Screw:'Screw turns an outline round, into something solid.',Merge:'Merge turns several points into one.',Fill:'Fill turns an outline into a face.'};
@@ -63,7 +64,7 @@
     if(op==='object.primitive_draw')return {name:o.operator,key:'',say:{push:'Draw it on this face. You push it in next.',beside:'Draw it on the floor beside the model. You move it in next.'}[o.args.recorded.place]||'Draw it right where it goes.'};
     if(add)return {name:capital(add[1]),key:'Shift A',say:'Add a '+add[1]+' to start from.'};
     const t=TOOLS.find(([re])=>re.test(op));
-    if(t)return {name:t[1],key:t[2],say:op==='mesh.draw_outline'?'Draw the outline from corner to corner.':drawsSide(o)?'Pull the point to the next corner.':t[3]};
+    if(t)return {name:t[1],key:t[2],say:op!=='mesh.draw_outline'&&drawsSide(o)?'Pull the point to the next corner.':t[3]};
     return {name:capital((op.split('.')[1]||String(o?.operator||'Step')).replace(/_/g,' ')),key:'',say:''}}
   const mode=o=>!o?.args?.modifier&&o?.args?.recorded?.mode==='EDIT'?'Edit Mode':'Object Mode';
   const quiet=o=>/^object\.transform_apply/.test(opOf(o));   // housekeeping: no tile of its own

@@ -11,7 +11,7 @@ module.exports = async (req,res) => {
   if(!key)return res.status(503).json({error:'AI wording is not configured (GEMINI_API_KEY).'});
   const steps=req.body?.steps;
   if(!Array.isArray(steps)||!steps.length||steps.length>150)return res.status(400).json({error:'Send 1–150 steps.'});
-  const clean=steps.map(s=>({key:String(s?.key||''),section:String(s?.section||'').slice(0,120),part:String(s?.part||''),mode:String(s?.mode||''),title:String(s?.title||'').slice(0,200),how:String(s?.how||'').slice(0,600),...(s?.newTool?{newTool:true}:{}),...(s?.enters?{enters:String(s.enters).slice(0,20)}:{})}));
+  const clean=steps.map(s=>({key:String(s?.key||''),section:String(s?.section||'').slice(0,120),part:String(s?.part||''),mode:String(s?.mode||''),title:String(s?.title||'').slice(0,200),how:String(s?.how||'').slice(0,600),...(s?.op?{op:String(s.op).slice(0,60)}:{}),...(s?.edges>0?{edges:Math.floor(Number(s.edges))}:{}),...(s?.newTool?{newTool:true}:{}),...(s?.enters?{enters:String(s.enters).slice(0,20)}:{})}));
   const modules=(Array.isArray(req.body.modules)?req.body.modules:[]).slice(0,150).map(m=>({key:String(m?.key||''),kind:String(m?.kind||'').slice(0,20),name:String(m?.name||'').slice(0,120),steps:(Array.isArray(m?.steps)?m.steps:[]).slice(0,150).map(String)}));
   if(clean.some(s=>!s.key))return res.status(400).json({error:'Every step needs a key.'});
   try{

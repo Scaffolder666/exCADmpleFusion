@@ -70,3 +70,21 @@ test('the same reason is given once in a lesson; what the author wrote stays',()
   const text=new Function('M','words','wordCount','wordOf','st',src+';return text')(M,{},0,()=>({why:'Same.'}),()=>({steps:edits}));
   assert.deepEqual(M.operations.map(o=>text(o).why),['Same.','','Same.']);
 });
+
+test('a step that turns something is never called Spin, the real Spin keeps its name',()=>{
+  const one=(op,x,more={})=>checkWording({steps:[{key:'1',title:'Turn it',how:'Press R.',...x}]},[{key:'1',part:'',how:'Press R.',op,...more}])[0];
+  assert.equal(one('transform.rotate',{do:'Spin the second foot around.'}).do,'Turn the second foot around.');
+  assert.equal(one('transform.rotate',{title:'Keep spinning it',do:'It spins.'}).title,'Keep turning it');
+  assert.equal(one('mesh.spin',{do:'Spin the outline all the way round.'}).do,'Spin the outline all the way round.');
+  assert.equal(one('object.duplicate',{do:'Copy the Servo horns.001.'}).do,'Copy the Servo horns.');
+});
+test('a Bevel of a few edges speaks of exactly those',()=>{
+  const say=(edges,text)=>checkWording({steps:[{key:'1',title:'Round it',how:'Press B.',do:text}]},[{key:'1',part:'',how:'Press B.',op:'mesh.bevel',edges}])[0].do;
+  assert.equal(say(4,'Smooth off all sharp borders.'),'Round these four edges.');
+  assert.equal(say(4,'Smooth down the two selected outer edges.'),'Round these four edges.');
+  assert.equal(say(4,'Bevel the edge into a smooth arc.'),'Round these four edges.');
+  assert.equal(say(1,'Round the corners.'),'Round this edge.');
+  assert.equal(say(24,'Round every edge.'),'Round these edges.');
+  assert.equal(say(4,'Make the four corners round.'),'Make the four corners round.');
+  assert.equal(say(0,'Smooth off all sharp borders.'),'Smooth off all sharp borders.');     // not one fixed number: nothing to check
+});

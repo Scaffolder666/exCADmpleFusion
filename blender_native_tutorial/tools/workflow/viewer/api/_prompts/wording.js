@@ -10,7 +10,9 @@ For each step write:
 - "do": one complete sentence of at most 10 words, in the simplest everyday words. It is read right under the title and also
   spoken alone, so it must not say the title again: say what shape to make, or where it goes
   (title "Draw the Foot": "Make a flat box on the floor."; title "Turn the Plug": "Tip it until it faces the front.").
-  No numbers, keys, tool names or file names like "CylHole2".
+  No numbers, keys, tool names or file names like "CylHole2" or "Servo horns.005".
+  A step with "op" "transform.rotate" turns something: write "turn" or "tip", never "spin", which is another tool in Blender.
+  A step with "edges" changes only that many edges: write "Round these four edges.", with the number as a word, never "all" or "every".
 - "emphasize": a list of what the learner should notice in this step: "tool", "mode", both, or [] for nothing.
   Every mark needs a reason the learner can check. Mark "tool" only on a step with "newTool", if the tool is needed again
   later or is hard to guess. Mark "mode" only on a step with "enters", where working in the wrong mode would spoil the step.

@@ -313,3 +313,17 @@ User decision after a review by another AI; the user approved five points before
 | A doubled word in a title is removed | "the mounting plate plate" | The part's name ended with the word that the rule adds | The same word twice in a row is never meant |
 
 - **Status.** Covered by tests. The new prompt is tried with the real AI after going live.
+
+## 2027-01-01 — What the words say is what is done
+
+User decision after a second review by another AI; the user approved five points before any code was changed.
+
+| Change | Need | Reason and evidence | Assumption |
+|---|---|---|---|
+| Drawing an outline is a tile of its own, with Blender's polyline icon | The page showed "Extrude ×2" for drawing and for giving thickness | Two different things a learner does; the Blender player already had two tiles | The name "Outline" is understood without an explanation |
+| A step that only turns a part never says "spin" | 8 of 30 such steps in the spider robot did | Spin is another tool in Blender; a real Spin keeps its name | "Turn" fits wherever the AI wrote "spin" |
+| A Bevel speaks of the edges it rounds: "Round these four edges." | "Smooth off all sharp borders." stood at a step that rounds four | The AI now gets the operator and the number of edges; a sentence with another number is replaced | The edges are marked in the picture, so "these" is enough |
+| No "Servo horns.005" in a sentence | It is a name for the computer | Seen at four copies | Which copy is meant is shown on the model |
+| Icons for Recalculate Outside, Convert and Join | They had letters or nothing | Blender's own icons; Join has none there, so the one for merging is used | |
+
+- **Status.** Covered by tests. Tried with the real AI on a few steps and on one part. Not live.

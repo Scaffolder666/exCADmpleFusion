@@ -603,7 +603,7 @@ function firstSaid(o,why){if(M._said?.words!==words||M._said.n!==wordCount){cons
   return M._said.by.get(why)===o.id}
 // Plain wording from the AI (/api/wording), one chapter per call (at most WORD_BATCH steps), kept per model in the browser. The draft from
 // the recording stays underneath; a step the AI could not word faithfully keeps it. Author edits come on top.
-let words={},wordCount=0,wordQueue=[],wordBusy=0,wordOff=false,wordDone=[],wordPending=new Map();const WORD_AT_ONCE=4,WORD_BATCH=150;try{words=JSON.parse(localStorage.getItem('cadpipe-words-v3')||'{}')||{}}catch(e){}
+let words={},wordCount=0,wordQueue=[],wordBusy=0,wordOff=false,wordDone=[],wordPending=new Map();const WORD_AT_ONCE=4,WORD_BATCH=150;try{words=JSON.parse(localStorage.getItem('cadpipe-words-v4')||'{}')||{}}catch(e){}
 function aiStatus(message){const el=$('aiStatus');if(el){el.hidden=!message;el.textContent=message;if(message)$('prepNow').textContent=message}}
 // Until the chapters are final there is nothing to play or edit yet: work on the draft would be lost.
 function preparing(on){document.body.classList.toggle('prep',on);for(const e of [$('stage').querySelector('.bar'),$('line'),$('notes')])e.inert=on;$('outB').disabled=on}
@@ -625,7 +625,7 @@ async function wordNext(){if(wordOff){wordQueue=[]}
   while(wordBusy<WORD_AT_ONCE&&wordQueue.length&&!wordOff)wordOne(wordQueue.shift())}
 async function wordOne(q){wordBusy++;const m=q.m;
   // the same action again in a module (the next side of an outline) is worded once
-  const like=({o,g})=>g+'|'+objName(o)+'|'+(m.content.steps[o.id]?.title||o.id),lead=new Map();if(m.blender_lesson?.modules)q.ops.forEach(x=>{if(!lead.has(like(x)))lead.set(like(x),x)});
+  const like=({o,g})=>g+'|'+objName(o)+'|'+(m.content.steps[o.id]?.title||o.id)+'|'+edgesRounded(m,o),lead=new Map();if(m.blender_lesson?.modules)q.ops.forEach(x=>{if(!lead.has(like(x)))lead.set(like(x),x)});
   const ask=lead.size?[...lead.values()]:q.ops,us=lead.size?(edits[m.id]||base(m)).units.map(u=>({...u,at:q.ops.find(x=>x.o===m.operations[u.start])})).filter(u=>u.kind&&u.at):[];
   try{const body={model:m.title,chapter:q.chapter,...(us.length?{modules:us.map(u=>({key:stepKey(m.operations[u.start]),kind:u.kind,name:u.rule,steps:ask.filter(x=>x.g===u.at.g).map(x=>stepKey(x.o))}))}:{}),
       steps:ask.map(({o,sec})=>{const r=m.content.steps[o.id]||{};return {key:stepKey(o),section:sec,part:objName(o),mode:o.args?.recorded?.mode||'',title:r.title||'',how:r.how||'',...stepNews(m,o)}})};
@@ -634,7 +634,7 @@ async function wordOne(q){wordBusy++;const m=q.m;
     const out=r.out,draft=Object.fromEntries(body.steps.map(x=>[x.key,x.how]));for(const x of out.steps||[])words[m.id+':'+x.key]={...(x.kept?{kept:true}:{title:x.title,how:x.how,_ai:true}),...(x.why?{why:x.why}:{}),...(x.do?{do:x.do}:{}),...(x.emphasize?{emphasize:x.emphasize}:{}),...(x.say?{say:x.say}:{}),d:draft[x.key]};for(const [n,g] of Object.entries(out.parts||{}))words[m.id+':part:'+n]={goal:g};
     if(lead.size)for(const x of q.ops){const w=words[m.id+':'+stepKey(lead.get(like(x)).o)];if(lead.get(like(x))!==x&&w)words[m.id+':'+stepKey(x.o)]={kept:true,...(w.do?{do:w.do}:{}),...(w.why?{why:w.why}:{}),d:m.content.steps[x.o.id]?.how||''}}
     for(const u of us){const w=out.modules?.[stepKey(m.operations[u.start])];if(w)words[m.id+':module:'+stepKey(m.operations[u.start])]={...w,d:u.rule}}
-    wordCount++;try{localStorage.setItem('cadpipe-words-v3',JSON.stringify(words))}catch(e){}
+    wordCount++;try{localStorage.setItem('cadpipe-words-v4',JSON.stringify(words))}catch(e){}
     if(M===m&&!editing){if(recorded())retimeAll();if(recorded()||q.ops.some(x=>x.g===secSel))renderNotes()}}
   catch(e){wordOff=true;aiStatus('AI wording is unavailable. Recorded instructions are kept. Reload to retry.')}
   finally{if(--q.remaining.n===0){wordPending.get(m)?.delete(q.ch);if(!wordPending.get(m)?.size)wordPending.delete(m)}wordBusy--;wordNext()}}

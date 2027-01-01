@@ -21,18 +21,31 @@ function keepsFacts(draft,text,part){
 function onlyKnownNumbers(text,known){return (String(text).match(NUM)||[]).every(n=>known.has(n.replace(/^-/,'')))}
 function numbersOf(drafts){return new Set(drafts.flatMap(d=>(String(d||'').match(NUM)||[]).map(n=>n.replace(/^-/,''))))}
 
+const COUNT=['no','one','two','three','four','five','six','seven','eight','nine','ten'];
+// What Blender calls Spin makes a shape out of an outline; a step that only turns something is never called that.
+const turning=(s,text)=>s.op==='transform.rotate'?text.replace(/\b(s)pin(s|ning)?\b/gi,(_,a,end)=>(a==='S'?'T':'t')+'urn'+(end==='ning'?'ing':end||'')):text;
+const fileless=text=>text.replace(/(?<=\w)\.\d{3}\b/g,'');      // "Servo horns.005" is a name for the computer
+// A Bevel of a few edges: the sentence speaks of exactly those, not of all of them, one of them or another number.
+function rounding(s,text){
+  const n=s.edges;if(s.op!=='mesh.bevel'||!n)return text;
+  const words=text.toLowerCase().match(/[a-z]+/g)||[],said=words.map(w=>COUNT.indexOf(w)).filter(k=>k>0);
+  const whole=words.some(w=>/^(all|every|each|whole|entire|everything|everywhere)$/.test(w)),thing=n===1?/^(edges|corners|borders|ends|sides|tips)$/:/^(edge|corner|border|end|tip)$/;
+  if(!whole&&said.every(k=>k===n)&&!words.some(w=>thing.test(w)))return text;
+  return n===1?'Round this edge.':`Round these ${COUNT[n]?COUNT[n]+' ':''}edges.`;
+}
+
 function checkWording(reply,steps){
   const got=new Map((Array.isArray(reply?.steps)?reply.steps:[]).map(x=>[String(x?.key),x]));
   const byPart={};for(const s of steps)(byPart[s.part]=byPart[s.part]||[]).push(s.how);
   return steps.map(s=>{
-    const x=got.get(String(s.key)),title=once(flat(x?.title)),how=flat(x?.how),why=flat(x?.why);
+    const x=got.get(String(s.key)),title=turning(s,once(flat(x?.title))),how=flat(x?.how),why=turning(s,fileless(flat(x?.why)));
     const ok=title&&how&&title.split(' ').length<=8&&how.length<=400&&keepsFacts(s.how,how,s.part&&!(title.includes(s.part))?s.part:'');
     const w=why&&why.split(' ').length<=16&&onlyKnownNumbers(why,numbersOf(byPart[s.part]))?{why}:{};
     // one plain sentence, without numbers or keys; what to point out, only where it applies
-    const say=flat(x?.do);if(say&&say.split(' ').length<=14&&!/\d/.test(say))w.do=say;
+    const say=rounding(s,turning(s,fileless(flat(x?.do))));if(say&&say.split(' ').length<=14&&!/\d/.test(say))w.do=say;
     if(Array.isArray(x?.emphasize))w.emphasize=x.emphasize.filter((k,i,a)=>a.indexOf(k)===i&&(k==='tool'&&s.newTool||k==='mode'&&s.enters));
     // the teacher's words for each mark; without usable ones the page has a fixed sentence
-    const spoken=Object.fromEntries((w.emphasize||[]).map(k=>[k,flat(x.say?.[k])]).filter(([,t])=>t&&t.split(' ').length<=14&&!/\d/.test(t)));
+    const spoken=Object.fromEntries((w.emphasize||[]).map(k=>[k,turning(s,flat(x.say?.[k]))]).filter(([,t])=>t&&t.split(' ').length<=14&&!/\d/.test(t)));
     if(Object.keys(spoken).length)w.say=spoken;
     return ok?{key:s.key,title,how,...w}:{key:s.key,kept:true,...w};
   });

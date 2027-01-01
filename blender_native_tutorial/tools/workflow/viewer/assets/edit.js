@@ -3,7 +3,7 @@
    the author marks what the learner should notice. The first round of marks comes from the AI. ----- */
 const recorded=()=>!!M?.provenance?.history_limit;
 // Blender's own icon on the dark ground it has there. Where Blender has none, the key stands in for it, or the name.
-const iconName=t=>t.modifier?(BLENDER_ICONS[t.name+'*']?t.name+'*':'Modifier*'):t.name;
+const iconName=t=>t.name==='Join'?'Merge':t.modifier?(BLENDER_ICONS[t.name+'*']?t.name+'*':'Modifier*'):t.name;
 function toolIcon(k,z=20,key=''){const c=BLENDER_ICONS[k];
   return c?`<svg class="bi" viewBox="${c.box}" width="${z}" height="${z}" aria-hidden="true">${c.svg}</svg>`:`<span class="bi nk" style="min-width:${z}px;height:${z}px;font-size:${Math.round(z*.55)}px">${esc(key)}</span>`}
 const clipIcon=(kind,o,z)=>{if(kind==='callout')return calloutIcon(z);const t=Emphasis.tool(o);return kind==='tool'?toolIcon(iconName(t),z,t.key||t.name):toolIcon(Emphasis.mode(o),z)};
@@ -31,8 +31,13 @@ function emphasisExport(){const out={};M.operations.forEach((o,i)=>{const key=sh
 function retimeAll(){const r=T[cur],inAct=time>=r.act,at=time-(inAct?r.act:r.start),stop=stopAt===null?null:stopAt-r.end;buildTimeline();const n=T[cur];if(stop!==null)stopAt=n.end+stop;
   time=inAct?n.act+at:n.clips.length?n.start+Math.min(at,n.act-n.start-.01):n.act}
 // For the AI: is this tool new here, and does the step change mode?
+// How many edges a Bevel rounds, from the lesson; 0 where that is not one fixed number.
+function edgesRounded(m,o){const r=o.args?.recorded;if(r?.op!=='mesh.bevel')return 0;
+  const s=m.blender_lesson?.steps.findLast(s=>String(s.rec)===String(r.seq)&&s.operator==='mesh.bevel')?.select;
+  return s?.edges_on?.length||(s?.mode==='EDGE'?s.indices?.length:0)||0}
 function stepNews(m,o){const i=m.operations.indexOf(o),mode=Emphasis.mode(o);if(!(m._newTools instanceof Map))m._newTools=Emphasis.firstRound(m.operations);
-  return {...(m._newTools.get(i)?.tool?{newTool:true}:{}),...(i&&Emphasis.mode(m.operations[i-1])!==mode?{enters:mode}:{})}}
+  const op=o.args?.recorded?.op,edges=edgesRounded(m,o);
+  return {...(op?{op}:{}),...(edges?{edges}:{}),...(m._newTools.get(i)?.tool?{newTool:true}:{}),...(i&&Emphasis.mode(m.operations[i-1])!==mode?{enters:mode}:{})}}
 
 /* Choosing a step shows it once: it plays to its end and stops there, on the finished shape. */
 let stopAt=null;
