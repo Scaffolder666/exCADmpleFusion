@@ -356,7 +356,7 @@ User decision after a second review by another AI; the user approved five points
 - **Now.** The service writes the sentence and the Studio shows it. Chapters and sections are exported for one part too. 61 lines of style of the old tree view are gone.
 - **Checked.** Three models, 117 steps: every sentence, chapter and section the same, but for capital letters in 3.
 - **Undo.** `lines` in `placed.js`, `lessonOutline` in `index.html`.
-- **Status.** Not live.
+- **Status.** Live. Seen on the site with two models.
 
 ## 2027-01-01 · The AI gets a card for each skill (user: "学 CADObserver 的形式", then "都可以改")
 
@@ -365,4 +365,4 @@ User decision after a second review by another AI; the user approved five points
 - **Checked.** The same steps of two models worded with the old and the new text by the real AI: no solid bar is called a tube any more; about the same cost.
 - **Not taken over.** Questions to the learner, and layers that open only after an answer.
 - **Undo.** `prompt()` in `api/_prompts/wording.js`.
-- **Status.** Not live.
+- **Status.** Live. Seen on the site with two models.
