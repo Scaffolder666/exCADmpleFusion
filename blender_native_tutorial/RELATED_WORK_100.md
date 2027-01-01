@@ -128,6 +128,14 @@
 107. [Exploring Gesture and Gaze Proxies to Communicate Instructor’s Nonverbal Cues in Lecture Videos](https://doi.org/10.1145/3544549.3585842). Wagner et al., CHI Extended Abstracts, 2023.<br>反面的结果：用替代物显示老师的手势和视线，没有让人学得更好。
 108. [A Study of Digital Ink in Lecture Presentation](https://doi.org/10.1145/985692.985764). Anderson et al., CHI, 2004.<br>老师在幻灯片上动笔，大约四分之三是提醒“看这里”：圈、箭头、下划线、连线。这是我们让手画圈、连线、画下划线的来源。
 
+## 补充：看得出做成了没有，什么时候放手（2027-01-01 加）
+109. [Cognitive Engineering](https://doi.org/10.1201/b15703-3) °. Norman, User Centered System Design, 1986.<br>两道坎：不知道怎么做，和看不出做成了没有。Blender 里第二道很常见：复制出来的零件和原件叠在一起，切完了切割块还盖着。
+110. [Direct Manipulation Interfaces](https://doi.org/10.1207/s15327051hci0104_2). Hutchins et al., Human–Computer Interaction, 1985.<br>把界面设计得“直接”，就是让人少费力去想怎么做、做成了没有。
+111. [Improving learning transfer from stencils-based tutorials](https://doi.org/10.1145/1999030.1999050). Harms et al., IDC, 2011.<br>要帮忙时才出现提示的孩子，换一个新任务时多完成 47%。研究的是儿童，引用时要写明。
+112. [Transitioning From Studying Examples to Solving Problems: Effects of Self-Explanation Prompts and Fading Worked-Out Steps](https://doi.org/10.1037/0022-0663.95.4.774). Atkinson et al., Journal of Educational Psychology, 2003.<br>慢慢拿走提示，对相似的题有用；对很不一样的题不一定，要再加“这一步的道理是什么”。
+113. [Exploring the Assistance Dilemma in Experiments with Cognitive Tutors](https://doi.org/10.1007/s10648-007-9049-0) °. Koedinger & Aleven, Educational Psychology Review, 2007.<br>帮多少、什么时候不帮，是还没解决的问题。
+114. [Workflow Graphs: A Computational Model of Collective Task Strategies for 3D Design Software](https://doi.org/10.20380/gi2020.13). Chang et al., Graphics Interface, 2020.<br>把很多人做同一个 3D 任务的不同做法画成一张图。它比较做法，我们教一种做法。
+
 ## 要诚实写的三点
 1. **我们主要教步骤，概念只教了一点**（每步一句原因、工具解释）。不要说我们证明了概念学习。
 2. **社区只做了一半。** 模型能变成教程，文件能分享；但是没有分享网站，也没有评论。可以写成动机和以后的工作，不能写成已有的功能。

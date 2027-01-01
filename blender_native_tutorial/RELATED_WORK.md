@@ -26,7 +26,7 @@ This creates a real tension for step-by-step tutorials. A review of procedural i
 
 Solving problems without guidance can use up the mental capacity that learning needs [[23]](#r23). Studying worked examples can take less time and lead to faster solutions on similar problems [[24]](#r24), and there are established principles for designing such examples [[25]](#r25). Labels that group steps by their purpose help learners form subgoals and solve new problems [[20]](#r20). They also helped novices who were learning to build mobile apps [[21]](#r21). Learners themselves can write such labels for how-to videos, at a quality close to the author's [[22]](#r22).
 
-Support should also change over time. The idea of scaffolding comes from studies of tutoring [[28]](#r28). Cognitive apprenticeship places skills in real tasks and moves from modeling and coaching to independent work [[29]](#r29). Steps can be handed over to the learner one at a time [[26]](#r26), and support that helps novices may become a burden for people who know more [[27]](#r27). Practice is not a guarantee, however. A study of videos for software training did not find a clear benefit from adding practice [[30]](#r30).
+Support should also change over time. The idea of scaffolding comes from studies of tutoring [[28]](#r28). Cognitive apprenticeship places skills in real tasks and moves from modeling and coaching to independent work [[29]](#r29). Steps can be handed over to the learner one at a time [[26]](#r26), and support that helps novices may become a burden for people who know more [[27]](#r27). Taking worked-out steps away little by little helped with similar problems, but not reliably with quite different ones; adding questions about the principle behind each step helped with both [[112]](#r112). How much help to give, and when to hold it back, is an open problem that has been called the assistance dilemma [[113]](#r113). Practice is not a guarantee, however. A study of videos for software training did not find a clear benefit from adding practice [[30]](#r30).
 
 **What we take from this.** In each step of exCAMple the teacher demonstrates first and the learner then does the same step. Steps are grouped into chapters by purpose. We only cover the first part of this theory: the amount of support does not yet decrease as the learner improves.
 
@@ -42,7 +42,7 @@ Structure matters for longer material. Shorter videos hold attention better [[41
 
 ## 5. Interactive tutorials inside the application
 
-Early work already limited what a novice could do. Blocking common error states in a word processor led to faster and better learning [[48]](#r48). Stencils let users click only the right control: they finished 26% faster with fewer errors, but learned about as much as with a paper tutorial [[49]](#r49). ToolClips placed short videos inside the application and users completed seven times as many unfamiliar tasks as with standard online help [[50]](#r50). Pause-and-Play waits until the user has caught up with the video [[51]](#r51). DocWizards walks users through a procedure recorded from an expert [[56]](#r56), and Ambient Help keeps relevant help visible without lowering productivity [[57]](#r57). Darkening everything except one region is an effective way to direct attention, especially on large displays [[58]](#r58).
+Early work already limited what a novice could do. Blocking common error states in a word processor led to faster and better learning [[48]](#r48). Stencils let users click only the right control: they finished 26% faster with fewer errors, but learned about as much as with a paper tutorial [[49]](#r49). A later version showed the stencils only when a child asked for them. Those children completed 47% more transfer tasks than children who always saw the stencils, and did equally well in the tutorial itself [[111]](#r111). ToolClips placed short videos inside the application and users completed seven times as many unfamiliar tasks as with standard online help [[50]](#r50). Pause-and-Play waits until the user has caught up with the video [[51]](#r51). DocWizards walks users through a procedure recorded from an expert [[56]](#r56), and Ambient Help keeps relevant help visible without lowering productivity [[57]](#r57). Darkening everything except one region is an effective way to direct attention, especially on large displays [[58]](#r58).
 
 Feedback is the other main ingredient. In a programming tutor, immediate feedback gave the most efficient learning, although test results were similar across the tutored groups [[59]](#r59). GamiCAD recognizes success and failure in AutoCAD in real time, and its game version led to faster work and more completed tasks than a plain one [[53]](#r53). Other games teach through competition [[54]](#r54) or puzzles [[55]](#r55).
 
@@ -51,6 +51,8 @@ Two systems are especially close to ours. Sketch-Sketch Revolution generates a t
 **What we take from this.** exCAMple waits for the learner, checks the result of each step, and holds back the learner's input only while the teacher demonstrates. TaskLens changes the interface for a task. We leave Blender's interface as it is and teach the construction of a whole model.
 
 ## 6. Guiding the hand and the eye in 3D
+
+**Two gaps.** Norman describes two gaps between a person and a system: working out how to do what one wants (the gulf of execution), and working out from what the system shows whether it was done (the gulf of evaluation) [[109]](#r109), [[110]](#r110). Most software tutorials work on the first gap, by showing where to click. In 3D modeling the second is easy to fall into as well, because a step can succeed without a visible change. A copy lies exactly on top of its original, and after a cut the cutting piece still covers the hole.
 
 **Acting.** Direct manipulation lets people act on visible objects and see the result [[71]](#r71). Snap-dragging showed that snapping makes precise drawing possible without grids or constraints [[62]](#r62), and Snap-and-Go made alignment much faster [[63]](#r63). Help with drawing does not have to take the work away from the user: with PortraitSketch, novices made better drawings and still felt involved [[64]](#r64).
 
@@ -68,7 +70,7 @@ During a drawing step, exCAMple marks the points to click and turns on snapping.
 
 ## 7. Generating and editing tutorials
 
-**From recordings.** Grabler et al. generated photo editing tutorials from a demonstration. Users were 20–44% faster and made 60–95% fewer errors than with hand-designed tutorials or screen recordings [[75]](#r75). Chronicle keeps the whole history of a document so that others can see how each part was made [[77]](#r77). MeshFlow groups the construction of a 3D mesh into levels, and was found more helpful than video or documents for understanding it [[78]](#r78). It is the closest work to ours on 3D histories, but its history is for viewing, not for doing.
+**From recordings.** Grabler et al. generated photo editing tutorials from a demonstration. Users were 20–44% faster and made 60–95% fewer errors than with hand-designed tutorials or screen recordings [[75]](#r75). Chronicle keeps the whole history of a document so that others can see how each part was made [[77]](#r77). MeshFlow groups the construction of a 3D mesh into levels, and was found more helpful than video or documents for understanding it [[78]](#r78). It is the closest work to ours on 3D histories, but its history is for viewing, not for doing. Workflow graphs combine how several people carried out the same 3D design task in Tinkercad, and show where their ways meet and part [[114]](#r114).
 
 **From the final result.** TutorialPlan starts from a finished 2D CAD drawing and plans the steps to reproduce it as text and images [[76]](#r76). Assembly instructions have been planned from the geometry of the parts, deciding the order and the pictures together [[79]](#r79). Instructions based on how people think about assembly cut assembly time by 35% and errors by 50% [[80]](#r80). Cutaway [[81]](#r81) and exploded views [[82]](#r82) can be generated to reveal hidden parts.
 
@@ -327,12 +329,26 @@ Five limits follow from the literature.
 
 <a id="r108"></a>[108] Anderson et al., CHI (2004). [A Study of Digital Ink in Lecture Presentation](https://doi.org/10.1145/985692.985764).
 
+<a id="r109"></a>[109] Norman, in User Centered System Design (1986). [Cognitive Engineering](https://doi.org/10.1201/b15703-3).
+
+<a id="r110"></a>[110] Hutchins et al., Human–Computer Interaction (1985). [Direct Manipulation Interfaces](https://doi.org/10.1207/s15327051hci0104_2).
+
+<a id="r111"></a>[111] Harms et al., IDC (2011). [Improving learning transfer from stencils-based tutorials](https://doi.org/10.1145/1999030.1999050).
+
+<a id="r112"></a>[112] Atkinson et al., Journal of Educational Psychology (2003). [Transitioning From Studying Examples to Solving Problems: Effects of Self-Explanation Prompts and Fading Worked-Out Steps](https://doi.org/10.1037/0022-0663.95.4.774).
+
+<a id="r113"></a>[113] Koedinger & Aleven, Educational Psychology Review (2007). [Exploring the Assistance Dilemma in Experiments with Cognitive Tutors](https://doi.org/10.1007/s10648-007-9049-0).
+
+<a id="r114"></a>[114] Chang et al., Graphics Interface (2020). [Workflow Graphs: A Computational Model of Collective Task Strategies for 3D Design Software](https://doi.org/10.20380/gi2020.13).
+
 ## Notes for us (take out before submission)
 
 - **Read before citing.** Titles, authors, years and links were checked on 2026-12-28. Most papers were read as abstracts only. For [10], [12], [14], [15], [25], [27], [40], [71] not even the abstract was found, so the sentences about them are kept general.
 - **[101]–[107] were added on 2026-12-31** and read as abstracts only. For [101] and [102] the abstract was seen only through a search summary, so check both before citing. Parts of the full text of [104], [107] and [108] were read later. In the first experiment of [103] the advantage was found only for learners with little prior knowledge.
+- **[109]–[114] were added on 2027-01-01** after a review by another AI. [110], [111], [112] and [114] were read as abstracts only. For [109] and [113] no abstract was found: read them before citing. [111] studied children, not adults.
+- **An idea to test, not a claim:** a repeated operation (the spider robot has 24 outlines, 28 bevels and 35 cuts) could be shown in full the first time and handed over later. The place to draw stays visible; the keys are what the learner takes over. The player does not do this. Fading by learner level was removed on 2026-12-26.
 - **A possible gap:** a first search found no study of what a cursor's movements mean, or of their timing with speech, when software is taught. Search properly before claiming it.
 - **Read these ten first:** TaskLens [60], MeshFlow [78], Grabler et al. [75], Sketch-Sketch Revolution [52], Stencils [49], Pause-and-Play [51], TutorialPlan [76], Eiriksdottir & Catrambone [16], Learning Versus Performance [19], Product versus Process [95].
-- **107 references is a lot for one chapter.** Most venues will want it shorter. Sections 5, 7 and 9 are the ones to keep.
+- **114 references is a lot for one chapter.** Most venues will want it shorter. Sections 5, 7 and 9 are the ones to keep.
 - **Before claiming to be first,** search once more for 2020–2026 work on tutorials made by language models and on 3D/CAD tutorials.
 - The Chinese list with one reason per paper: [RELATED_WORK_100.md](RELATED_WORK_100.md). Feature by feature: [LITERATURE_SUPPORT.md](LITERATURE_SUPPORT.md).
