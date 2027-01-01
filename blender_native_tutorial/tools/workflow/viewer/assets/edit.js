@@ -37,7 +37,7 @@ function edgesRounded(m,o){const r=o.args?.recorded;if(r?.op!=='mesh.bevel')retu
   return s?.edges_on?.length||(s?.mode==='EDGE'?s.indices?.length:0)||0}
 function stepNews(m,o){const i=m.operations.indexOf(o),mode=Emphasis.mode(o);if(!(m._newTools instanceof Map))m._newTools=Emphasis.firstRound(m.operations);
   const op=o.args?.recorded?.op,edges=edgesRounded(m,o);
-  return {...(op?{op}:{}),...(edges?{edges}:{}),...(m._newTools.get(i)?.tool?{newTool:true}:{}),...(i&&Emphasis.mode(m.operations[i-1])!==mode?{enters:mode}:{})}}
+  return {...(op?{op}:{}),...(o.skill?{skill:o.skill}:{}),...(edges?{edges}:{}),...(m._newTools.get(i)?.tool?{newTool:true}:{}),...(i&&Emphasis.mode(m.operations[i-1])!==mode?{enters:mode}:{})}}
 
 /* Choosing a step shows it once: it plays to its end and stops there, on the finished shape. */
 let stopAt=null;

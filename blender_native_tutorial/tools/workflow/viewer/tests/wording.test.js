@@ -5,8 +5,8 @@ const {checkWording}=require('../api/_lib/wording.js');
 
 test('prompt writes for a 14-year-old beginner, plainly, keeping every fact',()=>{
   for(const s of ['14-year-old who has never used Blender','Keep every number, unit, key and menu name','Keep part names exactly','No hedging','Never invent a purpose'])
-    assert.ok(handler.PROMPT.includes(s),s);
-  assert.doesNotMatch(handler.PROMPT,/20\d\d-\d\d|user (decision|request)/i);
+    assert.ok(handler.prompt().includes(s),s);
+  assert.doesNotMatch(handler.prompt(),/20\d\d-\d\d|user (decision|request)/i);
 });
 
 test('a reply that drops or changes a number keeps the draft; a faithful one is used',()=>{
@@ -33,7 +33,7 @@ test('a reason or goal with a number the drafts do not have is dropped',()=>{
   assert.deepEqual(checkGoals({parts:[{name:'MountHoles',goal:'6 holes'}]},steps),{});
 });
 test('prompt asks for a reason per step and a goal per part, from evidence only',()=>{
-  for(const s of ['"why"','"goal"','only numbers that appear','Never invent a purpose'])assert.ok(handler.PROMPT.includes(s),s);
+  for(const s of ['"why"','"goal"','only numbers that appear','Never invent a purpose'])assert.ok(handler.prompt().includes(s),s);
 });
 
 test('rejects changed axes, units, signs, added numbers and command order',()=>{
@@ -60,7 +60,7 @@ test('a name is not said twice in a row, and the prompt has no reason to copy',(
   const out=checkWording({steps:[{key:'1',title:'Extrude the Top mounting plate plate',how:'Press E, then Z, type 5, Enter.'}]},
     [{key:'1',part:'Top mounting plate',how:'Press E, then Z, type 5, Enter.'}]);
   assert.equal(out[0].title,'Extrude the Top mounting plate');
-  assert.ok(!handler.PROMPT.includes('nothing hides it'));
+  assert.ok(!handler.prompt().includes('nothing hides it'));
 });
 
 test('the same reason is given once in a lesson; what the author wrote stays',()=>{
@@ -92,4 +92,18 @@ test('a Bevel of a few edges speaks of exactly those',()=>{
   assert.equal(say(24,'Round every edge.'),'Round these edges.');
   assert.equal(say(4,'Make the four corners round.'),'Make the four corners round.');
   assert.equal(say(0,'Smooth off all sharp borders.'),'Smooth off all sharp borders.');     // not one fixed number: nothing to check
+});
+
+test('the AI gets the cards of the skills in its steps, and what earlier chapters taught',()=>{
+  const {SKILLS}=require('../api/_prompts/wording.js'),p=handler.prompt([{skill:'cut'},{skill:'move'},{skill:'cut'},{skill:'other'}].filter(s=>s.skill!=='other'),['pull','nonsense']);
+  assert.deepEqual([...p.matchAll(/^- ([a-z ]+): it /gm)].map(m=>m[1]),['cut','move']);
+  assert.match(p,/Earlier chapters taught: pull\./);
+  assert.ok(!handler.prompt([{skill:'cut'}]).includes('Earlier chapters'));
+  for(const c of Object.values(SKILLS))assert.ok(c.what&&c.see&&c.not&&c.like.split(' ').length<=10&&!/\d/.test(c.like));
+  // the names the service writes on the steps (modules.py)
+  assert.deepEqual(Object.keys(SKILLS).sort(),['apply','close','copy','cut','divide','given','inset','intersect','join','move','outline','pull','repeat','rotate','round','scale','sides','start','thicken','turn round']);
+});
+test('steps without a known skill get every card',()=>{
+  const all=Object.keys(require('../api/_prompts/skills.js')).length,n=p=>[...p.matchAll(/^- [a-z ]+: it /gm)].length;
+  assert.equal(n(handler.prompt([{skill:'cut'},{}])),all);assert.equal(n(handler.prompt()),all);
 });

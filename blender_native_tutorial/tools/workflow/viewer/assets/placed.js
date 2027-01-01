@@ -99,7 +99,7 @@
     if(lesson.modules){const id=new Map(lesson.steps.map((s,i)=>[s.id,i])),of=[];units.length=0;
       lesson.modules.forEach((x,n)=>x.step_ids.forEach(s=>of[id.get(s)]=n));
       for(const {o,i} of out){const n=of[Math.max(0,i)],x=lesson.modules[n];if(units.at(-1)?.module!==n)units.push({id:'mod-'+x.id,module:n,kind:x.kind,title:x.title,step_ids:[]});units.at(-1).step_ids.push(o.id)}}
-    return {...m,id:m.id+'~placed',operations:out.map(x=>x.o),frames,content:{...m.content,steps:text,follow_units:units},blender_lesson:lesson,placed:true,_marked:false}}
+    return {...m,id:m.id+'~placed',operations:out.map(x=>{const skill=lesson.steps[x.i]?.skill;return skill?{...x.o,skill}:x.o}),frames,content:{...m.content,steps:text,follow_units:units},blender_lesson:lesson,placed:true,_marked:false}}
 
   return {apply,shapes}
 });

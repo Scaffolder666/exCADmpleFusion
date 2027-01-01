@@ -554,7 +554,7 @@ function wordSections(from,all){if(wordOff||!M?.provenance?.history_limit)return
     if(!wordPending.has(M))wordPending.set(M,new Set());
     wordPending.get(M).add(ch);
     const missing=ops.filter(x=>!wordOf(x.o)), remaining={n:Math.ceil(missing.length/WORD_BATCH)};
-    for(let i=0;i<missing.length;i+=WORD_BATCH)wordQueue.push({m:M,ch,chapter:chapters()[ch]?.title,remaining,ops:missing.slice(i,i+WORD_BATCH)});
+    for(let i=0;i<missing.length;i+=WORD_BATCH)wordQueue.push({m:M,ch,chapter:chapters()[ch]?.title,first:M.operations[chapters()[ch]?.start],remaining,ops:missing.slice(i,i+WORD_BATCH)});
 }
   wordNext()}
 // Up to four calls at once; wordingDone() resolves when nothing is queued or running (export waits for it).
@@ -566,7 +566,7 @@ async function wordOne(q){wordBusy++;const m=q.m;
   // the same action again in a module (the next side of an outline) is worded once
   const like=({o,g})=>g+'|'+objName(o)+'|'+(m.content.steps[o.id]?.title||o.id)+'|'+edgesRounded(m,o),lead=new Map();if(m.blender_lesson?.modules)q.ops.forEach(x=>{if(!lead.has(like(x)))lead.set(like(x),x)});
   const ask=lead.size?[...lead.values()]:q.ops,us=lead.size?(edits[m.id]||base(m)).units.map(u=>({...u,at:q.ops.find(x=>x.o===m.operations[u.start])})).filter(u=>u.kind&&u.at):[];
-  try{const body={model:m.title,chapter:q.chapter,...(us.length?{modules:us.map(u=>({key:stepKey(m.operations[u.start]),kind:u.kind,name:u.rule,steps:ask.filter(x=>x.g===u.at.g).map(x=>stepKey(x.o))}))}:{}),
+  try{const taught=[...new Set(m.operations.slice(0,m.operations.indexOf(q.first)).map(o=>o.skill).filter(Boolean))],body={model:m.title,chapter:q.chapter,...(taught.length?{taught}:{}),...(us.length?{modules:us.map(u=>({key:stepKey(m.operations[u.start]),kind:u.kind,name:u.rule,steps:ask.filter(x=>x.g===u.at.g).map(x=>stepKey(x.o))}))}:{}),
       steps:ask.map(({o,sec})=>{const r=m.content.steps[o.id]||{};return {key:stepKey(o),section:sec,part:objName(o),mode:o.args?.recorded?.mode||'',title:r.title||'',how:r.how||'',...stepNews(m,o)}})};
     const r=await EXCUpload.ask('/api/wording',body,2);
     if(!r?.ok){wordOff=true;aiStatus('AI wording is unavailable. Recorded instructions are kept. Reload to retry.');return}
