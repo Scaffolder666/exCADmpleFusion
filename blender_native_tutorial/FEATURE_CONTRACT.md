@@ -2896,4 +2896,4 @@ Feature IDs changed: F12 (darkening), F13 (marks of an outline, the tool's own b
 - Bevel: Segments is set in the tool's own bar before the drag. Blender keeps it there, so it is asked for only when it differs. The panel at the bottom left forgets it (checked with a simulated mouse in Blender 5.3). The player only reads the learner's value.
 - The STEP generation prompt names the new place of Segments. Playback still changes nothing in the learner's scene, selection, mode, tool or Undo.
 
-Automated tests: the play-through of the whole lesson in Blender is still running.
+Automated tests: `tests` 280 passed, 1 skipped; `puree_ui` 329 passed, 9 skipped; `test_csg_first` 12 passed; website 102 passed. In a real Blender 5.3 window a scripted learner played all 406 steps of the spider robot, in sections, with the final code. Edges and faces to click and the drag of a handle are skipped by this learner. Not done: the whole robot in one go, a Mac, a trial by a person. One outline of the robot has 37 corners.
