@@ -132,27 +132,37 @@ def _sync_units():
         u.system=write[0];u.scale_length=write[1]
         if write[0]!='NONE':u.length_unit=write[2]
     S['units_saved']=(scene.session_uid,keep) if keep else None
-    _sync_grid(want)
+    _sync_view(want,scene_units.reach(_model_span()) if lesson and not S['worker'] else None)
 
 
-def _sync_grid(units):
-    """The grid scale of the tutorial's own 3D view, set and put back together with the mm units (user decision
-    2026-12-26), so that a part added from Blender's menu has the right size at once. Nothing else in the view is written."""
+def _sync_view(units,reach):
+    """The tutorial's own 3D view, set and put back together with the mm units: its grid scale (user decision 2026-12-26),
+    so that a part added from Blender's menu has the right size at once, and for a large model how far it sees
+    (scene_units.reach). Nothing else in the view is written."""
+    wanted={'grid_scale':units and units[1],**dict(zip(('clip_start','clip_end'),reach or ()))}
+    wanted={k:v for k,v in wanted.items() if v}
     views={space.as_pointer():space for screen in bpy.data.screens for area in screen.areas for space in area.spaces if space.type=='VIEW_3D'}
-    found=TEACHER.target(S['window_id'],S['area_id']) if units and S['window_id'] else None
+    found=TEACHER.target(S['window_id'],S['area_id']) if wanted and S['window_id'] else None
     here=found[1].spaces.active.as_pointer() if found else None
-    if units and here is None:return
-    saved=S.get('grid_saved')
+    if wanted and here is None:return
+    saved=S.get('view_saved')
     if saved and saved[0]!=here:                    # closed, or the tutorial is in another view now
-        if saved[0] in views:_write_grid(views[saved[0]],None,saved[1])
+        if saved[0] in snapping.OPENED:return       # cut open for an outline: first that is put back
+        if saved[0] in views:_write_view(views[saved[0]],{},saved[1])
         saved=None
-    S['grid_saved']=(here,_write_grid(views[here],units[1],saved[1] if saved else None)) if here in views else None
+    S['view_saved']=(here,_write_view(views[here],wanted,saved[1] if saved else {})) if here in views else None
 
 
-def _write_grid(view,want,saved):
-    write,keep=scene_units.plan_grid(float(view.overlay.grid_scale),want,saved)
-    if write:view.overlay.grid_scale=write
-    return keep
+def _write_view(view,wanted,saved):
+    kept={}
+    for name in {**wanted,**saved}:
+        at=view.overlay if name=='grid_scale' else view
+        now=float(getattr(at,name));want=wanted.get(name);own=(saved.get(name) or (now,))[0]
+        if want and at is view:want=max(own,want)          # a learner who sees further than that keeps it
+        write,keep=scene_units.plan_grid(now,want,saved.get(name))
+        if write:setattr(at,name,write)
+        if keep:kept[name]=keep
+    return kept
 
 
 def _sync_snap():
@@ -7311,7 +7321,7 @@ def unregister():
     S['hud_open']=False;S['hud_token']+=1
     if S['hud']:S['hud'].reset_input()
     S['hud']=None
-    try:_sync_units();snapping.remove()          # the learner's own units and snap settings back
+    try:snapping.remove();_sync_units()          # the learner's own units and snap settings back
     except Exception:pass
     worker=S.get('worker')
     if worker and worker.poll() is None:

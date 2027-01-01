@@ -30,8 +30,18 @@ def same(a, b):
     return a is not None and b is not None and a[0] == b[0] and a[2] == b[2] and abs(float(a[1]) - float(b[1])) < 1e-9
 
 
+def reach(span):
+    """(Clip Start, End) of a view that can show a model of this size from outside, or None where Blender's own .01 to 1000
+    units are enough. In mm Blender sees only 1 m far: of a shelf nothing was seen. Powers of two, so that Blender gives
+    back exactly what was written; the start grows too, or the surfaces flicker."""
+    times = 1
+    while 1000 * times < 10 * span:
+        times *= 2
+    return (times / 32, 1000. * times) if times > 1 else None
+
+
 def plan_grid(current, want, saved):
-    """As plan(), for the grid scale of one 3D view; want: target()'s Unit Scale. With it Add ▸ Mesh makes a shape
+    """As plan(), for one number of a 3D view, as its grid scale; want there: target()'s Unit Scale. With it Add ▸ Mesh makes a shape
     2 units large, as without a lesson (user decision 2026-12-26); in mm alone Blender makes it 2 m, far too big."""
     row = lambda v: None if v is None else ('', v, '')
     write, keep = plan(row(current), row(want), saved and (row(saved[0]), row(saved[1])))

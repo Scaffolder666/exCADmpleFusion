@@ -73,6 +73,13 @@ class SceneUnitsTests(unittest.TestCase):
         self.assertEqual(U.plan_grid(.001, None, saved), (1., None))         # closed: the learner's own
         self.assertEqual(U.plan_grid(.5, None, saved), (None, None))         # changed by the learner: kept
 
+    def test_a_large_model_is_not_out_of_sight(self):
+        self.assertIsNone(U.reach(100))                                      # Blender's own view is enough
+        for span in (101, 300, 862, 2500, 40000):
+            start, end = U.reach(span)
+            self.assertGreaterEqual(end, 10 * span)
+            self.assertLess(start, span / 500)                               # near things are not cut away
+
 
 if __name__ == '__main__':
     unittest.main()
