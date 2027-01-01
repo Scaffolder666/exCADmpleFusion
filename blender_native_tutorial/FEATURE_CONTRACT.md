@@ -2937,3 +2937,5 @@ User request: run the whole way, with other models too. Feature IDs changed: F04
 - When "Part" gets its name, "Part 5" is not changed with it.
 - Studio: a cut that leaves as many points as before no longer pulls the part out of shape in the animation; a cut that is made fast later says what it cuts with, with the icon of Boolean; a Boolean is never called Bevel.
 - Player: the yellow line around what a turn changes follows only edges of the shape. Before, rounding a corner of a large flat plate drew lines criss-cross over it (`_around`).
+- Player: a model larger than about 10 cm could lie further away than Blender shows (1000 units, in mm one metre): of a shelf of 80 cm the learner saw almost nothing. While a lesson is open, Clip Start and End of the tutorial's own 3D view now fit the model (`scene_units.reach`); they are put back with the grid scale. A learner who sees further keeps that.
+- Player: a drawn board whose diagonal happened to fit its height was measured as a cube, and the step never became right, however well it was drawn (`_new_part`).

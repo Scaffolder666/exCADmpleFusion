@@ -87,3 +87,19 @@ def test_too_small_from_the_right_corner_is_small_not_another_place():
     half = [(x, y, z) for x in (-1., 0.) for y in (-1., 0.) for z in (-1., 1.)]
     beside = [(x+.8, y, z) for x, y, z in cube()]
     assert n.drawn(half, box, .3) == 'small' and n.drawn(beside, box, .3) == 'away'
+
+
+def test_a_drawn_box_is_not_measured_as_a_cube():
+    """A box has x, y and z, not one size; a board of 1 x 18.4 x 13.2 happens to measure as a cube, and was never right."""
+    import ast, types
+    src = PATH.with_name('blender_adapter.py').read_text()
+    code = next(ast.get_source_segment(src, n) for n in ast.parse(src).body if isinstance(n, ast.FunctionDef) and n.name == '_new_part')
+    obj = types.SimpleNamespace(name='Cube', type='MESH', mode='OBJECT', data=types.SimpleNamespace(vertices=[]), matrix_world=types.SimpleNamespace(translation=(0, 0, 0)))
+    win = types.SimpleNamespace(view_layer=types.SimpleNamespace(objects=types.SimpleNamespace(active=obj)))
+
+    def never(*_):
+        raise AssertionError('measured as a whole shape')
+    space = dict(_shape_spec=lambda i: {'type': 'obj_drawn', 'shape': {'x': 1, 'y': 18.4078, 'z': 13.2392}, 'kind': 'cube', 'location': (0, 0, 0)},
+                 _learner_window=lambda: (win, None, None), new_shape=types.SimpleNamespace(wrong=never), _drawn_wrong=lambda o, s: None, S={'parts_before': {0: set()}})
+    exec(code, space)
+    assert space['_new_part'](0) == (obj, None)

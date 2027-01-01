@@ -3218,8 +3218,7 @@ def _new_part(index):
     spec=_shape_spec(index);win,_,_=_learner_window();obj=win.view_layer.objects.active if win else None
     if spec is None or obj is None or obj.type!='MESH' or obj.mode!='OBJECT':return None
     mesh=obj.data;m=obj.matrix_world;at=m.translation
-    wrong='shape' if len(mesh.vertices)>1000 else new_shape.wrong(spec['kind'],spec['shape'],[tuple(m@v.co-at) for v in mesh.vertices],[h-w for h,w in zip(at,spec['location'])])
-    if spec['type']=='obj_drawn':wrong=_drawn_wrong(obj,spec)
+    wrong=_drawn_wrong(obj,spec) if spec['type']=='obj_drawn' else 'shape' if len(mesh.vertices)>1000 else new_shape.wrong(spec['kind'],spec['shape'],[tuple(m@v.co-at) for v in mesh.vertices],[h-w for h,w in zip(at,spec['location'])])
     before=(S.get('parts_before') or {}).get(index)
     return (obj,wrong) if before is not None and obj.name not in before or wrong is None and len(_scene_parts())>=spec['objects'] else None
 
