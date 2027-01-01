@@ -205,7 +205,6 @@ kbd{font:600 12px/1 system-ui,sans-serif;min-width:24px;padding:5px 6px;border-r
 @media(max-width:720px){.cols{grid-template-columns:minmax(0,1fr)}.vis{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 body .source-model .bar,body .source-model + .cap{display:none}.tl .ts{font-size:12px}#studioReadiness{display:none!important}#studioDetails{margin-left:auto}#studioStatus{flex:1;min-width:180px}#studioProgress{flex-basis:100%;padding:5px 2px 6px;min-width:0}.progress-head{display:flex;justify-content:space-between;gap:10px;font-size:13px;margin-bottom:7px}.progress-head span,#progressDetail{color:var(--mute);font-variant-numeric:tabular-nums}.progress-track{position:relative;height:7px;background:var(--sub);border-radius:10px;overflow:hidden}.progress-track #progressFill{height:100%;background:var(--blue);border-radius:10px;transition:width .25s}.progress-track.is-running:after{content:"";position:absolute;top:0;bottom:0;width:15%;left:var(--phase-start,0%);background:linear-gradient(90deg,transparent,var(--blue),transparent);animation:studioPulse 1.6s ease-in-out infinite alternate}.progress-track.is-error #progressFill{background:#b42318}.progress-track.is-paused #progressFill{background:#9a6700}.progress-labels{display:grid;grid-template-columns:repeat(4,1fr);font-size:11px;color:var(--mute);margin:5px 0 3px}.progress-labels span.active{color:var(--blue);font-weight:700}.progress-labels span.done{color:#16804a}@keyframes studioPulse{from{transform:translateX(0);opacity:.25}to{transform:translateX(65%);opacity:.9}}@media(prefers-reduced-motion:reduce){.progress-track.is-running:after{animation:none}}
-#authorMapToggle{align-self:flex-start;margin:4px 0 8px;font-size:12px}
 .teaching-note{font-size:13px;border-left:3px solid var(--line);padding:5px 9px;margin:7px 0;color:var(--mute)}
 .teaching-note.strong{border-color:var(--blue);color:var(--fg);background:var(--bluebg)}
 
@@ -231,68 +230,12 @@ body .source-model .bar,body .source-model + .cap{display:none}.tl .ts{font-size
 .tree-tile-ghost{max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #tree.graph .gn[aria-label^=":"]{cursor:grab}
 
-#tree.graph.compact-tree{display:block;overflow:auto;cursor:auto;touch-action:pan-y;padding:12px;min-height:250px}
-.compact-tree .ct-root{border:1px solid var(--line);border-radius:9px;background:#f3f0ff;padding:10px;font-size:13px;font-weight:700}
-.ct-branches,.ct-sections{border-left:2px solid #c5c9d5;margin-left:9px;padding-left:12px}
-.ct-chapter{margin-top:10px}
-.ct-chapter-head,.ct-section-name{border:0;background:transparent;color:var(--fg);text-align:left}
-.ct-chapter-head{display:flex;align-items:center;gap:7px;width:100%;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--panel);font-weight:650}
-.ct-chapter-head b,.ct-section-name b{font-size:10px;background:#e8eaf0;color:#42495a;border-radius:5px;padding:3px 5px}
-.ct-chapter-head small{margin-left:auto;color:#a65e12}
-.ct-chapter-head.ct-open{border-color:#a5b4fc}
-.ct-section{border:1px solid var(--line);border-radius:9px;background:var(--panel);padding:7px;margin:8px 0}
-.ct-section.ct-active{border-color:#8b83dd;background:#faf9ff}
-.ct-section-head{display:flex;align-items:center;gap:3px}
-.ct-section-name{flex:1;font-size:12px;font-weight:650;padding:2px}
-.ct-add{padding:1px 6px;border:1px solid var(--line);background:var(--panel);border-radius:5px}
-.ct-tiles,.ct-step-group{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
-.ct-tiles{margin-top:7px}
-.ct-step,.ct-note{touch-action:none;cursor:grab;border-radius:6px;border:1px solid #9dbce7;background:#e6f2ff;color:#17436e;font-size:12px;font-weight:650;padding:5px}
-.ct-step{width:30px;height:30px;display:grid;place-items:center}
-.ct-step.ct-current{outline:2px solid var(--blue);outline-offset:1px}
-.ct-note{background:var(--tile,#ede9fe);color:#43316b;border-color:#c4b5fd;font-size:10px;min-height:27px}
-.ct-note.ct-high{border:2px solid #6d28d9}
-.ct-menu{border-top:1px solid var(--line);margin-top:7px;padding-top:6px}
-.ct-menu:not([hidden]){display:grid;gap:4px}
-.ct-menu label{font-size:11px;color:var(--mute)}
-.ct-menu select{font:inherit}
-.ct-menu button{display:flex;gap:6px;align-items:center;text-align:left;font-size:11px}
-.ct-menu i{width:12px;height:12px;border-radius:3px}
-.ct-carry{opacity:.45}
-.ct-drop{outline:2px solid #7c3aed!important;background:#ede9fe!important}
-.ct-denied{outline:1px dashed #c17b25}
-.ct-ghost{position:fixed;pointer-events:none;z-index:9999;border-radius:6px;background:#e6f2ff;padding:7px 10px;box-shadow:0 4px 14px #0003}
-.ct-ghost-ok{background:#6d28d9;color:white}
 
-.compact-tree .ct-thumb{width:42px;height:32px;object-fit:contain;flex:none;border-radius:4px;background:#e9ebf1}
-.compact-tree .ct-section-name{display:flex;align-items:center;gap:5px;min-width:0;line-height:1.25}
-.compact-tree .ct-chapter-head .ct-thumb{width:44px;height:34px}
-.compact-tree .ct-step-group{display:flex;flex-direction:column;align-items:stretch;gap:3px;min-width:0}
-.compact-tree .ct-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
-.compact-tree .ct-step{width:auto;height:auto;min-height:60px;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:3px;text-align:left;padding:4px;line-height:1.2;font-size:11px;min-width:0}
-.compact-tree .ct-step .ct-thumb{width:100%;height:50px}
-.compact-tree .ct-step span{overflow-wrap:anywhere}
-.compact-tree .ct-note{align-self:start;justify-self:start;min-height:24px}
-.ct-thumb.ct-no-image{visibility:hidden}
 
 #notes .inline-teaching-editor{display:grid;grid-template-columns:1fr auto auto;gap:5px;padding:8px;margin:7px 0;border:1px solid var(--line);border-radius:6px}
 #notes .inline-teaching-editor textarea{grid-column:1/-1;width:100%;font:inherit;resize:vertical}
 
 /* Visual hierarchy for the existing Blender tutorial tree. */
-#tree.graph.compact-tree{padding:12px 10px}
-.compact-tree .ct-root{background:var(--sub);border-color:var(--line);font-size:12px;color:var(--mute);padding:8px 10px}
-.compact-tree .ct-branches,.compact-tree .ct-sections{border-left:1px solid var(--line);margin-left:7px;padding-left:9px}
-.compact-tree .ct-chapter{margin-top:9px}
-.compact-tree .ct-chapter-head{background:var(--panel);border:1px solid var(--line);padding:9px;gap:8px;font-size:14px;font-weight:700;line-height:1.25}
-.compact-tree .ct-chapter-head.ct-open{border-color:var(--blue);background:var(--bluebg)}
-.compact-tree .ct-section{background:var(--panel);border-color:var(--line);padding:8px;margin:7px 0}
-.compact-tree .ct-section.ct-active{background:var(--panel);border-color:#9aa9c5;box-shadow:inset 3px 0 0 var(--blue)}
-.compact-tree .ct-section-name{font-size:13px;font-weight:650;gap:6px}
-.compact-tree .ct-chapter-head b,.compact-tree .ct-section-name b{background:var(--sub);color:var(--mute);font-size:10px}
-.compact-tree .ct-tiles{align-items:start;gap:6px;margin-top:8px}
-.compact-tree .ct-step{background:var(--panel);border-color:var(--line);color:var(--ink);font-size:11.5px;font-weight:550;gap:4px;padding:5px;min-height:0}
-.compact-tree .ct-step .ct-thumb{height:48px}
-.compact-tree .ct-step.ct-current{outline:1.5px solid var(--blue);outline-offset:0;background:var(--bluebg)}
 #notes .chsum .chap{border:0;padding:0;letter-spacing:normal;font-size:16px;color:var(--ink);font-weight:700}
 #notes .chsum .chn{font-size:11px;letter-spacing:.04em;color:var(--mute)}
 #notes .sec h3{font-size:21px;font-weight:650;line-height:1.25}
@@ -301,9 +244,6 @@ body .source-model .bar,body .source-model + .cap{display:none}.tl .ts{font-size
 #notes .stask,#notes .sth{line-height:1.5}
 
 /* Thumbnails remain on chapter and section headings. */
-.compact-tree .ct-tiles{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
-.compact-tree .ct-step-group{display:flex;flex-direction:row;align-items:center;gap:4px}
-.compact-tree .ct-step{width:30px;height:30px;min-height:30px;display:grid;place-items:center;padding:0;font-size:12px}
 
 /* Studio workspace */
 :root {
@@ -392,7 +332,6 @@ body { font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif; }
   background-image: radial-gradient(var(--graph-dot) .7px, transparent .8px);
   background-size: 16px 16px;
 }
-#tree.graph.compact-tree { background: var(--panel); padding: 10px; }
 #tree.layers { padding: 6px 9px; }
 #tree.layers .lrow { min-height: 39px; gap: 7px; }
 #tree.layers .l0 { background: var(--sub); margin-bottom: 3px; }
@@ -1739,6 +1678,11 @@ function outlineAssemblies(){const seen=new Set(),secs=sections();
       if(ps.length){parts.push(...ps);sects.push({title:s.title,parts:ps})}});
     return {title:c.title,why:whyOf(k),parts,sections:sects}}).filter(a=>a.parts.length);
   return {model:M.title,assemblies:out}}
+// What the Blender lesson takes from the Studio: its chapters and its sections, also when the model is one part.
+function lessonOutline(){const L=M.blender_lesson;if(!L.modules)return M.content.assemblies?outlineAssemblies():null;
+  const taught=new Set(L.steps.flatMap(s=>[String(s.rec),'mod:'+s.part+':'+s.args?.name]));
+  return {...(M.content.assemblies||chapters().length===1?outlineAssemblies():{}),modules:sections().map(s=>{let i=s.start;while(i<s.end&&!taught.has(stepKey(M.operations[i])))i++;
+    return {first:stepKey(M.operations[i]),title:s.title,why:s.why||''}})}}
 function exportOutline(){const a=outlineAssemblies(),blob=new Blob([JSON.stringify(a,null,1)],{type:'application/json'}),l=document.createElement('a');
   l.href=URL.createObjectURL(blob);l.download=(M.title||'model').replace(/[^A-Za-z0-9_-]+/g,'_')+'.lesson.assemblies.json';l.click();setTimeout(()=>URL.revokeObjectURL(l.href),1000)}
 // Export lesson (user decision 2026-12-23): the Blender player plays only what the author exports here.
@@ -1753,7 +1697,7 @@ function stepKey(o){const seq=o?.args?.recorded?.seq;return seq!=null?String(seq
 async function exportBlenderLesson(){if(!M.blender_lesson&&recorded()){$('save').hidden=false;$('save').textContent='This draft has no Blender lesson inside. Upload the .blend file, then export again.';return}
   if(!M.blender_lesson)return exportOutline();
   const b=$('outB'),was=b.textContent;b.disabled=true;b.textContent='Exporting…';
-  try{if(M.content.assemblies){wordSections(secSel,true);b.textContent='Writing steps…';await wordingDone();b.textContent='Exporting…'}const r=await EXCUpload.ask(REPLAY_URL.replace(/\/$/,'')+'/lesson',{lesson:M.blender_lesson,outline:M.content.assemblies?{...outlineAssemblies(),...(M.blender_lesson.modules?{modules:sections().map(s=>({first:stepKey(M.operations[s.start]),title:s.title,why:s.why||''}))}:{})}:null,texts:authorTexts()});
+  try{if(M.content.assemblies){wordSections(secSel,true);b.textContent='Writing steps…';await wordingDone();b.textContent='Exporting…'}const r=await EXCUpload.ask(REPLAY_URL.replace(/\/$/,'')+'/lesson',{lesson:M.blender_lesson,outline:lessonOutline(),texts:authorTexts()});
     const L=r?.out;if(!r?.ok||!L?.steps)throw new Error(L?.error||'The Blender service could not be reached. Please export again.');
     // Keep structured authoring metadata alongside the player-compatible text.
     TeachingSuggestions.syncModules(authorSide());

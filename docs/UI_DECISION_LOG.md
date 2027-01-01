@@ -348,4 +348,12 @@ User decision after a second review by another AI; the user approved five points
 - **Before.** Only a STEP file came with a table of modules. A hand-recorded model had the older grouping, and its saved modifiers stood last, with one shown twice ("Fine-tune the shape", then "Array").
 - **Now.** The service sends the modules for both. The sections are "Make the …", "Round the …", "Go on with the …", "Repeat the …". A saved modifier stands where the lesson has it, once.
 - **Undo.** `saved_at` in `placed.js`; `lesson["modular"]` in `recording_to_lesson.py`.
-- **Status.** Seen in a browser with this code on one hand-recorded model of one part.
+- **Status.** Live. Seen on the site with two models.
+
+## 2027-01-01 · The Studio and Blender say the same (user: "确保统一")
+
+- **Before.** Without AI words the Studio had its own sentences: "Trim the sharp edges." where Blender said "Round the edges of the marked face.", and "Pull the face out." for a face that is pushed in. A lesson of one part also had other chapter names in Blender, and section names edited here were not exported.
+- **Now.** The service writes the sentence and the Studio shows it. Chapters and sections are exported for one part too. 61 lines of style of the old tree view are gone.
+- **Checked.** Three models, 117 steps: every sentence, chapter and section the same, but for capital letters in 3.
+- **Undo.** `lines` in `placed.js`, `lessonOutline` in `index.html`.
+- **Status.** Not live.

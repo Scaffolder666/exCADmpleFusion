@@ -60,3 +60,7 @@ test('a saved modifier stands where the lesson has it, once',()=>{
   const L=lesson();L.steps=[...L.steps.filter(s=>s.part==='Plate'),step('p1:7','Plate','object.modifier_add',6,{name:'Array'}),step('p1:8','Plate','object.modifier_set',7,{name:'Array'})];
   assert.deepEqual(apply(m,L).operations.slice(-2).map(o=>o.args.modifier),['Bevel','Array']);
 });
+test('the card says the sentence Blender will show',()=>{
+  const L=lesson();L.steps.find(s=>s.args?.name==='Bevel').do='Give the plate a Bevel: the tool that rounds sharp edges.';
+  const r=apply(model(),L);assert.equal(r.content.steps.c.do,'Give the plate a Bevel: the tool that rounds sharp edges.');
+});

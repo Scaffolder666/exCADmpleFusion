@@ -90,6 +90,10 @@
         if(saved_at==null)last=Math.max(last,i??last);
         out.push({o:saved(o,lesson,text),i:saved_at??last,k:out.length})}}
     if(!lesson.modules)for(const u of m.content.follow_units||[]){const left=u.step_ids.filter(id=>!gone.has(id));if(left.length)units.push({...u,step_ids:left})}
+    // the sentence Blender will show; for a saved modifier the one that says what it is for
+    const lines=new Map();lesson.steps.forEach(s=>{const key=s.rec!=null&&!/^object\.modifier/.test(s.operator)?String(s.rec):s.args?.name?s.part+'|'+s.args.name:'';
+      if(key&&s.do&&(!lines.has(key)||s.args?.settings?.object))lines.set(key,s.do)});
+    for(const {o} of out){const seq=o.args?.recorded?.seq,line=lines.get(o.args?.modifier?nameOf(o)+'|'+o.args.modifier:String(seq));if(line&&!text[o.id]?.do)text[o.id]={...text[o.id],do:line}}
     out.sort((a,b)=>a.i-b.i||a.k-b.k);
     // a lesson that comes with modules (service, modules.py): these are its sections
     if(lesson.modules){const id=new Map(lesson.steps.map((s,i)=>[s.id,i])),of=[];units.length=0;
