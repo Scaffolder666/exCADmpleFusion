@@ -263,6 +263,9 @@ def header_boxes(edit,width,ui):
     return boxes
 
 
+TOOL_BAR={'segments':(98.,152.)}       # x and width of a setting in the Bevel tool's own bar, at UI scale 1 (measured at 1, 1.25 and 2)
+
+
 # When the computed layout cannot be trusted (user request 2026-12-08: "another
 # person's Blender looks different"), the player frames the whole header or
 # toolbar and names the control in words (plus a shortcut) instead of drawing a

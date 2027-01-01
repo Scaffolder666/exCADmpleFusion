@@ -746,7 +746,11 @@ def step():
                         for i in ids:bm.verts[i].select_set(True)
                         bm.select_flush(True);bmesh.update_edit_mesh(obj.data)
                         acts['did'] = time.monotonic();acts['did_need'] = need;return .3
-            if need == 'select' and not str(step.get('select')).startswith('all_') or need in ('operation', 'use', 'segments'):
+            if need == 'segments':           # in the tool's bar; Blender keeps it for the next edges
+                spec = nt._sub(step, need)['check']
+                setattr(win.workspace.tools.from_space_view3d_mode('EDIT_MESH', create=False).operator_properties(spec['operator']), spec['name'], spec['value'])
+                print('[gui] SEGMENTS', turn['first'], spec['value']);acts['did'] = time.monotonic();acts['did_need'] = need;return .3
+            if need == 'select' and not str(step.get('select')).startswith('all_') or need in ('operation', 'use'):
                 acts.setdefault('skipped', set()).add((turn['first'], need))
                 nt._hud_action(bpy.context, area, region, 'TURN_SKIP', None);return .3     # clicking given edges/faces or the panel's menu needs a real mouse: skipped
             if acts['did'] and time.monotonic()-acts['did'] > (25. if MOUSE else 6.):return finish(False, 'action hold did not tick %s: %s / %s / mode %s'%(need, turn.get('checklist'), S.get('status'), win.view_layer.objects.active.mode))

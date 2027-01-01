@@ -1197,6 +1197,11 @@ def _draw_opening_window_spotlight():
     _dim_except(ctx.region.width,ctx.region.height,hole,OPENING_DIM)
 
 
+def _ui_region(target):
+    """The kind of Blender region a real control is in."""
+    return 'TOOLS' if isinstance(target,tuple) else 'HUD' if target==op_actions.REDO_ANCHOR else 'TOOL_HEADER' if target in blender_look.TOOL_BAR else 'HEADER'
+
+
 def _control_point(ctx,target,mode=None):
     """Centre of a real Blender control in this viewport's pixels, for the
     teacher's hand (script review 2026-12-10: the mouse goes to the control):
@@ -1204,8 +1209,7 @@ def _control_point(ctx,target,mode=None):
     picks its button), 'add' or 'Face' in the header. None when the layout
     cannot be trusted (then the hand stays in the view). Read-only."""
     view=ctx.region
-    kind='TOOLS' if isinstance(target,tuple) else 'HEADER'
-    region=next((r for r in ctx.area.regions if r.type==kind and r.width>1 and r.height>1),None)
+    region=next((r for r in ctx.area.regions if r.type==_ui_region(target) and r.width>1 and r.height>1),None)
     if region is None:return None
     try:box,exact=_ui_place(ctx,region,target,edit=True if target in ('selectmode','Face','Mesh','Vertex') else None)
     except Exception:return None
@@ -1454,6 +1458,21 @@ def _draw_outline_marks():
                 x=c.x+(r+4*k if away.x>=0 else -3*r-4*k);cap=sub_key['keycap'];_card(x,c.y-r,2*r,2*r,k,fill=(1,1,1,1),radius=4,shadow=False,line=1.5)
                 _font(x+r-_measure(cap,fs)/2,c.y-fs*.36,cap,fs,INK);taken.append(Vector((x+r,c.y)))
     finally:gpu.state.line_width_set(1);gpu.state.blend_set('NONE')
+
+
+def _draw_bar_value():
+    """Under a setting in the tool's own bar: what to set it to, until it is set. Draw-only."""
+    turn=S.get('turn') or {};ctx=bpy.context
+    if turn.get('phase')!='you' or turn.get('ok_at') or turn.get('first')==START or ctx.region.type!='WINDOW':return
+    key=next((it['key'] for it in turn.get('checklist') or () if not it['done']),None);sub=key and _sub(S['lesson']['steps'][turn['first']],key)
+    if not sub or sub['check'].get('type')!='tool_setting':return
+    bar=next((r for r in ctx.area.regions if r.type=='TOOL_HEADER' and r.width>1 and r.height>1),None)
+    box,exact=_ui_place(ctx,bar,sub['anchor']) if bar else (None,False)
+    if not exact:return
+    k=_k();fs=round(14*k);text=f"Set to {sub['check']['value']}";w=_measure(text,fs)+16*k;h=24*k
+    x=bar.x-ctx.region.x+box[0]+box[2]-w;y=bar.y-ctx.region.y-h-4*k;gpu.state.blend_set('ALPHA')
+    try:_card(x,y,w,h,k,fill=FOCUS_YELLOW,radius=6,shadow=False,line=1.5);_font(x+8*k,y+h/2-fs*.36,text,fs,INK)
+    finally:gpu.state.blend_set('NONE')
 
 
 DRAW_MARKS=('1  Press here','2  Let go here','3  Click up here')
@@ -2119,6 +2138,7 @@ def _straight_on(pos,now,scripted):
         end=pos['step_start']+float(step.get('duration',10))*.79+1e-6
         if pos['stage']=='OPERATE' and not TEACHER.voice_pending():S['elapsed']=max(S['elapsed'],end)
         return False
+    if todo is not None:todo=next((n for n in range(todo,len(subs)) if not _action_done(i,subs[n]['key'])),todo)      # what is set already is not waited for
     if todo is None or _action_done(i,subs[todo]['key']) or not _acts(i,[subs[todo]['key']],False):return False
     a,b=op_actions.spans(subs)[todo];at=pos['step_start']+float(step.get('duration',10))*(.32+(.79-.32)*(a+.9*(b-a)))+1e-6
     if S['elapsed']>=at:return False
@@ -2180,6 +2200,8 @@ def _need_acts(index,need,first):
         elif need.split(':')[0] in PART_TOOLS:
             tool=_part_tool(step,sub);keys=[x['key'] for x in _subs(step)];before=keys[keys.index(need)-1] if keys.index(need) else ''
             if tool and control(('tool',tool)) and _act_pull(sub,0.):out=performing.pull(sub['hand'],tool,before.split(':')[0]==need.split(':')[0] or getattr(win.workspace.tools.from_space_view3d_mode('OBJECT',create=False),'idname','')==tool)
+        elif sub['check'].get('type')=='tool_setting':
+            if control(sub['anchor']):out=performing.bar(sub['check']['name'].title(),sub['check']['value'],sub['anchor'])
         elif need=='use' and op in performing.PULLS and not _draws_corner(step):
             if _act_pull(sub,0.):out=[performing.beat(performing.PULLS[op],'drag','drag',sweep=(0.,1.))]
             elif op=='mesh.bevel' and _handle_middle(step):out=[performing.beat(performing.AROUND[0],'handle','circle'),performing.beat(performing.AROUND[1],'handle','rest')]
@@ -2835,6 +2857,7 @@ def _draw_viewport_pixels():
     if player:
         if not _outline_asked():_draw_teacher_blender_ui()       # nothing lies on the outline while it is drawn
         if not _hand_lit():_draw_outline_marks();_draw_teacher_gesture()
+        _draw_bar_value()
         _draw_opening_window_spotlight()
     _draw_hud()
     if player:_draw_orientation_view_frame()
@@ -3122,6 +3145,7 @@ def _sub_done(index,action):
         try:return _check_turn(index,index)[0]=='match'
         except Exception:return False
     if spec['type']=='tool':return _learner_tool_id()==spec['id']
+    if spec['type']=='tool_setting':return _tool_setting(spec)==spec['value'] or _sub_done(index,'use')
     if spec['type']=='outline':return outline_drawing.done(spec['what'],S['lesson']['steps'][index],_outline_state())
     if spec['type'].startswith(('obj_','mod_','curve_')):   # whole-part checks: placement, modifier stack, curve points
         try:
@@ -3134,6 +3158,13 @@ def _sub_done(index,action):
     ref=(S.get('op_ref') or {}).get(index);now=_learner_parts()
     if ref is None or now is None:return False
     return op_actions.check(spec,ref,now,_teacher_span(index))
+
+
+def _tool_setting(spec):
+    """The value the learner's own tool has in its bar, or None while another tool is picked. Read-only."""
+    if _learner_tool_id()!=spec['tool']:return None
+    tool=_learner_window()[0].workspace.tools.from_space_view3d_mode('EDIT_MESH',create=False)
+    return getattr(tool.operator_properties(spec['operator']),spec['name'])
 
 
 def _shape_spec(index):
@@ -5218,8 +5249,7 @@ def _ui_exact(target):
     try:
         _,area,_=_learner_window()
         if area is None:return True
-        kind='TOOLS' if isinstance(target,tuple) else 'HUD' if target==op_actions.REDO_ANCHOR else 'HEADER'
-        region=next((r for r in area.regions if r.type==kind and r.width>1),None)
+        region=next((r for r in area.regions if r.type==_ui_region(target) and r.width>1),None)
         if region is None:return False
         return _ui_place(bpy.context,region,target,area=area,edit=True if target=='selectmode' else None)[1]
     except Exception:return True
@@ -5245,7 +5275,7 @@ def _real_ui_target():
         tool=_part_tool(S['lesson']['steps'][turn['first']],_sub(S['lesson']['steps'][turn['first']],items[cur]['key']))
         if tool:return ('tool',tool) if bpy.context.mode=='OBJECT' and _learner_tool()!=tool else None
         a=items[cur]['anchor']
-        if a in ('mode','selectmode','add','Object','Face','Mesh',op_actions.REDO_ANCHOR):return a
+        if a in ('mode','selectmode','add','Object','Face','Mesh',op_actions.REDO_ANCHOR,*blender_look.TOOL_BAR):return a
         if a.startswith('tool:') and teacher.TOOL_IDS.get(a[5:]):return ('tool',teacher.TOOL_IDS[a[5:]])
         return None
     p=engine.position(S['lesson'],S['elapsed'])
@@ -5467,6 +5497,11 @@ def _ui_place(ctx,region,target,area=None,edit=None):
     if target==op_actions.REDO_ANCHOR:           # Blender's Adjust Last Operation panel (its own region)
         if region.type!='HUD' or region.width<=1 or region.height<=1:return None,False
         ask=_panel_ask(ctx);return (ask['box'] if ask else whole),True
+    if target in blender_look.TOOL_BAR:
+        if region.type!='TOOL_HEADER' or region.width<=1:return None,False
+        x,w=(v*ui for v in blender_look.TOOL_BAR[target])
+        if x+w>region.width or abs(region.view2d.region_to_view(0,0)[0])>2 or _header_translated():return whole,False
+        return (x,3*k,w,region.height-6*k),True
     if region.type!='HEADER' or target not in ('mode','selectmode','add','Object','Face','Mesh','Vertex'):return None,False
     boxes,doubt=_header_doubt(ctx,area or ctx.area,region,edit)
     if doubt or target not in boxes:return whole,False
@@ -5490,7 +5525,7 @@ def _focus_point_in_view(ctx):
     target=_focus_ui();view=ctx.region
     if target is None or ctx.area is None or target not in ('mode','selectmode') and _hand_lit():return None       # one pointer: the hand is on the tool already
     for region in ctx.area.regions:
-        if region.type not in ('TOOLS','HEADER','HUD'):continue
+        if region.type not in ('TOOLS','HEADER','TOOL_HEADER','HUD'):continue
         try:box,exact=_ui_place(ctx,region,target)
         except Exception:box,exact=None,False
         if box and not exact:return None       # whole strip framed: no arrow to a guessed spot
@@ -7188,6 +7223,7 @@ def register():
         S['draw3d']=bpy.types.SpaceView3D.draw_handler_add(_draw_3d,(),'WINDOW','POST_VIEW')
         S['draw2d']=bpy.types.SpaceView3D.draw_handler_add(_draw_viewport_pixels,(),'WINDOW','POST_PIXEL')
         S['draw_header']=bpy.types.SpaceView3D.draw_handler_add(_draw_real_ui,(),'HEADER','POST_PIXEL')
+        S['draw_bar']=bpy.types.SpaceView3D.draw_handler_add(_draw_real_ui,(),'TOOL_HEADER','POST_PIXEL')
         S['draw_tools']=bpy.types.SpaceView3D.draw_handler_add(_draw_real_ui,(),'TOOLS','POST_PIXEL')
         try:S['draw_hud']=bpy.types.SpaceView3D.draw_handler_add(_draw_real_ui,(),'HUD','POST_PIXEL')   # Adjust Last Operation panel
         except Exception as exc:S['draw_hud']=None;print('[EXCAMPLE] HUD frame:',exc)
@@ -7216,7 +7252,7 @@ def unregister():
     S['worker']=None
     if S['log_handle']:
         S['log_handle'].close();S['log_handle']=None
-    for name,kind in (('draw3d','WINDOW'),('draw2d','WINDOW'),('draw_header','HEADER'),('draw_tools','TOOLS'),('draw_hud','HUD')):
+    for name,kind in (('draw3d','WINDOW'),('draw2d','WINDOW'),('draw_header','HEADER'),('draw_bar','TOOL_HEADER'),('draw_tools','TOOLS'),('draw_hud','HUD')):
         if S.get(name) is not None:
             bpy.types.SpaceView3D.draw_handler_remove(S[name],kind);S[name]=None
     if S.get('draw_list') is not None:

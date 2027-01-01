@@ -519,13 +519,15 @@ class OperationActionTests(unittest.TestCase):
         for op in ('mesh.extrude_region_move','mesh.bevel','mesh.inset','mesh.loopcut_slide'):
             # One action: using the tool, explained while the hand drags (user 2026-12-10).
             subs=OPS['sub_actions']({'operator':op,'args':{},'frames':f})
-            self.assertEqual([x['key'] for x in subs],['use'],op);self.assertTrue(subs[0]['say'].startswith('Now I use it.'))
+            subs=[x for x in subs if x['key']!='segments'];self.assertEqual([x['key'] for x in subs],['use'],op);self.assertTrue(subs[0]['say'].startswith('Now I use it.'))
         ex=OPS['sub_actions']({'operator':'mesh.extrude_region_move','args':{'distance':2.4},'frames':f})[0]
         self.assertIn('yellow handle with a plus',ex['say']);self.assertIn('matches the teacher’s outline',ex['you'])
         self.assertNotIn('2.4 m',ex['you'])
         bv=OPS['sub_actions']({'operator':'mesh.bevel','args':{'offset':.08,'segments':4},'frames':f})
-        self.assertEqual([x['key'] for x in bv],['use','segments']);self.assertEqual(bv[1]['fields'],[('Segments','4')])
-        self.assertIn('teacher’s rounded edge',bv[0]['you'])
+        self.assertEqual([x['key'] for x in bv],['segments','use'])      # in the tool's own bar, where Blender keeps it: asked for once
+        self.assertEqual((bv[0]['anchor'],bv[0]['check']['value']),('segments',4));self.assertIn('bar at the top',bv[0]['you'])
+        self.assertIn('teacher’s rounded edge',bv[1]['you'])
+        one=OPS['sub_actions']({'operator':'mesh.bevel','args':{'offset':.08},'frames':f});self.assertEqual(one[0]['check']['value'],1)     # a flat edge after a round one
         self.assertIn('two thirds',OPS['sub_actions']({'operator':'mesh.loopcut_slide','args':{'factor':.652},'frames':f})[0]['say'])
     def test_select_mode_is_said_even_when_on(self):
         src=(ROOT/'tutorial'/'runtime'/'blender_adapter.py').read_text(encoding='utf8')

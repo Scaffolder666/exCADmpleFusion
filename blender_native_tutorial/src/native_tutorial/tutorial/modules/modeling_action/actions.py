@@ -879,16 +879,17 @@ def _tool_use(op,a,step={}):
                  'you':'Point at a side edge until a yellow line goes around, then click, hold and slide it to the teacher’s line.','check':{'type':'match'}}]
     if op=='mesh.bevel':
         n=int(a.get('segments',1))
-        out=[{'key':'use','keycap':'','label':'Drag the yellow handle to round the edge','anchor':None,
-              'say':'Now I use it. I drag the yellow handle, and the sharp edge becomes a small rounded strip. I match it to the teacher’s edge.',
-              'again':'I drag the yellow handle to match the rounded edge.',
-              'you':'Drag the yellow handle until the edge matches the teacher’s rounded edge, then let go.','check':{'type':'changed'}}]
-        if n>1:
-            out.append({'key':'segments','keycap':'','fields':[('Segments',str(n))],'label':f'Adjust panel  ▸  Segments {n}','anchor':REDO_ANCHOR,
-                        'say':f'One flat strip is not round yet. In the small panel at the bottom left I set Segments to {n}: more strips make a smoother curve.',
-                        'again':f'In the panel: Segments {n}.',
-                        'you':f'Open the panel at the bottom left and set Segments to {n}.','check':{'type':'match'}})
-        return out
+        # Segments is set in the tool's own bar before the drag: there Blender keeps it, so it is asked for once. The panel
+        # at the bottom left forgets it, and 25 rounded edges were 25 trips to it (usability, 2027-01-01).
+        return [{'key':'segments','keycap':'','label':f'Segments {n}, in the bar at the top','anchor':'segments',
+                 'say':(f'First, how round it gets. In the bar at the top I set Segments to {n}: more strips make a smoother curve.' if n>1 else
+                        'This edge gets one flat strip, so in the bar at the top I set Segments to 1.'),
+                 'again':f'Segments {n}, in the bar at the top.','you':f'In the bar at the top, set Segments to {n}.',
+                 'check':{'type':'tool_setting','tool':'builtin.bevel','operator':op,'name':'segments','value':n}},
+                {'key':'use','keycap':'','label':'Drag the yellow handle to round the edge','anchor':None,
+                 'say':'Now I use it. I drag the yellow handle, and the sharp edge becomes a small rounded strip. I match it to the teacher’s edge.',
+                 'again':'I drag the yellow handle to match the rounded edge.',
+                 'you':'Drag the yellow handle until the edge matches the teacher’s rounded edge, then let go.','check':{'type':'match'}}]
     if op=='mesh.inset':
         return [{'key':'use','keycap':'','label':'Drag the yellow circle inward to set the border','anchor':None,
                  'say':'Now I use it. I drag the yellow circle toward the middle of the face: a smaller face appears inside, with an even border. I match the border to the teacher’s outline.',

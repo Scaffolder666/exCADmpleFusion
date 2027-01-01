@@ -219,6 +219,11 @@ def fields(pairs):
     return out
 
 
+def bar(name, value, control):
+    """One setting in the tool's own bar at the top."""
+    return [beat(f'Set {name} to {value}.', ('control', control))]
+
+
 def settings(rows):
     """A modifier's settings, in its panel. rows: [(name, value as shown, row in the panel, folded)]; folded: behind its small arrow."""
     out = []
