@@ -85,8 +85,10 @@
         rest=ops.slice(k)}
       let last=-1;
       for(const o of [...made,...rest]){
-        const key=o.args?.recorded?.seq,i=key!=null?at.get(String(key)):mods.get(name+'|'+o.args?.modifier);
-        last=Math.max(last,i??last);out.push({o:saved(o,lesson,text),i:last,k:out.length})}}
+        const key=o.args?.recorded?.seq,saved_at=key==null?mods.get(name+'|'+o.args?.modifier):undefined,i=key!=null?at.get(String(key)):saved_at;
+        if(opOf(o)==='modifier.settings'&&rest.some(x=>x.args?.recorded?.seq==null&&mods.get(name+'|'+x.args?.modifier)===i)){gone.add(o.id);continue}      // the saved modifier itself shows it
+        if(saved_at==null)last=Math.max(last,i??last);
+        out.push({o:saved(o,lesson,text),i:saved_at??last,k:out.length})}}
     if(!lesson.modules)for(const u of m.content.follow_units||[]){const left=u.step_ids.filter(id=>!gone.has(id));if(left.length)units.push({...u,step_ids:left})}
     out.sort((a,b)=>a.i-b.i||a.k-b.k);
     // a lesson that comes with modules (service, modules.py): these are its sections

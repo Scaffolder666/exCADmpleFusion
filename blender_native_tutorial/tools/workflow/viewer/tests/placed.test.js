@@ -52,3 +52,11 @@ test('a cut that was made fast later still says what it cuts with',()=>{
   assert.equal(r.content.steps.c.title,'Cut with a Boolean · Pin');
   assert.deepEqual([o.operator,o.args.modifier,o.args.changed,o.args.recorded.seq],['Blender Boolean','Hole',[['Object','Pin']],2]);
 });
+
+test('a saved modifier stands where the lesson has it, once',()=>{
+  const m=model();m.operations=[...m.operations.slice(0,2),op('s','Plate','modifier.settings',7),{...m.operations[2]},{id:'r',operator:'Blender Array',source_name:'Plate',args:{object:'Plate',modifier:'Array'}}];
+  for(const o of m.operations)m.frames[o.id]=m.frames[o.id]||m.frames.b;
+  m.blender_lesson.steps=m.blender_lesson.steps.filter(s=>s.part==='Plate');
+  const L=lesson();L.steps=[...L.steps.filter(s=>s.part==='Plate'),step('p1:7','Plate','object.modifier_add',6,{name:'Array'}),step('p1:8','Plate','object.modifier_set',7,{name:'Array'})];
+  assert.deepEqual(apply(m,L).operations.slice(-2).map(o=>o.args.modifier),['Bevel','Array']);
+});

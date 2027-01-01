@@ -342,3 +342,10 @@ User decision after a second review by another AI; the user approved five points
 - **Now.** Such a step reads "Cut with a Boolean · upper pocket", with Blender's icon. A part slides only if it still has the same faces. "Cut", not "Bevel". A word is not said twice.
 - **Undo.** `saved` in `placed.js`, the faces check in `tweenPlan`, `turning` in `api/_lib/wording.js`, the last line of `plain` in `edit.js`.
 - **Status.** Seen in a browser with this code on the spider robot. Found with seven other files. Not live.
+
+## 2027-01-01 · Models recorded by hand get the same sections as STEP files (user decision)
+
+- **Before.** Only a STEP file came with a table of modules. A hand-recorded model had the older grouping, and its saved modifiers stood last, with one shown twice ("Fine-tune the shape", then "Array").
+- **Now.** The service sends the modules for both. The sections are "Make the …", "Round the …", "Go on with the …", "Repeat the …". A saved modifier stands where the lesson has it, once.
+- **Undo.** `saved_at` in `placed.js`; `lesson["modular"]` in `recording_to_lesson.py`.
+- **Status.** Seen in a browser with this code on one hand-recorded model of one part.
