@@ -169,3 +169,21 @@ def test_what_a_rounded_edge_leaves_is_not_a_forgotten_part():
     only = [dict(op=0, plain=C.plain(cq.Workplane("XY").box(30, 12, 15).val())), dict(op=0, plain=C.plain(cq.Workplane("XY").box(10, 6, 5).translate((0, 0, 10)).val()))]
     solid = part.edges("|Z").fillet(1).val()
     assert M.with_lumps(only, solid) is only
+
+
+def test_a_copy_is_turned_no_more_than_the_eye_can_tell():
+    """A board was turned right over (180) and then tipped by 2.1 degrees; seven slats took three turns each (a real chair, 2027-01-01)."""
+    import ast, types
+    src = (pathlib.Path(C.__file__).parent / "to_blend.py").read_text(); tree = ast.parse(src)
+    asked = {}
+    space = {"math": __import__("math"), "Matrix": types.SimpleNamespace(Diagonal=lambda v: v), "least": lambda r: asked["turns"]}
+    for n in tree.body:
+        if getattr(n, "name", "") == "way" or getattr(getattr(n, "targets", [None])[0], "id", "") in ("NUDGE", "SEEN"): exec(ast.get_source_segment(src, n), space)
+
+    class Turning:
+        determinant = lambda self: 1
+        __matmul__ = lambda self, other: self
+    asked["turns"] = [("X", .03), ("Z", .17)]
+    assert space["way"](Turning(), .25) == (None, [("Z", .17)])             # 1.7 degrees: nobody sees why
+    asked["turns"] = [("Z", .06)]
+    assert space["way"](Turning(), .01) == (None, []) and space["way"](Turning(), .25) == (None, [("Z", .06)])     # a tiny pin, and a long board

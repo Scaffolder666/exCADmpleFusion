@@ -116,11 +116,12 @@ def main():
             done = list(pool.map(with_lumps, done, solids))
         good = [k for k in range(len(solids)) if done[k][1] and done[k][2] >= LIKE]        # taken apart; now as a person sees it
         for k, ps in zip(good, understand.understood([(bodies[groups[k][0][0]][0], len(groups[k]), done[k][1]) for k in good])): done[k] = in_new_order(done[k], ps, solids[k])
-        kinds, taken, made = [], set(), []
+        kinds, taken, made = [], set(), []; box = [b.BoundingBox() for _, b in bodies]
+        whole = sum((max(getattr(b, k + 'max') for b in box) - min(getattr(b, k + 'min') for b in box)) ** 2 for k in 'xyz') ** .5      # the size of the model
         for k, (g, (_, pieces, like)) in enumerate(zip(groups, done)):
             can = bool(pieces) and like >= LIKE
             if can: made.append(k)
-            kinds.append(dict(name=called(min((bodies[i][0] for i, _ in g), key=len), taken) if len(groups) > 1 else "", at=[m.tolist() for _, m in g], low=min(bodies[i][1].BoundingBox().zmin for i, _ in g),
+            kinds.append(dict(name=called(min((bodies[i][0] for i, _ in g), key=len), taken) if len(groups) > 1 else "", at=[m.tolist() for _, m in g], low=min(bodies[i][1].BoundingBox().zmin for i, _ in g), whole=whole,
                               **({"pieces": [dict(op=p["op"], plain=p["plain"]) for p in pieces]} if can else {"mesh": finished(solids[k])})))
         if not made: raise SystemExit("This shape cannot be turned into steps yet.")
         json.dump(kinds, open(os.path.join(tmp, "all.kinds"), "w"))

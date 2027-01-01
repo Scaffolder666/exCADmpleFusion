@@ -4,9 +4,10 @@ The .blend goes the way of every recorded model: Studio upload, or f3d_replay/re
 A part that stands in several places is made once and copied (Shift+D); a part without shapes is only shown.
 A cube, cylinder or cone is Add, Scale, Rotate, Move. Any other outline is drawn corner by corner from one point (E), bends too, filled (F)
 and pulled up (E). Something round with steps in it is half an outline, drawn beside its axis and turned round by Screw. A shape that cuts is a Boolean modifier on what it goes through."""
-import hashlib, json, math, sys
+import hashlib, itertools, json, math, sys
 import bmesh, bpy
 from mathutils import Matrix, Vector
+from mathutils.kdtree import KDTree
 
 STEPS = []
 EYE = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
@@ -15,6 +16,9 @@ ROUND = 48          # sides of something Screw turned round
 LARGE = 10          # a part this many times the size of Blender's own new shape is added at its size: nobody sees a dot of 2 mm and pulls it out to a table
 FLAT = .01             # how far an arc bends out, as a share of its outline, to be drawn as an arc
 BEND = .015          # a drawn bend stays this close to the round one, as a share of its outline: a few clicks are enough
+NUDGE = math.radians(2)      # a copy is not turned by less: the learner would not see why
+SEEN = .002         # nor when its ends move by less than this share of the whole model
+MANY = 20000        # points of a part that is looked at for its symmetry
 SHOWN = (.25, .55, .95, 1)     # a part that is only shown
 
 
@@ -214,12 +218,14 @@ def is_open(obj):
 def turns(p):
     """[(axis, angle)] about the world's axes, for a shape that was added upright"""
     if p["shape"] == "cube":
-        x, y, z = (Vector(a) for a in p["axes"]); m = Matrix((x, y, z)).transposed()
-        e = m.to_euler("XYZ"); return [("XYZ"[i], a) for i, a in enumerate(e) if abs(a) > 1e-5]
+        return least(Matrix(p["axes"]).transposed())
     a = Vector(p["axis"]).normalized(); round_ = p["shape"] == "cylinder"      # a cylinder has no front end
     if round_ and a[max(range(3), key=lambda i: abs(a[i]))] < 0: a = -a
     if abs(a.x) < 1e-6: out = [("X", math.atan2(-a.y, a.z))]
-    else: out = [("Y", math.acos(max(-1, min(1, a.z)))), ("Z", math.atan2(a.y, a.x))]
+    else:
+        tilt, round_z = math.acos(max(-1, min(1, a.z))), math.atan2(a.y, a.x)
+        if abs(round_z) > math.pi / 2 + 1e-6: tilt, round_z = -tilt, round_z - math.copysign(math.pi, round_z)      # leaning the other way, and not turned over
+        out = [("Y", tilt), ("Z", round_z)]
     if round_ and out[0][0] == "X" and abs(abs(out[0][1]) - math.pi / 2) < 1e-6: out = [("X", math.pi / 2)]
     return [(k, v) for k, v in out if abs(v) > 1e-5]
 
@@ -246,10 +252,21 @@ def begin(p):
     return params, [round(s / big, 4 if big == 1 else 6) for s in size]
 
 
+def straight(p):
+    """the same box with its sides called so that the fewest turns bring it into place"""
+    if p["shape"] != "cube": return p
+    ways = []
+    for order in itertools.permutations(range(3)):
+        for signs in itertools.product((1, -1), repeat=3):
+            axes = [[c * g for c in p["axes"][k]] for k, g in zip(order, signs)]
+            if Matrix(axes).determinant() > 0: ways.append(dict(p, axes=axes, size=[p["size"][k] for k in order]))
+    return min(ways, key=lambda q: (len(t := turns(q)), round(sum(abs(a) for _, a in t), 3)))
+
+
 def shape_of(p, name, turn):
     if p["shape"] == "outline": return draw(p, name, turn)
     if p["shape"] == "turned": return lathe(p, name)
-    params, size = begin(p)
+    p = straight(p); params, size = begin(p)
     obj = add(p["shape"], name, params)
     do(obj, "transform.resize", "Resize", Matrix.Diagonal((*size, 1)), {"value": size})
     b = selected(obj)
@@ -338,34 +355,73 @@ def finish(objs, name, flipped):
     return main
 
 
-def way(m):
-    """how a copy gets there: (mirrored along which axis or None, [(axis, angle)]), the shortest one"""
+def least(r):
+    """[(axis, angle)] about the world's axes for a turning, in the order that needs the fewest"""
+    every = [[(k, e["XYZ".index(k)]) for k in order if abs(e["XYZ".index(k)]) > 1e-4] for order in ("XYZ", "XZY", "YXZ", "YZX", "ZXY", "ZYX") for e in (r.to_euler(order),)]
+    return min(every, key=lambda t: (len(t), round(sum(abs(a) for _, a in t), 3)))
+
+
+def way(r, reach):
+    """how a copy gets there: (mirrored along which axis or None, [(axis, angle)]), the shortest one. A turn that nobody would see is left out; reach: half the part, as a share of the whole model"""
     ways = []
-    for k in (None,) if m.to_3x3().determinant() > 0 else range(3):
-        r = m.to_3x3() @ Matrix.Diagonal([-1 if i == k else 1 for i in range(3)])
-        ways.append((k, [("XYZ"[i], a) for i, a in enumerate(r.to_euler("XYZ")) if abs(a) > 1e-4]))
+    for k in (None,) if r.determinant() > 0 else range(3):
+        turning = least(r @ Matrix.Diagonal([-1 if i == k else 1 for i in range(3)]))
+        ways.append((k, [t for t in turning if abs(t[1]) > NUDGE and abs(t[1]) * reach > SEEN]))
     return min(ways, key=lambda w: len(w[1]))
 
 
-def copy(places, m):
+def middle(obj):
+    return sum((Vector(c) for c in obj.bound_box), Vector()) / 8
+
+
+def looks_same(obj):
+    """the quarter turns, half turns and mirrorings after which the part looks just as before: nobody is asked to turn a plain board over"""
+    mesh = obj.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); c = middle(obj); near = 1e-3 * obj.dimensions.length
+    P = [v.co - c for v in mesh.vertices]; out = [Matrix.Identity(3)]
+    if len(P) > MANY: return out
+    tree = KDTree(len(P))
+    for i, p in enumerate(P): tree.insert(p, i)
+    tree.balance()
+    for order in itertools.permutations(range(3)):
+        for signs in itertools.product((1, -1), repeat=3):
+            s = Matrix([[signs[i] if j == order[i] else 0 for j in range(3)] for i in range(3)])
+            if s != out[0] and all(tree.find(s @ p)[2] < near for p in P): out.append(s)
+    return out
+
+
+def copy(done, m, same, whole):
     """Shift+D on the copy that is nearest in the way it stands, then mirror it (S, axis, -1) and turn it (R) in its new place.
-    Only the first one is mirrored: Blender scales along the part's own axes, which a turned copy no longer has straight"""
-    ways = [(*way(m @ q.inverted()), (o, q)) for o, q in places]
-    flip, turning, (obj, mine) = min((w for k, w in enumerate(ways) if k == 0 or w[0] is None), key=lambda w: len(w[1]) + 2 * (w[0] is not None))
-    move = m @ mine.inverted(); to = move @ obj.matrix_world.translation; new = obj.copy(); new.data = obj.data.copy()
-    bpy.context.collection.objects.link(new); by = [round(c, 4) + 0.0 for c in to - obj.matrix_world.translation]
+    done: the copies there are, the first one leading; m: how the first is moved to lie there; same: looks_same() of it.
+    Two small turns are better than one right over, and any turning is better than mirroring. Only the first one is mirrored: Blender scales along the part's own axes, which a turned copy no longer has straight"""
+    first = done[0]; c = middle(first); goal = m @ first.matrix_world; there = goal @ c; ways = []; reach = first.dimensions.length / 2 / whole if whole else 1
+    for k, o in enumerate(done):
+        for s in same:
+            flip, turning = way(goal.to_3x3() @ s @ o.matrix_world.to_3x3().inverted(), reach)
+            if flip is None or k == 0: ways.append((round(len(turning) + 10 * (flip is not None) + sum(abs(a) for _, a in turning) / 2, 2), round((o.matrix_world @ c - there).length, 3), k, flip, turning))
+    *_, k, flip, turning = min(ways, key=lambda w: w[:2]); obj = done[k]
+    size = [-1.0 if i == flip else 1.0 for i in range(3)]; stands = Matrix.Diagonal(size) @ obj.matrix_world.to_3x3()
+    for axis, a in turning: stands = Matrix.Rotation(a, 3, axis) @ stands
+    new = obj.copy(); new.data = obj.data.copy(); bpy.context.collection.objects.link(new)
+    by = [round(v, 4) + 0.0 for v in there - stands @ c - obj.matrix_world.translation]
     new.matrix_world = Matrix.Translation(by) @ obj.matrix_world
     note("object.duplicate_move", "Duplicate Objects", new, {}, selected(obj), source=obj.name,
          macros=[{"op": "object.duplicate", "props": {}}, {"op": "transform.translate", "props": {"value": by}}])
     here = Matrix.Translation(new.matrix_world.translation)
-    if flip is not None:
-        size = [-1.0 if i == flip else 1.0 for i in range(3)]
-        do(new, "transform.resize", "Resize", here @ Matrix.Diagonal((*size, 1)) @ here.inverted(), {"value": size})
+    if flip is not None: do(new, "transform.resize", "Resize", here @ Matrix.Diagonal((*size, 1)) @ here.inverted(), {"value": size})
     for axis, a in turning: do(new, "transform.rotate", "Rotate", here @ Matrix.Rotation(a, 4, axis) @ here.inverted(), {"value": round(a, 6), "orient_axis": axis})
-    places.append((new, m))
+    bpy.context.view_layer.update(); done.append(new)
 
 
-def build(kind):
+def copies(first, places, whole):
+    """a copy for every place, always the one next to what is there already; whole: the size of the model"""
+    bpy.context.view_layer.update(); done = [first]; same = looks_same(first); c = first.matrix_world @ middle(first); left = list(places[1:]); last = c
+    while left:
+        m = min(left, key=lambda q: round((q @ c - last).length, 3)); left.remove(m); last = m @ c
+        copy(done, m, same, whole)
+    return done
+
+
+def build(kind, whole):
     """one part, shape after shape, and its copies; the names of everything made"""
     pieces, name = kind["pieces"], kind["name"]; one = len(kind["at"]) > 1 and sum(not p["op"] for p in pieces) > 1      # they are joined
     words = [word(p["plain"], p["op"], k == 0) for k, p in enumerate(pieces)]; seen = {}; made = []
@@ -378,9 +434,8 @@ def build(kind):
         if p["op"]: o.display_type = "WIRE"; o.hide_set(True); o.hide_render = True
     places = [Matrix(m) for m in kind["at"]]; names = [o.name for o in made]
     if len(places) > 1:
-        done = [(finish([o for p, o in zip(pieces, made) if not p["op"]], name, any(m.to_3x3().determinant() < 0 for m in places)), places[0])]
-        for m in places[1:]: copy(done, m)
-    return names + [o.name for o, _ in done[1:]] if len(places) > 1 else names
+        done = copies(finish([o for p, o in zip(pieces, made) if not p["op"]], name, any(m.to_3x3().determinant() < 0 for m in places)), places, whole)
+    return names + [o.name for o in done[1:]] if len(places) > 1 else names
 
 
 def show(kind):
@@ -407,7 +462,7 @@ def main():
         if "mesh" in k: k["mesh"]["v"] = [list(Vector(v) - spot) for v in k["mesh"]["v"]]
     groups = [{"title": k["name"], "why": "No steps for this part yet. It is in place already, in blue.", "parts": show(k)} for k in kinds if "mesh" in k]
     shown = [n for g in groups for n in g["parts"]]
-    groups += [{"title": k["name"], "why": "", "parts": build(k)} for k in kinds if "pieces" in k]
+    groups += [{"title": k["name"], "why": "", "parts": build(k, k.get("whole") or 0)} for k in kinds if "pieces" in k]
     u = bpy.context.scene.unit_settings; u.system = "METRIC"; u.length_unit = "METERS"
     data = {"format": "excample.blend-recording.v1", "recording": True, "order": "as made", "start": {}, "steps": STEPS, "mm_per_unit": 1.0, "moved": list(spot), "shown": shown, "groups": groups if len(kinds) > 1 else []}
     bpy.data.texts.new("excample_recording.json").from_string(json.dumps(data, separators=(",\n", ":")))      # one long line takes Blender minutes

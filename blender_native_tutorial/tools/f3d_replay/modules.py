@@ -98,6 +98,22 @@ def mark(lesson):
         m["skills"] = list(dict.fromkeys(of[i] for i in m["step_ids"]))
 
 
+MANY = {"lens": "lens", "gas": "gas", "series": "series", "shelves": "shelf", "halves": "half", "leaves": "leaf", "knives": "knife", "axes": "axis"}
+
+
+def one_of(name):
+    """'Backrest slats' -> 'Backrest slat': what one of several equal parts is called (same as Emphasis.oneOf on the website)"""
+    last = re.search(r"[A-Za-z]+$", name)
+    w = last.group().lower() if last else ""
+    if w in MANY:
+        new = MANY[w]
+    elif len(w) < 4 or not w.endswith("s") or w[-2] in "suiao":
+        return name
+    else:
+        new = w[:-3] + "y" if w.endswith("ies") else w[:-2] if re.search(r"(x|ch|sh|ss)es$", w) else w[:-1]
+    return name[:last.start()] + last.group()[:1] + new[1:]
+
+
 def short(name, group=""):
     """'Body chassis lower body' of the group 'Body chassis' -> 'lower body'"""
     name = re.sub(r"\.\d{3}$", "", str(name))
@@ -154,7 +170,6 @@ def say_all(steps, groups=()):
                 st["do"] = SAY.get(st["args"]["type"], "Add this modifier to the %s.") % name
             elif st["operator"] != "object.part_given":
                 said = re.sub(r"\s*\([^)]*\)", "", str(st.get("title") or "")).strip().rstrip(".")
-                said = re.sub(r"^Rotate the (.+) [-−]?[\d.]+° around [XYZ]$", r"Turn the \1", said)     # no numbers, no names with .001
                 for p in sorted({s["part"] for s in steps}, key=len, reverse=True):
                     said = said.replace(p, short(p)) if re.search(r"\.\d{3}$", p) else said
                 st["do"] = said + "."

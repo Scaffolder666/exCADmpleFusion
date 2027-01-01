@@ -56,7 +56,7 @@ def test_no_file_names_in_the_sentences():
     lesson['steps'][3]['do'] = 'Copy the Horn.001.'
     assert plain_steps.fill(lesson)['steps'][3]['do'] == 'Copy the horn.'
     steps = copies()['steps']
-    steps[2]['title'] = 'Rotate the Horn.001 -149.3° around Z (R)'
+    steps[2]['title'] = 'Turn the Horn.001 (R)'
     steps[3]['title'] = 'Copy the Horn.001 (Shift+D)'
     modules.say_all(steps)
     assert (steps[2]['do'], steps[3]['do']) == ('Turn the horn.', 'Copy the horn.')
@@ -70,3 +70,17 @@ def test_the_opening_counts_finished_parts():
     assert r2l.real_parts(steps, names) == 3                        # a recording: only what cuts is left out
     assert r2l.real_parts(steps, names, [{'title': 'Body', 'parts': names}]) == 2      # a STEP file: the rim belongs to the body
     assert 'There are 3 parts.' in r2l.how_many(3) and r2l.how_many(1) == 'We make one part.'
+
+
+def test_one_of_several_equal_parts_has_a_name_for_one():
+    """"Draw the Backrest slats" for one slat (a real chair, 2027-01-01)."""
+    names = ['Backrest slats', 'Boxes', 'Chassis', 'Bodies', 'Glass', 'Shelves', 'Valves', 'Arm']
+    assert [modules.one_of(n) for n in names] == ['Backrest slat', 'Box', 'Chassis', 'Body', 'Glass', 'Shelf', 'Valve', 'Arm']
+    parts = ['Encosto', 'Encosto.001']
+    steps = [step(0, 'object.primitive_add', 'Encosto', 'p1'), step(1, 'object.duplicate', 'Encosto.001', 'p2', source='p1')]
+    steps[0].update(title='Add a Cube for the Encosto', group='Encosto')
+    lesson = {'steps': steps, 'groups': [{'title': 'Encosto', 'parts': parts}], 'assemblies': [{'title': 'Backrest slats', 'parts': parts}],
+              'decisions': [], 'modules': [{'title': 'Make the encosto', 'parts': ['p1'], 'step_ids': ['s0']}]}
+    r2l.use_names(lesson)
+    assert [s['part'] for s in lesson['steps']] == ['Backrest slat', 'Backrest slat.001'] and lesson['steps'][0]['title'] == 'Add a Cube for the Backrest slat'
+    assert lesson['assemblies'][0]['title'] == lesson['groups'][0]['title'] == 'Backrest slats' and lesson['modules'][0]['title'] == 'Make the backrest slat'

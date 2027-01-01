@@ -472,7 +472,7 @@ def _object_transform(rec, base):
     kind = op.split(".")[1]
     if kind == "rotate":
         v, axis = _r(props.get("value", 0.0)), props.get("orient_axis", "Z")
-        t = "Rotate the %s %s° around %s (R)" % (base["part"], format(math.degrees(v), ".4g"), axis)
+        t = "Turn the %s (R)" % base["part"]
     else:
         v, axis = _r(props.get("value")), "Z"
         t = ("Move the %s (G)" if kind == "translate" else "Scale the %s (S)") % base["part"]
@@ -1188,6 +1188,7 @@ def author_lesson(lesson, outline=None, texts=None, draft=False, ways=None):
     for st in lesson["steps"]:
         st.pop("on", None)
         st.pop("off", None)
+        st["title"] = re.sub(r"(?<=\w)\.\d{3}\b", "", str(st.get("title") or ""))       # "Slat.003" is a name for the computer
     modules.mark(lesson)
     return lesson
 
@@ -1196,12 +1197,14 @@ def use_names(lesson):
     """The parts of a STEP file are called what their chapter is called in the Studio, not "MG90 ldb v2"."""
     for g in lesson.get("groups") or []:
         title = next((a["title"] for a in lesson["assemblies"] if a["parts"] and set(a["parts"]) <= set(g["parts"])), g["title"])
-        old, new = g["title"], title
+        old, new = g["title"], modules.one_of(title) if any(re.fullmatch(re.escape(g["title"]) + r"\.\d{3}", p) for p in g["parts"]) else title
+        if new != old and any(new == st["part"] for st in lesson["steps"]):
+            new = title
         if old.lower() == new.lower() or any(new == st["part"] for st in lesson["steps"]):
             continue
         name = lambda text: new + text[len(old):] if text.startswith(old) else text
         whole = re.compile(re.escape(old) + r"(?!\w| \d)")          # "Part", but not the "Part" of "Part 5", which is another one
-        said = lambda text: text if old in new else whole.sub(lambda _: new, text)
+        said = lambda text: text if old in new else re.sub(r"\b([a-z]{3,}) \1\b", r"\1", whole.sub(lambda _: new, text), flags=re.I)
         # "Make the batteria": a plain name in the template's words; the AI's and the author's words stay as they are
         plain = lambda text: said(text) if new.lower() in text.lower() else said(text).replace("the " + modules.short(old), "the " + modules.short(new))
         own = {st["id"] for st in lesson["steps"] if st["part"] in g["parts"]}
@@ -1214,14 +1217,15 @@ def use_names(lesson):
         for a in lesson["assemblies"]:
             for held in (a, *(a.get("sections") or [])):
                 held["parts"] = [name(p) if p in g["parts"] else p for p in held["parts"]]
-                held["title"] = said(held["title"])
+                if held is not a or not set(a["parts"]) <= {name(p) for p in g["parts"]}:        # the chapter of the whole set keeps its name
+                    held["title"] = said(held["title"])
         for m in lesson.get("modules") or []:
             m["title"] = (plain if m["step_ids"][0] in own else said)(m["title"])
         for d in lesson["decisions"]:
             for sec in d.get("sections") or []:
                 sec["title"] = said(sec["title"])
         g["parts"] = [name(p) for p in g["parts"]]
-        g["title"] = new
+        g["title"] = title
     part = {st["id"]: st["part"] for st in lesson["steps"]}
     titles = [d["title"] for d in lesson["decisions"]] + [None]
     for d, following in zip(lesson["decisions"], titles[1:]):      # the recaps, with the new names
