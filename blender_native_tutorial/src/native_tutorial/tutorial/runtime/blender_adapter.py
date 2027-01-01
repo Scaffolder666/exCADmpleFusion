@@ -1426,7 +1426,7 @@ def _draw_outline_marks():
     """The outline to draw: a yellow line, and a number at each corner. The next one is filled. Draw-only."""
     asked=_outline_asked();ctx=bpy.context
     if not asked or ctx.region.type!='WINDOW':return
-    step,key=asked;a=step['args'];k=_k();fs=round(14*k);r=11*k
+    step,key=asked;sub_key=_sub(step,key);a=step['args'];k=_k();fs=round(14*k);r=11*k
     spots=[location_3d_to_region_2d(ctx.region,ctx.region_data,Vector(p)+TEACHER.offset) for p in a['points']]
     if None in spots:return
     mine=(S.get('turn') or {}).get('phase')=='you';coming=_outline_next(step,key) if mine else 0 if key=='first' else max(1,S.get('outline_next') or 1);reached=coming if key=='line' else 0
@@ -1436,16 +1436,23 @@ def _draw_outline_marks():
         for i,(p,q) in enumerate(zip(spots,spots[1:]+(spots[:1] if a['close'] else []))):
             if i+1<reached:continue          # drawn already: Blender's own line is there
             n=max(1,round((q-p).length/(9*k)));line+=[tuple(p.lerp(q,t/n)) for i in range(n) for t in (i,i+.55)]
-        gpu.state.line_width_set(2*_dpi());_segments(line,FOCUS_YELLOW);gpu.state.line_width_set(1);taken=[]
-        for i in sorted(range(len(spots)),key=lambda i:(i!=coming,i<reached,i)):       # the next one always has room for its number
-            if i<reached-1:continue
-            p=spots[i];_disc(p.x,p.y,5*k,INK);_disc(p.x,p.y,3.5*k,FOCUS_YELLOW)
-            before,after=spots[i-1]-p,spots[(i+1)%len(spots)]-p;away=-(before.normalized()+after.normalized()) if min(before.length,after.length)>1 else p-middle
+        gpu.state.line_width_set(2*_dpi());_segments(line,FOCUS_YELLOW);gpu.state.line_width_set(1);taken=[];dots=[]
+        # The next one always has room for its number. To take the point to the first corner, only that one counts, outside the outline.
+        order=sorted(range(max(0,reached-1),len(spots)),key=lambda i:(i!=coming,i<reached,i)) if key=='line' else [0]
+        for i in order:
+            if any((spots[i]-o).length<12*k for o in dots):continue       # seen from far they would be one yellow lump
+            p=spots[i];dots.append(p);_disc(p.x,p.y,5*k,INK);_disc(p.x,p.y,3.5*k,FOCUS_YELLOW)
+        for i in order:
+            p=spots[i]
+            before,after=spots[i-1]-p,spots[(i+1)%len(spots)]-p;away=-(before.normalized()+after.normalized()) if key=='line' and min(before.length,after.length)>1 else p-middle
             away=away.normalized() if away.length>.05 else (Vector((-after.y,after.x)).normalized() if after.length else Vector((0,1)))
             c=p+away*(r+9*k)
             if i<reached or i>=coming+AHEAD or any((c-o).length<2*r for o in taken):continue
             taken.append(c);w=_measure(str(i+1),fs)
             _card(c.x-r,c.y-r,2*r,2*r,k,fill=FOCUS_YELLOW if i==coming else (1,1,1,1),radius=11,shadow=False,line=1.5);_font(c.x-w/2,c.y-fs*.36,str(i+1),fs,INK)
+            if mine and i==coming:          # the key stays beside it: nobody has to remember it from corner to corner
+                x=c.x+(r+4*k if away.x>=0 else -3*r-4*k);cap=sub_key['keycap'];_card(x,c.y-r,2*r,2*r,k,fill=(1,1,1,1),radius=4,shadow=False,line=1.5)
+                _font(x+r-_measure(cap,fs)/2,c.y-fs*.36,cap,fs,INK);taken.append(Vector((x+r,c.y)))
     finally:gpu.state.line_width_set(1);gpu.state.blend_set('NONE')
 
 
