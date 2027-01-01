@@ -84,3 +84,26 @@ def test_one_of_several_equal_parts_has_a_name_for_one():
     r2l.use_names(lesson)
     assert [s['part'] for s in lesson['steps']] == ['Backrest slat', 'Backrest slat.001'] and lesson['steps'][0]['title'] == 'Add a Cube for the Backrest slat'
     assert lesson['assemblies'][0]['title'] == lesson['groups'][0]['title'] == 'Backrest slats' and lesson['modules'][0]['title'] == 'Make the backrest slat'
+
+
+def test_a_corner_that_a_cut_leaves_or_not_is_no_other_shape(tmp_path):
+    """14 pins of a display were handed over finished: the cut left 38 corners in one Blender and 36 in the other, in the same places (2027-01-01)."""
+    import json
+    spot = {'lo': [0, 0, 0], 'hi': [1, 1, 1]}
+    def differs(op, got):
+        steps = [{'operator': op, 'object': 'p1', 'args': {'type': 'BOOLEAN'}, 'placements': [{'id': 'p1', 'count': got, **spot}]},
+                 {'operator': 'object.duplicate', 'object': 'p2', 'args': {'source': 'p1'}, 'placements': [{'id': 'p2', 'count': got, **spot}]}]
+        (tmp_path / 'c.json').write_text(json.dumps({'steps': steps}))
+        (tmp_path / 'e.json').write_text(json.dumps({'expect': {p: {'part': p, 'count': 38, **spot} for p in ('p1', 'p2')}}))
+        return sorted(r2l.check(tmp_path / 'c.json', tmp_path / 'e.json'))
+    assert differs('object.modifier_add', 36) == [] and differs('object.modifier_add', 30) == ['p1', 'p2']
+    assert differs('mesh.bevel', 36) == ['p1', 'p2']            # without a cut, two corners less is a step that is missing
+
+
+def test_parts_that_are_only_shown_stand_chapter_by_chapter():
+    """A battery holder of 59 parts gave no lesson at all: "Box 14" stood between "Box" and "Box.001" (2027-01-01)."""
+    src = (ROOT / 'tools/f3d_replay/recording_to_lesson.py').read_text()
+    line = next(l for l in src.split('\n') if 'steps.sort(key=lambda st: (st["seq"]' in l)
+    steps = [{'seq': -1, 'operator': 'object.part_given', 'part': p} for p in ('Box', 'Box 14', 'Box.001')]
+    exec(line.strip(), {'steps': steps, 'shown': {'Box': 0, 'Box.001': 1, 'Box 14': 2}})
+    assert [s['part'] for s in steps] == ['Box', 'Box.001', 'Box 14']

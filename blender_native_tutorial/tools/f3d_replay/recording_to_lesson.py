@@ -1330,7 +1330,8 @@ def write(blend_out, expect_out, give=(), sections=None, by_place=()):
         if "seq" in st and st["seq"] >= 0:
             st["rec"] = st["seq"]       # the recorded action it comes from: the Studio's key for author edits
         last = st.setdefault("seq", last)
-    steps.sort(key=lambda st: st["seq"])
+    shown = {n: k for k, n in enumerate(data.get("shown") or ())}        # parts that are only shown: chapter by chapter, not by name
+    steps.sort(key=lambda st: (st["seq"], shown.get(st["part"], 0) if st["operator"] == "object.part_given" else 0))
     for st in steps:
         st.pop("seq", None)
     title = os.path.splitext(os.path.basename(bpy.data.filepath))[0] or "Recorded model"
@@ -1386,6 +1387,10 @@ def check(compiled_path, expect_path, lesson_path=None):
         if st.get("mode") != "OBJECT" and f and st.get("object"):
             last[st["object"]] = {"id": st["object"], "frame": f}
     copied = {st.get("object") for st in compiled["steps"] if st.get("operator") == "object.duplicate"}
+    cut = set()
+    for st in compiled["steps"]:
+        if st.get("operator") == "object.modifier_add" and st["args"].get("type") == "BOOLEAN" or st.get("operator") == "object.duplicate" and st["args"].get("source") in cut:
+            cut.add(st.get("object"))
     bad = {}
     for ob_id, want in expect.items():
         got = last.get(ob_id)
@@ -1399,9 +1404,9 @@ def check(compiled_path, expect_path, lesson_path=None):
         span = max(h - l for l, h in zip(want["lo"], want["hi"])) or 1.0
         off = max(max(abs(a - b) for a, b in zip(got["lo"], want["lo"])),
                   max(abs(a - b) for a, b in zip(got["hi"], want["hi"])))
-        # an applied Boolean may leave a corner more or less in a big mesh; a copy that stands turned shows it at another side
+        # an applied Boolean may leave a corner or two more or less, also in a small part (the 14 pins of a display); a copy that stands turned shows it at another side
         near = 5 * TOL if ob_id in copied else TOL
-        if abs(got["count"] - want["count"]) > .01 * want["count"] or off > near * max(span, 1.0) + turned.get(ob_id, 0):
+        if abs(got["count"] - want["count"]) > max(.01 * want["count"], 2 if ob_id in cut and want["count"] >= 24 else 0) or off > near * max(span, 1.0) + turned.get(ob_id, 0):
             bad[want["part"]] = "count %s/%s, off %.4f" % (got["count"], want["count"], off)
     return bad
 
