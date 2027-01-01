@@ -6429,6 +6429,17 @@ GHOST_EDGE=(*FOCUS_YELLOW[:3],.95)
 SELECT_GUIDE=FOCUS_YELLOW              # edges/faces the learner should select (2026-12-06)
 
 
+def _around(changed,vertices,faces):
+    """The ends of the lines around the changed triangles: edges that only one of them has. Only edges of the shape
+    itself count, not the lines that cut a large flat face into triangles."""
+    edge=lambda a,b:tuple(sorted((tuple(round(x,5) for x in a),tuple(round(x,5) for x in b))))
+    real={edge(vertices[a],vertices[b]) for f in faces for a,b in zip(f,(*f[1:],f[0]))};count={}
+    for i in range(0,len(changed),3):
+        for a,b in ((0,1),(1,2),(2,0)):
+            e=edge(changed[i+a],changed[i+b]);count[e]=count.get(e,0)+1
+    return [v for e,n in count.items() if n==1 and e in real for v in e]
+
+
 def _ghost(lesson,first,last):
     """Target of the current turn as triangles, split into unchanged and
     changed (surfaces that differ from the turn's starting shape). Cached."""
@@ -6448,13 +6459,7 @@ def _ghost(lesson,first,last):
             probes=((a+b+c)/3,a.lerp(b,.5),b.lerp(c,.5))
             moved=any((tree.find_nearest(q)[3] or 0)>tol for q in probes)
             (changed if moved else same).extend((a,b,c))
-        # Outline of the changed region: triangle edges not shared by two changed triangles.
-        count={}
-        for i in range(0,len(changed),3):
-            for a,b in ((0,1),(1,2),(2,0)):
-                e=tuple(sorted((tuple(round(x,5) for x in changed[i+a]),tuple(round(x,5) for x in changed[i+b]))))
-                count[e]=count.get(e,0)+1
-        outline=[Vector(v) for e,n in count.items() if n==1 for v in e]
+        outline=[Vector(v) for v in _around(changed,vs,after['faces'])]
         _GHOST_CACHE.clear();_GHOST_CACHE.update(key=key,same=same,changed=changed,outline=outline)
     return _GHOST_CACHE
 

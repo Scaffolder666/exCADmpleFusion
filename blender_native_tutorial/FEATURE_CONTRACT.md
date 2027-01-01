@@ -2930,9 +2930,10 @@ Still true: one step, one card. The learner's help does not fade with skill (use
 
 ## Change report: Faults found by running other models from end to end (2027-01-01)
 
-User request: run the whole way, with other models too. Feature IDs changed: F04 (generated steps). The player and its version are unchanged.
+User request: run the whole way, with other models too. Feature IDs changed: F04 (generated steps), F13 (the line around what a turn changes). Player 1.47.1.
 
 - A hole was sometimes drawn on a wall that was only an outline yet. The wall then stayed flat while other parts were made, and was pulled up eight steps later (a chain link, a recorded thigh). Now a part can be drawn only on a face of a part that is a solid (`place_parts.measure`).
 - "Open CASCADE STEP translator 7.8 1 4" is what the CAD kernel writes when nobody gave a name. It is no longer used as one; the part is "Part 4" until the AI or the author names it.
 - When "Part" gets its name, "Part 5" is not changed with it.
 - Studio: a cut that leaves as many points as before no longer pulls the part out of shape in the animation; a cut that is made fast later says what it cuts with, with the icon of Boolean; a Boolean is never called Bevel.
+- Player: the yellow line around what a turn changes follows only edges of the shape. Before, rounding a corner of a large flat plate drew lines criss-cross over it (`_around`).

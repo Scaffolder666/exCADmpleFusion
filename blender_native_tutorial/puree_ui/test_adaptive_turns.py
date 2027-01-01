@@ -228,6 +228,12 @@ class TargetFirstTests(unittest.TestCase):
         self.assertNotIn("'goal':_step_goal",self.fn['_maybe_action_hold'])
         self.assertNotIn("turn.get('goal')",self.fn['_draw_turn_card'])
         self.assertIn("ghost=_ghost(S['lesson'],turn['first'],turn['last'])",self.fn['_draw_ghost'])
+    def test_the_line_around_what_changed_leaves_out_the_cuts_inside_a_flat_face(self):
+        space={};exec(self.fn['_around'],space);around=space['_around']
+        vs=[(0,0,0),(4,0,0),(4,2,0),(2,3,0),(0,2,0)];faces=[[0,1,2,3,4]]
+        part=[vs[i] for t in ((0,1,2),(0,2,3)) for i in t]           # two of the three triangles of one flat face
+        lines=around(part,vs,faces);pairs=[tuple(sorted(lines[i:i+2])) for i in range(0,len(lines),2)]
+        self.assertEqual(sorted(pairs),sorted(tuple(sorted((vs[a],vs[b]))) for a,b in ((0,1),(1,2),(2,3))))
     def test_learner_ahead_skips_to_the_reason(self):
         body=self.fn['_learner_ahead']
         self.assertIn("_check_turn(index,index)",body);self.assertIn("S['turn_passed']=index",body)
