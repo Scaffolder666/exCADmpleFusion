@@ -49,6 +49,39 @@ def supports(steps, index):
     return out if len(out) <= MOST else []
 
 
+def same(steps, before, now):
+    """Is this step the same placing once more, only somewhere else: one part, the same tool, shape and way round, on the same
+    faces in the same spots of it? Names and orders do not count. Whatever is not certain is not the same."""
+    a, b = steps[before], steps[now]
+    kind = lambda s: (s.get('operator'), {(s.get('args') or {}).get('transform')} | {m['transform'] for m in (s.get('args') or {}).get('moves') or ()})
+    if kind(a) != kind(b) or any((s.get('args') or {}).get('with') for s in (a, b)):
+        return False
+    rests, again = supports(steps, before), supports(steps, now)
+    if not rests or len(rests) != len(again):
+        return False
+    one, other = (np.asarray(_shape(s)['vertices'], float).reshape(-1, 3) for s in (a, b))
+    near = NEAR * float(np.ptp(one, axis=0).max())
+    way = other.min(axis=0) - one.min(axis=0)
+    if len(one) != len(other) or not _alike(one + way, other, near):
+        return False
+    area = [float(_faces(_shape(s))[2].sum()) for s in (a, b)]
+    if abs(area[0] - area[1]) > 2 * NEAR * area[0]:       # the same corners, but another side is open
+        return False
+    for _, line, up in rests:
+        its = next((r for r in again if np.dot(r[2], up) > .999 and _alike(np.asarray(line, float) + way, np.asarray(r[1], float), near)), None)
+        if its is None:
+            return False
+        again.remove(its)
+    return True
+
+
+def _alike(points, others, near):
+    """Each point has one of the others close to it, and the other way round."""
+    if len(points) == len(others) and (np.abs(points - others) < near).all():
+        return True
+    return all((np.linalg.norm(x[i:i + 200, None] - y[None], axis=2).min(axis=1) < near).all() for x, y in ((points, others), (others, points)) for i in range(0, len(x), 200))
+
+
 def beats(found):
     """The teacher goes round what is there already, and then says that the part comes on it."""
     return [performing.beat(f'Look at the {TOPS[len(found)]}.', 'supports', 'trace', seconds=performing.TRACE * len(found) ** .5),

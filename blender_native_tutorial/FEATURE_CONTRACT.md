@@ -2990,3 +2990,16 @@ User request: "make usability very good". Feature IDs changed: F12, F13, F17. Ve
 Automated tests: `tests` 340 passed, 1 skipped; `puree_ui` 331 passed, 9 skipped; `test_csg_first` 19 passed; website 25 files, none failed. In a real Blender 5.3 window under xvfb, with a scripted learner and a simulated mouse 3 to 4 pixels off and moves 5 % off: desk, shelf, and window from start to end, and the last 22 steps of a folding table.
 
 Known limitations: while the place of an outline's start is typed, the view can stand against a neighbouring board and show little; the outline itself is in sight. Not done: a Mac, a real person.
+
+### 2027-01-02: the teacher points at the supports only when it is new (1.52.0)
+
+User request: teaching task 03 (`docs/teaching-tasks/03-teachable-moments` on `history-based-studio`), "first time a full demonstration; the same relation again, the learner looks; changed, pointed out again; replayed, shown in full". Feature IDs changed: F12, F13. Version 1.52.0. Only for what a part rests on.
+
+- The two support gestures before a move ("Look at the tops of these two parts.", "This one rests on them.") are left out when the learner has just seen them to the end, put that part there, and this step is the same placing somewhere else. Everything else of the step stays: goal, tool, voice, check, replay, and there is no silent gap.
+- The same placing (`relating.same`): one part, the same tool and kind of move, the same shape the same way round, and the same support faces at the same spots of it. Names and list order do not count. Tolerance: 0.002 of the part's size, not the looser one of the check. A mirrored or turned part, another size, another span, a whole set, or anything not certain is shown in full.
+- Compared only with the last placing in the same chapter (the task said section; widened by the user), in this sitting. Skipped, hidden or cut off does not count as seen. A jump, another chapter, another lesson or opening it again forgets it. Nothing is saved.
+- Whether the faces are in sight is judged when the hand sets off, after the view has come to rest. Before, it was judged too early, and a chair's upper rail was not explained although its posts came into sight a moment later.
+
+Automated tests: `tests` 348 passed, 1 skipped; `puree_ui` 331 passed, 9 skipped; `test_csg_first` 19 passed; website 25 files, none failed. In a real Blender 5.3 window under xvfb, a hand-written lesson of three frames (not a real project): 2, 0 and 2 support gestures; 2 again in a replay of the second. Adirondack chair, steps 19, 88 and 89: shown at 19; at 88 and 89 the faces are hidden.
+
+Known limitations: in 45 lessons made so far no step is left out, because equal sets are copied in one step and the one pair that is the same stands in two chapters. So the second case is only tested with the made-up lesson. Not done: a real person, a Mac.

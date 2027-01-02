@@ -79,7 +79,7 @@ def _play():
         return
     if S['elapsed']>=engine.total_seconds(S['lesson']):
         TOUR.repeat()
-        S['elapsed']=0.0;TEACHER.step=None
+        S['elapsed']=0.0;TEACHER.step=None;S['rested']=S['rest_told']=None
         S['overview_active']=True;S['overview_hold']=None
         S['orientation_index']=0;S['orientation_started']=None;S['orientation_hold']=None
     S['autoplay']=False
@@ -99,6 +99,7 @@ def _time_set(t):
     TEACHER.step=None;TEACHER.focus_key=None;TEACHER.gesture_key=None
     TEACHER.focus_to=None;TEACHER.teacher_mode='OBJECT'
     S['tip_hold']=None;S['clip']=None;S['clips_done']=None;S['callout_done']=None;S['jumped_to']=None;S['work_seen']=None
+    S['rested']=S['rest_told']=None
     S['turn']=None;S['turn_passed']=None;S['replay_detail']=False;S['held_points']=set();TEACHER.gesture_frozen=None;S['step_sigs']={};S['mods_before']={};S['parts_before']={};S['op_ref']={};S['replay_ref']={};S['intro_done']=None;S['intro_speaking']=False
     pr=S.get('practice')
     if pr and pr.get('done') is not None and S['lesson'] and float(t)<engine.turn_end(S['lesson'],pr['done'])-1e-6:pr['done']=None
@@ -2333,10 +2334,28 @@ def _need_acts(index,need,first):
         at='part' if out[0]['at']=='drag' else ('piece',len(pieces)-1) if need in ('apply_all','join') else out[0]['at']
         if sub['check'].get('type')=='obj_picked':at='pick'
         out=[performing.beat(why,at,'circle')]+out
-    if out and need==next((s['key'] for s in _subs(step) or () if s['key']=='copy_move' or s['key'].split(':')[0]=='obj_translate'),None):
-        with bpy.context.temp_override(window=win,area=area,region=region):found=_supports_seen(index)
-        out=(relating.beats(found) if found else [])+out
     return out
+
+
+def _with_supports(turn):
+    """The gestures of a turn, led by what the part will rest on when that helps now: judged as the hand sets off, where the view has come to."""
+    index=turn['first'];acts=turn['acts'];need=next((s['key'] for s in _subs(S['lesson']['steps'][index]) or () if s['key']=='copy_move' or s['key'].split(':')[0]=='obj_translate'),None)
+    if turn.get('phase')!='show' or need not in turn['needs'] or _rests_again(index):return acts
+    found=_supports_seen(index)
+    return [dict(b,need=need) for b in relating.beats(found)]+acts if found else acts
+
+
+def _rests_again(index):
+    """The learner has just been shown what such a part rests on, has put it there, and this is the same placing somewhere else in the chapter:
+    now they find the faces themselves (user decision 2027-01-02). Shown again when anything differs, and in a replay."""
+    last=S.get('rested')
+    return last is not None and last<index and S.get('replay_full')!=index and engine.decision_index(S['lesson'],last)==engine.decision_index(S['lesson'],index) and relating.same(S['lesson']['steps'],last,index)
+
+
+def _keep_rest(index,passed):
+    """A step is over. What the learner was shown, or found again, and then did themselves is what the next placing is compared with."""
+    if not _supports(index)[0]:return
+    S['rested']=index if passed and (S.get('rest_told')==index or _rests_again(index)) else None
 
 
 SEEN=.7        # this much of a face must be free to the eye
@@ -2657,9 +2676,11 @@ def _perform_tick(turn,now):
 
 
 def _perform(turn,now):
-    item=turn['acts'][turn['act']];hand=_hand();act=item['act']
     if 'act_since' not in turn:
         if TEACHER.voice_pending() or TEACHER.focus_pending():return False
+        if not turn.get('set_off'):turn['set_off']=True;turn['acts']=_with_supports(turn)
+    item=turn['acts'][turn['act']];hand=_hand();act=item['act']
+    if 'act_since' not in turn:
         if act=='link' and not any(math.dist(*line)>70*_k() for line in _act_lines(item)):      # one lies on the other: no line to see
             item=turn['acts'][turn['act']]=dict(item,act='circle',seconds=None);act='circle'
         TEACHER.narrate({'index':('act',turn['first'],turn['needs'][0],turn['act'],turn['since']),'stage':'YOU'},float(bpy.context.window_manager.excadmple_speed),S['lesson'],text_override=item['say'],brief=True)
@@ -2694,6 +2715,7 @@ def _perform(turn,now):
     shown['rows']=_act_rows(item);shown['in_view']=isinstance(turn.get('opened'),int)
     shown['tab']=_act_box('add',own) if turn.get('tab_drawn') else None;shown['box']=_act_box(item['at'],own) if item['at'] in ('tab','add','row','operation') else None
     if clicked is None or done<1. or TEACHER.voice_pending() or not TEACHER.speech and now-turn['act_since']<performing.lasts(item):return False
+    if item['at']=='supports' and act!='trace':S['rest_told']=turn['first']       # both sentences were shown to the end
     turn['act']+=1
     for name in ('act_since','took'):turn.pop(name,None)
     if turn['act']<len(turn['acts']):return False
@@ -3675,8 +3697,8 @@ def _learner_ahead(index,now):
         turn.update(ok_at=now,state='match',fix=None,ahead=True);return True       # first the card says that it is right (user request 2026-12-28)
     if turn and turn.get('action'):S['turn']=None
     TEACHER.gesture_frozen=None
-    pr=_practice()
-    pr['done']=index;pr['stats']=None;pr.pop('action_skips',None);S['turn_passed']=index
+    pr=_practice();_keep_rest(index,not pr.pop('action_skips',None))
+    pr['done']=index;pr['stats']=None;S['turn_passed']=index
     _log_turn({'result':'ahead','first':index,'last':index,'level':adapt.START_LEVEL})
     lesson=S['lesson']
     why=engine.step_start(lesson,index)+float(lesson['steps'][index].get('duration',10))*engine.STAGES[-1][1]
@@ -4330,7 +4352,7 @@ def _end_turn(result,now):
     if pr.pop('action_skips',0) and result=='pass':result='partial'   # skipped some of its UI actions
     outcome={'result':result,'replays':stats.get('replays',0),'seconds':round(stats['seconds'],1),
              'wrong_seconds':round(stats.get('wrong_seconds',0.),1)}
-    pr['done']=turn['last'];pr['stats']=None
+    pr['done']=turn['last'];pr['stats']=None;_keep_rest(turn['last'],result=='pass')
     if adapt.struggled(outcome):S['callouts_hidden']=False   # guides come back when it gets hard
     _log_turn(dict(outcome,first=turn['first'],last=turn['last'],level=turn.get('level')))
 
@@ -7323,7 +7345,7 @@ def load_lesson(path):
     S['orientation_focus']=None;S['orientation_triangles']=[];S['orientation_edges']=[]
     if S['hud']:S['hud'].scroll=0;S['hud'].last_active=None
     S['steps_done']=set();S['outline_at']=None;S['progress_save']=None;_PLACES.clear()
-    S['spec']=loaded['path']
+    S['spec']=loaded['path'];S['rested']=S['rest_told']=None
     S['loaded_tutorial']=loaded
     S['intro_done']=None;S['chapter_intro']=None
     S['practice']=None

@@ -88,5 +88,108 @@ class HowItIsShownTests(unittest.TestCase):
         self.assertLess(math.dist(ring[0], ring[-1]), 1e-9)
 
 
+def bays(*moved, start=0):
+    """Two posts and a beam, again and again further back; `moved`: how far the left post of each is moved in."""
+    steps = []
+    for n, left in enumerate(moved, start):
+        for j, s in enumerate(table()):
+            s['id'], s['object'] = s['id'] + str(n), s['object'] + str(n)
+            s['frames'][0]['vertices'] = [[p[0] + left * (j == 0), p[1] + 300 * n, p[2]] for p in s['frames'][0]['vertices']]
+            steps.append(s)
+    return steps
+
+
+class TheSameAgainTests(unittest.TestCase):
+    def test_only_the_same_placing_somewhere_else(self):
+        steps = bays(0, 0, 20)
+        self.assertEqual([len(relating.supports(steps, i)) for i in (3, 7, 11)], [2, 2, 2])
+        self.assertTrue(relating.same(steps, 3, 7))
+        self.assertFalse(relating.same(steps, 7, 11))         # two again, but one post stands further in
+        self.assertFalse(relating.same(steps, 3, 2))
+
+    def test_names_and_orders_do_not_count(self):
+        steps = bays(0, 0)
+        steps[4], steps[5] = steps[5], steps[4]
+        steps[4]['object'], steps[5]['object'], steps[6]['object'], steps[7]['object'] = 'x', 'a', 'q', 'q'
+        frame = steps[7]['frames'][0]
+        n = len(frame['vertices'])
+        steps[7]['frames'] = [dict(frame, vertices=frame['vertices'][::-1], faces=[[n - 1 - i for i in reversed(f)] for f in frame['faces']][::-1], triangles=None)]
+        # a box turned inside out in its list is the same box
+        steps[7]['frames'][0]['faces'] = [f[::-1] for f in steps[7]['frames'][0]['faces']]
+        self.assertTrue(relating.same(steps, 3, 7))
+
+    def test_another_size_turn_tool_or_a_set_is_not_the_same(self):
+        def change(points=None, **step_):
+            steps = bays(0, 0)
+            if points:
+                steps[7]['frames'][0]['vertices'] = [points(p) for p in steps[7]['frames'][0]['vertices']]
+            steps[7].update(step_)
+            return relating.same(steps, 3, 7)
+        self.assertTrue(change())
+        self.assertFalse(change(lambda p: [p[0] * 1.02, p[1], p[2]]))                    # longer
+        self.assertFalse(change(lambda p: [p[0] + 3, p[1], p[2]]))                       # sticks out more at one end
+        self.assertFalse(change(lambda p: [p[0] + .1 * (p[1] - 300), p[1], p[2]]))      # askew
+        self.assertFalse(change(operator='object.duplicate', args={'value': [0, 300, 0]}))
+        self.assertFalse(change(args={'transform': 'translate', 'moves': [{'transform': 'translate'}, {'transform': 'rotate'}]}))
+        self.assertFalse(change(args={'transform': 'translate', 'with': [{'object': 'left1'}]}))
+
+    def test_a_mirrored_part_is_not_the_same(self):
+        steps = bays(0, 0)
+        for i, side in ((3, 1), (7, -1)):
+            frame = steps[i]['frames'][0]
+            top = max(p[2] for p in frame['vertices'])
+            frame['vertices'] = [[p[0] - 15 * (p[2] == top and p[0] * side > 0) * side, p[1], p[2]] for p in frame['vertices']]
+        self.assertFalse(relating.same(steps, 3, 7))
+
+
+class WhenTheTeacherPointsTests(unittest.TestCase):
+    """The player's own decision, without Blender: how many beats about the supports come before each beam."""
+
+    def setUp(self):
+        from pathlib import Path
+        source = (Path(__file__).resolve().parents[1] / 'src/native_tutorial/tutorial/runtime/blender_adapter.py').read_text()
+        self.env = {'S': {}, 'relating': relating}
+        engine = type('Engine', (), {'decision_index': staticmethod(lambda lesson, i: sum(i >= start for start in lesson['chapters']))})
+        self.env.update(engine=engine, _supports=lambda i: (relating.supports(self.env['S']['lesson']['steps'], i), ()))
+        for name in ('_rests_again', '_keep_rest'):
+            exec('def %s(' % name + source.split('def %s(' % name)[1].split('\n\n\n')[0], self.env)
+
+    def play(self, steps, hidden=(), skipped=(), replay=None, chapters=()):
+        """The number of beats before each beam; a replay comes right after the beam was put down."""
+        S = self.env['S']
+        S.clear()
+        S['lesson'] = {'steps': steps, 'chapters': chapters}
+        out = []
+
+        def one(i):
+            again = self.env['_rests_again'](i)
+            shown = not again and i not in hidden
+            if shown and i not in skipped:
+                S['rest_told'] = i
+            self.env['_keep_rest'](i, i not in skipped)
+            return 2 * shown
+        for i in range(3, len(steps), 4):
+            out.append(one(i))
+            if i == replay:
+                S.update(rested=None, rest_told=None, replay_full=i)      # as _time_set and the button do
+                out.append(one(i))
+        return out
+
+    def test_first_time_again_and_changed(self):
+        self.assertEqual(self.play(bays(0, 0, 20)), [2, 0, 2])
+        self.assertEqual(self.play(bays(0, 0, 0, 0)), [2, 0, 0, 0])
+
+    def test_a_replay_shows_it(self):
+        self.assertEqual(self.play(bays(0, 0, 20), replay=7), [2, 0, 2, 2])
+        self.assertEqual(self.play(bays(0, 0, 0), replay=7), [2, 0, 2, 0])
+
+    def test_what_was_not_seen_or_not_done_does_not_count(self):
+        self.assertEqual(self.play(bays(0, 0), hidden=(3,)), [0, 2])
+        self.assertEqual(self.play(bays(0, 0), skipped=(3,)), [2, 2])
+
+    def test_another_chapter_begins_anew(self):
+        self.assertEqual(self.play(bays(0, 0), chapters=(4,)), [2, 2])
+
+
 if __name__ == '__main__':
     unittest.main()
