@@ -50,6 +50,21 @@ def part(name, moved=(), ready=False, listed=''):
     return None if ready else {'key': 'part', 'title': f'First click the {name}', 'text': f'This step is about the {name}, so click {it} in the picture. {gets} an orange outline.'}
 
 
+def several(got, wanted, other, dropped):
+    """Selecting a set of parts. got: how many of the wanted are selected; other: something else is, too; dropped: the last click let go of the others."""
+    if got == wanted and not other:
+        return None
+    if other:
+        return {'key': 'part', 'title': 'Select only these parts', 'text': 'Something else is selected too. Click one of these parts again, then the others with Shift.', 'slip': True}
+    if dropped:
+        return {'key': 'part', 'title': 'Hold Shift as you click', 'text': f'You have {got} of {wanted}. Without Shift, the others are let go. Hold Shift and click them again.', 'slip': True}
+    return None
+
+
+def some_copied():
+    return {'key': 'undo', 'title': 'Try again', 'text': 'Only some of the parts were copied. Press Ctrl+Z, then select them all and copy again.'}
+
+
 def other_way(axis, before, now, goal, tol):
     """Whether another coloured handle was used than the one for `axis` (0, 1, 2): the part got further from
     its goal along another axis, and no nearer along this one. Middles or sizes, as three numbers."""

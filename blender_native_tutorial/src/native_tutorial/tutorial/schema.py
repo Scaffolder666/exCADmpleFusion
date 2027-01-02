@@ -164,7 +164,8 @@ OBJECT_OPS={'object.part_add':{'kind','size','location'},
             'object.modifier_apply':{'name'},
             # Shift+D / Alt+D on a whole part, moved by a typed value (in the
             # source's own axes when orient is LOCAL); Ctrl+J joins parts into this one.
-            'object.duplicate':{'source','linked','value','orient'},
+            # with: [{source, object, part}], more parts that are copied and moved in the same go (a set that comes again).
+            'object.duplicate':{'source','linked','value','orient','with'},
             'object.join':{'parts'},
             'object.apply_all':{'parts'},      # Object ▸ Convert ▸ Mesh on this part and these: every modifier applied at once
             # Curves (2026-12-19): Add ▸ Curve ▸ Bezier or Path; in Edit Mode
@@ -233,7 +234,7 @@ def _validate_curve(op,args,ident):
     if not ok():raise ValueError(f'Invalid curve step {ident}')
 
 
-OBJECT_OPTIONAL={'object.primitive_draw':{'place','eye'},'object.transform':{'orient','moves'}}     # G Z Z: the part's own axis; S X, S Y, S Z in one step
+OBJECT_OPTIONAL={'object.primitive_draw':{'place','eye'},'object.duplicate':{'with'},'object.transform':{'orient','moves'}}     # G Z Z: the part's own axis; S X, S Y, S Z in one step
 
 
 def _validate_object_step(step,ident):
@@ -247,7 +248,8 @@ def _validate_object_step(step,ident):
         _validate_modifier(args,ident);return
     if op=='object.duplicate':
         if (not isinstance(args['source'],str) or not args['source'] or type(args['linked']) is not bool
-                or not _vector3(args['value']) or args['orient'] not in ('GLOBAL','LOCAL')):
+                or not _vector3(args['value']) or args['orient'] not in ('GLOBAL','LOCAL')
+                or not all(isinstance(w,dict) and isinstance(w.get('source'),str) and isinstance(w.get('object'),str) and w['object'] for w in args.get('with') or ())):
             raise ValueError(f'Invalid copy in step {ident}')
         return
     if op in ('object.curve_add','curve.point_move','object.curve_settings','object.convert'):

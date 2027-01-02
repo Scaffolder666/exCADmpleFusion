@@ -406,6 +406,11 @@ def do_obj(nt, step, need):
         obj.data.transform(Matrix.Scale(float(a['size'])/2, 4));obj.data.update();obj.location = a['location']
     elif need == 'turn_part':
         bpy.context.active_object.rotation_euler = a['rotation']
+    elif need == 'pick' and a.get('with'):       # click one part of the set, Shift+click the others
+        for k, p in enumerate([a['source'], *(w['source'] for w in a['with'])]):
+            obj = find_part(nt, places[p])
+            if not k:activate(obj)
+            obj.select_set(True)
     elif need == 'pick':
         src = find_part(nt, places[a['source']])
         if src is None:

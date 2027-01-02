@@ -343,7 +343,9 @@ def object_actions(step,mm=None):
     if op=='object.duplicate':
         src=places.get(a['source'])
         if src is None:return []
-        if a['orient']=='GLOBAL' and any(a['value']) and step.get('do'):return _copy_by_hand(step,a,src,mine,mm)
+        if a['orient']=='GLOBAL' and any(a['value']) and step.get('do'):
+            more=[(places[w['source']],places[w['object']]) for w in a.get('with') or ()]      # the same set again: copied together
+            return _copy_by_hand(step,a,[*more,(src,mine)],mm)
         at['start']=src                 # a fresh copy still sits on its source: not moved yet
         key,name=('Alt+D','Duplicate Linked') if a['linked'] else ('Shift+D','Duplicate')
         typed=_typed_transform({'transform':'translate','value':a['value']},mm)
@@ -995,26 +997,47 @@ def check(spec,ref,now,teacher_span):
     return False
 
 
-def _copy_by_hand(step,a,src,mine,mm):
-    """A copy in two plain moves: it is made where the first one is, then pulled to its place by the arrows, up first."""
+def _around(boxes):
+    return {'lo':[min(b['lo'][i] for b in boxes) for i in range(3)],'hi':[max(b['hi'][i] for b in boxes) for i in range(3)]}
+
+
+def _copy_by_hand(step,a,pairs,mm):
+    """A copy in two plain moves: it is made where the first one is, then pulled to its place by the arrows, up first.
+    pairs: [(part to copy, its copy)]; more than one when a whole set is copied together."""
     linked=a['linked'];key,name=('Alt+D','Duplicate Linked') if linked else ('Shift+D','Duplicate')
-    ways=[i for i in (2,0,1) if abs(a['value'][i])>1e-6];stages=[];lo,hi=list(src['lo']),list(src['hi'])
-    for i in ways:
-        lo[i]+=a['value'][i];hi[i]+=a['value'][i];stages.append({**mine,'lo':list(lo),'hi':list(hi)})
-    moves=[{'transform':'translate','value':[a['value'][j] if j==i else 0. for j in range(3)],'orient_axis':'Z'} for i in ways]
+    ways=[i for i in (2,0,1) if abs(a['value'][i])>1e-6]
+    def stages(src,mine):
+        out=[];lo,hi=list(src['lo']),list(src['hi'])
+        for i in ways:
+            lo[i]+=a['value'][i];hi[i]+=a['value'][i];out.append({**mine,'lo':list(lo),'hi':list(hi)})
+        return out
+    each=[(src,stages(src,mine)) for src,mine in pairs];many=len(pairs)>1
+    src,whole=(_around([p for p,_ in pairs]),[_around(at) for at in zip(*(s for _,s in each))]) if many else each[0]
+    def spec(k,start,places):
+        return {'type':'obj_at','place':places[k],'places':places[k:],'start':places[k-1] if k else start,**({'axis':ways[k]} if k<len(ways)-1 else {})}
     pulls=[]
-    for k,m in enumerate(moves):
-        way=object_actions({**step,'operator':'object.transform','frames':None,'args':m},mm)[0]
-        pulls.append({**way,'key':'obj_translate'+(f':{k+1}' if k else ''),
-                      'check':{'type':'obj_at','place':stages[k],'places':stages[k:],'start':stages[k-1] if k else src,**({'axis':ways[k]} if k<len(ways)-1 else {})}})
+    for k,i in enumerate(ways):
+        move={'transform':'translate','value':[a['value'][j] if j==i else 0. for j in range(3)],'orient_axis':'Z'}
+        way=object_actions({**step,'operator':'object.transform','frames':None,'args':move},mm)[0]
+        pulls.append({**way,'key':'obj_translate'+(f':{k+1}' if k else ''),'check':{**spec(k,src,whole),**({'set':[spec(k,*it) for it in each]} if many else {})}})
     why='Alt+D makes a linked copy: a later change to one changes them all.' if linked else 'Shift+D makes a separate copy we can change on its own.'
+    copied={'type':'obj_copied','place':src,'places':whole,'objects':sum(1 for p in step['placements'] if not p.get('given'))}
+    if many:
+        return [{'key':'pick','keycap':'','label':'Click a part  ▸  hold Shift, click the others','anchor':None,
+                 'say':'I click one part of the set, hold Shift, and click the others.','again':'Click one, then Shift-click the others.',
+                 'you':f'Click one part of the set, then hold Shift and click the others: {len(pairs)} parts',
+                 'check':{'type':'obj_picked','place':pairs[-1][0],'pieces':[p for p,_ in pairs[:-1]]}},
+                {'key':'copy_here','keycap':key,'label':f'{name} ({key})  ▸  right-click','anchor':None,
+                 'say':f'{key} copies them all. A right-click leaves the copies right on top of the first ones.','again':f'{key}, then right-click.',
+                 'you':f'Press {key}, then right-click. The copies are now right on top of the first ones',
+                 'check':{**copied,'set':[{'place':s,'places':at} for s,at in each]}}]+pulls
     return [{'key':'pick','keycap':'','label':'Click the part to copy','anchor':None,
              'say':'I click the part to copy.','again':'Click the part to copy.','you':'Click the part to copy',
              'check':{'type':'obj_pick','place':src}},
             {'key':'copy_here','keycap':key,'label':f'{name} ({key})  ▸  right-click','anchor':None,
              'say':f'{why} A right-click leaves it right on top of the first one.','again':f'{key}, then right-click.',
              'you':f'Press {key}, then right-click. The copy is now right on top of the first one',
-             'check':{'type':'obj_copied','place':src,'places':stages,'objects':sum(1 for p in step['placements'] if not p.get('given'))}}]+pulls
+             'check':copied}]+pulls
 
 
 def copy_frame(step,t):

@@ -187,3 +187,21 @@ def test_a_copy_is_turned_no_more_than_the_eye_can_tell():
     assert space["way"](Turning(), .25) == (None, [("Z", .17)])             # 1.7 degrees: nobody sees why
     asked["turns"] = [("Z", .06)]
     assert space["way"](Turning(), .01) == (None, []) and space["way"](Turning(), .25) == (None, [("Z", .06)])     # a tiny pin, and a long board
+
+
+def test_of_equal_parts_the_first_set_is_made_whatever_order_the_file_has():
+    import cadquery as cq
+    same = importlib.import_module("same")
+    post, cap = cq.Workplane().box(10, 10, 50), cq.Workplane().box(20, 20, 6)
+    at = lambda shape, x, z: shape.translate((x, 0, z)).val()
+    bodies = [at(post, 200 - 1e-7, 25), at(cap, 1e-7, 53), at(post, 0, 25 + 1e-7), at(cap, 200, 53), at(cap, 100, 53), at(post, 100, 25)]
+    bodies = [bodies[i] for i in same.by_place(bodies)]
+    first = [bodies[g[0][0]].Center().x for g in same.kinds(bodies)]
+    assert len(first) == 2 and max(map(abs, first)) < 1e-3
+
+
+def test_a_part_that_lies_twice_in_the_same_place_is_made_once():
+    import cadquery as cq
+    same = importlib.import_module("same"); box = cq.Workplane().box(10, 20, 5)
+    bodies = [box.val(), box.translate((1e-6, 0, 0)).val(), box.translate((0, 20, 0)).val(), box.rotate((0, 0, 0), (0, 0, 1), 90).val()]
+    assert [[i for i, _ in g] for g in same.kinds(bodies)] == [[0, 2, 3]]

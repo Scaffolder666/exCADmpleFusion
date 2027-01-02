@@ -32,6 +32,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import modules          # noqa: E402  (Blender does not look beside the script)
 import place_parts      # noqa: E402
+import whole_sets       # noqa: E402
 
 FORMAT = "excadmple.native-ops.v1"
 RECORDING_TEXT = "excample_recording.json"
@@ -760,7 +761,7 @@ def _reads(st):
     a = st.get("args") or {}
     out = []
     if st["operator"] == "object.duplicate" and a.get("source"):
-        out.append(a["source"])
+        out += [a["source"], *(w["source"] for w in a.get("with") or ())]
     if st["operator"] in ("object.join", "object.apply_all"):
         out += list(a.get("parts") or [])
     for v in (a.get("settings") or {}).values():
@@ -1346,6 +1347,8 @@ def write(blend_out, expect_out, give=(), sections=None, by_place=()):
     lesson["tools"] = [part_id(order, n) for n in parts if n in objs and n in order and (objs[n].hide_get() or objs[n].hide_render)]
     if mm:
         lesson["source_scale"] = {"mm_per_unit": mm}
+    if data.get("order") == "as made":          # a set of parts that comes again is copied together
+        lesson["steps"] = steps = whole_sets.together(steps, expect, _reads)
     if steps:
         lesson["modular"] = data.get("order") or "recorded"
         if data.get("groups"):                  # a STEP file of several parts: a chapter for each
@@ -1389,7 +1392,7 @@ def check(compiled_path, expect_path, lesson_path=None):
         f = (st.get("frames") or [None])[-1]
         if st.get("mode") != "OBJECT" and f and st.get("object"):
             last[st["object"]] = {"id": st["object"], "frame": f}
-    copied = {st.get("object") for st in compiled["steps"] if st.get("operator") == "object.duplicate"}
+    copied = {ob for st in compiled["steps"] if st.get("operator") == "object.duplicate" for ob in (st.get("object"), *(w["object"] for w in st["args"].get("with") or ()))}
     cut = set()
     for st in compiled["steps"]:
         if st.get("operator") == "object.modifier_add" and st["args"].get("type") == "BOOLEAN" or st.get("operator") == "object.duplicate" and st["args"].get("source") in cut:

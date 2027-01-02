@@ -246,6 +246,11 @@ def gather(pieces):
     return out + [beat('Shift-click this part last.', ('piece', pieces))]
 
 
+def select_parts(count):
+    """Selecting a set of parts: one click, then the others with Shift."""
+    return [beat('Click this part.', ('piece', 0)), beat('Hold Shift, and click the others.', ('piece', 1))] + [beat('', ('piece', i)) for i in range(2, count)]
+
+
 def copy():
     """A copy that is moved to its place."""
     return [beat('Shift+D makes a copy.', 'drag', 'circle', sweep=(0., 0.)), beat('It goes here.', 'drag', 'drag', sweep=(0., 1.))]

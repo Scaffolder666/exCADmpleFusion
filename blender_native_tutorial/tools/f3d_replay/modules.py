@@ -14,6 +14,7 @@ KINDS = {
     "repeat": "Repeat the %s",
     "join": "Join the %s",
     "copy": "Copy the %s",
+    "set": "Copy the whole set%.0s",       # the parts of it have names of their own
     "given": "%s, in place already",
 }
 AGAIN = "Go on with the %s"       # a person shapes a part, rounds it, and shapes it further
@@ -59,7 +60,7 @@ def _kinds(steps):
         elif op == "mesh.spin" and a.get("dupli"):
             kind = "repeat"
         elif kind == "copy":
-            about = a.get("source", ob)
+            kind, about = ("set", ob) if a.get("with") else (kind, a.get("source", ob))
         elif op in FOLLOWS and out and out[-1][2] == ob:
             kind, about = out[-1][:2]
         out.append((kind, about, ob))
@@ -146,7 +147,8 @@ def table(steps, groups=(), cuts=None, chapters=()):
     for n, run in enumerate(runs):
         kind, about = kinds[run[0]]
         mine = begins.get(run[0]) or {}
-        parts = list(dict.fromkeys([about, *(steps[i]["object"] for i in run)]))
+        again = [w["object"] for i in run for w in (steps[i].get("args") or {}).get("with") or ()]        # copied in the same go
+        parts = list(dict.fromkeys([about, *(steps[i]["object"] for i in run), *again]))
         name = short(called.get(about, about), group.get(called.get(about), ""))
         out.append({"id": "m%d" % (n + 1), "kind": kind, "title": str(mine.get("title") or (AGAIN if kind == "make" and about in made else KINDS[kind]) % name)[:80], "why": str(mine.get("why") or "")[:300],
                     "parts": parts, "needs": sorted({made[p] for p in parts if p in made}, key=lambda m: int(m[1:])),

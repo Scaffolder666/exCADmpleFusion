@@ -41,3 +41,16 @@ def test_the_picture_moves_with_the_arrows():
 
 def test_a_copy_along_its_own_axes_is_still_typed():
     assert [s['key'] for s in A.sub_actions(step(orient='LOCAL'), 1)] == ['pick', 'copy_move']
+
+
+def test_a_whole_set_is_picked_copied_and_moved_together():
+    box = lambda i, x, z: {'id': i, 'part': i, 'count': 8, 'lo': [x, 0, z], 'hi': [x + 1, 1, z + 1]}
+    st = step(**{'with': [{'source': 'c', 'object': 'd', 'part': 'Foot'}]})
+    st['placements'] = [box('a', 0, 0), box('c', 0, -1), box('b', 4, 6), box('d', 4, 5)]
+    pick, copied, up, last = A.sub_actions(st, 1)
+    assert (pick['check']['type'], pick['check']['place']['id'], [p['id'] for p in pick['check']['pieces']]) == ('obj_picked', 'a', ['c'])
+    assert '2 parts' in pick['you'] and 'Shift' in pick['you']
+    assert copied['check']['objects'] == 4 and len(copied['check']['set']) == 2
+    assert up['check']['start'] == {'lo': [0, 0, -1], 'hi': [1, 1, 1]}           # the arrows belong to all of them
+    assert [m['place']['lo'] for m in up['check']['set']] == [[0, 0, 5], [0, 0, 6]]
+    assert [(m['place']['id'], m['place']['lo']) for m in last['check']['set']] == [('d', [4, 0, 5]), ('b', [4, 0, 6])]

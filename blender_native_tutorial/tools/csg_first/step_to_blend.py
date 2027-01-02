@@ -99,9 +99,10 @@ def main():
     begun = time.time()
     try: bodies = same.read(src)
     except Exception: raise SystemExit("This STEP file could not be read.")
-    bodies = sorted((b for b in bodies if b[1].Volume() > 0), key=lambda b: -b[1].Volume())      # below 0: a broken copy
+    bodies = [b for b in bodies if b[1].Volume() > 0]      # below 0: a broken copy
     if not bodies: raise SystemExit("There is no solid body in this STEP file.")
-    groups = same.kinds([s for _, s in bodies]); solids = [bodies[g[0][0]][1] for g in groups]
+    bodies = [bodies[i] for i in same.by_place([s for _, s in bodies])]
+    groups = sorted(same.kinds([s for _, s in bodies]), key=lambda g: -bodies[g[0][0]][1].Volume()); solids = [bodies[g[0][0]][1] for g in groups]
     with tempfile.TemporaryDirectory() as tmp:
         with ThreadPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
             done = list(pool.map(lambda k: by_copies(take_apart(solids[k], os.path.join(tmp, "s%d" % k), seconds), solids[k]), range(len(solids))))
@@ -128,7 +129,7 @@ def main():
         r = subprocess.run([blender, "-b", "-t", "1", "--factory-startup", "--python", os.path.join(HERE, "to_blend.py"), "--",
                             os.path.join(tmp, "all.kinds"), os.path.abspath(out)], capture_output=True, text=True)
     if not os.path.exists(out): raise SystemExit("Blender could not make the shapes. " + (r.stdout + r.stderr)[-300:])
-    print("STEP", json.dumps({"bodies": len(bodies), "kinds": len(kinds), "shapes": sum(len(kinds[k]["pieces"]) for k in made),
+    print("STEP", json.dumps({"bodies": sum(len(g) for g in groups), "kinds": len(kinds), "shapes": sum(len(kinds[k]["pieces"]) for k in made),
                               "shown": [q["name"] for q in kinds if "mesh" in q], "same": round(min(done[k][2] for k in made), 4),
                               "rounding_left_out": any(done[k][0].get("shapes_way") in ("simple unrounded", "unrounded", "layers") for k in made)}))
 

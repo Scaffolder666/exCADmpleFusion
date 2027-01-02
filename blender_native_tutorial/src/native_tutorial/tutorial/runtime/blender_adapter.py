@@ -516,12 +516,14 @@ def _free_side(i,eye,distance):
     steps=S['lesson']['steps'];step=steps[i];made={};away={p for s in steps[:i] for p in s.get('put_away') or ()}|set(step.get('hide') or ())
     for s in steps[:i]:
         if s.get('object')!=step.get('object') and s.get('frames') and s.get('object') not in away:made[s.get('object')]=s['frames'][-1]
+    picked=[made[p] for p in (step['args']['source'],*(w['source'] for w in step['args']['with'])) if p in made] if (step.get('args') or {}).get('with') else []
     points=camera.work_points(step)
     if not made or not points:return None
     trees=[BVHTree.FromPolygons([Vector(v) for v in f['vertices']],[q for q in f['faces'] if len(q)>2]) for f in made.values()]
     def behind(point,origin):
         way=Vector(point)-Vector(origin);far=way.length
         return far>0 and any(t.ray_cast(Vector(origin),way/far,far*.999)[0] is not None for t in trees)
+    if picked:return camera.each_seen_eye(eye,[camera.faces_seen(f) for f in picked],distance,behind,camera.suits(step))      # each part of the set is clicked
     return camera.free_eye(eye,points,distance,behind,camera.suits(step))
 
 
@@ -543,6 +545,24 @@ def _part_at(obj):
     return obj and (obj.name,*(round(v,4) for v in obj.matrix_world.translation))
 
 
+def _held_together(obj):
+    """The learner's part, or all the selected ones when the step copies a set. Read-only."""
+    turn=S.get('turn') or {};i=turn.get('first');step=S['lesson']['steps'][i] if i not in (None,START) else {};win,_,_=_learner_window()
+    if not (step.get('args') or {}).get('with') or not win:return [obj]
+    return [o for o in win.view_layer.objects if o.type=='MESH' and o.select_get(view_layer=win.view_layer)] or [obj]
+
+
+def _held_points(obj):
+    import numpy as np
+    found=[p for p in map(_world_points,_held_together(obj)) if p is not None]
+    return np.concatenate(found) if found else None
+
+
+def _held_middle(obj):
+    """Where Blender shows the arrows: in the middle of the selected parts' own points."""
+    parts=_held_together(obj);return sum((o.matrix_world.translation for o in parts),Vector())/len(parts)
+
+
 def _part_hidden(turn,step):
     """The handle to drag, or the place where the part goes, is out of the picture or under a panel: come back to it.
     Once for each direction, and each place the learner puts the part. Reads only."""
@@ -550,7 +570,7 @@ def _part_hidden(turn,step):
     win,area,region=_learner_window();obj=win.view_layer.objects.active if win else None
     if obj is None or region is None or obj.name not in turn.get('mine',()) or S.get('part_seen')==(_part_at(obj),_asked_keys(turn)):return False
     view=area.spaces.active.region_3d;move=_part_move(turn,step);axis=_part_axis(turn,step)
-    at=obj.matrix_world.translation;places=[at]
+    at=_held_middle(obj);places=[at]
     if move:axis=move[0];middle=Vector(move[2][0])+TEACHER.offset;half=Vector(axis)*move[1]/2;places=[middle-half,middle+half]
     with bpy.context.temp_override(window=win,area=area,region=region):right=_free_right(bpy.context);top=_visible_top(bpy.context)
     small=next((r for r in area.regions if r.type=='HUD' and r.width>1 and r.height>1),None)      # Blender's own small panel at the bottom left
@@ -1315,11 +1335,11 @@ def _part_drag(ctx,project,step,sub,lt,still=False):
     view=ctx.space_data.region_3d
     screen=(lambda q:location_3d_to_region_2d(ctx.region,view,Vector(q))) if obj else project
     vs=(getattr(TEACHER,'frame',None) or {}).get('vertices') or step['frames'][0]['vertices']
-    c3=Vector(obj.matrix_world.translation) if obj else Vector([(min(v[i] for v in vs)+max(v[i] for v in vs))/2 for i in range(3)])
+    c3=_held_middle(obj) if obj else Vector([(min(v[i] for v in vs)+max(v[i] for v in vs))/2 for i in range(3)])
     c=screen(c3)
     if c is None:return None
     unit=(screen(c3+view.view_rotation@Vector((1,0,0)))-c).length or 1.     # pixels per scene unit here
-    points=_world_points(obj) if obj else None
+    points=_held_points(obj) if obj else None
     left=_part_left(S['turn'],step,sub,(obj,0,points.min(0),points.max(0))) if points is not None else None      # from where it is now, also after a pull too far
     if sub.get('pull'):
         out=Vector((.94,-.34));grab=c+out*(55 if not left or left[1]>0 else 160)*k
@@ -1368,9 +1388,18 @@ def _draw_corners(ctx,step):
         hit=ctx.scene.ray_cast(ctx.view_layer.depsgraph,region_2d_to_origin_3d(ctx.region,view,q),region_2d_to_vector_3d(ctx.region,view,q))
         return hit[0] and hit[2].dot(m.col[2].xyz)>.95 and (hit[1]-m@Vector((way[0]*sx/2,way[1]*sy/2,-d/2))).length<.1*max(sx,sy)
     onfloor=a.get('place')=='beside' or abs(m.translation.z-d/2)<1e-3*d        # nothing there to point at: Blender takes the floor
-    x,y=next((w for f in (1.5,1.) for w in ways if free(w) and (f==1. or free((w[0]*f,w[1]*f)))),ways[0]) if not onfloor else ways[0]
-    edge,middle=screen(math.copysign(1,x),math.copysign(1,y),-1),screen(0,0,-1)      # at most 4 pixels from the corner: near enough to snap to it
-    if edge is not None and middle is not None and (edge-middle).length>1:near=max(.94,1-4*_k()/(edge-middle).length)/.94;x,y=x*near,y*near
+    x,y=ways[0];room=onfloor
+    if not onfloor:
+        roomy=next((w for w in ways if free(w) and free((w[0]*1.5,w[1]*1.5))),None);room=roomy is not None
+        x,y=roomy or next((w for w in ways if free(w)),ways[0])
+    # Near enough to the corner to snap to it (Blender looks 12 pixels round the mouse). Where the face ends at the corner, off
+    # both of its edges too, so that a shaky hand does not catch the side.
+    cx,cy=math.copysign(1,x),math.copysign(1,y);q,qx,qy=screen(cx,cy,-1),screen(-cx,cy,-1),screen(cx,-cy,-1)
+    if None not in (q,qx,qy):
+        u,v=qx-q,qy-q;wide=abs(u.x*v.y-u.y*v.x)
+        if wide>1:
+            gap,most=(3,4) if room else (5,7.5);a,b=gap*_k()*v.length/wide,gap*_k()*u.length/wide
+            less=min(1,most*_k()/(u*a+v*b).length);x,y=cx*(1-2*min(.25,a*less)),cy*(1-2*min(.25,b*less))
     return screen,x,y
 
 
@@ -1933,7 +1962,14 @@ def _pick_place(step,key):
     """The place of the part a pick action clicks, or None."""
     sub=_sub(step,key) if key else None
     spec=(sub or {}).get('check') or {}
+    if spec.get('type')=='obj_picked':return next((p for p in [*spec['pieces'],spec['place']] if not _selected_there(p)),spec['place'])       # one of a set: the next one
     return spec.get('place') if spec.get('type') in ('obj_pick','obj_hidden','obj_shown','obj_put_away') else None
+
+
+def _selected_there(place):
+    """Is the learner's part at this place selected? Read-only."""
+    win,_,_=_learner_window()
+    return bool(win) and any(it[0].select_get(view_layer=win.view_layer) for it in _there(place))
 
 
 def _properties_area():
@@ -2233,6 +2269,9 @@ def _need_acts(index,need,first):
         elif sub['check'].get('type')=='obj_pick':
             q=location_3d_to_region_2d(region,area.spaces.active.region_3d,Vector(_place_centre(sub['check']['place']))+TEACHER.offset)
             if _in_view(region,q):out=[performing.beat(sub['label'].rstrip('.')+'.','pick')]
+        elif sub['check'].get('type')=='obj_picked':
+            pieces=_pieces(index,sub)
+            if all(_in_view(region,_part_middle(q)) for q in pieces):out=performing.select_parts(len(pieces))
         elif need=='draw':
             tool=_part_tool(step,sub);kind=step['args']['kind']
             if control(('tool',tool)) and _act_pull(sub,0.):out=performing.draw(kind,tool,kind!='cube')
@@ -2264,6 +2303,7 @@ def _need_acts(index,need,first):
     if out and why and need in ('copy_move','copy_here'):out[0]['say']=why         # it says the same
     elif out and why:
         at='part' if out[0]['at']=='drag' else ('piece',len(pieces)-1) if need in ('apply_all','join') else out[0]['at']
+        if sub['check'].get('type')=='obj_picked':at='pick'
         out=[performing.beat(why,at,'circle')]+out
     if out and need==next((s['key'] for s in _subs(step) or () if s['key']=='copy_move' or s['key'].split(':')[0]=='obj_translate'),None):
         with bpy.context.temp_override(window=win,area=area,region=region):found=_supports_seen(index)
@@ -3950,12 +3990,17 @@ def _follow_part(turn,step):
         there|={it[0].name for p in step.get('placements') or () if p['id'] in gone for it in _there(p)}
         wrong=key!='show_parts' and any(it[0].hide_get(view_layer=win.view_layer) and it[0].name not in there for it in _scene_parts())
         return hiding.other(outline.plain(spec['place']['part']).lower()) if wrong else None
+    if spec.get('type')=='obj_picked':return _other_in_set(turn,spec)
     if key=='pick' and boxes:return _other_part_to_copy(turn,step,boxes[0])
     if step.get('operator') not in FOLLOWED or not boxes or key in ('pick','copy_move'):return None
     parts=_scene_parts()
+    if spec.get('type')=='obj_copied' and spec.get('set') and spec['objects']-len(spec['set'])<len(parts)<spec['objects'] and not _dragging():return following.some_copied()
+    if spec.get('type')=='obj_at' and spec.get('set'):boxes=[m['start'] for m in spec['set']]
     if 'mine' not in turn:       # as the learner's turn begins: which of their parts it is, and where the others are
-        mine=[it for it in parts if any(_exact_place(it,b) for b in boxes)] or [it for it in parts if any(_same_place(it,b) for b in boxes)]
+        at=lambda bs:[it for it in parts if any(_exact_place(it,b) for b in bs)] or [it for it in parts if any(_same_place(it,b) for b in bs)]
+        mine=[it for b in boxes for it in at([b])] if spec.get('set') else at(boxes)       # a set: one of them may be exact and another a little off
         win,_,_=_learner_window();held=[it for it in mine if it[0]==win.view_layer.objects.active]
+        if spec.get('set'):held=[it for it in mine if it[0].select_get(view_layer=win.view_layer)]
         if step['operator']=='object.duplicate' and held:mine=held      # the copy, which is still where the first one is
         turn['mine']={it[0].name for it in mine};turn['modifiers']={it[0].name:len(it[0].modifiers) for it in mine};turn['pieces']={m.name:m.object for it in mine for m in it[0].modifiers if m.type=='BOOLEAN'}
         called=lambda it:next((outline.plain(p.get('part')).lower() for p in step.get('placements') or () if _exact_place(it,p)),'other part')
@@ -3968,14 +4013,23 @@ def _follow_part(turn,step):
     ready=active is not None and active.name in turn['mine'];clicked=active.name if active else ''
     if step['operator'] in op_actions.MOVING:ready=ready and {o.name for o in layer.objects if o.select_get(view_layer=layer)}<=turn['mine'] and active.select_get(view_layer=layer)
     spot=None if ready else _part_spot(boxes[0]);listed=spot[0] if spot and spot[1] is None else ''
-    found=following.part(outline.plain(step.get('part')).lower() or 'part',moved,ready,listed)
+    found=following.part('copies' if spec.get('set') else outline.plain(step.get('part')).lower() or 'part',moved,ready,listed)
     if listed and found['key']=='part':S['list_at']=time.monotonic()
     if found and found['key']=='part' and key=='pick_part' and not listed and clicked==turn.setdefault('held_first',clicked):return None       # just asked for: no mistake until another part is clicked
     if found:return dict(found,place=boxes[0]) if found['key']=='part' and not listed else found
     if step['operator']=='object.modifier_add' and key=='mod_add' and len(active.modifiers)>turn['modifiers'][active.name]:
         return following.other_modifier(active.modifiers[-1].name,op_actions.MODIFIER_INFO[step['args']['type']][0])       # not the one asked for, or it would be done
     if key=='mod_set':return _other_setting(turn,_sub(step,key),active.modifiers)
+    if spec.get('set'):points=_held_points(active);return _other_handle(turn,step,key,(active,0,points.min(0),points.max(0)))
     return _other_handle(turn,step,key,now[next(iter(turn['mine']))]) if len(turn['mine'])==1 else None
+
+
+def _other_in_set(turn,spec):
+    """While the learner selects a set of parts: something else is selected too, or a click without Shift let go of the others. Read-only."""
+    win,_,_=_learner_window();layer=win.view_layer;picked={o.name for o in layer.objects if o.select_get(view_layer=layer)}
+    if picked==turn.setdefault('held_first',picked):return None       # as the turn began: no mistake yet
+    wanted={it[0].name for p in [*spec['pieces'],spec['place']] for it in _there(p)};got=len(picked&wanted);best=turn['most']=max(turn.get('most',0),got)
+    return following.several(got,len(wanted),bool(picked-wanted),0<got<best)
 
 
 def _other_part_to_copy(turn,step,place):
@@ -4081,7 +4135,7 @@ def _part_move(turn,step):
     key=next((k for k in _asked_keys(turn) if k.startswith('obj_translate')),None);sub=_sub(step,key) if key else None
     win,_,_=_learner_window();obj=win.view_layer.objects.active if win else None
     if not sub or not (sub.get('check') or {}).get('place') or obj is None or obj.type!='MESH' or obj.name not in turn.get('mine',()):return None
-    points=_world_points(obj);left=_part_left(turn,step,sub,(obj,0,points.min(0),points.max(0)))
+    points=_held_points(obj);left=_part_left(turn,step,sub,(obj,0,points.min(0),points.max(0)))
     i=_axis_of(sub)
     if not left or i<0:return None
     axis=tuple(float(j==i) for j in range(3));there=points.copy();there[:,i]+=left[1]
@@ -4896,6 +4950,14 @@ def _check_objects(first,last):
     return 'place',None,[f'{len(wanted)-len(missing)} of {len(wanted)} parts are in place.']
 
 
+def _part_at_goal(item,spec):
+    """One of several moves in a row (S X, S Y, S Z): done once the part is where it, or a later one, puts it."""
+    if any(_placed(item,p,spec) for p in spec.get('places') or [spec['place']]):return True
+    axis=spec.get('axis');place,start=spec['place'],spec.get('start')
+    if item[0].name in (S.get('turn') or {}).get('others',()):return False      # another part that happens to be as high (or as far) as this one goes
+    return axis is not None and (op_actions.box_fits(item[2],item[3],place,start,_model_span(),axis) or _tilted_there(item,place,start,axis))
+
+
 def _object_check(spec):
     """Read-only checks of one Object Mode action (actions.py 'obj_*')."""
     win,_,_=_learner_window()
@@ -4909,6 +4971,10 @@ def _object_check(spec):
     if active is None or active.type not in ('MESH','CURVE') or active.mode!='OBJECT':return False
     item=next((it for it in _scene_parts() if it[0]==active),None)
     if item is None:return False
+    if spec['type']=='obj_picked':return all(_selected_there(p) for p in [*spec['pieces'],spec['place']])
+    if spec['type']=='obj_at' and spec.get('set'):       # a whole set: every part of it is there
+        free=[it for it in _scene_parts() if it[0].name not in (S.get('turn') or {}).get('others',())]
+        return all(any(_part_at_goal(it,m) for it in free) for m in spec['set'])
     if spec['type']=='obj_added':        # a new plane/cube is the active object
         return item[1]==spec['count'] and len(_scene_parts())>=spec['objects']
     # Each item stays done once done (the card ticks them in order): the part
@@ -4920,7 +4986,7 @@ def _object_check(spec):
         # obj_linked: Alt+D, a linked copy of the part to copy
         return any(active.data==it[0].data for it in src) and (spec['type']=='obj_pick' or active.data.users>=spec['users'])
     if spec['type']=='obj_copied':       # the copy is there, on top of the first one or already on its way
-        return not _dragging() and len(_scene_parts())>=spec['objects'] and any(_same_place(item,p) for p in [spec['place'],*spec['places']])
+        return not _dragging() and len(_scene_parts())>=spec['objects'] and any(_same_place(item,p) for m in spec.get('set') or [spec] for p in [m['place'],*m['places']])
     if spec['type']=='obj_all_applied':  # Convert to Mesh: no piece has a modifier left
         return _same_place(item,spec['place']) and not any(it[0].modifiers for p in [spec['place'],*spec['pieces']] for it in _there(p))
     if spec['type']=='obj_joined':
@@ -4928,11 +4994,7 @@ def _object_check(spec):
         index=next(i for i,st in enumerate(steps) if st.get('operator')=='object.join' and st.get('object')==place['id'] and place in st['placements'])
         return _same_place(item,place) and not _apart(index)
     if spec['type']=='obj_at':           # this part where it goes (typed Location / Rotation / Size)
-        # one of several moves in a row (S X, S Y, S Z): done once the part is where it, or a later one, puts it
-        if any(_placed(item,p,spec) for p in spec.get('places') or [spec['place']]):return True
-        axis=spec.get('axis');place,start=spec['place'],spec.get('start')
-        if active.name in (S.get('turn') or {}).get('others',()):return False      # another part that happens to be as high (or as far) as this one goes
-        return axis is not None and (op_actions.box_fits(item[2],item[3],place,start,_model_span(),axis) or _tilted_there(item,place,start,axis))
+        return _part_at_goal(item,spec)
     if spec['type']=='obj_applied':      # Ctrl+A leaves the shape where it is: the numbers themselves read 0, 0 and 1 again
         turned=active.matrix_basis.to_quaternion().angle
         off={'location':max(map(abs,active.location))/_model_span(),'rotation':min(turned,2*math.pi-turned),'scale':max(abs(v-1) for v in active.scale)}
@@ -5224,7 +5286,8 @@ def _step_picture(first,last,w,h,cut_by=None):
         lesson=S['lesson']
         try:
             d=engine.design_decisions(lesson)[engine.decision_index(lesson,first)]
-            chapter={st.get('id') for st in lesson['steps'][d['start']:d['end']+1]}
+            chapter={st.get('id') for st in lesson['steps'][d['start']:d['end']+1]};a=lesson['steps'][last].get('args') or {}
+            if a.get('with'):chapter|={s.get('id') for s in lesson['steps'][:first] if s.get('object') in {a['source'],*(w['source'] for w in a['with'])}}      # the first set, whole
             _PICTURES[key]=step_picture.render(lesson['steps'],first,last,w,h,chapter,cut_by)
         except Exception as exc:
             print('[EXCAMPLE] step picture:',exc);_PICTURES[key]=None
@@ -5583,7 +5646,7 @@ def _model_hole(region):
 def _mine_now(turn):
     """Corners of the learner's own part of this step, where it is now (read-only)."""
     obj=bpy.context.view_layer.objects.active
-    return [obj.matrix_world@Vector(c) for c in obj.bound_box] if obj is not None and obj.name in turn.get('mine',()) else []
+    return [o.matrix_world@Vector(c) for o in _held_together(obj) for c in o.bound_box] if obj is not None and obj.name in turn.get('mine',()) else []
 
 
 def _change_box(first,last):

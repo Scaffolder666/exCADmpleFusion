@@ -60,13 +60,29 @@ def _onto(a, b):
     return m
 
 
+def by_place(solids):
+    """the order in which equal parts are made: the lowest first, then from one side to the other. So where the same few parts come
+    again further on, the ones that are made all belong to the first set, in whatever order the file has them."""
+    box = [s.BoundingBox() for s in solids]; grain = 1e-3 * max(max(getattr(b, k + "max") for b in box) - min(getattr(b, k + "min") for b in box) for k in "xyz")
+    return sorted(range(len(solids)), key=lambda i: [int(np.floor(getattr(box[i], k + "min") / grain + .37)) for k in "zxy"])
+
+
+def _twice(a, b):
+    """two equal parts in the very same place, as some files have them by mistake"""
+    size = np.ptp(a[3], axis=0).max()
+    return np.abs(a[0] - b[0]).max() < NEAR * size and max(np.sqrt(((p - b[3]) ** 2).sum(1).min()) for p in a[3]) < NEAR * size
+
+
 def kinds(solids):
-    """[[(body, how the first one is moved to lie on it)]]: every group is one part, its first body leading with the identity"""
+    """[[(body, how the first one is moved to lie on it)]]: every group is one part, its first body leading with the identity; a body that
+    lies exactly on an equal one is left out"""
     groups = []; frames = [_frame(s) for s in solids]
     for k, s in enumerate(solids):
         for g in groups:
             if abs(solids[g[0][0]].Volume() - s.Volume()) > 5e-3 * s.Volume(): continue
             m = _onto(frames[g[0][0]], frames[k])
-            if m is not None: g.append((k, m)); break
+            if m is not None:
+                if not any(_twice(frames[i], frames[k]) for i, _ in g): g.append((k, m))
+                break
         else: groups.append([(k, np.eye(4))])
     return groups

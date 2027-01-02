@@ -806,6 +806,7 @@ def _duplicate(objects,step):
     """Shift+D (or Alt+D, linked) on a whole part with Blender's operator, moved
     by the typed value; frames show the copy sliding out of the source."""
     a=step['args'];src=objects[a['source']];_object_only(src)
+    if a.get('with'):return _duplicate_set(objects,step)
     if a['linked']:r=bpy.ops.object.duplicate_move_linked(TRANSFORM_OT_translate={'value':(0.,0.,0.)})
     else:r=bpy.ops.object.duplicate_move(TRANSFORM_OT_translate={'value':(0.,0.,0.)})
     if 'FINISHED' not in r:raise RuntimeError('Duplicate failed')
@@ -818,6 +819,32 @@ def _duplicate(objects,step):
         frame=_capture(obj,None);frame['selected_faces']=[];frame['selected_edges']=[]
         frames.append(frame)
     return obj,_held(obj,step,frames)
+
+
+def _duplicate_set(objects,step):
+    """Shift+D on several parts at once; the picture shows them all, moving together."""
+    a=step['args'];pairs=[(a['source'],step['object']),*((w['source'],w['object']) for w in a['with'])]
+    for name,_ in pairs:objects[name].select_set(True);objects[name]['excam_source']=name      # a copy keeps it: which one it was made from
+    if 'FINISHED' not in bpy.ops.object.duplicate_move(TRANSFORM_OT_translate={'value':(0.,0.,0.)}):raise RuntimeError('Duplicate failed')
+    new={o['excam_source']:o for o in bpy.context.selected_objects}
+    for name,copy in pairs:
+        objects[copy]=new[name]
+        for o in (objects[name],new[name]):del o['excam_source']
+    copies=[objects[copy] for _,copy in pairs];starts=[o.location.copy() for o in copies];value=Vector(a['value']);frames=[]
+    for i in range(OBJECT_SAMPLES):
+        for o,at in zip(copies,starts):o.location=at+value*(i/(OBJECT_SAMPLES-1))
+        bpy.context.view_layer.update();frames.append(_all_of(copies))
+    return copies[0],_held(copies[0],step,frames)
+
+
+def _all_of(parts):
+    """Several parts as one picture, the first one leading."""
+    frame=_capture(parts[0],None);frame['selected_faces']=[];frame['selected_edges']=[]
+    for part in parts[1:]:
+        more=_capture(part,None);v,f=len(frame['vertices']),len(frame['faces'])
+        frame['vertices']+=more['vertices'];frame['triangle_faces']+=[i+f for i in more['triangle_faces']]
+        for key in ('faces','triangles'):frame[key]+=[[i+v for i in side] for side in more[key]]
+    return frame
 
 
 def _join(objects,step):
@@ -837,11 +864,7 @@ def _apply_all(objects,step):
     obj=objects[step['object']];pieces=[objects[ident] for ident in step['args']['parts']];_object_only(obj)
     for piece in pieces:piece.select_set(True)
     if 'FINISHED' not in bpy.ops.object.convert(target='MESH'):raise RuntimeError('Convert failed')
-    frame=_capture(obj,None);frame['selected_faces']=[];frame['selected_edges']=[]
-    for piece in pieces:
-        more=_capture(piece,None);v,f=len(frame['vertices']),len(frame['faces'])
-        frame['vertices']+=more['vertices'];frame['triangle_faces']+=[i+f for i in more['triangle_faces']]
-        for key in ('faces','triangles'):frame[key]+=[[i+v for i in side] for side in more[key]]
+    frame=_all_of([obj,*pieces])
     return obj,_held(obj,step,[frame,frame,frame])
 
 
@@ -953,6 +976,7 @@ def compile_lesson(spec_path,output_path):
         if step.get('mode') in ('OBJECT','EDIT_CURVE'):
             obj,out=_object_step(objects,step)
             parts[step['object']]=step.get('part','')
+            parts.update({w['object']:w.get('part','') for w in step['args'].get('with') or ()})
             out['placements']=_placements(objects,parts,given)     # what the scene holds after it (the turn check)
             compiled.append(out)
             continue

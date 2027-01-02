@@ -293,6 +293,27 @@ def free_eye(eye,points,distance,behind,suits=lambda v:True,most=.34,gain=.25):
     return best[1] if best and best[0]<=now-gain else None
 
 
+def faces_seen(frame,most=24):
+    """Points on a part's sides, where one would click it: the middle of each, and toward its corners."""
+    vs,faces=frame['vertices'],[f for f in frame['faces'] if len(f)>2];out=[]
+    for f in faces[::max(1,len(faces)//most)]:
+        c=tuple(sum(vs[i][k] for i in f)/len(f) for k in range(3));out.append(c)
+        out+=[tuple(c[k]+.6*(vs[i][k]-c[k]) for k in range(3)) for i in f[::max(1,len(f)//4)]]
+    return out
+
+
+def each_seen_eye(eye,parts,distance,behind,suits=lambda v:True,enough=.3):
+    """From where to look when several parts have to be clicked and one of them is hidden, or None when a good share of each is free.
+    parts: the points of each one. The nearest side from which all are; else the one that shows most of the least seen."""
+    e=normalize(eye);points=[p for ps in parts for p in ps];centre=_mul(tuple(map(sum,zip(*points))),1/len(points))
+    least=lambda v:min(sum(not behind(p,_add(centre,_mul(v,distance))) for p in ps)/len(ps) for ps in parts)
+    if e is None or least(e)>=enough:return None
+    turn=math.atan2(e[1],e[0]);ways=[(math.cos(h)*math.cos(turn+k*math.pi/8),math.cos(h)*math.sin(turn+k*math.pi/8),math.sin(h)) for h in map(math.radians,(20,35,50)) for k in range(16)]
+    ways=[(least(v),v) for v in ways if suits(v)];good=[v for n,v in ways if n>=enough]
+    if good:return max(good,key=lambda v:_dot(v,e))
+    return max(ways,key=lambda x:(x[0],_dot(x[1],e)),default=(0,None))[1]
+
+
 def focus_target(model_points,selected_points,kind,offset=(0,0,0)):
     """Return (center, view_distance) for a chapter overview or a detail stop."""
     model=sphere(model_points)
