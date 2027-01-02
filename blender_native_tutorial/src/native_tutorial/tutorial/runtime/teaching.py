@@ -3,6 +3,8 @@
 A beat binds a sentence to its visible referent, then optionally asks for
 acknowledgement. Native operation execution remains the source of geometry.
 """
+import re
+
 PHASES=('TOOL','SELECT','OPERATE','PARAMETER','WHY')
 COMPAT={'TOOL':{'overview','tool','none'},'SELECT':{'geometry','overview','none'},
         'OPERATE':{'geometry','none'},'PARAMETER':{'result','none'},'WHY':{'result','overview','none'}}
@@ -53,11 +55,18 @@ def validate_image(beat):
         raise ValueError('Web illustrations need a credit/source URL')
 
 
+def says_no_more(decision,beat):
+    """A chapter of one part, without AI or author, opens with 'Add the plate.' The step has just said that ('Draw the plate.')."""
+    return (decision.get('source')=='rule-generated' and beat['phase']=='TOOL' and not beat.get('confirm')
+            and bool(re.fullmatch(r'(Start with|Add|Make) the [^.]+\.',beat.get('speech','').strip())))
+
+
 def beat_at(decision,position):
     """Return a single authored cue, with a conservative fallback for old lessons."""
     step=position['step'];phase=position['stage']
     if 'script' in decision:
-        return next((dict(b) for b in decision['script'] if b['step_id']==step['id'] and b['phase']==phase),None)
+        beat=next((dict(b) for b in decision['script'] if b['step_id']==step['id'] and b['phase']==phase),None)
+        return None if beat and says_no_more(decision,beat) else beat
     if position['index']==decision['start'] and phase=='SELECT':
         return {'step_id':step['id'],'phase':phase,'target':'geometry',
                 'title':decision['title'],'caption':decision['reasoning'][:230],

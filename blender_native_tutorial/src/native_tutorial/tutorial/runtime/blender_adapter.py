@@ -1681,6 +1681,7 @@ def _draw_teacher_gesture():
     if not S['playing'] or not S['lesson'] or S.get('overview_active') or S.get('chapter_intro') or not getattr(TEACHER,'frame',None):return
     if _hands_off():return
     if _performing():_draw_act();return
+    if (S.get('turn') or {}).get('alone') and S['turn']['phase']=='show':return        # the view is still on its way to what is new
     try:
         if _drag_hint():return     # the learner's turn to drag: the looping arrow replaces the teacher's hand
     except Exception:pass
@@ -2197,30 +2198,29 @@ def _hand_rest():
 
 def _hand_helps(turn,now):
     """Something was done wrong, or the learner has waited: the hand comes and points. Before that it leaves them alone."""
-    return bool(turn.get('fix')) or not turn.get('acts') or now-(turn.get('you_since') or now)>performing.CALL
+    return bool(turn.get('fix')) or not turn.get('alone') and (not turn.get('acts') or now-(turn.get('you_since') or now)>performing.CALL)
 
 
 def _performing():
     """The hand shows something: an action ('show'), or what came of it ('result'). Only the first keeps the learner waiting."""
     turn=S.get('turn') or {}
-    return bool(turn.get('acts')) and turn.get('phase') in ('show','result')
+    return bool(turn.get('acts')) and turn.get('phase') in ('show','result') and not (turn.get('alone') and not turn.get('set_off'))
 
 
 def _show_outcome(turn,now):
-    """The action worked. Where that is hard to see, the hand goes back to the model and shows it (outcome): click by click the
-    first times, then only on the card. The learner may go on at any time."""
+    """The action worked. Where that is hard to see, the hand goes back to the model and shows it (outcome), the first time.
+    The learner may go on at any time."""
     index=turn['first'];steps=S['lesson']['steps'];need=turn['needs'][-1];subs=_subs(steps[index]) or [];ahead=bool(turn.get('ahead'))
     found=outcome.kind(steps,index,need,ahead or not subs or need==subs[-1]['key'],ahead)
     if not found:return
     win,area,region=_learner_window();seen=_practice().setdefault('outcomes',{});known=seen.get(found,0)>=adapt.KNOWN_AFTER and S.get('replay_full')!=index
-    if region is None or known and found!='cut':return
+    if region is None or known:return
     if found=='cut':S['act_piece']=cutting.piece(steps,index)[0]
     turn.update(acts=None,act=0,own=0.,opened=None,tab_drawn=False,shown=None)
     for name in ('act_since','took','mark','rim'):turn.pop(name,None)
     with bpy.context.temp_override(window=win,area=area,region=region):
         beats=outcome.beats(steps,index,found,bool(_act_line()),_list_area() is not None)
         turn['outcome']=outcome.words(beats)
-        if known:return
         turn['acts']=beats=[dict(b,need=need) for b in beats]
         if any(_act_goal(b) is None for b in beats):turn['acts']=None;return         # out of the picture: the card says it
     seen[found]=seen.get(found,0)+1;turn['phase']='result'
@@ -2262,17 +2262,45 @@ def _acts(index,needs,first):
 
 
 def _habit(step,need):
-    """What an action is called when the learner has done it before: the same menu, mode or modifier; '' for one that is new each time."""
-    sub=_sub(step,need);args=step.get('args') or {}
+    """What an action is called when the learner has done it before: the same tool, menu, mode or setting, whatever part it is for."""
+    sub=_sub(step,need);args=step.get('args') or {};op=str(step.get('operator'));key=need.split(':')[0]
     if need=='mode':return 'mode '+('Object' if _object_step(step) else 'Edit')
+    if need=='selectmode':return 'pick '+blender_look.select_mode(step.get('select'))
+    if need=='select':
+        frame=step['frames'][0];many=len(frame.get('selected_faces') or frame.get('selected_edges') or frame.get('selected_vertices') or ())>1
+        return f"select {blender_look.select_mode(step.get('select'))} {'all' if step.get('select') in ('all_faces','all_edges','all_verts') else many}"
     if need=='mod_add':return 'add '+str(args.get('type'))
-    if need=='mod_set' and 'object' in sub['check']['settings']:return 'choose the part'
+    if need=='mod_set':return 'choose the part' if 'object' in sub['check']['settings'] else 'set '+' '.join(sorted(sub['check']['settings']))
     if sub and sub.get('anchor') in ('add','Mesh','Object','Vertex') or need=='apply_all':return 'menu '+sub['label']
-    return ''
+    if need=='draw':return 'draw '+str(args.get('kind'))
+    if key in PART_TOOLS:return key+(' with Ctrl' if 'holding Ctrl' in str((sub or {}).get('hand')) else '')
+    return op+' '+key
 
 
 def _known(index,need):
     return S.get('replay_full')!=index and _practice()['known'].get(_habit(S['lesson']['steps'][index],need),0)>=adapt.KNOWN_AFTER
+
+
+def _shown_before(index,needs):
+    """The learner was shown all of this and then did it right: now they do it themselves at once (user decision 2027-01-02)."""
+    return bool(needs) and all(_known(index,a) for a in needs)
+
+
+def _show_now(turn,now):
+    """They were left to do it and it went wrong, or nothing happens: the demonstration after all, in full."""
+    known=_practice()['known'];step=S['lesson']['steps'][turn['first']]
+    for need in turn['needs']:known[_habit(step,need)]=0
+    acts=_acts(turn['first'],turn['needs'],False)
+    turn.update(alone=False,slipped=True,own=0.,phase='show',since=now,acts=acts,act=0,opened=None,tab_drawn=False,shown=None,set_off=True)
+    for name in ('act_since','took','mark','rim'):turn.pop(name,None)
+    if not acts:TEACHER.narrate({'index':('action',turn['first'],turn['action'],now),'stage':'YOU'},float(bpy.context.window_manager.excadmple_speed),S['lesson'],text_override=turn['explain'])
+
+
+def _at_a_loss(turn,now):
+    """Left alone with an action they know, and not getting on: after a mistake that is put right, or a long pause."""
+    if not turn.get('alone') or turn.get('fix') or _dragging():return False
+    idle=now-max(turn.get('you_since') or now,TEACHER.learner_input_at or 0.)
+    return idle>(adapt.AFTER_A_SLIP if turn.get('slipped') else adapt.STUCK)
 
 
 def _need_acts(index,need,first):
@@ -2338,8 +2366,9 @@ def _need_acts(index,need,first):
 
 
 def _with_supports(turn):
-    """The gestures of a turn, led by what the part will rest on when that helps now: judged as the hand sets off, where the view has come to."""
-    index=turn['first'];acts=turn['acts'];need=next((s['key'] for s in _subs(S['lesson']['steps'][index]) or () if s['key']=='copy_move' or s['key'].split(':')[0]=='obj_translate'),None)
+    """The gestures of a turn, led by what the part will rest on when that helps now: judged as the hand sets off, where the view has come to.
+    Of an action the learner is left alone with, only those."""
+    index=turn['first'];acts=[] if turn.get('alone') else turn['acts'];need=next((s['key'] for s in _subs(S['lesson']['steps'][index]) or () if s['key']=='copy_move' or s['key'].split(':')[0]=='obj_translate'),None)
     if turn.get('phase')!='show' or need not in turn['needs'] or _rests_again(index):return acts
     found=_supports_seen(index)
     return [dict(b,need=need) for b in relating.beats(found)]+acts if found else acts
@@ -2677,8 +2706,12 @@ def _perform_tick(turn,now):
 
 def _perform(turn,now):
     if 'act_since' not in turn:
+        if turn.get('alone') and not turn.get('set_off') and not _supports(turn['first'])[0]:return True        # nothing to point at: no waiting for the view
         if TEACHER.voice_pending() or TEACHER.focus_pending():return False
-        if not turn.get('set_off'):turn['set_off']=True;turn['acts']=_with_supports(turn)
+        if not turn.get('set_off'):
+            acts=_with_supports(turn)
+            if not acts:return True        # nothing new to see: their turn at once
+            turn.update(set_off=True,acts=acts)
     item=turn['acts'][turn['act']];hand=_hand();act=item['act']
     if 'act_since' not in turn:
         if act=='link' and not any(math.dist(*line)>70*_k() for line in _act_lines(item)):      # one lies on the other: no line to see
@@ -3970,15 +4003,17 @@ def _maybe_action_hold(pos,now,late=False):
         if 'look' in needs:_practice()['looked']=True
         S['turn']={'explain':explain,'you':you,'phase':'show',
                    'first':pos['index'],'last':pos['index'],'action':point,'needs':needs,'since':now,'ok_at':None,
-                   'next_check':now,'state':'waiting','level':level,'gesture_key':TEACHER.gesture_key,
+                   'next_check':now,'state':'waiting','level':level,'alone':_shown_before(pos['index'],needs),'gesture_key':TEACHER.gesture_key,
                    'frozen':TEACHER.gesture_progress()*TEACHER.gesture_duration(),'verts':_learner_vert_count()}
         _practice()['stats']={'last':key,'replays':0,'seconds':0.,'wrong_seconds':0.}
         S['turn']['help']=adapt.help_shown(level,0.,'waiting',0.)
         acts=_acts(pos['index'],needs,first)
-        if acts:S['turn'].update(acts=acts,act=0,frozen=_shown_until(point));TEACHER.gesture_frozen=S['turn']['frozen'];return True       # shown sentence by sentence (performing)
+        if acts:S['turn'].update(acts=acts,act=0,frozen=_shown_until(point))       # shown sentence by sentence (performing)
+        TEACHER.gesture_frozen=S['turn']['frozen']    # the teacher's hand waits
+        if S['turn']['alone']:_action_tick(S['turn'],now)
+        if acts or S['turn']['alone']:return True
         more=_tool_card_more(pos['step'],pos['index']) if 'tool' in needs else ''
         if more:S['turn']['more']=more     # the tool card, now at the tool (see _stage_beat)
-        TEACHER.gesture_frozen=S['turn']['frozen']    # the teacher's hand waits
         TEACHER.narrate({'index':('action',)+key,'stage':point},float(bpy.context.window_manager.excadmple_speed),
                         S['lesson'],text_override=explain)
         return True
@@ -4260,11 +4295,11 @@ def _action_tick(turn,now):
     if turn.get('phase')=='show':
         # The teacher has shown the action and explains it; then the learner's
         # turn (user request 2026-12-08). Checked meanwhile: what is right already counts.
-        if turn.get('acts') or now-turn['since']>=SHOW_SECONDS and not TEACHER.voice_pending():
+        if turn.get('acts') or turn.get('alone') or now-turn['since']>=SHOW_SECONDS and not TEACHER.voice_pending():
             turn['phase']='you';turn['you_since']=now;turn['sel_start']=_selected_now()
             try:already=all(_action_done(turn['first'],a,turn) for a in turn['needs'])
             except Exception:already=False
-            if not already and not turn.get('acts'):
+            if not already and not turn.get('acts') and not turn.get('alone'):
                 TEACHER.narrate({'index':('you',turn['first'],turn['action']),'stage':'YOU'},
                                 float(bpy.context.window_manager.excadmple_speed),S['lesson'],text_override=_click_line(turn) or turn['you'])
         else:
@@ -4278,7 +4313,7 @@ def _action_tick(turn,now):
         if turn.get('phase')=='result' and not _dragging():        # they have begun the next thing: the hand leaves it to them
             if not _perform_tick(turn,now):return
         done=turn['outcome']
-        if done and turn.get('phase')!='result' and not turn.get('told') and not TEACHER.voice_pending():       # seen before, or out of the picture: the card shows and says it
+        if done and turn.get('phase')!='result' and not turn.get('told') and not TEACHER.voice_pending():       # out of the picture: the card shows and says it
             turn['told']=True;TEACHER.narrate({'index':('cut',turn['first']),'stage':'YOU'},float(bpy.context.window_manager.excadmple_speed),S['lesson'],text_override=done)
         if now-turn['ok_at']>=(RESULT_SECONDS if done and turn.get('phase')!='result' else ACTION_OK_SECONDS) and not TEACHER.voice_pending() and not comparing.held(S):   # the explanation is read to the end
             _end_turn('pass',now);S['last_tick']=now
@@ -4299,6 +4334,7 @@ def _action_tick(turn,now):
         known='asked' in turn;turn['asked']=asked;turn['you_since']=now
         if known and not turn.get('acts') and not (asked[2] or '').startswith('Choose ') and _click_line(turn):       # a wrong operation: said as a mistake
             TEACHER.narrate({'index':('click',turn['first'],now),'stage':'YOU'},float(bpy.context.window_manager.excadmple_speed),S['lesson'],text_override=_click_line(turn))
+    if _at_a_loss(turn,now):return _show_now(turn,now)
     if _hand_helps(turn,now) and not turn.get('fix') and turn.get('helped',0)!=turn.get('asked') and not _hands_off():
         turn['helped']=turn.get('asked')        # left alone first; now the hand comes and says it
         TEACHER.narrate({'index':('click',turn['first'],now),'stage':'YOU'},float(bpy.context.window_manager.excadmple_speed),S['lesson'],text_override=_click_line(turn) or turn['you'])

@@ -167,6 +167,12 @@ def test_a_mistake_brings_the_demonstration_back():
         assert adapt.practised(known, ['add BOOLEAN'], *trouble) == {'add BOOLEAN': 0}
 
 
+def test_once_done_right_is_enough():
+    assert adapt.KNOWN_AFTER == 1
+    assert adapt.practised({}, ['draw cube'], 'pass', 5., False)['draw cube'] >= adapt.KNOWN_AFTER
+    assert adapt.STUCK > performing.CALL        # left in peace longer than where the action is new
+
+
 def test_a_title_says_the_task():
     task = plain_steps.task
     assert task('Rotate the Servo motors output shaft -43.17° around Z (R)') == 'Turn the Servo motors output shaft'

@@ -41,13 +41,15 @@ def holds_at(level,point,groups=(),late_tool=False):
     return ()
 
 
-# --- A demonstration that fades and comes back (2026-12-31) --------------------
-# The same menu is not shown click by click for the twentieth time: once the learner did an action right this often by
-# themselves, the teacher only points to where it begins and names it. Doing it wrong, slowly or asking to see it again
-# brings the full demonstration back. What is new in every step (what is cut, where it goes) is always shown.
+# --- Shown once, then done (2026-12-31, user decision 2027-01-02) ---------------
+# An action is demonstrated the first time. Once the learner did it right by themselves, the same tool, menu or setting is
+# left to them at once, on whatever part: the step is named, nothing is shown. Doing it wrong, slowly or asking to see it
+# again brings the full demonstration back.
 
-KNOWN_AFTER=2
+KNOWN_AFTER=1
 SLOW_ACTION=30.          # seconds of the learner's own turn
+STUCK=10.                # seconds without a click or key before an action they know is shown after all
+AFTER_A_SLIP=3.          # the same, after a mistake they have put right
 
 
 def practised(known,habits,result,seconds,trouble):
