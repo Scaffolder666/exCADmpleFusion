@@ -29,7 +29,8 @@ regression checks and known limitations.
   the same way; user approval 2027-01-01).
   While the teacher demonstrates, the learner's clicks and keys are kept from
   Blender (user decision 2026-12-28, `runtime/learner_lock.py`); their turn,
-  Pause and the end give everything back at once.
+  Pause and the end give everything back at once. The same holds while the
+  learner keeps "Hold to compare" pressed (user approval 2027-01-02).
   While the learner is asked to draw a shape, three invisible points that
   cannot be selected stand at 1, 2 and 3 of the yellow box (for an outline, one
   at each corner; user approval 2026-12-31), and Snap is on

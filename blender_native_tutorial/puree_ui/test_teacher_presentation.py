@@ -444,7 +444,7 @@ class GenerationPromptTests(unittest.TestCase):
                      "every face is already selected (orange)",'do not ask the learner to repeat that selection','compact card naming it at its first use',
                      'tool_why','compared with an alternative','do NOT write TOOL-phase beats',
                      'PROGRESSIVE DISCLOSURE','"tip"','"how"','shown verbatim','ILLUSTRATIONS',
-                     'Do not narrate these mechanics','fabrication','Add ▸ Mesh ▸ Cylinder','available illustration is revealed with the step-specific rationale',
+                     'Do not narrate these mechanics','goes round the finished faces that part will rest on','fabrication','Add ▸ Mesh ▸ Cylinder','available illustration is revealed with the step-specific rationale',
                      'DESIGNER VOICE','Never invent intent','plain words','Avoid lecture-like definitions','default action card stays compact','additional step-specific design/fabrication reasoning belongs in','completed modeling turn','not at every intermediate mode, tool or selection hold','led by the image','not a transcript of the spoken action',
                      'TWO LENGTHS','speech_short','replays a turn',
                      'KEY GEOMETRY','flagged true','assumes 3D printing','Use only the numbers given in key_geometry',

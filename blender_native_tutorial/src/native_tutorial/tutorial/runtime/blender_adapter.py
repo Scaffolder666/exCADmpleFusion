@@ -38,7 +38,7 @@ from mathutils.bvhtree import BVHTree
 from .. import engine
 from ... import turn_check, op_actions, tutorial
 from types import SimpleNamespace
-from . import viewport_hud, teacher, guidance, teaching, attention, camera, blender_look, adapt, compilation, scene_units, turning, clips, properties_guide, new_shape, outline, following, hiding, cutting,outcome, performing, learner_lock, snapping, outline_drawing
+from . import viewport_hud, teacher, guidance, teaching, attention, camera, blender_look, adapt, compilation, scene_units, turning, clips, properties_guide, new_shape, outline, following, hiding, cutting, comparing, relating, outcome, performing, learner_lock, snapping, outline_drawing
 from ..visuals import blender_draw, step_picture
 TOUR=guidance.Tour()
 TEACHER=teacher.Teacher()
@@ -207,6 +207,7 @@ def _tick():
     if S.get('studio_mode'):
         return .1
     if S['hud_open']:
+        if comparing.held(S):TEACHER.note_learner_input()       # the view stays while they compare
         try:TEACHER.step_focus()
         except Exception:TEACHER.focus_to=None
     if S['hud_open'] and S['lesson'] and S.get('overview_active'):
@@ -2264,6 +2265,49 @@ def _need_acts(index,need,first):
     elif out and why:
         at='part' if out[0]['at']=='drag' else ('piece',len(pieces)-1) if need in ('apply_all','join') else out[0]['at']
         out=[performing.beat(why,at,'circle')]+out
+    if out and need==next((s['key'] for s in _subs(step) or () if s['key']=='copy_move' or s['key'].split(':')[0]=='obj_translate'),None):
+        with bpy.context.temp_override(window=win,area=area,region=region):found=_supports_seen(index)
+        out=(relating.beats(found) if found else [])+out
+    return out
+
+
+SEEN=.7        # this much of a face must be free to the eye
+
+
+def _supports(index):
+    """What the step's part is set down on (relating), and the parts that may hide it."""
+    key=('supports',id(S['lesson']),index)
+    if key not in _PICTURES:
+        _PICTURES[key]=((),())
+        try:
+            steps=S['lesson']['steps'];found=relating.supports(steps,index)
+            _PICTURES[key]=(found,[BVHTree.FromPolygons([Vector(v) for v in f['vertices']],[q for q in f['faces'] if len(q)>2]) for f in relating.built(steps,index).values()] if found else ())
+        except Exception as exc:print('[EXCAMPLE] what it rests on:',exc)
+    return _PICTURES[key]
+
+
+def _supports_seen(index):
+    """The same, if all of it is in the picture and no other part hides it; otherwise nothing, and the step is shown without it."""
+    found,trees=_supports(index);_,area,region=_learner_window();view=area.spaces.active.region_3d
+    back=view.view_rotation@Vector((0,0,1));eye=view.view_matrix.inverted().translation-TEACHER.offset;small=1e-3*_model_span();right=_free_right(bpy.context)
+    for _,line,way in found:
+        middle=sum((Vector(p) for p in line),Vector())/len(line);spots=[Vector(p).lerp(middle,.1)+Vector(way)*small for p in line]
+        places=[location_3d_to_region_2d(region,view,Vector(p)+TEACHER.offset) for p in line]
+        if not all(_in_view(region,q) and q[0]<right for q in places):return ()
+        free=0
+        for p in spots:
+            to=back if view.view_perspective=='ORTHO' else (eye-p).normalized();free+=not any(t.ray_cast(p,to)[0] is not None for t in trees)
+        if free<SEEN*len(spots):return ()
+    return found
+
+
+def _support_lines(index):
+    """Round each face the part will rest on, in window pixels."""
+    _,area,region=_learner_window();view=area.spaces.active.region_3d;out=[]
+    for _,line,_ in _supports(index)[0]:
+        spots=[location_3d_to_region_2d(region,view,Vector(p)+TEACHER.offset) for p in line]
+        if any(q is None for q in spots):return []
+        out.append(performing.round_it([(region.x+q[0],region.y+q[1]) for q in spots],26*_k()))
     return out
 
 
@@ -2483,6 +2527,10 @@ def _act_lines(item):
             half=max(18*k,.5*_measure(rows[i][1],round(17*k))+5*k);middle=region.x+x+w*.69;low=region.y+y+h-(40+(i+1)*34-6)*k
             out.append([(middle-half,low),(middle+half,low)])
         return out
+    if item['at']=='supports':
+        rounds=_support_lines(index)
+        if item['act']=='trace' or not rounds:return rounds
+        start=performing.middle(_corners_seen(index,'part'));return [[(region.x+start[0],region.y+start[1]),performing.middle(line)] for line in rounds]
     if item['need']=='join':
         spots=[_part_middle(q) for q in _pieces(index,sub)];spots=[(region.x+q[0],region.y+q[1]) for q in spots]
         return [[q,spots[-1]] for q in spots[:-1][:3]]
@@ -2504,6 +2552,7 @@ def _act_goal(item):
     if name=='rest':return _hand_rest(),60*_k()
     if name=='outliner':area=_list_area();return area and ((area.x+area.width*.6,area.y+area.height*.5),60*_k())
     if name=='rim':line=_act_line();return line and (line[0],20*_k())
+    if name=='supports':lines=_act_lines(item);return (lines[0][0],20*_k()) if lines else None
     here=lambda q,size:q is not None and ((view.x+q[0],view.y+q[1]),size) or None
     if name=='handle':return here(_handle_middle(step),_handle_px()*BEVEL_DOT)
     if isinstance(name,tuple):
@@ -2564,13 +2613,13 @@ def _perform(turn,now):
         if found:
             shown['handle']=found[2];place=(bpy.context.region.x+found[0][0],bpy.context.region.y+found[0][1])
             turn.setdefault('took',place);shown['from']=None if item['need']=='line' else turn['took'];hand.put(place)      # the line itself is drawn
-    elif act=='trace' and clicked is not None and _act_line():
+    elif act=='trace' and item['at']=='rim' and clicked is not None and _act_line():
         shown['line']=performing.way(_act_line(),done);hand.put(shown['line'][-1])
     elif act=='circle' and clicked is not None and goal:
         a=math.tau*done;a=a-.5*math.sin(2*a)*.3;ring=[(goal[0][0]+goal[1]*math.cos(a*i/48),goal[0][1]+goal[1]*.7*math.sin(a*i/48)) for i in range(49)]
         shown['round']=ring[-1];turn['mark']={'lines':[ring],'dots':False,'done':now}
-    elif act in ('link','underline') and clicked is not None:
-        lines,at=performing.strokes(_act_lines(item),done);hand.put(at);turn['mark']={'lines':lines,'dots':act=='link','done':now}
+    elif act in ('link','underline','trace') and clicked is not None and _act_lines(item):
+        lines,at=performing.strokes(_act_lines(item),done);hand.put(at);turn['mark']={'lines':lines,'dots':act=='link','done':now,'with':_support_lines(turn['first']) if item['at']=='supports' and act=='link' else ()}
     elif act=='click' and clicked is not None and now-clicked>=.5*performing.PRESS and item['opens'] is not None:
         if item['opens']=='tab':turn['tab_drawn']=True
         turn['opened']=item['opens']
@@ -2599,6 +2648,7 @@ def _draw_act():
                 line=[(a-ox,b-oy) for a,b in line];blender_draw.stroke(line,4*k,(*FOCUS_YELLOW[:3],strength))
                 if mark['dots']:
                     for q in (line[0],line[-1]):_disc(*q,6*k,(*FOCUS_YELLOW[:3],strength))
+            for line in mark.get('with',()):blender_draw.stroke([(a-ox,b-oy) for a,b in line],4*k,(*FOCUS_YELLOW[:3],strength))
         if shown['line']:blender_draw.stroke([(a-ox,b-oy) for a,b in shown['line']],5*k,FOCUS_YELLOW)
         if shown['tool'] and shown['colour']:
             if len(shown['tool'])==2:_arrow(*shown['tool'][0],*shown['tool'][1],k,shown['colour'])
@@ -2894,7 +2944,8 @@ def _draw_viewport_pixels():
         if player:_rest_panel();_draw_ending()
         return
     _draw_2d()
-    if player:
+    if player and comparing.held(S):_draw_compare_tag()      # nothing of the step's own on top of it
+    elif player:
         if not _outline_asked():_draw_teacher_blender_ui()       # nothing lies on the outline while it is drawn
         if not _hand_lit():_draw_outline_marks();_draw_teacher_gesture()
         _draw_bar_value()
@@ -4125,7 +4176,7 @@ def _action_tick(turn,now):
         done=turn['outcome']
         if done and turn.get('phase')!='result' and not turn.get('told') and not TEACHER.voice_pending():       # seen before, or out of the picture: the card shows and says it
             turn['told']=True;TEACHER.narrate({'index':('cut',turn['first']),'stage':'YOU'},float(bpy.context.window_manager.excadmple_speed),S['lesson'],text_override=done)
-        if now-turn['ok_at']>=(RESULT_SECONDS if done and turn.get('phase')!='result' else ACTION_OK_SECONDS) and not TEACHER.voice_pending():   # the explanation is read to the end
+        if now-turn['ok_at']>=(RESULT_SECONDS if done and turn.get('phase')!='result' else ACTION_OK_SECONDS) and not TEACHER.voice_pending() and not comparing.held(S):   # the explanation is read to the end
             _end_turn('pass',now);S['last_tick']=now
             if turn.get('ahead'):S['ahead_check']=0.;_learner_ahead(turn['first'],now)
         return
@@ -4404,6 +4455,8 @@ def _turn_action(action):
         S['replay_detail']=True       # a replayed turn is always explained in full
         S['replay_full']=turn['first']   # every action of the replayed step, with its concepts (2026-12-10)
         _play()
+    elif action=='TURN_COMPARE':
+        if comparing.possible(S):S['compare']=comparing.begin(S)
     elif action=='TURN_WHY':
         turn['why']=not turn.get('why')
     elif action=='TURN_MORE':
@@ -5067,7 +5120,8 @@ def _draw_turn_card():
     if told:what=label;label='';why_lines=[told]     # the step's name moves into the row beside the buttons
     if turn.get('more') and turn.get('more_open') and why_lines is not None:why_lines=list(why_lines)+[turn['more']]
     labels=([] if turn['first']==START else [('TURN_REPLAY','↺')])+([('TURN_MORE','Less' if turn.get('more_open') else 'Tell me more')] if turn.get('more') else [])+(
-        [('TURN_WHY','Why?')] if ok and why_lines and not turn.get('action') else [])+[('TURN_SKIP','Next  ›' if ok else 'From the start  ›' if turn.get('ask') else 'Skip  ›')]
+        [('TURN_WHY','Why?')] if ok and why_lines and not turn.get('action') else [])+(
+        [('TURN_COMPARE',COMPARE)] if comparing.possible(S) else [])+[('TURN_SKIP','Next  ›' if ok else 'From the start  ›' if turn.get('ask') else 'Skip  ›')]
     nudge={'TURN_REPLAY'} if replay_hint else set()
     bws=[max(bh,_measure(l,bs)+30*k) for _,l in labels]
     head=(_measure(title,ts)+14*k if title else 0)+_measure(what,bs)
@@ -5120,7 +5174,7 @@ def _draw_turn_card():
         bx=x+w-pad
         for (action,label),bw in reversed(list(zip(labels,bws))):
             bx-=bw;rect=(bx,row,bw,bh)
-            primary=action=='TURN_SKIP'
+            primary=action=='TURN_SKIP' or action=='TURN_COMPARE' and comparing.held(S)
             if action in nudge:_rrect(rect[0]-5*k,rect[1]-5*k,bw+10*k,bh+10*k,bh/2+5*k,SELECT_GUIDE)   # the help that fits now
             if not primary:_rrect(rect[0]-1.5*k,rect[1]-1.5*k,bw+3*k,bh+3*k,bh/2+1.5*k,(.30,.39,.47,1))
             _rrect(*rect,bh/2,ACCENT if primary else (1,1,1,1))
@@ -5177,6 +5231,7 @@ def _step_picture(first,last,w,h,cut_by=None):
     return _PICTURES[key]
 
 
+COMPARE='Hold to compare'
 CONTROLS=(.925,.937,.961,1)      # the Studio's ground for what one presses
 
 
@@ -5210,6 +5265,8 @@ def _draw_task_card(turn,status,ok,replay_hint,window,k):
     fix=turn.get('fix') if not ok else None;looking=not ok and not fix and _looking()
     if fix or ok:status=''        # behind: what to put right first, instead of the step
     skip='Next  ›' if ok else 'Skip  ›';side=_measure(skip,ss+k)+22*k     # the buttons, one above the other
+    compare=comparing.possible(S)
+    if compare:side=max(side,bh+gap+_measure(COMPARE,ss)+22*k)        # beside the second one
     named=fix['title'] if fix else 'Look at the other side' if looking else ''
     words=_you_do(step,'look',False)[0].upper()+_you_do(step,'look',False)[1:]+'.' if looking else fix['text'] if fix else done or _step_do(first)
     aside=None if fix or looking else _aside(turn)
@@ -5247,11 +5304,14 @@ def _draw_task_card(turn,status,ok,replay_hint,window,k):
                 if len(at)>2:blender_draw.curved_arrow(at,.42*k,ACCENT)      # a turn
                 else:_arrow(*at[0],*at[1],.42*k,ACCENT)
         bx=x+w-pad-side;mid=up-body/2
-        for action,caption,rect in (('TURN_SKIP',skip,(bx,mid+gap/2,side,bh)),('TURN_REPLAY','↺',(bx,mid-gap/2-bh,side,bh))):
-            rx,ry,rw,rh=rect;primary=action=='TURN_SKIP'
+        low=mid-gap/2-bh;held=comparing.held(S)
+        buttons=[('TURN_SKIP',skip,(bx,mid+gap/2,side,bh)),('TURN_REPLAY','↺',(bx,low,bh if compare else side,bh))]+(
+            [('TURN_COMPARE',COMPARE,(bx+bh+gap,low,side-bh-gap,bh))] if compare else [])
+        for action,caption,rect in buttons:
+            rx,ry,rw,rh=rect;primary=action=='TURN_SKIP' or action=='TURN_COMPARE' and held
             if replay_hint and action=='TURN_REPLAY':_rrect(rx-4*k,ry-4*k,rw+8*k,rh+8*k,rh/2+4*k,SELECT_GUIDE)
             if not primary:_rrect(rx-1.5*k,ry-1.5*k,rw+3*k,rh+3*k,rh/2+1.5*k,(.30,.39,.47,1))
-            _rrect(*rect,rh/2,ACCENT if primary else (1,1,1,1));size=round(15*k)
+            _rrect(*rect,rh/2,ACCENT if primary else (1,1,1,1));size=ss if action=='TURN_COMPARE' else round(15*k)
             _font(rx+(rw-_measure(caption,size))/2,ry+(rh-size)/2+3*k,caption,size,(1,1,1,1) if primary else (.30,.39,.47,1))
             S['turn_buttons'][action]=rect
         base=mid+lines/2
@@ -5403,7 +5463,8 @@ def _learner_operating():
 
 
 def _hands_off():
-    """The learner is at work, or a cut is made and its result is looked at: no hand, frame or arrow."""
+    """The learner is at work, or a cut is made and its result is looked at: no hand, frame or arrow; nor while they compare."""
+    if comparing.held(S):return True
     turn=S.get('turn') or {}
     if turn.get('phase')=='result':return _dragging()
     return turn.get('phase')=='you' and _learner_operating() or bool(turn.get('ok_at') and turn.get('outcome'))
@@ -5898,7 +5959,7 @@ def _hud_action(context,area,region,action,value):
             if S.get('studio_player'):
                 area.spaces.active.show_region_ui=True
                 S['studio_player']=False
-        elif action in ('TURN_REPLAY','TURN_SKIP','TURN_WHY','TURN_MORE'):
+        elif action in ('TURN_REPLAY','TURN_SKIP','TURN_WHY','TURN_MORE','TURN_COMPARE'):
             _turn_action(action)
         elif action=='CALLOUTS_HIDE':
             S['callouts_hidden']=True       # the learner closed the checklist (×) for this session
@@ -5991,6 +6052,7 @@ def _draw_3d():
         mesh=_teacher_mesh(frame,camera.turned_shape(S['lesson']['steps'],p['index']))
         theme=_blender_theme()
         if TEACHER.scene is not None:TEACHER.offset=teacher.learner_origin(TEACHER.scene,TEACHER.offset,TEACHER.world)+_part_shift(p['index'])   # follows the learner's model
+        if comparing.held(S):_draw_compare(p,theme);_draw_behind();return
         gpu.state.blend_set('ALPHA');gpu.state.depth_test_set('LESS_EQUAL');gpu.state.depth_mask_set(True)
         try:
             # Tracing paper on top of the learner's model: the teacher's front
@@ -6050,6 +6112,7 @@ def _draw_3d():
 # outline is said once per lesson so it is not mistaken for the model.
 AID_SPEECH={'goal':'The dashed outline shows the finished part.'}
 AID_ORDER=('goal',)
+COMPARE_FILL=.16
 GOAL_EDGE=(1.,.36,1.,.75)          # the part being taught, finished: its own magenta (TEACHER_NOW), dashed
 
 
@@ -6165,6 +6228,34 @@ def _draw_goal(p):
     gpu.state.depth_test_set('NONE')
     try:shader.bind();shader.uniform_float('color',GOAL_EDGE);ref['goal_lines'].draw(shader)
     finally:gpu.state.depth_test_set('LESS_EQUAL')
+
+
+def _draw_compare(p,theme):
+    """Hold to compare (user decision 2027-01-02): the finished part over the learner's own, always where the lesson has it,
+    never moved to theirs; the step's own target is away meanwhile. Draw-only."""
+    import numpy as np
+    at=comparing.finished(S['lesson']['steps'],S['turn']['first']);ref=_reference_mesh(S['lesson'],at);shader=_shader()
+    gpu.state.blend_set('ALPHA');gpu.state.depth_test_set('LESS_EQUAL');gpu.state.depth_mask_set(False)
+    try:
+        _draw_references(p,theme,S['lesson']['steps'][at].get('object'))
+        _draw_shaded(ref,TEACHER_NOW,theme['light'],COMPARE_FILL,_home())
+        if 'whole_lines' not in ref:ref['whole_lines']=batch_for_shader(shader,'LINES',{'pos':np.array(ref['edges'],dtype=np.float32).reshape(-1,3)})
+        gpu.state.depth_test_set('NONE');gpu.state.line_width_set(2.5*_dpi())       # seen through the learner's own part too
+        shader.bind();shader.uniform_float('color',(*TEACHER_NOW,1.));ref['whole_lines'].draw(shader)
+    finally:
+        gpu.state.line_width_set(1);gpu.state.depth_mask_set(True);gpu.state.depth_test_set('NONE');gpu.state.blend_set('NONE')
+
+
+def _draw_compare_tag():
+    """What the outline is: the original, or what was rebuilt of it."""
+    ctx=bpy.context;ref=_reference_mesh(S['lesson'],comparing.finished(S['lesson']['steps'],S['turn']['first']))
+    import numpy as np
+    points=np.array(ref['edges'],dtype=np.float32).reshape(-1,3);points=points[::max(1,len(points)//400)]
+    spots=[q for v in points if (q:=location_3d_to_region_2d(ctx.region,ctx.space_data.region_3d,Vector(v)))]
+    if not spots:return
+    gpu.state.blend_set('ALPHA')
+    try:_aid_tag((min(q.x for q in spots)+max(q.x for q in spots))/2,max(q.y for q in spots)+26*_k(),comparing.title(S['lesson']),_k(),centred=True)
+    finally:gpu.state.blend_set('NONE')
 
 
 def _aid_tag(x,y,text,k,centred=False):
@@ -6382,7 +6473,7 @@ def _reference_mesh(lesson,i):
         normals=np.cross(tri[:,1]-tri[:,0],tri[:,2]-tri[:,0])
         normals/=np.maximum(np.linalg.norm(normals,axis=1,keepdims=True),1e-12)
         if len(_REFERENCE_CACHE)>512:_REFERENCE_CACHE.clear()
-        _REFERENCE_CACHE[key]={'given':engine.is_given(steps[i]),'tris':tris,'normals':normals,'edges':engine.feature_edges(frame),
+        _REFERENCE_CACHE[key]={'part':steps[i].get('object'),'given':engine.is_given(steps[i]),'tris':tris,'normals':normals,'edges':engine.feature_edges(frame),
                                'center':vs.mean(axis=0) if len(vs) else np.zeros(3,dtype=np.float32)}
     return _REFERENCE_CACHE[key]
 
@@ -6417,7 +6508,8 @@ def _model_span():
     return _SPAN[key]
 
 
-def _draw_references(p,theme):
+def _draw_references(p,theme,but=None):
+    """but: a part that is drawn in another way now."""
     import numpy as np
     shader=_shader()
     offset=_home()
@@ -6425,6 +6517,7 @@ def _draw_references(p,theme):
     view=getattr(bpy.context.space_data,'region_3d',None);distance=view.view_distance if view else _model_span()
     clear=2*max(.2,future_alpha(distance,_model_span(),False)/FUTURE_EDGE[3])    # parts only shown: clear from afar, faint close to the work
     for ref in _part_references(p):
+        if but is not None and ref['part']==but:continue
         k=2 if faded else 0 if _near(ref['center'],p) else 1
         _draw_shaded(ref,TEACHER_GIVEN if ref['given'] else REFERENCE_FILL,theme['light'],REFERENCE_ALPHA[k]*(clear if ref['given'] else 1),offset)
         if not ref['edges']:continue
@@ -6434,7 +6527,7 @@ def _draw_references(p,theme):
         shader.bind();shader.uniform_float('color',(*(TEACHER_GIVEN if ref['given'] else REFERENCE_EDGE[k][:3]),REFERENCE_EDGE[k][3]*(min(1.,clear/2) if ref['given'] else 1.)));ref['lines'].draw(shader)
     for ref,mine in _future_references(p):      # lines only: hundreds of parts stay cheap to draw
         alpha=future_alpha(distance,_model_span(),mine)
-        if not ref['edges'] or alpha<.005:continue
+        if not ref['edges'] or alpha<.005 or but is not None and ref['part']==but:continue
         if ref.get('line_offset')!=offset:
             pts=engine.dashed(ref['edges'],REFERENCE_DASH*_model_span())+np.array(offset,dtype=np.float32)
             ref['lines']=batch_for_shader(shader,'LINES',{'pos':pts});ref['line_offset']=offset
@@ -7204,6 +7297,7 @@ class EXCAD_OT_open_floating(bpy.types.Operator):
             return {'FINISHED','PASS_THROUGH'}
         win=context.window
         if not win or win.as_pointer()!=S['window_id']:
+            S['compare']=None
             return {'PASS_THROUGH'}
         area=next((a for a in win.screen.areas if a.as_pointer()==S['area_id']
                    and a.type=='VIEW_3D'),None)
@@ -7214,6 +7308,11 @@ class EXCAD_OT_open_floating(bpy.types.Operator):
         region=next((r for r in area.regions if r.type=='WINDOW'),None)
         if region is None:return {'PASS_THROUGH'}
         x,y=event.mouse_x-region.x,event.mouse_y-region.y
+        if S.get('compare'):        # held down: one looks, and nothing reaches the model
+            button=(S.get('turn_buttons') or {}).get('TURN_COMPARE')
+            if not comparing.held(S) or not comparing.goes_on(event.type,event.value,bool(button) and viewport_hud.contains(button,x,y)):
+                S['compare']=None;area.tag_redraw()
+            elif comparing.keeps_back(event.type,event.value):return {'RUNNING_MODAL'}
         if event.type=='LEFTMOUSE' and event.value=='RELEASE' and S.pop('callout_capture',False):
             return {'RUNNING_MODAL'}
         # The learner's clicks and keys reach Blender whenever it is not the teacher's part (learner_lock).

@@ -15,7 +15,7 @@ SCROLL = 1.6          # the arrow of a list to scroll
 LINK = .9             # a line from one thing to another
 UNDERLINE = .6        # a line under one number
 LIGHT_FADES = .35      # the light around the hand comes and goes in this time
-ON_THE_MODEL = ('handle', 'drag', 'pick', 'part', 'piece', 'rim')      # gestures at the work itself
+ON_THE_MODEL = ('handle', 'drag', 'pick', 'part', 'piece', 'rim', 'supports')      # gestures at the work itself
 STAYS, FADES = .9, .7 # seconds a drawn mark is kept once it is done, and seconds until it is gone
 OPERATIONS = ('INTERSECT', 'UNION', 'DIFFERENCE')       # Blender's three buttons, left to right: middle, half width
 OPERATION_AT = {name: (.29 + .26 * i, .13) for i, name in enumerate(OPERATIONS)}
@@ -311,6 +311,16 @@ def rims(triangles, new, key):
         if line:
             out.append(line)
     return sorted(out, key=len, reverse=True)
+
+
+def round_it(line, least):
+    """How a person marks a flat face: along its edge or, if that is small on the screen, with a ring around it."""
+    lo, hi = ([f(q[i] for q in line) for i in (0, 1)] for f in (min, max))
+    if max(hi[0] - lo[0], hi[1] - lo[1]) >= 3 * least:
+        return line
+    x, y = middle(line)
+    wide, high = (max(least, (hi[i] - lo[i]) * .75) for i in (0, 1))
+    return [(x + wide * math.cos(math.tau * i / 40), y + .75 * high * math.sin(math.tau * i / 40)) for i in range(41)]
 
 
 def way(points, t):

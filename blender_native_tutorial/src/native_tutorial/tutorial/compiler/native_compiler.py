@@ -981,6 +981,7 @@ def compile_lesson(spec_path,output_path):
     if isinstance(spec.get('modules'),list):result['modules']=[m for m in spec['modules'] if isinstance(m,dict) and m.get('step_ids') and m.get('parts')]      # the rows of the card
     if any(st.get('mode')=='OBJECT' for st in spec['steps']):
         result['project']={'objects':len(objects)}      # parts placed in one scene
+    if spec.get('modular')=='recorded':result['modular']='recorded'      # a recording in Blender: its end is the very model (runtime/comparing.py)
     scale=spec.get('source_scale')
     if isinstance(scale,dict) and isinstance(scale.get('mm_per_unit'),(int,float)) and scale['mm_per_unit']>0:
         # Real millimetres for the learner's turn feedback.
