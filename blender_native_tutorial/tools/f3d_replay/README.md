@@ -113,6 +113,8 @@ location `blender_native_tutorial/tools/f3d_replay/cloudbuild.yaml`. The trigger
 service account needs the roles Cloud Run Admin, Service Account User, Cloud Build
 Editor, Storage Admin and Artifact Registry Writer (IAM). A push then runs the same
 `deploy.sh` (about 10 minutes).
+Wait until one deploy is done before the next push: two run side by side, and the one that ends last is
+the one that stays, even if it is the older one.
 
 Then set `window.EXCAMPLE_REPLAY_URL` in the viewer to the service URL.
 
