@@ -391,4 +391,12 @@ Request: task `docs/teaching-tasks/01-section-boundaries`.
 - **Now.** In the simple chapters shown without the AI's, a set of parts that is built three times or more in a row is no longer split between two sections (`findRepeatedUnits`, `byRule` in `assets/grouping.js`). Anything in doubt keeps the old sections.
 - **Seen.** Seven real uploads look as before: six of them show the sections that come with the lesson.
 - **Undo.** `groupByRule` in `index.html`, `byRule`, `findRepeatedUnits` and `inOneGo` in `grouping.js`.
-- **Status.** Tests only. Not live.
+- **Status.** Tests only. Live since 2027-01-02.
+
+## The same set of parts again is one step (2027-01-02)
+
+Request: part C of task `docs/teaching-tasks/02-guided-reconstruction`. User: when it is identical, tell the student to copy it, no choice.
+
+- **Now.** The second set is one card, "Copy the whole set", as in Blender. In the large picture all its parts slide out of the first set together; any copy now comes from the part it is made of, where it used to grow out of nothing.
+- **Undo.** `sets` and the `from` lines in `assets/placed.js`, the `A.from` line in `tweenPlan` in `index.html`.
+- **Status.** Seen in a browser with this code, without the AI's words (no credit). Live since 2027-01-02.

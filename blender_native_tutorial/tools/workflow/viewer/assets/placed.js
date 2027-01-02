@@ -59,15 +59,31 @@
       ...(cutter?{how:'Select '+nameOf(o)+'. In Properties ▸ Modifiers (wrench), Add Modifier ▸ Generate ▸ '+type+'. Set Object '+cutter+'.'+(mine.some(s=>s.put_away)?' Then click '+cutter+' and press H to hide it.':'')}:{})};
     return {...o,operator:'Blender '+type,args:{...o.args,modifier:mine[0].args.name,changed:cutter?[['Object',cutter]]:[]}}}
 
+  // A set of parts that comes again is copied in one go: its copies are one shape of one step.
+  function sets(lesson,own,frames,text){
+    const gone=new Set();
+    for(const s of lesson.steps)if(s.args?.with?.length){
+      const lead=own.get(s.part)?.at(-1),more=s.args.with.map(w=>own.get(w.part)?.at(-1)),all=[lead,...more].map(o=>frames[o?.id]);
+      if(!all.every(f=>f?.v?.length))continue;
+      let n=0;const t=[];for(const f of all){for(const i of f.t)t.push(i+n);n+=f.v.length/3}
+      frames[lead.id]={...frames[lead.id],v:all.flatMap(f=>[...f.v]),t,s:[]};
+      text[lead.id]={...text[lead.id],title:'Copy the whole set',do:s.do,how:'Click one part of the set, then hold Shift and click the others. Press Shift+D, right-click, and move the copies onto the coloured shape.'};
+      for(const w of s.args.with)gone.add(w.part)}
+    return gone}
+
   // The model with the lesson's steps in the lesson's order; null when a part does not fit (the recording is shown then).
   function apply(m,lesson){
     const raw=m.blender_lesson.steps,frames={...m.frames},text={...m.content.steps},own=new Map(),at=new Map(),mods=new Map(),out=[],units=[],gone=new Set();
     // pieces that are joined later have the finished object's name here, but are parts of their own in the lesson
     const pieces=new Map(raw.filter(s=>s.rec!=null).map(s=>[String(s.rec),s.part])),partOf=o=>pieces.get(String(o.args?.recorded?.seq))||nameOf(o);
     m.operations.forEach(o=>{const n=partOf(o);if(!own.has(n))own.set(n,[]);own.get(n).push(o)});
+    const inSet=sets(lesson,own,frames,text);
+    for(const s of lesson.steps){const o=s.operator==='object.duplicate'&&own.get(s.part)?.[0],f=frames[o?.id];          // a copy comes from the part it is made of
+      if(f?.v?.length&&s.args.orient==='GLOBAL'&&s.args.value.some(x=>x))frames[o.id]={...f,from:shift([...f.v],s.args.value.map(x=>-x))}}
     lesson.steps.forEach((s,i)=>{if(s.rec!=null&&!at.has(String(s.rec)))at.set(String(s.rec),i);
       if(s.args?.name&&/^object\.modifier/.test(s.operator))mods.set(s.part+'|'+s.args.name,i)});
     for(const [name,ops] of own){
+      if(inSet.has(name)){ops.forEach(o=>gone.add(o.id));continue}
       const now=lesson.steps.filter(s=>s.part===name),was=raw.filter(s=>s.part===name);let rest=ops,made=[];
       if(now[0]?.operator==='object.primitive_draw'){
         const n=was.findIndex(s=>!/^object\.(primitive_add|transform|transform_apply)$/.test(s.operator)),stop=n<0?1/0:+was[n].rec;

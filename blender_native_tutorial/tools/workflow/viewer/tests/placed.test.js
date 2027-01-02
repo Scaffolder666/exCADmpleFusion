@@ -64,3 +64,15 @@ test('the card says the sentence Blender will show',()=>{
   const L=lesson();L.steps.find(s=>s.args?.name==='Bevel').do='Give the plate a Bevel: the tool that rounds sharp edges.';
   const r=apply(model(),L);assert.equal(r.content.steps.c.do,'Give the plate a Bevel: the tool that rounds sharp edges.');
 });
+
+test('a set of parts that comes again is one step, with all its copies in the picture',()=>{
+  const m=model();m.operations.push(op('g','Plate.001','object.duplicate_move',6),op('h','Pin.001','object.duplicate_move',7));
+  m.frames.g={v:box([40,0,0],[9,9,1]),t:[0,1,2],s:[]};m.frames.h={v:box([43,0,2],[1,1,4]),t:[0,1,2],s:[]};
+  const L=lesson();L.steps.push({...step('p4:1','Pin.001','object.duplicate',7,{source:'p2',orient:'GLOBAL',value:[40,0,0],with:[{source:'p1',object:'p3',part:'Plate.001',rec:6}]}),do:'We need the same 2 parts once more.'});
+  const r=apply(m,L),o=r.operations.at(-1);
+  assert.equal(r.operations.length,5);assert.equal(o.id,'h');
+  assert.deepEqual(r.frames.h.v,[...m.frames.h.v,...m.frames.g.v]);assert.deepEqual(r.frames.h.t,[0,1,2,8,9,10]);
+  assert.deepEqual(r.frames.h.from,[...m.frames.f.v,...box([0,0,0],[9,9,1])]);          // it slides out of the first set
+  assert.equal(r.content.steps.h.title,'Copy the whole set');assert.equal(r.content.steps.h.do,'We need the same 2 parts once more.');
+  assert.equal(m.frames.h.v.length,24);                    // the recording itself is untouched
+});
