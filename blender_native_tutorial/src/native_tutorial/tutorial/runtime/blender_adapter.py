@@ -513,6 +513,7 @@ def _front_of_outline(i,eye):
 
 def _free_side(i,eye,distance):
     """From where the work of step i is not behind the parts made before it, or None when it is seen already."""
+    if (S['lesson']['steps'][i].get('args') or {}).get('eye'):return None      # drawn on a face: the lesson says from where that face is seen (_request_tool_view)
     steps=S['lesson']['steps'];step=steps[i];made={};away={p for s in steps[:i] for p in s.get('put_away') or ()}|set(step.get('hide') or ())
     for s in steps[:i]:
         if s.get('object')!=step.get('object') and s.get('frames') and s.get('object') not in away:made[s.get('object')]=s['frames'][-1]
@@ -525,6 +526,26 @@ def _free_side(i,eye,distance):
         return far>0 and any(t.ray_cast(Vector(origin),way/far,far*.999)[0] is not None for t in trees)
     if picked:return camera.each_seen_eye(eye,[camera.faces_seen(f) for f in picked],distance,behind,camera.suits(step))      # each part of the set is clicked
     return camera.free_eye(eye,points,distance,behind,camera.suits(step))
+
+
+def _drawing_from(i,centre,distance):
+    """(from where to draw step i's shape on its face, how much of the drag is in sight from a direction): the lesson's own direction, unless the corner where the drag ends is
+    hidden from there. Blender does not snap to what it does not show."""
+    step=S['lesson']['steps'][i];eye=step['args'].get('eye');key=('drawing',id(S['lesson']),i)
+    if not eye:return ()
+    if key not in _PICTURES:
+        m=Matrix.Translation(Vector(step['args']['location']))@Euler(step['args']['rotation'],'XYZ').to_matrix().to_4x4();n=m.col[2].xyz
+        half=Vector(new_shape.sizes(step['args']['params']))/2;small=1e-3*_model_span()
+        trees=[BVHTree.FromPolygons([Vector(v) for v in f['vertices']],[q for q in f['faces'] if len(q)>2]) for f in relating.built(S['lesson']['steps'],i).values()]
+        corner=lambda x,y,z:m@Vector((x*half.x,y*half.y,z*half.z))+n*small
+        def free(p,origin):
+            about=(origin-p).orthogonal().normalized()*.03*distance;other=about.cross((origin-p).normalized())      # with a little room: not just past an edge
+            return all(t.ray_cast(p,(o-p).normalized(),(o-p).length)[0] is None for o in (origin,origin+about,origin-about,origin+other,origin-other) for t in trees)
+        def seen(v):
+            origin=Vector(centre)+Vector(v)*distance
+            return max(4+2*free(corner(-x,-y,-1),origin)+free(corner(-x,-y,1),origin) if free(corner(.94*x,.94*y,-1),origin) else 0 for x in (-1,1) for y in (-1,1))
+        _PICTURES[key]=camera.corners_eye(tuple(n),eye,seen),seen
+    return _PICTURES[key]
 
 
 def _keep_work_in_picture(turn):
@@ -641,7 +662,7 @@ def _request_tool_view(turn):
     at=part.matrix_world.translation if part else _learner_selection_world() or view.view_location      # seen from where the camera is: beside the middle, that is another angle
     flat=view.view_perspective=='ORTHO';seen=rotation@Vector((0,0,1)) if flat else view.view_location+rotation@Vector((0,0,view.view_distance))-at
     if drawn or edges:at=Vector(target[0])+TEACHER.offset;seen=rotation@Vector((0,0,1)) if view.view_perspective=='ORTHO' else view.view_location+rotation@Vector((0,0,view.view_distance))-at
-    eye=camera.edges_eye(step['frames'][0],seen) if edges else camera.drawing_eye(drawn,seen,step['args'].get('eye')) if drawn else (camera.handle_eye if op in (*op_actions.MOVING,'transform.resize') else camera.pulling_eye)(along,seen) if along else camera.turning_eye(ring,seen) if ring else None
+    eye=camera.edges_eye(step['frames'][0],seen) if edges else camera.drawing_eye(drawn,seen,*(_drawing_from(i,target[0],target[2]) if op=='object.primitive_draw' else ())) if drawn else (camera.handle_eye if op in (*op_actions.MOVING,'transform.resize') else camera.pulling_eye)(along,seen) if along else camera.turning_eye(ring,seen) if ring else None
     if eye:rotation=teacher.looking_from(eye) or rotation
     if op=='mesh.extrude_region_move' and _pull_px(step,rotation)<camera.PULL_PX:target=camera.pulled_part(step) or target      # a few pixels long: come close to the face itself
     if move:
@@ -1388,18 +1409,25 @@ def _draw_corners(ctx,step):
         hit=ctx.scene.ray_cast(ctx.view_layer.depsgraph,region_2d_to_origin_3d(ctx.region,view,q),region_2d_to_vector_3d(ctx.region,view,q))
         return hit[0] and hit[2].dot(m.col[2].xyz)>.95 and (hit[1]-m@Vector((way[0]*sx/2,way[1]*sy/2,-d/2))).length<.1*max(sx,sy)
     onfloor=a.get('place')=='beside' or abs(m.translation.z-d/2)<1e-3*d        # nothing there to point at: Blender takes the floor
-    x,y=ways[0];room=onfloor
-    if not onfloor:
-        roomy=next((w for w in ways if free(w) and free((w[0]*1.5,w[1]*1.5))),None);room=roomy is not None
-        x,y=roomy or next((w for w in ways if free(w)),ways[0])
-    # Near enough to the corner to snap to it (Blender looks 12 pixels round the mouse). Where the face ends at the corner, off
-    # both of its edges too, so that a shaky hand does not catch the side.
-    cx,cy=math.copysign(1,x),math.copysign(1,y);q,qx,qy=screen(cx,cy,-1),screen(-cx,cy,-1),screen(cx,-cy,-1)
-    if None not in (q,qx,qy):
+    def across(way):       # the corner where the drag ends is not behind another part
+        p=m@Vector((-math.copysign(sx/2,way[0]),-math.copysign(sy/2,way[1]),-d/2));q=location_3d_to_region_2d(ctx.region,view,p)
+        if q is None:return False
+        hit=ctx.scene.ray_cast(ctx.view_layer.depsgraph,region_2d_to_origin_3d(ctx.region,view,q),region_2d_to_vector_3d(ctx.region,view,q));eye=region_2d_to_origin_3d(ctx.region,view,q)
+        return not hit[0] or (hit[1]-eye).length>(p-eye).length-1e-3*_model_span()
+    def press(way,room):
+        """Near enough to the corner to snap to it (Blender looks 12 pixels round the mouse). Where the face ends at the corner, off
+        both of its edges too, so that a shaky hand does not catch the side."""
+        cx,cy=(math.copysign(1,c) for c in way);q,qx,qy=screen(cx,cy,-1),screen(-cx,cy,-1),screen(cx,-cy,-1)
+        if None in (q,qx,qy):return way
         u,v=qx-q,qy-q;wide=abs(u.x*v.y-u.y*v.x)
-        if wide>1:
-            gap,most=(3,4) if room else (5,7.5);a,b=gap*_k()*v.length/wide,gap*_k()*u.length/wide
-            less=min(1,most*_k()/(u*a+v*b).length);x,y=cx*(1-2*min(.25,a*less)),cy*(1-2*min(.25,b*less))
+        if wide<=1:return way
+        gap,most=(3,4) if room else (5,7.5);a,b=gap*_k()*v.length/wide,gap*_k()*u.length/wide
+        less=min(1,most*_k()/(u*a+v*b).length);return cx*(1-2*min(.25,a*less)),cy*(1-2*min(.25,b*less))
+    if onfloor:return (screen,*press(ways[0],True))
+    def at(way):
+        room=free((way[0]*1.5,way[1]*1.5));p=press(way,room)
+        return (free(p),across(way),room),p if free(p) else way      # a part the learner put a little over this corner: another corner is better
+    _,(x,y)=max((at(w) for w in ways if free(w)),key=lambda found:found[0],default=(None,press(ways[0],False)))
     return screen,x,y
 
 
@@ -4255,6 +4283,7 @@ def _action_tick(turn,now):
     _update_help(turn,now)
     if turn['checklist'] and all(it['done'] for it in turn['checklist']) and turn.get('fix_key') not in ('undo','more'):      # never a tick for the wrong shape
         turn['ok_at']=now;turn['state']='match';turn['fix']=None
+        _keep_own(turn['first'])
 
 
 # --- Turns: always one step, one card (user decision 2026-12-26, adapt.py) -----
@@ -4835,7 +4864,29 @@ def _is_part(obj,place):
 
 def _same_place(item,want,start=None):
     """The part is where it goes: as typed, or near enough by hand (op_actions.box_fits)."""
-    return _exact_place(item,want) or op_actions.box_fits(item[2],item[3],want,start,_model_span()) or _tilted_there(item,want,start)
+    if _exact_place(item,want) or op_actions.box_fits(item[2],item[3],want,start,_model_span()) or _tilted_there(item,want,start):return True
+    own,start=_own_places(want,start)
+    return own is not None and op_actions.box_fits(item[2],item[3],own,start,_model_span())
+
+
+def _own_places(*places):
+    """These places as the learner's own part, or the one it is a copy of, really stands there, if an earlier step took it
+    although it is a little different (_keep_own): what was right then is not wrong later. None for all when it is not so."""
+    kept=S.get('own_parts');name=places[0].get('id')
+    if not kept or kept[0]!=id(S['lesson']) or name is None:return (None,)*len(places)
+    by=following.copied_from(S['lesson']['steps'],name,kept[1])
+    return tuple(p and by and {**p,'lo':[a+b for a,b in zip(p['lo'],by[0])],'hi':[a+b for a,b in zip(p['hi'],by[1])]} for p in places)
+
+
+def _keep_own(index):
+    """A step has just been ticked: how the learner's part differs from the lesson's, when it is not about the same. Reads only."""
+    step=S['lesson']['steps'][index];want=next((p for p in step.get('placements') or () if p['id']==step.get('object') and not p.get('given')),None)
+    if want is None or not _object_step(step) or (step.get('args') or {}).get('with') or not all(_sub_done(index,x['key']) for x in _subs(step) or ()):return
+    win,_,_=_learner_window();item=next((it for it in _scene_parts() if win and it[0]==win.view_layer.objects.active),None)
+    if item is None:return
+    if (S.get('own_parts') or (None,))[0]!=id(S['lesson']):S['own_parts']=(id(S['lesson']),{})
+    by=tuple([float(a)-b for a,b in zip(now,want[k])] for now,k in ((item[2],'lo'),(item[3],'hi')));kept=S['own_parts'][1];kept.pop(want['id'],None)
+    if not _same_place(item,want) and max(map(abs,[*by[0],*by[1]]))<.5*max(h-l for l,h in zip(want['lo'],want['hi'])):kept[want['id']]=by
 
 
 def _tilted_there(item,want,start,axis=slice(None)):
@@ -4955,7 +5006,9 @@ def _part_at_goal(item,spec):
     if any(_placed(item,p,spec) for p in spec.get('places') or [spec['place']]):return True
     axis=spec.get('axis');place,start=spec['place'],spec.get('start')
     if item[0].name in (S.get('turn') or {}).get('others',()):return False      # another part that happens to be as high (or as far) as this one goes
-    return axis is not None and (op_actions.box_fits(item[2],item[3],place,start,_model_span(),axis) or _tilted_there(item,place,start,axis))
+    if axis is None:return False
+    own=_own_places(place,start)
+    return any(p and op_actions.box_fits(item[2],item[3],p,s,_model_span(),axis) for p,s in ((place,start),own)) or _tilted_there(item,place,start,axis)
 
 
 def _object_check(spec):

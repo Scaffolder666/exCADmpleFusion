@@ -277,8 +277,9 @@ def object_actions(step,mm=None):
     if op=='object.primitive_add':
         # Recorded lessons: the author's own Shift+A shape and panel settings.
         kind=PRIMITIVE_NAMES.get(a['kind'],a['kind'].replace('_',' ').title())
-        shape={**PRIMITIVE_SHAPES.get(a['kind'],{}),**(a.get('params') or {})} if a['kind'] in PRIMITIVE_SHAPES else None
-        fields=_primitive_fields(dict(a,params=shape or a.get('params')),mm)
+        known={**PRIMITIVE_SHAPES,**({'plane':{'size':2.}} if any(a.get('location') or ()) else {})}       # a plane is measured where its place has to be typed
+        shape={**known[a['kind']],**(a.get('params') or {})} if a['kind'] in known else None
+        fields=_primitive_fields(a if a['kind']=='plane' else dict(a,params=shape or a.get('params')),mm)
         out=[{'key':'add','keycap':'Shift+A','label':'Add  ▸  Mesh  ▸  '+kind,'anchor':'add',
               'say':f'This part starts as a {kind}. In Object Mode I open the Add menu, go to Mesh and pick {kind}.',
               'again':f'Add menu, Mesh, {kind}.','you':f'Open the Add menu, then Mesh, then {kind}',

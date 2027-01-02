@@ -2976,3 +2976,17 @@ User request: part C of `docs/teaching-tasks/02-guided-reconstruction`, with the
 Automated tests: `tests` 332 passed, 1 skipped; `puree_ui` 331 passed, 9 skipped; `test_csg_first` 19 passed; website 25 files, none failed. In a real Blender 5.3 window under xvfb, with a scripted learner: the table and a rack from start to end, by simulated mouse, 3 pixels beside each mark and 5 % off; five wrong ways of copying, each answered and put right; an LED and a desk from a public parts library, each laid down twice, and the desk again as exported from the website; the question when a lesson is reopened. 23 of 24 models from that library that were never used for this before became lessons (not the recycling sign; in six some parts are shown finished, not taught). Where nothing comes again as a set, nothing was taken for one. A 102-part ventilator was not done after eight minutes.
 
 Known limitations: a set that is mirrored or turned as a whole is copied part by part; a row of one single part too. Not done: a Mac, a real person, the V8 (no file).
+
+### 2027-01-02: what one step accepts never blocks a later one (1.51.0)
+
+User request: "make usability very good". Feature IDs changed: F12, F13, F17. Version 1.51.0.
+
+- A part that a step ticked although it is a little different from the lesson's is the learner's own from then on. Its copies, and the copies of these, are judged by how it really stands. Before, a board drawn a little short was accepted, but the next step (copy it) could then never be ticked. No rule is stricter than before.
+- Drawing a shape on a face: the view turns only as far as needed so that the corner where the drag starts, the one where it ends and the top are all in sight, with a little room. Blender does not snap to a corner that it does not show. The learner's own angle stays only when it shows as much. In 45 lessons, 5 of 300 such steps still have a hidden end (13 before): they are closed in on all sides.
+- The drag starts at a corner that no part the learner made covers.
+- A move or a scale in several directions at once is now one pull after another, as everywhere else. Before, 32 steps in these lessons only said "Scale the table top." and not how.
+- The small plane that an outline starts from is added at its place: its Location is typed in the panel that adds it, and the box to fill in is marked. Before, it was 2 mm large, had to be dragged up to 2 m and be right within 1 mm. This is in the converter, so it holds for newly made lessons; the service has to be deployed for it.
+
+Automated tests: `tests` 340 passed, 1 skipped; `puree_ui` 331 passed, 9 skipped; `test_csg_first` 19 passed; website 25 files, none failed. In a real Blender 5.3 window under xvfb, with a scripted learner and a simulated mouse 3 to 4 pixels off and moves 5 % off: desk, shelf, and window from start to end, and the last 22 steps of a folding table.
+
+Known limitations: while the place of an outline's start is typed, the view can stand against a neighbouring board and show little; the outline itself is in sight. Not done: a Mac, a real person.

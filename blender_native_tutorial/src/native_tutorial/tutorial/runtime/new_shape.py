@@ -16,11 +16,12 @@ PLACE = (6.02, 5.05, 4.05)
 
 
 def measure(points):
-    """(kind, its numbers) of an upright cube, cylinder or cone, or None."""
+    """(kind, its numbers) of a level plane, an upright cube, cylinder or cone, or None."""
     low, high = min(p[2] for p in points), max(p[2] for p in points)
     tall = high - low
     if tall <= 0:
-        return None
+        wide = [max(p[i] for p in points) - min(p[i] for p in points) for i in (0, 1)]
+        return ('plane', {'size': wide[0]}) if len(points) == 4 and 0 < wide[0] and abs(wide[0] - wide[1]) < CLOSE * wide[0] else None
     ends = [[p for p in points if abs(p[2] - z) < 1e-4 * tall] for z in (low, high)]
     if sum(map(len, ends)) != len(points):
         return None

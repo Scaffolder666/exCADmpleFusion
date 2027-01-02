@@ -75,7 +75,9 @@ def draws_side(step):
 
 def outline_view(steps,index):
     """(which way the outline drawn at this step will face, all its corners) once it is filled, or None when nothing is drawn."""
-    step=steps[index]
+    step=steps[index];after=steps[index+1] if index+1<len(steps) else {}
+    if step.get('operator')=='object.primitive_add' and after.get('operator')=='mesh.draw_outline' and after.get('object')==step.get('object') and after['args']['start']:
+        return outline_view(steps,index+1)          # the small shape the outline starts from
     if step.get('mode')=='OBJECT' or not step.get('frames') or not (step.get('operator')=='mesh.draw_outline' or is_line(step['frames'][0]) or is_line(step['frames'][-1])):return None
     drawn=step['frames'][-1]['vertices']
     for s in steps[index:]:
@@ -159,16 +161,30 @@ def edges_eye(frame,eye):
     return max(ways,key=lambda v:_dot(v,e)+.5*min(0.,v[2])) if ways else None
 
 
-def drawing_eye(normal,eye,free=None):
+def drawing_eye(normal,eye,free=None,seen=None):
     """From where to look when a shape is drawn on a face that looks along `normal`, or None when `eye` will do: the face
     has to be seen well enough to draw on it, and not from straight above, or the height has no way to go on the screen. free: from there no other part
-    is in front of it; the learner's own view stays only when it is much like it."""
+    is in front of it; the learner's own view stays only when it is much like it, and shows as much of the drag (`seen`: corners_eye)."""
     n,e=normalize(normal),normalize(eye)
-    if n is None or e is None or .5<=_dot(n,e)<=.8 and (free is None or _dot(e,normalize(free))>.85):return None
+    if n is None or e is None or .5<=_dot(n,e)<=.8 and (free is None or _dot(e,normalize(free))>.85 and (seen is None or seen(e)>=min(6,seen(normalize(free))))):return None
     if free is not None:return normalize(free)
     side=_sub(e,_mul(n,_dot(n,e)))
     if _len(side)<.05:side=_sub((0,0,1),_mul(n,n[2])) if abs(n[2])<.9 else (0.,-1.,0.)
     return _add(_mul(n,.68),_mul(normalize(side),.73))
+
+
+def corners_eye(normal,eye,seen):
+    """`eye`, the way the lesson looks at a face to draw on, or the nearest one from which more of the drag is in sight. seen(v): how much
+    of it is, from there: 4 for a corner to start at, 2 more for the one across, 1 more for the top above it."""
+    n,e=normalize(normal),normalize(eye);now=seen(e)
+    if now>=6:return e
+    ways=[(math.cos(h)*math.cos(a),math.cos(h)*math.sin(a),math.sin(h)) for h in map(math.radians,(0,12,25,40,55)) for a in (math.radians(10*k) for k in range(36))]
+    ways=sorted((v for v in ways if .25<=_dot(n,v)<=.85),key=lambda v:-_dot(v,e));best=None
+    for v in ways:
+        much=seen(v)
+        if much>max(now,best[0] if best else 0):best=(much,v)
+        if much>=6:break
+    return best[1] if best else e
 
 
 def handle_eye(axis,eye):
@@ -359,7 +375,7 @@ def work_target(steps,index,model_radius,asked=()):
         if begins or near>=4.2*radius:return centre,radius,4.2*radius
         centre,own=sphere(points);return centre,own,max(4.2*own,near)       # a short piece of a larger outline, with corners close together: nearer
     if drawn:
-        begins=[v for f in step['frames'][:1]+step['frames'][-1:] for v in f['vertices']] if step.get('operator') in ('mesh.merge','transform.translate') else []      # and the point that is taken there
+        begins=[v for f in step['frames'][:1]+step['frames'][-1:] for v in f['vertices']] if step.get('operator') in ('mesh.merge','transform.translate','object.primitive_add') else []      # and the point that is taken there
         centre,radius=sphere([*drawn[1],*begins]);return centre,radius,max(4.2*radius,min(1.3*model_radius,DRAWN*radius))      # one view for the whole outline
     def shaping(i):
         s=steps[i] if 0<=i<len(steps) else {}

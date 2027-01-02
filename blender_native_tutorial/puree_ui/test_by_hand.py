@@ -105,7 +105,7 @@ class OtherPartTests(unittest.TestCase):
         state = {'turn': {'others': {'cover': None}}}
         env = {'S': state, '_learner_window': lambda: (win, None, None), '_scene_parts': lambda: [(part, 8, 0, 1)], '_placed': lambda *a: False,
                '_model_span': lambda: 100., '_tilted_there': lambda *a: True, 'op_actions': types.SimpleNamespace(box_fits=lambda *a: False)}
-        for name in ('_part_at_goal', '_object_check'):
+        for name in ('_own_places', '_part_at_goal', '_object_check'):
             exec('def %s(' % name + SOURCE.split('def %s(' % name)[1].split('\ndef ')[0], env)
         spec = {'type': 'obj_at', 'place': {}, 'axis': 2}
         self.assertFalse(env['_object_check'](spec))

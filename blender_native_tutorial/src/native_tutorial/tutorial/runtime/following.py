@@ -200,3 +200,17 @@ def modifier_added(steps, index, now, before):
         elif s.get('operator') == 'object.modifier_apply' and a.get('name') in names:
             wanted -= 1;names.discard(a.get('name'))
     return now >= max(1, wanted) or before is not None and now > before
+
+
+def copied_from(steps, name, known):
+    """What is `known` of this part, or of the one that it, or the part it was copied from, is a copy of; None when nothing is."""
+    first = {}
+    for s in steps:
+        if s.get('operator') == 'object.duplicate':
+            first[s['object']] = s['args']['source']
+            first.update((w['object'], w['source']) for w in s['args'].get('with') or ())
+    seen = set()
+    while name not in known and name in first and name not in seen:
+        seen.add(name)
+        name = first[name]
+    return known.get(name)

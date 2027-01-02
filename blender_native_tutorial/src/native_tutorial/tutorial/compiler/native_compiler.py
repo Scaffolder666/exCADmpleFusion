@@ -888,6 +888,7 @@ def _object_transform(obj,step):
         r=bpy.ops.object.transform_apply(location=a['location'],rotation=a['rotation'],scale=a['scale'])
         if 'FINISHED' not in r:raise RuntimeError('Apply failed')
         return obj,_held(obj,step)
+    if 'moves' not in a and (moves:=_one_way_at_a_time(a)):step=dict(step,args=dict(a,moves=moves));a=step['args']
     if a.get('moves'):return _object_moves(obj,step)
     kind=a['transform'];start=obj.matrix_world.copy();frames=[];orient=a.get('orient','GLOBAL')
     for i in range(OBJECT_SAMPLES):
@@ -902,6 +903,15 @@ def _object_transform(obj,step):
         frame=_capture(obj,None);frame['selected_faces']=[];frame['selected_edges']=[]
         frames.append(frame)
     return obj,_held(obj,step,frames)
+
+
+def _one_way_at_a_time(a):
+    """A move or a scale in several directions at once as one pull after another, up first: no single arrow or handle does it."""
+    if a['transform'] not in ('translate','resize') or a.get('orient'):return None
+    rest=0. if a['transform']=='translate' else 1.;v=[float(x) for x in a['value']]
+    ways=[k for k in (2,0,1) if abs(v[k]-rest)>1e-6]
+    if len(ways)<2 or a['transform']=='resize' and len({round(x,6) for x in v})==1:return None
+    return [{'transform':a['transform'],'value':[v[i] if i==k else rest for i in range(3)],'orient_axis':a['orient_axis']} for k in ways]
 
 
 def _object_moves(obj,step):

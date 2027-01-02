@@ -421,7 +421,23 @@ OUTLINE = "mesh.draw_outline"
 
 def merge_steps(steps):
     """The recorded actions as the steps a learner sees; the Studio and the Blender lesson both read them so."""
-    return merge_outlines(merge_moves(steps))
+    return start_in_place(merge_outlines(merge_moves(steps)))
+
+
+def start_in_place(steps):
+    """A shape that is only the start of an outline is added where the outline begins: its place is typed in the panel that
+    adds it. It is so small, and its middle so exact (the part may be turned round it), that no hand could drag it there."""
+    out = []
+    for st in steps:
+        add, move = (out[-2:] if len(out) > 1 else ({}, {}))
+        if (st.get("op") == OUTLINE and st["props"]["start"] and add.get("op", "").startswith("mesh.primitive_") and move.get("op") == "transform.translate"
+                and add.get("object") == move.get("object") == st.get("object") and move.get("mode") == "OBJECT"
+                and (move.get("props") or {}).get("orient_type") != "LOCAL"):
+            props = dict(add.get("props") or {})
+            props["location"] = [a + b for a, b in zip(props.get("location") or (0, 0, 0), move["props"]["value"])]
+            out[-2:] = [dict(add, props=props, after=move["after"], seqs=(add.get("seqs") or [add.get("seq")]) + (move.get("seqs") or [move.get("seq")]))]
+        out.append(st)
+    return out
 
 
 def _side(rec, last):

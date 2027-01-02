@@ -61,6 +61,30 @@ def test_other_work_on_points_is_left_alone():
     assert [s["op"] for s in numbered([drawing()[2], a, b])] == ["transform.translate", R.OUTLINE, "mesh.extrude_region_move"]
 
 
+def test_the_start_of_an_outline_is_added_where_it_belongs():
+    """A plane of 2 mm that the whole part is turned round cannot be dragged 670 mm to its place by hand."""
+    add, *rest = drawing()
+    way = {"op": "transform.translate", "object": "Plate", "mode": "OBJECT", "props": {"value": [0, 0, 670]}, "macros": [], "before": {}, "after": {"v": [1] * 12, "t": []}}
+    out = numbered([add, way, dict(way, props={"value": [-205, 0, 0]}), *rest])
+    assert [s["op"] for s in out] == ["mesh.primitive_plane_add", R.OUTLINE, "mesh.extrude_region_move"]
+    assert out[0]["props"]["location"] == [-205, 0, 670] and out[0]["seqs"] == [0, 1, 2] and out[0]["after"]["v"] == [1] * 12
+    other = dict(way, object="Lid")
+    assert [s["op"] for s in numbered([dict(add, object="Lid"), other, add, *rest])][:2] == ["mesh.primitive_plane_add", "transform.translate"]
+
+
+def test_its_place_is_typed_and_read_back():
+    from native_tutorial.tutorial.modules.modeling_action import actions as A
+    from native_tutorial.tutorial.runtime import new_shape
+    step = {"operator": "object.primitive_add", "mode": "OBJECT", "object": "p", "args": {"kind": "plane", "params": {}, "location": [0, 0, 20], "rotation": [0, 0, 0]},
+            "placements": [{"id": "p", "count": 4, "lo": [-1, -1, 20], "hi": [1, 1, 20]}]}
+    add, panel = A.object_actions(step, 1)
+    assert panel["fields"][0][0] == "Location" and len(panel["fields"]) == 1
+    plane = [(-1, -1, 0), (1, -1, 0), (-1, 1, 0), (1, 1, 0)]
+    assert new_shape.wrong("plane", add["check"]["shape"], plane, (0, 0, -20)) == ("z", None)
+    assert new_shape.wrong("plane", add["check"]["shape"], plane) is None
+    assert len(A.object_actions(dict(step, args=dict(step["args"], location=[0, 0, 0])), 1)) == 1       # at the middle: nothing to type
+
+
 def test_the_lesson_step_says_it_in_one_sentence_and_is_valid():
     from native_tutorial.tutorial import schema
     steps = R.convert({"steps": drawing()})[0]["Plate"]
