@@ -1,0 +1,150 @@
+{
+  "studioRef": "3173659d19fdbfcf61de4809bc3d1b3af30ae205",
+  "partCount": 129,
+  "operationCount": 468,
+  "baseline": {
+    "chapterEnds": [
+      65,
+      132,
+      202,
+      268,
+      336,
+      402,
+      468
+    ],
+    "sectionEnds": [
+      16,
+      32,
+      48,
+      65,
+      83,
+      97,
+      114,
+      132,
+      148,
+      167,
+      184,
+      202,
+      219,
+      234,
+      252,
+      268,
+      284,
+      300,
+      320,
+      336,
+      352,
+      368,
+      384,
+      402,
+      417,
+      435,
+      450,
+      468
+    ]
+  },
+  "expected": {
+    "families": [
+      {
+        "startPartIndex": 11,
+        "unitLength": 6,
+        "repeats": 4
+      },
+      {
+        "startPartIndex": 42,
+        "unitLength": 6,
+        "repeats": 4
+      }
+    ],
+    "chapterEnds": [
+      65,
+      132,
+      198,
+      268,
+      336,
+      402,
+      468
+    ],
+    "sectionEnds": [
+      16,
+      32,
+      44,
+      65,
+      86,
+      107,
+      128,
+      132,
+      148,
+      156,
+      177,
+      198,
+      219,
+      240,
+      252,
+      268,
+      284,
+      300,
+      320,
+      336,
+      352,
+      368,
+      384,
+      402,
+      417,
+      435,
+      450,
+      468
+    ]
+  },
+  "sample": "Synthetic. Same step counts and section boundaries as the V8 case. No source geometry. Endpoints are 1-based inclusive. startPartIndex is zero-based.",
+  "units": [
+    {
+      "side": "left",
+      "unit": 1,
+      "firstOp": 45,
+      "lastOp": 65
+    },
+    {
+      "side": "left",
+      "unit": 2,
+      "firstOp": 66,
+      "lastOp": 86
+    },
+    {
+      "side": "left",
+      "unit": 3,
+      "firstOp": 87,
+      "lastOp": 107
+    },
+    {
+      "side": "left",
+      "unit": 4,
+      "firstOp": 108,
+      "lastOp": 128
+    },
+    {
+      "side": "right",
+      "unit": 1,
+      "firstOp": 157,
+      "lastOp": 177
+    },
+    {
+      "side": "right",
+      "unit": 2,
+      "firstOp": 178,
+      "lastOp": 198
+    },
+    {
+      "side": "right",
+      "unit": 3,
+      "firstOp": 199,
+      "lastOp": 219
+    },
+    {
+      "side": "right",
+      "unit": 4,
+      "firstOp": 220,
+      "lastOp": 240
+    }
+  ]
+}

@@ -1,0 +1,1003 @@
+[
+  {
+    "case": "three-unequal-pitches",
+    "parts": [
+      {
+        "name": "item-00",
+        "steps": 1,
+        "operations": [
+          "Add Cube"
+        ],
+        "uses": [],
+        "size": [
+          2,
+          1,
+          1
+        ],
+        "centre": [
+          0.0,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "item-01",
+        "steps": 2,
+        "operations": [
+          "Add Cylinder"
+        ],
+        "uses": [],
+        "size": [
+          1,
+          1,
+          1
+        ],
+        "centre": [
+          0.3,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "item-02",
+        "steps": 1,
+        "operations": [
+          "Add Cube"
+        ],
+        "uses": [],
+        "size": [
+          2,
+          1,
+          1
+        ],
+        "centre": [
+          0.0,
+          2.8,
+          0
+        ]
+      },
+      {
+        "name": "item-03",
+        "steps": 2,
+        "operations": [
+          "Add Cylinder"
+        ],
+        "uses": [],
+        "size": [
+          1,
+          1,
+          1
+        ],
+        "centre": [
+          0.3,
+          2.8,
+          0
+        ]
+      },
+      {
+        "name": "item-04",
+        "steps": 1,
+        "operations": [
+          "Add Cube"
+        ],
+        "uses": [],
+        "size": [
+          2,
+          1,
+          1
+        ],
+        "centre": [
+          0.0,
+          6.25,
+          0
+        ]
+      },
+      {
+        "name": "item-05",
+        "steps": 2,
+        "operations": [
+          "Add Cylinder"
+        ],
+        "uses": [],
+        "size": [
+          1,
+          1,
+          1
+        ],
+        "centre": [
+          0.3,
+          6.25,
+          0
+        ]
+      }
+    ],
+    "expectedFamilies": [
+      {
+        "startPartIndex": 0,
+        "unitLength": 2,
+        "repeats": 3
+      }
+    ]
+  },
+  {
+    "case": "one-relative-offset-changed",
+    "parts": [
+      {
+        "name": "item-00",
+        "steps": 1,
+        "operations": [
+          "Add Cube"
+        ],
+        "uses": [],
+        "size": [
+          2,
+          1,
+          1
+        ],
+        "centre": [
+          0.0,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "item-01",
+        "steps": 2,
+        "operations": [
+          "Add Cylinder"
+        ],
+        "uses": [],
+        "size": [
+          1,
+          1,
+          1
+        ],
+        "centre": [
+          0.3,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "item-02",
+        "steps": 1,
+        "operations": [
+          "Add Cube"
+        ],
+        "uses": [],
+        "size": [
+          2,
+          1,
+          1
+        ],
+        "centre": [
+          0.0,
+          2.8,
+          0
+        ]
+      },
+      {
+        "name": "item-03",
+        "steps": 2,
+        "operations": [
+          "Add Cylinder"
+        ],
+        "uses": [],
+        "size": [
+          1,
+          1,
+          1
+        ],
+        "centre": [
+          0.3,
+          2.8,
+          0
+        ]
+      },
+      {
+        "name": "item-04",
+        "steps": 1,
+        "operations": [
+          "Add Cube"
+        ],
+        "uses": [],
+        "size": [
+          2,
+          1,
+          1
+        ],
+        "centre": [
+          0.0,
+          6.25,
+          0
+        ]
+      },
+      {
+        "name": "item-05",
+        "steps": 2,
+        "operations": [
+          "Add Cylinder"
+        ],
+        "uses": [],
+        "size": [
+          1,
+          1,
+          1
+        ],
+        "centre": [
+          0.4,
+          6.25,
+          0
+        ]
+      }
+    ],
+    "expectedFamilies": [],
+    "mustEqualOriginalByRule": true
+  },
+  {
+    "case": "changed-tool",
+    "parts": [
+      {
+        "name": "item-00",
+        "steps": 1,
+        "operations": [
+          "Add Cube"
+        ],
+        "uses": [],
+        "size": [
+          2,
+          1,
+          1
+        ],
+        "centre": [
+          0.0,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "item-01",
+        "steps": 2,
+        "operations": [
+          "Add Cylinder"
+        ],
+        "uses": [],
+        "size": [
+          1,
+          1,
+          1
+        ],
+        "centre": [
+          0.3,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "item-02",
+        "steps": 1,
+        "operations": [
+          "Add Cube"
+        ],
+        "uses": [],
+        "size": [
+          2,
+          1,
+          1
+        ],
+        "centre": [
+          0.0,
+          2.8,
+          0
+        ]
+      },
+      {
+        "name": "item-03",
+        "steps": 2,
+        "operations": [
+          "Add Cylinder"
+        ],
+        "uses": [],
+        "size": [
+          1,
+          1,
+          1
+        ],
+        "centre": [
+          0.3,
+          2.8,
+          0
+        ]
+      },
+      {
+        "name": "item-04",
+        "steps": 1,
+        "operations": [
+          "Add Cylinder"
+        ],
+        "uses": [],
+        "size": [
+          2,
+          1,
+          1
+        ],
+        "centre": [
+          0.0,
+          6.25,
+          0
+        ]
+      },
+      {
+        "name": "item-05",
+        "steps": 2,
+        "operations": [
+          "Add Cylinder"
+        ],
+        "uses": [],
+        "size": [
+          1,
+          1,
+          1
+        ],
+        "centre": [
+          0.3,
+          6.25,
+          0
+        ]
+      }
+    ],
+    "expectedFamilies": [],
+    "mustEqualOriginalByRule": true
+  },
+  {
+    "case": "linked-parts",
+    "parts": [
+      {
+        "name": "item-00",
+        "steps": 1,
+        "operations": [
+          "Add Cube"
+        ],
+        "uses": [
+          "item-02"
+        ],
+        "size": [
+          2,
+          1,
+          1
+        ],
+        "centre": [
+          0.0,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "item-01",
+        "steps": 2,
+        "operations": [
+          "Add Cylinder"
+        ],
+        "uses": [],
+        "size": [
+          1,
+          1,
+          1
+        ],
+        "centre": [
+          0.3,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "item-02",
+        "steps": 1,
+        "operations": [
+          "Add Cube"
+        ],
+        "uses": [],
+        "size": [
+          2,
+          1,
+          1
+        ],
+        "centre": [
+          0.0,
+          2.8,
+          0
+        ]
+      },
+      {
+        "name": "item-03",
+        "steps": 2,
+        "operations": [
+          "Add Cylinder"
+        ],
+        "uses": [],
+        "size": [
+          1,
+          1,
+          1
+        ],
+        "centre": [
+          0.3,
+          2.8,
+          0
+        ]
+      },
+      {
+        "name": "item-04",
+        "steps": 1,
+        "operations": [
+          "Add Cube"
+        ],
+        "uses": [],
+        "size": [
+          2,
+          1,
+          1
+        ],
+        "centre": [
+          0.0,
+          6.25,
+          0
+        ]
+      },
+      {
+        "name": "item-05",
+        "steps": 2,
+        "operations": [
+          "Add Cylinder"
+        ],
+        "uses": [],
+        "size": [
+          1,
+          1,
+          1
+        ],
+        "centre": [
+          0.3,
+          6.25,
+          0
+        ]
+      }
+    ],
+    "expectedFamilies": [],
+    "mustEqualOriginalByRule": true
+  },
+  {
+    "case": "missing-centre",
+    "parts": [
+      {
+        "name": "item-00",
+        "steps": 1,
+        "operations": [
+          "Add Cube"
+        ],
+        "uses": [],
+        "size": [
+          2,
+          1,
+          1
+        ]
+      },
+      {
+        "name": "item-01",
+        "steps": 2,
+        "operations": [
+          "Add Cylinder"
+        ],
+        "uses": [],
+        "size": [
+          1,
+          1,
+          1
+        ],
+        "centre": [
+          0.3,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "item-02",
+        "steps": 1,
+        "operations": [
+          "Add Cube"
+        ],
+        "uses": [],
+        "size": [
+          2,
+          1,
+          1
+        ],
+        "centre": [
+          0.0,
+          2.8,
+          0
+        ]
+      },
+      {
+        "name": "item-03",
+        "steps": 2,
+        "operations": [
+          "Add Cylinder"
+        ],
+        "uses": [],
+        "size": [
+          1,
+          1,
+          1
+        ],
+        "centre": [
+          0.3,
+          2.8,
+          0
+        ]
+      },
+      {
+        "name": "item-04",
+        "steps": 1,
+        "operations": [
+          "Add Cube"
+        ],
+        "uses": [],
+        "size": [
+          2,
+          1,
+          1
+        ],
+        "centre": [
+          0.0,
+          6.25,
+          0
+        ]
+      },
+      {
+        "name": "item-05",
+        "steps": 2,
+        "operations": [
+          "Add Cylinder"
+        ],
+        "uses": [],
+        "size": [
+          1,
+          1,
+          1
+        ],
+        "centre": [
+          0.3,
+          6.25,
+          0
+        ]
+      }
+    ],
+    "expectedFamilies": [],
+    "mustEqualOriginalByRule": true
+  },
+  {
+    "case": "only-two-copies",
+    "parts": [
+      {
+        "name": "item-00",
+        "steps": 1,
+        "operations": [
+          "Add Cube"
+        ],
+        "uses": [],
+        "size": [
+          2,
+          1,
+          1
+        ],
+        "centre": [
+          0.0,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "item-01",
+        "steps": 2,
+        "operations": [
+          "Add Cylinder"
+        ],
+        "uses": [],
+        "size": [
+          1,
+          1,
+          1
+        ],
+        "centre": [
+          0.3,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "item-02",
+        "steps": 1,
+        "operations": [
+          "Add Cube"
+        ],
+        "uses": [],
+        "size": [
+          2,
+          1,
+          1
+        ],
+        "centre": [
+          0.0,
+          2.8,
+          0
+        ]
+      },
+      {
+        "name": "item-03",
+        "steps": 2,
+        "operations": [
+          "Add Cylinder"
+        ],
+        "uses": [],
+        "size": [
+          1,
+          1,
+          1
+        ],
+        "centre": [
+          0.3,
+          2.8,
+          0
+        ]
+      }
+    ],
+    "expectedFamilies": [],
+    "mustEqualOriginalByRule": true
+  },
+  {
+    "case": "changed-size",
+    "parts": [
+      {
+        "name": "item-00",
+        "steps": 1,
+        "operations": [
+          "Add Cube"
+        ],
+        "uses": [],
+        "size": [
+          2,
+          1,
+          1
+        ],
+        "centre": [
+          0.0,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "item-01",
+        "steps": 2,
+        "operations": [
+          "Add Cylinder"
+        ],
+        "uses": [],
+        "size": [
+          1,
+          1,
+          1
+        ],
+        "centre": [
+          0.3,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "item-02",
+        "steps": 1,
+        "operations": [
+          "Add Cube"
+        ],
+        "uses": [],
+        "size": [
+          2,
+          1,
+          1
+        ],
+        "centre": [
+          0.0,
+          2.8,
+          0
+        ]
+      },
+      {
+        "name": "item-03",
+        "steps": 2,
+        "operations": [
+          "Add Cylinder"
+        ],
+        "uses": [],
+        "size": [
+          1,
+          1,
+          1
+        ],
+        "centre": [
+          0.3,
+          2.8,
+          0
+        ]
+      },
+      {
+        "name": "item-04",
+        "steps": 1,
+        "operations": [
+          "Add Cube"
+        ],
+        "uses": [],
+        "size": [
+          3,
+          1,
+          1
+        ],
+        "centre": [
+          0.0,
+          6.25,
+          0
+        ]
+      },
+      {
+        "name": "item-05",
+        "steps": 2,
+        "operations": [
+          "Add Cylinder"
+        ],
+        "uses": [],
+        "size": [
+          1,
+          1,
+          1
+        ],
+        "centre": [
+          0.3,
+          6.25,
+          0
+        ]
+      }
+    ],
+    "expectedFamilies": [],
+    "mustEqualOriginalByRule": true
+  },
+  {
+    "case": "no-translation",
+    "parts": [
+      {
+        "name": "item-00",
+        "steps": 1,
+        "operations": [
+          "Add Cube"
+        ],
+        "uses": [],
+        "size": [
+          2,
+          1,
+          1
+        ],
+        "centre": [
+          0.0,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "item-01",
+        "steps": 2,
+        "operations": [
+          "Add Cylinder"
+        ],
+        "uses": [],
+        "size": [
+          1,
+          1,
+          1
+        ],
+        "centre": [
+          0.3,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "item-02",
+        "steps": 1,
+        "operations": [
+          "Add Cube"
+        ],
+        "uses": [],
+        "size": [
+          2,
+          1,
+          1
+        ],
+        "centre": [
+          0.0,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "item-03",
+        "steps": 2,
+        "operations": [
+          "Add Cylinder"
+        ],
+        "uses": [],
+        "size": [
+          1,
+          1,
+          1
+        ],
+        "centre": [
+          0.3,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "item-04",
+        "steps": 1,
+        "operations": [
+          "Add Cube"
+        ],
+        "uses": [],
+        "size": [
+          2,
+          1,
+          1
+        ],
+        "centre": [
+          0.0,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "item-05",
+        "steps": 2,
+        "operations": [
+          "Add Cylinder"
+        ],
+        "uses": [],
+        "size": [
+          1,
+          1,
+          1
+        ],
+        "centre": [
+          0.3,
+          0,
+          0
+        ]
+      }
+    ],
+    "expectedFamilies": [],
+    "mustEqualOriginalByRule": true
+  },
+  {
+    "case": "row-of-identical-objects",
+    "parts": [
+      {
+        "name": "item-00",
+        "steps": 1,
+        "operations": [
+          "Add Cube"
+        ],
+        "uses": [],
+        "size": [
+          1,
+          1,
+          1
+        ],
+        "centre": [
+          0,
+          0.0,
+          0
+        ]
+      },
+      {
+        "name": "item-01",
+        "steps": 2,
+        "operations": [
+          "Add Cube"
+        ],
+        "uses": [],
+        "size": [
+          1,
+          1,
+          1
+        ],
+        "centre": [
+          0,
+          0.5,
+          0
+        ]
+      },
+      {
+        "name": "item-02",
+        "steps": 1,
+        "operations": [
+          "Add Cube"
+        ],
+        "uses": [],
+        "size": [
+          1,
+          1,
+          1
+        ],
+        "centre": [
+          0,
+          1.0,
+          0
+        ]
+      },
+      {
+        "name": "item-03",
+        "steps": 2,
+        "operations": [
+          "Add Cube"
+        ],
+        "uses": [],
+        "size": [
+          1,
+          1,
+          1
+        ],
+        "centre": [
+          0,
+          1.5,
+          0
+        ]
+      },
+      {
+        "name": "item-04",
+        "steps": 1,
+        "operations": [
+          "Add Cube"
+        ],
+        "uses": [],
+        "size": [
+          1,
+          1,
+          1
+        ],
+        "centre": [
+          0,
+          2.0,
+          0
+        ]
+      },
+      {
+        "name": "item-05",
+        "steps": 2,
+        "operations": [
+          "Add Cube"
+        ],
+        "uses": [],
+        "size": [
+          1,
+          1,
+          1
+        ],
+        "centre": [
+          0,
+          2.5,
+          0
+        ]
+      }
+    ],
+    "expectedFamilies": [],
+    "mustEqualOriginalByRule": true
+  }
+]
