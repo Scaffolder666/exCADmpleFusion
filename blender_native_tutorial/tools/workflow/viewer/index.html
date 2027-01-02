@@ -1745,7 +1745,7 @@ function showGrouped(k,was,now){if(DATA.models[k]!==was||was.edited)return;
   DATA.models[k]=now;if(M===was){M=now;time=0;cur=0;secSel=0;camPart=null;markChanges();renderAll();playStep(0);startIntro(0)}}
 // Until the AI's chapters arrive, and if they never do, plain ones by rule: never the raw order of the recording,
 // which starts a "chapter" at every change of part (164 for H-Quad; user report 2026-12-25).
-function groupByRule(k,m){const a=Grouping.byRule(partsSummary(m),Emphasis.partTitle),g=applyAssemblies(m,a);g.assemblies=a.assemblies;g.id=m.id+'~rule';g.byRule=true;DATA.models[k]=g;return g}
+function groupByRule(k,m){const a=Grouping[Grouping.inOneGo(m.operations.map(objName))?'byRule':'plain'](partsSummary(m),Emphasis.partTitle),g=applyAssemblies(m,a);g.assemblies=a.assemblies;g.id=m.id+'~rule';g.byRule=true;DATA.models[k]=g;return g}
 async function groupNow(k,m){
   const simple=async()=>{const p=await placeParts(m,plain);if(p!==m){const g=applyAssemblies(p,plain);g.byRule=true;showGrouped(k,plain,g)}
     aiStatus('The AI could not group the parts. Simple chapters are shown.')};

@@ -383,3 +383,12 @@ Request (user): yes, to a step where the learner hides the cutting disc with H. 
 - **Now.** In the large picture a piece that is only a tool is shown until its last cut, then no more, as in Blender, where the learner hides it. The video ends without it. "How" of that step says to click it and press H. No button, no setting: the rule is the lesson's own (`tools`, `put_away`).
 - **Undo.** `uses` in `blendBuilt`, the last line of `showWhole`, `put_away` in `placed.js`.
 - **Status.** Seen in a browser with this code (chair). Live since 2027-01-01, checked there with the chair.
+
+## A repeated set of parts stays together (2027-01-02)
+
+Request: task `docs/teaching-tasks/01-section-boundaries`.
+
+- **Now.** In the simple chapters shown without the AI's, a set of parts that is built three times or more in a row is no longer split between two sections (`findRepeatedUnits`, `byRule` in `assets/grouping.js`). Anything in doubt keeps the old sections.
+- **Seen.** Seven real uploads look as before: six of them show the sections that come with the lesson.
+- **Undo.** `groupByRule` in `index.html`, `byRule`, `findRepeatedUnits` and `inOneGo` in `grouping.js`.
+- **Status.** Tests only. Not live.
