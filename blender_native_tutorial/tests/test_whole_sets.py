@@ -68,6 +68,19 @@ class FindingTests(unittest.TestCase):
         self.same([s for s in steps if s['object'].startswith('leg')], boxes)          # only one kind of part
 
 
+class ServiceTests(unittest.TestCase):
+    def test_every_module_the_converter_needs_is_in_the_image(self):
+        import re
+        copied = next(line for line in (TOOLS / 'Dockerfile').read_text().splitlines() if line.startswith('COPY') and 'server.py' in line).split()
+        needed, seen = ['server', 'recording_to_lesson', 'to_lesson', 'blend_to_player'], set()
+        while needed:
+            name = needed.pop()
+            if name not in seen and (TOOLS / (name + '.py')).exists():
+                seen.add(name)
+                needed += re.findall(r'^\s*(?:import|from) (\w+)', (TOOLS / (name + '.py')).read_text(), re.M)
+        self.assertEqual([n for n in sorted(seen) if n + '.py' not in copied], [])
+
+
 class PlayerTests(unittest.TestCase):
     def test_a_wrong_selection_is_told_apart(self):
         self.assertIsNone(following.several(4, 4, False, False))

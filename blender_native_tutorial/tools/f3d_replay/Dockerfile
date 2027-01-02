@@ -33,7 +33,7 @@ ENV CADMAGEDDON=/opt/cadmageddon
 ENV CAD_PYTHON=/opt/cad/bin/python BLENDER=/opt/blender/blender PORT=8080 PYTHONUNBUFFERED=1 PLAYER_PROFILE=/app/profile
 COPY bundle_src /app
 WORKDIR /app/tools/f3d_replay
-COPY replay.py plan_exec.py to_lesson.py blend_to_player.py recording_to_lesson.py modules.py place_parts.py capture_view.py voice.py server.py ./
+COPY replay.py plan_exec.py to_lesson.py blend_to_player.py recording_to_lesson.py modules.py place_parts.py whole_sets.py capture_view.py voice.py server.py ./
 RUN useradd -m replay \
     && BLENDER_USER_RESOURCES=/app/profile python3 /app/puree_ui/build_native.py --install --blender /opt/blender/blender \
     && chown -R replay /app/profile
