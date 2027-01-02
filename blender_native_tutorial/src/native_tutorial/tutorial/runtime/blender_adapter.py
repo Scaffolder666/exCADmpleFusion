@@ -4377,7 +4377,7 @@ def _end_turn(result,now):
         # A skipped action counts against the step's operation turn.
         if result=='skip':pr['action_skips']=pr.get('action_skips',0)+1
         steps=S['lesson']['steps'];trouble=bool(turn.get('slipped')) or S.get('replay_full')==turn['first']
-        pr['known']=adapt.practised(pr['known'],[_habit(steps[turn['first']],a) for a in turn.get('needs') or ()],result,(turn.get('ok_at') or now)-(turn.get('you_since') or now),trouble)
+        pr['known']=adapt.practised(pr['known'],[_habit(steps[turn['first']],a) for a in turn.get('needs') or ()],result,trouble)
         pr['stats']=None
         _log_turn({'result':result,'first':turn['first'],'last':turn['last'],'level':turn.get('level'),
                    'action':'+'.join(turn.get('needs') or ())})

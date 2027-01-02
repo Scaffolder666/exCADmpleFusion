@@ -3028,3 +3028,9 @@ User request: a learner who pauses may be thinking; do not take the work from th
 - Pressing ↺ there shows only the action they are at, in full, not the whole step from its beginning. After that it counts as not yet known.
 - Thinking for a while is no mistake. More than 30 s on one action still means that it is shown the next time.
 - The STEP prompt says the same: do not teach again what an earlier step taught, and do not describe what the player points at.
+
+### 2027-01-02: slow is not wrong (1.53.2)
+
+User request: a learner who did it right but took more than 30 s was shown it again the next time; drop that limit. Feature IDs changed: F12, F17. Version 1.53.2.
+
+- How long the learner takes no longer counts. The demonstration comes back at the next step that uses the action only after a mistake or after they asked to see it. This replaces the 30 s rule of 1.53.0 and 1.53.1.

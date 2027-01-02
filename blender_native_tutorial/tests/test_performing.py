@@ -160,16 +160,15 @@ def test_what_the_learner_did_before_is_named_and_not_clicked_through():
 def test_a_mistake_brings_the_demonstration_back():
     known = {}
     for _ in range(adapt.KNOWN_AFTER):
-        known = adapt.practised(known, ['add BOOLEAN', ''], 'pass', 5., False)
+        known = adapt.practised(known, ['add BOOLEAN', ''], 'pass', False)
     assert known == {'add BOOLEAN': adapt.KNOWN_AFTER}
-    assert adapt.practised(known, ['add BOOLEAN'], 'skip', 1., False) == known
-    for trouble in (('pass', 5., True), ('pass', 99., False)):
-        assert adapt.practised(known, ['add BOOLEAN'], *trouble) == {'add BOOLEAN': 0}
+    assert adapt.practised(known, ['add BOOLEAN'], 'skip', False) == known
+    assert adapt.practised(known, ['add BOOLEAN'], 'pass', True) == {'add BOOLEAN': 0}      # how long it took does not count
 
 
 def test_once_done_right_is_enough():
     assert adapt.KNOWN_AFTER == 1
-    assert adapt.practised({}, ['draw cube'], 'pass', 5., False)['draw cube'] >= adapt.KNOWN_AFTER
+    assert adapt.practised({}, ['draw cube'], 'pass', False)['draw cube'] >= adapt.KNOWN_AFTER
     assert adapt.STUCK > performing.CALL        # left in peace longer than where the action is new
 
 

@@ -44,17 +44,16 @@ def holds_at(level,point,groups=(),late_tool=False):
 # --- Shown once, then done (2026-12-31, user decision 2027-01-02) ---------------
 # An action is demonstrated the first time. Once the learner did it right by themselves, the same tool, menu or setting is
 # left to them at once, on whatever part: the step is named, nothing is shown. Where they get stuck it is offered, never forced
-# on them; asking for it, or doing it wrong or slowly, brings the full demonstration back the next time.
+# on them; asking for it, or doing it wrong, brings the full demonstration back the next time. Slow is not wrong: how long they take does not count.
 
 KNOWN_AFTER=1
-SLOW_ACTION=30.          # seconds of the learner's own turn
 STUCK=10.                # seconds without a click or key before it is offered to show an action they know
 
 
-def practised(known,habits,result,seconds,trouble):
+def practised(known,habits,result,trouble):
     """How often the learner did each action right in a row (known: {action: times}), after one more turn."""
     if result=='skip' and not trouble:return known       # left out: it says nothing
-    again=result=='skip' or trouble or seconds>SLOW_ACTION
+    again=result=='skip' or trouble
     return {**known,**{h:0 if again else known.get(h,0)+1 for h in habits if h}}
 
 
