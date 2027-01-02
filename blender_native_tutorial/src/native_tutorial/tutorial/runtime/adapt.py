@@ -43,13 +43,12 @@ def holds_at(level,point,groups=(),late_tool=False):
 
 # --- Shown once, then done (2026-12-31, user decision 2027-01-02) ---------------
 # An action is demonstrated the first time. Once the learner did it right by themselves, the same tool, menu or setting is
-# left to them at once, on whatever part: the step is named, nothing is shown. Doing it wrong, slowly or asking to see it
-# again brings the full demonstration back.
+# left to them at once, on whatever part: the step is named, nothing is shown. Where they get stuck it is offered, never forced
+# on them; asking for it, or doing it wrong or slowly, brings the full demonstration back the next time.
 
 KNOWN_AFTER=1
 SLOW_ACTION=30.          # seconds of the learner's own turn
-STUCK=10.                # seconds without a click or key before an action they know is shown after all
-AFTER_A_SLIP=3.          # the same, after a mistake they have put right
+STUCK=10.                # seconds without a click or key before it is offered to show an action they know
 
 
 def practised(known,habits,result,seconds,trouble):

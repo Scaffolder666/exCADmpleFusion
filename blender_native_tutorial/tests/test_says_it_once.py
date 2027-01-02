@@ -1,4 +1,9 @@
 """A sentence that the step has just said is not said again (user decision 2027-01-02)."""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
+
 from native_tutorial.tutorial.runtime import teaching
 
 
@@ -25,3 +30,11 @@ def test_the_words_of_the_author_and_the_ai_stay():
 
 def test_the_end_of_a_chapter_stays():
     assert spoken('Make the next one.', phase='WHY')
+
+
+def test_help_is_offered_and_never_forced():
+    import ast
+    source = (Path(__file__).resolve().parents[1] / 'src/native_tutorial/tutorial/runtime/blender_adapter.py').read_text(encoding='utf8')
+    code = {n.name: ast.unparse(n) for n in ast.parse(source).body if isinstance(n, ast.FunctionDef)}
+    callers = [name for name, body in code.items() if '_show_now(' in body and name != '_show_now']
+    assert callers == ['_turn_action']        # only what the learner pressed brings the demonstration back

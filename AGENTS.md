@@ -39,6 +39,9 @@ regression checks and known limitations.
 - Preserve the STEP + optional context workflow, consistent Studio/Player HUD,
   fabrication-oriented chapters, actual native operation results, teaching
   gestures, contextual visual/audio guidance and local first-visit Next.
+- Teaching principle (user decision 2027-01-02): what they can do is not taught
+  again, what can be pointed at is not said, what they can do themselves is not
+  done for them. Help comes back when they ask for it; it is offered, not forced.
 - Teaching rules live in two places that must stay in sync: the player
   (`attention.py`, `__init__.py`, `lesson.json`) and the STEP-to-tutorial
   generation prompt in `puree_ui/extension/step_worker.py`. When a rule

@@ -440,7 +440,7 @@ class GenerationPromptTests(unittest.TestCase):
     """The STEP-to-tutorial prompt must state the same teaching rules as the player."""
     def test_prompt_matches_player_rules(self):
         src=(ROOT/'tutorial'/'generation'/'worker.py').read_text(encoding='utf8')
-        for rule in ('novices who do not know Blender',"spoken right after the player's greeting",'do not greet or repeat the title','start from Blender’s cube','single UI actions','the player writes these lines','never as \'Step 2 of 8\'','SPOKEN STEP LINES','"intro"','"tool_intro"','"select_say"','TALK LIKE A PERSON','never list keys','never say \'Your turn\'','Tell me more',"match the teacher's outline",'do not invent a rough ratio or magnitude','splits them again','ONE operation with its own selection',
+        for rule in ('novices who do not know Blender',"spoken right after the player's greeting",'do not greet or repeat the title','start from Blender’s cube','single UI actions','the player writes these lines','never as \'Step 2 of 8\'','SPOKEN STEP LINES','"intro"','"tool_intro"','"select_say"','TALK LIKE A PERSON','never list keys','never say \'Your turn\'','Tell me more',"match the teacher's outline",'do not invent a rough ratio or magnitude','until the learner has done it right once','ONE operation with its own selection',
                      "every face is already selected (orange)",'do not ask the learner to repeat that selection','compact card naming it at its first use',
                      'tool_why','compared with an alternative','do NOT write TOOL-phase beats',
                      'PROGRESSIVE DISCLOSURE','"tip"','"how"','shown verbatim','ILLUSTRATIONS',
@@ -455,6 +455,7 @@ class GenerationPromptTests(unittest.TestCase):
         self.assertIn('never a "tube"',src);self.assertIn('the shape that cuts is the knife',src)
         self.assertIn('write so a 14-year-old understands',src)
         self.assertIn('use the simplest words and say nothing twice',src)
+        self.assertIn('do not teach again what an earlier step taught, and do not describe in words what the player points at',src)
         self.assertIn('do not preview or name a tool introduced later',src)
         self.assertIn('introduces the mode before the tool',src)
         self.assertIn('name the tool once when showing where to click',src)

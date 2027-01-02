@@ -121,7 +121,7 @@ class TwoLengthTests(unittest.TestCase):
         self.assertIn("_practice_level() == 'CHAPTER'",c)
         self.assertIn('not _free()',c);self.assertIn("not S.get('replay_detail')",c)
     def test_replay_forces_detail_until_the_turn_ends(self):
-        rep=self.fns['_turn_action'].split("'TURN_REPLAY'")[1].split('elif')[0]
+        rep=self.fns['_turn_action'].split("'TURN_SHOW'")[1].split('elif')[0]
         self.assertLess(rep.index('_time_set'),rep.index("S['replay_detail'] = True"))   # seeking clears it first
         self.assertIn("S['replay_detail'] = False",self.fns['_end_turn'])
         self.assertIn("S['replay_detail'] = False",self.fns['_time_set'])

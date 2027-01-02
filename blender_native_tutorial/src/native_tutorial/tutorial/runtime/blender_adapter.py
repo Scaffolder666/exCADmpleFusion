@@ -2287,7 +2287,7 @@ def _shown_before(index,needs):
 
 
 def _show_now(turn,now):
-    """They were left to do it and it went wrong, or nothing happens: the demonstration after all, in full."""
+    """They were left to do it and ask to see it: the demonstration after all, in full."""
     known=_practice()['known'];step=S['lesson']['steps'][turn['first']]
     for need in turn['needs']:known[_habit(step,need)]=0
     acts=_acts(turn['first'],turn['needs'],False)
@@ -2296,11 +2296,11 @@ def _show_now(turn,now):
     if not acts:TEACHER.narrate({'index':('action',turn['first'],turn['action'],now),'stage':'YOU'},float(bpy.context.window_manager.excadmple_speed),S['lesson'],text_override=turn['explain'])
 
 
-def _at_a_loss(turn,now):
-    """Left alone with an action they know, and not getting on: after a mistake that is put right, or a long pause."""
-    if not turn.get('alone') or turn.get('fix') or _dragging():return False
-    idle=now-max(turn.get('you_since') or now,TEACHER.learner_input_at or 0.)
-    return idle>(adapt.AFTER_A_SLIP if turn.get('slipped') else adapt.STUCK)
+def _offers_help(turn,now):
+    """Left alone with an action they know, after a mistake or a long pause: the button that shows it again is lit. Nothing is
+    taken from them; they may just be thinking (user decision 2027-01-02)."""
+    if not turn.get('alone') or turn.get('phase')!='you' or turn.get('ok_at') or _dragging():return False
+    return bool(turn.get('slipped')) or now-max(turn.get('you_since') or now,TEACHER.learner_input_at or 0.)>adapt.STUCK
 
 
 def _need_acts(index,need,first):
@@ -4334,7 +4334,6 @@ def _action_tick(turn,now):
         known='asked' in turn;turn['asked']=asked;turn['you_since']=now
         if known and not turn.get('acts') and not (asked[2] or '').startswith('Choose ') and _click_line(turn):       # a wrong operation: said as a mistake
             TEACHER.narrate({'index':('click',turn['first'],now),'stage':'YOU'},float(bpy.context.window_manager.excadmple_speed),S['lesson'],text_override=_click_line(turn))
-    if _at_a_loss(turn,now):return _show_now(turn,now)
     if _hand_helps(turn,now) and not turn.get('fix') and turn.get('helped',0)!=turn.get('asked') and not _hands_off():
         turn['helped']=turn.get('asked')        # left alone first; now the hand comes and says it
         TEACHER.narrate({'index':('click',turn['first'],now),'stage':'YOU'},float(bpy.context.window_manager.excadmple_speed),S['lesson'],text_override=_click_line(turn) or turn['you'])
@@ -4585,8 +4584,9 @@ def _selected_now():
 def _turn_action(action):
     turn=S.get('turn')
     if not turn:return
-    if action=='TURN_REPLAY':
+    if action in ('TURN_REPLAY','TURN_SHOW'):
         if turn['first']==START:return
+        if turn.get('alone') and turn['phase']=='you' and not turn['ok_at']:return _show_now(turn,time.monotonic())       # only what they are at
         pr=_practice();stats=pr['stats']
         if stats:stats['replays']+=1;stats['seconds']+=max(0.,time.monotonic()-turn['since'])
         S['callouts_hidden']=False        # asking to see it again: the guides come back
@@ -5288,7 +5288,7 @@ def _draw_turn_card():
     # A recorded lesson whose author (or the Studio's AI) wrote the step in plain words: the card shows those words in
     # place of the action label (user request 2026-12-24); the exact keys stay in the hint at the cursor.
     if turn.get('fix') and not ok or turn.get('action') and turn['first']!=START and _step_do(turn['first']):
-        return _draw_task_card(turn,status,ok,replay_hint,(left,bottom,right,top),k)
+        return _draw_task_card(turn,status,ok,replay_hint or _offers_help(turn,time.monotonic()),(left,bottom,right,top),k)
     told=_told_how(turn)
     if told:what=label;label='';why_lines=[told]     # the step's name moves into the row beside the buttons
     if turn.get('more') and turn.get('more_open') and why_lines is not None:why_lines=list(why_lines)+[turn['more']]
@@ -5425,6 +5425,9 @@ def _draw_verdict(x,y,h,kind,k):
     _rrect(x,y,_verdict_wide(kind,h),h,h/2,colour);_font(x+h*.45,y+(h-size)/2+2*k,text,size,(1,1,1,1))
 
 
+SHOW_ME='Show me'
+
+
 def _draw_task_card(turn,status,ok,replay_hint,window,k):
     """The step card of a lesson written as tasks (user request 2026-12-24): a picture, what to do in
     one sentence and, in grey, what it is good for. The buttons stand on their own ground at the right (user decision
@@ -5488,6 +5491,9 @@ def _draw_task_card(turn,status,ok,replay_hint,window,k):
             _rrect(*rect,rh/2,ACCENT if primary else (1,1,1,1));size=ss if action=='TURN_COMPARE' else round(15*k)
             _font(rx+(rw-_measure(caption,size))/2,ry+(rh-size)/2+3*k,caption,size,(1,1,1,1) if primary else (.30,.39,.47,1))
             S['turn_buttons'][action]=rect
+            if replay_hint and turn.get('alone') and action=='TURN_REPLAY':        # what the lit button does, under the card
+                tw=_measure(SHOW_ME,ss)+18*k;_rrect(rx+rw/2-tw/2,y-22*k,tw,20*k,10*k,SELECT_GUIDE);_font(rx+rw/2-tw/2+9*k,y-22*k+(20*k-ss)/2+3*k,SHOW_ME,ss,INK)
+                S['turn_buttons']['TURN_SHOW']=(rx+rw/2-tw/2,y-22*k,tw,20*k)
         base=mid+lines/2
         base-=th;_draw_verdict(x+tx,base,th,kind,k)
         if beside and fits:_font(x+tx+tag,base+(th-fs)/2+2*k,beside,fs,VERDICTS[kind][1])
@@ -6133,7 +6139,7 @@ def _hud_action(context,area,region,action,value):
             if S.get('studio_player'):
                 area.spaces.active.show_region_ui=True
                 S['studio_player']=False
-        elif action in ('TURN_REPLAY','TURN_SKIP','TURN_WHY','TURN_MORE','TURN_COMPARE'):
+        elif action in ('TURN_REPLAY','TURN_SHOW','TURN_SKIP','TURN_WHY','TURN_MORE','TURN_COMPARE'):
             _turn_action(action)
         elif action=='CALLOUTS_HIDE':
             S['callouts_hidden']=True       # the learner closed the checklist (×) for this session

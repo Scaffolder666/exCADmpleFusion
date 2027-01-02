@@ -3019,3 +3019,12 @@ User request: as little talk as possible, procedural learning; approved: "the fi
 Automated tests: `tests` 353 passed, 1 skipped; `puree_ui` 331 passed, 9 skipped; `test_csg_first` 19 passed; website 25 files, none failed. In a real Blender 5.3 window under xvfb: shelf with simulated mouse drawing 38 sentences before, 17 now; table, three-part window, potentiometer 28 to 33 and gear motor 20 to 28 played through; an idle learner was shown the action after 10 s; a wrong Boolean was named and put right.
 
 Known limitations: whether one time is enough for a novice, and whether 10 s is right, is not tested with people. Not done: a real person, a Mac, the sound.
+
+### 2027-01-02: help is offered, not forced (1.53.1)
+
+User request: a learner who pauses may be thinking; do not take the work from them. Feature IDs changed: F12, F17. Version 1.53.1.
+
+- With an action the learner knows, a pause of 10 s or a mistake no longer starts the demonstration or locks their clicks. The card's own ↺ button is lit, with "Show me" under it. It is not spoken.
+- Pressing ↺ there shows only the action they are at, in full, not the whole step from its beginning. After that it counts as not yet known.
+- Thinking for a while is no mistake. More than 30 s on one action still means that it is shown the next time.
+- The STEP prompt says the same: do not teach again what an earlier step taught, and do not describe what the player points at.
